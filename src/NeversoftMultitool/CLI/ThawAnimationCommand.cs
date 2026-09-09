@@ -13,14 +13,14 @@ public static class ThawAnimationCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "THAW game.0 beside all numeric companions and its audited i.class" };
+        { Description = "THAW game.0 beside all numeric companions and its audited i.class" };
         var output = new Option<string>("-o", "--output")
         {
             Description = "Directory for exact key tables, original graphs and numbered skater pose PNGs",
             DefaultValueFactory = _ => "TestOutput/thaw-animation"
         };
         var sequence = new Option<int?>("--sequence-index")
-            { Description = "One native skater sequence 0–31; default exports all 32" };
+        { Description = "One native skater sequence 0–31; default exports all 32" };
         var time = new Option<int?>("--milliseconds")
         {
             Description =
@@ -90,8 +90,8 @@ public static class ThawAnimationCommand
             var poses = new List<ThawAnimationPoseExport>();
             foreach (var sequence in sequences)
             {
-                var times = milliseconds.HasValue
-                    ? new[] { milliseconds.Value }
+                IReadOnlyList<int> times = milliseconds.HasValue
+                    ? [milliseconds.Value]
                     : animations.Table(sequence.Table).KeyMilliseconds;
                 for (var direction = 0; direction < 2; direction++)
                 {

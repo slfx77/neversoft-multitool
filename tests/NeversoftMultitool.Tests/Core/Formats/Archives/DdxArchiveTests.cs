@@ -173,7 +173,9 @@ public class DdxArchiveTests
         }
 
         foreach (var entry in entries)
+        {
             writer.Write(entry.Data);
+        }
 
         return stream.ToArray();
     }

@@ -175,11 +175,16 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
                 fileCount++;
                 buildFileCount++;
                 if (ExpectedAdditionalBuildFileCounts.ContainsKey(buildName))
+                {
                     Assert.False(UnclassifiedConventionalVideoSuffixes.Contains(Path.GetExtension(file)),
                         $"New conventional video candidate requires explicit classification: {file}");
+                }
+
                 var result = Classify(buildName, buildPath, file);
                 if (result != null)
+                {
                     results.Add(result);
+                }
             }
 
             fileCounts.Add(buildName, buildFileCount);
@@ -237,7 +242,9 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         var relativePath = Path.GetRelativePath(buildPath, path).Replace('\\', '/');
 
         if (fileName.EndsWith(".bik.xen", StringComparison.OrdinalIgnoreCase))
+        {
             return ProbeBink(VideoFamily.BikXen, build, relativePath, path);
+        }
 
         return Path.GetExtension(fileName).ToLowerInvariant() switch
         {
@@ -303,17 +310,23 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
     private static VideoCandidateResult ProbeStr(string build, string relativePath, string path)
     {
         if (StrConverter.Probe(path) != null)
+        {
             return Result(VideoFamily.Str, build, relativePath, path, Disposition.Accepted, "StrCompleteFrameProbe");
+        }
 
         try
         {
             var data = File.ReadAllBytes(path);
             if (data.Length >= 4 && data[0] == 'A' && data[1] == 'F' && data[2] == 'S' && data[3] == 0)
+            {
                 return Result(VideoFamily.Str, build, relativePath, path, Disposition.Rejected, "DreamcastAfsArchive");
+            }
 
             if (!StrDemuxer.IsStrFile(data))
+            {
                 return Result(VideoFamily.Str, build, relativePath, path, Disposition.Rejected,
                     "NonVideoOrUnrecognizedStr");
+            }
 
             return Result(VideoFamily.Str, build, relativePath, path, Disposition.Rejected,
                 StrDemuxer.CountFrames(data) == 0 ? "NoCompleteStrFrames" : "StrProbeRejected");
@@ -405,7 +418,9 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
             .OrderBy(static group => group.Key)
             .ToArray();
         if (groups.Length == 0)
+        {
             return;
+        }
 
         builder.Append('|').Append(label).Append(':');
         builder.AppendJoin(',', groups.Select(static group => $"{group.Key}={group.Count()}"));

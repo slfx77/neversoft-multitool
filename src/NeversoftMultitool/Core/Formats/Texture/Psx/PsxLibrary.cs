@@ -237,29 +237,17 @@ public static class PsxLibrary
     {
         var outputPath = GetOutputPath(filename, outputDir, createSubDirs, header, nameHash, ".png");
 
-        byte[] finalPixels;
-        if (header.PalSize != 65536)
-        {
-            // PS1 textures need pixel fixing
-            finalPixels = ColorHelpers.FixPixelData(header.Width, header.Height, pixels);
-        }
-        else
-        {
-            // 16-bit textures are already in correct format
-            finalPixels = pixels;
-        }
+        // PS1 textures need pixel fixing; 16-bit textures already have the correct format.
+        var finalPixels = header.PalSize != 65536
+            ? ColorHelpers.FixPixelData(header.Width, header.Height, pixels)
+            : pixels;
 
         ImageWriter.WritePng(outputPath, header.Width, header.Height, finalPixels);
     }
 
     private static bool IsPlaceholderTexture(PsxTextureHeader header)
     {
-        return header.PalSize == 65536
-               && header.TexId == 0
-               && header.Width == 16
-               && header.Height == 16
-               && header.PixelFormat == 0x201
-               && header.Size == 692;
+        return header is { PalSize: 65536, TexId: 0, Width: 16, Height: 16, PixelFormat: 0x201, Size: 692 };
     }
 
     internal static bool IsValidMagic(byte[] magic)

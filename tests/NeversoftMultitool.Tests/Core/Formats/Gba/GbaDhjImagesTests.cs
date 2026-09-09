@@ -26,7 +26,7 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
         var rom = Load(DhjBuild);
         Assert.SkipWhen(rom == null, "Downhill Jam GBA ROM sample not available");
 
-        var resources = GbaDhjResources.Read(rom!);
+        var resources = GbaDhjResources.Read(rom);
         Assert.Equal(341, resources.Count);
         Assert.Equal(Enumerable.Range(0, 341), resources.Select(static r => r.Index));
         Assert.Equal(210, resources.Count(static r => r.Kind == GbaDhjResources.RawKind));
@@ -35,13 +35,17 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
         // Every entry addresses real ROM, and every compressed one expands.
         Assert.All(resources, resource =>
         {
-            Assert.InRange(resource.DataOffset, 0, rom!.Length - resource.Size);
+            Assert.InRange(resource.DataOffset, 0, rom.Length - resource.Size);
             var expanded = GbaDhjResources.TryExpand(rom, resource);
             Assert.NotNull(expanded);
             if (!resource.IsCompressed)
-                Assert.Equal(resource.Size, expanded!.Length);
+            {
+                Assert.Equal(resource.Size, expanded.Length);
+            }
             else
-                Assert.True(expanded!.Length > 0);
+            {
+                Assert.True(expanded.Length > 0);
+            }
         });
     }
 
@@ -51,7 +55,7 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
         var rom = Load(DhjBuild);
         Assert.SkipWhen(rom == null, "Downhill Jam GBA ROM sample not available");
 
-        var screens = GbaDhjImages.Read(rom!);
+        var screens = GbaDhjImages.Read(rom);
         Assert.Equal(68, screens.Count);
         Assert.Equal(0x01A, screens[0].ResourceIndex);
         Assert.Equal(0x0AA, screens[^1].ResourceIndex);
@@ -96,10 +100,10 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
 
         var forwardWins = 0;
         var padded = 0;
-        foreach (var screen in GbaDhjImages.Read(rom!).Where(static s => s.TrailingBytes > 0))
+        foreach (var screen in GbaDhjImages.Read(rom).Where(static s => s.TrailingBytes > 0))
         {
             padded++;
-            var expanded = GbaDhjResources.TryExpand(rom!, GbaDhjResources.Read(rom!)[screen.ResourceIndex])!;
+            var expanded = GbaDhjResources.TryExpand(rom, GbaDhjResources.Read(rom)[screen.ResourceIndex])!;
             var asHeader = new ushort[256];
             for (var i = 0; i < asHeader.Length; i++)
             {
@@ -108,7 +112,9 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
             }
 
             if (Roughness(screen.Indices, screen.Palette) <= Roughness(screen.Indices, asHeader))
+            {
                 forwardWins++;
+            }
         }
 
         Assert.Equal(30, padded);
@@ -123,15 +129,15 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
         Assert.SkipWhen(dhj == null || thps2 == null, "GBA ROM samples not available");
 
         // The two packagings are disjoint: neither scanner sees the other's cart.
-        Assert.Empty(GbaRomImages.ScanFullScreenImages(dhj!));
-        Assert.Empty(GbaDhjImages.Read(thps2!));
-        Assert.False(GbaDhjImages.IsSupported(thps2!));
-        Assert.True(GbaDhjImages.IsSupported(dhj!));
+        Assert.Empty(GbaRomImages.ScanFullScreenImages(dhj));
+        Assert.Empty(GbaDhjImages.Read(thps2));
+        Assert.False(GbaDhjImages.IsSupported(thps2));
+        Assert.True(GbaDhjImages.IsSupported(dhj));
 
         // The facade returns each cart's screens whichever way they are packed.
-        Assert.Equal(68, GbaScreenArt.Read(dhj!).Count);
-        Assert.Equal(13, GbaScreenArt.Read(thps2!).Count);
-        Assert.All(GbaScreenArt.Read(dhj!), screen =>
+        Assert.Equal(68, GbaScreenArt.Read(dhj).Count);
+        Assert.Equal(13, GbaScreenArt.Read(thps2).Count);
+        Assert.All(GbaScreenArt.Read(dhj), screen =>
         {
             Assert.StartsWith("dhj_image_", screen.Name, StringComparison.Ordinal);
             Assert.Equal(GbaScreenArt.Width * GbaScreenArt.Height * 4, screen.Rgba.Length);
@@ -151,7 +157,10 @@ public sealed class GbaDhjImagesTests(TestPaths paths)
                 var left = indices[row + x];
                 var right = indices[row + x + 1];
                 if (left == 0 || right == 0)
+                {
                     continue;
+                }
+
                 var a = palette[left];
                 var b = palette[right];
                 total += Math.Abs((a & 0x1F) - (b & 0x1F))

@@ -67,50 +67,50 @@ internal static class SfxPathResolver
         switch (ext)
         {
             case ".kat":
-            {
-                var samples = KatExtractor.EnumerateSamples(bankPath)
-                    .Select(static sample => new SfxBankSample(
-                        sample.Index,
-                        sample.DataSize,
-                        sample.SampleRate,
-                        sample.Channels,
-                        sample.Encoding))
-                    .ToList();
-
-                if (samples.Count == 0)
                 {
-                    bankSource = new SfxBankSource("", "", []);
-                    error = "Companion KAT soundbank could not be parsed";
-                    return false;
-                }
+                    var samples = KatExtractor.EnumerateSamples(bankPath)
+                        .Select(static sample => new SfxBankSample(
+                            sample.Index,
+                            sample.DataSize,
+                            sample.SampleRate,
+                            sample.Channels,
+                            sample.Encoding))
+                        .ToList();
 
-                bankSource = new SfxBankSource(bankPath, "KAT", samples);
-                error = "";
-                return true;
-            }
+                    if (samples.Count == 0)
+                    {
+                        bankSource = new SfxBankSource("", "", []);
+                        error = "Companion KAT soundbank could not be parsed";
+                        return false;
+                    }
+
+                    bankSource = new SfxBankSource(bankPath, "KAT", samples);
+                    error = "";
+                    return true;
+                }
 
             case ".vab":
-            {
-                var samples = VabExtractor.EnumerateSamples(bankPath)
-                    .Select(static sample => new SfxBankSample(
-                        sample.Index,
-                        sample.DataSize,
-                        sample.SampleRate,
-                        1,
-                        "SPU-ADPCM"))
-                    .ToList();
-
-                if (samples.Count == 0)
                 {
-                    bankSource = new SfxBankSource("", "", []);
-                    error = "Companion VAB soundbank could not be parsed";
-                    return false;
-                }
+                    var samples = VabExtractor.EnumerateSamples(bankPath)
+                        .Select(static sample => new SfxBankSample(
+                            sample.Index,
+                            sample.DataSize,
+                            sample.SampleRate,
+                            1,
+                            "SPU-ADPCM"))
+                        .ToList();
 
-                bankSource = new SfxBankSource(bankPath, "VAB", samples);
-                error = "";
-                return true;
-            }
+                    if (samples.Count == 0)
+                    {
+                        bankSource = new SfxBankSource("", "", []);
+                        error = "Companion VAB soundbank could not be parsed";
+                        return false;
+                    }
+
+                    bankSource = new SfxBankSource(bankPath, "VAB", samples);
+                    error = "";
+                    return true;
+                }
 
             default:
                 bankSource = new SfxBankSource("", "", []);

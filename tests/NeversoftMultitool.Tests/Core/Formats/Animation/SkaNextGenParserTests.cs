@@ -249,7 +249,9 @@ public class SkaNextGenParserTests(TestPaths paths)
             {
                 var data = File.ReadAllBytes(file);
                 if (!SkaFile.IsSkaFile(data))
+                {
                     throw new InvalidDataException("IsSkaFile rejected the wrapper");
+                }
 
                 var probe = SkaFile.TryProbe(data)
                             ?? throw new InvalidDataException("TryProbe rejected the wrapper");
@@ -263,11 +265,19 @@ public class SkaNextGenParserTests(TestPaths paths)
 
                 if (BitConverter.SingleToInt32Bits(animation.Duration) !=
                     BitConverter.SingleToInt32Bits(probe.Duration))
+                {
                     throw new InvalidDataException("probe and parser durations differ");
+                }
+
                 if (!animation.IsNextGenWrappedFormat || !animation.IsThawFormat)
+                {
                     throw new InvalidDataException("next-gen format marker was not preserved");
+                }
+
                 if (animation.Version != expectedHeader)
+                {
                     throw new InvalidDataException($"unexpected payload header 0x{animation.Version:X}");
+                }
 
                 foreach (var track in animation.BoneTracks)
                 {
@@ -278,7 +288,9 @@ public class SkaNextGenParserTests(TestPaths paths)
                 for (var i = 1; i < animation.CustomKeys.Length; i++)
                 {
                     if (animation.CustomKeys[i].Timestamp < animation.CustomKeys[i - 1].Timestamp)
+                    {
                         throw new InvalidDataException($"custom-key timestamp regressed at key {i}");
+                    }
                 }
 
                 parsed++;
@@ -302,11 +314,19 @@ public class SkaNextGenParserTests(TestPaths paths)
         {
             var key = keys[i];
             if (!float.IsFinite(key.Time) || key.Time < 0 || key.Time > limit)
+            {
                 throw new InvalidDataException($"Q key {i} has invalid time {key.Time} (duration {duration})");
+            }
+
             if (i > 0 && key.Time < keys[i - 1].Time)
+            {
                 throw new InvalidDataException($"Q key timestamp regressed at key {i}");
+            }
+
             if (!IsFinite(key.Rotation))
+            {
                 throw new InvalidDataException($"Q key {i} is non-finite");
+            }
         }
     }
 
@@ -317,11 +337,19 @@ public class SkaNextGenParserTests(TestPaths paths)
         {
             var key = keys[i];
             if (!float.IsFinite(key.Time) || key.Time < 0 || key.Time > limit)
+            {
                 throw new InvalidDataException($"T key {i} has invalid time {key.Time} (duration {duration})");
+            }
+
             if (i > 0 && key.Time < keys[i - 1].Time)
+            {
                 throw new InvalidDataException($"T key timestamp regressed at key {i}");
+            }
+
             if (!IsFinite(key.Translation))
+            {
                 throw new InvalidDataException($"T key {i} is non-finite");
+            }
         }
     }
 
@@ -533,7 +561,10 @@ public class SkaNextGenParserTests(TestPaths paths)
         WriteU32(data, 8, (uint)length);
         WriteU32(data, 12, 0x20);
         for (var offset = 0x10; offset < 0x20; offset += 4)
+        {
             WriteU32(data, offset, uint.MaxValue);
+        }
+
         WriteU32(data, 0x20, headerSize);
         WriteU32(data, 0x24, flags);
         WriteF32(data, 0x28, duration);

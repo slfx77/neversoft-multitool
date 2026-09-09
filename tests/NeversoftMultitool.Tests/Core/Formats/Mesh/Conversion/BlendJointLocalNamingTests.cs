@@ -98,8 +98,10 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
             var document = CreateDocument(animated);
             var result = new BlendModelExporter().Export(document, new MeshExportRequest
             {
-                OutputDirectory = output, OutputStem = animated ? "animated" : "default",
-                BlenderHelperPath = blender, CancellationToken = timeout.Token
+                OutputDirectory = output,
+                OutputStem = animated ? "animated" : "default",
+                BlenderHelperPath = blender,
+                CancellationToken = timeout.Token
             });
             Assert.Single(result.OutputPaths);
             Assert.Equal(SourceNames, document.Skeletons[0].Bones.Select(bone => bone.Name));
@@ -107,7 +109,8 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
 
         var expected = new
         {
-            BoneCount = SourceNames.Length, SourceNames,
+            BoneCount = SourceNames.Length,
+            SourceNames,
             Default = ExpectedPositions(-1),
             Frames = Enumerable.Range(0, 3).Select(ExpectedPositions).ToArray()
         };
@@ -115,19 +118,24 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
             JsonSerializer.Serialize(expected), timeout.Token);
         var script = Path.Combine(output, "inspect.py");
         await File.WriteAllTextAsync(script, Inspection, timeout.Token);
-        var start = new ProcessStartInfo(blender!)
+        var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output
                  })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         var cancelled = false;
         try
         {
@@ -136,7 +144,10 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
         catch (OperationCanceledException)
         {
             if (!process.HasExited)
+            {
                 process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
@@ -146,7 +157,7 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
             $"PID {process.Id}; exit {process.ExitCode}; cancelled {cancelled}\n{log}", CancellationToken.None);
         Assert.False(cancelled, log);
         Assert.True(process.ExitCode == 0, log);
-        using var report = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, "report.json")));
+        using var report = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, "report.json"), TestContext.Current.CancellationToken));
         Assert.Equal(8, report.RootElement.GetProperty("poseChecks").GetInt32());
         Assert.InRange(report.RootElement.GetProperty("maxPositionError").GetDouble(), 0, 5e-5);
     }
@@ -156,7 +167,8 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
         var document = new ModelDocument { Name = "joint_names", SourceKind = ModelSourceKind.Generic };
         var skeleton = new ModelSkeleton
         {
-            Name = "rig", BindMode = ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind
+            Name = "rig",
+            BindMode = ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind
         };
         var animation = new ModelAnimation { Name = "motion" };
         for (var joint = 0; joint < SourceNames.Length; joint++)
@@ -182,20 +194,27 @@ public sealed class BlendJointLocalNamingTests(TestPaths paths, ITestOutputHelpe
             {
                 animation.Channels.Add(new ModelAnimationChannel
                 {
-                    SkeletonIndex = 0, BoneIndex = joint, Property = property,
-                    Times = [0, .5f, 1], Values = values.ToArray()
+                    SkeletonIndex = 0,
+                    BoneIndex = joint,
+                    Property = property,
+                    Times = [0, .5f, 1],
+                    Values = values.ToArray()
                 });
             }
         }
 
         document.Skeletons.Add(skeleton);
         if (animated)
+        {
             document.Animations.Add(animation);
+        }
+
         document.Materials.Add(new RenderMaterial { Name = "plain" });
         var mesh = new ModelMesh { Name = "mesh" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangles_by_source_joint_index", MaterialIndex = 0,
+            Name = "triangles_by_source_joint_index",
+            MaterialIndex = 0,
             Vertices = Enumerable.Range(0, SourceNames.Length).SelectMany(_ => LocalTriangle)
                 .Select(position => new ModelVertex(position, Vector3.UnitZ, Vector4.One, Vector2.Zero)).ToArray(),
             Indices = Enumerable.Range(0, SourceNames.Length * 3).ToArray(),

@@ -14,7 +14,7 @@ internal sealed record Vid1SyntheticVideoFrameSpec(
     uint? AlternateFrameStateWord = null,
     bool HasSpecialCallerGate = false,
     bool UsesCustomQuantMatrices = false,
-    bool StateFlag3c = false,
+    bool StateFlag3C = false,
     byte[]? CodedPayload = null);
 
 internal static class Vid1VideoTestBuilder
@@ -28,15 +28,14 @@ internal static class Vid1VideoTestBuilder
     {
         var resolvedFrames = frames?.Count > 0
             ? frames.ToArray()
-            : new[]
-            {
+            : [
                 new Vid1SyntheticVideoFrameSpec(
                     0x2107,
                     Quantizer: 7,
                     CurrentFrameStateWord: 0x11223344,
                     HasSpecialCallerGate: true,
                     CodedPayload: [0x11, 0x22, 0x33, 0x44])
-            };
+           ];
 
         var rootChunk = BuildChunk("VID1", new byte[0x18]);
         var vidhChunk = CreateVidhChunk(width, height, resolvedFrames.Length, frameRateNumerator, frameRateDenominator);
@@ -49,7 +48,9 @@ internal static class Vid1VideoTestBuilder
         stream.Write(headChunk);
 
         foreach (var frame in resolvedFrames)
+        {
             stream.Write(CreateFrameChunk(frame));
+        }
 
         return stream.ToArray();
     }
@@ -107,23 +108,32 @@ internal static class Vid1VideoTestBuilder
             writer.WriteFlag(false);
         }
 
-        writer.WriteFlag(frame.StateFlag3c);
+        writer.WriteFlag(frame.StateFlag3C);
         writer.WriteFlag(false); // 1 bit discard at end of outerFlag1 block
         writer.WriteFlag(frame.HasSpecialCallerGate); // param_1[0] — outside outerFlag1
         writer.WriteBits((uint)frame.IntraDcThresholdIndex, 3);
         writer.WriteBits((uint)frame.Quantizer, 5);
 
         if (frame.PreambleClass != 0)
+        {
             writer.WriteBits((uint)Math.Clamp(frame.ForwardCode ?? 1, 0, 7), 3);
+        }
+
         if (frame.PreambleClass == 2)
+        {
             writer.WriteBits((uint)Math.Clamp(frame.BackwardCode ?? 1, 0, 7), 3);
+        }
 
         if (frame.PreambleClass == 2)
+        {
             writer.WriteBits(frame.AlternateFrameStateWord ?? 0x55667788u, 32);
+        }
         else
+        {
             writer.WriteBits(frame.CurrentFrameStateWord ?? 0x11223344u, 32);
+        }
 
-        if (frame.StateFlag3c)
+        if (frame.StateFlag3C)
         {
             writer.WriteFlag(false);
             writer.WriteFlag(false);
@@ -155,7 +165,9 @@ internal static class Vid1VideoTestBuilder
         public void WriteBits(uint value, int bitCount)
         {
             for (var bitIndex = bitCount - 1; bitIndex >= 0; bitIndex--)
+            {
                 _bits.Add((byte)((value >> bitIndex) & 1));
+            }
         }
 
         public void WriteFlag(bool value)
@@ -166,13 +178,17 @@ internal static class Vid1VideoTestBuilder
         public byte[] ToBytes()
         {
             while ((_bits.Count & 7) != 0)
+            {
                 _bits.Add(0);
+            }
 
             var output = new byte[_bits.Count / 8];
             for (var index = 0; index < _bits.Count; index++)
             {
                 if (_bits[index] == 0)
+                {
                     continue;
+                }
 
                 output[index >> 3] |= (byte)(1 << (7 - (index & 7)));
             }

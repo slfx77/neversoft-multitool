@@ -33,7 +33,7 @@ public static class PgPoseEvaluator
             throw Invalid("Selected native phase mode has not been verified");
         }
 
-        if (clip.Keys.Count is < 1 or > 8192 || (clip.Mode == 2 && clip.Keys.Count < 2))
+        if (clip.Keys.Count is < 1 or > 8192 || clip is { Mode: 2, Keys.Count: < 2 })
         {
             throw Invalid("Selected clip has no valid interval");
         }
@@ -267,12 +267,9 @@ public static class PgPoseEvaluator
         }
 
         var result = new Dictionary<int, PgBodyJointCode>();
-        foreach (var code in pose.Codes)
+        if (pose.Codes.Any(code => code.Joint is < 0 or >= 25 || !result.TryAdd(code.Joint, code)))
         {
-            if (code.Joint is < 0 or >= 25 || !result.TryAdd(code.Joint, code))
-            {
-                throw Invalid("Selected pose joint codes are invalid or duplicated");
-            }
+            throw Invalid("Selected pose joint codes are invalid or duplicated");
         }
 
         return result;

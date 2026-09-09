@@ -42,12 +42,12 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
 
     public ArchiveEntry? FindByPath(string relativePath)
     {
-        return _byPath.Value.TryGetValue(NormalizePath(relativePath), out var entry) ? entry : null;
+        return _byPath.Value.GetValueOrDefault(NormalizePath(relativePath));
     }
 
     public ArchiveEntry? FindByName(string basename)
     {
-        return _byName.Value.TryGetValue(basename, out var entry) ? entry : null;
+        return _byName.Value.GetValueOrDefault(basename);
     }
 
     public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)

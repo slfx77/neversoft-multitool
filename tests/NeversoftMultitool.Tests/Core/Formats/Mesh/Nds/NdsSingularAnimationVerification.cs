@@ -76,7 +76,7 @@ internal static class NdsSingularAnimationVerification
         Require(channels.All(c => c.Times.Length == spec.Frames && c.Values.All(float.IsFinite)),
             "Every source key must be finite and retained");
         var zeros = channels.Where(c => c.Property == ModelAnimationProperty.Scale)
-            .Sum(c => c.Values.Count(v => v == 0));
+            .Sum(c => c.Values.Count(v => v.Equals(0f)));
         Require(zeros == spec.SingularBinds * spec.Frames, "Authored zero scale census was replaced or lost");
 
         var staticDocument = new ModelDocument { Name = spec.Name + "_static" };
@@ -98,12 +98,15 @@ internal static class NdsSingularAnimationVerification
         var skin = model.LogicalSkins[0];
         Require(skin.JointsCount == provenances.Length, "Serialized joint census");
         for (var i = 0; i < skin.JointsCount; i++)
+        {
             Require(skin.GetJoint(i).InverseBindMatrix == Matrix4x4.Identity,
                 "Serialized inverse bind must stay identity");
+        }
+
         var serializedZeros = model.LogicalAnimations[0].Channels
             .Where(c => c.TargetNodePath == PropertyPath.scale)
             .SelectMany(c => c.GetScaleSampler().GetLinearKeys())
-            .Count(k => k.Value.X == 0 || k.Value.Y == 0 || k.Value.Z == 0);
+            .Count(k => k.Value.X.Equals(0f) || k.Value.Y.Equals(0f) || k.Value.Z.Equals(0f));
         Require(serializedZeros > 0, "Serialized authored zero scales missing");
         var expected = SelectCorners(bind.Groups);
         CheckSerializedLocals(model, expected, provenances, bind.Groups);
@@ -129,11 +132,14 @@ internal static class NdsSingularAnimationVerification
                 Require(original.Material == current.Material && original.Indices.SequenceEqual(current.Indices) &&
                         original.Vertices.Count == current.Vertices.Count, "Source geometry state changed");
                 for (var v = 0; v < original.Vertices.Count; v++)
+                {
                     Require(original.Vertices[v].LocalPosition == current.Vertices[v].LocalPosition &&
                             original.Vertices[v].Matrix == current.Vertices[v].Matrix &&
                             original.Vertices[v].Color == current.Vertices[v].Color &&
                             original.Vertices[v].TexCoord == current.Vertices[v].TexCoord,
                         "Source local vertex state changed");
+                }
+
                 for (var i = 0; i + 2 < original.Indices.Count; i += 3)
                 {
                     var a = original.Indices[i];
@@ -144,8 +150,10 @@ internal static class NdsSingularAnimationVerification
                         !Degenerate(current.Vertices[a].Position, current.Vertices[b].Position,
                             current.Vertices[c].Position) &&
                         newlyDrawable.TryAdd((g, i / 3), frame))
+                    {
                         progress?.Invoke(
                             $"TOPOLOGY-GAP {spec.Name} group={g} triangle={i / 3} firstDrawableFrame={frame}");
+                    }
                 }
             }
 
@@ -153,7 +161,9 @@ internal static class NdsSingularAnimationVerification
             CompareScene(scene, posed.Groups, expected, ref maxError, ref maxRelative, ref compared);
             CheckSceneMaterials(staticScene, scene);
             if (frame % 250 == 0)
+            {
                 progress?.Invoke($"{spec.Name} frame={frame}/{spec.Frames} maxPositionError={maxError:G9}");
+            }
         }
 
         heldRom.Position = 0;
@@ -174,7 +184,11 @@ internal static class NdsSingularAnimationVerification
         for (var g = 0; g < groups.Count; g++)
         {
             var group = groups[g];
-            if (group.Indices.Count == 0) continue;
+            if (group.Indices.Count == 0)
+            {
+                continue;
+            }
+
             var name = $"mesh_{mesh++:D3}";
             var corners = new List<int>();
             for (var i = 0; i + 2 < group.Indices.Count; i += 3)
@@ -183,10 +197,15 @@ internal static class NdsSingularAnimationVerification
                 var b = group.Indices[i + 1];
                 var c = group.Indices[i + 2];
                 if (!Degenerate(group.Vertices[a].Position, group.Vertices[b].Position, group.Vertices[c].Position))
+                {
                     corners.AddRange([a, b, c]);
+                }
             }
 
-            if (corners.Count > 0) result.Add(new Corners(name, g, [.. corners]));
+            if (corners.Count > 0)
+            {
+                result.Add(new Corners(name, g, [.. corners]));
+            }
         }
 
         return [.. result];
@@ -194,11 +213,19 @@ internal static class NdsSingularAnimationVerification
 
     private static bool Degenerate(Vector3 a, Vector3 b, Vector3 c)
     {
-        if (!Finite(a) || !Finite(b) || !Finite(c)) return true;
+        if (!Finite(a) || !Finite(b) || !Finite(c))
+        {
+            return true;
+        }
+
         var ab = Vector3.DistanceSquared(a, b);
         var bc = Vector3.DistanceSquared(b, c);
         var ca = Vector3.DistanceSquared(c, a);
-        if (ab <= 1e-8f || bc <= 1e-8f || ca <= 1e-8f) return true;
+        if (ab <= 1e-8f || bc <= 1e-8f || ca <= 1e-8f)
+        {
+            return true;
+        }
+
         var longest = Math.Max(ab, Math.Max(bc, ca));
         return Vector3.Cross(b - a, c - a).LengthSquared() <= 1e-8f * Math.Min(1, longest * longest);
     }
@@ -257,8 +284,11 @@ internal static class NdsSingularAnimationVerification
             var joints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
             var weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
             for (var v = 0; v < joints.Count; v++)
+            {
                 Require(joints[v].X >= 0 && joints[v].X < provenances.Length && weights[v] == new Vector4(1, 0, 0, 0),
                     "Serialized rigid influence invalid");
+            }
+
             for (var i = 0; i < corners.Indices.Length; i++)
             {
                 var source = groups[corners.Group].Vertices[corners.Indices[i]];
@@ -267,6 +297,12 @@ internal static class NdsSingularAnimationVerification
                 Require(provenances[(int)joints[v].X] == source.Matrix, "Raw local vertex bound to wrong provenance");
             }
         }
+    }
+
+    private static bool ExactComponentMatch(float expected, float actual)
+    {
+        // Metadata equality must remain exact; NaN must still fail the comparison.
+        return !float.IsNaN(expected) && expected.Equals(actual);
     }
 
     private static void CheckMaterialDocuments(ModelDocument a, ModelDocument b)
@@ -278,7 +314,7 @@ internal static class NdsSingularAnimationVerification
             var x = a.Materials[i];
             var y = b.Materials[i];
             Require(x.Name == y.Name && x.BaseColor == y.BaseColor && x.TextureIndex == y.TextureIndex &&
-                    x.AlphaMode == y.AlphaMode && x.AlphaCutoff == y.AlphaCutoff && x.DoubleSided == y.DoubleSided &&
+                    x.AlphaMode == y.AlphaMode && ExactComponentMatch(x.AlphaCutoff, y.AlphaCutoff) && x.DoubleSided == y.DoubleSided &&
                     x.Unlit == y.Unlit,
                 "Material binding changed");
         }
@@ -301,9 +337,9 @@ internal static class NdsSingularAnimationVerification
             var y = b.Submeshes.Single(m => m.MeshName == x.MeshName);
             Require(x.TextureWidth == y.TextureWidth && x.TextureHeight == y.TextureHeight &&
                     (x.TextureData ?? []).SequenceEqual(y.TextureData ?? []) && x.IsDoubleSided == y.IsDoubleSided &&
-                    x.BaseColorR == y.BaseColorR && x.BaseColorG == y.BaseColorG && x.BaseColorB == y.BaseColorB &&
-                    x.BaseColorA == y.BaseColorA &&
-                    x.AlphaMode == y.AlphaMode && x.AlphaCutoff == y.AlphaCutoff,
+                    ExactComponentMatch(x.BaseColorR, y.BaseColorR) && ExactComponentMatch(x.BaseColorG, y.BaseColorG) && ExactComponentMatch(x.BaseColorB, y.BaseColorB) &&
+                    ExactComponentMatch(x.BaseColorA, y.BaseColorA) &&
+                    x.AlphaMode == y.AlphaMode && ExactComponentMatch(x.AlphaCutoff, y.AlphaCutoff),
                 "CPU material / texture binding changed");
         }
     }
@@ -313,9 +349,12 @@ internal static class NdsSingularAnimationVerification
         Require(variant is >= 0 and <= 3, "Synthetic variant");
         // 0: locally collinear, 1: coincident locals, 2: collapsed posed,
         // 3: identical locals and influences. Only the first two are real triangles.
-        var locals = variant == 1 || variant == 3 ? new[] { Vector3.Zero, Vector3.Zero, Vector3.Zero }
-            : variant == 0 ? new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitX * 2 }
-            : new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY };
+        Vector3[] locals = variant switch
+        {
+            1 or 3 => [Vector3.Zero, Vector3.Zero, Vector3.Zero],
+            0 => [Vector3.Zero, Vector3.UnitX, Vector3.UnitX * 2],
+            _ => [Vector3.Zero, Vector3.UnitX, Vector3.UnitY]
+        };
         var targets = variant < 2
             ? new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }
             : new[] { Vector3.Zero, Vector3.UnitX, Vector3.Zero };
@@ -333,7 +372,7 @@ internal static class NdsSingularAnimationVerification
             });
             var posed = variant == 3 ? Vector3.Zero : targets[i];
             group.Vertices.Add(new NdsVertex(posed, Vector4.One, Vector2.Zero, variant == 3 ? 0 : i)
-                { LocalPosition = locals[i] });
+            { LocalPosition = locals[i] });
         }
 
         group.Indices.AddRange([0, 1, 2]);
@@ -347,11 +386,16 @@ internal static class NdsSingularAnimationVerification
         Require(NdsGeometryFile.TryParseValidated(header, out var geometry), "Synthetic geometry header");
         NdsGeometryWriter.PopulateNdsGeometry(document, geometry!, [group], skin: new NdsSkinAssignment
         {
-            SkeletonIndex = 0, BoneByProvenance = new Dictionary<int, int> { [0] = 0, [1] = 1, [2] = 2 },
+            SkeletonIndex = 0,
+            BoneByProvenance = new Dictionary<int, int> { [0] = 0, [1] = 1, [2] = 2 },
             UseLocalPositions = true
         });
         Require(document.TriangleCount == (variant < 2 ? 1 : 0), "Posed-space triangle filtering");
-        if (variant >= 2) return;
+        if (variant >= 2)
+        {
+            return;
+        }
+
         var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
         Require(glb != null && triangles == 1, "Synthetic GLB export");
         save?.Invoke(document.Name + ".glb", glb!);
@@ -383,7 +427,10 @@ internal static class NdsSingularAnimationVerification
 
     internal static void Require(bool condition, string message)
     {
-        if (!condition) throw new InvalidDataException(message);
+        if (!condition)
+        {
+            throw new InvalidDataException(message);
+        }
     }
 
     internal sealed record Case(string Name, uint Id, uint AnimationId, int Frames, int Triangles, int SingularBinds);

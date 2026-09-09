@@ -179,7 +179,9 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
         var ps2OnlyMaterials = ps2ByMaterial.Keys.Except(pcByMaterial.Keys).OrderBy(k => k).ToArray();
 
         foreach (var materialChecksum in sharedMaterials)
+        {
             Assert.Equal(0, CountMissingPositions(pcByMaterial[materialChecksum], ps2ByMaterial[materialChecksum]));
+        }
 
         Assert.Equal([0x18717436u, 0x18717444u, 0x4D6C149Eu, 0x9F1F8202u], pcOnlyMaterials);
         Assert.Equal([0x18717437u, 0x18717445u, 0x4D6C149Fu, 0x9F1F8203u], ps2OnlyMaterials);
@@ -266,7 +268,7 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
         foreach (var v in verts.Where(v => v.HasNormal))
         {
             var len = v.Normal.Length();
-            Assert.True(len > 0.9f && len < 1.1f, $"Normal not unit length: {len}");
+            Assert.True(len is > 0.9f and < 1.1f, $"Normal not unit length: {len}");
         }
     }
 
@@ -287,7 +289,9 @@ public sealed class ThawPs2SkinFileTests(TestPaths paths)
             {
                 var data = File.ReadAllBytes(file);
                 if (!ThawPs2SkinFile.IsThawPs2Skin(data))
+                {
                     continue;
+                }
 
                 var scene = ThawPs2SkinFile.Parse(data);
                 totalTriangles += CountUniqueTriangles(

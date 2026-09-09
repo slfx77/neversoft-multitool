@@ -293,10 +293,11 @@ internal static class Ps2GeomVifVertexDecoder
                 var matchesLastPositionCmd =
                     lastPositionUnpackCmd != 0 &&
                     (cmd & 0x7E) == 0x6C &&
-                    currentBatch.PositionOffset < 0 &&
-                    currentBatch.ColorOffset < 0 &&
-                    currentBatch.UvOffset < 0 &&
-                    currentBatch.NormalOffset < 0 &&
+                    currentBatch is
+                    {
+                        PositionOffset: < 0, ColorOffset: < 0,
+                        UvOffset: < 0, NormalOffset: < 0
+                    } &&
                     num > 1;
 
                 if (stmodActive && (cmd & 0x7E) == 0x6C)
@@ -384,7 +385,7 @@ internal static class Ps2GeomVifVertexDecoder
         // we're depending on positional sanity AFTER the GIF-tag prologue skip lands
         // the right UNPACK). The original ±1M envelope was sized to mask the
         // wrong-attribute bug.
-        const float SanityLimit = 200_000f;
+        const float sanityLimit = 200_000f;
         for (var i = 0; i < batch.PositionCount; i++)
         {
             var preview = ReadPosition(data, batch, i, center);
@@ -395,7 +396,7 @@ internal static class Ps2GeomVifVertexDecoder
 
             var (px0, py0, pz0, _) = preview.Value;
             if (!float.IsFinite(px0) || !float.IsFinite(py0) || !float.IsFinite(pz0) ||
-                Math.Abs(px0) > SanityLimit || Math.Abs(py0) > SanityLimit || Math.Abs(pz0) > SanityLimit)
+                Math.Abs(px0) > sanityLimit || Math.Abs(py0) > sanityLimit || Math.Abs(pz0) > sanityLimit)
             {
                 return [];
             }
@@ -681,28 +682,21 @@ internal static class Ps2GeomVifVertexDecoder
     /// </summary>
     internal readonly record struct Ps2GeomBatch(Ps2Vertex[] Vertices, int VifStart, int VifEnd);
 
-    private struct VifBatch
+    private struct VifBatch()
     {
-        public int PositionOffset;
+        public int PositionOffset = -1;
         public int PositionCount;
         public bool PositionIs16Bit;
-        public int UvOffset;
+        public int UvOffset = -1;
         public int UvCount;
         public bool UvIs16Bit;
         public bool UvIs32Bit;
         public int UvComponentCount;
-        public int NormalOffset;
+        public int NormalOffset = -1;
         public int NormalCount;
-        public int ColorOffset;
+        public int ColorOffset = -1;
         public int ColorCount;
         public bool ColorIs3Byte;
 
-        public VifBatch()
-        {
-            PositionOffset = -1;
-            UvOffset = -1;
-            NormalOffset = -1;
-            ColorOffset = -1;
-        }
     }
 }

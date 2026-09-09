@@ -15,7 +15,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Nds;
 ///     a word with their parameters following, so a single wrong parameter width
 ///     desynchronises the stream within a few words.
 ///     The corpus test adds a second, independent check the decoder cannot fake: the
-///     header declares the model's own bounding box, and a decode with the wrong
+///     header declares the model's own bounding box, and a decoder with the wrong
 ///     vertex format, fixed-point scale or matrix convention will not reproduce it.
 /// </summary>
 public sealed class NdsGeometryTests(TestPaths paths)
@@ -39,7 +39,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         // records are not a fixed 12 bytes in every file.
         var file = BuildGeometry(8, [], [0x00000000u]);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
-        Assert.Equal(84 + 8, parsed!.DisplayListStart);
+        Assert.Equal(84 + 8, parsed.DisplayListStart);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         var file = BuildGeometry(12, [96 + 8], [0u, 0u]);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
-        Assert.Equal(96, parsed!.DisplayListStart);
+        Assert.Equal(96, parsed.DisplayListStart);
         Assert.Equal(104, parsed.DisplayListEnd);
         Assert.Equal([104], parsed.SubObjectOffsets);
     }
@@ -79,7 +79,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
             1u, 0u
         ]);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
-        Assert.Equal(parsed!.DisplayListEnd,
+        Assert.Equal(parsed.DisplayListEnd,
             NdsDisplayList.Walk(file, parsed.DisplayListStart, parsed.DisplayListEnd, null));
     }
 
@@ -156,14 +156,14 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
         var files = 0;
         var exact = 0;
         var triangles = 0;
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             byte[] data;
             try
@@ -176,17 +176,21 @@ public sealed class NdsGeometryTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParse(data, out var geometry))
+            {
                 continue;
+            }
 
             files++;
-            if (NdsDisplayList.Walk(data, geometry!.DisplayListStart, geometry.DisplayListEnd, null)
+            if (NdsDisplayList.Walk(data, geometry.DisplayListStart, geometry.DisplayListEnd, null)
                 == geometry.DisplayListEnd)
             {
                 exact++;
             }
 
             foreach (var group in NdsGxInterpreter.Run(data, geometry))
+            {
                 triangles += group.Indices.Count / 3;
+            }
         }
 
         Assert.Equal(expectedFiles, files);
@@ -211,13 +215,13 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
         var matches = 0;
         var total = 0;
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             byte[] data;
             try
@@ -230,13 +234,20 @@ public sealed class NdsGeometryTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry) || geometry.JointCount != 0)
+            {
                 continue;
+            }
+
             if (UsesRuntimeMatrix(data, geometry))
+            {
                 continue;
+            }
 
             var groups = NdsGxInterpreter.Run(data, geometry);
             if (!TryMeasure(groups, out var measured, out var centre))
+            {
                 continue;
+            }
 
             total++;
             // Both halves of the box: the extents say the model is the right SIZE,
@@ -271,7 +282,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
@@ -281,7 +292,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var modelsLoadingA4X4 = 0;
         var modelsWithProjection = 0;
         var cameraVertices = 0;
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             byte[] data;
             try
@@ -294,7 +305,9 @@ public sealed class NdsGeometryTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 continue;
+            }
 
             var loads4X4 = false;
             var projection = false;
@@ -302,7 +315,10 @@ public sealed class NdsGeometryTests(TestPaths paths)
                 (opcode, p, _) =>
                 {
                     if (opcode != NdsGxCommand.MatrixLoad4x4 || p.Length < 16 || projection)
+                    {
                         return;
+                    }
+
                     loads4X4 = true;
                     // A GX projection: -1 in m[11], 0 in m[15], no shear in m[3]/m[7],
                     // positive scales on the diagonal.
@@ -314,17 +330,27 @@ public sealed class NdsGeometryTests(TestPaths paths)
             {
                 cameras++;
                 if (projection)
+                {
                     camerasWithProjection++;
+                }
+
                 foreach (var group in NdsGxInterpreter.Run(data, geometry))
+                {
                     cameraVertices += group.Indices.Count;
+                }
             }
             else
             {
                 models++;
                 if (loads4X4)
+                {
                     modelsLoadingA4X4++;
+                }
+
                 if (projection)
+                {
                     modelsWithProjection++;
+                }
             }
         }
 
@@ -336,11 +362,28 @@ public sealed class NdsGeometryTests(TestPaths paths)
 
     public static TheoryData<string, string, string, string> CameraCases()
     {
-        var data = new TheoryData<string, string, string, string>();
-        // cameras / models / models that load a 4x4 at all (the control's teeth)
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, "102/1065/0");
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, "309/1095/0");
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, "440/1730/0");
+        var data = new TheoryData<string, string, string, string>()
+        {
+            // cameras / models / models that load a 4x4 at all (the control's teeth)
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                "102/1065/0"
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                "309/1095/0"
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                "440/1730/0"
+            }
+        };
         return data;
     }
 
@@ -351,9 +394,13 @@ public sealed class NdsGeometryTests(TestPaths paths)
         NdsDisplayList.Walk(data, file.DisplayListStart, file.DisplayListEnd, (opcode, p, _) =>
         {
             if (opcode == NdsGxCommand.MatrixStore)
+            {
                 stored |= 1u << (int)(p[0] & 31);
+            }
             else if (opcode == NdsGxCommand.MatrixRestore && (stored & (1u << (int)(p[0] & 31))) == 0)
+            {
                 external = true;
+            }
         });
         return external;
     }
@@ -419,7 +466,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var file = BuildTexturedGeometry(7);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
 
-        var subObject = Assert.Single(parsed!.SubObjects);
+        var subObject = Assert.Single(parsed.SubObjects);
         Assert.Equal(7, subObject.TextureIndex);
         var site = Assert.Single(subObject.PatchSites);
         Assert.InRange(site, parsed.DisplayListStart, parsed.DisplayListEnd - 4);
@@ -433,7 +480,7 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var file = BuildTexturedGeometry(7);
         Assert.True(NdsGeometryFile.TryParse(file, out var parsed));
 
-        var group = Assert.Single(NdsGxInterpreter.Run(file, parsed!));
+        var group = Assert.Single(NdsGxInterpreter.Run(file, parsed));
         Assert.Equal(7, group.Material.TextureIndex);
         Assert.Equal(NdsTextureFormat.Palette16, group.Material.TextureFormat);
     }
@@ -445,7 +492,9 @@ public sealed class NdsGeometryTests(TestPaths paths)
         interpreter.Execute(NdsGxCommand.TexImageParam, [0x4DB30000u]);
         interpreter.Execute(NdsGxCommand.BeginVertices, [0u]);
         for (var i = 0; i < 3; i++)
+        {
             interpreter.Execute(NdsGxCommand.Vertex16, [(uint)(i * 0x10), 0u]);
+        }
 
         Assert.Equal(-1, Assert.Single(interpreter.Groups).Material.TextureIndex);
     }
@@ -493,16 +542,16 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
-        var banks = ReadBanks(gob!);
+        var banks = ReadBanks(gob);
         var sites = 0;
         var onTexture = 0;
         var textured = 0;
         var resolved = 0;
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             byte[] data;
             try
@@ -515,31 +564,41 @@ public sealed class NdsGeometryTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 continue;
+            }
 
             var wanted = new HashSet<int>();
             foreach (var subObject in geometry.SubObjects)
-            foreach (var site in subObject.PatchSites)
-                wanted.Add(site);
+            {
+                foreach (var site in subObject.PatchSites)
+                {
+                    wanted.Add(site);
+                }
+            }
+
             sites += wanted.Count;
 
             NdsDisplayList.Walk(data, geometry.DisplayListStart, geometry.DisplayListEnd,
                 (opcode, _, offset) =>
                 {
                     if (opcode == NdsGxCommand.TexImageParam && wanted.Contains(offset))
+                    {
                         onTexture++;
+                    }
                 });
 
             var groups = NdsGxInterpreter.Run(data, geometry);
-            if (!groups.Any(g => g.Indices.Count > 0 && g.Material.HasTexture
-                                                     && g.Material.TextureIndex >= 0))
+            if (!groups.Any(g => g.Indices.Count > 0 && g.Material is { HasTexture: true, TextureIndex: >= 0 }))
             {
                 continue;
             }
 
             textured++;
             if (NdsTextureBankResolver.Resolve(groups, banks) != null)
+            {
                 resolved++;
+            }
         }
 
         Assert.Equal(expected, $"{onTexture}/{sites} {resolved}/{textured}");
@@ -577,7 +636,9 @@ public sealed class NdsGeometryTests(TestPaths paths)
             }
 
             if (NdsTextureBank.TryParseValidated(data, Length, out var bank))
+            {
                 banks.Add(bank);
+            }
         }
 
         return banks;
@@ -585,10 +646,27 @@ public sealed class NdsGeometryTests(TestPaths paths)
 
     public static TheoryData<string, string, string, string> TextureCases()
     {
-        var data = new TheoryData<string, string, string, string>();
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, "4578/4578 461/866");
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, "9619/9619 280/946");
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, "11154/11154 324/1330");
+        var data = new TheoryData<string, string, string, string>()
+        {
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                "4578/4578 461/866"
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                "9619/9619 280/946"
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                "11154/11154 324/1330"
+            }
+        };
         return data;
     }
 
@@ -635,7 +713,9 @@ public sealed class NdsGeometryTests(TestPaths paths)
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(start - 4), (uint)recordAt);
 
         for (var i = 0; i < list.Count; i++)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(start + i * 4), list[i]);
+        }
 
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(recordAt + 4), (uint)textureIndex);
         BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(recordAt + 8), 1);
@@ -646,10 +726,27 @@ public sealed class NdsGeometryTests(TestPaths paths)
 
     public static TheoryData<string, string, string, string> BoundsCases()
     {
-        var data = new TheoryData<string, string, string, string>();
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, "731/808");
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, "793/808");
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, "944/973");
+        var data = new TheoryData<string, string, string, string>()
+        {
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                "731/808"
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                "793/808"
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                "944/973"
+            }
+        };
         return data;
     }
 
@@ -657,7 +754,10 @@ public sealed class NdsGeometryTests(TestPaths paths)
     {
         var data = new TheoryData<string, string, string, int>();
         foreach (var (build, rom, gob, files) in Carts)
+        {
             data.Add(build, rom, gob, files);
+        }
+
         return data;
     }
 
@@ -666,7 +766,10 @@ public sealed class NdsGeometryTests(TestPaths paths)
         var interpreter = new NdsGxInterpreter();
         interpreter.Execute(NdsGxCommand.BeginVertices, [(uint)mode]);
         for (var i = 0; i < vertices; i++)
+        {
             interpreter.Execute(NdsGxCommand.Vertex16, [(uint)(i * 0x10), 0u]);
+        }
+
         return Assert.Single(interpreter.Groups);
     }
 
@@ -691,9 +794,15 @@ public sealed class NdsGeometryTests(TestPaths paths)
 
         var table = start - subObjectOffsets.Length * 4;
         for (var i = 0; i < subObjectOffsets.Length; i++)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(table + i * 4), (uint)subObjectOffsets[i]);
+        }
+
         for (var i = 0; i < displayList.Length; i++)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(start + i * 4), displayList[i]);
+        }
+
         return file;
     }
 }

@@ -44,7 +44,7 @@ internal static class NdsEmbeddedAnimationDiscovery
                     continue;
                 }
 
-                var clipSource = new NdsAnimationSource(source, index, clip.Frames);
+                var clipSource = new NdsAnimationSource(source, index);
                 probes.Add(new AnimationProbe(
                     clipSource,
                     clipSource.DisplayName,

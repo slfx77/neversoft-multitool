@@ -87,7 +87,9 @@ public sealed class UnpackCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

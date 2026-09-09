@@ -62,7 +62,9 @@ public sealed class PsxLibraryOutputNamingTests
         finally
         {
             if (Directory.Exists(outputDirectory))
+            {
                 Directory.Delete(outputDirectory, true);
+            }
         }
     }
 
@@ -87,7 +89,9 @@ public sealed class PsxLibraryOutputNamingTests
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(headerOffset + 24), 8);
 
         for (var offset = headerOffset + 28; offset < data.Length; offset += sizeof(ushort))
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), color);
+        }
 
         return data;
     }

@@ -69,14 +69,7 @@ public static class SkaModelDocumentBuilder
         // malformed file repeats frame zero, the last serialized record is
         // authoritative. Validate only after selecting it: an invalid later
         // event must not silently fall back to an earlier valid projection.
-        SkaCustomKey? frameZeroFov = null;
-        foreach (var key in animation.CustomKeys)
-        {
-            if (key.Type == 1 && key.Timestamp == 0)
-            {
-                frameZeroFov = key;
-            }
-        }
+        var frameZeroFov = animation.CustomKeys.LastOrDefault(static key => key is { Type: 1, Timestamp: 0 });
 
         if (frameZeroFov?.Fov is not { } horizontalFov ||
             !float.IsFinite(horizontalFov) || horizontalFov <= 0f || horizontalFov >= MathF.PI)

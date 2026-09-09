@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -9,6 +10,8 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class ZodiacAnimationCommandTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedParsedNumbers = [0, 1, 1, 65536];
+
     [CorpusFact]
     public void InitialRiderSelectionExportsDistinctNativeFramesWithOrderedSamplesAndSourceBytes()
     {
@@ -22,10 +25,10 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
                 JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "zodiac-animation-manifest.json")));
             var manifest = json.RootElement;
             var timeline = manifest.GetProperty("timeline");
-            Assert.Equal(ZodiacAnimationTimeline.TimingPolicy, timeline.GetProperty("timingPolicy").GetString());
+            Assert.Equal(ZodiacAnimationTimeline.NativeTimingPolicy, timeline.GetProperty("timingPolicy").GetString());
             Assert.Contains("no inferred FPS", timeline.GetProperty("timingPolicy").GetString());
             var samples = timeline.GetProperty("samples").EnumerateArray().ToArray();
-            Assert.Equal(new[] { 0, 0, 1, 36, 37, 37 },
+            Assert.Equal([0, 0, 1, 36, 37, 37],
                 samples.Select(sample => sample.GetProperty("tick").GetInt32()));
             Assert.Equal(4128, samples[0].GetProperty("physicalFrame").GetInt32());
             Assert.Equal(samples[0].GetProperty("physicalFrame").GetInt32(),
@@ -71,8 +74,11 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
             }
 
             foreach (var sample in manifest.GetProperty("samples").EnumerateArray())
+            {
                 Assert.Equal(frameNames[sample.GetProperty("physicalFrame").GetInt32()],
                     sample.GetProperty("outputName").GetString());
+            }
+
             Assert.Equal(prc, File.ReadAllBytes(input));
             Assert.Equal(carrier, File.ReadAllBytes(archive));
         });
@@ -92,8 +98,8 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
                 JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "zodiac-animation-manifest.json")));
             var manifest = json.RootElement;
             var samples = manifest.GetProperty("timeline").GetProperty("samples").EnumerateArray().ToArray();
-            Assert.Equal(new[] { 10, 0, 1 }, samples.Select(sample => sample.GetProperty("tick").GetInt32()));
-            Assert.Equal(new[] { 100, 100, 122 },
+            Assert.Equal([10, 0, 1], samples.Select(sample => sample.GetProperty("tick").GetInt32()));
+            Assert.Equal([100, 100, 122],
                 samples.Select(sample => sample.GetProperty("globalCounter").GetInt32()));
             Assert.All(samples, sample =>
             {
@@ -168,8 +174,11 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
             Assert.Equal(JsonValueKind.Null, manifest.GetProperty("board").ValueKind);
             Assert.Equal(JsonValueKind.Null, manifest.GetProperty("textureBank").ValueKind);
             foreach (var frame in manifest.GetProperty("frames").EnumerateArray())
+            {
                 Assert.Empty(ModelRoot.Load(Path.Combine(output, frame.GetProperty("outputName").GetString()!))
                     .LogicalImages);
+            }
+
             Assert.Equal(1,
                 ZodiacAnimationCommand.Execute(input, archive, Path.Combine(root, "invalid"), 1, 0, "0",
                     outfitIndex: 0));
@@ -180,11 +189,14 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
     [Fact]
     public void LiteralSampleBoundsCancellationAndValidEmptyGeometryAreExplicit()
     {
-        Assert.Equal(new[] { 0, 1, 1, 65536 }, ZodiacAnimationCommand.ParseNumbers("0,1,1,65536", false));
+        Assert.Equal(ExpectedParsedNumbers, ZodiacAnimationCommand.ParseNumbers("0,1,1,65536", false));
         Assert.Equal(new[] { int.MinValue, 0, int.MaxValue },
             ZodiacAnimationCommand.ParseNumbers("-2147483648,0,2147483647", true));
         foreach (var value in new[] { "", "0,1,", "0,2,1", "-1", "65537", "1.0", new string('1', 65537) })
+        {
             Assert.Throws<ArgumentException>(() => ZodiacAnimationCommand.ParseNumbers(value, false));
+        }
+
         Assert.Throws<ArgumentException>(() =>
             ZodiacAnimationCommand.ParseNumbers(string.Join(',', Enumerable.Repeat("0", 4097)), false));
         using var token = new CancellationTokenSource();
@@ -211,7 +223,7 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
         return (input, archive, prc, carrier);
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "zodiac-animation-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -221,13 +233,7 @@ public sealed class ZodiacAnimationCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("zodiac-animation-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected animation test cleanup directory");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, Path.GetTempPath(), "zodiac-animation-");
         }
     }
 }

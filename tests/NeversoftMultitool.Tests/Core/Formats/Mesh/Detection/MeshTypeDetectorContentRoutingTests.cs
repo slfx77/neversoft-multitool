@@ -262,9 +262,15 @@ public class MeshTypeDetectorContentRoutingTests
     {
         var data = new byte[length];
         if (length >= 4)
+        {
             BitConverter.GetBytes(type).CopyTo(data, 0);
+        }
+
         if (length >= 8)
+        {
             BitConverter.GetBytes(payloadSize).CopyTo(data, 4);
+        }
+
         return data;
     }
 }

@@ -27,14 +27,14 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
         // Retained corroboration: Sample/thug/Code/Sk/Objects/cutscenedetails.cpp
         // 4002-4075, 4422-4427 and 4897-4939. ObjectInfo +0 is ObjectName,
         // +14 is the composite object, +18 its parent, +1C the OBA index.
-        // Boned animation precedes moving objects; heads need this frame's neck.
+        // Boned animation precedes moving objects, heads need this frame's neck.
         AssertInstructions(data,
             (0x8EE5C, 0x0C023A07u), (0x8EE64, 0x0C0241E6u),
             // GetBoneName(index) must equal ObjectName before recording index.
             (0x91C60, 0x0C005600u), (0x91C64, 0x02002825u),
             (0x91C68, 0x8E640000u), (0x91C6C, 0x14820003u),
             (0x91C78, 0xAE70001Cu),
-            // Missing OBA index (-1) skips this branch; each Q is sixteen bytes.
+            // Missing OBA index (-1) skips this branch, each Q is sixteen bytes.
             (0x90B5C, 0x8E04001Cu), (0x90B60, 0x2405FFFFu),
             (0x90B64, 0x10850022u), (0x90B80, 0x8E05001Cu),
             (0x90B84, 0x00052900u), (0x90B88, 0x00A42021u),
@@ -46,7 +46,7 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
             (0x90BDC, 0xD8B80000u), (0x90BE0, 0xF8980000u), // authored OBA T
             (0x90BE8, 0x0C023CBEu)); // update_model_component
 
-        // lv.q; vneg.t; sv.q: negate only raw quaternion XYZ, not W.
+        // lv.q, vneg.t, sv.q: negate only raw quaternion XYZ, not W.
         // The following scalar arithmetic is the ordinary quaternion matrix.
         // No fixed 90-degree correction is active (retained source 4909-4922).
         AssertInstructions(data,
@@ -65,7 +65,7 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
 
         // cutscenedetails.cpp 4007-4011: this is numeric authored naming, not
         // TOC adjacency, filename similarity, or an equal-bone-count heuristic.
-        // The runtime links any such parent; a portable importer may be stricter.
+        // The runtime links any such parent, a portable importer may be stricter.
         AssertInstructions(data,
             (0x91A30, 0x8E650000u), (0x91A38, 0x0C023B28u),
             (0x91A3C, 0x24A5FFFFu), // get_object_info(ObjectName - 1), delay slot
@@ -74,7 +74,7 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
             // Non-null parent takes precedence over the object's OBA index.
             (0x909BC, 0x8E040018u), (0x909C0, 0x10800066u),
             (0x909C8, 0x8E100018u),
-            // Parent skeleton component 222756D5; bone_neck 5A0E0860.
+            // Parent skeleton component 222756D5, bone_neck 5A0E0860.
             (0x909CC, 0x3C052227u), (0x909D0, 0x24A556D5u),
             (0x909F4, 0x0C029CDEu), (0x90A00, 0x3C045A0Eu),
             (0x90A04, 0x24950860u), (0x90A14, 0x0C00969Bu), // GetBonePosition
@@ -84,9 +84,9 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
             (0x90A6C, 0x0C0095FDu)); // GetBoneMatrix(neck)
 
         // Source 4853-4895: position = parent.position + neck.position *
-        // parent.display; orientation = neck.matrix * parent.objectWorld.
+        // parent.display, orientation = neck.matrix * parent.objectWorld.
         // F000A488's ordinary memory output is first * second, as independently
-        // pinned in SkaRemixRuntimeTransformTests; load registers make order explicit.
+        // pinned in SkaRemixRuntimeTransformTests, load registers make order explicit.
         AssertInstructions(data,
             (0x90AB4, 0xDA630030u), (0x90AC0, 0xDA600000u), // first: neck
             (0x90AC4, 0xDAA70030u), (0x90AD0, 0xDAA40000u), // second: parent world
@@ -106,7 +106,7 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
         AssertSpans(data,
             (0x8F2F8, 0x1A8, "7F73E620EB1E991BA4FE36A0DFEDB372F9C1673956F33A38AE4AC661CE649806"));
 
-        // cutscenedetails.cpp 4703-4772: hidden originals skip rendering;
+        // cutscenedetails.cpp 4703-4772: hidden originals skip rendering,
         // references replace the recipient model, not the original CUT pose.
         // s0 retains the original object, s1 becomes the referenced object,
         // s3 is its model, s2 points to the original object's copied world matrix.
@@ -230,12 +230,16 @@ public sealed class PspCutObjectPlacementRuntimeTests(TestPaths paths)
     private static void AssertSpans(byte[] data, params (int Address, int Length, string Hash)[] spans)
     {
         foreach (var span in spans)
+        {
             Assert.Equal(span.Hash, Hash(data.AsSpan(TextFileOffset + span.Address, span.Length)));
+        }
     }
 
     private static void AssertInstructions(byte[] data, params (int Address, uint Word)[] instructions)
     {
         foreach (var (address, word) in instructions)
+        {
             Assert.Equal(word, U32(data, TextFileOffset + address));
+        }
     }
 }

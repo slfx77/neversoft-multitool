@@ -8,8 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Video;
 /// <summary>
 ///     The next-gen compound video suffixes routed 2026-08-26. Every routing
 ///     check in the CLI, the probe and the Video tab previously used
-///     <see cref="Path.GetExtension" />, which sees only ".xen" for
-///     <c>foo.bik.xen</c> — so 1,062 files / 17.9 GiB of Bink across THAW,
+///     <see cref="Path.GetExtension(string)" />, which sees only ".xen" for
+///     <c>foo.bik.xen</c> â€” so 1,062 files / 17.9 GiB of Bink across THAW,
 ///     Project 8 and Proving Ground were invisible to all three. The newly
 ///     routed classes are content-gated so that pointing the tool at unrelated
 ///     files stays a no-op instead of becoming a hard error.
@@ -177,7 +177,7 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
     [Fact]
     public void IsFfmpegVideo_LegacySuffixes_StayUngated()
     {
-        // .sfd/.pss/.bik routed before this change and did not content-check;
+        // .sfd/.pss/.bik routed before this change and did not content-check,
         // keeping them ungated means no existing behaviour shifts.
         Assert.True(FfmpegVideoFormats.IsFfmpegVideo(Path.Combine("in", "a.sfd")));
         Assert.True(FfmpegVideoFormats.IsFfmpegVideo(Path.Combine("in", "b.PSS")));
@@ -200,9 +200,9 @@ public sealed class FfmpegVideoFormatsTests : IDisposable
 
     /// <summary>
     ///     The duplicate-stem guard and the converter's output name must use the
-    ///     same rule. Under the old <see cref="Path.GetFileNameWithoutExtension" />
+    ///     same rule. Under the old <see cref="Path.GetFileNameWithoutExtension(string)" />
     ///     rule "credits.bik" and "credits.bik.xen" produced two DIFFERENT keys
-    ///     ("credits" and "credits.bik") so the guard stayed silent — while the
+    ///     ("credits" and "credits.bik") so the guard stayed silent â€” while the
     ///     converter wrote both to one file. The corpus has no such directory
     ///     today, so this is a correctness requirement rather than a live bug.
     /// </summary>

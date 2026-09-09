@@ -34,12 +34,14 @@ public sealed class GbaCollisionSurfaceTests(TestPaths paths)
         var bytes = new byte[cellCount * Samples * Samples * 4];
         var at = 0;
         for (var y = 0; y < grid.Height; y++)
-        for (var x = 0; x < grid.Width; x++)
         {
-            foreach (var h in grid.SampleCell(rom, x, y, Samples))
+            for (var x = 0; x < grid.Width; x++)
             {
-                BitConverter.TryWriteBytes(bytes.AsSpan(at, 4), h);
-                at += 4;
+                foreach (var h in grid.SampleCell(rom, x, y, Samples))
+                {
+                    BitConverter.TryWriteBytes(bytes.AsSpan(at, 4), h);
+                    at += 4;
+                }
             }
         }
 
@@ -72,7 +74,7 @@ public sealed class GbaCollisionSurfaceTests(TestPaths paths)
         Assert.Equal(width, grid.Width);
         Assert.Equal(height, grid.Height);
 
-        var bytes = SampleLevel(rom!, levels[index], out _);
+        var bytes = SampleLevel(rom, levels[index], out _);
         Assert.Equal(sha, Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
@@ -88,7 +90,7 @@ public sealed class GbaCollisionSurfaceTests(TestPaths paths)
         var cells = 0;
         foreach (var level in levels)
         {
-            var bytes = SampleLevel(rom!, level, out var count);
+            var bytes = SampleLevel(rom, level, out var count);
             cells += count;
             sha.TransformBlock(bytes, 0, bytes.Length, null, 0);
         }
@@ -112,11 +114,13 @@ public sealed class GbaCollisionSurfaceTests(TestPaths paths)
             var probe = GbaCollisionSurface.ShapeTransform(shape, 0x0400, 0x0900);
             Assert.True(seen.Add(probe), $"shape {shape} duplicates another transform");
             for (var u = 0; u <= span; u += span / 4)
-            for (var v = 0; v <= span; v += span / 4)
             {
-                var (a, b) = GbaCollisionSurface.ShapeTransform(shape, u, v);
-                Assert.InRange(a, 0, span);
-                Assert.InRange(b, 0, span);
+                for (var v = 0; v <= span; v += span / 4)
+                {
+                    var (a, b) = GbaCollisionSurface.ShapeTransform(shape, u, v);
+                    Assert.InRange(a, 0, span);
+                    Assert.InRange(b, 0, span);
+                }
             }
         }
 
@@ -135,12 +139,18 @@ public sealed class GbaCollisionSurfaceTests(TestPaths paths)
         var sloped = 0;
         var flat = 0;
         for (var y = 0; y < grid.Height; y++)
-        for (var x = 0; x < grid.Width; x++)
         {
-            if (grid.IsSloped(rom, x, y))
-                sloped++;
-            else
-                flat++;
+            for (var x = 0; x < grid.Width; x++)
+            {
+                if (grid.IsSloped(rom, x, y))
+                {
+                    sloped++;
+                }
+                else
+                {
+                    flat++;
+                }
+            }
         }
 
         // Both classes must be well represented: an all-flat result would mean the

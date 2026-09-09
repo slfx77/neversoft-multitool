@@ -27,7 +27,7 @@ internal static class RwChunkReader
     internal const uint RW_PLANE_SECTION = 0x000A;
     internal const uint RW_WORLD = 0x000B;
     internal const uint RW_SKIN_PLG = 0x0116;
-    internal const uint RW_BINMESH_PLG = 0x050E;
+    // RW_BINMESH_PLG = 0x050E: native binary-mesh plugin chunk identifier.
     internal const uint RW_NS_MATERIAL_PLG = 0x0294AF01;
 
     internal static (uint type, uint size, uint version) ReadChunkHeader(byte[] data, ref int offset)

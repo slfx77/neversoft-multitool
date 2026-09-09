@@ -62,7 +62,9 @@ public sealed class N64AudioInspectCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

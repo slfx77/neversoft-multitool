@@ -13,20 +13,15 @@ namespace NeversoftMultitool.Core.Formats;
 ///     <see cref="AssetSource.FileSystemPath" /> is always null; callers that
 ///     truly need a path must degrade to byte-based APIs.
 /// </summary>
-public sealed class ArchiveAssetSource : AssetSource
+public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry entry) : AssetSource
 {
-    public ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry entry)
-    {
-        Backend = backend;
-        Entry = entry;
-    }
 
     /// <summary>The archive this source reads from; exposed so consumers that need</summary>
     /// <summary>to enumerate all entries (e.g. skeleton scoring) can.</summary>
-    public ArchiveAssetBackend Backend { get; }
+    public ArchiveAssetBackend Backend { get; } = backend;
 
     /// <summary>The specific entry this source represents within the archive.</summary>
-    public ArchiveEntry Entry { get; }
+    public ArchiveEntry Entry { get; } = entry;
 
     public override string DisplayName => $"{Backend.DisplayPath}::{Entry.FullName}";
     public override string EntryName => Entry.Name;
@@ -43,21 +38,8 @@ public sealed class ArchiveAssetSource : AssetSource
 
     public override byte[]? TryReadCompanion(string nameWithExtension)
     {
-        var entry = FindCompanionEntry(nameWithExtension);
-        return entry == null ? null : Backend.ReadEntryBytes(entry);
-    }
-
-    /// <summary>
-    ///     Reads a companion only when exactly one matching basename belongs to
-    ///     this entry's archive directory. Unlike <see cref="TryReadCompanion(string)" />,
-    ///     this never uses the archive-wide unique-basename fallback.
-    /// </summary>
-    internal byte[]? TryReadSameDirectoryCompanion(string nameWithExtension)
-    {
-        var entry = FindSameDirectoryCompanionEntry(
-            GetEntryBasename(nameWithExtension),
-            out _);
-        return entry == null ? null : Backend.ReadEntryBytes(entry);
+        var companionEntry = FindCompanionEntry(nameWithExtension);
+        return companionEntry == null ? null : Backend.ReadEntryBytes(companionEntry);
     }
 
     public override byte[]? TryReadCompanion(
@@ -76,6 +58,19 @@ public sealed class ArchiveAssetSource : AssetSource
         }
 
         return null;
+    }
+
+    /// <summary>
+    ///     Reads a companion only when exactly one matching basename belongs to
+    ///     this entry's archive directory. Unlike <see cref="TryReadCompanion(string)" />,
+    ///     this never uses the archive-wide unique-basename fallback.
+    /// </summary>
+    internal byte[]? TryReadSameDirectoryCompanion(string nameWithExtension)
+    {
+        var companionEntry = FindSameDirectoryCompanionEntry(
+            GetEntryBasename(nameWithExtension),
+            out _);
+        return companionEntry == null ? null : Backend.ReadEntryBytes(companionEntry);
     }
 
     private ArchiveEntry? FindCompanionEntry(string nameWithExtension)

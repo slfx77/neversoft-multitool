@@ -77,7 +77,7 @@ public sealed class PsxAnimatedMeshExtrasTests
 
     /// <summary>
     ///     Exports the document and returns the single mesh's extras object,
-    ///     re-parsed so it outlives the GLB's own JsonDocument. Asserting
+    ///     reparsed so it outlives the GLB's own JsonDocument. Asserting
     ///     exactly one extras block also catches the metadata landing on the
     ///     wrong mesh.
     /// </summary>
@@ -85,7 +85,7 @@ public sealed class PsxAnimatedMeshExtrasTests
     {
         var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.NotNull(glbBytes);
-        using var json = ParseGlbJson(glbBytes!);
+        using var json = ParseGlbJson(glbBytes);
 
         var extras = json.RootElement.GetProperty("meshes").EnumerateArray()
             .Where(static mesh => mesh.TryGetProperty("extras", out _))

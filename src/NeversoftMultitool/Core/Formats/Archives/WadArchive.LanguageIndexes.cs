@@ -269,7 +269,7 @@ public static partial class WadArchive
                device.Equals("CLOCK$", StringComparison.OrdinalIgnoreCase) ||
                device.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
                device.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase) ||
-               (device.Length == 4 && device[3] is >= '1' and <= '9' &&
+               (device is [_, _, _, >= '1' and <= '9'] &&
                 (device.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
                  device.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)));
     }

@@ -34,7 +34,9 @@ internal static class AudioProcessRunner
         }
 
         using var ioCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        using var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
+        using var process = new Process();
+        process.StartInfo = startInfo;
+        process.EnableRaisingEvents = true;
         var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         EventHandler exited = (_, _) => exit.TrySetResult();
         process.Exited += exited;
@@ -107,7 +109,7 @@ internal static class AudioProcessRunner
                         exit.TrySetResult();
                     }
 
-                    await exit.Task.WaitAsync(CleanupGrace).ConfigureAwait(false);
+                    await exit.Task.WaitAsync(CleanupGrace, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or TimeoutException or NotSupportedException)
@@ -131,7 +133,7 @@ internal static class AudioProcessRunner
             {
                 try
                 {
-                    await drain.WaitAsync(CleanupGrace).ConfigureAwait(false);
+                    await drain.WaitAsync(CleanupGrace, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -176,7 +178,7 @@ internal static class AudioProcessRunner
     private sealed class DiagnosticBuffer
     {
         private const int HalfCapacity = MaximumRetainedErrorCharacters / 2;
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
         private readonly StringBuilder _head = new();
         private char[]? _tail;
         private int _tailLength;

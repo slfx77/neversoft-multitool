@@ -82,7 +82,7 @@ public static class Ps2GeomFile
         }
 
         var preamble = Ps2MdlPreamble.TryParse(data, vifStart);
-        var bones = preamble is { Bones: { Count: > 0 } } ? preamble.Bones : null;
+        var bones = preamble is { Bones.Count: > 0 } ? preamble.Bones : null;
 
         // Level MDLs (0x7EA7357B) carry no bone section but thousands of preamble records; the
         // leaves among them drive the authoritative sub-chunk list (see ParseLevelMdlFromLeaves
@@ -167,12 +167,12 @@ public static class Ps2GeomFile
         var size = max - min;
         var center = (min + max) * 0.5f;
         var maxDim = Math.Max(size.X, Math.Max(size.Y, size.Z));
-        const float MaxLocalDimension = 50f;
-        const float MaxOriginOffset = 8f;
-        return maxDim < MaxLocalDimension
-               && Math.Abs(center.X) < MaxOriginOffset
-               && Math.Abs(center.Y) < MaxOriginOffset
-               && Math.Abs(center.Z) < MaxOriginOffset;
+        const float maxLocalDimension = 50f;
+        const float maxOriginOffset = 8f;
+        return maxDim < maxLocalDimension
+               && Math.Abs(center.X) < maxOriginOffset
+               && Math.Abs(center.Y) < maxOriginOffset
+               && Math.Abs(center.Z) < maxOriginOffset;
     }
 
     /// <summary>
@@ -197,14 +197,14 @@ public static class Ps2GeomFile
         }
 
         var ratio = minDim / maxDim;
-        const float LodAspectThreshold = 0.2f;
-        return ratio < LodAspectThreshold;
+        const float lodAspectThreshold = 0.2f;
+        return ratio < lodAspectThreshold;
     }
 
     /// <summary>
     ///     Coherence filter. Decoded positions for a correctly-paired batch should cluster
-    ///     inside the leaf's [centre ± size] bounding box. False-positive scanner hits — brute-
-    ///     force batch starts whose data happens to contain valid-looking VIF opcodes — produce
+    ///     inside the leaf's [centre ± size] bounding box. False-positive scanner hits —
+    ///     brute-force batch starts whose data happens to contain valid-looking VIF opcodes — produce
     ///     garbage vertices that still pass the ±1M sanity envelope but land hundreds of units
     ///     away from the matched leaf's sector. Those are what generate the scattered polygons
     ///     piercing the scene. Reject any batch whose centroid is further than

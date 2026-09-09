@@ -43,7 +43,7 @@ public sealed partial class ThawGraphFile
 
         public int MemberIndex { get; }
         public IReadOnlyList<ThawGraphExternalTable> Tables { get; }
-        public IReadOnlyList<ThawGraphResolvedRoot> FlatRoots { get; }
+        public ThawGraphResolvedRoot[] FlatRoots { get; }
     }
 
     private sealed partial class GraphReader

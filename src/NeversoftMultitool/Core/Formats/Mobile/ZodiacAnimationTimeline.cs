@@ -6,17 +6,17 @@ namespace NeversoftMultitool.Core.Formats.Mobile;
 /// <summary>Audited Zodiac animation state in native update units, with no assumed wall-clock rate.</summary>
 public sealed class ZodiacAnimationTimeline
 {
-    public const string TimingPolicy =
+    public const string NativeTimingPolicy =
         "Native signed 8.8 cursor per explicit update; source endpoint/reset/reversal rules and signed tick remap; no inferred FPS";
 
     public const int MaximumUpdate = 65536;
     public const int MaximumSamples = 4096;
-    public const int GlobalCounterOffset = 0x18DCB0;
-    private readonly GbaThps4RiderModel.ModelInfo model;
+    // Native GlobalCounterOffset: ARM-relative 0x18DCB0.
+    private readonly GbaThps4RiderModel.ModelInfo _model;
 
     private ZodiacAnimationTimeline(GbaThps4RiderModel.ModelInfo model, string modelSha256)
     {
-        this.model = model;
+        _model = model;
         ModelSha256 = modelSha256;
     }
 
@@ -54,7 +54,7 @@ public sealed class ZodiacAnimationTimeline
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(updates);
         token.ThrowIfCancellationRequested();
-        if ((uint)selection.Clip >= model.ClipCount || selection.Mode > 3 || selection.Step is < 0 or > 65536)
+        if ((uint)selection.Clip >= _model.ClipCount || selection.Mode > 3 || selection.Step is < 0 or > 65536)
         {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Choose a source clip, mode 0..3 and step 0..65536");
@@ -81,9 +81,9 @@ public sealed class ZodiacAnimationTimeline
                 "Counter transitions require exactly one explicit counter per update sample; ordinary modes require none");
         }
 
-        var at = model.ClipTableOffset + selection.Clip * 4;
-        var first = I16(model.Data, at);
-        var count = I16(model.Data, at + 2);
+        var at = _model.ClipTableOffset + selection.Clip * 4;
+        var first = I16(_model.Data, at);
+        var count = I16(_model.Data, at + 2);
         if (count <= 0 || first < 0)
         {
             throw new InvalidDataException("Clip is empty or exceeds the signed native tick domain");
@@ -110,8 +110,11 @@ public sealed class ZodiacAnimationTimeline
 
             state = state with
             {
-                Mode = 4, CounterStart = start, CounterEnd = transition.TargetTick,
-                CounterOrigin = transition.Origin, CounterDivisor = 256 / selection.Step
+                Mode = 4,
+                CounterStart = start,
+                CounterEnd = transition.TargetTick,
+                CounterOrigin = transition.Origin,
+                CounterDivisor = 256 / selection.Step
             };
         }
 
@@ -150,8 +153,8 @@ public sealed class ZodiacAnimationTimeline
 
             var tick = state.Cursor >> 8;
             var absolute = unchecked(first + tick);
-            int? physical = (uint)absolute < model.TickCount ? I16(model.Data, model.RemapOffset + absolute * 2) : null;
-            if (physical is { } value && (uint)value >= model.FrameCount)
+            int? physical = (uint)absolute < _model.TickCount ? I16(_model.Data, _model.RemapOffset + absolute * 2) : null;
+            if (physical is { } value && (uint)value >= _model.FrameCount)
             {
                 physical = null;
             }
@@ -160,9 +163,9 @@ public sealed class ZodiacAnimationTimeline
                 (uint)tick < count, physical == null ? "unavailable-native-frame" : "selected");
         }
 
-        return new Result(ZodiacNativeData.SupportedArmSha256, ModelSha256, TimingPolicy, selection, at,
-            model.Data.AsSpan(at, 4).ToArray(), model.RemapOffset,
-            model.Data.AsSpan(model.RemapOffset, model.TickCount * 2).ToArray(), samples);
+        return new Result(ZodiacNativeData.SupportedArmSha256, ModelSha256, NativeTimingPolicy, selection, at,
+            _model.Data.AsSpan(at, 4).ToArray(), _model.RemapOffset,
+            _model.Data.AsSpan(_model.RemapOffset, _model.TickCount * 2).ToArray(), samples);
     }
 
     internal static State Advance(State state, int? counter = null)

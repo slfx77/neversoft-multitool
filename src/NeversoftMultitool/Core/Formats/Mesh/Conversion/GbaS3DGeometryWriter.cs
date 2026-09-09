@@ -84,15 +84,9 @@ internal static class GbaS3DGeometryWriter
     /// <summary>The model whose header this carved record is, located by content.</summary>
     internal static GbaS3DModel.ModelInfo Locate(GbaS3DNativeSource native)
     {
-        foreach (var model in GbaS3DModel.FindModels(native.Rom))
-        {
-            if (native.Rom.AsSpan(model.Offset, GbaS3DModel.HeaderSize).SequenceEqual(native.Record))
-            {
-                return model;
-            }
-        }
-
-        throw new InvalidDataException("The record is not an S3D header of the companion ROM");
+        return GbaS3DModel.FindModels(native.Rom).FirstOrDefault(model =>
+                   native.Rom.AsSpan(model.Offset, GbaS3DModel.HeaderSize).SequenceEqual(native.Record))
+               ?? throw new InvalidDataException("The record is not an S3D header of the companion ROM");
     }
 
     /// <summary>

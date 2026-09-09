@@ -398,11 +398,12 @@ internal static class PsxCoplanarOverlayDetector
             {
                 var top = SelectTopLayer(layerGroups[i], layerGroups[j]);
                 var bottom = ReferenceEquals(top, layerGroups[i]) ? layerGroups[j] : layerGroups[i];
-                foreach (var candidate in top.Where(candidate => bottom.Any(other =>
-                             BoundsOverlap((candidate.Min, candidate.Max), (other.Min, other.Max)))))
+                foreach (var key in top.Where(candidate => bottom.Any(other =>
+                             BoundsOverlap((candidate.Min, candidate.Max), (other.Min, other.Max))))
+                             .Select(static candidate => candidate.Key))
                 {
                     steps ??= [];
-                    steps[candidate.Key] = Math.Max(steps.GetValueOrDefault(candidate.Key, 1), 2);
+                    steps[key] = Math.Max(steps.GetValueOrDefault(key, 1), 2);
                 }
             }
         }
@@ -942,7 +943,6 @@ internal static class PsxCoplanarOverlayDetector
             area += Vector3.Cross(points[2] - points[1], points[3] - points[1]).Length() * 0.5f;
         }
 
-        var centroid = points.Aggregate(Vector3.Zero, static (sum, point) => sum + point) / points.Length;
         var min = points[0];
         var max = points[0];
         for (var i = 1; i < points.Length; i++)
@@ -957,7 +957,6 @@ internal static class PsxCoplanarOverlayDetector
             face,
             points,
             area,
-            centroid,
             min,
             max,
             primary,
@@ -1233,7 +1232,6 @@ internal static class PsxCoplanarOverlayDetector
         PsxFace Face,
         Vector3[] Points,
         float Area,
-        Vector3 Centroid,
         Vector3 Min,
         Vector3 Max,
         CandidatePlane PrimaryPlane,

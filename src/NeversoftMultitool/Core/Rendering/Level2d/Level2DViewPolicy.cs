@@ -26,27 +26,27 @@ public static class Level2DViewPolicy
     }
 
     /// <summary>A short label for a layer, for the picker and for export stems.</summary>
-    public static string LayerLabel(Level2dLayer layer)
+    public static string LayerLabel(Level2DLayer layer)
     {
         return layer switch
         {
-            Level2dLayer.Art => "Artwork",
-            Level2dLayer.CollisionHeightfield => "Collision",
-            Level2dLayer.CollisionOverArt => "Collision over artwork",
-            Level2dLayer.CollisionDiagnostic => "Collision diagnostic",
+            Level2DLayer.Art => "Artwork",
+            Level2DLayer.CollisionHeightfield => "Collision",
+            Level2DLayer.CollisionOverArt => "Collision over artwork",
+            Level2DLayer.CollisionDiagnostic => "Collision diagnostic",
             _ => layer.ToString()
         };
     }
 
     /// <summary>The suffix a layer's exported PNG carries, so the file says which it is.</summary>
-    public static string LayerStemSuffix(Level2dLayer layer)
+    public static string LayerStemSuffix(Level2DLayer layer)
     {
         return layer switch
         {
-            Level2dLayer.Art => "",
-            Level2dLayer.CollisionHeightfield => "_collision",
-            Level2dLayer.CollisionOverArt => "_overlay",
-            Level2dLayer.CollisionDiagnostic => "_collision-diagnostic",
+            Level2DLayer.Art => "",
+            Level2DLayer.CollisionHeightfield => "_collision",
+            Level2DLayer.CollisionOverArt => "_overlay",
+            Level2DLayer.CollisionDiagnostic => "_collision-diagnostic",
             _ => "_" + layer.ToString().ToLowerInvariant()
         };
     }

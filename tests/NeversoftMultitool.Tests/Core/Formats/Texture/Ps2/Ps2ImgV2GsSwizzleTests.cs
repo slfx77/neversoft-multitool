@@ -58,7 +58,9 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
 
         Assert.Equal(expectSuccess, result.Success);
         if (!expectSuccess)
+        {
             Assert.Contains("MXL", result.ErrorMessage!, StringComparison.Ordinal);
+        }
     }
 
     /// <summary>
@@ -151,14 +153,19 @@ public class Ps2ImgV2GsSwizzleTests(TestPaths paths)
                      paths.SampleBuildsDir!, "*.img.ps2", SearchOption.AllDirectories))
         {
             var data = File.ReadAllBytes(file);
-            if (data.Length < 32 || BitConverter.ToUInt32(data, 0) != 2) continue;
+            if (data.Length < 32 || BitConverter.ToUInt32(data, 0) != 2)
+            {
+                continue;
+            }
 
             var word = BitConverter.ToUInt32(data, 24);
             counts[word] = counts.GetValueOrDefault(word) + 1;
 
             var result = Ps2TexFile.Parse(data);
             if (!result.Success || result.Textures.Count != 1 || result.Textures[0].Pixels == null)
+            {
                 failures.Add($"{Path.GetFileName(file)}: {result.ErrorMessage ?? "no texture"}");
+            }
         }
 
         Assert.True(failures.Count == 0,

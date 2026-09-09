@@ -12,12 +12,12 @@ internal static class ZodiacCorpus
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().FirstOrDefault(value =>
             value.GetProperty("status").GetString() == "imported"
             && value.GetProperty("title").GetProperty("id").GetString() == "thps4-zodiac");
         Assert.SkipWhen(variant.ValueKind == JsonValueKind.Undefined, "Imported Zodiac corpus unavailable.");
-        var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
+        var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
         return File.ReadAllBytes(Directory.GetFiles(directory, "*.prc", SearchOption.AllDirectories).Single());
     }
 
@@ -26,13 +26,13 @@ internal static class ZodiacCorpus
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var variants = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(variant => variant.GetProperty("status").GetString() == "imported"
                               && variant.GetProperty("title").GetProperty("id").GetString() == "thps4-zodiac")
             .ToArray();
         Assert.SkipWhen(variants.Length == 0, "Imported Zodiac corpus unavailable.");
-        var directory = Path.Combine(root!, variants[0].GetProperty("outputPath").GetString()!);
+        var directory = Path.Combine(root, variants[0].GetProperty("outputPath").GetString()!);
         var archive =
             File.ReadAllBytes(Directory.GetFiles(directory, "THSL.dat", SearchOption.AllDirectories).Single());
         var entry = ZodiacArchive.GetFileList(archive).Single(entry => entry.Name == name);
@@ -44,9 +44,9 @@ internal static class ZodiacCorpus
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null, "GBA corpus unavailable.");
-        var directory = Directory.GetDirectories(root!, "*Pro Skater 4*GBA*").FirstOrDefault();
+        var directory = Directory.GetDirectories(root, "*Pro Skater 4*GBA*").FirstOrDefault();
         Assert.SkipWhen(directory == null, "THPS4 GBA corpus unavailable.");
-        return File.ReadAllBytes(Directory.GetFiles(directory!, "*.gba").Single());
+        return File.ReadAllBytes(Directory.GetFiles(directory, "*.gba").Single());
     }
 
     internal static byte[] MinimalModel(int clips = 1)
@@ -98,7 +98,11 @@ internal static class ZodiacCorpus
             data.AddRange(model.AsSpan(i, Math.Min(8, model.Length - i)).ToArray());
         }
 
-        while (data.Count % 4 != 0) data.Add(0);
+        while (data.Count % 4 != 0)
+        {
+            data.Add(0);
+        }
+
         return data.ToArray();
     }
 
@@ -111,11 +115,19 @@ internal static class ZodiacCorpus
     {
         var data = new byte[748];
         uint[] header = [44, 192, 224, 0, 0, 0, 236, 2, 2, 2, 3];
-        for (var i = 0; i < header.Length; i++) Word(data, i * 4, header[i]);
+        for (var i = 0; i < header.Length; i++)
+        {
+            Word(data, i * 4, header[i]);
+        }
+
         Word(data, 76, 0x10000002); // tile 1: red/green top corners
         Word(data, 104, 0x30000004); // blue/white bottom corners
         data.AsSpan(108, 64).Fill(5); // tile 2: yellow, 8bpp
-        for (var i = 0; i < 16; i++) data[176 + i] = (byte)i;
+        for (var i = 0; i < 16; i++)
+        {
+            data[176 + i] = (byte)i;
+        }
+
         Word(data, 208, 1);
         Word(data, 212, 0x40000001);
         Word(data, 216, 0x80000001);
@@ -124,10 +136,16 @@ internal static class ZodiacCorpus
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(226, 2), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(232, 2), mapOpcode);
         if (mapOpcode >> 14 >= 2)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(234, 2), 1);
+        }
+
         ushort[] colours = [0, 0x001F, 0x03E0, 0x7C00, 0x7FFF, 0x03FF];
         for (var i = 0; i < colours.Length; i++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(236 + i * 2, 2), colours[i]);
+        }
+
         return data;
     }
 }

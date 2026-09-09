@@ -7,7 +7,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ThugGameMidletSceneCorpusTests(TestPaths paths)
 {
-    // Generated independently from struct decoding and the static Java
+    private static readonly int[] ExpectedDefinitionCounts = [37, 43, 38, 37, 40, 30, 19];
+    private static readonly int[] ExpectedInstanceCounts = [70, 80, 106, 78, 87, 72, 94];
+    private static readonly int[] ExpectedAdjacencyLengths = [1292, 1425, 2466, 1159, 1573, 1441, 735];
+    private static readonly int[] ExpectedSceneTotals = [244, 39, 26, 220, 587];
+
+    // Generated independently of struct decoding and the static Java
     // loader/draw source by tools/research/mobile-jamdat/inspect_gamemidlet_scene.py.
     private static readonly string[] TypedHashes =
     [
@@ -26,11 +31,11 @@ public sealed class ThugGameMidletSceneCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported GameMIDlet corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var directories = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("platform").GetString() == "J2ME")
-            .SelectMany(item => Directory.GetFiles(Path.Combine(root!, item.GetProperty("outputPath").GetString()!),
+            .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!),
                 "s.box", SearchOption.AllDirectories))
             .Select(path => Path.GetDirectoryName(path)!).ToArray();
         Assert.Equal(2, directories.Length);
@@ -41,9 +46,9 @@ public sealed class ThugGameMidletSceneCorpusTests(TestPaths paths)
             {
                 var file = ThugGameMidletSceneFile.Parse(File.ReadAllBytes(Path.Combine(directory, $"l{level}.bin")));
                 Assert.Equal(TypedHashes[level], Fingerprint(file));
-                Assert.Equal(new[] { 37, 43, 38, 37, 40, 30, 19 }[level], file.Definitions.Count);
-                Assert.Equal(new[] { 70, 80, 106, 78, 87, 72, 94 }[level], file.Instances.Count);
-                Assert.Equal(new[] { 1292, 1425, 2466, 1159, 1573, 1441, 735 }[level], file.AdjacencyBytes.Length);
+                Assert.Equal(ExpectedDefinitionCounts[level], file.Definitions.Count);
+                Assert.Equal(ExpectedInstanceCounts[level], file.Instances.Count);
+                Assert.Equal(ExpectedAdjacencyLengths[level], file.AdjacencyBytes.Length);
                 Assert.Equal(file.ResourceFile.MetadataLength, file.MetadataEnd);
                 Assert.Equal(file.Instances.Count, file.Adjacency.Count);
                 Assert.Equal(file.AdjacencyBytes,
@@ -68,7 +73,7 @@ public sealed class ThugGameMidletSceneCorpusTests(TestPaths paths)
                 total[4] += file.Instances.Count;
             }
 
-            Assert.Equal(new[] { 244, 39, 26, 220, 587 }, total);
+            Assert.Equal(ExpectedSceneTotals, total);
         }
     }
 
@@ -77,32 +82,54 @@ public sealed class ThugGameMidletSceneCorpusTests(TestPaths paths)
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Add(file.DefinitionMarker, file.DefinitionTableOffset, file.Definitions.Count);
         foreach (var item in file.Definitions)
+        {
             Add(item.Index, item.MetadataOffset, item.ImageIndex, item.SourceX, item.SourceY, item.ClipWidth,
                 item.ClipHeight,
                 item.ExtentX, item.ExtentY, item.ExtentDepth, item.Flags);
+        }
+
         Add(file.BackgroundMarker, file.BackgroundDefinitionTableOffset, file.BackgroundDefinitions.Count);
         foreach (var item in file.BackgroundDefinitions)
+        {
             Add(item.Index, item.MetadataOffset, item.ImageIndex, item.Flags, item.VerticalOrigin, item.DepthExtent,
                 item.AuthoredE, item.AuthoredF, item.SourceX, item.SourceY, item.TileWidth, item.TileHeight);
+        }
+
         Add(file.LayerTableOffset, file.Layers.Count);
         foreach (var item in file.Layers)
+        {
             Add(item.Index, item.MetadataOffset, item.InitialSegmentIndex, item.ParallaxShift);
+        }
+
         Add(file.SegmentTableOffset, file.Segments.Count);
         foreach (var item in file.Segments)
+        {
             Add(item.Index, item.MetadataOffset, item.Layer, item.DefinitionIndex, item.RepeatOrGapLength,
                 item.Elevation,
                 item.Depth, item.CumulativeStartX, item.CumulativeEndXExclusive);
+        }
+
         Add(file.InstanceTableOffset, file.Instances.Count);
         foreach (var item in file.Instances)
+        {
             Add(item.Index, item.MetadataOffset, item.DefinitionIndex, item.X, item.Elevation, item.Depth,
                 item.StateBits,
                 item.Layer, item.ExtentX, item.ExtentY, item.ExtentDepth, item.AuthoredJ, item.AuthoredK);
+        }
+
         Add(file.AdjacencyHeaderOffset, file.AdjacencyBytes.Length, file.AdjacencyOffsets.Count);
-        foreach (var offset in file.AdjacencyOffsets) Add(offset);
+        foreach (var offset in file.AdjacencyOffsets)
+        {
+            Add(offset);
+        }
+
         foreach (var item in file.Adjacency)
         {
             Add(item.Index, item.Offset, item.EndOffset, item.InstanceIds.Count);
-            foreach (var id in item.InstanceIds) Add(id);
+            foreach (var id in item.InstanceIds)
+            {
+                Add(id);
+            }
         }
 
         Add(file.MetadataEnd);

@@ -187,11 +187,17 @@ public static class GbaLaterCollisionSurface
             return null;
         }
 
-        var revision = ValidateLaterRecords(rom, recordsOffset, surfacesOffset, maxRecord)
-            ? CellRevision.Underground
-            : ValidateThps4Records(rom, recordsOffset, surfacesOffset, maxRecord)
+        CellRevision? revision;
+        if (ValidateLaterRecords(rom, recordsOffset, surfacesOffset, maxRecord))
+        {
+            revision = CellRevision.Underground;
+        }
+        else
+        {
+            revision = ValidateThps4Records(rom, recordsOffset, surfacesOffset, maxRecord)
                 ? CellRevision.Thps4
-                : (CellRevision?)null;
+                : null;
+        }
         if (revision == null)
         {
             return null;
@@ -280,8 +286,8 @@ public static class GbaLaterCollisionSurface
         if (HasGameCodePrefix(rom, "BH9"u8))
         {
             return TryGetPinnedRuntimeFunctionWord(
-                rom, 0x0200820C, 0x0804E3FD, out var sk8landWords)
-                ? new RuntimeState(0, sk8landWords)
+                rom, 0x0200820C, 0x0804E3FD, out var sk8LandWords)
+                ? new RuntimeState(0, sk8LandWords)
                 : null;
         }
 
@@ -518,20 +524,6 @@ public static class GbaLaterCollisionSurface
             ValidateCell(x, y);
             var record = _records[_cellRecordIndex[y * Width + x]];
             return BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(8, 2));
-        }
-
-        public bool IsSloped(ReadOnlySpan<byte> rom, int x, int y)
-        {
-            var samples = SampleCell(rom, x, y, 3);
-            for (var i = 1; i < samples.Length; i++)
-            {
-                if (samples[i] != samples[0])
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private void ValidateCell(int x, int y)

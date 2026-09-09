@@ -18,8 +18,7 @@ internal sealed record N64SfxCueReferencePlayback(
     string CueVolumeApplicationBasis)
 {
     public bool IsRenderable =>
-        AliasResolution.Status == N64CompiledSfxAliasMapResolver.ResolvedStatus &&
-        AliasResolution.EffectIndex.HasValue;
+        AliasResolution is { Status: N64CompiledSfxAliasMapResolver.ResolvedStatus, EffectIndex: not null };
 
     public int RequireEffectIndex()
     {

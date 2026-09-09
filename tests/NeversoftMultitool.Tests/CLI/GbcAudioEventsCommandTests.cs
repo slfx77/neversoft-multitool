@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -32,7 +33,7 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
             Assert.Equal("Accepted", record.GetProperty("selection").GetProperty("effectRequestResult").GetString());
             Assert.Equal(1, record.GetProperty("selection").GetProperty("musicSlot").GetInt32());
             Assert.Equal(2, record.GetProperty("selection").GetProperty("effectSlot").GetInt32());
-            Assert.Equal(GbcAudioEventsCommand.MaximumEvents, record.GetProperty("maximumEvents").GetInt32());
+            Assert.Equal(GbcAudioEventsCommand.ExportEventLimit, record.GetProperty("maximumEvents").GetInt32());
             foreach (var artifact in record.GetProperty("artifacts").EnumerateArray())
             {
                 var bytes = File.ReadAllBytes(Path.Combine(output, artifact.GetProperty("path").GetString()!));
@@ -42,7 +43,7 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
 
             Assert.Equal(4, record.GetProperty("artifacts").GetArrayLength());
             Assert.True(Directory.GetFiles(output).Sum(path => new FileInfo(path).Length) <=
-                        GbcAudioEventsCommand.MaximumOutputBytes);
+                        GbcAudioEventsCommand.ExportByteLimit);
 
             // Check the CLI request/step contract against the separately tested state API.
             // Native correctness is covered by the BizHawk/source golden test classes.
@@ -192,14 +193,14 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
         }
     }
 
-    private void WithSource(bool sequel, Action<string, string, byte[]> action)
+    private void WithSource(bool sequel, [JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var source =
             paths.FindSampleFile(
                 sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
                 "game.gbc");
         Assert.SkipWhen(source == null, "THPS1/2 GBC cartridge not available");
-        var original = File.ReadAllBytes(source!);
+        var original = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-audio-events-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -211,14 +212,7 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-audio-events-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC audio test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-audio-events-test-");
         }
     }
 

@@ -79,7 +79,7 @@ public sealed class SpuStereoMusicStreamTests
         var probe = VagDecoder.Probe(BuildStereoFixture(2));
 
         Assert.NotNull(probe);
-        Assert.Equal(48000, probe!.SampleRate);
+        Assert.Equal(48000, probe.SampleRate);
         Assert.Equal(2, probe.Channels);
         Assert.False(probe.HasHeader);
     }

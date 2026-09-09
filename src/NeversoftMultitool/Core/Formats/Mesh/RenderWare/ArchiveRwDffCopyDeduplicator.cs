@@ -28,7 +28,7 @@ internal static class ArchiveRwDffCopyDeduplicator
                          .Where(index => candidates[index].Fingerprint.HasValue)
                          .GroupBy(index => candidates[index].Fingerprint!.Value))
             {
-                if (!fingerprintGroup.Any(index => candidates[index].NestingDepth == 0))
+                if (fingerprintGroup.All(index => candidates[index].NestingDepth != 0))
                 {
                     continue;
                 }

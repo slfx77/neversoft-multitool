@@ -120,7 +120,6 @@ public sealed partial class ThawGraphFile
         int maximumEncodedPngBytes,
         int maximumIntegerElements)
     {
-        private readonly byte[] _data = data;
         private readonly ThawGraphFile _graph = new();
         private readonly List<ThawGraphNode> _nodes = [];
         private readonly List<ThawGraphReference> _references = [];
@@ -145,7 +144,7 @@ public sealed partial class ThawGraphFile
                     roots.Add(Object());
                 }
 
-                if (_position != _data.Length || _nodes.Count != _graph.DeclaredNodes)
+                if (_position != data.Length || _nodes.Count != _graph.DeclaredNodes)
                 {
                     throw Invalid("Root/node counts or member EOF do not close exactly");
                 }
@@ -208,7 +207,7 @@ public sealed partial class ThawGraphFile
                     var target = tag - 2;
                     if (_externalContext != null)
                     {
-                        if (target < _externalContext.FlatRoots.Count)
+                        if (target < _externalContext.FlatRoots.Length)
                         {
                             var external = _externalContext.FlatRoots[target];
                             _references.Add(new ThawGraphReference(offset, tag, external.Node?.Index, "external",
@@ -216,7 +215,7 @@ public sealed partial class ThawGraphFile
                             return external.Node == null ? null : -1 - target;
                         }
 
-                        target -= _externalContext.FlatRoots.Count;
+                        target -= _externalContext.FlatRoots.Length;
                     }
 
                     if (target >= _nodes.Count || !_nodes[target].Parsed)
@@ -393,12 +392,12 @@ public sealed partial class ThawGraphFile
 
         private ReadOnlySpan<byte> Raw(int count)
         {
-            if (count < 0 || count > _data.Length - _position)
+            if (count < 0 || count > data.Length - _position)
             {
                 throw Invalid($"Truncated/invalid length {count} at offset {_position}");
             }
 
-            var result = _data.AsSpan(_position, count);
+            var result = data.AsSpan(_position, count);
             _position += count;
             return result;
         }

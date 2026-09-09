@@ -175,7 +175,9 @@ public sealed class MeshCommandGbaAnimationTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

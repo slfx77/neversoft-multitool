@@ -27,9 +27,8 @@ internal static partial class GbcThps12LevelsExport
             batch.Add(stem + "/palette-effective-rgb555.bin", "nativeFullBrightnessRepackedPalette", index, null,
                 () => catalog.ReadEffectivePalette(index));
             batch.Add(stem + "/script.bin", "nativeStageSetupScript", index, null, () => catalog.ReadScript(index));
-            foreach (var chunk in level.Chunks)
+            foreach (var chunkIndex in level.Chunks.Select(chunk => chunk.Index))
             {
-                var chunkIndex = chunk.Index;
                 batch.Add($"{stem}/chunk_{chunkIndex:D2}.bin", "splitPlaneMetatileChunk", index, chunkIndex,
                     () => catalog.ReadChunk(index, chunkIndex));
             }

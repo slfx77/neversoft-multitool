@@ -362,62 +362,62 @@ public sealed class PspLevelFile
             switch (command)
             {
                 case 0x0B: // RET
-                {
-                    if (argument != 0)
+                    {
+                        if (argument != 0)
                         {
                             throw new InvalidDataException("PSP level GE RET has a nonzero argument");
                         }
 
                         var hasNewTexture = sawPaletteAddress || sawBaseAddress;
-                    if (sawPaletteAddress != sawBaseAddress)
-                    {
-                        throw new InvalidDataException(
-                            $"PSP level GE list {listStart} changes only one of CLUT/base texture address");
-                    }
-
-                    if (hasNewTexture)
-                    {
-                        ValidateMipCommands(state, pointersSeen, widthsSeen, sizesSeen, listStart);
-                        var key = CreateTextureKey(state, h.TextureBlobBytes, listStart);
-                        if (!textureByKey.TryGetValue(key, out var texture))
+                        if (sawPaletteAddress != sawBaseAddress)
                         {
-                            var checksum = checked(TextureChecksumBase + (uint)textures.Count);
-                            texture = DecodeTexture(
-                                data.AsSpan(layout.TextureBlob, CheckedInt(h.TextureBlobBytes, "texture blob bytes")),
-                                key,
-                                checksum,
-                                buildPixels,
-                                listStart);
-                            textureByKey.Add(key, texture);
-                            textures.Add(texture);
+                            throw new InvalidDataException(
+                                $"PSP level GE list {listStart} changes only one of CLUT/base texture address");
                         }
 
-                        state.TextureChecksum = texture.Checksum;
+                        if (hasNewTexture)
+                        {
+                            ValidateMipCommands(state, pointersSeen, widthsSeen, sizesSeen, listStart);
+                            var key = CreateTextureKey(state, h.TextureBlobBytes, listStart);
+                            if (!textureByKey.TryGetValue(key, out var texture))
+                            {
+                                var checksum = checked(TextureChecksumBase + (uint)textures.Count);
+                                texture = DecodeTexture(
+                                    data.AsSpan(layout.TextureBlob, CheckedInt(h.TextureBlobBytes, "texture blob bytes")),
+                                    key,
+                                    checksum,
+                                    buildPixels,
+                                    listStart);
+                                textureByKey.Add(key, texture);
+                                textures.Add(texture);
+                            }
+
+                            state.TextureChecksum = texture.Checksum;
+                        }
+
+                        if (!state.TextureChecksum.HasValue)
+                        {
+                            throw new InvalidDataException(
+                                $"PSP level GE list {listStart} has no established texture resource");
+                        }
+
+                        var materialIndex = materials.Count;
+                        materials.Add(state.Snapshot(checked(MaterialChecksumBase + (uint)materialIndex)));
+                        startToMaterial.Add(listStart, materialIndex);
+
+                        if (commandIndex + 1 < commandCount)
+                        {
+                            listStart = commandIndex + 1;
+                            listStarts.Add(listStart);
+                            sawPaletteAddress = false;
+                            sawBaseAddress = false;
+                            Array.Clear(pointersSeen);
+                            Array.Clear(widthsSeen);
+                            Array.Clear(sizesSeen);
+                        }
+
+                        break;
                     }
-
-                    if (!state.TextureChecksum.HasValue)
-                    {
-                        throw new InvalidDataException(
-                            $"PSP level GE list {listStart} has no established texture resource");
-                    }
-
-                    var materialIndex = materials.Count;
-                    materials.Add(state.Snapshot(checked(MaterialChecksumBase + (uint)materialIndex)));
-                    startToMaterial.Add(listStart, materialIndex);
-
-                    if (commandIndex + 1 < commandCount)
-                    {
-                        listStart = commandIndex + 1;
-                        listStarts.Add(listStart);
-                        sawPaletteAddress = false;
-                        sawBaseAddress = false;
-                        Array.Clear(pointersSeen);
-                        Array.Clear(widthsSeen);
-                        Array.Clear(sizesSeen);
-                    }
-
-                    break;
-                }
 
                 case 0x1D: // CULLFACEENABLE
                     RequireBooleanArgument(command, argument, commandIndex);
@@ -440,41 +440,41 @@ public sealed class PspLevelFile
                     state.VOffset = DecodeGeFloat(argument, "V offset", commandIndex);
                     break;
                 case >= 0xA0 and <= 0xA3: // TEXADDR0..3
-                {
-                    var level = command - 0xA0;
-                    state.TexturePointers[level] = argument;
-                    pointersSeen[level] = true;
-                    if (level == 0)
+                    {
+                        var level = command - 0xA0;
+                        state.TexturePointers[level] = argument;
+                        pointersSeen[level] = true;
+                        if (level == 0)
                         {
                             sawBaseAddress = true;
                         }
 
                         break;
-                }
+                    }
                 case >= 0xA8 and <= 0xAB: // TEXBUFWIDTH0..3 (+ address high byte)
-                {
-                    var level = command - 0xA8;
-                    state.BufferWidths[level] = (int)(argument & 0xFFFF);
-                    widthsSeen[level] = true;
-                    break;
-                }
+                    {
+                        var level = command - 0xA8;
+                        state.BufferWidths[level] = (int)(argument & 0xFFFF);
+                        widthsSeen[level] = true;
+                        break;
+                    }
                 case 0xB0: // CLUTADDR
                     state.PalettePointer = argument;
                     sawPaletteAddress = true;
                     break;
                 case >= 0xB8 and <= 0xBB: // TEXSIZE0..3
-                {
-                    var level = command - 0xB8;
-                    state.WidthExponents[level] = (int)(argument & 0xFF);
-                    state.HeightExponents[level] = (int)((argument >> 8) & 0xFF);
-                    if ((argument & 0xFF0000) != 0)
+                    {
+                        var level = command - 0xB8;
+                        state.WidthExponents[level] = (int)(argument & 0xFF);
+                        state.HeightExponents[level] = (int)((argument >> 8) & 0xFF);
+                        if ((argument & 0xFF0000) != 0)
                         {
                             throw new InvalidDataException("PSP level GE texture size has nonzero reserved bits");
                         }
 
                         sizesSeen[level] = true;
-                    break;
-                }
+                        break;
+                    }
                 case 0xC2: // TEXMODE: swizzle + max mip level
                     if ((argument & 0xFFFF) != 1 || argument >> 16 > 3)
                     {
@@ -653,18 +653,18 @@ public sealed class PspLevelFile
             for (var y = 0; y < level.Height; y++)
             {
                 for (var x = 0; x < level.Width; x++)
-            {
-                var xByte = key.PixelFormat == 5 ? x : x / 2;
-                var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
-                var index = key.PixelFormat == 5 ? value : (value >> ((x & 1) * 4)) & 15;
-                if (index >= paletteEntries)
                 {
-                    throw new InvalidDataException(
-                        $"PSP level GE list {listStart} mip {mip} pixel index {index} exceeds its " +
-                        $"{paletteEntries}-entry palette");
-                }
+                    var xByte = key.PixelFormat == 5 ? x : x / 2;
+                    var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
+                    var index = key.PixelFormat == 5 ? value : (value >> ((x & 1) * 4)) & 15;
+                    if (index >= paletteEntries)
+                    {
+                        throw new InvalidDataException(
+                            $"PSP level GE list {listStart} mip {mip} pixel index {index} exceeds its " +
+                            $"{paletteEntries}-entry palette");
+                    }
 
-                if (rgba != null)
+                    if (rgba != null)
                     {
                         palette.Slice(index * 4, 4).CopyTo(rgba.AsSpan((y * level.Width + x) * 4, 4));
                     }
@@ -952,19 +952,24 @@ public sealed class PspLevelFile
 
     private static XbxMaterial CreateMaterial(MaterialDescriptor descriptor)
     {
-        XbxPass[] passes = descriptor.TextureChecksum.HasValue
-            ?
+        XbxPass[] passes = [];
+        if (descriptor.TextureChecksum.HasValue)
+        {
+            var blendMode = descriptor.AlphaBlendEnabled ? 5u : 0u;
+            var uAddressing = descriptor.UClamp ? 3u : 0u;
+            var vAddressing = descriptor.VClamp ? 3u : 0u;
+            passes =
             [
                 new XbxPass
                 {
                     TextureChecksum = descriptor.TextureChecksum.Value,
-                    BlendMode = descriptor.AlphaBlendEnabled ? 5u : 0u,
-                    UAddressing = descriptor.UClamp ? 3u : 0u,
-                    VAddressing = descriptor.VClamp ? 3u : 0u,
+                    BlendMode = blendMode,
+                    UAddressing = uAddressing,
+                    VAddressing = vAddressing,
                     FilteringMode = descriptor.FilteringMode
                 }
-            ]
-            : [];
+            ];
+        }
         return new XbxMaterial
         {
             Checksum = descriptor.MaterialChecksum,

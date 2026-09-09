@@ -213,9 +213,13 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             var closing = qb.Tokens.FindLastIndex(token => token.Type == QbTokenType.EndStruct);
             if (mutation == "mismatched-container")
+            {
                 qb.Tokens[closing] = Token(QbTokenType.EndArray);
+            }
             else
+            {
                 qb.Tokens.RemoveAt(closing);
+            }
         }
 
         Assert.False(PspPakSkinRigResolver.TryReadDeclarations(qb, false, out _));
@@ -265,7 +269,7 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
 
             foreach (var edge in expected)
             {
-                var binding = Assert.Single(map.Bindings.Where(value => value.SkinNameChecksum == edge.SkinKey));
+                var binding = Assert.Single(map.Bindings, value => value.SkinNameChecksum == edge.SkinKey);
                 Assert.Equal(edge.RigKey, binding.SkeletonNameChecksum);
                 var skin = SkinEntry(backend, edge.SkinKey);
                 var rig = RigEntry(backend, edge.RigKey);
@@ -379,11 +383,9 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
             Assert.Equal(bytesB.Length, bytesA.Length);
             Assert.False(bytesB.SequenceEqual(bytesA));
             Assert.Equal(DriverBRigKey,
-                Assert.Single(map.Bindings.Where(edge => edge.SkinNameChecksum == DriverBSkinKey))
-                    .SkeletonNameChecksum);
+                Assert.Single(map.Bindings, edge => edge.SkinNameChecksum == DriverBSkinKey).SkeletonNameChecksum);
             Assert.Equal(DriverARigKey,
-                Assert.Single(map.Bindings.Where(edge => edge.SkinNameChecksum == DriverASkinKey))
-                    .SkeletonNameChecksum);
+                Assert.Single(map.Bindings, edge => edge.SkinNameChecksum == DriverASkinKey).SkeletonNameChecksum);
 
             (rigA.Offset, rigB.Offset) = (rigB.Offset, rigA.Offset);
             foreach (var skinKey in new[] { DriverASkinKey, DriverBSkinKey })
@@ -415,8 +417,8 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         try
         {
             data = File.ReadAllBytes(original.ArchivePath);
-            scriptOffset = Assert.Single(original.Entries.Where(entry =>
-                entry.FullName.EndsWith("cf_legarage_main_scripts.qb.psp", StringComparison.OrdinalIgnoreCase))).Offset;
+            scriptOffset = Assert.Single(original.Entries, entry =>
+                entry.FullName.EndsWith("cf_legarage_main_scripts.qb.psp", StringComparison.OrdinalIgnoreCase)).Offset;
         }
         finally
         {
@@ -461,7 +463,9 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
                 Assert.NotNull(map);
                 Assert.Equal(expectedBindings, map.Bindings.Count);
                 if (expectedBindings == 1)
+                {
                     Assert.Equal(DriverASkinKey, Assert.Single(map.Bindings).SkinNameChecksum);
+                }
             }
             else
             {
@@ -472,7 +476,9 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             backend?.FileSystem.Dispose();
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -506,7 +512,9 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             backend?.FileSystem.Dispose();
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -516,9 +524,15 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
         {
             var candidateType = ReadU32(data, position);
             if (candidateType == 0xB524565F)
+            {
                 break;
+            }
+
             if (candidateType == type && position + ReadU32(data, position + 4) == offset)
+            {
                 return position;
+            }
+
             position += (ReadU32(data, position + 28) & 0x20) != 0 ? 0xC0 : 0x20;
         }
 
@@ -555,14 +569,14 @@ public sealed class PspPakSkinRigResolverTests(TestPaths paths)
 
     private static ArchiveEntry SkinEntry(ArchiveAssetBackend backend, uint key)
     {
-        return Assert.Single(backend.Entries.Where(entry => entry.PakTypeHash == SkinType
-                                                            && entry.PakAssetChecksum == key));
+        return Assert.Single(backend.Entries, entry => entry.PakTypeHash == SkinType
+                                                            && entry.PakAssetChecksum == key);
     }
 
     private static ArchiveEntry RigEntry(ArchiveAssetBackend backend, uint key)
     {
-        return Assert.Single(backend.Entries.Where(entry => entry.PakTypeHash == SkeletonType
-                                                            && entry.PakAssetChecksum == key));
+        return Assert.Single(backend.Entries, entry => entry.PakTypeHash == SkeletonType
+                                                            && entry.PakAssetChecksum == key);
     }
 
     private static QbFile Manifest(params QbToken[][] objects)

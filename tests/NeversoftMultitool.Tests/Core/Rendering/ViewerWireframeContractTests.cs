@@ -22,10 +22,16 @@ public sealed class ViewerWireframeContractTests
         {
             var candidate = Path.Combine(directory, "src", "NeversoftMultitool", "Assets", "mesh-viewer.html");
             if (File.Exists(candidate))
+            {
                 return File.ReadAllText(candidate);
+            }
+
             var parent = Directory.GetParent(directory);
             if (parent == null)
+            {
                 break;
+            }
+
             directory = parent.FullName;
         }
 
@@ -48,7 +54,7 @@ public sealed class ViewerWireframeContractTests
     /// <summary>
     ///     The sky backdrop is camera-locked and surrounds the eye — its
     ///     wireframe would fill the whole viewport. Excluded structurally (the
-    ///     apply traverses the model scene only) plus a per-mesh marker check;
+    ///     wireframe application traverses the model scene only) plus a per-mesh marker check;
     ///     multi-material meshes are real in this viewer, so the material
     ///     array shape must be handled.
     /// </summary>
@@ -124,7 +130,10 @@ public sealed class ViewerWireframeContractTests
                 case '}':
                     depth--;
                     if (depth == 0)
+                    {
                         return source[start..(i + 1)];
+                    }
+
                     break;
             }
         }

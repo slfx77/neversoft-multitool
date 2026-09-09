@@ -6,8 +6,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     Builds a THPS2 GBA character as a 3D model: the shared morph-target skater
 ///     mesh with the character's own outfit colours. Faces group into one
-///     primitive per material, coloured with the mid shade of the material's
-///     palette ramp — the runtime lights across the ramp; the mid shade is the
+///     primitive per material, coloured with the middle shade of the material's
+///     palette ramp — the runtime lights across the ramp; the middle shade is the
 ///     authored colour (verified: it dresses the skater anatomically — skin,
 ///     shirt with logo, pants, shoes, deck). Unlit, like the console's output.
 ///     <para>

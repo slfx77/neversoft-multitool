@@ -14,7 +14,7 @@ public sealed class DhjSceneGeometryWriterTests
         {
             calls[member] = calls.GetValueOrDefault(member) + 1;
             return source.GetValueOrDefault(member);
-        });
+        }, TestContext.Current.CancellationToken);
         Assert.Equal(2, result.Instances.Length);
         Assert.Equal(2, result.Scene.Meshes.Count);
         Assert.Equal(6, result.Scene.TriangleCount);
@@ -47,11 +47,11 @@ public sealed class DhjSceneGeometryWriterTests
         var source = DhjSceneFixture.Resources();
         source.Remove("data/3d/atlas.bmp");
         Assert.Throws<FileNotFoundException>(() =>
-            DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "missing", source.GetValueOrDefault));
+            DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "missing", source.GetValueOrDefault, TestContext.Current.CancellationToken));
         source = DhjSceneFixture.Resources();
         source["data/3d/piece.mtra"] = [0];
         Assert.Throws<InvalidDataException>(() =>
-            DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "bad", source.GetValueOrDefault));
+            DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "bad", source.GetValueOrDefault, TestContext.Current.CancellationToken));
         var calls = 0;
         Assert.Throws<OperationCanceledException>(() => DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "cancel",
             _ =>
@@ -61,7 +61,7 @@ public sealed class DhjSceneGeometryWriterTests
             }, new CancellationToken(true)));
         Assert.Equal(0, calls);
         Assert.Throws<InvalidDataException>(() =>
-            DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "large", _ => new byte[4 * 1024 * 1024 + 1]));
+            DhjSceneGeometryWriter.Build(DhjSceneFixture.Track(), "large", _ => new byte[4 * 1024 * 1024 + 1], TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,12 +70,11 @@ public sealed class DhjSceneGeometryWriterTests
         var source = DhjSceneFixture.Resources();
         source["data/3d/piece.mbac"] = DhjSceneFixture.HiddenModel();
         source.Remove("data/3d/piece.mtra");
-        var small = DhjSceneGeometryWriter.Build(DhjSceneFixture.RepeatedPlacements(1), "hidden",
-            source.GetValueOrDefault);
+        var small = DhjSceneGeometryWriter.Build(DhjSceneFixture.RepeatedPlacements(1), "hidden", source.GetValueOrDefault, TestContext.Current.CancellationToken);
         Assert.Equal(0, small.Scene.TriangleCount);
         Assert.All(small.Instances, instance => Assert.Equal(0, instance.SubmittedTriangles));
         var failure = Assert.Throws<InvalidDataException>(() =>
-            DhjSceneGeometryWriter.Build(DhjSceneFixture.RepeatedPlacements(128), "budget", source.GetValueOrDefault));
+            DhjSceneGeometryWriter.Build(DhjSceneFixture.RepeatedPlacements(128), "budget", source.GetValueOrDefault, TestContext.Current.CancellationToken));
         Assert.Contains("transformed-source", failure.Message);
         using var cancellation = new CancellationTokenSource();
         var calls = 0;

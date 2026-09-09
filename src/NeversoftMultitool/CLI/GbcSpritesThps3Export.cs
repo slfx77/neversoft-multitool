@@ -8,7 +8,7 @@ namespace NeversoftMultitool.CLI;
 /// <summary>THPS3 native source ownership; shared command owns bounded publication.</summary>
 internal static class GbcSpritesThps3Export
 {
-    internal const string SelectionPolicy =
+    internal const string ExportSelectionPolicy =
         "Every PNG uses flip 0 and its default source group palette. --clothing must be 0, a compatibility value without a THPS3 clothing-selector meaning. Explicit player palette rendering is available through the Core API; its 135 source variants remain exported regardless of raster selection";
 
     internal static GbcSpritesCommand.TitlePlan Plan(byte[] rom, GbcSpritesCommand.Selection selection,
@@ -21,7 +21,7 @@ internal static class GbcSpritesThps3Export
                 "THPS3 --clothing must be 0; PNGs use the default source group palette");
         }
 
-        if (selection.FrameIndex.HasValue && !selection.ContextIndex.HasValue)
+        if (selection is { FrameIndex: not null, ContextIndex: null })
         {
             throw new ArgumentException("--frame requires --context");
         }
@@ -34,8 +34,8 @@ internal static class GbcSpritesThps3Export
         }
 
         if (selection.FrameIndex is { } selectedFrame &&
-            !catalog.Contexts[selection.ContextIndex!.Value].Frames
-                .Any(frame => frame.SourceFrameIndex == selectedFrame))
+            catalog.Contexts[selection.ContextIndex!.Value].Frames
+                .All(frame => frame.SourceFrameIndex != selectedFrame))
         {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Frame must be a source frame ID in the selected THPS3 group");
@@ -150,26 +150,26 @@ internal static class GbcSpritesThps3Export
         {
             foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.SourceFrameIndex == selection.FrameIndex))
-        {
-            var path = $"frames/{context.Name}/default_palette/{frame.Name}.png";
-            selectedCount++;
-            files.Add(new GbcSpritesCommand.Planned(path, "sourceBoundSpriteFrame", () =>
             {
-                using var image = catalog.RenderFrame(context.Index, frame.Index, token);
-                var rgba = new byte[image.Width * image.Height * 4];
-                image.CopyPixelDataTo(rgba);
-                using var stream = new MemoryStream();
-                image.SaveAsPng(stream);
-                var png = stream.ToArray();
-                rasters.Add(new GbcSpritesCommand.Raster(context.Index, frame.Index, 0, path, image.Width, image.Height,
-                    frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
-                    Hash(rgba), Hash(png), frame.SourceFrameIndex));
-                return png;
-            }));
-        }
+                var path = $"frames/{context.Name}/default_palette/{frame.Name}.png";
+                selectedCount++;
+                files.Add(new GbcSpritesCommand.Planned(path, "sourceBoundSpriteFrame", () =>
+                {
+                    using var image = catalog.RenderFrame(context.Index, frame.Index, token);
+                    var rgba = new byte[image.Width * image.Height * 4];
+                    image.CopyPixelDataTo(rgba);
+                    using var stream = new MemoryStream();
+                    image.SaveAsPng(stream);
+                    var png = stream.ToArray();
+                    rasters.Add(new GbcSpritesCommand.Raster(context.Index, frame.Index, 0, path, image.Width, image.Height,
+                        frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
+                        Hash(rgba), Hash(png), frame.SourceFrameIndex));
+                    return png;
+                }));
+            }
         }
 
-        var metadata = JsonSerializer.SerializeToElement(new Metadata(catalog.RomSha256, SelectionPolicy,
+        var metadata = JsonSerializer.SerializeToElement(new Metadata(catalog.RomSha256, ExportSelectionPolicy,
                 GbcThps3SpriteCatalog.PalettePolicy, GbcThps3SpriteCatalog.CompressionPolicy
                                                      + " Group 5 instead owns one shared native 0E2A terminated back-reference upload: 86 stored bytes produce 160 decoded bytes, followed by explicit frame slices. Its original per-frame art pointers remain zero",
                 "No source-owned actor/controller timeline is inferred. Group 5 uses the original initializer's shared 0E2A upload and explicit decoded frame slices, retaining zero per-frame art pointers. Group 6 refers to runtime WRAM frame and palette data and remains inspection metadata",

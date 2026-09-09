@@ -126,7 +126,7 @@ internal static class Thps2XFrontendAnimFile
         if (depth >= MaxDepth)
         {
             throw new InvalidDataException(
-                $"THPS2X frontend ANIM: node nesting exceeds the {MaxDepth}-level safety limit");
+                $"THPS2X frontend ANIM: node nesting exceeds the {MaxDepth}-level safety limit (depth {depth})");
         }
 
         if (++nodeCount > maximumNodes)

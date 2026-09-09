@@ -27,7 +27,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var models = GbaDhjModel.FindModels(rom);
         Assert.Equal(24, models.Count);
@@ -63,7 +63,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaDhjModel.FindModels(rom)[19];
 
         Assert.Equal(0xEB7A9C, model.VertexDataOffset);
@@ -101,7 +101,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var library = Assert.Single(GbaDhjModel.FindPoseLibraries(rom));
         Assert.Equal(0xE71808, library.HeaderOffset);
@@ -136,7 +136,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var library = Assert.Single(GbaDhjModel.FindPoseLibraries(rom));
 
         // Clip 0's prefix sits exactly where the 94-entry offset table ends, with
@@ -153,13 +153,20 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         {
             var frames = library.ClipFrameCounts[clip];
             if (ReadU32(rom, library.ClipOffsets[clip] - 4) == frames)
+            {
                 prefixMatches++;
+            }
 
             var trailer = ReadU32(rom, library.ClipOffsets[clip] + frames * GbaDhjModel.PoseRecordSize);
             if (trailer == frames)
+            {
                 trailerMatchesOwnClip++;
+            }
+
             if (clip + 1 < library.ClipCount && trailer == library.ClipFrameCounts[clip + 1])
+            {
                 trailerMatchesNextClip++;
+            }
         }
 
         // Read as a prefix the word is right every time; read as a trailer of the
@@ -189,7 +196,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var library = Assert.Single(GbaDhjModel.FindPoseLibraries(rom));
 
         // Corrupt one bounded clip's prefix to a value that is in range and fits
@@ -218,7 +225,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaDhjModel.FindModels(rom)[19];
         var vertices = GbaDhjModel.ReadVertices(rom, model);
 
@@ -245,7 +252,9 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         // Both centreline apex vertices (the nose and tail tips, y ~ 0) land on
         // exactly the midpoint of that 19..31 strip.
         foreach (var apex in deck.Where(static v => Math.Abs(v.Y) <= 1))
+        {
             Assert.Equal(25, apex.U);
+        }
 
         // And the plane really is flat: least-squares z = a*x + b*y + c leaves a
         // residual of ~3 units over a 126 x 23 unit footprint.
@@ -266,7 +275,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var all = GbaDhjModel.FindModels(rom)
             .SelectMany(model => GbaDhjModel.ReadVertices(rom, model))
@@ -322,7 +331,10 @@ public sealed class GbaDhjModelTests(TestPaths paths)
         {
             var copy = (double[,])a.Clone();
             for (var row = 0; row < 3; row++)
+            {
                 copy[row, column] = values[row];
+            }
+
             return copy;
         }
     }
@@ -332,7 +344,7 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaDhjModel.FindModels(rom)[19];
         var library = Assert.Single(GbaDhjModel.FindPoseLibraries(rom));
         var pose = GbaDhjModel.ReadPoseFrame(rom, library, 79, 0);
@@ -407,15 +419,18 @@ public sealed class GbaDhjModelTests(TestPaths paths)
     }
 
     private static Vector3[] GroupCentres(
-        IReadOnlyList<Vector3> vertices,
-        IReadOnlyList<ushort> counts)
+        Vector3[] vertices,
+        ushort[] counts)
     {
-        var result = new Vector3[counts.Count];
+        var result = new Vector3[counts.Length];
         var first = 0;
-        for (var group = 0; group < counts.Count; group++)
+        for (var group = 0; group < counts.Length; group++)
         {
             for (var i = 0; i < counts[group]; i++)
+            {
                 result[group] += vertices[first + i];
+            }
+
             result[group] /= counts[group];
             first += counts[group];
         }
@@ -436,6 +451,6 @@ public sealed class GbaDhjModelTests(TestPaths paths)
             "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)",
             "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
         Assert.SkipWhen(thps2Path == null, "THPS2 GBA ROM sample not available");
-        Assert.Empty(GbaDhjModel.FindModels(File.ReadAllBytes(thps2Path!)));
+        Assert.Empty(GbaDhjModel.FindModels(File.ReadAllBytes(thps2Path)));
     }
 }

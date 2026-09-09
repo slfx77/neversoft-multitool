@@ -7,16 +7,16 @@ namespace NeversoftMultitool.CLI;
 
 internal static class GbcAudioEventsThps3Export
 {
-    internal const string TimingPolicy =
+    internal const string ExportTimingPolicy =
         "Ordered untimed bank3F register events and complete native driver bytes; no frame/cycle duration, interrupt clock, APU simulation or PCM samples.";
 
-    internal const string SchedulePolicy =
+    internal const string ExportSchedulePolicy =
         "Cold zeroed111-byte context and original primary0 initialization, then SelectPrimary and optional gated RequestSecondary once before update0. Each zero-based update invokes original4006 once. Update count does not imply a frame count, cycle count or duration.";
 
     internal const string CatalogExtentPolicy =
         "Exact descriptor and initial order-list source ownership; complete command/instrument asset extents and timing are not inferred from neighboring pointers.";
 
-    internal const string SourceReadPolicy =
+    internal const string ExportSourceReadPolicy =
         "Allowed immutable source-read ranges, not consumed or exclusive asset extents. Fixed ROM bank0 and mapped bank3F supply sequence data; all111 driver bytes are preserved separately. Mutable payload addresses reject transactionally.";
 
     internal static int Execute(string input, byte[] rom, int music, int? effect, int updates,
@@ -33,7 +33,7 @@ internal static class GbcAudioEventsThps3Export
             throw new ArgumentOutOfRangeException(nameof(effect), "THPS3 effect slot must be 0..31");
         }
 
-        if (updates is < 1 or > GbcAudioEventsCommand.MaximumVBlanks)
+        if (updates is < 1 or > GbcAudioEventsCommand.ExportStepLimit)
         {
             throw new ArgumentOutOfRangeException(nameof(updates));
         }
@@ -84,7 +84,7 @@ internal static class GbcAudioEventsThps3Export
         for (var index = 0; index < updates; index++)
         {
             token.ThrowIfCancellationRequested();
-            var remaining = GbcAudioEventsCommand.MaximumEvents - eventCount;
+            var remaining = GbcAudioEventsCommand.ExportEventLimit - eventCount;
             if (remaining < 1)
             {
                 throw new InvalidDataException("THPS3 audio export exceeds 65,536 register events");
@@ -104,29 +104,29 @@ internal static class GbcAudioEventsThps3Export
         Add("initial-state.bin", initial.NativeBytes.ToArray());
         Add("requested-state.bin", requested.NativeBytes.ToArray());
         Add("final-state.bin", final.NativeBytes.ToArray());
-        var events = new Events(1, catalog.RomSha256, SchedulePolicy, sequencer.InitialRegisterWrites,
+        var events = new Events(1, catalog.RomSha256, ExportSchedulePolicy, sequencer.InitialRegisterWrites,
             new Operation(Metadata(primary.State), primary.SourceReads, primary.Writes),
             secondary == null
                 ? null
                 : new Request(secondary.Accepted, Metadata(secondary.State), secondary.SourceReads, secondary.Writes),
             rows);
         Add("gbc-audio-events.json", GbcAudioEventsCommand.SerializeBounded(events,
-            GbcAudioEventsThps3JsonContext.Default.Events, GbcAudioEventsCommand.MaximumOutputBytes - total));
+            GbcAudioEventsThps3JsonContext.Default.Events, GbcAudioEventsCommand.ExportByteLimit - total));
         var fixedSource = new GbcThps3AudioCatalog.SourceRange(0, 0, 0, 0x4000, Hash(rom.AsSpan(0, 0x4000)));
         var manifest = new Manifest(1, Path.GetFileName(input), catalog.RomSha256, catalog.TitleId,
             GbcCartridgeHeader.Read(rom), GbcThps3AudioSequencer.DriverBank, GbcThps3AudioSequencer.NativeStateAddress,
-            TimingPolicy, SchedulePolicy, updates, eventCount, GbcAudioEventsCommand.MaximumVBlanks,
-            GbcAudioEventsCommand.MaximumEvents, GbcAudioEventsCommand.MaximumOutputBytes,
+            ExportTimingPolicy, ExportSchedulePolicy, updates, eventCount, GbcAudioEventsCommand.ExportStepLimit,
+            GbcAudioEventsCommand.ExportEventLimit, GbcAudioEventsCommand.ExportByteLimit,
             new Catalog(driver.Bank, driver.Source, driver.PrimaryTable, driver.SecondaryTable,
                 Array.AsReadOnly(primaryCatalog),
-                driver.SecondaryEffects, Array.AsReadOnly(new[] { fixedSource, driver.Source }), SourceReadPolicy),
+                driver.SecondaryEffects, Array.AsReadOnly<GbcThps3AudioCatalog.SourceRange>([fixedSource, driver.Source]), ExportSourceReadPolicy),
             new Selection(music, effect, secondary?.Accepted,
                 "Primary0 invokes initialization; it is not a stop command.",
                 "Direct native bank3F entry points; the secondary priority gate is applied. Game-level enable/queue/mode switching is outside this export.",
                 primaryCatalog[music], effect.HasValue ? driver.SecondaryEffects[effect.Value] : null),
             Metadata(initial), Metadata(requested), Metadata(final), artifacts.ToArray());
         Add("gbc-audio-events-manifest.json", GbcAudioEventsCommand.SerializeBounded(manifest,
-            GbcAudioEventsThps3JsonContext.Default.Manifest, GbcAudioEventsCommand.MaximumOutputBytes - total));
+            GbcAudioEventsThps3JsonContext.Default.Manifest, GbcAudioEventsCommand.ExportByteLimit - total));
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
@@ -146,7 +146,7 @@ internal static class GbcAudioEventsThps3Export
         void Add(string name, byte[] bytes)
         {
             token.ThrowIfCancellationRequested();
-            if (bytes.Length > GbcAudioEventsCommand.MaximumOutputBytes - total)
+            if (bytes.Length > GbcAudioEventsCommand.ExportByteLimit - total)
             {
                 throw new InvalidDataException("THPS3 audio export exceeds 32 MiB");
             }

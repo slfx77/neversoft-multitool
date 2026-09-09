@@ -984,7 +984,7 @@ public static class NextGenVramTwinLocator
         private readonly HashSet<string> _proofIdentities = new(StringComparer.OrdinalIgnoreCase);
 
         public byte[] Metadata { get; } = metadata;
-        public long Required { get; } = required;
+        private long Required { get; } = required;
         public int DescriptorCount { get; set; }
         public bool InvalidProof { get; set; }
         public bool HasDirectProof { get; private set; }

@@ -121,24 +121,28 @@ public sealed class ViewerSkinnedFramingTests
         Directory.CreateDirectory(output);
         var script = Path.Combine(output, "framing-tests.mjs");
         await File.WriteAllTextAsync(script, Harness, TestContext.Current.CancellationToken);
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(node!)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(node)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardError = true, RedirectStandardOutput = true
-            }
-        };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            };
         foreach (var argument in new[]
                  {
                      script,
                      Path.Combine(root, "src", "NeversoftMultitool", "Assets", "mesh-viewer.html"),
                      Path.Combine(root, "src", "NeversoftMultitool", "Assets", "three", "three.module.min.js"),
                      group
-                 }) process.StartInfo.ArgumentList.Add(argument);
+                 })
+        {
+            process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(45));
         try
@@ -147,7 +151,11 @@ public sealed class ViewerSkinnedFramingTests
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await process.WaitForExitAsync(cleanup.Token);
             await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);
@@ -201,8 +209,13 @@ public sealed class ViewerSkinnedFramingTests
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return directory.FullName;
+            }
+        }
+
         throw new DirectoryNotFoundException("Source checkout root was not found.");
     }
 
@@ -211,14 +224,22 @@ public sealed class ViewerSkinnedFramingTests
         var name = OperatingSystem.IsWindows() ? "node.exe" : "node";
         foreach (var entry in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
         {
-            if (string.IsNullOrWhiteSpace(entry)) continue;
+            if (string.IsNullOrWhiteSpace(entry))
+            {
+                continue;
+            }
+
             try
             {
                 var path = Path.Combine(entry.Trim('"'), name);
-                if (File.Exists(path)) return path;
+                if (File.Exists(path))
+                {
+                    return path;
+                }
             }
             catch (ArgumentException)
             {
+                // Ignore malformed PATH entries and continue searching for the runtime.
             }
         }
 

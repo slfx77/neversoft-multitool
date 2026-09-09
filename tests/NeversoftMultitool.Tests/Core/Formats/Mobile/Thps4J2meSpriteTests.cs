@@ -7,15 +7,15 @@ using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
-public sealed class Thps4J2meSpriteTests(TestPaths paths)
+public sealed class Thps4J2MeSpriteTests(TestPaths paths)
 {
     [Fact]
     public void SignedStartArithmeticWrapsAndFrameDataIsReadSequentially()
     {
         var file = SmallFile([2, 127, 129, 0, 1, 1, 0]);
-        Assert.Equal(new byte[] { 127, 129 }, file.RawStarts);
-        Assert.Equal(new[] { 0, 1 }, file.Animations[0].Frames);
-        Assert.Equal(new[] { 1, 0 }, file.Animations[1].Frames);
+        Assert.Equal([127, 129], file.RawStarts);
+        Assert.Equal([0, 1], file.Animations[0].Frames);
+        Assert.Equal([1, 0], file.Animations[1].Frames);
         Assert.Equal((-2, 3, 1, 2, 0),
             (file.Sprites[0].X, file.Sprites[0].Y, file.Sprites[0].Width, file.Sprites[0].Height,
                 file.Sprites[0].SourceX));
@@ -98,11 +98,11 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported THPS4 J2ME corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
-        var variant = Assert.Single(catalog.RootElement.GetProperty("variants").EnumerateArray().Where(item =>
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
+        var variant = Assert.Single(catalog.RootElement.GetProperty("variants").EnumerateArray(), item =>
             item.GetProperty("status").GetString() == "imported" &&
-            item.GetProperty("title").GetProperty("id").GetString() == "thps4-j2me"));
-        var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "Contents");
+            item.GetProperty("title").GetProperty("id").GetString() == "thps4-j2me");
+        var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "Contents");
         Assert.NotNull(paths.GoldenFilesDir);
         using var reference =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "Thps4J2meSprites.json")));
@@ -121,7 +121,11 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
 
             var file = Thps4J2MeSpriteFile.Read(source);
             using var spriteHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            foreach (var sprite in file.Sprites) spriteHash.AppendData(sprite.Pixels);
+            foreach (var sprite in file.Sprites)
+            {
+                spriteHash.AppendData(sprite.Pixels);
+            }
+
             Assert.Equal(set.GetProperty("spriteRgbaSha256").GetString(),
                 Convert.ToHexStringLower(spriteHash.GetHashAndReset()));
             Assert.Equal(set.GetProperty("frames").GetArrayLength(), file.Sprites.Count);
@@ -136,7 +140,10 @@ public sealed class Thps4J2meSpriteTests(TestPaths paths)
                 var canvas = file.GetCanvas(animation);
                 Assert.Equal(new Thps4J2MeCanvas(bounds[0], bounds[1], bounds[2] - bounds[0], bounds[3] - bounds[1]),
                     canvas);
-                foreach (var frame in animation.Frames) animationHash.AppendData(file.RenderFrame(frame, canvas));
+                foreach (var frame in animation.Frames)
+                {
+                    animationHash.AppendData(file.RenderFrame(frame, canvas));
+                }
             }
 
             Assert.Equal(set.GetProperty("animationRgbaSha256").GetString(),

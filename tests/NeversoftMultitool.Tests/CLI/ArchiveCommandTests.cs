@@ -12,15 +12,15 @@ public sealed class ArchiveCommandTests
         using var temp = new TempDirectory();
         var input = Path.Combine(temp.Path, "valid.zip");
         var output = Path.Combine(temp.Path, "output");
-        using (var zipStream = File.Create(input))
-        using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create))
+        await using (var zipStream = File.Create(input))
+        await using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create))
         {
             var entry = zip.CreateEntry("payload.bin", CompressionLevel.NoCompression);
-            using var entryStream = entry.Open();
+            await using var entryStream = await entry.OpenAsync(TestContext.Current.CancellationToken);
             entryStream.Write([0x10, 0x20, 0x30, 0x40]);
         }
 
-        var sourceBytes = File.ReadAllBytes(input);
+        var sourceBytes = await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
@@ -36,7 +36,7 @@ public sealed class ArchiveCommandTests
                 },
                 cancellation.Token));
 
-        Assert.Equal(sourceBytes, File.ReadAllBytes(input));
+        Assert.Equal(sourceBytes, await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 
@@ -72,7 +72,9 @@ public sealed class ArchiveCommandTests
     {
         var arguments = new List<string> { input, "-o", output };
         if (verbose)
+        {
             arguments.Add("-v");
+        }
 
         return ArchiveCommand.Create()
             .Parse(arguments.ToArray())
@@ -96,7 +98,9 @@ public sealed class ArchiveCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

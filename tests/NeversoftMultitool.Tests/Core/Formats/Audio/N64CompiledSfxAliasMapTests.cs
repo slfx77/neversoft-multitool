@@ -390,7 +390,7 @@ public sealed class N64CompiledSfxAliasMapTests
 
         using var document = JsonDocument.Parse(firstJson);
         Assert.Equal(
-            new[] { firstSha256, secondSha256 },
+            [firstSha256, secondSha256],
             document.RootElement.GetProperty("compiledAliasMap")
                 .GetProperty("contextualResolutions")
                 .EnumerateArray()
@@ -494,7 +494,10 @@ public sealed class N64CompiledSfxAliasMapTests
         Assert.Equal(MaximumAlias + 1, entries.Length);
         var boot = new byte[96];
         for (var index = 0; index < boot.Length; index++)
+        {
             boot[index] = unchecked((byte)(index * 37 + 11));
+        }
+
         for (var index = 0; index < entries.Length; index++)
         {
             BinaryPrimitives.WriteUInt16BigEndian(
@@ -510,7 +513,10 @@ public sealed class N64CompiledSfxAliasMapTests
         Assert.Equal(MaximumAlias + 1, entries.Length);
         var boot = new byte[96];
         for (var index = 0; index < boot.Length; index++)
+        {
             boot[index] = unchecked((byte)(index * 37 + 11));
+        }
+
         for (var index = 0; index < entries.Length; index++)
         {
             BinaryPrimitives.WriteUInt32BigEndian(

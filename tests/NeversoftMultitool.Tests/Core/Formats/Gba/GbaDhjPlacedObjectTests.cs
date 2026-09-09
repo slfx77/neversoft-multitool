@@ -18,7 +18,7 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var courses = GbaDhjCourse.FindCourses(rom);
         Assert.Equal(11, courses.Count);
 
@@ -62,7 +62,7 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var course = GbaDhjCourse.FindCourses(rom)[0];
         var objects = GbaDhjCourse.ReadObjects(rom, course);
 
@@ -92,7 +92,7 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var courses = GbaDhjCourse.FindCourses(rom);
 
         var checkedObjects = 0;
@@ -129,7 +129,7 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var courses = GbaDhjCourse.FindCourses(rom);
 
         var used = 0;
@@ -144,7 +144,10 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
                          new[] { reference.FirstObjectIndex, reference.SecondObjectIndex }))
             {
                 if (index == GbaDhjCourse.MissingObjectIndex)
+                {
                     continue;
+                }
+
                 Assert.InRange(index, 0, course.ObjectCount - 1);
                 used++;
             }
@@ -158,7 +161,7 @@ public sealed class GbaDhjPlacedObjectTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var course = GbaDhjCourse.FindCourses(rom)[0];
 
         Assert.Throws<InvalidDataException>(() => GbaDhjCourse.ReadObjects(

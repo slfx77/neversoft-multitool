@@ -12,7 +12,7 @@ public sealed class P8IndividualImageTests(TestPaths paths)
     [Fact]
     public void NegativeReferencesEmptyResourcesAndPositiveImagesRetainDistinctProvenance()
     {
-        WithFixture((input, directory, resources, canvas) =>
+        WithFixture((input, directory, resources, _) =>
         {
             var file = P8SceneFile.Read(input);
             Assert.Equal((96, 65, 24000, 12),
@@ -48,7 +48,7 @@ public sealed class P8IndividualImageTests(TestPaths paths)
     [InlineData("nonempty-layer-zero")]
     public void MalformedIndividualReferencesRejectBeforeAnyOutput(string kind)
     {
-        WithFixture((input, directory, resources, canvas) =>
+        WithFixture((_, directory, resources, canvas) =>
         {
             switch (kind)
             {
@@ -72,7 +72,7 @@ public sealed class P8IndividualImageTests(TestPaths paths)
     [Fact]
     public void RepeatedResourceIdsStillRespectTheAggregateDecodedPixelBudget()
     {
-        WithFixture((input, directory, resources, canvas) =>
+        WithFixture((_, directory, resources, canvas) =>
         {
             var body = InfospaceImageBankTests.Body(1024, 1024, [0, 0, 0], [0, .. Enumerable.Repeat((byte)127, 8192)]);
             resources[93] = InfospaceImageBankTests.Bank(body);
@@ -122,7 +122,11 @@ public sealed class P8IndividualImageTests(TestPaths paths)
     private static byte[] Ints(params int[] values)
     {
         var result = new byte[values.Length * 4];
-        for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(i * 4), values[i]);
+        for (var i = 0; i < values.Length; i++)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(i * 4), values[i]);
+        }
+
         return result;
     }
 }

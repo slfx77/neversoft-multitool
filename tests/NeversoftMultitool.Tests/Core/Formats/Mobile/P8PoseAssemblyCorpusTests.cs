@@ -29,8 +29,13 @@ public sealed class P8PoseAssemblyCorpusTests(TestPaths paths)
                 var clip = file.Poses.Clips.Single(item => item.Offset == reference.ClipOffset);
                 var phases = new SortedSet<int>(clip.Keys.Select(key => key.Phase)) { 0, 65535 };
                 foreach (var pair in clip.Keys.Zip(clip.Keys.Skip(1)))
+                {
                     if (pair.Second.Phase > pair.First.Phase)
+                    {
                         phases.Add((pair.First.Phase + pair.Second.Phase) / 2);
+                    }
+                }
+
                 foreach (var phase in phases)
                 {
                     if (reference.Id == 28 && phase == 65535)
@@ -112,15 +117,27 @@ public sealed class P8PoseAssemblyCorpusTests(TestPaths paths)
                 writer.WriteStartObject();
                 writer.WriteNumber("angle16", command.Angle16);
                 writer.WriteNumber("bend", command.Bend);
-                if (command.Orientation != null) writer.WriteNumber("cell", command.Cell!.Value);
+                if (command.Orientation != null)
+                {
+                    writer.WriteNumber("cell", command.Cell!.Value);
+                }
+
                 writer.WriteStartArray("center");
-                foreach (var value in command.Center) writer.WriteNumberValue(value);
+                foreach (var value in command.Center)
+                {
+                    writer.WriteNumberValue(value);
+                }
+
                 writer.WriteEndArray();
                 writer.WriteNumber("component", command.Component);
                 writer.WriteNumber("extent", command.Extent);
                 writer.WriteNumber("length", command.Length);
                 writer.WriteNumber("metricError", command.MetricError);
-                if (command.Orientation != null) writer.WriteNumber("orientation", command.Orientation.Value);
+                if (command.Orientation != null)
+                {
+                    writer.WriteNumber("orientation", command.Orientation.Value);
+                }
+
                 writer.WriteNumber("part", command.Part);
                 if (command.Rotation is { } rotation)
                 {
@@ -136,8 +153,15 @@ public sealed class P8PoseAssemblyCorpusTests(TestPaths paths)
                     writer.WriteEndObject();
                 }
 
-                if (command.Variant is { } variant) writer.WriteNumber("variant", variant);
-                else writer.WriteNull("variant");
+                if (command.Variant is { } variant)
+                {
+                    writer.WriteNumber("variant", variant);
+                }
+                else
+                {
+                    writer.WriteNull("variant");
+                }
+
                 if (command.Orientation != null)
                 {
                     writer.WriteNumber("x", command.X!.Value);

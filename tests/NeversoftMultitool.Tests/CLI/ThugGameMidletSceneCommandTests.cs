@@ -19,7 +19,11 @@ public sealed class ThugGameMidletSceneCommandTests
             fixture.WriteDirectory(source);
             var before = Directory.GetFiles(source).ToDictionary(path => path, File.ReadAllBytes);
             Assert.Equal(0, ThugGameMidletSceneCommand.Execute(source, output));
-            foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
+            foreach (var (path, bytes) in before)
+            {
+                Assert.Equal(bytes, File.ReadAllBytes(path));
+            }
+
             Assert.Equal(7, Directory.GetFiles(output, "scene.json", SearchOption.AllDirectories).Length);
             var level = Path.Combine(output, "level_06");
             var parsed = ThugGameMidletSceneFile.Parse(fixture.Resource);
@@ -32,7 +36,7 @@ public sealed class ThugGameMidletSceneCommandTests
                 manifest.RootElement.GetProperty("sourceSha256").GetString());
             var scene = manifest.RootElement.GetProperty("scene");
             Assert.Equal(-12, scene.GetProperty("instances")[0].GetProperty("elevation").GetInt32());
-            Assert.Equal(new[] { 1, 0 },
+            Assert.Equal([1, 0],
                 scene.GetProperty("adjacency")[0].GetProperty("instanceIds").EnumerateArray()
                     .Select(item => item.GetInt32()));
             Assert.Equal(19, scene.GetProperty("segments")[1].GetProperty("cumulativeEndXExclusive").GetInt32());
@@ -77,7 +81,7 @@ public sealed class ThugGameMidletSceneCommandTests
             File.WriteAllBytes(Path.Combine(source, "l6.bin"), fixture.Resource);
             Assert.Equal(1, ThugGameMidletSceneCommand.Execute(source, output));
             Assert.False(Directory.Exists(output));
-            Assert.Equal(1, ThugGameMidletSceneCommand.Execute(source, output, new CancellationToken(true)));
+            Assert.Equal(1, ThugGameMidletSceneCommand.Execute(source, output, token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
         });
     }
@@ -101,7 +105,7 @@ public sealed class ThugGameMidletSceneCommandTests
         });
     }
 
-    private static void InDirectory(Action<string> action)
+    private static void InDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-gamemidlet-scene-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

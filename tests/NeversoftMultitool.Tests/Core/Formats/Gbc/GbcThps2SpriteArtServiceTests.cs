@@ -7,6 +7,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
 public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedDecodedBytes = [88, 88, 89, 102, 103, 42];
+
     [Fact]
     public void All3169OriginalArtRecordsMatchEveryCallStateBufferAndRegisterWrite()
     {
@@ -16,10 +18,18 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
         Assert.Equal(GbcThps2SpriteCatalog.SupportedSha256, root.GetProperty("romSha256").GetString());
         var service = Art.Restore(catalog, Bytes(root, "controlTemplateHex"), new byte[512], new byte[2048]);
         var calls = 0;
-        foreach (var row in root.GetProperty("records").EnumerateArray()) calls += Replay(row);
+        foreach (var row in root.GetProperty("records").EnumerateArray())
+        {
+            calls += Replay(row);
+        }
+
         Assert.Equal(3169, root.GetProperty("records").GetArrayLength());
         Assert.Equal(21141, calls);
-        foreach (var row in root.GetProperty("additionalCases").EnumerateArray()) Replay(row);
+        foreach (var row in root.GetProperty("additionalCases").EnumerateArray())
+        {
+            Replay(row);
+        }
+
         Assert.Equal(4, root.GetProperty("additionalCases").GetArrayLength());
         return;
 
@@ -63,6 +73,7 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
             foreach (var call in row.GetProperty("calls").EnumerateArray())
             {
                 if (row.TryGetProperty("interventions", out var interventions))
+                {
                     foreach (var edit in interventions.EnumerateArray()
                                  .Where(edit => edit.GetProperty("beforeCall").GetInt32() == index))
                     {
@@ -72,16 +83,20 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
                         service.RestoreNativeState(control, snapshot.CopyOutput(), snapshot.CopyHistory(),
                             snapshot.OperationOrdinal);
                     }
+                }
 
                 GbcThps2SpriteArtService.OperationResult result;
                 if (control[40] == 2 && control[43] == 0 &&
                     (control[Q(0xC03A)] | control[Q(0xC056)] | control[Q(0xC02F)]) == 0)
                 {
-                    result = service.ServiceArt(new GbcThps2SpriteArtService.ExecutionBounds(3));
+                    result = service.ServiceArt(new GbcThps2SpriteArtService.ExecutionBounds(3), TestContext.Current.CancellationToken);
                     Assert.Equal(3, result.SourceBytes);
                     completedWithinThreeBytes++;
                 }
-                else result = Invoke(service, call.GetProperty("entry").GetInt32(), 0, 0);
+                else
+                {
+                    result = Invoke(service, call.GetProperty("entry").GetInt32(), 0, 0);
+                }
 
                 Equal(call, control, result);
                 index++;
@@ -107,11 +122,17 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
             // Only18 pre-write seed bytes were established as native zero.
             // These explicit portable buffers are not native buffer claims.
             if (service is null)
+            {
                 service = Art.Restore(catalog, Bytes(request, "initialControlHex"), new byte[512], new byte[2048]);
-            else service.RestoreNativeState(Bytes(request, "initialControlHex"), new byte[512], new byte[2048]);
+            }
+            else
+            {
+                service.RestoreNativeState(Bytes(request, "initialControlHex"), new byte[512], new byte[2048]);
+            }
+
             foreach (var observation in request.GetProperty("observed").EnumerateArray())
             {
-                var snapshot = service.ServiceArt().State;
+                var snapshot = service.ServiceArt(token: TestContext.Current.CancellationToken).State;
                 Assert.Equal(Bytes(observation, "decoderHex"), snapshot.CopyNativeControl().AsSpan(43, 17).ToArray());
                 Assert.Equal(Bytes(observation, "requestHex"), snapshot.CopyNativeControl().AsSpan(40, 3).ToArray());
                 Assert.Equal(observation.GetProperty("objectKind").GetByte(), snapshot.NativeControl[0]);
@@ -125,26 +146,37 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
         var endpoint = root.GetProperty("endpoint");
         service.RestoreNativeState(Bytes(endpoint, "initialControlHex"), Bytes(endpoint, "initialOutputHex"),
             Bytes(endpoint, "initialHistoryHex"));
-        Assert.Single(service.SubmitTransfer().Transfers); // Preserve actual older pending art.
+        Assert.Single(service.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers); // Preserve actual older pending art.
         var before = service.CaptureState();
         var control = before.CopyNativeControl();
         foreach (var edit in endpoint.GetProperty("intervention").GetProperty("writes").EnumerateArray())
         {
             var address = edit.GetProperty("address").GetInt32();
             if (address is >= 0xC3FE and <= 0xC400)
+            {
                 control[40 + address - 0xC3FE] = edit.GetProperty("value").GetByte();
-            else Assert.Equal(0xC26D, address); // External actor-update gate, no compact art state.
+            }
+            else
+            {
+                Assert.Equal(0xC26D, address); // External actor-update gate, no compact art state.
+            }
         }
 
         service.RestoreNativeState(control, before.CopyOutput(), before.CopyHistory());
         GbcThps2SpriteArtService.Transfer? transfer = null;
         for (var i = 0; i < 16; i++)
         {
-            service.ServiceArt();
-            service.PrepareTransfer();
+            service.ServiceArt(token: TestContext.Current.CancellationToken);
+            service.PrepareTransfer(token: TestContext.Current.CancellationToken);
             if ((service.CaptureState().NativeControl[Q(0xC056)] & 4) != 0)
-                transfer = Assert.Single(service.SubmitTransfer().Transfers);
-            if (service.CaptureState().NativeControl[40] == 0) break;
+            {
+                transfer = Assert.Single(service.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers);
+            }
+
+            if (service.CaptureState().NativeControl[40] == 0)
+            {
+                break;
+            }
         }
 
         Assert.NotNull(transfer);
@@ -168,23 +200,23 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
     {
         var catalog = Catalog();
         var service = Fresh(catalog);
-        service.RequestArt(0, 1);
+        service.RequestArt(0, 1, token: TestContext.Current.CancellationToken);
         var decoded = new List<int>();
         for (var i = 0; i < 6; i++)
         {
-            var result = service.ServiceArt();
+            var result = service.ServiceArt(token: TestContext.Current.CancellationToken);
             decoded.Add(result.DecodedBytes);
             Assert.Empty(result.Transfers);
             Assert.Equal(i == 5 ? 0 : 0xFE, result.State.AppliedFrame);
         }
 
-        Assert.Equal(new[] { 88, 88, 89, 102, 103, 42 }, decoded);
+        Assert.Equal(ExpectedDecodedBytes, decoded);
         var queued = service.CaptureState();
         Assert.Equal(1, queued.NativeControl[Q(0xC03A)]);
         Assert.Empty(queued.SubmittedOwnership.Aliases);
         var finalCursorAndFlags = queued.CopyNativeControl();
-        service.PrepareTransfer();
-        var submitted = Assert.Single(service.SubmitTransfer().Transfers);
+        service.PrepareTransfer(token: TestContext.Current.CancellationToken);
+        var submitted = Assert.Single(service.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers);
         Assert.Equal(catalog.Contexts[1].Frames[0].Art.DecodedSha256, submitted.Sha256);
         Assert.Equal(finalCursorAndFlags.AsSpan(43, 17).ToArray(),
             service.CaptureState().CopyNativeControl().AsSpan(43, 17).ToArray());
@@ -196,28 +228,32 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
     {
         var catalog = Catalog();
         var service = Fresh(catalog);
-        service.RequestArt(0, 0);
-        service.ServiceArt();
-        service.PrepareTransfer();
+        service.RequestArt(0, 0, token: TestContext.Current.CancellationToken);
+        service.ServiceArt(token: TestContext.Current.CancellationToken);
+        service.PrepareTransfer(token: TestContext.Current.CancellationToken);
         var old = service.CaptureState();
-        service.RequestArt(1, 0);
-        var transfer = Assert.Single(service.SubmitTransfer().Transfers);
+        service.RequestArt(1, 0, token: TestContext.Current.CancellationToken);
+        var transfer = Assert.Single(service.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers);
         Assert.All(transfer.SourceOwnership.Aliases, identity => Assert.Equal(0, identity.FrameIndex));
         Assert.Equal(1, service.CaptureState().RequestedFrame);
         Assert.Equal(catalog.Contexts[0].Frames[0].Art.DecodedSha256, transfer.Sha256);
         service = Fresh(catalog);
-        service.RequestArt(0, 1);
-        for (var i = 0; i < 6; i++) service.ServiceArt();
-        service.PrepareTransfer();
+        service.RequestArt(0, 1, token: TestContext.Current.CancellationToken);
+        for (var i = 0; i < 6; i++)
+        {
+            service.ServiceArt(token: TestContext.Current.CancellationToken);
+        }
+
+        service.PrepareTransfer(token: TestContext.Current.CancellationToken);
         var known = service.CaptureState();
         Assert.Single(known.PreparedOwnership.Aliases);
         var retained = Art.Restore(catalog, known);
-        Assert.Single(Assert.Single(retained.SubmitTransfer().Transfers).SourceOwnership.Aliases);
+        Assert.Single(Assert.Single(retained.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers).SourceOwnership.Aliases);
         service.RestoreNativeState(known.CopyNativeControl(), known.CopyOutput(), known.CopyHistory());
-        Assert.Empty(Assert.Single(service.SubmitTransfer().Transfers).SourceOwnership.Aliases);
+        Assert.Empty(Assert.Single(service.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers).SourceOwnership.Aliases);
         // A restored raw packet can be bound only to all matching catalog aliases.
         service.RestoreNativeState(old.CopyNativeControl(), old.CopyOutput(), old.CopyHistory());
-        var aliases = Assert.Single(service.SubmitTransfer().Transfers).SourceOwnership;
+        var aliases = Assert.Single(service.SubmitTransfer(token: TestContext.Current.CancellationToken).Transfers).SourceOwnership;
         Assert.NotEmpty(aliases.Aliases);
         Assert.All(aliases.Aliases, identity => Assert.Equal(
             catalog.Contexts[identity.ContextIndex].Frames[identity.FrameIndex].Art.StoredSource,
@@ -229,8 +265,8 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
     {
         var catalog = Catalog();
         var service = Fresh(catalog);
-        service.RequestArt(0, 1);
-        service.ServiceArt();
+        service.RequestArt(0, 1, token: TestContext.Current.CancellationToken);
+        service.ServiceArt(token: TestContext.Current.CancellationToken);
         var snapshot = service.CaptureState();
         var hash = StateHash(snapshot);
         var control = snapshot.CopyNativeControl();
@@ -267,7 +303,7 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
     {
         var catalog = Catalog();
         var service = Fresh(catalog);
-        service.RequestArt(0, 1);
+        service.RequestArt(0, 1, token: TestContext.Current.CancellationToken);
         Reject<InvalidDataException>(() => service.ServiceArt(new GbcThps2SpriteArtService.ExecutionBounds(8)));
         Reject<InvalidDataException>(() =>
             service.ServiceArt(new GbcThps2SpriteArtService.ExecutionBounds(MaxDecodedBytes: 1)));
@@ -281,7 +317,7 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
         Reject<InvalidDataException>(() => service.RestoreNativeState(service.CaptureState().CopyNativeControl(),
             new byte[512], new byte[2048], cgbMode: 0));
         Reject<InvalidDataException>(() => service.SubmitTransfer());
-        service.ServiceArt();
+        service.ServiceArt(token: TestContext.Current.CancellationToken);
         var snapshot = service.CaptureState();
         var control = snapshot.CopyNativeControl();
         control[53] = control[54] = 0;
@@ -298,9 +334,9 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
         service.RestoreNativeState(control, new byte[512], new byte[2048]);
         Reject<InvalidDataException>(() => service.PrepareTransfer());
         service = Fresh(catalog);
-        service.RequestArt(0, 0);
-        service.ServiceArt();
-        service.PrepareTransfer();
+        service.RequestArt(0, 0, token: TestContext.Current.CancellationToken);
+        service.ServiceArt(token: TestContext.Current.CancellationToken);
+        service.PrepareTransfer(token: TestContext.Current.CancellationToken);
         snapshot = service.CaptureState();
         control = snapshot.CopyNativeControl();
         control[Q(0xC056)] |= 1;
@@ -311,7 +347,7 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
         Reject<OverflowException>(() => service.SubmitTransfer());
         return;
 
-        void Reject<T>(Action action) where T : Exception
+        void Reject<T>([JetBrains.Annotations.InstantHandle] Action action) where T : Exception
         {
             var before = service.CaptureState();
             Assert.Throws<T>(action);
@@ -330,8 +366,10 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
         return entry switch
         {
             0x24CA => service.RequestArt(frame, mode, GbcThps2SpriteArtService.RequestPolicy.Relaxed),
-            0x24CE => service.RequestArt(frame, mode), 0x2502 => service.ServiceArt(),
-            0x0680 => service.PrepareTransfer(), 0x0358 => service.SubmitTransfer(),
+            0x24CE => service.RequestArt(frame, mode),
+            0x2502 => service.ServiceArt(),
+            0x0680 => service.PrepareTransfer(),
+            0x0358 => service.SubmitTransfer(),
             _ => throw new InvalidDataException($"Unexpected fixture source entry{entry:X4}")
         };
     }
@@ -392,7 +430,7 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path is null, "THPS2 GBC cartridge not available");
-        return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path!));
+        return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path));
     }
 
     private JsonDocument Golden(string name)
@@ -402,7 +440,10 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
 
     private static void Apply(byte[] control, JsonElement changes)
     {
-        foreach (var change in changes.EnumerateArray()) control[change[0].GetInt32()] = change[1].GetByte();
+        foreach (var change in changes.EnumerateArray())
+        {
+            control[change[0].GetInt32()] = change[1].GetByte();
+        }
     }
 
     private static byte[] Bytes(JsonElement row, string name)

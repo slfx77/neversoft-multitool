@@ -65,7 +65,7 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         translation triple, a zero pad, and four bytes whose top two bits are zero
 ///         in every one of 11,688 measurements. Split as three 10-bit signed fields
 ///         the first is bounded to ±256 while the others use the full ±512 — the
-///         signature of a Euler triple with the pitch in the middle, and a
+///         signature of an Euler triple with the pitch in the middle, and a
 ///         head-to-body contact fit does pick a convention that places it there
 ///         (mean gap 0.77 units against 3.99 for translation alone). But the deck
 ///         does not corroborate it: the deck's own best convention differs, and it
@@ -184,7 +184,7 @@ public static class GbaThps4RiderModel
 
             var models = new List<ModelInfo>();
             var index = 0;
-            for (var at = offset;; at += DirectoryRecordSize, index++)
+            for (var at = offset; at <= rom.Length - DirectoryRecordSize; at += DirectoryRecordSize, index++)
             {
                 var payload = TryReadPayload(rom, at);
                 if (payload == null)
@@ -277,16 +277,8 @@ public static class GbaThps4RiderModel
             ReadU32(model.Data, at + 4));
     }
 
-    /// <summary>
-    ///     The frame's own leading triple. Varies per frame; purpose
-    ///     unestablished, exactly as THPS3's, and never applied.
-    /// </summary>
-    public static (sbyte X, sbyte Y, sbyte Z) ReadFrameAnchor(ModelInfo model, int frame)
-    {
-        var at = model.PoseOffset + frame * model.FrameStride;
-        return ((sbyte)model.Data[at], (sbyte)model.Data[at + 1], (sbyte)model.Data[at + 2]);
-    }
-
+    // Each frame starts with an undecoded signed-byte triple at PoseOffset + frame * FrameStride,
+    // as in THPS3; its purpose is unestablished and it is never applied.
     public static List<Clip> ReadClips(ModelInfo model)
     {
         var clips = new List<Clip>(model.ClipCount);
@@ -429,11 +421,12 @@ public static class GbaThps4RiderModel
                 return null; // the header must state the layout the sizes imply
             }
 
-            var bytes = i == 0
-                ? 3 * Ceil4(vertexCount)
-                : staticOffset != 0
-                    ? RigidRecordSize
-                    : 3 * vertexCount;
+            var bytes = (i, staticOffset) switch
+            {
+                (0, _) => 3 * Ceil4(vertexCount),
+                (_, not 0) => RigidRecordSize,
+                _ => 3 * vertexCount
+            };
             frameCursor += bytes;
             predictedStride += bytes;
             parts.Add(new Part(parts.Count, vertexCount, faceCount, staticOffset, frameOffset));
@@ -457,7 +450,6 @@ public static class GbaThps4RiderModel
 
         // Every face slice must index exactly its own part's vertices, end to end.
         var offset = faceBank;
-        var physicalFaces = 0;
         foreach (var part in parts)
         {
             if (offset + part.FaceCount * FaceRecordSize > data.Length)
@@ -504,7 +496,7 @@ public static class GbaThps4RiderModel
             return null;
         }
 
-        physicalFaces = (bankEnd - faceBank) / FaceRecordSize;
+        var physicalFaces = (bankEnd - faceBank) / FaceRecordSize;
         if (physicalFaces < parts.Sum(p => p.FaceCount))
         {
             return null;

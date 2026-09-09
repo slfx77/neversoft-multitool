@@ -156,8 +156,7 @@ internal static class PsxSkinnedGeometryWriter
 
         if (reconstructSplineAppendages
             && splineChains.Count > 1
-            && splineClaw is { } resolvedClaw
-            && resolvedClaw.ObjectIndex >= 0
+            && splineClaw is { ObjectIndex: >= 0 } resolvedClaw
             && resolvedClaw.ObjectIndex < resolvedClaw.File.Objects.Count
             && resolvedClaw.MeshIndex >= 0
             && resolvedClaw.MeshIndex < resolvedClaw.File.Meshes.Count)
@@ -280,9 +279,7 @@ internal static class PsxSkinnedGeometryWriter
     {
         var key = PsxGeometryHelpers.GetPsxMaterialKey(face);
 
-        var materialIndex = key.Hash == 0 &&
-                            !key.SemiTransparent &&
-                            !key.DoubleSided
+        var materialIndex = key is { Hash: 0, SemiTransparent: false, DoubleSided: false }
             ? untexturedMaterial
             : PsxGeometryHelpers.GetOrCreatePsxMaterial(document, key.Hash, key.SemiTransparent, key.DoubleSided,
                 key.BlendRate, textureProvider, textureDims, materialCache);

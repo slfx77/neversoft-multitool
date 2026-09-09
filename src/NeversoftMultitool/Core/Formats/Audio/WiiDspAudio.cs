@@ -145,7 +145,6 @@ public static partial class WiiDspAudio
         var expectedNibbleCount = frameCount * FrameSize * 2;
         var encodedByteCount = frameCount * FrameSize;
         if (rawNibbleCount != expectedNibbleCount
-            || encodedByteCount > int.MaxValue
             || (sourceLength.HasValue && sourceLength.Value != HeaderSize + encodedByteCount))
         {
             return false;

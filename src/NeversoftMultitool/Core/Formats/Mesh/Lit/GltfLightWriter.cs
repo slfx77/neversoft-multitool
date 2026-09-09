@@ -51,8 +51,10 @@ internal static class GltfLightWriter
             }
 
             var pos = new Vector3(-lit.Position.X, -lit.Position.Y, lit.Position.Z);
-            var node = new NodeBuilder(lit.Name);
-            node.LocalTransform = CreateLightTransform(pos, lit.Direction, lit.Type);
+            var node = new NodeBuilder(lit.Name)
+            {
+                LocalTransform = CreateLightTransform(pos, lit.Direction, lit.Type)
+            };
 
             scene.AddLight(gltfLight, node);
         }
@@ -67,7 +69,9 @@ internal static class GltfLightWriter
         {
             LitLightType.Point => new LightBuilder.Point
             {
-                Color = color, Intensity = intensity, Range = range
+                Color = color,
+                Intensity = intensity,
+                Range = range
             },
             LitLightType.Spot => CreateSpotLight(
                 color, intensity, range, lit, true),
@@ -77,7 +81,8 @@ internal static class GltfLightWriter
                 CreateSpotLight(color, intensity, range, lit, false),
             LitLightType.Directional => new LightBuilder.Directional
             {
-                Color = color, Intensity = intensity
+                Color = color,
+                Intensity = intensity
             },
             _ => null
         };

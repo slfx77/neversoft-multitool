@@ -43,17 +43,25 @@ public sealed class XbxPassCompositorResolutionTests
         Assert.Equal(4, image.Width);
         Assert.Equal(2, image.Height);
         for (var y = 0; y < image.Height; y++)
-        for (var x = 0; x < image.Width; x++)
-            Assert.Equal(overlayPixels[x], image[x, y]);
+        {
+            for (var x = 0; x < image.Width; x++)
+            {
+                Assert.Equal(overlayPixels[x], image[x, y]);
+            }
+        }
     }
 
-    private static byte[] CreatePng(int width, int height, IReadOnlyList<Rgba32> pixels)
+    private static byte[] CreatePng(int width, int height, Rgba32[] pixels)
     {
-        Assert.Equal(width * height, pixels.Count);
+        Assert.Equal(width * height, pixels.Length);
         using var image = new Image<Rgba32>(width, height);
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-            image[x, y] = pixels[y * width + x];
+        {
+            for (var x = 0; x < width; x++)
+            {
+                image[x, y] = pixels[y * width + x];
+            }
+        }
 
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);

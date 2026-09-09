@@ -9,6 +9,15 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public sealed class PspGeMeshTextureTests(TestPaths paths)
 {
+    private static readonly string[] ExpectedTextureHashes =
+    [
+        "C421D9100A0E78AC5F5DD523806A6975F67842A0D6C32997B36578B24FF073E2",
+        "BD795C13860329CDAE57DCB88B8B9AE8E2E5DA748860030B7878A43AB3FC5655",
+        "D2F76B41C418D6A1203EBB0E2D3F3417B52271A0817167345A4FE6DC218D8807",
+        "6EF0B996E329E2EC71FD2452E2264A2CD276DD39C75614EC1E250B2B59C10274"
+    ];
+    private static readonly string[] ModelExtensions = [".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl"];
+
     private const string Remix = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
     private const string P8Final = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
     private const string P8Rev1 = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
@@ -46,11 +55,13 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         // Distinguish RGBA from BGRA, full PSP alpha from PS2 half-range alpha,
         // and the native linear palette from a PS2 8/16-entry CLUT permutation.
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
         {
-            var offset = (y * width + x) * 4;
-            Assert.Equal(new Rgba32(fixture.ExpectedRgba[offset], fixture.ExpectedRgba[offset + 1],
-                fixture.ExpectedRgba[offset + 2], fixture.ExpectedRgba[offset + 3]), image[x, y]);
+            for (var x = 0; x < width; x++)
+            {
+                var offset = (y * width + x) * 4;
+                Assert.Equal(new Rgba32(fixture.ExpectedRgba[offset], fixture.ExpectedRgba[offset + 1],
+                    fixture.ExpectedRgba[offset + 2], fixture.ExpectedRgba[offset + 3]), image[x, y]);
+            }
         }
     }
 
@@ -71,8 +82,12 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             var index = mip * 3 + 1;
             var packed = checked((byte)(format == 4 ? index | (index << 4) : index));
             for (var y = 0; y < height; y++)
-            for (var xByte = 0; xByte < (width * (format == 4 ? 4 : 8) + 7) / 8; xByte++)
-                fixture.Data[TextureOffset + fixture.MipPointers[mip] + GeOffset(xByte, y, rowBytes)] = packed;
+            {
+                for (var xByte = 0; xByte < (width * (format == 4 ? 4 : 8) + 7) / 8; xByte++)
+                {
+                    fixture.Data[TextureOffset + fixture.MipPointers[mip] + GeOffset(xByte, y, rowBytes)] = packed;
+                }
+            }
         }
 
         var texture = Assert.Single(PspGeMeshFile.Parse(fixture.Data).Textures);
@@ -93,12 +108,14 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             using var image = Image.Load<Rgba32>(png);
             Assert.Equal((level.Width, level.Height), (image.Width, image.Height));
             for (var y = 0; y < level.Height; y++)
-            for (var x = 0; x < level.Width; x++)
             {
-                var offset = (y * level.Width + x) * 4;
-                Assert.Equal(expected, new Rgba32(level.Rgba[offset], level.Rgba[offset + 1],
-                    level.Rgba[offset + 2], level.Rgba[offset + 3]));
-                Assert.Equal(expected, image[x, y]);
+                for (var x = 0; x < level.Width; x++)
+                {
+                    var offset = (y * level.Width + x) * 4;
+                    Assert.Equal(expected, new Rgba32(level.Rgba[offset], level.Rgba[offset + 1],
+                        level.Rgba[offset + 2], level.Rgba[offset + 3]));
+                    Assert.Equal(expected, image[x, y]);
+                }
             }
         }
     }
@@ -110,13 +127,13 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         var texture = Assert.Single(InspectTextures(fixture.Data));
         Assert.Equal(4, texture.MipCount);
         Assert.Null(texture.Rgba);
-        Assert.Throws<InvalidOperationException>(() => texture.GetPngBytes());
+        Assert.Throws<InvalidOperationException>(texture.GetPngBytes);
         for (var mip = 0; mip < texture.MipCount; mip++)
         {
             var level = texture.MipLevels[mip];
             Assert.Equal((64 >> mip, Math.Max(1, 8 >> mip)), (level.Width, level.Height));
             Assert.Null(level.Rgba);
-            Assert.Throws<InvalidOperationException>(() => level.GetPngBytes());
+            Assert.Throws<InvalidOperationException>(level.GetPngBytes);
         }
 
         // The no-pixel route still samples lower mip addresses and rejects an
@@ -196,7 +213,11 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         Assert.Equal(2, mesh.Textures.Count);
         Assert.Equal(fixture.ExpectedRgba, mesh.Textures[0].Rgba);
         var second = fixture.ExpectedRgba.ToArray();
-        for (var index = 0; index < second.Length; index += 4) second[index] ^= 0x80;
+        for (var index = 0; index < second.Length; index += 4)
+        {
+            second[index] ^= 0x80;
+        }
+
         Assert.Equal(second, mesh.Textures[1].Rgba);
         var draws = Assert.Single(mesh.Scene.Sectors).Meshes;
         Assert.Equal(3, draws.Length);
@@ -362,9 +383,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         Assert.Equal("4DC1BB03D8C2CAE6BD31CEDFE5CFC80C9F34C939E92CEFF35339FCB30B187BD9",
             Convert.ToHexString(SHA256.HashData(bytes)));
         var mesh = PspGeMeshFile.Parse(bytes);
-        var texture = Assert.Single(mesh.Textures.Where(texture => texture.PixelFormat == 5
-                                                                   && texture.Width == 64 && texture.Height == 8 &&
-                                                                   texture.MipCount == 4));
+        var texture = Assert.Single(mesh.Textures, texture => texture is { PixelFormat: 5, Width: 64, Height: 8, MipCount: 4 });
         // Its actual mip 1 address is 0xB20. Fixed tiles span 192 bytes, not the
         // naive 128; the next authored mip begins at 0xBE0. All samples remain
         // inside the 3104-byte texture blob and the latched 64-entry CLUT.
@@ -377,13 +396,7 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         // Hash the logical
         // RGBA images sampled from those literal source addresses, not a
         // generated mip pyramid or a compacted short-row unswizzle.
-        Assert.Equal(new[]
-        {
-            "C421D9100A0E78AC5F5DD523806A6975F67842A0D6C32997B36578B24FF073E2",
-            "BD795C13860329CDAE57DCB88B8B9AE8E2E5DA748860030B7878A43AB3FC5655",
-            "D2F76B41C418D6A1203EBB0E2D3F3417B52271A0817167345A4FE6DC218D8807",
-            "6EF0B996E329E2EC71FD2452E2264A2CD276DD39C75614EC1E250B2B59C10274"
-        }, texture.MipLevels.Select(level => Convert.ToHexString(SHA256.HashData(level.Rgba!))).ToArray());
+        Assert.Equal(ExpectedTextureHashes, texture.MipLevels.Select(level => Convert.ToHexString(SHA256.HashData(level.Rgba!))).ToArray());
     }
 
     [CorpusFact]
@@ -402,55 +415,67 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         long decodedPixels = 0;
         var repeatedOnePixelChains = 0;
         foreach (var build in new[] { Remix, P8Final, P8Rev1 })
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(paths.SampleBuildsDir!, build), "*",
-                     SearchOption.AllDirectories).Where(IsCandidate))
         {
-            candidates++;
-            var bytes = File.ReadAllBytes(file);
-            if (!PspGeMeshFile.ContainsMagic(bytes))
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(paths.SampleBuildsDir!, build), "*",
+                     SearchOption.AllDirectories).Where(IsCandidate))
             {
-                rejected++;
-                Assert.False(PspGeMeshFile.TryInspect(bytes, out _, out _));
-                continue;
-            }
-
-            var mesh = PspGeMeshFile.Parse(bytes);
-            accepted++;
-            primitives += mesh.Summary.PrimitiveCount;
-            if (mesh.Textures.Count != 0) texturedFiles++;
-            textureCount += mesh.Textures.Count;
-            foreach (var texture in mesh.Textures)
-            {
-                mipCount += texture.MipCount;
-                if (texture.PixelFormat == 4) t4++;
-                else
+                candidates++;
+                var bytes = File.ReadAllBytes(file);
+                if (!PspGeMeshFile.ContainsMagic(bytes))
                 {
-                    Assert.Equal(5, texture.PixelFormat);
-                    t8++;
+                    rejected++;
+                    Assert.False(PspGeMeshFile.TryInspect(bytes, out _, out _));
+                    continue;
                 }
 
-                Assert.NotNull(texture.Rgba);
-                Assert.Equal(texture.Width * texture.Height * 4, texture.Rgba.Length);
-                Assert.Equal(texture.MipCount, texture.MipLevels.Count);
-                Assert.Same(texture.Rgba, texture.MipLevels[0].Rgba);
-                var completeChainCount = BitOperations.Log2(
-                    (uint)Math.Max(texture.Width, texture.Height)) + 1;
-                if (texture.MipCount > completeChainCount)
-                    repeatedOnePixelChains++;
-                for (var mip = 0; mip < texture.MipLevels.Count; mip++)
+                var mesh = PspGeMeshFile.Parse(bytes);
+                accepted++;
+                primitives += mesh.Summary.PrimitiveCount;
+                if (mesh.Textures.Count != 0)
                 {
-                    var level = texture.MipLevels[mip];
-                    Assert.Equal((Math.Max(1, texture.Width >> mip), Math.Max(1, texture.Height >> mip)),
-                        (level.Width, level.Height));
-                    Assert.NotNull(level.Rgba);
-                    Assert.Equal(level.Width * level.Height * 4, level.Rgba.Length);
-                    decodedPixels += (long)level.Width * level.Height;
+                    texturedFiles++;
                 }
-            }
 
-            var checksums = mesh.Textures.Select(texture => texture.Checksum).ToHashSet();
-            Assert.All(mesh.Scene.Materials.SelectMany(material => material.Passes), pass =>
-                Assert.Contains(pass.TextureChecksum, checksums));
+                textureCount += mesh.Textures.Count;
+                foreach (var texture in mesh.Textures)
+                {
+                    mipCount += texture.MipCount;
+                    if (texture.PixelFormat == 4)
+                    {
+                        t4++;
+                    }
+                    else
+                    {
+                        Assert.Equal(5, texture.PixelFormat);
+                        t8++;
+                    }
+
+                    Assert.NotNull(texture.Rgba);
+                    Assert.Equal(texture.Width * texture.Height * 4, texture.Rgba.Length);
+                    Assert.Equal(texture.MipCount, texture.MipLevels.Count);
+                    Assert.Same(texture.Rgba, texture.MipLevels[0].Rgba);
+                    var completeChainCount = BitOperations.Log2(
+                        (uint)Math.Max(texture.Width, texture.Height)) + 1;
+                    if (texture.MipCount > completeChainCount)
+                    {
+                        repeatedOnePixelChains++;
+                    }
+
+                    for (var mip = 0; mip < texture.MipLevels.Count; mip++)
+                    {
+                        var level = texture.MipLevels[mip];
+                        Assert.Equal((Math.Max(1, texture.Width >> mip), Math.Max(1, texture.Height >> mip)),
+                            (level.Width, level.Height));
+                        Assert.NotNull(level.Rgba);
+                        Assert.Equal(level.Width * level.Height * 4, level.Rgba.Length);
+                        decodedPixels += (long)level.Width * level.Height;
+                    }
+                }
+
+                var checksums = mesh.Textures.Select(texture => texture.Checksum).ToHashSet();
+                Assert.All(mesh.Scene.Materials.SelectMany(material => material.Passes), pass =>
+                    Assert.Contains(pass.TextureChecksum, checksums));
+            }
         }
 
         Assert.Equal(10052, candidates);
@@ -468,11 +493,11 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
 
     private static bool IsCandidate(string path)
     {
-        return new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
+        return ModelExtensions
             .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static IReadOnlyList<PspGeMeshTexture> InspectTextures(byte[] bytes)
+    private static List<PspGeMeshTexture> InspectTextures(byte[] bytes)
     {
         var blobLength = checked((int)ReadU32(bytes, 0x18));
         var materials = new PspGeMeshMaterials(false, blobLength);
@@ -484,9 +509,13 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
             var word = ReadU32(bytes, offset);
             var command = (byte)(word >> 24);
             if (command == 4)
+            {
                 materials.Resolve(blob);
+            }
             else
+            {
                 materials.Observe(command, word & 0xFFFFFF);
+            }
         }
 
         return materials.Textures;
@@ -504,7 +533,11 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
     private static Fixture Build(int format, int width, int height, int pitch, int mipCount,
         params uint[][] beforeDraws)
     {
-        if (beforeDraws.Length == 0) beforeDraws = [[]];
+        if (beforeDraws.Length == 0)
+        {
+            beforeDraws = [[]];
+        }
+
         var paletteEntries = format == 4 ? 16 : 64;
         var palette = new byte[paletteEntries * 4];
         for (var index = 0; index < paletteEntries; index++)
@@ -522,17 +555,23 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         {
             var w = Math.Max(1, width >> mip);
             var h = Math.Max(1, height >> mip);
-            var bufferWidth = mip == 0 ? pitch : Math.Max(w, format == 4 ? 32 : 16);
+            var minimumPitch = format == 4 ? 32 : 16;
+            var bufferWidth = mip == 0 ? pitch : Math.Max(w, minimumPitch);
             var rowBytes = bufferWidth * (format == 4 ? 4 : 8) / 8;
             var logicalRow = (w * (format == 4 ? 4 : 8) + 7) / 8;
             var bytes = new byte[Align16(Math.Max(rowBytes * h, GeOffset(logicalRow - 1, h - 1, rowBytes) + 1))];
             for (var y = 0; y < h; y++)
-            for (var x = 0; x < w; x++)
             {
-                var index = (x * 3 + y * 5 + mip) % paletteEntries;
-                var offset = GeOffset(format == 4 ? x / 2 : x, y, rowBytes);
-                bytes[offset] |= checked((byte)(format == 4 ? index << ((x & 1) * 4) : index));
-                if (mip == 0) palette.AsSpan(index * 4, 4).CopyTo(expected.AsSpan((y * w + x) * 4, 4));
+                for (var x = 0; x < w; x++)
+                {
+                    var index = (x * 3 + y * 5 + mip) % paletteEntries;
+                    var offset = GeOffset(format == 4 ? x / 2 : x, y, rowBytes);
+                    bytes[offset] |= checked((byte)(format == 4 ? index << ((x & 1) * 4) : index));
+                    if (mip == 0)
+                    {
+                        palette.AsSpan(index * 4, 4).CopyTo(expected.AsSpan((y * w + x) * 4, 4));
+                    }
+                }
             }
 
             levels.Add((pointer, w, h, bufferWidth, bytes));
@@ -577,17 +616,31 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         WriteU32(data, 0x30, checked((uint)(commands.Count * 4)));
         palette.CopyTo(data, TextureOffset + checked((int)FirstPalette));
         var alternate = palette.ToArray();
-        for (var index = 0; index < alternate.Length; index += 4) alternate[index] ^= 0x80;
-        alternate.CopyTo(data, TextureOffset + checked((int)SecondPalette));
-        foreach (var level in levels) level.Bytes.CopyTo(data, TextureOffset + level.Pointer);
-        for (var index = 0; index < commands.Count; index++) WriteU32(data, dl + index * 4, commands[index]);
-        for (var draw = 0; draw < beforeDraws.Length; draw++)
-        for (var vertex = 0; vertex < 3; vertex++)
+        for (var index = 0; index < alternate.Length; index += 4)
         {
-            var offset = vb + draw * 36 + vertex * 12;
-            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + 4), 0xFFFF);
-            BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 6), vertex == 1 ? (short)16 : (short)0);
-            BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 10), vertex == 2 ? (short)16 : (short)0);
+            alternate[index] ^= 0x80;
+        }
+
+        alternate.CopyTo(data, TextureOffset + checked((int)SecondPalette));
+        foreach (var level in levels)
+        {
+            level.Bytes.CopyTo(data, TextureOffset + level.Pointer);
+        }
+
+        for (var index = 0; index < commands.Count; index++)
+        {
+            WriteU32(data, dl + index * 4, commands[index]);
+        }
+
+        for (var draw = 0; draw < beforeDraws.Length; draw++)
+        {
+            for (var vertex = 0; vertex < 3; vertex++)
+            {
+                var offset = vb + draw * 36 + vertex * 12;
+                BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset + 4), 0xFFFF);
+                BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 6), vertex == 1 ? (short)16 : (short)0);
+                BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 10), vertex == 2 ? (short)16 : (short)0);
+            }
         }
 
         return new Fixture(data, expected, levels.Select(level => level.Pointer).ToArray());
@@ -633,8 +686,13 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
         var dl = checked((int)ReadU32(data, 0x2C));
         var size = checked((int)ReadU32(data, 0x30));
         for (var offset = dl; offset < dl + size; offset += 4)
+        {
             if (ReadU32(data, offset) >> 24 == (uint)opcode)
+            {
                 return offset;
+            }
+        }
+
         throw new InvalidDataException($"Synthetic command {opcode:X2} missing");
     }
 

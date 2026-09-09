@@ -127,7 +127,7 @@ public static class KatExtractor
         if (sampleIndex < 0 ||
             entryCount > int.MaxValue ||
             sampleIndex >= (int)entryCount ||
-            !TryGetTableEnd(stream, entryCount, out _))
+            !HasCompleteTable(stream, entryCount))
         {
             return null;
         }
@@ -268,7 +268,7 @@ public static class KatExtractor
         out KatEntry[] entries,
         out string error)
     {
-        if (entryCount > int.MaxValue || !TryGetTableEnd(stream, entryCount, out _))
+        if (entryCount > int.MaxValue || !HasCompleteTable(stream, entryCount))
         {
             entries = [];
             error = $"File too small for {entryCount} entries";
@@ -305,24 +305,28 @@ public static class KatExtractor
         return true;
     }
 
-    private static bool TryGetTableEnd(Stream stream, uint entryCount, out long tableEnd)
+    private static bool HasCompleteTable(Stream stream, uint entryCount)
     {
-        tableEnd = 4L + (long)entryCount * EntrySize;
+        var tableEnd = 4L + (long)entryCount * EntrySize;
         return tableEnd <= stream.Length;
     }
 
     private static KatEntry ReadEntry(BinaryReader reader)
     {
+        _ = reader.ReadUInt32(); // channel metadata; the bank's payload decoder is mono
+        var offset = reader.ReadUInt32();
+        var size = reader.ReadUInt32();
+        var sampleRate = reader.ReadUInt32();
+        _ = reader.ReadUInt32(); // loop metadata
+        var bits = reader.ReadUInt32();
+        _ = reader.ReadUInt32(); // unknown word
+        _ = reader.ReadBytes(16); // authored name; export naming uses the sample index
         return new KatEntry
         {
-            Channels = reader.ReadUInt32(),
-            Offset = reader.ReadUInt32(),
-            Size = reader.ReadUInt32(),
-            SampleRate = reader.ReadUInt32(),
-            Loop = reader.ReadUInt32(),
-            Bits = reader.ReadUInt32(),
-            Unknown = reader.ReadUInt32(),
-            Name = reader.ReadBytes(16)
+            Offset = offset,
+            Size = size,
+            SampleRate = sampleRate,
+            Bits = bits
         };
     }
 
@@ -425,13 +429,9 @@ public static class KatExtractor
 
     private sealed class KatEntry
     {
-        public uint Channels { get; init; }
         public uint Offset { get; init; }
         public uint Size { get; init; }
         public uint SampleRate { get; init; }
-        public uint Loop { get; init; }
         public uint Bits { get; init; }
-        public uint Unknown { get; init; }
-        public byte[] Name { get; init; } = [];
     }
 }

@@ -421,7 +421,7 @@ internal static class Ps2WorldzoneQbObjectResolver
             }
 
             var resolver = new StructResolver(globals);
-            foreach (var (globalChecksum, value) in globals)
+            foreach (var value in globals.Values)
             {
                 if (value is not ArrayValue array)
                 {
@@ -429,8 +429,6 @@ internal static class Ps2WorldzoneQbObjectResolver
                 }
 
                 var outcome = TryMatchNodeArray(
-                    qb.FileName,
-                    globalChecksum,
                     array,
                     profileChecksum,
                     isNetworkArchive,
@@ -475,8 +473,6 @@ internal static class Ps2WorldzoneQbObjectResolver
     }
 
     private static NodeArrayOutcome TryMatchNodeArray(
-        string qbName,
-        uint globalChecksum,
         ArrayValue array,
         uint profileChecksum,
         bool isNetworkArchive,
@@ -563,7 +559,7 @@ internal static class Ps2WorldzoneQbObjectResolver
             return NodeArrayOutcome.NoMatch;
         }
 
-        match = new NodeArrayMatch(qbName, globalChecksum, matchedInstances);
+        match = new NodeArrayMatch(matchedInstances);
         return NodeArrayOutcome.Match;
     }
 
@@ -740,80 +736,80 @@ internal static class Ps2WorldzoneQbObjectResolver
                 return true;
 
             case QbTokenType.StartArray:
-            {
-                index++;
-                var items = new List<IValue>();
-                while (index < end && tokens[index].Type != QbTokenType.EndArray)
                 {
-                    if (items.Count >= MaxCollectionItems ||
-                        !TryReadValue(tokens, ref index, end, depth + 1, out var child))
+                    index++;
+                    var items = new List<IValue>();
+                    while (index < end && tokens[index].Type != QbTokenType.EndArray)
                     {
-                        return false;
+                        if (items.Count >= MaxCollectionItems ||
+                            !TryReadValue(tokens, ref index, end, depth + 1, out var child))
+                        {
+                            return false;
+                        }
+
+                        items.Add(child);
                     }
 
-                    items.Add(child);
-                }
-
-                if (index >= end || tokens[index].Type != QbTokenType.EndArray)
+                    if (index >= end || tokens[index].Type != QbTokenType.EndArray)
                     {
                         return false;
                     }
 
                     index++;
-                value = new ArrayValue(items);
-                return true;
-            }
+                    value = new ArrayValue(items);
+                    return true;
+                }
 
             case QbTokenType.StartStruct:
-            {
-                index++;
-                var members = new List<StructMember>();
-                while (index < end && tokens[index].Type != QbTokenType.EndStruct)
                 {
-                    if (members.Count >= MaxCollectionItems)
+                    index++;
+                    var members = new List<StructMember>();
+                    while (index < end && tokens[index].Type != QbTokenType.EndStruct)
+                    {
+                        if (members.Count >= MaxCollectionItems)
                         {
                             return false;
                         }
 
                         if (tokens[index].Type == QbTokenType.Name)
-                    {
-                        var key = tokens[index].NameChecksum;
-                        if (index + 1 < end && tokens[index + 1].Type == QbTokenType.Equals)
                         {
-                            index += 2;
-                            if (!TryReadValue(tokens, ref index, end, depth + 1, out var fieldValue))
+                            var key = tokens[index].NameChecksum;
+                            if (index + 1 < end && tokens[index + 1].Type == QbTokenType.Equals)
+                            {
+                                index += 2;
+                                if (!TryReadValue(tokens, ref index, end, depth + 1, out var fieldValue))
                                 {
                                     return false;
                                 }
 
                                 members.Add(new StructMember(key, fieldValue, null));
-                        }
-                        else
-                        {
-                            members.Add(new StructMember(null, null, key));
-                            index++;
+                            }
+                            else
+                            {
+                                members.Add(new StructMember(null, null, key));
+                                index++;
+                            }
+
+                            continue;
                         }
 
-                        continue;
-                    }
-
-                    // Unkeyed values occur in some structs but have no bearing on
-                    // NodeArray inheritance. Parse them to preserve synchronization.
-                    if (!TryReadValue(tokens, ref index, end, depth + 1, out _))
+                        // Unkeyed values occur in some structs but have no bearing on
+                        // NodeArray inheritance. Parse them to preserve synchronization.
+                        if (!TryReadValue(tokens, ref index, end, depth + 1, out _))
                         {
                             return false;
                         }
                     }
 
-                if (index >= end || tokens[index].Type != QbTokenType.EndStruct)
+                    if (index >= end || tokens[index].Type != QbTokenType.EndStruct)
                     {
                         return false;
                     }
 
                     index++;
-                value = new StructValue(members);
-                return true;
-            }
+                    value = new StructValue(members);
+                    return true;
+                }
 
             default:
                 return false;
@@ -912,8 +908,6 @@ internal static class Ps2WorldzoneQbObjectResolver
         uint ProfileChecksum);
 
     private sealed record NodeArrayMatch(
-        string QbName,
-        uint GlobalChecksum,
         IReadOnlyList<QbObjectInstance> Instances);
 
     private enum NodeArrayOutcome
@@ -953,12 +947,12 @@ internal static class Ps2WorldzoneQbObjectResolver
 
         public bool TryResolveGlobal(uint checksum, out ResolvedStruct resolved)
         {
-            return TryResolveGlobal(checksum, new HashSet<uint>(), out resolved);
+            return TryResolveGlobal(checksum, [], out resolved);
         }
 
         public bool TryResolveInline(StructValue value, out ResolvedStruct resolved)
         {
-            return TryResolve(value, new HashSet<uint>(), out resolved);
+            return TryResolve(value, [], out resolved);
         }
 
         private bool TryResolveGlobal(

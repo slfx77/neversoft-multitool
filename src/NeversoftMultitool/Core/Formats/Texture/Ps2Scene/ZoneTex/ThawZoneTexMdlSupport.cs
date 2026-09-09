@@ -35,14 +35,4 @@ internal static class ThawZoneTexMdlSupport
         return textureStates;
     }
 
-    public static HashSet<ulong> ExtractTex0ValuesFromMdl(byte[] mdlData)
-    {
-        var tex0Values = new HashSet<ulong>();
-        foreach (var state in ExtractTextureStatesFromMdl(mdlData))
-        {
-            tex0Values.Add(state.Tex0);
-        }
-
-        return tex0Values;
-    }
 }

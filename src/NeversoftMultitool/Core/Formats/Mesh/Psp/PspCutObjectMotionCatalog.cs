@@ -106,41 +106,6 @@ internal static class PspCutObjectMotionCatalog
         return objectSegment.Tracks.TryGetValue(objectKey, out track);
     }
 
-    private static Segment? ReadSegment(ArchiveAssetBackend backend, ArchiveEntry entry,
-        PspCutAnimationCatalog.Segment window)
-    {
-        try
-        {
-            var data = ReadExact(backend, entry);
-            if (!HasExactObjectLayout(data))
-            {
-                return null;
-            }
-
-            var animation = SkaFile.ParseLegacyExact(data);
-            if (animation.CustomKeys.Length != 0)
-            {
-                return null;
-            }
-
-            var tracks = new Dictionary<uint, SkaBoneTrack>();
-            foreach (var candidate in animation.BoneTracks)
-            {
-                if (candidate.BoneNameChecksum is not { } name || name == 0 || !tracks.TryAdd(name, candidate)
-                    || !HasValidKeys(candidate, window, animation.Duration))
-                {
-                    return null;
-                }
-            }
-
-            return new Segment(window, tracks.ToFrozenDictionary());
-        }
-        catch (Exception ex) when (IsReadFailure(ex))
-        {
-            return null;
-        }
-    }
-
     private static bool TryReadOwners(ArchiveAssetBackend backend, PspCutAnimationCatalog.Map catalog,
         out FrozenDictionary<uint, ObjectOwner> owners)
     {
@@ -170,7 +135,7 @@ internal static class PspCutObjectMotionCatalog
             }
 
             var kind = TryField(declaration, FieldType, out var type)
-                       && type.IsNameValue && type.Value is uint value
+                       && type is { IsNameValue: true, Value: uint value }
                 ? value
                 : 0;
             if (!types.TryAdd(key, kind))
@@ -214,110 +179,6 @@ internal static class PspCutObjectMotionCatalog
 
         owners = result.ToFrozenDictionary();
         return true;
-    }
-
-    private static bool HasExactObjectLayout(ReadOnlySpan<byte> data)
-    {
-        if (data.Length < 28 || BinaryPrimitives.ReadUInt32LittleEndian(data) != 1)
-        {
-            return false;
-        }
-
-        var flags = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-        // The 689 shipped Remix OBAs use these four profiles. Bit 22 widens
-        // per-object key counts; bit 8 does not change the 16-byte float keys.
-        if (flags is not (0x17111000u or 0x17111100u or 0x17511000u or 0x17511100u))
-        {
-            return false;
-        }
-
-        var duration = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
-        var count = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
-        var qCount = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
-        var tCount = BinaryPrimitives.ReadUInt32LittleEndian(data[20..]);
-        if (!float.IsFinite(duration) || duration < 0 || count == 0
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[24..]) != 0)
-        {
-            return false;
-        }
-
-        // Bound the parser's arrays before allocation and accept only the
-        // canonical aligned layout. The broader legacy parser also supports a
-        // different two-byte-biased platform format, not this OBA profile.
-        var countTableEnd = 28L + count * ((flags & SkaFile.FlagHiResFramePointers) != 0 ? 8L : 6L);
-        var streamStart = (countTableEnd + 3) & ~3L;
-        var expectedEnd = streamStart + ((long)qCount + tCount) * 16;
-        if (expectedEnd != data.Length || streamStart > data.Length)
-        {
-            return false;
-        }
-
-        for (var offset = (int)countTableEnd; offset < streamStart; offset++)
-        {
-            if (data[offset] != 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    private static bool HasValidKeys(SkaBoneTrack track, PspCutAnimationCatalog.Segment segment, float duration)
-    {
-        // Every paired shipped OBA track starts at its camera window's start.
-        // BOOT 0x90DFC..0x90F80 advances CAM and OBA together using only CAM's
-        // duration. OBA sampling at 0x90824..0x90848 passes the shared clock.
-        // 0x15F88 brackets actual timestamps and holds each final key. Thus OBA
-        // duration need not equal or cover CAM's window. Validate keys against
-        // their own header, preserving early holds AND later keys needed to
-        // interpolate at CAM's endpoint. Neither stream is rescaled or trimmed.
-        if (track.RotationKeys.Length == 0 || track.TranslationKeys.Length == 0
-                                           || !SameEndpoint(track.RotationKeys[0].Time, segment.StartTime)
-                                           || !SameEndpoint(track.TranslationKeys[0].Time, segment.StartTime))
-        {
-            return false;
-        }
-
-        var previous = -1f;
-        foreach (var key in track.RotationKeys)
-        {
-            var length = key.Rotation.LengthSquared();
-            if (!ValidTime(key.Time, previous, duration) || !float.IsFinite(length) || length <= 0)
-            {
-                return false;
-            }
-
-            previous = key.Time;
-        }
-
-        previous = -1f;
-        foreach (var key in track.TranslationKeys)
-        {
-            if (!ValidTime(key.Time, previous, duration)
-                || !float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y)
-                || !float.IsFinite(key.Translation.Z))
-            {
-                return false;
-            }
-
-            previous = key.Time;
-        }
-
-        return true;
-    }
-
-    private static bool ValidTime(float time, float previous, float duration)
-    {
-        return float.IsFinite(time) && time >= 0 && time > previous
-               && (time <= duration || SameEndpoint(time, duration));
-    }
-
-    private static bool SameEndpoint(float left, float right)
-    {
-        return float.IsFinite(left) && float.IsFinite(right)
-                                    && Math.Abs(left - right) <=
-                                    Math.Max(Math.Abs(MathF.BitIncrement(right) - right) * 2, 1e-6f);
     }
 
     private static byte[] ReadExact(ArchiveAssetBackend backend, ArchiveEntry entry)
@@ -370,7 +231,146 @@ internal static class PspCutObjectMotionCatalog
     {
         private readonly ArchiveEntry[] _entries;
         private readonly Dictionary<int, Segment?> _segments = [];
-        private readonly object _sync = new();
+        private readonly Lock _sync = new();
+
+        private static bool HasExactObjectLayout(ReadOnlySpan<byte> data)
+        {
+            if (data.Length < 28 || BinaryPrimitives.ReadUInt32LittleEndian(data) != 1)
+            {
+                return false;
+            }
+
+            var flags = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
+            // The 689 shipped Remix OBAs use these four profiles. Bit 22 widens
+            // per-object key counts; bit 8 does not change the 16-byte float keys.
+            if (flags is not (0x17111000u or 0x17111100u or 0x17511000u or 0x17511100u))
+            {
+                return false;
+            }
+
+            var duration = BinaryPrimitives.ReadSingleLittleEndian(data[8..]);
+            var count = BinaryPrimitives.ReadUInt32LittleEndian(data[12..]);
+            var qCount = BinaryPrimitives.ReadUInt32LittleEndian(data[16..]);
+            var tCount = BinaryPrimitives.ReadUInt32LittleEndian(data[20..]);
+            if (!float.IsFinite(duration) || duration < 0 || count == 0
+                || BinaryPrimitives.ReadUInt32LittleEndian(data[24..]) != 0)
+            {
+                return false;
+            }
+
+            // Bound the parser's arrays before allocation and accept only the
+            // canonical aligned layout. The broader legacy parser also supports a
+            // different two-byte-biased platform format, not this OBA profile.
+            var countTableEnd = 28L + count * ((flags & SkaFile.FlagHiResFramePointers) != 0 ? 8L : 6L);
+            var streamStart = (countTableEnd + 3) & ~3L;
+            var expectedEnd = streamStart + ((long)qCount + tCount) * 16;
+            if (expectedEnd != data.Length || streamStart > data.Length)
+            {
+                return false;
+            }
+
+            for (var offset = (int)countTableEnd; offset < streamStart; offset++)
+            {
+                if (data[offset] != 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool HasValidKeys(SkaBoneTrack track, PspCutAnimationCatalog.Segment segment, float duration)
+        {
+            // Every paired shipped OBA track starts at its camera window's start.
+            // BOOT 0x90DFC..0x90F80 advances CAM and OBA together using only CAM's
+            // duration. OBA sampling at 0x90824..0x90848 passes the shared clock.
+            // 0x15F88 brackets actual timestamps and holds each final key. Thus, OBA
+            // duration need not equal or cover CAM's window. Validate keys against
+            // their own header, preserving early holds AND later keys needed to
+            // interpolate at CAM's endpoint. Neither stream is rescaled or trimmed.
+            if (track.RotationKeys.Length == 0 || track.TranslationKeys.Length == 0
+                                               || !SameEndpoint(track.RotationKeys[0].Time, segment.StartTime)
+                                               || !SameEndpoint(track.TranslationKeys[0].Time, segment.StartTime))
+            {
+                return false;
+            }
+
+            var previous = -1f;
+            foreach (var key in track.RotationKeys)
+            {
+                var length = key.Rotation.LengthSquared();
+                if (!ValidTime(key.Time, previous, duration) || !float.IsFinite(length) || length <= 0)
+                {
+                    return false;
+                }
+
+                previous = key.Time;
+            }
+
+            previous = -1f;
+            foreach (var key in track.TranslationKeys)
+            {
+                if (!ValidTime(key.Time, previous, duration)
+                    || !float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y)
+                    || !float.IsFinite(key.Translation.Z))
+                {
+                    return false;
+                }
+
+                previous = key.Time;
+            }
+
+            return true;
+        }
+
+        private static bool ValidTime(float time, float previous, float duration)
+        {
+            return float.IsFinite(time) && time >= 0 && time > previous
+                   && (time <= duration || SameEndpoint(time, duration));
+        }
+
+        private static bool SameEndpoint(float left, float right)
+        {
+            return float.IsFinite(left) && float.IsFinite(right)
+                                        && Math.Abs(left - right) <=
+                                        Math.Max(Math.Abs(MathF.BitIncrement(right) - right) * 2, 1e-6f);
+        }
+
+        private static Segment? ReadSegment(ArchiveAssetBackend backend, ArchiveEntry entry,
+            PspCutAnimationCatalog.Segment window)
+        {
+            try
+            {
+                var data = ReadExact(backend, entry);
+                if (!HasExactObjectLayout(data))
+                {
+                    return null;
+                }
+
+                var animation = SkaFile.ParseLegacyExact(data);
+                if (animation.CustomKeys.Length != 0)
+                {
+                    return null;
+                }
+
+                var tracks = new Dictionary<uint, SkaBoneTrack>();
+                foreach (var candidate in animation.BoneTracks)
+                {
+                    if (candidate.BoneNameChecksum is not { } name || name == 0 || !tracks.TryAdd(name, candidate)
+                        || !HasValidKeys(candidate, window, animation.Duration))
+                    {
+                        return null;
+                    }
+                }
+
+                return new Segment(window, tracks.ToFrozenDictionary());
+            }
+            catch (Exception ex) when (IsReadFailure(ex))
+            {
+                return null;
+            }
+        }
 
         internal Map(PspCutAnimationCatalog.Map animationCatalog, ArchiveEntry[] entries,
             FrozenDictionary<uint, ObjectOwner> owners)
@@ -381,8 +381,11 @@ internal static class PspCutObjectMotionCatalog
             // to retarget an already-created ownership map.
             _entries = entries.Select(static entry => new ArchiveEntry
             {
-                Name = entry.Name, Directory = entry.Directory, Crc = entry.Crc,
-                Offset = entry.Offset, Size = entry.Size
+                Name = entry.Name,
+                Directory = entry.Directory,
+                Crc = entry.Crc,
+                Offset = entry.Offset,
+                Size = entry.Size
             }).ToArray();
             Owners = owners;
         }

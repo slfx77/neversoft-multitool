@@ -6,8 +6,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Qb;
 public class QbStructBufferTests
 {
     // ESymbolType values (THUG Gel/Scripting/symboltype.h)
-    private const byte TInt = 1, TFloat = 2, TString = 3, TStruct = 10, TArray = 12, TName = 13;
-    private const byte TUInt8 = 16, TZeroInt = 18, TNone = 0;
+    private const byte IntegerType = 1, FloatType = 2, StringType = 3, StructType = 10, ArrayType = 12, NameType = 13;
+    private const byte UInt8Type = 16, ZeroIntegerType = 18, NoneType = 0;
 
     private static byte[] Buffer(params object[] parts)
     {
@@ -38,12 +38,12 @@ public class QbStructBufferTests
     {
         // { version = 3 (u8), duration = 1.5f, label = "hi", model = NAME 0xCAFEBABE, zero = 0 }
         var data = Buffer(
-            TUInt8, 0x11111111u, (byte)3,
-            TFloat, 0x22222222u, 1.5f,
-            TString, 0x33333333u, "hi",
-            TName, 0x44444444u, 0xCAFEBABEu,
-            TZeroInt, 0x55555555u,
-            TNone);
+            UInt8Type, 0x11111111u, (byte)3,
+            FloatType, 0x22222222u, 1.5f,
+            StringType, 0x33333333u, "hi",
+            NameType, 0x44444444u, 0xCAFEBABEu,
+            ZeroIntegerType, 0x55555555u,
+            NoneType);
 
         var comps = QbStructBuffer.Parse(data);
 
@@ -61,10 +61,10 @@ public class QbStructBufferTests
     {
         // Objects = array[2] of struct { ObjectName = NAME, count = int }
         var data = Buffer(
-            TArray, 0xAAAAAAAAu, TStruct, (ushort)2,
-            TName, 0x01010101u, 0xDEAD0001u, TInt, 0x02020202u, 7, TNone,
-            TName, 0x01010101u, 0xDEAD0002u, TInt, 0x02020202u, 9, TNone,
-            TNone);
+            ArrayType, 0xAAAAAAAAu, StructType, (ushort)2,
+            NameType, 0x01010101u, 0xDEAD0001u, IntegerType, 0x02020202u, 7, NoneType,
+            NameType, 0x01010101u, 0xDEAD0002u, IntegerType, 0x02020202u, 9, NoneType,
+            NoneType);
 
         var comps = QbStructBuffer.Parse(data);
 
@@ -78,7 +78,7 @@ public class QbStructBufferTests
     [Fact]
     public void Parse_NoneArrayWithNonzeroCount_Throws()
     {
-        var data = Buffer(TArray, 0x11111111u, TNone, (ushort)1, TNone);
+        var data = Buffer(ArrayType, 0x11111111u, NoneType, (ushort)1, NoneType);
 
         Assert.Throws<InvalidDataException>(() => QbStructBuffer.Parse(data));
     }
@@ -86,18 +86,18 @@ public class QbStructBufferTests
     [Fact]
     public void Parse_NoneArrayWithZeroCount_ReturnsEmptyArray()
     {
-        var data = Buffer(TArray, 0x11111111u, TNone, (ushort)0, TNone);
+        var data = Buffer(ArrayType, 0x11111111u, NoneType, (ushort)0, NoneType);
 
         var component = Assert.Single(QbStructBuffer.Parse(data));
         var array = Assert.IsType<QbStructBuffer.Array>(component.Value);
-        Assert.Equal(TNone, array.ElementType);
+        Assert.Equal(NoneType, array.ElementType);
         Assert.Empty(array.Elements);
     }
 
     [Fact]
     public void Parse_TrailingBytes_Throws()
     {
-        var data = Buffer(TZeroInt, 0x11111111u, TNone, (byte)0xFF);
+        var data = Buffer(ZeroIntegerType, 0x11111111u, NoneType, (byte)0xFF);
         Assert.Throws<InvalidDataException>(() => QbStructBuffer.Parse(data));
     }
 
@@ -105,7 +105,7 @@ public class QbStructBufferTests
     public void Parse_CompressedName_ThrowsWithClearMessage()
     {
         // Bit 7 on the type byte = 8-bit compression-table name (tables are game data)
-        var data = new byte[] { 0x80 | TName, 0x00, TNone };
+        var data = new byte[] { 0x80 | NameType, 0x00, NoneType };
         var ex = Assert.Throws<InvalidDataException>(() => QbStructBuffer.Parse(data));
         Assert.Contains("compression-table", ex.Message);
     }
@@ -132,12 +132,14 @@ public class QbStructBufferTests
         using var writer = new BinaryWriter(stream);
         for (var i = 0; i < depth; i++)
         {
-            writer.Write(TStruct);
+            writer.Write(StructType);
             writer.Write((uint)i);
         }
 
         for (var i = 0; i <= depth; i++)
-            writer.Write(TNone);
+        {
+            writer.Write(NoneType);
+        }
 
         return stream.ToArray();
     }

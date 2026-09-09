@@ -65,7 +65,7 @@ public static class N64RenderBankFile
     /// <summary>
     ///     kind bit 10: the RSP geometry-mode <c>G_LIGHTING</c> carrier, ACTIVE
     ///     LOW — clear means lighting ON, so the pool's trailing bytes are a lit
-    ///     NORMAL; set means lighting OFF and they are an RGBA colour.
+    ///     NORMAL; set means lighting OFF, and they are an RGBA colour.
     ///     <para>
     ///         Disassembled 2026-08-07 in all four ROMs. The display-list
     ///         emitter reduces it to a per-draw-entry boolean —

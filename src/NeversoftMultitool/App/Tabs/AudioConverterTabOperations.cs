@@ -173,11 +173,12 @@ internal static partial class AudioConverterTabOperations
 
         if (LatePlatformAudio.HasSupportedFileName(extensionOrPath))
         {
-            var probe = data != null
-                ? LatePlatformAudio.Probe(extensionOrPath, data)
-                : File.Exists(extensionOrPath)
-                    ? LatePlatformAudio.Probe(extensionOrPath)
-                    : null;
+            var probe = data switch
+            {
+                not null => LatePlatformAudio.Probe(extensionOrPath, data),
+                _ when File.Exists(extensionOrPath) => LatePlatformAudio.Probe(extensionOrPath),
+                _ => null
+            };
             return probe?.Kind switch
             {
                 LatePlatformAudioKind.Ps3MpegLayer3 => "PS3 MP3",
@@ -293,7 +294,7 @@ internal static partial class AudioConverterTabOperations
                 : EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(wadData, indexData, cancellationToken));
         }
 
-        if (parent.AudioFormat == "FSB3" && parent.Source.FileSystemPath is { } path)
+        if (parent is { AudioFormat: "FSB3", Source.FileSystemPath: { } path })
         {
             return EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(path, cancellationToken));
         }
@@ -313,9 +314,13 @@ internal static partial class AudioConverterTabOperations
         {
             "Zodiac SFX" => ZodiacSoundBank.Parse(data).Entries.Select(entry => new AudioSampleEntry
             {
-                Parent = parent, SampleIndex = entry.Index, Encoding = "KVAG/SSI",
-                SampleRate = entry.SampleRate, Channels = entry.Channels,
-                DataSize = entry.EncodedBytes, DurationSeconds = entry.DurationSeconds
+                Parent = parent,
+                SampleIndex = entry.Index,
+                Encoding = "KVAG/SSI",
+                SampleRate = entry.SampleRate,
+                Channels = entry.Channels,
+                DataSize = entry.EncodedBytes,
+                DurationSeconds = entry.DurationSeconds
             }).ToList(),
             "VAB" => EnumerateVabChildren(parent, data),
             "KAT" => EnumerateKatChildren(parent, data),
@@ -938,9 +943,12 @@ internal static partial class AudioConverterTabOperations
             var indexData = parentEntry.Source.TryReadCompanion(
                 ThawXmaBank.GetCompanionIndexName(parentEntry.FileName));
             cancellationToken.ThrowIfCancellationRequested();
-            return indexData == null
-                ? null
-                : ThawXmaBank.ConvertSingleToWav(
+            if (indexData == null)
+            {
+                return null;
+            }
+
+            return ThawXmaBank.ConvertSingleToWav(
                     wadData,
                     indexData,
                     LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
@@ -950,8 +958,7 @@ internal static partial class AudioConverterTabOperations
                     tempDir, cancellationToken);
         }
 
-        if (parentEntry.AudioFormat == "FSB3"
-            && parentEntry.Source.FileSystemPath is { } fsbPath)
+        if (parentEntry is { AudioFormat: "FSB3", Source.FileSystemPath: { } fsbPath })
         {
             return Fsb3AudioBank.ConvertSingleToWav(
                 fsbPath, sample.SampleIndex, tempDir, cancellationToken);
@@ -963,7 +970,7 @@ internal static partial class AudioConverterTabOperations
             ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
             : Path.GetFileNameWithoutExtension(parentEntry.FileName);
 
-        if (sample.CueSheet is { } sheet && sample.CueIndex is { } cueIndex)
+        if (sample is { CueSheet: { } sheet, CueIndex: { } cueIndex })
         {
             return ConvertCueSamplePreview(parentEntry, sheet, data, stem, cueIndex, tempDir);
         }

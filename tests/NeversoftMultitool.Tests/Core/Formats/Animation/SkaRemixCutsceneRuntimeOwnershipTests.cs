@@ -283,7 +283,9 @@ public sealed class SkaRemixCutsceneRuntimeOwnershipTests(TestPaths paths)
     private static void AssertInstructions(byte[] data, params (int Address, uint Instruction)[] instructions)
     {
         foreach (var (address, expected) in instructions)
+        {
             Assert.Equal(expected, ReadUInt32(data, TextFileOffset + address));
+        }
     }
 
     private readonly record struct CutEntry(int Offset, int Size, uint Key, uint Type);

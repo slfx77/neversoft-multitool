@@ -886,7 +886,7 @@ public static class PakArchive
     /// </summary>
     private static bool IsCompanionResident(uint flags, PakContext context)
     {
-        return context.BigEndian && !context.Xenon && (flags & DataInPakFlag) == 0;
+        return context is { BigEndian: true, Xenon: false } && (flags & DataInPakFlag) == 0;
     }
 
     private static bool LooksLikeFilename(byte[] data, int filenameOffset)

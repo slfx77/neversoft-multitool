@@ -9,8 +9,8 @@ public sealed class StandardMidiFileTests
     public void TempoChangesIntegrateBeforeApplyingTheNewTempo()
     {
         var file = StandardMidiFile.Parse(File(0, 480,
-            Convert.FromHexString("00FF510307A1208360903C648360FF51030F42408360803C0000FF2F00")));
-        Assert.Equal(new StandardMidiFile.Time[] { new(0, 1), new(1, 2), new(1, 1), new(2, 1), new(2, 1) },
+            Convert.FromHexString("00FF510307A1208360903C648360FF51030F42408360803C0000FF2F00")), TestContext.Current.CancellationToken);
+        Assert.Equal([new(0, 1), new(1, 2), new(1, 1), new(2, 1), new(2, 1)],
             file.Tracks[0].Events.Select(e => e.Seconds));
         Assert.Equal(88200, file.Timelines[0].Duration.FloorFrames(44100));
     }
@@ -19,9 +19,9 @@ public sealed class StandardMidiFileTests
     public void RunningStatusRetainsOriginalEncodingAndOneBytePressure()
     {
         var file = StandardMidiFile.Parse(File(0, 120,
-            Convert.FromHexString("00903C7F783D40783D0000D07F004000FF2F00")));
+            Convert.FromHexString("00903C7F783D40783D0000D07F004000FF2F00")), TestContext.Current.CancellationToken);
         var events = file.Tracks[0].Events;
-        Assert.Equal(new[] { false, true, true, false, true, false }, events.Select(e => e.RunningStatus));
+        Assert.Equal([false, true, true, false, true, false], events.Select(e => e.RunningStatus));
         Assert.Equal(new byte[] { 0x40 }, events[4].Payload);
         Assert.Equal(13, events[4].Message);
         Assert.Equal(new StandardMidiFile.Time(1, 1), events[4].Seconds);
@@ -33,10 +33,10 @@ public sealed class StandardMidiFileTests
     {
         var file = StandardMidiFile.Parse(File(1, 480,
             Convert.FromHexString("00FF51030F42408360FF2F00"),
-            Convert.FromHexString("00903C648360803C0000FF2F00")));
+            Convert.FromHexString("00903C648360803C0000FF2F00")), TestContext.Current.CancellationToken);
         Assert.False(file.HasNonConductorTempo);
         Assert.Equal(new StandardMidiFile.Time(1, 1), file.Timelines[0].Duration);
-        Assert.Equal(new[] { 0, 1, 0, 1, 1 }, file.Timelines[0].Events.Select(e => e.Track));
+        Assert.Equal([0, 1, 0, 1, 1], file.Timelines[0].Events.Select(e => e.Track));
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public sealed class StandardMidiFileTests
     {
         var file = StandardMidiFile.Parse(File(2, 480,
             Convert.FromHexString("8360FF2F00"),
-            Convert.FromHexString("00FF51030F42408360FF2F00")));
-        Assert.Equal(new StandardMidiFile.Time[] { new(1, 2), new(1, 1) }, file.Timelines.Select(t => t.Duration));
+            Convert.FromHexString("00FF51030F42408360FF2F00")), TestContext.Current.CancellationToken);
+        Assert.Equal([new(1, 2), new(1, 1)], file.Timelines.Select(t => t.Duration));
     }
 
     [Fact]
@@ -53,10 +53,10 @@ public sealed class StandardMidiFileTests
     {
         var file = StandardMidiFile.Parse(File(1, 480,
             Convert.FromHexString("00FF51030F42408360FF2F00"),
-            Convert.FromHexString("00FF510307A1208360FF2F00")));
+            Convert.FromHexString("00FF510307A1208360FF2F00")), TestContext.Current.CancellationToken);
         Assert.True(file.HasNonConductorTempo);
         Assert.Equal(new StandardMidiFile.Time(1, 2), file.Timelines[0].Duration);
-        Assert.Equal(new[] { 0, 1 }, file.Timelines[0].Events.Where(e => e.MetaType == 0x51).Select(e => e.Track));
+        Assert.Equal([0, 1], file.Timelines[0].Events.Where(e => e.MetaType == 0x51).Select(e => e.Track));
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public sealed class StandardMidiFileTests
     [InlineData(0xe850, 1, 24)]
     public void SmpteTimingIgnoresQuarterNoteTempo(int division, long numerator, long denominator)
     {
-        var file = StandardMidiFile.Parse(File(0, division, Convert.FromHexString("00FF51030F424050FF2F00")));
+        var file = StandardMidiFile.Parse(File(0, division, Convert.FromHexString("00FF51030F424050FF2F00")), TestContext.Current.CancellationToken);
         Assert.Equal(new StandardMidiFile.Time(numerator, denominator), file.Timelines[0].Duration);
     }
 
@@ -76,7 +76,7 @@ public sealed class StandardMidiFileTests
     [InlineData("00903C4000F700003D4000FF2F00")]
     public void MetaAndBothSysExFormsCancelRunningStatus(string hex)
     {
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 480, Convert.FromHexString(hex))));
+        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 480, Convert.FromHexString(hex)), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class StandardMidiFileTests
         Write32(output, 3);
         output.Write([1, 2, 3]);
         output.Write(source.AsSpan(14)); // Alien chunks have no even-byte padding.
-        var file = StandardMidiFile.Parse(output.ToArray());
+        var file = StandardMidiFile.Parse(output.ToArray(), TestContext.Current.CancellationToken);
         Assert.Equal(new byte[] { 0xca, 0xfe }, file.HeaderExtension);
         Assert.Equal(new byte[] { 1, 2, 3 }, Assert.Single(file.OtherChunks).Payload);
         Assert.Equal(new byte[] { 7, 0xa1, 0x20, 0x99 }, file.Tracks[0].Events[0].Payload);
@@ -110,7 +110,7 @@ public sealed class StandardMidiFileTests
     [InlineData("00F10000FF2F00")]
     public void InvalidEventBoundariesAndValuesFail(string hex)
     {
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 480, Convert.FromHexString(hex))));
+        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(File(0, 480, Convert.FromHexString(hex)), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -118,22 +118,25 @@ public sealed class StandardMidiFileTests
     {
         var source = File(0, 480, Convert.FromHexString("00903C408360803C0000FF2F00"));
         for (var i = 0; i < source.Length; i++)
-            Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source.AsSpan(0, i)));
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse([.. source, 0]));
+        {
+            Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source.AsSpan(0, i), TestContext.Current.CancellationToken));
+        }
+
+        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse([.. source, 0], TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void LimitsRejectOversizedInputTrackCountAndTimelineWithoutAllocatingDeclaredPayloads()
     {
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(new byte[StandardMidiFile.MaximumBytes + 1]));
+        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(new byte[StandardMidiFile.MaximumBytes + 1], TestContext.Current.CancellationToken));
         var source = File(0, 480, Convert.FromHexString("00FF2F00"));
         BinaryPrimitives.WriteUInt32BigEndian(source.AsSpan(18), uint.MaxValue);
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source));
+        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source, TestContext.Current.CancellationToken));
         source = File(1, 480, Convert.FromHexString("00FF2F00"));
         BinaryPrimitives.WriteUInt16BigEndian(source.AsSpan(10), 257);
-        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source));
+        Assert.Throws<InvalidDataException>(() => StandardMidiFile.Parse(source, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            StandardMidiFile.Parse(File(0, 1, Convert.FromHexString("FFFFFF7FFF2F00"))));
+            StandardMidiFile.Parse(File(0, 1, Convert.FromHexString("FFFFFF7FFF2F00")), TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => StandardMidiFile.Parse([], new CancellationToken(true)));
     }
 

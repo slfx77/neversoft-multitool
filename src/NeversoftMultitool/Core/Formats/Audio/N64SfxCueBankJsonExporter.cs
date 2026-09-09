@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -107,18 +108,7 @@ internal static class N64SfxCueBankJsonExporter
                             Length = evidence.Length,
                             Sha256 = evidence.Sha256
                         }).ToArray(),
-                    CueOwnerLayout = compiledAliasMap.CueOwnerLayout is not { } ownerLayout
-                        ? null
-                        : new CueOwnerLayoutManifest
-                        {
-                            OwnerIndexRamAddress = ownerLayout.OwnerIndexRamAddress,
-                            DescriptorTableOffset = ownerLayout.DescriptorTableOffset,
-                            DescriptorTableRamAddress = ownerLayout.DescriptorTableRamAddress,
-                            DescriptorEntryStride = ownerLayout.DescriptorEntryStride,
-                            ActiveRecordBaseRamAddress = ownerLayout.ActiveRecordBaseRamAddress,
-                            ActiveRecordStride = ownerLayout.ActiveRecordStride,
-                            ActiveRecordFieldOffset = ownerLayout.ActiveRecordFieldOffset
-                        },
+                    CueOwnerLayout = ToManifest(compiledAliasMap.CueOwnerLayout),
                     ContextualResolutions = compiledAliasMap.ContextualResolutions.Values
                         .OrderBy(static item => item.Source, StringComparer.Ordinal)
                         .ThenBy(static item => item.Alias)
@@ -193,6 +183,9 @@ internal static class N64SfxCueBankJsonExporter
                     record.AliasRaw,
                     source.Source,
                     source.Bank.SerializedSha256);
+                var dynamicRuleManifest = resolution?.DynamicRule is { } dynamicRule
+                    ? ToManifest(compiledAliasMap!, dynamicRule)
+                    : null;
                 return new RecordManifest
                 {
                     Index = record.Index,
@@ -217,13 +210,27 @@ internal static class N64SfxCueBankJsonExporter
                             BfxEffectIndex = resolution.EffectIndex,
                             RoutingFlagsRaw = resolution.RoutingFlagsRaw,
                             ResolutionBasis = resolution.ResolutionBasis,
-                            StateDependentRule = resolution.DynamicRule == null
-                                ? null
-                                : ToManifest(compiledAliasMap!, resolution.DynamicRule)
+                            StateDependentRule = dynamicRuleManifest
                         }
                 };
             }).ToArray()
         };
+    }
+
+    private static CueOwnerLayoutManifest? ToManifest(N64CompiledSfxCueOwnerLayout? ownerLayout)
+    {
+        return ownerLayout == null
+            ? null
+            : new CueOwnerLayoutManifest
+            {
+                OwnerIndexRamAddress = ownerLayout.OwnerIndexRamAddress,
+                DescriptorTableOffset = ownerLayout.DescriptorTableOffset,
+                DescriptorTableRamAddress = ownerLayout.DescriptorTableRamAddress,
+                DescriptorEntryStride = ownerLayout.DescriptorEntryStride,
+                ActiveRecordBaseRamAddress = ownerLayout.ActiveRecordBaseRamAddress,
+                ActiveRecordStride = ownerLayout.ActiveRecordStride,
+                ActiveRecordFieldOffset = ownerLayout.ActiveRecordFieldOffset
+            };
     }
 
     private static StateDependentRuleManifest ToManifest(
@@ -291,6 +298,8 @@ internal static class N64SfxCueBankJsonExporter
         };
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -316,6 +325,8 @@ internal static class N64SfxCueBankJsonExporter
         public required BankManifest[] Banks { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class BankManifest
     {
         public required string Source { get; init; }
@@ -329,6 +340,8 @@ internal static class N64SfxCueBankJsonExporter
         public required RecordManifest[] Records { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class RecordManifest
     {
         public required int Index { get; init; }
@@ -346,6 +359,8 @@ internal static class N64SfxCueBankJsonExporter
         public required CompiledAliasResolutionManifest? CompiledAliasResolution { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CompiledAliasMapManifest
     {
         public required string DetectionBasis { get; init; }
@@ -374,6 +389,8 @@ internal static class N64SfxCueBankJsonExporter
         public required StateDependentTargetRuleManifest[] StateDependentTargetRules { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class EffectBankBindingManifest
     {
         public required string BindingBasis { get; init; }
@@ -385,6 +402,8 @@ internal static class N64SfxCueBankJsonExporter
         public required string PointerSha256 { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class EvidenceRangeManifest
     {
         public required string Kind { get; init; }
@@ -394,6 +413,8 @@ internal static class N64SfxCueBankJsonExporter
         public required string Sha256 { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CueOwnerLayoutManifest
     {
         public required uint OwnerIndexRamAddress { get; init; }
@@ -405,6 +426,8 @@ internal static class N64SfxCueBankJsonExporter
         public required int? ActiveRecordFieldOffset { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ContextualResolutionManifest
     {
         public required string Source { get; init; }
@@ -421,6 +444,8 @@ internal static class N64SfxCueBankJsonExporter
         public required StateDependentRuleManifest? StateDependentRule { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CompiledAliasResolutionManifest
     {
         public required uint LookupAlias { get; init; }
@@ -432,6 +457,8 @@ internal static class N64SfxCueBankJsonExporter
         public required StateDependentRuleManifest? StateDependentRule { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class StateDependentRuleManifest
     {
         public required uint Alias { get; init; }
@@ -439,6 +466,8 @@ internal static class N64SfxCueBankJsonExporter
         public required StateDependentCaseManifest[] Cases { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class StateDependentTargetRuleManifest
     {
         public required uint CompiledTargetRaw { get; init; }
@@ -446,6 +475,8 @@ internal static class N64SfxCueBankJsonExporter
         public required StateDependentCaseManifest[] Cases { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class StateDependentCaseManifest
     {
         internal const string NotEstablishedOutcome = "runtimeOutcomeNotEstablished";

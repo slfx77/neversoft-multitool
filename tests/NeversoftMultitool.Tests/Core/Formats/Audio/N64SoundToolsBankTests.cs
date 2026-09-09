@@ -27,7 +27,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         Assert.Single(bank.PointerBank.BaseNoteAlignmentPadding);
         Assert.Equal(new sbyte[] { 127, -128, 0 },
             bank.PointerBank.FineTuneCells.Select(static value => value.FineTuneCents));
-        Assert.Equal(new byte[] { 0x80, 0, 0, 0 }, bank.PointerBank.FineTuneCells[1].RawBytes);
+        Assert.Equal([0x80, 0, 0, 0], bank.PointerBank.FineTuneCells[1].RawBytes);
         Assert.Equal(0u, bank.PointerBank.FlagsRaw);
         Assert.Equal([0u, 0u, 0u], bank.PointerBank.WaveBankNameRaw);
         Assert.Equal(6, bank.PointerBank.OuterTrailingPadding.Count);
@@ -111,7 +111,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
             mutate(pointerData);
             var exception = Record.Exception(() => N64SoundToolsBank.Parse(pointerData, waveData));
             Assert.IsType<InvalidDataException>(exception);
-            Assert.False(string.IsNullOrWhiteSpace(exception!.Message), name);
+            Assert.False(string.IsNullOrWhiteSpace(exception.Message), name);
         }
 
         var (validPointer, validWave) = BuildPair(6, 1);
@@ -137,7 +137,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
             mutate(pointerData, waveData);
             var exception = Record.Exception(() => N64SoundToolsBank.Parse(pointerData, waveData));
             Assert.IsType<InvalidDataException>(exception);
-            Assert.False(string.IsNullOrWhiteSpace(exception!.Message), name);
+            Assert.False(string.IsNullOrWhiteSpace(exception.Message), name);
         }
 
         var (validPointer, validWave) = BuildPair(6, 1);
@@ -350,7 +350,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
 
             // This is the production ROM route: carving must find exactly one
             // PTR magic and one WBK magic, with no path-name pairing fallback.
-            var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
+            var sources = N64AudioInspectCommand.ResolveSources(romPath, null);
             Assert.Equal(expected.PointerLeaf, sources.PointerSource);
             Assert.Equal("000.wbk.n64", sources.WaveSource);
             Assert.Equal(expected.PointerSha256, Convert.ToHexString(SHA256.HashData(sources.PointerData)));
@@ -377,7 +377,7 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
             Assert.All(pointer.FineTuneCells, static value =>
             {
                 Assert.Equal(0, value.FineTuneCents);
-                Assert.Equal(new byte[] { 0, 0, 0, 0 }, value.RawBytes);
+                Assert.Equal([0, 0, 0, 0], value.RawBytes);
             });
             Assert.Equal(0u, pointer.FlagsRaw);
             Assert.Equal([0u, 0u, 0u], pointer.WaveBankNameRaw);
@@ -426,14 +426,14 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         Directory.CreateDirectory(tempRoot);
         try
         {
-            var pointerPath = Path.Combine(tempRoot, thps1Sources!.PointerSource);
+            var pointerPath = Path.Combine(tempRoot, thps1Sources.PointerSource);
             var wavePath = Path.Combine(tempRoot, thps1Sources.WaveSource);
             var romJson = Path.Combine(tempRoot, "rom.json");
             var explicitJson = Path.Combine(tempRoot, "explicit.json");
             File.WriteAllBytes(pointerPath, thps1Sources.PointerData);
             File.WriteAllBytes(wavePath, thps1Sources.WaveData);
             Assert.Equal(0, N64AudioInspectCommand.Execute(
-                thps1RomPath!, null, romJson, TestContext.Current.CancellationToken));
+                thps1RomPath, null, romJson, TestContext.Current.CancellationToken));
             Assert.Equal(0, N64AudioInspectCommand.Execute(
                 pointerPath, wavePath, explicitJson, TestContext.Current.CancellationToken));
             Assert.Equal(File.ReadAllBytes(romJson), File.ReadAllBytes(explicitJson));
@@ -499,16 +499,23 @@ public sealed class N64SoundToolsBankTests(TestPaths paths)
         WriteU32(data, offset + 0x18, 2);
         WriteU32(data, offset + 0x1C, 4);
         for (var i = 0; i < 64; i++)
+        {
             BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset + 0x20 + i * 2),
                 (short)(coefficientSeed + i));
+        }
 
         if (loop is not { } value)
+        {
             return;
+        }
+
         WriteU32(data, offset + 0xA0, value.Start);
         WriteU32(data, offset + 0xA4, value.End);
         WriteU32(data, offset + 0xA8, value.Count);
         for (var i = 0; i < 16; i++)
+        {
             BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset + 0xAC + i * 2), (short)-i);
+        }
     }
 
     private static uint ReadU32(byte[] data, int offset)

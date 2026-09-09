@@ -22,7 +22,9 @@ public sealed class GlbScratchFileTests
         finally
         {
             if (Directory.Exists(escapedDirectory))
+            {
                 Directory.Delete(escapedDirectory, true);
+            }
         }
     }
 
@@ -43,7 +45,9 @@ public sealed class GlbScratchFileTests
         finally
         {
             if (Directory.Exists(escapedDirectory))
+            {
                 Directory.Delete(escapedDirectory, true);
+            }
         }
     }
 
@@ -73,9 +77,14 @@ public sealed class GlbScratchFileTests
         finally
         {
             if (path != null)
+            {
                 GlbScratchFile.TryDelete(path);
+            }
+
             if (Directory.Exists(testRoot))
+            {
                 Directory.Delete(testRoot, true);
+            }
         }
     }
 }

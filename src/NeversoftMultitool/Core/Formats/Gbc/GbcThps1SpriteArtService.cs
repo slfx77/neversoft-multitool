@@ -12,17 +12,20 @@ public sealed class GbcThps1SpriteArtService
     public const int NativeControlBytes = 175;
     public const int VramBytes = 16384;
 
-    public const string StatePolicy =
-        "175 explicit native bytes in StateSegments order. Native restore clears all external identity; request, applied frame, queued packet, prepared packet and submitted bytes are distinct. Object geometry, OAM, HUD, controllers and hardware clocks are external";
+    // State policy: 175 explicit native bytes in StateSegments order. Native restore clears all external
+    // identity; request, applied frame, queued packet, prepared packet and submitted bytes are distinct. Object
+    // geometry, OAM, HUD, controllers and hardware clocks are external
 
-    public const string TransferPolicy =
-        "Source-owned raw 192/256-byte art only, four destinations spaced 192 bytes apart. CGB hardware mode 11 and bank-0 VRAM; unsupported competing graphics work is an explicit boundary. Each call is transactional and untimed";
+    // Transfer policy: Source-owned raw 192/256-byte art only, four destinations spaced 192 bytes apart. CGB
+    // hardware mode 11 and bank-0 VRAM; unsupported competing graphics work is an explicit boundary. Each call
+    // is transactional and untimed
 
-    public const string IdentityPolicy =
-        "An exact raw packet supplies all matching source selectors, not an inferred frame. Only an observed ServiceArt acceptance or a trusted Snapshot preserves exact identity; newer requests never rename prepared work";
+    // Identity policy: An exact raw packet supplies all matching source selectors, not an inferred frame. Only
+    // an observed ServiceArt acceptance or a trusted Snapshot preserves exact identity; newer requests never
+    // rename prepared work
 
-    public const string MaterializationPolicy =
-        "Ordered copies into a cloned 16 KiB VRAM image. A later overlapping copy invalidates the older complete-upload record; no partial-frame identity or display timing is inferred";
+    // Materialization policy: Ordered copies into a cloned 16 KiB VRAM image. A later overlapping copy
+    // invalidates the older complete-upload record; no partial-frame identity or display timing is inferred
 
     private static readonly ushort[] OwnerAddresses = [0xC93B, 0xC981, 0xC9A4, 0xC9C7];
     private readonly Dictionary<string, IReadOnlyList<int>> _candidates;
@@ -46,13 +49,13 @@ public sealed class GbcThps1SpriteArtService
             for (var mode = 0; mode < 4; mode++)
             {
                 foreach (var art in catalog.Contexts[mode].ArtTable.Records)
-            {
-                var destination = (ushort)(0x8000 + slot * 192);
-                var packet = new Packet(art.StoredSource.Bank, art.StoredSource.Bytes, destination,
-                    art.StoredSource.Address);
-                bindings.Add(new Binding(bindings.Count, slot, mode, art.Index, OwnerAddresses[slot], destination,
-                    art.StoredSource, packet.DescriptorHex));
-            }
+                {
+                    var destination = (ushort)(0x8000 + slot * 192);
+                    var packet = new Packet(art.StoredSource.Bank, art.StoredSource.Bytes, destination,
+                        art.StoredSource.Address);
+                    bindings.Add(new Binding(bindings.Count, slot, mode, art.Index, OwnerAddresses[slot], destination,
+                        art.StoredSource, packet.DescriptorHex));
+                }
             }
         }
 
@@ -97,8 +100,10 @@ public sealed class GbcThps1SpriteArtService
         ArgumentNullException.ThrowIfNull(snapshot);
         return new GbcThps1SpriteArtService(catalog, snapshot.CopyNativeControl(), snapshot.OperationOrdinal)
         {
-            _applied = snapshot.AppliedOwnership.ToArray(), _queued = snapshot.QueuedOwnership.ToArray(),
-            _prepared = snapshot.PreparedOwnership, _submitted = snapshot.SubmittedOwnership
+            _applied = snapshot.AppliedOwnership.ToArray(),
+            _queued = snapshot.QueuedOwnership.ToArray(),
+            _prepared = snapshot.PreparedOwnership,
+            _submitted = snapshot.SubmittedOwnership
         };
     }
 
@@ -127,13 +132,6 @@ public sealed class GbcThps1SpriteArtService
         }
 
         return Identify(ReadPacket(_state, 0xC047 + payloadIndex * 7), _queued[payloadIndex]);
-    }
-
-    public PacketIdentity? InspectPreparedPacket()
-    {
-        return (_state[NativeIndex(0xC078)] & 4) == 0
-            ? null
-            : Identify(ReadPrepared(_state), _prepared);
     }
 
     public byte[] ReadSource(Binding binding)
@@ -427,7 +425,7 @@ public sealed class GbcThps1SpriteArtService
 
     private PacketIdentity Identify(Packet packet, Binding? accepted)
     {
-        var candidates = _candidates.GetValueOrDefault(packet.DescriptorHex) ?? Array.Empty<int>();
+        var candidates = _candidates.GetValueOrDefault(packet.DescriptorHex) ?? [];
         return new PacketIdentity(packet, accepted?.DescriptorHex == packet.DescriptorHex ? accepted : null,
             candidates);
     }
@@ -593,7 +591,6 @@ public sealed class GbcThps1SpriteArtService
             SubmittedOwnership = submitted;
         }
 
-        public string RomSha256 => GbcThps1SpriteCatalog.SupportedSha256;
         public IReadOnlyList<byte> NativeControl { get; }
         public ulong OperationOrdinal { get; }
         public IReadOnlyList<Binding?> AppliedOwnership { get; }
@@ -603,9 +600,6 @@ public sealed class GbcThps1SpriteArtService
 
         public Binding? PreparedOwnership { get; }
         public PacketIdentity? SubmittedOwnership { get; }
-        public byte RomBank => _bytes[172];
-        public byte WramBank => _bytes[173];
-        public byte VramBank => _bytes[174];
 
         public byte[] CopyNativeControl()
         {
@@ -649,6 +643,10 @@ public sealed class GbcThps1SpriteArtService
         }
     }
 
+    /// <summary>
+    ///     Eight current active OBJ palette bytes submitted verbatim on a distinct original dispatcher call.
+    ///     No source palette selection, fade or repack is implied.
+    /// </summary>
     public sealed class PaletteSubmission
     {
         private readonly byte[] _bytes;
@@ -662,9 +660,6 @@ public sealed class GbcThps1SpriteArtService
 
         public int Slot { get; }
         public IReadOnlyList<byte> Data { get; }
-
-        public string Policy =>
-            "Eight current active OBJ palette bytes, submitted verbatim on a distinct original dispatcher call; no source palette selection, fade or repack is implied";
 
         public byte[] CopyBytes()
         {

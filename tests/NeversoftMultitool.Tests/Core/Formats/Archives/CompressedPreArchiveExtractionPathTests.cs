@@ -13,8 +13,8 @@ public class CompressedPreArchiveExtractionPathTests
         {
             var prePath = Path.Combine(tempRoot, "level.pre");
             WriteVersion2Pre(prePath,
-                ("safe.bin", new byte[] { 0x11 }),
-                ("../../escaped.bin", new byte[] { 0x22 }));
+                ("safe.bin", [0x11]),
+                ("../../escaped.bin", [0x22]));
             var escapedPath = Path.Combine(tempRoot, "escaped.bin");
             File.WriteAllBytes(escapedPath, [0xCC]);
             var output = Path.Combine(tempRoot, "output");
@@ -41,7 +41,7 @@ public class CompressedPreArchiveExtractionPathTests
         try
         {
             var prePath = Path.Combine(tempRoot, "...pre");
-            WriteVersion2Pre(prePath, ("safe.bin", new byte[] { 0x11 }));
+            WriteVersion2Pre(prePath, ("safe.bin", [0x11]));
             Assert.Equal("..", ArchiveNaming.GetExtractionStem(prePath));
             var output = Path.Combine(tempRoot, "output");
 
@@ -87,7 +87,9 @@ public class CompressedPreArchiveExtractionPathTests
             writer.Write(entry.Data);
             var padding = (4 - entry.Data.Length % 4) % 4;
             for (var i = 0; i < padding; i++)
+            {
                 writer.Write((byte)0);
+            }
         }
 
         writer.Flush();

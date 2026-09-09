@@ -18,7 +18,11 @@ public sealed class ThugGameMidletCommandTests
             fixture.WriteDirectory(source);
             var before = Directory.GetFiles(source).ToDictionary(path => path, File.ReadAllBytes);
             Assert.Equal(0, ThugGameMidletCommand.Execute(source, output));
-            foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
+            foreach (var (path, bytes) in before)
+            {
+                Assert.Equal(bytes, File.ReadAllBytes(path));
+            }
+
             Assert.Equal(fixture.Png,
                 File.ReadAllBytes(Path.Combine(output, "level_00_resources", "image_001_s1moto.png")));
             Assert.Equal(ThugGameMidletFile.Parse(fixture.Resource).Metadata,
@@ -43,7 +47,7 @@ public sealed class ThugGameMidletCommandTests
             File.WriteAllBytes(Path.Combine(source, "l6.bin"), [0]);
             Assert.Equal(1, ThugGameMidletCommand.Execute(source, output));
             Assert.False(Directory.Exists(output));
-            Assert.Equal(1, ThugGameMidletCommand.Execute("missing", output, new CancellationToken(true)));
+            Assert.Equal(1, ThugGameMidletCommand.Execute("missing", output, token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
         });
     }
@@ -92,7 +96,7 @@ public sealed class ThugGameMidletCommandTests
         });
     }
 
-    private static void InDirectory(Action<string> action)
+    private static void InDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-thug-gamemidlet-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

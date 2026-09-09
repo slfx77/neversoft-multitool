@@ -331,52 +331,52 @@ internal static class TextureTabTextureOperations
             case TextureFileFormat.Pvr:
                 return textureIndex == 0 ? PvrFileDecoder.DecodeToRgba(data) : null;
             case TextureFileFormat.N64Tex:
-            {
-                if (textureIndex != 0)
+                {
+                    if (textureIndex != 0)
                     {
                         return null;
                     }
 
                     var texture = TryDecodeN64(data);
-                // A record remains one selectable texture. Preview its
-                // authored level zero; extraction writes any stored mips.
-                return texture != null ? (texture.Rgba, texture.Width, texture.Height) : null;
-            }
-            case TextureFileFormat.NdsTextureBank:
-            {
-                if (!NdsTextureCompanions.TryParseBank(source, data, out var bank, out var texels)
-                    || textureIndex < 0 || textureIndex >= bank.Count)
-                {
-                    return null;
+                    // A record remains one selectable texture. Preview its
+                    // authored level zero; extraction writes any stored mips.
+                    return texture != null ? (texture.Rgba, texture.Width, texture.Height) : null;
                 }
+            case TextureFileFormat.NdsTextureBank:
+                {
+                    if (!NdsTextureCompanions.TryParseBank(source, data, out var bank, out var texels)
+                        || textureIndex < 0 || textureIndex >= bank.Count)
+                    {
+                        return null;
+                    }
 
-                var record = bank[textureIndex];
-                var pixels = texels(record.PixelId);
-                return pixels == null
-                    ? null
-                    : (NdsTextureDecoder.Decode(record, pixels), record.Width, record.Height);
-            }
+                    var record = bank[textureIndex];
+                    var pixels = texels(record.PixelId);
+                    return pixels == null
+                        ? null
+                        : (NdsTextureDecoder.Decode(record, pixels), record.Width, record.Height);
+                }
             case TextureFileFormat.Fnt:
-            {
-                var font = TryParseFnt(data);
-                if (font == null || textureIndex < 0 || textureIndex >= font.Glyphs.Length)
+                {
+                    var font = TryParseFnt(data);
+                    if (font == null || textureIndex < 0 || textureIndex >= font.Glyphs.Length)
                     {
                         return null;
                     }
 
                     var glyph = font.Glyphs[textureIndex];
-                return (FntAtlasBuilder.RenderGlyph(font, glyph), glyph.Width, glyph.Height);
-            }
+                    return (FntAtlasBuilder.RenderGlyph(font, glyph), glyph.Width, glyph.Height);
+                }
             case TextureFileFormat.GbaImage:
-            {
-                var images = GbaRomImages.ScanFullScreenImages(data);
-                if (textureIndex < 0 || textureIndex >= images.Count)
+                {
+                    var images = GbaRomImages.ScanFullScreenImages(data);
+                    if (textureIndex < 0 || textureIndex >= images.Count)
                     {
                         return null;
                     }
 
                     return (images[textureIndex].Rgba, GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight);
-            }
+                }
             default:
                 return PsxLibrary.ExtractTextureAt(data, textureIndex, source.EntryName);
         }
@@ -726,19 +726,29 @@ internal static class TextureTabTextureOperations
     {
         return catalog.Entries.Select(image => new PsxTextureEntry
         {
-            Parent = parent, NameHash = 0, Width = image.Width, Height = image.Height, Index = image.Index,
-            PaletteType = catalog.TitleLabel + (image.Kind == "sprite"
-                ? image.ClothingIndex is { } clothing
-                    ? $" GBC sprite · appearance {clothing} · RGB555"
-                    : " GBC sprite · source group palette · RGB555"
-                : image.Kind == "font"
-                    ? $" GBC font · sheet {image.FontSheetIndex} · style {image.PaletteStyleIndex} · RGB555"
-                    : " GBC background · RGB555"),
-            ResolvedName = image.Name, ImageKind = image.Kind, SourceContextIndex = image.ContextIndex,
-            SourceFrameIndex = image.SourceFrameIndex, SourceClothingIndex = image.ClothingIndex,
-            FontSheetIndex = image.FontSheetIndex, PaletteStyleIndex = image.PaletteStyleIndex,
-            PixelOriginOffsetX = image.PixelOriginOffsetX, PixelOriginOffsetY = image.PixelOriginOffsetY,
-            ObjectAnchorX = image.ObjectAnchorX, ObjectAnchorY = image.ObjectAnchorY,
+            Parent = parent,
+            NameHash = 0,
+            Width = image.Width,
+            Height = image.Height,
+            Index = image.Index,
+            PaletteType = catalog.TitleLabel + ((image.Kind, image.ClothingIndex) switch
+            {
+                ("sprite", { } clothing) => $" GBC sprite · appearance {clothing} · RGB555",
+                ("sprite", _) => " GBC sprite · source group palette · RGB555",
+                ("font", _) => $" GBC font · sheet {image.FontSheetIndex} · style {image.PaletteStyleIndex} · RGB555",
+                _ => " GBC background · RGB555"
+            }),
+            ResolvedName = image.Name,
+            ImageKind = image.Kind,
+            SourceContextIndex = image.ContextIndex,
+            SourceFrameIndex = image.SourceFrameIndex,
+            SourceClothingIndex = image.ClothingIndex,
+            FontSheetIndex = image.FontSheetIndex,
+            PaletteStyleIndex = image.PaletteStyleIndex,
+            PixelOriginOffsetX = image.PixelOriginOffsetX,
+            PixelOriginOffsetY = image.PixelOriginOffsetY,
+            ObjectAnchorX = image.ObjectAnchorX,
+            ObjectAnchorY = image.ObjectAnchorY,
             CoordinatePolicy = image.CoordinatePolicy
         }).ToList();
     }
@@ -1021,11 +1031,6 @@ internal static class TextureTabTextureOperations
         return TexturePreviewSelector.Select(result, textureIndex);
     }
 
-    private static Ps2TexResult ParseXbxTextures(byte[] data, TextureFileFormat format)
-    {
-        return ParseXbxTextures(data, format, out _);
-    }
-
     private static Ps2TexResult ParseNextGenTextures(AssetSource source, byte[] data)
     {
         return NextGenTexFile.Parse(source, data);
@@ -1046,6 +1051,11 @@ internal static class TextureTabTextureOperations
             0xA8 => "PS3 DXT5 (linear)",
             _ => $"Next-Gen TEX (0x{format:X2})"
         };
+    }
+
+    private static Ps2TexResult ParseXbxTextures(byte[] data, TextureFileFormat format)
+    {
+        return ParseXbxTextures(data, format, out _);
     }
 
     private static Ps2TexResult ParseXbxTextures(

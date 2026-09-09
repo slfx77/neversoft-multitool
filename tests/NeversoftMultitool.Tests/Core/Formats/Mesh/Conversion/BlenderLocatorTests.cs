@@ -53,7 +53,11 @@ public sealed class BlenderLocatorTests
     [Fact]
     public void Resolve_SavedSettingMissing_FailsNamingThatPath()
     {
-        Assert.SkipWhen(!OperatingSystem.IsWindows(), "Settings are registry-backed (Windows only)");
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Settings are registry-backed (Windows only)");
+            return;
+        }
 
         var subKey = $@"Software\NsMultitool_Test_{Guid.NewGuid():N}";
         PreflightRegistryWriteOrSkip(subKey);
@@ -72,14 +76,20 @@ public sealed class BlenderLocatorTests
         {
             UserSettings.OverrideSubKeyForTesting(null);
             if (OperatingSystem.IsWindows())
+            {
                 TryDeleteRegistrySubKey(subKey);
+            }
         }
     }
 
     [Fact]
     public void UserSettings_BlenderPath_RoundTripsThroughRegistry()
     {
-        Assert.SkipWhen(!OperatingSystem.IsWindows(), "Settings are registry-backed (Windows only)");
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Settings are registry-backed (Windows only)");
+            return;
+        }
 
         var subKey = $@"Software\NsMultitool_Test_{Guid.NewGuid():N}";
         PreflightRegistryWriteOrSkip(subKey);
@@ -104,7 +114,9 @@ public sealed class BlenderLocatorTests
             UserSettings.Changed -= onChanged;
             UserSettings.OverrideSubKeyForTesting(null);
             if (OperatingSystem.IsWindows())
+            {
                 TryDeleteRegistrySubKey(subKey);
+            }
         }
     }
 
@@ -128,7 +140,11 @@ public sealed class BlenderLocatorTests
     [Fact]
     public void UserSettings_PlayerVolume_NormalizesNaNToDefault()
     {
-        Assert.SkipWhen(!OperatingSystem.IsWindows(), "Settings are registry-backed (Windows only)");
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Settings are registry-backed (Windows only)");
+            return;
+        }
 
         var subKey = $@"Software\NsMultitool_Test_{Guid.NewGuid():N}";
         PreflightRegistryWriteOrSkip(subKey);
@@ -168,16 +184,25 @@ public sealed class BlenderLocatorTests
             UserSettings.Changed -= onChanged;
             UserSettings.OverrideSubKeyForTesting(null);
             if (OperatingSystem.IsWindows())
+            {
                 TryDeleteRegistrySubKey(subKey);
+            }
         }
     }
 
     private static void PreflightRegistryWriteOrSkip(string subKey)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Settings are registry-backed (Windows only)");
+            return;
+        }
+
         try
         {
             using (Registry.CurrentUser.CreateSubKey(subKey))
             {
+                // Successfully creating and disposing the key verifies write access.
             }
 
             Registry.CurrentUser.DeleteSubKeyTree(subKey, false);
@@ -192,6 +217,11 @@ public sealed class BlenderLocatorTests
 
     private static void TryDeleteRegistrySubKey(string subKey)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
         try
         {
             Registry.CurrentUser.DeleteSubKeyTree(subKey, false);

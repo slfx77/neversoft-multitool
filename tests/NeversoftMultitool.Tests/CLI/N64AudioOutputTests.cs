@@ -16,7 +16,7 @@ public sealed class N64AudioOutputTests
     [Fact]
     public void WriteRender_PublishesExactWavAndPreservesProtectedInput()
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         var rendered = catalog.Render(catalog.GetEffect(0, Token).Id, Token);
         using var scratch = new N64CatalogScratchDirectory();
         var source = WriteSource(scratch.Path);
@@ -34,7 +34,7 @@ public sealed class N64AudioOutputTests
     [Fact]
     public void WriteRender_InvalidPcmPreservesExistingDestinationAndSource()
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         var rendered = catalog.Render(catalog.GetEffect(0, Token).Id, Token);
         rendered = rendered with { Rendered = rendered.Rendered with { ChannelCount = 0 } };
         using var scratch = new N64CatalogScratchDirectory();
@@ -50,7 +50,7 @@ public sealed class N64AudioOutputTests
     [Fact]
     public void WriteRender_CancellationDuringFinalSourceRecheckDoesNotPublishStagedWav()
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         var rendered = catalog.Render(catalog.GetEffect(0, Token).Id, Token);
         using var scratch = new N64CatalogScratchDirectory();
         var source = WriteSource(scratch.Path);
@@ -60,7 +60,11 @@ public sealed class N64AudioOutputTests
         var sourceReads = 0;
         var sources = new ObservedSourceList(source, () =>
         {
-            if (++sourceReads != 2) return;
+            if (++sourceReads != 2)
+            {
+                return;
+            }
+
             var stage = Assert.Single(Directory.GetFiles(scratch.Path, ".result.wav.*.tmp"));
             Assert.True(File.ReadAllBytes(stage).AsSpan(0, 4).SequenceEqual("RIFF"u8));
             Assert.Equal(Sentinel, File.ReadAllBytes(output));
@@ -77,7 +81,7 @@ public sealed class N64AudioOutputTests
     [Fact]
     public void WriteRender_PreCancelledAndCanonicalSourceAliasDoNotMutateFiles()
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         var rendered = catalog.Render(catalog.GetEffect(0, Token).Id, Token);
         using var scratch = new N64CatalogScratchDirectory();
         var source = WriteSource(scratch.Path);
@@ -97,7 +101,7 @@ public sealed class N64AudioOutputTests
     [Fact]
     public void ExportAll_SeparatesEffectsAndDuplicateBasenameCuesAndReportsEveryUnavailableRow()
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         using var scratch = new N64CatalogScratchDirectory();
         var source = WriteSource(scratch.Path);
         using var session = CreateSession(source, catalog);
@@ -142,12 +146,12 @@ public sealed class N64AudioOutputTests
     {
         var fixture = N64RomAudioCatalogTests.BuildSources();
         fixture.WaveData[0x19] = 0xD0;
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         using var scratch = new N64CatalogScratchDirectory();
         var source = WriteSource(scratch.Path);
         using var session = CreateSession(source, catalog);
         var output = Path.Combine(scratch.Path, "export");
-        var failedRows = catalog.Enumerate(Token).Where(entry => entry.IsPlayable && entry.EffectIndex == 0).ToArray();
+        var failedRows = catalog.Enumerate(Token).Where(entry => entry is { IsPlayable: true, EffectIndex: 0 }).ToArray();
         Assert.Equal(3, failedRows.Length);
         foreach (var entry in failedRows)
         {
@@ -161,8 +165,11 @@ public sealed class N64AudioOutputTests
         Assert.Equal(1, result.SamplesWritten);
         Assert.Contains("3", result.ErrorMessage!, StringComparison.Ordinal);
         foreach (var entry in failedRows)
+        {
             Assert.Equal(Sentinel,
                 File.ReadAllBytes(N64AudioOutput.ResolveOutputPath(output, entry.OutputRelativePath)));
+        }
+
         using var document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "catalog.json")));
         var root = document.RootElement;
         Assert.Equal("completedWithFailures", root.GetProperty("completionState").GetString());
@@ -185,7 +192,7 @@ public sealed class N64AudioOutputTests
     [InlineData("cues/bank_001/record_0000.wav")]
     public void ExportAll_SourceAliasAnywhereInOutputSetRejectsBeforeFirstPublication(string protectedRelativePath)
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         using var scratch = new N64CatalogScratchDirectory();
         var output = Path.Combine(scratch.Path, "export");
         var protectedPath = N64AudioOutput.ResolveOutputPath(output, protectedRelativePath);
@@ -201,7 +208,7 @@ public sealed class N64AudioOutputTests
     [Fact]
     public void ExportAll_CancellationDuringSourcePreflightPreservesExistingReportAndWritesNoWav()
     {
-        var catalog = N64RomAudioCatalogTests.BuildSources().Open();
+        var catalog = N64RomAudioCatalogTests.BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         using var scratch = new N64CatalogScratchDirectory();
         var source = WriteSource(scratch.Path);
         using var session = CreateSession(source, catalog);
@@ -297,7 +304,7 @@ public sealed class N64AudioOutputTests
     {
         public int Count => 1;
 
-        public string? this[int index]
+        public string this[int index]
         {
             get
             {

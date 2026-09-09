@@ -15,7 +15,7 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         using var golden = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "ThawGraph.json")));
         var variants = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
@@ -23,11 +23,11 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
         Assert.Equal(11, variants.Length);
         foreach (var variant in variants)
         {
-            var first = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "Contents", "game.0");
+            var first = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "Contents", "game.0");
             var joined = JamdatArchive.ReadData(first);
             var before = SHA256.HashData(joined);
-            var profile = Assert.Single(golden.RootElement.EnumerateArray().Where(item =>
-                item.GetProperty("joinedSha256").GetString() == Convert.ToHexStringLower(before)));
+            var profile = Assert.Single(golden.RootElement.EnumerateArray(), item =>
+                item.GetProperty("joinedSha256").GetString() == Convert.ToHexStringLower(before));
             var complete = profile.GetProperty("complete").EnumerateArray()
                 .ToDictionary(item => item.GetProperty("index").GetInt32());
             var entries = JamdatArchive.GetFileList(joined);
@@ -68,11 +68,19 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
         using var stream = new MemoryStream();
         Integer(graph.RawFlag);
         Integer(graph.DependencyMetadata.Count);
-        foreach (var value in graph.DependencyMetadata) Integer(value);
+        foreach (var value in graph.DependencyMetadata)
+        {
+            Integer(value);
+        }
+
         Integer(graph.DeclaredRoots);
         Integer(graph.DeclaredNodes);
         Integer(graph.DataOffset);
-        foreach (var root in graph.Roots) Integer(root ?? -1);
+        foreach (var root in graph.Roots)
+        {
+            Integer(root ?? -1);
+        }
+
         foreach (var node in graph.Nodes)
         {
             Integer(node.Index);
@@ -81,9 +89,17 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
             Integer(node.EndOffset!.Value);
             Integer(node.ScalarValue ?? 0);
             Integer(node.IntegerValues?.Length ?? -1);
-            foreach (var value in node.IntegerValues ?? []) Integer(value);
+            foreach (var value in node.IntegerValues ?? [])
+            {
+                Integer(value);
+            }
+
             Integer(node.Bytes?.Length ?? -1);
-            if (node.Bytes != null) stream.Write(SHA256.HashData(node.Bytes));
+            if (node.Bytes != null)
+            {
+                stream.Write(SHA256.HashData(node.Bytes));
+            }
+
             Integer(node.Png != null ? 1 : 0);
             if (node.Png != null)
             {
@@ -93,7 +109,7 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
                 Integer(node.Height);
                 Integer(node.PaletteNode!.Value);
                 Integer(node.TemplateNode ?? -1);
-                Integer(node.RawRetainTemplate.HasValue ? node.RawRetainTemplate.Value : -1);
+                Integer((int?)node.RawRetainTemplate ?? -1);
             }
 
             Integer(node.NativeFields.Count);
@@ -103,7 +119,11 @@ public sealed class ThawGraphCorpusTests(TestPaths paths)
                 Integer(field.Offset);
                 String(field.Storage);
                 Integer(field.Value.HasValue ? 1 : 0);
-                if (field.Value.HasValue) Integer(field.Value.Value);
+                if (field.Value.HasValue)
+                {
+                    Integer(field.Value.Value);
+                }
+
                 Integer(field.NodeIndex ?? -1);
             }
         }

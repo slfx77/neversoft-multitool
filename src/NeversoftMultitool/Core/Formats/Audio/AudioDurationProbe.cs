@@ -46,7 +46,6 @@ public static class AudioDurationProbe
                     .DefaultIfEmpty()
                     .Max(),
                 "SEQ" => ProbeSeq(data),
-                "VAB" or "KAT" or "FSB3" or "THAW XMA" => null,
                 _ => null
             };
         }
@@ -90,7 +89,7 @@ public static class AudioDurationProbe
         {
             seconds += (seqEvent.Tick - lastTick) * secondsPerTick;
             lastTick = seqEvent.Tick;
-            if (seqEvent.Type == SeqEventType.Tempo && seqEvent.Value > 0)
+            if (seqEvent is { Type: SeqEventType.Tempo, Value: > 0 })
             {
                 secondsPerTick = seqEvent.Value / 1_000_000.0 / seq.Resolution;
             }

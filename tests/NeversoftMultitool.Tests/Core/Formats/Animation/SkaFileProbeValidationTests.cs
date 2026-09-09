@@ -126,8 +126,12 @@ public sealed class SkaFileProbeValidationTests
     private static void WriteUInt32(byte[] data, int offset, uint value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+        }
     }
 }

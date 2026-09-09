@@ -15,22 +15,30 @@ public sealed class GbcBitmapCatalog
         Thps3 = thps3;
         Thps2HighColor = highColor;
         Thps3HighColor = thps3HighColor;
-        var entries = thps1 != null
-            ? thps1.Screens.Select((screen, index) =>
+        Entry[] entries;
+        if (thps1 != null)
+        {
+            entries = thps1.Screens.Select((screen, index) =>
             {
                 var map = thps1.Maps[screen.MapIndex];
                 return new Entry(index, screen.MapIndex, screen.Name, map.WidthTiles * 8, map.HeightTiles * 8,
                     map.XTiles, map.YTiles);
-            }).ToArray()
-            : thps2 != null
-                ? thps2.Screens.Select((screen, index) =>
+            }).ToArray();
+        }
+        else if (thps2 != null)
+        {
+            entries = thps2.Screens.Select((screen, index) =>
                 {
                     var map = thps2.Maps[screen.MapIndex];
                     return new Entry(index, screen.MapIndex, screen.Name, map.WidthTiles * 8, map.HeightTiles * 8,
                         map.XTiles, map.YTiles);
-                }).ToArray()
-                : thps3!.Bitmaps.Select(bitmap =>
+                }).ToArray();
+        }
+        else
+        {
+            entries = thps3!.Bitmaps.Select(bitmap =>
                     new Entry(bitmap.Index, bitmap.Index, bitmap.Name, 160, 144, 0, 0, "bitmap")).ToArray();
+        }
         if (highColor != null)
         {
             entries =
@@ -74,7 +82,7 @@ public sealed class GbcBitmapCatalog
     ///     selected the same way. Stated once here rather than repeated as a chain
     ///     of conditionals at each property.
     /// </summary>
-    private T Which<T>(T thps1, T thps2, T thps3)
+    internal T Which<T>(T thps1, T thps2, T thps3)
     {
         if (Thps1 != null)
         {
@@ -83,8 +91,6 @@ public sealed class GbcBitmapCatalog
 
         return Thps2 != null ? thps2 : thps3;
     }
-
-    public string FormatLabel => $"{TitleLabel} GBC bitmaps ({Entries.Count} screens)";
 
     public static bool IsSupported(ReadOnlySpan<byte> rom)
     {
@@ -131,8 +137,12 @@ public sealed class GbcBitmapCatalog
         }
 
         var sourceIndex = Entries[index].SourceIndex;
-        return Thps1 != null ? Thps1.Render(sourceIndex, token)
-            : Thps2 != null ? Thps2.Render(sourceIndex, token) : Thps3!.Render(sourceIndex, token);
+        if (Thps1 != null)
+        {
+            return Thps1.Render(sourceIndex, token);
+        }
+
+        return Thps2 != null ? Thps2.Render(sourceIndex, token) : Thps3!.Render(sourceIndex, token);
     }
 
     public sealed record Entry(

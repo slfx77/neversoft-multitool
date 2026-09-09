@@ -38,7 +38,9 @@ public sealed class XboxPcmDecoderOutputStemTests
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 
@@ -67,7 +69,9 @@ public sealed class XboxPcmDecoderOutputStemTests
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 
@@ -92,7 +96,9 @@ public sealed class XboxPcmDecoderOutputStemTests
         finally
         {
             if (Directory.Exists(outputDirectory))
+            {
                 Directory.Delete(outputDirectory, true);
+            }
         }
     }
 

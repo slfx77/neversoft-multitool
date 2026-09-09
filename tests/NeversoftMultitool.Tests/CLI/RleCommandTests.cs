@@ -117,7 +117,10 @@ public sealed class RleCommandTests(TestPaths paths)
         Directory.CreateDirectory(input);
         var sourcePath = Path.Combine(input, "source.png");
         using (var image = new Image<Rgba32>(1, 1, new Rgba32(1, 2, 3, 4)))
+        {
             image.SaveAsPng(sourcePath);
+        }
+
         var original = File.ReadAllBytes(sourcePath);
 
         Assert.Equal(0, RleCommand.Execute(
@@ -141,10 +144,13 @@ public sealed class RleCommandTests(TestPaths paths)
         using var temp = new TempDirectory();
         var input = Path.Combine(temp.Path, "input");
         Directory.CreateDirectory(input);
-        File.Copy(sourceTiff!, Path.Combine(input, "foo.tif"));
+        File.Copy(sourceTiff, Path.Combine(input, "foo.tif"));
         var authoredPng = Path.Combine(input, "foo_mip1.png");
         using (var image = new Image<Rgba32>(1, 1, new Rgba32(1, 2, 3, 4)))
+        {
             image.SaveAsPng(authoredPng);
+        }
+
         var originalPng = File.ReadAllBytes(authoredPng);
 
         Assert.Equal(0, RleCommand.Execute(
@@ -224,7 +230,9 @@ public sealed class RleCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

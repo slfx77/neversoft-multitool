@@ -57,7 +57,7 @@ internal static class ThawReplayKickMeshBuilder
         for (var i = 0; i < events.Count; i++)
         {
             var evt = events[i];
-            if (evt.Kind != GsVertexEventKind.Vertex || evt.VertexSource is not ReplayVertexSource source)
+            if (evt.Kind != GsVertexEventKind.Vertex || evt.VertexSource is not { } source)
             {
                 AddSubStrip(subStrips, currentStrip, stripStartIndex);
                 currentStrip.Clear();

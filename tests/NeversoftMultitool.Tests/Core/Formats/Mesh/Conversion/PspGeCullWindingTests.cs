@@ -12,8 +12,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 /// <summary>
 ///     Independent orientation contract, not a normals-based facing heuristic:
-///     PSPSDK sceGuFrontFace sends CULL = order ? 0 : 1; pspgu.h defines
-///     GU_CCW=1 and GU_CW=0. Thus native 9B=0 keeps CCW, 9B=1 keeps CW.
+///     PSPSDK sceGuFrontFace sends CULL = order ? 0 : 1, pspgu.h defines
+///     GU_CCW=1 and GU_CW=0. Thus, native 9B=0 keeps CCW, and 9B=1 keeps CW.
 ///     https://github.com/pspdev/pspsdk/blob/master/src/gu/sceGuFrontFace.c
 ///     https://github.com/pspdev/pspsdk/blob/master/src/gu/pspgu.h
 ///     glTF 2.0 section 3.7.4 requires CCW for positive-determinant transforms.
@@ -120,7 +120,7 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         Assert.Equal(PspGeMeshFile.Magic, U32(bytes, 0xC0));
         Assert.Equal(0x35E0u, U32(bytes, 0xC0 + 0x2C));
         Assert.Equal(command, U32(bytes, commandOffset));
-        // Mode1's list at 3FD0 inherits 9B=1 across intervening FF groups;
+        // Mode1's list at 3FD0 inherits 9B=1 across intervening FF groups,
         // the immediately following 9B=0 changes the next draw, not this one.
         Assert.Equal(0x9B000001u, U32(bytes, 0x3CB4));
         Assert.Equal(0x9B000000u, U32(bytes, 0x3FD4));
@@ -128,7 +128,7 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         var meshes = file.Scene.Sectors.SelectMany(sector => sector.Meshes).ToArray();
         Assert.Equal(155, meshes.Length);
         var mesh = meshes[draw];
-        var material = Assert.Single(file.Scene.Materials.Where(item => item.Checksum == mesh.MaterialChecksum));
+        var material = Assert.Single(file.Scene.Materials, item => item.Checksum == mesh.MaterialChecksum);
         Assert.Equal(1u, material.PspGe!.CullEnable);
         Assert.Equal(mode, material.PspGe.CullMode);
         Assert.Equal((command & 0x70000) == 0x30000, mesh.IsPreTriangulated);
@@ -146,8 +146,11 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         {
             var raw = new short[3];
             for (var component = 0; component < 3; component++)
+            {
                 raw[component] = BinaryPrimitives.ReadInt16LittleEndian(
                     bytes.AsSpan(vertexOffset + i * 16 + 10 + component * 2));
+            }
+
             Assert.Equal(firstRaw[i], raw);
             decoded[i] = new Vector3(raw[0], raw[2], -raw[1]) / 16f;
             Assert.Equal(decoded[i], mesh.Vertices[i].Position);
@@ -194,7 +197,7 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         var meshes = file.Scene.Sectors.SelectMany(sector => sector.Meshes).ToArray();
         Assert.Equal(17, meshes.Length);
         var firstMaterial =
-            Assert.Single(file.Scene.Materials.Where(item => item.Checksum == meshes[0].MaterialChecksum));
+            Assert.Single(file.Scene.Materials, item => item.Checksum == meshes[0].MaterialChecksum);
         Assert.Equal(1u, firstMaterial.PspGe!.CullEnable);
         Assert.Null(firstMaterial.PspGe.CullMode);
         var firstDocument = BuildDocument(Scene([firstMaterial], [meshes[0]]));
@@ -203,7 +206,7 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         Assert.True(Assert.IsType<PspGeMaterialRenderMetadata>(Assert.Single(firstOutput.NativeMetadata))
             .CullUnapplied);
         var nextMaterial =
-            Assert.Single(file.Scene.Materials.Where(item => item.Checksum == meshes[1].MaterialChecksum));
+            Assert.Single(file.Scene.Materials, item => item.Checksum == meshes[1].MaterialChecksum);
         Assert.Equal(0u, nextMaterial.PspGe!.CullMode);
         Assert.False(Assert.Single(BuildDocument(Scene([nextMaterial], [meshes[1]])).Materials).DoubleSided);
     }
@@ -232,7 +235,11 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
             {
                 candidates++;
                 var bytes = File.ReadAllBytes(path);
-                if (!PspGeMeshFile.TryParse(bytes, out var file)) continue;
+                if (!PspGeMeshFile.TryParse(bytes, out var file))
+                {
+                    continue;
+                }
+
                 accepted++;
                 var materials = file!.Scene.Materials.ToDictionary(material => material.Checksum);
                 var meshes = file.Scene.Sectors.SelectMany(sector => sector.Meshes).ToArray();
@@ -246,9 +253,20 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
                 {
                     var word = U32(bytes, at);
                     var command = word >> 24;
-                    if (command == 0x1D) enable = word & 0xFFFFFF;
-                    if (command == 0x9B) mode = word & 0xFFFFFF;
-                    if (command != 4) continue;
+                    if (command == 0x1D)
+                    {
+                        enable = word & 0xFFFFFF;
+                    }
+
+                    if (command == 0x9B)
+                    {
+                        mode = word & 0xFFFFFF;
+                    }
+
+                    if (command != 4)
+                    {
+                        continue;
+                    }
                     // This independent raw walk does not reset the inherited
                     // mode at FF or infer the mode from vertex normals.
                     var state = materials[meshes[draw++].MaterialChecksum].PspGe;
@@ -263,7 +281,10 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
                         Assert.False(metadata.CullUnapplied);
                         projectableEnabled++;
                     }
-                    else Assert.Equal(enable != 0, metadata.CullUnapplied);
+                    else
+                    {
+                        Assert.Equal(enable != 0, metadata.CullUnapplied);
+                    }
                 }
 
                 Assert.Equal(meshes.Length, draw);
@@ -307,15 +328,22 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         Vector3[] points = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.UnitX + Vector3.UnitY];
         var vertices = points.Select((point, i) => new XbxVertex
         {
-            Position = point, Normal = Vector3.UnitZ, HasNormal = true,
-            Color = new Vector4(i / 4f, 0.25f, 0.5f, 1f), HasColor = true,
-            TexCoord = new Vector2(i / 4f, 0.5f), HasSkinData = skinned,
-            BoneIndex0 = i, BoneWeight0 = 1f
+            Position = point,
+            Normal = Vector3.UnitZ,
+            HasNormal = true,
+            Color = new Vector4(i / 4f, 0.25f, 0.5f, 1f),
+            HasColor = true,
+            TexCoord = new Vector2(i / 4f, 0.5f),
+            HasSkinData = skinned,
+            BoneIndex0 = i,
+            BoneWeight0 = 1f
         }).ToArray();
         var material = new XbxMaterial { Checksum = 1, Passes = [], PspGe = state };
         var mesh = new XbxMesh
         {
-            MaterialChecksum = 1, Vertices = vertices, IsPreTriangulated = list,
+            MaterialChecksum = 1,
+            Vertices = vertices,
+            IsPreTriangulated = list,
             FaceIndices = list ? [0, 1, 2, 2, 1, 3] : [0, 1, 2, 3]
         };
         return Scene([material], [mesh], skinned);
@@ -325,7 +353,9 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
     {
         return new ParsedXbxScene
         {
-            Materials = materials, Links = [], NativeSkinProfile = XbxNativeSkinProfile.Psp,
+            Materials = materials,
+            Links = [],
+            NativeSkinProfile = XbxNativeSkinProfile.Psp,
             Sectors = [new XbxSector { Meshes = meshes, Flags = skinned ? 0x10 : 0 }]
         };
     }
@@ -334,7 +364,10 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
     {
         var document = new ModelDocument { Name = "psp-culling", SourceKind = ModelSourceKind.XbxScene };
         foreach (var material in scene.Materials)
+        {
             document.Materials.Add(new RenderMaterial { Name = $"mat_{material.Checksum:X8}" });
+        }
+
         XbxGeometryWriter.PopulateXbxScene(document, scene, null, explicitSkeleton: rig);
         return document;
     }
@@ -355,8 +388,15 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         var ids = CornerIds(reverse);
         Assert.Equal(2, document.TriangleCount);
         Assert.Equal(6, primitive.Vertices.Length);
-        if (skinned) Assert.NotNull(primitive.Skin);
-        else Assert.Null(primitive.Skin);
+        if (skinned)
+        {
+            Assert.NotNull(primitive.Skin);
+        }
+        else
+        {
+            Assert.Null(primitive.Skin);
+        }
+
         for (var i = 0; i < ids.Length; i++)
         {
             var expected = source[ids[i]];
@@ -365,7 +405,10 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
             Assert.Equal(expected.Normal, actual.Normal);
             Assert.Equal(expected.Color, actual.Color);
             Assert.Equal(expected.TexCoord, actual.TexCoord);
-            if (skinned) Assert.Equal(ModelBoneInfluences.Single(ids[i]), primitive.Skin!.Influences[i]);
+            if (skinned)
+            {
+                Assert.Equal(ModelBoneInfluences.Single(ids[i]), primitive.Skin!.Influences[i]);
+            }
         }
     }
 
@@ -388,11 +431,16 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
     {
         return new Ps2Skeleton
         {
-            Version = 2, Flags = 0,
+            Version = 2,
+            Flags = 0,
             Bones = Enumerable.Range(0, 4).Select(i => new Ps2Bone
             {
-                NameChecksum = (uint)i + 1, ParentChecksum = 0, FlipChecksum = (uint)i + 1,
-                ParentIndex = -1, LocalRotation = Quaternion.Identity, LocalTranslation = Vector3.Zero,
+                NameChecksum = (uint)i + 1,
+                ParentChecksum = 0,
+                FlipChecksum = (uint)i + 1,
+                ParentIndex = -1,
+                LocalRotation = Quaternion.Identity,
+                LocalTranslation = Vector3.Zero,
                 InverseBindMatrix = Matrix4x4.Identity
             }).ToArray()
         };

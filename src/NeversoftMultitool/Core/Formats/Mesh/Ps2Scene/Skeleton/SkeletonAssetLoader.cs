@@ -33,6 +33,13 @@ internal static class SkeletonAssetLoader
                && !name.EndsWith(".ske.ps3", StringComparison.OrdinalIgnoreCase);
     }
 
+    public static bool IsExplicitMeshSkeletonFileName(string name, bool requireThawXen)
+    {
+        return requireThawXen
+            ? IsExplicitThawXenMeshSkeletonFileName(name)
+            : IsExplicitMeshSkeletonFileName(name);
+    }
+
     /// <summary>
     ///     PSP corpus rigs are archive entries ending in plain <c>.ske</c>. Keep
     ///     that exact suffix separate from the broader legacy predicate so a PSP
@@ -42,13 +49,6 @@ internal static class SkeletonAssetLoader
     public static bool IsExplicitPspMeshSkeletonFileName(string name)
     {
         return name.EndsWith(".ske", StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static bool IsExplicitMeshSkeletonFileName(string name, bool requireThawXen)
-    {
-        return requireThawXen
-            ? IsExplicitThawXenMeshSkeletonFileName(name)
-            : IsExplicitMeshSkeletonFileName(name);
     }
 
     /// <summary>

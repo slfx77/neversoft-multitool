@@ -20,19 +20,32 @@ public sealed class ZodiacRiderAppearanceCommandTests(TestPaths paths)
             var document = ZodiacModelCommand.BuildDocument(model, null, outfitIndex: outfit);
             Assert.Equal(appearance.ReadSelectedFaces(model).Length, document.TriangleCount);
             foreach (var primitive in Assert.Single(document.Meshes).Primitives)
-            foreach (var vertex in primitive.Vertices)
-                Assert.Contains(vertex.Position, positions);
-            if (outfit is not (28 or 29)) continue;
+            {
+                foreach (var vertex in primitive.Vertices)
+                {
+                    Assert.Contains(vertex.Position, positions);
+                }
+            }
+
+            if (outfit is not (28 or 29))
+            {
+                continue;
+            }
+
             var animated = ZodiacModelCommand.BuildDocument(model, 101, outfitIndex: outfit);
             Assert.NotEmpty(animated.Animations);
             foreach (var primitive in Assert.Single(animated.Meshes).Primitives)
-            foreach (var target in primitive.MorphTargets ?? [])
             {
-                var frame = int.Parse(target.Name[(target.Name.LastIndexOf("_f", StringComparison.Ordinal) + 2)..]);
-                var points = pose.ReadGlbFrame(frame);
-                for (var i = 0; i < primitive.Vertices.Length; i++)
-                    Assert.True(points.Any(point =>
-                        Vector3.Distance(point, primitive.Vertices[i].Position + target.PositionDeltas[i]) < 0.00002f));
+                foreach (var target in primitive.MorphTargets ?? [])
+                {
+                    var frame = int.Parse(target.Name[(target.Name.LastIndexOf("_f", StringComparison.Ordinal) + 2)..]);
+                    var points = pose.ReadGlbFrame(frame);
+                    for (var i = 0; i < primitive.Vertices.Length; i++)
+                    {
+                        Assert.Contains(points, point =>
+                        Vector3.Distance(point, primitive.Vertices[i].Position + target.PositionDeltas[i]) < 0.00002f);
+                    }
+                }
             }
         }
     }
@@ -88,10 +101,10 @@ public sealed class ZodiacRiderAppearanceCommandTests(TestPaths paths)
             var input = Path.Combine(root, "model_00.s3d");
             File.WriteAllBytes(input, bank);
             var output = Path.Combine(root, "export");
-            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, outfitIndex: 36));
-            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, boardIndex: -1));
-            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, outfitIndex: 0));
-            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, 1, boardIndex: 1));
+            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, outfitIndex: 36, token: TestContext.Current.CancellationToken));
+            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, boardIndex: -1, token: TestContext.Current.CancellationToken));
+            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, outfitIndex: 0, token: TestContext.Current.CancellationToken));
+            Assert.Equal(1, ZodiacModelCommand.Execute(input, output, 1, boardIndex: 1, token: TestContext.Current.CancellationToken));
             Assert.False(Directory.Exists(output));
             Assert.Equal(bank, File.ReadAllBytes(input));
         }

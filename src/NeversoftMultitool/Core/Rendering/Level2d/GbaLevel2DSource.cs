@@ -15,11 +15,11 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 /// </remarks>
 public sealed class GbaLevel2DSource : ILevel2DSource
 {
-    private static readonly Level2dLayer[] AllLayers =
-        [Level2dLayer.Art, Level2dLayer.CollisionHeightfield, Level2dLayer.CollisionOverArt];
+    private static readonly Level2DLayer[] AllLayers =
+        [Level2DLayer.Art, Level2DLayer.CollisionHeightfield, Level2DLayer.CollisionOverArt];
 
-    private static readonly Level2dLayer[] ArtAndCollision =
-        [Level2dLayer.Art, Level2dLayer.CollisionHeightfield];
+    private static readonly Level2DLayer[] ArtAndCollision =
+        [Level2DLayer.Art, Level2DLayer.CollisionHeightfield];
 
     private readonly GbaLaterLevelArt.LaterLevel? _later;
 
@@ -39,18 +39,18 @@ public sealed class GbaLevel2DSource : ILevel2DSource
         _thps3 = thps3;
     }
 
-    public IReadOnlyList<Level2dLayer> Layers =>
+    public IReadOnlyList<Level2DLayer> Layers =>
         _thps3 != null || _later != null ? ArtAndCollision : AllLayers;
 
     public string DisplayName { get; }
 
-    public Level2DRender? Render(Level2dLayer layer)
+    public Level2DRender? Render(Level2DLayer layer)
     {
         return layer switch
         {
-            Level2dLayer.Art => RenderArt(),
-            Level2dLayer.CollisionHeightfield => RenderCollision(),
-            Level2dLayer.CollisionOverArt => RenderOverlay(),
+            Level2DLayer.Art => RenderArt(),
+            Level2DLayer.CollisionHeightfield => RenderCollision(),
+            Level2DLayer.CollisionOverArt => RenderOverlay(),
             _ => null
         };
     }
@@ -199,12 +199,14 @@ public sealed class GbaLevel2DSource : ILevel2DSource
 
     private Level2DRender? RenderCollision()
     {
-        return Wrap(
-            _thps3 is { } thps3
-                ? GbaCollisionRenderer.Render(_rom, thps3)
-                : _later is { } later
-                    ? GbaCollisionRenderer.Render(_rom, later)
-                    : GbaCollisionRenderer.Render(_rom, _trueRecordOffset));
+        if (_thps3 is { } thps3)
+        {
+            return Wrap(GbaCollisionRenderer.Render(_rom, thps3));
+        }
+
+        return Wrap(_later is { } later
+            ? GbaCollisionRenderer.Render(_rom, later)
+            : GbaCollisionRenderer.Render(_rom, _trueRecordOffset));
     }
 
     private static Level2DRender? Wrap(GbaCollisionRenderer.GbaCollisionRender? render)

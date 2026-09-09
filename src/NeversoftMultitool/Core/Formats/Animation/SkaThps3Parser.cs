@@ -11,11 +11,11 @@ internal static class SkaThps3Parser
     internal static SkaAnimation ParseThps3(
         ReadOnlySpan<byte> data, uint version, uint flags, float duration)
     {
-        const int HeaderSize = 28;
-        const int PreQMetadata = 12;
-        const int QTPadding = 4;
-        const int QRecordSize = 24;
-        const int TRecordSize = 20;
+        const int headerSize = 28;
+        const int preQMetadata = 12;
+        const int qtPadding = 4;
+        const int qRecordSize = 24;
+        const int translationRecordSize = 20;
 
         var rawNumQKeys = BitConverter.ToUInt32(data[12..]);
         var rawNumTKeys = BitConverter.ToUInt32(data[16..]);
@@ -32,9 +32,9 @@ internal static class SkaThps3Parser
         // A 4-byte field sits between Q and T — purpose unknown, possibly a
         // trailing end-of-Q marker baked into the allocation.
         var qActual = Math.Max(0, numQKeys - 1);
-        var qStart = HeaderSize + PreQMetadata;
-        var qEnd64 = qStart + (long)qActual * QRecordSize;
-        var tStart64 = qEnd64 + QTPadding;
+        var qStart = headerSize + preQMetadata;
+        var qEnd64 = qStart + (long)qActual * qRecordSize;
+        var tStart64 = qEnd64 + qtPadding;
         if (tStart64 > data.Length)
         {
             throw new InvalidDataException(
@@ -43,12 +43,12 @@ internal static class SkaThps3Parser
 
         var tStart = (int)tStart64;
         // Don't crash on short files — cap numTKeys to what actually fits.
-        var numTKeys = Math.Min(declaredTKeys, (data.Length - tStart) / TRecordSize);
+        var numTKeys = Math.Min(declaredTKeys, (data.Length - tStart) / translationRecordSize);
 
-        var (qKeys, qSentinels) = ReadThps3Records(data, qStart, qActual, QRecordSize, ThpsRecordKind.Q);
-        var (tKeys, tSentinels) = ReadThps3Records(data, tStart, numTKeys, TRecordSize, ThpsRecordKind.T);
+        var (qKeys, qSentinels) = ReadThps3Records(data, qStart, qActual, qRecordSize, ThpsRecordKind.Q);
+        var (tKeys, tSentinels) = ReadThps3Records(data, tStart, numTKeys, translationRecordSize, ThpsRecordKind.T);
 
-        var tTracksByBone = AssignBonesByPrevChain(tKeys, tSentinels, TRecordSize);
+        var tTracksByBone = AssignBonesByPrevChain(tKeys, tSentinels, translationRecordSize);
         var qRuntimeTrackCount = Math.Max(0, (tTracksByBone.Length > 0 ? tTracksByBone.Length : qSentinels.Count) - 1);
         var qTracksByNonRootBone = AssignThps3RuntimeQTracks(qKeys, qRuntimeTrackCount, duration);
 
@@ -62,7 +62,7 @@ internal static class SkaThps3Parser
         {
             var rot = bone > 0 && bone - 1 < qTracksByNonRootBone.Length
                 ? qTracksByNonRootBone[bone - 1]
-                : Array.Empty<ThpsRawKey>();
+                : [];
             var dedupedRot = DedupByTimeKeepFirst(rot);
             var rotKeys = new SkaRotationKey[dedupedRot.Count];
             for (var k = 0; k < dedupedRot.Count; k++)
@@ -74,7 +74,7 @@ internal static class SkaThps3Parser
 
             Array.Sort(rotKeys, (a, b) => a.Time.CompareTo(b.Time));
 
-            var trans = bone < tTracksByBone.Length ? tTracksByBone[bone] : Array.Empty<ThpsRawKey>();
+            var trans = bone < tTracksByBone.Length ? tTracksByBone[bone] : [];
             var dedupedTrans = DedupByTimeKeepFirst(trans);
             var transKeys = new SkaTranslationKey[dedupedTrans.Count];
             for (var k = 0; k < dedupedTrans.Count; k++)
@@ -110,7 +110,7 @@ internal static class SkaThps3Parser
     {
         if (keys.Length <= 1)
         {
-            return new List<ThpsRawKey>(keys);
+            return [.. keys];
         }
 
         // Group by rounded timestamp; within each group pick the LOWEST RecIndex
@@ -135,13 +135,13 @@ internal static class SkaThps3Parser
     {
         if (trackCount <= 0)
         {
-            return Array.Empty<ThpsRawKey[]>();
+            return [];
         }
 
         var result = new List<ThpsRawKey>[trackCount];
         for (var track = 0; track < trackCount; track++)
         {
-            result[track] = new List<ThpsRawKey>();
+            result[track] = [];
         }
 
         var initialCount = Math.Min(trackCount, keys.Length);
@@ -201,14 +201,14 @@ internal static class SkaThps3Parser
 
     private static bool IsImplicitRootQMarker(ThpsRawKey key, float duration)
     {
-        const float QTolerance = 0.0001f;
-        const float TimeTolerance = 1f / 30f;
+        const float qTolerance = 0.0001f;
+        const float timeTolerance = 1f / 30f;
 
-        return MathF.Abs(key.X) <= QTolerance
-               && MathF.Abs(key.Y) <= QTolerance
-               && MathF.Abs(key.Z) <= QTolerance
-               && MathF.Abs(MathF.Abs(key.W) - 1f) <= QTolerance
-               && MathF.Abs(key.Time - duration) <= TimeTolerance;
+        return MathF.Abs(key.X) <= qTolerance
+               && MathF.Abs(key.Y) <= qTolerance
+               && MathF.Abs(key.Z) <= qTolerance
+               && MathF.Abs(MathF.Abs(key.W) - 1f) <= qTolerance
+               && MathF.Abs(key.Time - duration) <= timeTolerance;
     }
 
     private static int FindTrackWithLowestLastTime(List<ThpsRawKey>[] tracks)
@@ -291,7 +291,7 @@ internal static class SkaThps3Parser
         var numBones = sentinelIndices.Count;
         if (numBones == 0)
         {
-            return Array.Empty<ThpsRawKey[]>();
+            return [];
         }
 
         var boneOf = new int[keys.Length];
@@ -320,7 +320,7 @@ internal static class SkaThps3Parser
         var result = new List<ThpsRawKey>[numBones];
         for (var b = 0; b < numBones; b++)
         {
-            result[b] = new List<ThpsRawKey>();
+            result[b] = [];
         }
 
         for (var i = 0; i < keys.Length; i++)

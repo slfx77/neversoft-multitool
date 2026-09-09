@@ -130,9 +130,11 @@ public sealed class ThawBlendCameraExportTests
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath) || !File.Exists(scriptPath))
+        {
             Assert.Skip(
                 "Set NEVERSOFT_BLENDER_HELPER to Blender 5.1 and make the packaged importer available " +
                 "to run this camera oracle.");
+        }
 
         using var temp = new TempDirectory();
         var result = ModelExportService.Export(CreateCameraDocument(), new MeshExportRequest
@@ -145,7 +147,7 @@ public sealed class ThawBlendCameraExportTests
 
         var blendPath = Assert.Single(result.OutputPaths);
         Assert.Equal(0, result.Triangles);
-        var report = InspectBlend(helperPath!, blendPath, temp.Path);
+        var report = InspectBlend(helperPath, blendPath, temp.Path);
 
         Assert.Equal("PERSP", report.Type);
         Assert.Equal("VERTICAL", report.SensorFit);
@@ -162,7 +164,10 @@ public sealed class ThawBlendCameraExportTests
         Assert.True(report.ActionsHaveFakeUser);
         Assert.Equal(2, report.Frames.Count);
         foreach (var frame in report.Frames)
+        {
             AssertMatrixClose(frame.BoneWorld, frame.CameraWorld, 1e-5f);
+        }
+
         Assert.True(MatrixDistance(report.Frames[0].CameraWorld, report.Frames[1].CameraWorld) > 0.1f,
             "Synthetic camera animation must move between sampled frames.");
     }
@@ -273,7 +278,9 @@ public sealed class ThawBlendCameraExportTests
         for (var row = 0; row < 4; row++)
         {
             for (var column = 0; column < 4; column++)
+            {
                 Assert.InRange(MathF.Abs(expected[row][column] - actual[row][column]), 0f, tolerance);
+            }
         }
     }
 
@@ -308,6 +315,8 @@ public sealed class ThawBlendCameraExportTests
         bool ActionsHaveFakeUser,
         List<CameraFrame> Frames);
 
+    // Constructed by System.Text.Json when reading the external Blender report.
+    [JetBrains.Annotations.UsedImplicitly]
     private sealed record CameraFrame(float[][] CameraWorld, float[][] BoneWorld);
 
     private sealed class TempDirectory : IDisposable

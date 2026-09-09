@@ -494,10 +494,15 @@ public sealed class XbxGeometryWriterBlendTests
         writer.Write(0f); // drawOrder
 
         for (var i = 0; i < maxPasses; i++)
+        {
             writer.Write(0u); // pass flags
+        }
+
         writer.Write(0x12345678u); // pass-0 texture checksum
         for (var i = 1; i < maxPasses; i++)
+        {
             writer.Write(0u);
+        }
 
         // Pass colours: RGB + the W component under test.
         writer.Write(0.5f);
@@ -521,13 +526,19 @@ public sealed class XbxGeometryWriterBlendTests
         }
 
         for (var i = 0; i < maxPasses; i++)
+        {
             writer.Write(0u); // addressing
+        }
+
         writer.Write(new byte[maxPasses * 8]); // skipped per-pass block
         writer.Write(new byte[maxPasses * 4]); // skipped per-pass block
         writer.Write(new byte[maxPasses * 4]); // skipped per-pass block
         writer.Write(new byte[16]); // skipped block
         for (var i = 0; i < 4; i++)
+        {
             writer.Write(0); // trailing i32 quad
+        }
+
         writer.Write(new byte[16]); // final skipped block
 
         return stream.ToArray();
@@ -537,7 +548,9 @@ public sealed class XbxGeometryWriterBlendTests
     {
         var document = new ModelDocument { Name = "xbx_blend", SourceKind = ModelSourceKind.XbxScene };
         foreach (var material in scene.Materials)
+        {
             document.Materials.Add(new RenderMaterial { Name = $"mat_{material.Checksum:X8}" });
+        }
 
         XbxGeometryWriter.PopulateXbxScene(document, scene, resolver);
         return document;
@@ -571,14 +584,16 @@ public sealed class XbxGeometryWriterBlendTests
     private static MeshChecksumTextureResolver CreateResolver(params (uint Checksum, byte[] Png)[] textures)
     {
         var map = textures.ToDictionary(static t => t.Checksum, static t => t.Png);
-        return checksum => map.TryGetValue(checksum, out var png) ? png : null;
+        return checksum => map.GetValueOrDefault(checksum);
     }
 
     private static byte[] CreatePngBytes(params Rgba32[] pixels)
     {
         using var image = new Image<Rgba32>(pixels.Length, 1);
         for (var x = 0; x < pixels.Length; x++)
+        {
             image[x, 0] = pixels[x];
+        }
 
         using var stream = new MemoryStream();
         image.SaveAsPng(stream);

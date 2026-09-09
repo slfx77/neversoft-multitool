@@ -48,7 +48,6 @@ internal sealed class GaxSynth
 
     private readonly Dictionary<int, InstrumentRef?> _instrumentCache = [];
     private readonly int _masterVolume;
-    private readonly int _mixRate;
     private readonly uint[] _pitchTable;
 
     private readonly byte[] _rom;
@@ -75,6 +74,7 @@ internal sealed class GaxSynth
 
         _pitchTable = new uint[PitchTableLength];
         _sineTable = new sbyte[64];
+        int mixRate;
         if (header.Layout == GbaGaxMusic.GaxSongLayout.Version1)
         {
             // GAX 1.99 stores 12 u32 rate/period pairs, then the 0xEF4-entry
@@ -94,7 +94,7 @@ internal sealed class GaxSynth
                 }
             }
 
-            _mixRate = selectedRate;
+            mixRate = selectedRate;
             _timerPeriod = selectedPeriod;
             var pitchTableOffset = config + 0x60;
             for (var i = 0; i < PitchTableLength; i++)
@@ -115,7 +115,7 @@ internal sealed class GaxSynth
             // reproduces every v1.99 ROM value exactly and avoids interpreting
             // nearby function pointers as resample steps. Their rate/period pairs
             // are fixed driver constants (GAX 3 adds the 9079 Hz entry).
-            (_mixRate, _timerPeriod) = SelectMixRate(
+            (mixRate, _timerPeriod) = SelectMixRate(
                 requestedRateHz,
                 header.Layout == GbaGaxMusic.GaxSongLayout.Version3);
             for (var i = 0; i < PitchTableLength; i++)
@@ -131,8 +131,8 @@ internal sealed class GaxSynth
             }
         }
 
-        _samplesPerFrame = (int)((long)_mixRate * 1000 / 59727);
-        _stepFactor = (1UL << 32) / (uint)_mixRate;
+        _samplesPerFrame = (int)((long)mixRate * 1000 / 59727);
+        _stepFactor = (1UL << 32) / (uint)mixRate;
 
         _channels = new Channel[header.ChannelCount];
         for (var i = 0; i < _channels.Length; i++)
@@ -271,7 +271,7 @@ internal sealed class GaxSynth
             }
         }
 
-        if (ch.Instrument != null && ch.PerfWait == 0)
+        if (ch is { Instrument: not null, PerfWait: 0 })
         {
             if (ch.PerfSpeed != 0)
             {
@@ -397,20 +397,20 @@ internal sealed class GaxSynth
 
                 break;
             case 7: // alternate the high/low nibble as ticks-per-row
-            {
-                var high = param >> 4;
-                var low = param & 0x0F;
-                if (high != 0 && low != 0)
                 {
-                    _seq.SpeedModHigh = high;
-                    _seq.SpeedModLow = low;
-                    _seq.SpeedModPhase = 1;
-                    _seq.Speed = high;
-                    _seq.Tick = high - 1;
-                }
+                    var high = param >> 4;
+                    var low = param & 0x0F;
+                    if (high != 0 && low != 0)
+                    {
+                        _seq.SpeedModHigh = high;
+                        _seq.SpeedModLow = low;
+                        _seq.SpeedModPhase = 1;
+                        _seq.Speed = high;
+                        _seq.Tick = high - 1;
+                    }
 
-                break;
-            }
+                    break;
+                }
             case 0xA:
                 ch.VolSlide = (byte)param;
                 break;
@@ -437,7 +437,7 @@ internal sealed class GaxSynth
     {
         if (note == 1)
         {
-            if (ch.Instrument is { } instr && instr.EnvelopeSustain == 0xFF)
+            if (ch.Instrument is { EnvelopeSustain: 0xFF })
             {
                 ch.PerfPitch = 0xFFFF;
                 ch.PerfSlide = 0;
@@ -809,9 +809,12 @@ internal sealed class GaxSynth
             var writtenBeforePass = written;
             if (ch.Direction > 0)
             {
-                long end = hasForwardLoop ? rec.LoopEnd
-                    : ch.WindowMode != 0 ? ch.WindowStart + rec.Length
-                    : waveSize;
+                long end = (hasForwardLoop, ch.WindowMode) switch
+                {
+                    (true, _) => rec.LoopEnd,
+                    (_, not 0) => ch.WindowStart + rec.Length,
+                    _ => waveSize
+                };
                 var endFp = end << 11;
                 if (pos < endFp && step > 0)
                 {

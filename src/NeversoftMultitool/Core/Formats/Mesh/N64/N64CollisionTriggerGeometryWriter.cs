@@ -44,13 +44,10 @@ internal static class N64CollisionTriggerGeometryWriter
         }
 
         var byNode = new Dictionary<int, N64RenderBankFile.N64RenderMesh>();
-        foreach (var mesh in meshes)
+        // Duplicate node ids make object-to-mesh ownership ambiguous.
+        if (meshes.Any(mesh => !byNode.TryAdd(mesh.NodeIndex, mesh)))
         {
-            // Duplicate node ids make object-to-mesh ownership ambiguous.
-            if (!byNode.TryAdd(mesh.NodeIndex, mesh))
-            {
-                return false;
-            }
+            return false;
         }
 
         var placements = new List<N64PlacedRenderMesh>();

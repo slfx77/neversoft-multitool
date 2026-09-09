@@ -6,12 +6,14 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ZodiacModelBankTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedFrameIndices = [0, 1];
+
     [Fact]
     public void Parse_RawAndNestedLz77ModelsRetainSourceRangesAndDecodedPayload()
     {
         var raw = ZodiacCorpus.MinimalModel(2);
         var compressed = ZodiacCorpus.LiteralLz77(raw);
-        var models = ZodiacModelBank.Parse(ZodiacCorpus.Bank(raw, compressed));
+        var models = ZodiacModelBank.Parse(ZodiacCorpus.Bank(raw, compressed), TestContext.Current.CancellationToken);
         Assert.Equal(2, models.Count);
         Assert.Equal(raw, models[0].Model.Data);
         Assert.Equal(raw, models[1].Model.Data);
@@ -20,7 +22,7 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
         Assert.Equal(8 + raw.Length, models[1].Offset);
         Assert.Equal(compressed.Length - 3, models[1].EncodedSize);
         Assert.Equal(2, models[0].Model.FrameCount);
-        Assert.Equal(new[] { 0, 1 },
+        Assert.Equal(ExpectedFrameIndices,
             GbaThps4RiderModel.ClipFrames(models[0].Model, GbaThps4RiderModel.ReadClips(models[0].Model)[0]));
     }
 
@@ -38,7 +40,9 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
         var padding = valid.ToArray();
         padding[^1] = 1;
         foreach (var malformed in new[] { unordered, unaligned, oversized, padding, valid[..^1], valid[..7] })
-            Assert.Throws<InvalidDataException>(() => ZodiacModelBank.Parse(malformed));
+        {
+            Assert.Throws<InvalidDataException>(() => ZodiacModelBank.Parse(malformed, TestContext.Current.CancellationToken));
+        }
     }
 
     [Fact]
@@ -98,15 +102,20 @@ public sealed class ZodiacModelBankTests(TestPaths paths)
             Assert.Equal(GbaThps4RiderModel.ReadFaces(expected), GbaThps4RiderModel.ReadFaces(actual));
             Assert.Equal(GbaThps4RiderModel.ReadClips(expected), GbaThps4RiderModel.ReadClips(actual));
             foreach (var clip in GbaThps4RiderModel.ReadClips(actual))
+            {
                 Assert.Equal(GbaThps4RiderModel.ClipFrames(expected, clip),
                     GbaThps4RiderModel.ClipFrames(actual, clip));
+            }
+
             foreach (var part in actual.Parts)
-            foreach (var frame in new[] { 0, actual.FrameCount - 1 })
             {
-                Assert.Equal(GbaThps4RiderModel.ReadPartVertices(expected, part.Index, frame),
-                    GbaThps4RiderModel.ReadPartVertices(actual, part.Index, frame));
-                Assert.Equal(GbaThps4RiderModel.ReadRigidPose(expected, part.Index, frame),
-                    GbaThps4RiderModel.ReadRigidPose(actual, part.Index, frame));
+                foreach (var frame in new[] { 0, actual.FrameCount - 1 })
+                {
+                    Assert.Equal(GbaThps4RiderModel.ReadPartVertices(expected, part.Index, frame),
+                        GbaThps4RiderModel.ReadPartVertices(actual, part.Index, frame));
+                    Assert.Equal(GbaThps4RiderModel.ReadRigidPose(expected, part.Index, frame),
+                        GbaThps4RiderModel.ReadRigidPose(actual, part.Index, frame));
+                }
             }
         }
     }

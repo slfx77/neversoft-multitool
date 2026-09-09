@@ -84,7 +84,7 @@ public sealed class CueSheet
             else if (line.StartsWith("INDEX ", StringComparison.OrdinalIgnoreCase))
             {
                 var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length >= 3 && parts[1] == "01")
+                if (parts is [_, "01", _, ..])
                 {
                     index01 = ParseMsfFrames(parts[2]);
                     haveIndex01 = true;

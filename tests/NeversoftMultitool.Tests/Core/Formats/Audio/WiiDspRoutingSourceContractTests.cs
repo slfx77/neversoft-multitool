@@ -116,7 +116,7 @@ public sealed class WiiDspRoutingSourceContractTests
         Assert.Contains("AudioFormat = isPhysicalDsp", scan);
         Assert.Contains("? \"DSP\"", scan);
         var metadata = Method(source, "private void StartAudioMetadataProbe()");
-        Assert.Contains("entry.AudioFormat == \"DSP\" && entry.Source.FileSystemPath is { } dspPath", metadata);
+        Assert.Contains("entry is { AudioFormat: \"DSP\", Source.FileSystemPath: { } dspPath }", metadata);
         AssertBefore(metadata, "WiiDspAudio.Probe(dspPath, token)?.DurationSeconds",
             "data = entry.Source.ReadBytes();");
         Assert.Contains("else\n                    {\n                        data = entry.Source.ReadBytes();",
@@ -204,7 +204,11 @@ public sealed class WiiDspRoutingSourceContractTests
              directory != null;
              directory = directory.Parent)
         {
-            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
+                continue;
+            }
+
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }

@@ -11,11 +11,11 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Exports bounded THPS1/2/3 audio state transitions and ordered untimed writes.</summary>
 public static class GbcAudioEventsCommand
 {
-    internal const int MaximumVBlanks = 3600;
-    internal const int MaximumEvents = 65536;
-    internal const int MaximumOutputBytes = 32 * 1024 * 1024;
+    internal const int ExportStepLimit = 3600;
+    internal const int ExportEventLimit = 65536;
+    internal const int ExportByteLimit = 32 * 1024 * 1024;
 
-    private const string SchedulePolicy =
+    private const string ExportSchedulePolicy =
         "Zero-based steps each enqueue one native VBlank (byte counters +1 frame/+3 rate, then selected-bank mapping) and drain all pending work. Requests run once before step 0. There are no interrupts within a drain, cycle timestamps, APU simulation or PCM samples.";
 
     public static Command Create()
@@ -27,14 +27,14 @@ public static class GbcAudioEventsCommand
             Description = "THPS1/2: music slot 0..14 (0 stops); THPS3: bank3F primary slot 0..6 (0 initializes)"
         };
         var effect = new Option<int?>("--effect")
-            { Description = "Optional native effect slot (THPS1: 0..28; THPS2/3: 0..31)" };
+        { Description = "Optional native effect slot (THPS1: 0..28; THPS2/3: 0..31)" };
         var vblanks = new Option<int>("--steps", "--vblanks")
         {
             DefaultValueFactory = _ => 120,
             Description = "1..3600 explicit steps: THPS1/2 enqueue/drain; THPS3 untimed driver updates (default 120)"
         };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory (default TestOutput/gbc-audio-events)" };
+        { Description = "Output directory (default TestOutput/gbc-audio-events)" };
         var command = new Command("gbc-audio-events",
             "Inspect THPS1/2/3 GBC audio selections, untimed register events and native driver state");
         command.Arguments.Add(input);
@@ -54,7 +54,7 @@ public static class GbcAudioEventsCommand
         token.ThrowIfCancellationRequested();
         try
         {
-            if (vblanks < 1 || vblanks > MaximumVBlanks)
+            if (vblanks < 1 || vblanks > ExportStepLimit)
             {
                 throw new ArgumentOutOfRangeException(nameof(vblanks), "Explicit steps must be 1..3600");
             }
@@ -117,7 +117,7 @@ public static class GbcAudioEventsCommand
                 sources.RejectAliases(path);
             }
 
-            var sequencer = GbcThps12AudioSequencer.CreateCold(catalog, 1);
+            var sequencer = GbcThps12AudioSequencer.CreateCold(catalog);
             var initial = sequencer.CaptureState();
             sequencer.SelectMusic(music);
             var requestResult = effect.HasValue ? sequencer.RequestEffect(effect.Value).ToString() : null;
@@ -131,7 +131,7 @@ public static class GbcAudioEventsCommand
             for (var index = 0; index < vblanks; index++)
             {
                 token.ThrowIfCancellationRequested();
-                var remaining = MaximumEvents - eventCount;
+                var remaining = ExportEventLimit - eventCount;
                 if (remaining < 1)
                 {
                     throw new InvalidDataException("GBC audio export exceeds 65,536 register events");
@@ -151,20 +151,20 @@ public static class GbcAudioEventsCommand
             Add("initial-state.bin", initial.NativeBytes.ToArray());
             Add("requested-state.bin", requested.NativeBytes.ToArray());
             Add("final-state.bin", final.NativeBytes.ToArray());
-            Add("gbc-audio-events.json", SerializeBounded(new Events(1, catalog.RomSha256, SchedulePolicy,
+            Add("gbc-audio-events.json", SerializeBounded(new Events(1, catalog.RomSha256, ExportSchedulePolicy,
                     sequencer.InitialRegisterWrites, steps), GbcAudioEventsJsonContext.Default.Events,
-                MaximumOutputBytes - total));
+                ExportByteLimit - total));
             var manifest = new Manifest(1, Path.GetFileName(input), catalog.RomSha256, catalog.TitleId,
                 catalog.TitleName, GbcCartridgeHeader.Read(rom), GbcThps12AudioCatalog.TimingPolicy,
-                SchedulePolicy, GbcThps12AudioCatalog.SequenceExtentStatus, vblanks, eventCount,
-                MaximumVBlanks, MaximumEvents, MaximumOutputBytes, catalog.AudioStateAddress,
+                ExportSchedulePolicy, GbcThps12AudioCatalog.SequenceExtentStatus, vblanks, eventCount,
+                ExportStepLimit, ExportEventLimit, ExportByteLimit, catalog.AudioStateAddress,
                 catalog.ChannelStateStride, new Catalog(catalog.Banks, catalog.MusicSelections,
                     catalog.BankSelectionTableSource, catalog.UninterpretedBankSelectionTail,
                     catalog.EffectPriorityTableSource, catalog.SelectorRoutineSource,
                     catalog.EffectRequestRoutineSource),
                 selection, Metadata(initial), Metadata(requested), Metadata(final), artifacts.ToArray());
             Add("gbc-audio-events-manifest.json", SerializeBounded(manifest,
-                GbcAudioEventsJsonContext.Default.Manifest, MaximumOutputBytes - total));
+                GbcAudioEventsJsonContext.Default.Manifest, ExportByteLimit - total));
             // All serialization and bounds checks finish before the first publication.
             foreach (var item in materialized)
             {
@@ -185,7 +185,7 @@ public static class GbcAudioEventsCommand
             void Add(string name, byte[] bytes)
             {
                 token.ThrowIfCancellationRequested();
-                if (bytes.Length > MaximumOutputBytes - total)
+                if (bytes.Length > ExportByteLimit - total)
                 {
                     throw new InvalidDataException("GBC audio export exceeds 32 MiB");
                 }
@@ -307,6 +307,8 @@ public static class GbcAudioEventsCommand
 
     private sealed class BoundedMemoryStream(int maximumBytes) : MemoryStream
     {
+        private readonly int _maximumBytes = maximumBytes;
+
         public override void Write(byte[] buffer, int offset, int count)
         {
             Require(count);
@@ -327,7 +329,7 @@ public static class GbcAudioEventsCommand
 
         private void Require(int count)
         {
-            if (Position > maximumBytes - (long)count)
+            if (Position > _maximumBytes - (long)count)
             {
                 throw new InvalidDataException("GBC audio export exceeds 32 MiB");
             }

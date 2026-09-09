@@ -5,18 +5,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Geom;
 
 internal static class Ps2MdlPlacementResolver
 {
-    /// <summary>
-    ///     PS2→glTF axis swap: Y↔Z with PS2 Y becoming glTF -Z. Matches the root bone's
-    ///     transform in THAW worldzone object MDLs. Used for level MDLs without a bone
-    ///     hierarchy so they land in the same coordinate system as object MDLs.
-    /// </summary>
-    internal static readonly Quaternion Ps2ToGltfAxisSwap =
-        Quaternion.CreateFromRotationMatrix(new Matrix4x4(
-            1, 0, 0, 0,
-            0, 0, -1, 0,
-            0, 1, 0, 0,
-            0, 0, 0, 1));
-
     internal static IReadOnlyDictionary<int, BatchPlacement> ResolveObjectPlacements(
         Ps2MdlPreamble.Preamble? preamble,
         IReadOnlyList<(int Start, int End)> batchRanges)

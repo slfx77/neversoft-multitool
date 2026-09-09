@@ -31,7 +31,7 @@ public static class StandardImageFile
             }
 
             string format;
-            if (data.Length >= 8 && data[0] == 0x89 && data.AsSpan(1, 7).SequenceEqual("PNG\r\n\x1a\n"u8))
+            if (data.Length >= 8 && data[0] == 0x89 && data.AsSpan(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8))
             {
                 ValidatePng(data);
                 format = "PNG";

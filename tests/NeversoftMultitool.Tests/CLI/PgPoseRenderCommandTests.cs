@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -8,6 +9,8 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class PgPoseRenderCommandTests(TestPaths paths)
 {
+    private static readonly bool[] RemovalCases = [false, true];
+
     [CorpusFact]
     public void OriginalExportsVersionedPoseAndProvenanceAndAllowsRepeatOutput()
     {
@@ -30,7 +33,7 @@ public sealed class PgPoseRenderCommandTests(TestPaths paths)
             Assert.True(render.GetProperty("profile").GetProperty("sourceMethods").GetArrayLength() >= 3);
             Assert.Equal(-300, render.GetProperty("state").GetProperty("x").GetInt32());
             Assert.Equal(400, render.GetProperty("state").GetProperty("y").GetInt32());
-            Assert.Equal(new[] { "pose.json", "pose.png" },
+            Assert.Equal(["pose.json", "pose.png"],
                 Directory.GetFiles(output).Select(Path.GetFileName).Order());
             Assert.True(File.ReadAllBytes(Path.Combine(output, "pose.png")).AsSpan(0, 8)
                 .SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));
@@ -84,7 +87,7 @@ public sealed class PgPoseRenderCommandTests(TestPaths paths)
             Assert.Equal(1,
                 PgPoseRenderCommand.Execute(input, output, new PgPoseState(0), token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
-            foreach (var remove in new[] { false, true })
+            foreach (var remove in RemovalCases)
             {
                 var changed = Path.Combine(Path.GetDirectoryName(input)!, remove ? "missing.jar" : "changed.jar");
                 using (var source = ZipFile.OpenRead(input))
@@ -92,12 +95,20 @@ public sealed class PgPoseRenderCommandTests(TestPaths paths)
                 {
                     foreach (var entry in source.Entries)
                     {
-                        if (remove && entry.FullName == "p.class") continue;
+                        if (remove && entry.FullName == "p.class")
+                        {
+                            continue;
+                        }
+
                         using var original = entry.Open();
                         using var buffer = new MemoryStream();
                         original.CopyTo(buffer);
                         var bytes = buffer.ToArray();
-                        if (!remove && entry.FullName == "p.class") bytes[^1] ^= 1;
+                        if (!remove && entry.FullName == "p.class")
+                        {
+                            bytes[^1] ^= 1;
+                        }
+
                         using var stream = target.CreateEntry(entry.FullName).Open();
                         stream.Write(bytes);
                     }
@@ -111,7 +122,7 @@ public sealed class PgPoseRenderCommandTests(TestPaths paths)
         });
     }
 
-    private void WithOriginal(Action<string, string> action)
+    private void WithOriginal([JetBrains.Annotations.InstantHandle] Action<string, string> action)
     {
         var original = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)",
             "Variants",
@@ -127,12 +138,7 @@ public sealed class PgPoseRenderCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(directory);
-            if (Path.GetDirectoryName(full) !=
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) ||
-                !Path.GetFileName(full).StartsWith("pg-pose-command-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected PG pose test directory.");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(directory, Path.GetTempPath(), "pg-pose-command-");
         }
     }
 }

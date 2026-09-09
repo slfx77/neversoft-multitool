@@ -90,7 +90,9 @@ public sealed class ThawZoneTexOracleTests
         foreach (var (tag, report) in GsOracleGoldenData.LoadOracleReports())
         {
             if (!report.Serial.Contains("21295", StringComparison.Ordinal))
+            {
                 continue; // THPG captures carry no THAW zone catalog coverage.
+            }
 
             if (report.Coverage.ResolvedDrawFraction < floor)
             {

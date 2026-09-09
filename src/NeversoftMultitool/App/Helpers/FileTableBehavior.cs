@@ -145,7 +145,7 @@ public sealed class FileTableBehavior : DependencyObject
             }
         }
 
-        public void Disable()
+        private void Disable()
         {
             if (!_enabled)
             {
@@ -800,7 +800,7 @@ public sealed class FileTableBehavior : DependencyObject
                     return textBlock.Text;
                 case TextBox textBox:
                     return textBox.Text;
-                case ToggleButton toggle when toggle.Content is string content:
+                case ToggleButton { Content: string content }:
                     return content;
                 case ToggleButton toggle:
                     return toggle.IsChecked switch
@@ -809,7 +809,7 @@ public sealed class FileTableBehavior : DependencyObject
                         false => "Unchecked",
                         null => "Indeterminate"
                     };
-                case ContentControl contentControl when contentControl.Content is string content:
+                case ContentControl { Content: string content }:
                     return content;
             }
 
@@ -829,7 +829,7 @@ public sealed class FileTableBehavior : DependencyObject
         {
             TextBlock textBlock => textBlock.Text,
             TextBox textBox => textBox.Text,
-            ContentControl contentControl when contentControl.Content is string content => content,
+            ContentControl { Content: string content } => content,
             _ => null
         };
 
@@ -1333,7 +1333,7 @@ public sealed class FileTableBehavior : DependencyObject
         /// </summary>
         private static bool TryParseDisplayDuration(string value, out TimeSpan duration)
         {
-            duration = default;
+            duration = TimeSpan.Zero;
             var parts = value.Trim().Split(':');
             if (parts.Length is not (2 or 3))
             {

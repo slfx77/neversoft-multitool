@@ -15,13 +15,17 @@ public sealed class NgcTexCmprColorExpansionTests
         ];
         var data = new byte[32];
         for (var offset = 0; offset < data.Length; offset += subBlock.Length)
+        {
             subBlock.CopyTo(data, offset);
+        }
 
         var pixels = NgcTexCmprDecoder.DecodeToRgba(data, 4, 4);
         byte[] expectedPixel = [0x21, 0x41, 0x21, 0xFF];
 
         Assert.Equal(4 * 4 * 4, pixels.Length);
         for (var offset = 0; offset < pixels.Length; offset += 4)
+        {
             Assert.Equal(expectedPixel, pixels.AsSpan(offset, 4).ToArray());
+        }
     }
 }

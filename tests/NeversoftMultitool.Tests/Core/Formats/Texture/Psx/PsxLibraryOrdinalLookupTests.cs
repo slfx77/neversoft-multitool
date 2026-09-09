@@ -65,7 +65,9 @@ public class PsxLibraryOrdinalLookupTests
     {
         writer.Write(textureId);
         for (var i = 0; i < 16; i++)
+        {
             writer.Write(color);
+        }
     }
 
     private static void WriteTexture(BinaryWriter writer, uint textureId, uint nameIndex)

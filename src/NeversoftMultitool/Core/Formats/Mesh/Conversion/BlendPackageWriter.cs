@@ -8,10 +8,6 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 internal static class BlendPackageWriter
 {
-    private const int VertexFloatCount = 12;
-
-    internal static int VertexStrideBytes => VertexFloatCount * sizeof(float);
-
     public static void Write(ModelDocument document, Stream packageStream, string blendPath)
     {
         var hasGeometry = document.Nodes.Any(static node => node.MeshIndex.HasValue) &&
@@ -159,7 +155,10 @@ internal static class BlendPackageWriter
 
                     nativeMips.Add(new BlendTextureMipManifest
                     {
-                        Level = level, Width = mip.Width, Height = mip.Height, RgbaPath = mipPath
+                        Level = level,
+                        Width = mip.Width,
+                        Height = mip.Height,
+                        RgbaPath = mipPath
                     });
                 }
             }
@@ -311,7 +310,7 @@ internal static class BlendPackageWriter
         out BlendColourPulseChannelManifest manifest)
     {
         manifest = null!;
-        if (channel?.PortableKeys == null || channel.Intervals == null || channel.PortableKeys.Count == 0 ||
+        if (channel is not { PortableKeys.Count: > 0, Intervals: not null } ||
             channel.PortableKeys.Count != channel.Intervals.Count ||
             channel.PortableKeys.Count > byte.MaxValue ||
             channel.InitialKeyIndex >= channel.PortableKeys.Count ||
@@ -357,7 +356,7 @@ internal static class BlendPackageWriter
     {
         return float.IsFinite(value.X) && float.IsFinite(value.Y) &&
                float.IsFinite(value.Z) && float.IsFinite(value.W) &&
-               value.X >= 0f && value.Y >= 0f && value.Z >= 0f && value.W >= 0f;
+               value is { X: >= 0f, Y: >= 0f, Z: >= 0f, W: >= 0f };
     }
 
     private static void WriteByteBuffer(ZipArchive archive, string path, ReadOnlySpan<byte> values)

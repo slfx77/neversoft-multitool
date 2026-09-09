@@ -61,11 +61,11 @@ public static class ThugSpriteRenderer
         for (var y = 0; y < sprite.Height; y++)
         {
             for (var x = 0; x < sprite.Width; x++)
-        {
-            var sourceX = frame.FlipHorizontal ? sprite.Width - 1 - x : x;
-            sprite.Pixels.AsSpan((y * sprite.Width + sourceX) * 4, 4)
-                .CopyTo(output.AsSpan(((top + y) * canvas.Width + left + x) * 4, 4));
-        }
+            {
+                var sourceX = frame.FlipHorizontal ? sprite.Width - 1 - x : x;
+                sprite.Pixels.AsSpan((y * sprite.Width + sourceX) * 4, 4)
+                    .CopyTo(output.AsSpan(((top + y) * canvas.Width + left + x) * 4, 4));
+            }
         }
 
         return output;

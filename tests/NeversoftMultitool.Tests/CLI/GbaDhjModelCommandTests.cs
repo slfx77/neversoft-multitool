@@ -80,7 +80,7 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
         {
             Assert.Equal(0, GbaDhjModelCommand.Execute(
                 romPath, output, 19, 93, 0,
-                true, false));
+                true));
 
             var exported = ModelRoot.Load(Path.Combine(output, "rider_19.glb"));
             var animation = Assert.Single(exported.LogicalAnimations);
@@ -111,12 +111,12 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
             // 94 clips, so 94 is past the end.
             Assert.Equal(1, GbaDhjModelCommand.Execute(
                 romPath, output, 19, 94, 0,
-                true, false));
+                true));
 
             // --frame names one pose; an animated clip is always based on frame 0.
             Assert.Equal(1, GbaDhjModelCommand.Execute(
                 romPath, output, 19, 79, 3,
-                true, false));
+                true));
 
             Assert.False(File.Exists(Path.Combine(output, "rider_19.glb")));
         }
@@ -138,6 +138,8 @@ public sealed class GbaDhjModelCommandTests(TestPaths paths)
     private static void Delete(string output)
     {
         if (Directory.Exists(output))
+        {
             Directory.Delete(output, true);
+        }
     }
 }

@@ -25,7 +25,7 @@ public sealed class ArchiveMeshRigSelectionTests(TestPaths paths)
         byte[] archiveSkeletonBytes;
         string displayName;
         using (var catalog = ArchiveSourceRigCatalog.Open(
-                   archivePath!,
+                   archivePath,
                    SkeletonAssetLoader.IsExplicitMeshSkeletonFileName,
                    TestContext.Current.CancellationToken))
         {
@@ -44,12 +44,12 @@ public sealed class ArchiveMeshRigSelectionTests(TestPaths paths)
             "skeletons.prx::skeletons/anl_pigeon.ske.xbx",
             displayName,
             StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(File.ReadAllBytes(looseSkeletonPath!), archiveSkeletonBytes);
+        Assert.Equal(File.ReadAllBytes(looseSkeletonPath), archiveSkeletonBytes);
         Assert.Equal(4, archiveSkeleton.Bones.Length);
 
-        var direct = ParsePigeon(skinPath!, looseSkeletonPath, null);
+        var direct = ParsePigeon(skinPath, looseSkeletonPath, null);
         var fromArchive = ParsePigeon(
-            skinPath!, null, archiveSkeleton);
+            skinPath, null, archiveSkeleton);
         var exporter = new GltfModelExporter();
         var (directGlb, directTriangles) = exporter.BuildGlbBytes(direct);
         var (archiveGlb, archiveTriangles) = exporter.BuildGlbBytes(fromArchive);

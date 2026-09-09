@@ -13,10 +13,10 @@ using static RwChunkReader;
 public static class RwTxdFile
 {
     // RW rasterFormat flags
-    private const int FMT_PAL4 = 0x4000;
-    private const int FMT_PAL8 = 0x2000;
-    private const int FMT_MASK = 0x0F00;
-    private const int FMT_C1555 = 0x0100; // ABGR1555 palette entries (16-bit)
+    private const int FmtPal4 = 0x4000;
+    private const int FmtPal8 = 0x2000;
+    private const int FmtMask = 0x0F00;
+    private const int FmtC1555 = 0x0100; // ABGR1555 palette entries (16-bit)
 
     /// <summary>
     ///     Parses an RW TXD file and returns all extracted textures.
@@ -230,11 +230,11 @@ public static class RwTxdFile
         int depth, int rasterFormat, byte[]? paletteData, ushort rasterVersion = 0)
     {
         var pixels = new byte[width * height * 4];
-        var isPal4 = (rasterFormat & FMT_PAL4) != 0;
-        var isPal8 = (rasterFormat & FMT_PAL8) != 0;
+        var isPal4 = (rasterFormat & FmtPal4) != 0;
+        var isPal8 = (rasterFormat & FmtPal8) != 0;
 
         // Expand 16-bit ABGR1555 palette to 32-bit RGBA if needed
-        if (paletteData != null && (rasterFormat & FMT_MASK) == FMT_C1555)
+        if (paletteData != null && (rasterFormat & FmtMask) == FmtC1555)
         {
             paletteData = ExpandClut16To32(paletteData);
         }
@@ -458,23 +458,12 @@ public static class RwTxdFile
     {
         return depth switch
         {
-            4 when (rasterFormat & FMT_PAL4) != 0 => 0x14, // PSMT4
-            8 when (rasterFormat & FMT_PAL8) != 0 => 0x13, // PSMT8
+            4 when (rasterFormat & FmtPal4) != 0 => 0x14, // PSMT4
+            8 when (rasterFormat & FmtPal8) != 0 => 0x13, // PSMT8
             32 => 0x00, // PSMCT32
             16 => 0x02, // PSMCT16
             _ => 0xFF
         };
     }
 
-    public static string DescribeDepth(int depth)
-    {
-        return depth switch
-        {
-            4 => "4-bit indexed",
-            8 => "8-bit indexed",
-            16 => "16bpp RGBA5551",
-            32 => "32bpp RGBA",
-            _ => $"Unknown ({depth}bpp)"
-        };
-    }
 }

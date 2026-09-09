@@ -54,21 +54,17 @@ public sealed class SfdCommandTests
         var emptyOutput = Path.Combine(temp.Path, "empty-output");
         Directory.CreateDirectory(empty);
         var calls = 0;
-
-        Assert.Equal(1, Execute(missing, missingOutput, Convert));
-        Assert.Equal(0, Execute(empty, emptyOutput, Convert));
-        Assert.Equal(0, calls);
-        Assert.False(Directory.Exists(missingOutput));
-        Assert.False(Directory.Exists(emptyOutput));
-
-        SfdConvertResult Convert(
-            string _file,
-            string _output,
-            CancellationToken _cancellationToken)
+        Func<string, string, CancellationToken, SfdConvertResult> convert = (_, _, _) =>
         {
             calls++;
             throw new InvalidOperationException("Converter must not run");
-        }
+        };
+
+        Assert.Equal(1, Execute(missing, missingOutput, convert));
+        Assert.Equal(0, Execute(empty, emptyOutput, convert));
+        Assert.Equal(0, calls);
+        Assert.False(Directory.Exists(missingOutput));
+        Assert.False(Directory.Exists(emptyOutput));
     }
 
     [Fact]
@@ -171,7 +167,9 @@ public sealed class SfdCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

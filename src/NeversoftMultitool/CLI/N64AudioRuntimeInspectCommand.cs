@@ -60,14 +60,6 @@ public static class N64AudioRuntimeInspectCommand
     internal static int Execute(
         string input,
         string outputPath,
-        Func<string, N64SoundToolsRuntimeProfile> resolve)
-    {
-        return Execute(input, outputPath, resolve, CancellationToken.None);
-    }
-
-    internal static int Execute(
-        string input,
-        string outputPath,
         Func<string, N64SoundToolsRuntimeProfile> resolve,
         CancellationToken cancellationToken)
     {
@@ -115,9 +107,7 @@ public static class N64AudioRuntimeInspectCommand
         var classification = N64RomArchive.ClassifyRom(input);
         if (classification != "N64 ROM")
         {
-            throw new InvalidDataException(classification is null
-                ? "runtime profile input must be a big-endian .z64 ROM"
-                : classification);
+            throw new InvalidDataException(classification ?? "runtime profile input must be a big-endian .z64 ROM");
         }
 
         var rom = File.ReadAllBytes(input);

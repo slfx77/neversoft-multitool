@@ -197,7 +197,7 @@ public static class VidCommand
     {
         return paths
             .GroupBy(
-                static path => Path.GetFileNameWithoutExtension(path) ?? string.Empty,
+                static path => Path.GetFileNameWithoutExtension(path),
                 StringComparer.Ordinal)
             .Where(static group => group.Count() > 1)
             .Select(static group => group.Key)

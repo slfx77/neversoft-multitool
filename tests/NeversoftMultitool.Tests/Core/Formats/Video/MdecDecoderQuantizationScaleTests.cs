@@ -51,7 +51,9 @@ public sealed class MdecDecoderQuantizationScaleTests
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(6), 2);
 
         for (var i = 0; i < PayloadWords.Length; i++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(8 + i * sizeof(ushort)), PayloadWords[i]);
+        }
 
         return frame;
     }

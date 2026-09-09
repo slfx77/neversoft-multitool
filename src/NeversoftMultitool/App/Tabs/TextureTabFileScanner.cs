@@ -36,11 +36,11 @@ internal static class TextureTabFileScanner
                 if (probe.Support == FormatProbe.FormatSupport.Unsupported)
                 {
                     unsupported.Add(new ScanSummaryDialog.UnsupportedFile(
-                        Path.GetFileName(file)!, probe.UnsupportedReason ?? "Unknown format"));
+                        Path.GetFileName(file), probe.UnsupportedReason ?? "Unknown format"));
                 }
                 else
                 {
-                    var fileName = Path.GetFileName(file)!;
+                    var fileName = Path.GetFileName(file);
                     supported.Add(new PsxFileEntry
                     {
                         FileName = fileName,

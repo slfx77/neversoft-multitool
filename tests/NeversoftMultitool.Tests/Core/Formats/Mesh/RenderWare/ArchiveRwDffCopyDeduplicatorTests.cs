@@ -15,7 +15,7 @@ public sealed class ArchiveRwDffCopyDeduplicatorTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "SKATE3.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 SKATE3.WAD not found in sample builds");
 
-        var root = ArchiveAssetBackend.TryOpen(wadPath!);
+        var root = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(root);
         using var rootFileSystem = root.FileSystem;
 

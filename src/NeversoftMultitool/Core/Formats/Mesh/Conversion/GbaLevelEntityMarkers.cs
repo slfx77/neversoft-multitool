@@ -82,10 +82,12 @@ internal static class GbaLevelEntityMarkers
                 * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
             var z = grid.HeightAt(rom, cellX, cellY, u, v) / Fixed;
 
-            var category = entity.IsGap
-                ? categories.GetValueOrDefault(entity.GapId)
-                  ?? (byId.ContainsKey(entity.GapId) ? "OTHER GAPS" : "UNNAMED GAPS")
-                : CollectibleCategory;
+            var category = CollectibleCategory;
+            if (entity.IsGap)
+            {
+                var fallbackCategory = byId.ContainsKey(entity.GapId) ? "OTHER GAPS" : "UNNAMED GAPS";
+                category = categories.GetValueOrDefault(entity.GapId) ?? fallbackCategory;
+            }
 
             if (!groups.TryGetValue(category, out var buffers))
             {

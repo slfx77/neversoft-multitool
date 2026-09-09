@@ -18,20 +18,21 @@ internal static class PsxAnimDumpWalker
         const int bytesPerLine = 16;
         for (var i = 0; i < length; i += bytesPerLine)
         {
+            var lineOffset = offset + i;
             var lineLen = Math.Min(bytesPerLine, length - i);
             var hex = string.Join(" ", Enumerable.Range(0, lineLen)
-                .Select(j => data[offset + i + j].ToString("X2")));
+                .Select(j => data[lineOffset + j].ToString("X2")));
             var ascii = string.Concat(Enumerable.Range(0, lineLen)
                 .Select(j =>
                 {
-                    var b = data[offset + i + j];
+                    var b = data[lineOffset + j];
                     return b is >= 0x20 and < 0x7F ? (char)b : '.';
                 }));
             AnsiConsole.MarkupLine($"  [grey]0x{offset + i:X6}[/] {hex,-47}  [dim]{Markup.Escape(ascii)}[/]");
         }
     }
 
-    internal static void DumpFirstU32s(byte[] data, long offset, int count)
+    internal static void DumpFirstUInt32Values(byte[] data, long offset, int count)
     {
         AnsiConsole.MarkupLine("[grey]  First u32 values (LE):[/]");
         for (var i = 0; i < count; i++)

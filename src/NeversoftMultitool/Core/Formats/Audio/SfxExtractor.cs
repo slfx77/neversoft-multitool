@@ -73,27 +73,7 @@ public static class SfxExtractor
         return true;
     }
 
-    public static string? ExtractSingleToWav(string inputPath, int cueIndex, string outputDir)
-    {
-        if (!SfxPathResolver.TryResolvePlan(inputPath, out var plan, out _))
-        {
-            return null;
-        }
-
-        var mapping = plan.Mappings.FirstOrDefault(candidate => candidate.CueIndex == cueIndex);
-        if (mapping == null)
-        {
-            return null;
-        }
-
-        return SfxPathResolver.ExtractBankSampleToWav(
-            plan.BankSource,
-            mapping.BankSample.ExternalIndex,
-            outputDir,
-            mapping.EffectiveSampleRate);
-    }
-
-    /// <summary>In-memory variant of <see cref="ExtractSingleToWav(string, int, string)" />.</summary>
+    /// <summary>Resolves the supplied SFX and companion-bank bytes and exports one cue to WAV.</summary>
     public static string? ExtractSingleToWav(
         byte[] sfxData, string stem, int cueIndex, SfxBankBytes? bankBytes, string outputDir)
     {
@@ -208,8 +188,5 @@ public static class SfxExtractor
         string Encoding,
         string BankFormat,
         int Alias = -1,
-        bool Loop = false)
-    {
-        public int KatSampleIndex => BankSampleIndex;
-    }
+        bool Loop = false);
 }

@@ -12,13 +12,13 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 ///         EXCHANGES the two u16s packed inside a word — so every u16 lands in
 ///         its neighbour's slot. The old path compensated for exactly one of
 ///         those (the object mesh index, re-read from +0x14 instead of its real
-///         +0x16) and silently mis-read the rest.
+///         +0x16) and silently misread the rest.
 ///     </para>
 ///     <para>
 ///         The one that mattered is the HIER parent array: under the swap, only
 ///         4 of 28 THPS1 character shells produced a rooted acyclic hierarchy —
 ///         the other 24 came out with cycles, because adjacent parents were
-///         exchanged pairwise. Read big-endian, all 28 are well formed. That
+///         exchanged pairwise. Read big-endian, all 28 are well-formed. That
 ///         defect was invisible in the exports because N64 placement is
 ///         object-driven rather than skeleton-driven, so nothing that ships today
 ///         reads the broken parents; it would have surfaced the moment animation
@@ -52,7 +52,9 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
     {
         var swapped = SwapWords(data);
         if (!TryMeasureTail(swapped, out var padding))
+        {
             return null;
+        }
 
         if (padding > 0)
         {
@@ -72,14 +74,19 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
         }
 
         if (shell == null)
+        {
             return null;
+        }
 
         var meshIndices = new ushort[shell.Objects.Count];
         for (var i = 0; i < shell.Objects.Count; i++)
         {
             var position = HeaderFixedSize + i * ObjectRecordSize + SwappedMeshIndexOffset;
             if (position + 2 > swapped.Length)
+            {
                 break;
+            }
+
             meshIndices[i] = BitConverter.ToUInt16(swapped, position);
         }
 
@@ -99,7 +106,9 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
         }
 
         for (var i = wordBytes; i < data.Length; i++)
+        {
             output[i] = data[i];
+        }
 
         return output;
     }
@@ -108,19 +117,27 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
     {
         padding = 0;
         if (swapped.Length < HeaderFixedSize)
+        {
             return false;
+        }
 
         var objectCount = BitConverter.ToUInt32(swapped, 8);
         if (objectCount == 0)
+        {
             return false;
+        }
 
         var meshCountOffset = HeaderFixedSize + (long)objectCount * ObjectRecordSize;
         if (meshCountOffset + 4 > swapped.Length)
+        {
             return false;
+        }
 
         var meshCount = BitConverter.ToUInt32(swapped, (int)meshCountOffset);
         if (meshCount is 0 or > 65535)
+        {
             return false;
+        }
 
         padding = (int)(meshCount * 4) + 8;
         return true;
@@ -130,7 +147,7 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return assets
             .Where(static asset => asset.Path.EndsWith(".psx.n64", StringComparison.Ordinal))
             .Select(static asset => asset.Data)
@@ -170,7 +187,7 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
 
             var expected = reference.Shell;
             Assert.NotNull(actual);
-            Assert.Equal(expected.Version, actual!.Version);
+            Assert.Equal(expected.Version, actual.Version);
             Assert.Equal(expected.IsSuperModel, actual.IsSuperModel);
 
             // A v3 shell's Apocalypse-vs-Neversoft classification is the one
@@ -242,7 +259,7 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
     }
 
     /// <summary>
-    ///     A hierarchy is well formed when at least one object is its own parent
+    ///     A hierarchy is well-formed when at least one object is its own parent
     ///     (the root marker the header reader turns into -1) and no parent chain
     ///     cycles. Cheap, and it separates the two readings completely: the swap
     ///     produced cycles on 24 of THPS1's 28 shells.
@@ -251,7 +268,9 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
     {
         var parents = shell.Objects.Select(static o => o.ParentIndex).ToArray();
         if (!parents.Contains(-1))
+        {
             return false;
+        }
 
         for (var start = 0; start < parents.Length; start++)
         {
@@ -259,12 +278,20 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
             for (var step = 0; step <= parents.Length; step++)
             {
                 if (cursor < 0)
+                {
                     break;
+                }
+
                 if (cursor >= parents.Length)
+                {
                     return false;
+                }
+
                 cursor = parents[cursor];
                 if (step == parents.Length)
+                {
                     return false;
+                }
             }
         }
 
@@ -288,11 +315,15 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
         {
             var shell = PsxN64ShellFile.Parse(data);
             if (shell is not { HasHierarchy: true } || shell.Objects.Count == 0)
+            {
                 continue;
+            }
 
             checkedShells++;
             if (!IsWellFormedHierarchy(shell))
+            {
                 malformed++;
+            }
         }
 
         Assert.True(checkedShells > 0, "no shell carried a hierarchy");
@@ -326,11 +357,14 @@ public sealed class PsxN64ShellEndianTests(TestPaths paths)
 
         // Read +0x16 straight out of the raw big-endian bytes, with no swap and
         // no reader involved, and it must match what the parse produced.
-        for (var i = 0; i < shell!.Objects.Count; i++)
+        for (var i = 0; i < shell.Objects.Count; i++)
         {
             var position = HeaderFixedSize + i * ObjectRecordSize + 0x16;
             if (position + 2 > data.Length)
+            {
                 break;
+            }
+
             var raw = (ushort)((data[position] << 8) | data[position + 1]);
             Assert.Equal(raw, shell.Objects[i].MeshIndex);
         }

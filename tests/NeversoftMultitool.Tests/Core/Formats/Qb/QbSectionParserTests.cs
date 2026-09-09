@@ -99,8 +99,8 @@ public class QbSectionParserTests(TestPaths paths)
         var gcPak = paths.FindSampleFile(ThawGcBuild, "bh_11_main.apk.ngc");
         Assert.SkipWhen(ps2Pak is null || gcPak is null, "bh_11_main archives not found");
 
-        var ps2Dir = ExtractPak(ps2Pak!, "QbPs2");
-        var gcDir = ExtractPak(gcPak!, "QbGc");
+        var ps2Dir = ExtractPak(ps2Pak, "QbPs2");
+        var gcDir = ExtractPak(gcPak, "QbGc");
         try
         {
             var ps2File = Directory.GetFiles(ps2Dir, "bh_11_cam_pak_info.qb.ps2", SearchOption.AllDirectories).Single();
@@ -139,7 +139,7 @@ public class QbSectionParserTests(TestPaths paths)
         var gcPak = paths.FindSampleFile(ThawGcBuild, "bh_11_main.apk.ngc");
         Assert.SkipWhen(gcPak is null, "bh_11_main.apk.ngc not found");
 
-        var gcDir = ExtractPak(gcPak!, "QbGcScripts");
+        var gcDir = ExtractPak(gcPak, "QbGcScripts");
         try
         {
             var file = Directory.GetFiles(gcDir, "bh_11_main_scripts.qb.ngc", SearchOption.AllDirectories).Single();
@@ -166,7 +166,7 @@ public class QbSectionParserTests(TestPaths paths)
         var qbPak = paths.FindSampleFile(ThawPs2Build, "qb.pak.ps2");
         Assert.SkipWhen(qbPak is null, "qb.pak.ps2 not found");
 
-        var dir = ExtractPak(qbPak!, "QbPakSweep");
+        var dir = ExtractPak(qbPak, "QbPakSweep");
         try
         {
             var files = Directory.GetFiles(dir, "*.qb.ps2", SearchOption.AllDirectories);
@@ -205,7 +205,7 @@ public class QbSectionParserTests(TestPaths paths)
         var qbPak = paths.FindSampleFile(ThawPs2Build, "qb.pak.ps2");
         Assert.SkipWhen(qbPak is null, "qb.pak.ps2 not found");
 
-        var dir = ExtractPak(qbPak!, "QbKeyboard");
+        var dir = ExtractPak(qbPak, "QbKeyboard");
         try
         {
             var file = Directory.GetFiles(dir, "keyboard.qb.ps2", SearchOption.AllDirectories).Single();

@@ -22,7 +22,7 @@ internal sealed class N64RomAudioCatalog
     private readonly N64SoundToolsFxBank _fxBank;
     private readonly byte[] _fxData;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<(int Effect, byte Scale), PreparedPlayback> _plans = [];
     private readonly byte[] _pointerData;
     private readonly byte[] _waveData;
@@ -48,7 +48,6 @@ internal sealed class N64RomAudioCatalog
     public string? CueMapUnavailableReason { get; }
 
     public int EffectCount => _fxBank.EffectCount;
-    public int CueBankCount => _cueBanks.Length;
 
     public static N64RomAudioCatalog Open(string romPath, CancellationToken cancellationToken = default)
     {
@@ -138,7 +137,7 @@ internal sealed class N64RomAudioCatalog
         foreach (var cue in cueBanks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            cues.Add(new N64SfxCueBankSource(cue.Source, CopyCueBank(cue.Bank)));
+            cues.Add(cue with { Bank = CopyCueBank(cue.Bank) });
         }
 
         var map = compiledAliasMap == null
@@ -288,10 +287,10 @@ internal sealed class N64RomAudioCatalog
 
             entry = MakeEntry(id, $"Cue {exactSource} record {index}", plan, cue?.AliasResolution.EffectIndex,
                     cue, $"cues/bank_{bankOrdinal:D3}/record_{index:D4}.wav") with
-                {
-                    CueBankSha256 = bank.SerializedSha256,
-                    CueAliasRaw = bank.Records[index].AliasRaw
-                };
+            {
+                CueBankSha256 = bank.SerializedSha256,
+                CueAliasRaw = bank.Records[index].AliasRaw
+            };
             _entries.Add(id, entry);
             return entry;
         }
@@ -478,7 +477,7 @@ internal sealed class N64RomAudioCatalog
         var blockAlign = checked(channels * sizeof(short));
         _ = checked((long)sampleRate * blockAlign);
         if (interleavedSamples > Array.MaxLength || dataSize > Array.MaxLength ||
-            dataSize > int.MaxValue || riffSize > int.MaxValue)
+            riffSize > int.MaxValue)
         {
             throw new InvalidDataException("rendered PCM16 effect exceeds the supported RIFF/array size");
         }

@@ -14,10 +14,10 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
     {
         var source = new RejectingSource();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            NgageStartupScene.Resolve(source, "SkVen_2.psx", new NgageStartupSelection(3, 0)));
+            NgageStartupScene.Resolve(source, "SkVen_2.psx", new NgageStartupSelection(3, 0), TestContext.Current.CancellationToken));
         Assert.Equal(0, source.Reads);
         Assert.Throws<InvalidDataException>(() =>
-            NgageStartupScene.Resolve(source, "SkVen_2.psx", new NgageStartupSelection(1, 0)));
+            NgageStartupScene.Resolve(source, "SkVen_2.psx", new NgageStartupSelection(1, 0), TestContext.Current.CancellationToken));
         Assert.Equal(1, source.Reads);
         Assert.Throws<OperationCanceledException>(() =>
             NgageStartupScene.Resolve(source, "SkVen_2.psx", new NgageStartupSelection(1, 0),
@@ -25,8 +25,12 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
         Assert.Equal(1, source.Reads);
         Assert.Throws<ArgumentException>(() => new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = source, FileName = "SkVen_2.psx", OutputStem = "test", SourceKind = ModelSourceKind.Psx,
-            IncludeLevelObjects = false, NgageStartupSelection = new NgageStartupSelection(1, 0)
+            Source = source,
+            FileName = "SkVen_2.psx",
+            OutputStem = "test",
+            SourceKind = ModelSourceKind.Psx,
+            IncludeLevelObjects = false,
+            NgageStartupSelection = new NgageStartupSelection(1, 0)
         }));
     }
 
@@ -62,7 +66,7 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
                     var reference = objects[i];
                     Assert.Equal(reference.GetProperty("flags").GetUInt32(), obj.Flags);
                     Assert.Equal(reference.GetProperty("positionRaw").EnumerateArray().Select(v => v.GetInt32()),
-                        new[] { obj.RawX, obj.RawY, obj.RawZ });
+                        [obj.RawX, obj.RawY, obj.RawZ]);
                     Assert.Equal(reference.GetProperty("meshIndex").GetInt32(), obj.MeshIndex);
                     Assert.Equal(reference.GetProperty("modelChecksum").GetUInt32(),
                         actual.Bank.MeshNameHashes[obj.MeshIndex]);
@@ -94,7 +98,7 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
         Assert.True(one.TriangleCount > two.TriangleCount);
         Assert.DoesNotContain(two.Nodes, node => node.Name.StartsWith("objects_", StringComparison.Ordinal));
         Assert.Contains(one.Nodes, node => node.Name.StartsWith("objects_", StringComparison.Ordinal));
-        Assert.All(new[] { ordinary, one, two, exception }, document => Assert.Empty(document.Meshes
+        Assert.All([ordinary, one, two, exception], document => Assert.Empty(document.Meshes
             .SelectMany(mesh => mesh.Primitives)
             .SelectMany(primitive => primitive.NativeMetadata).OfType<PsxSkyRenderMetadata>()));
         Assert.Equal(ordinary.NativeMetadata.OfType<PsxSkyBackdropMetadata>().SingleOrDefault()?.SkyColor,
@@ -104,8 +108,12 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
         {
             return new MeshModelParser().Parse(new MeshImportRequest
             {
-                Source = source, FileName = "SkVen_2.psx", OutputStem = "venice", SourceKind = ModelSourceKind.Psx,
-                IncludeLevelObjects = true, NgageStartupSelection = state
+                Source = source,
+                FileName = "SkVen_2.psx",
+                OutputStem = "venice",
+                SourceKind = ModelSourceKind.Psx,
+                IncludeLevelObjects = true,
+                NgageStartupSelection = state
             });
         }
     }
@@ -175,13 +183,13 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
             return true;
         }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension)
+        public override byte[] TryReadCompanion(string nameWithExtension)
         {
             Reads++;
             return "_TRG\u0002\0\0\0"u8.ToArray();
         }
 
-        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+        public override byte[] TryReadCompanion(string stem, IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)
         {
             return TryReadCompanion(stem);
@@ -205,19 +213,27 @@ public sealed class NgageStartupSelectionTests(TestPaths paths)
 
         public override byte[]? TryReadCompanion(string nameWithExtension)
         {
-            return nameWithExtension.EndsWith(".trg", StringComparison.OrdinalIgnoreCase)
-                ? trigger ?? source.TryReadCompanion(nameWithExtension)
-                : omitBank && nameWithExtension.Equals("SkVen_O.psx", StringComparison.OrdinalIgnoreCase)
-                    ? null
-                    : source.TryReadCompanion(nameWithExtension);
+            if (nameWithExtension.EndsWith(".trg", StringComparison.OrdinalIgnoreCase))
+            {
+                return trigger ?? source.TryReadCompanion(nameWithExtension);
+            }
+
+            return omitBank && nameWithExtension.Equals("SkVen_O.psx", StringComparison.OrdinalIgnoreCase)
+                ? null
+                : source.TryReadCompanion(nameWithExtension);
         }
 
         public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)
         {
             foreach (var extension in extensions)
+            {
                 if (TryReadCompanion(stem + extension) is { } bytes)
+                {
                     return bytes;
+                }
+            }
+
             return null;
         }
     }

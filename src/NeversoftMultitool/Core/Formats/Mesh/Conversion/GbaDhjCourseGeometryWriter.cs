@@ -398,12 +398,13 @@ internal static class GbaDhjCourseGeometryWriter
     {
         var vertices = new List<ModelVertex>();
         var indices = new List<int>();
-        foreach (var polyline in GbaDhjCourse.ReadCollisionPolylines(rom, course))
+        foreach (var points in GbaDhjCourse.ReadCollisionPolylines(rom, course)
+                     .Select(static polyline => polyline.Points))
         {
-            for (var i = 0; i < polyline.Points.Length - 1; i++)
+            for (var i = 0; i < points.Length - 1; i++)
             {
                 AddViewerRibbonSegment(
-                    vertices, indices, ToGlb(polyline.Points[i]), ToGlb(polyline.Points[i + 1]));
+                    vertices, indices, ToGlb(points[i]), ToGlb(points[i + 1]));
             }
         }
 
@@ -446,14 +447,7 @@ internal static class GbaDhjCourseGeometryWriter
         }
 
         var side = Vector3.Cross(Vector3.UnitY, direction);
-        if (side.LengthSquared() < 1e-8f)
-        {
-            side = Vector3.UnitX;
-        }
-        else
-        {
-            side = Vector3.Normalize(side);
-        }
+        side = side.LengthSquared() < 1e-8f ? Vector3.UnitX : Vector3.Normalize(side);
 
         side *= CollisionRibbonHalfWidth;
         AddQuad(vertices, indices, a - side, b - side, b + side, a + side);

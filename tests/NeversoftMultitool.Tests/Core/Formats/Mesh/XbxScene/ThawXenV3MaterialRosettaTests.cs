@@ -53,7 +53,7 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
 
             var xen = NextGenSceneFile.ParseThawXenSkin(
                 Path.GetFileName(xenPath), File.ReadAllBytes(xenPath));
-            var pcBytes = File.ReadAllBytes(pcPath!);
+            var pcBytes = File.ReadAllBytes(pcPath);
             var pc = ThawSceneFile.Parse(pcBytes);
             var pcByChecksum = pc.Materials.ToDictionary(static material => material.Checksum);
             Assert.Equal(pc.Materials.Length, xen.Materials.Length);
@@ -66,7 +66,7 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
                 var projected = source.SourcePasses
                     .Where(static pass => pass.IsColorPass)
                     .ToArray();
-                Assert.Equal(pcMaterial!.Passes.Length, projected.Length);
+                Assert.Equal(pcMaterial.Passes.Length, projected.Length);
                 Assert.Equal(pcMaterial.SingleSided, xenMaterial.SingleSided);
                 // The Xen byte proves only whether the effective threshold is
                 // nonzero; Windows's separate use-cutoff flag can stay set at a

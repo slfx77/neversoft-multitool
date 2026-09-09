@@ -17,7 +17,7 @@ public sealed class ThawSkeletonDiscoveryArchiveOwnershipTests
         using var fixture = OpenWad(
             ordered[0],
             ordered[1],
-            ("human.ske.ps2", new byte[] { 0x33 }));
+            ("human.ske.ps2", [0x33]));
 
         var result = ThawSkeletonDiscovery.FindInArchive(
             fixture.Backend.Entries,
@@ -94,7 +94,7 @@ public sealed class ThawSkeletonDiscoveryArchiveOwnershipTests
         File.WriteAllBytes(Path.Combine(tempDir, "TEST.HED"), hed.ToArray());
         var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        return new WadFixture(backend!, tempDir);
+        return new WadFixture(backend, tempDir);
     }
 
     private sealed class WadFixture(ArchiveAssetBackend backend, string tempDir) : IDisposable

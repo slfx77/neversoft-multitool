@@ -209,16 +209,16 @@ public static class Thps4PcDatTextureFile
                 requiredBytes = (width + 3L) / 4 * ((height + 3L) / 4) * 16;
                 break;
             case 0 when palette.Length > 0 && texelDepth is 4 or 8:
-            {
-                if ((palette.Length & 3) != 0)
                 {
-                    error = $"THPS4 PC TEX texture {textureIndex} has a partial BGRA palette";
-                    return false;
-                }
+                    if ((palette.Length & 3) != 0)
+                    {
+                        error = $"THPS4 PC TEX texture {textureIndex} has a partial BGRA palette";
+                        return false;
+                    }
 
-                requiredBytes = texelDepth == 8 ? pixelCount : (pixelCount + 1) / 2;
-                break;
-            }
+                    requiredBytes = texelDepth == 8 ? pixelCount : (pixelCount + 1) / 2;
+                    break;
+                }
             case 0 when palette.Length == 0 && texelDepth == 32:
                 requiredBytes = pixelCount * 4;
                 break;
@@ -245,11 +245,12 @@ public static class Thps4PcDatTextureFile
             for (var pixelIndex = 0L; pixelIndex < pixelCount; pixelIndex++)
             {
                 var value = pixels[(int)(texelDepth == 8 ? pixelIndex : pixelIndex / 2)];
-                var paletteIndex = texelDepth == 8
-                    ? value
-                    : (pixelIndex & 1) == 0
-                        ? value & 0x0F
-                        : value >> 4;
+                var paletteIndex = (texelDepth, pixelIndex & 1) switch
+                {
+                    (8, _) => value,
+                    (_, 0) => value & 0x0F,
+                    _ => value >> 4
+                };
                 if (paletteIndex >= paletteEntries)
                 {
                     error = $"THPS4 PC TEX texture {textureIndex}, mip {mip} references " +

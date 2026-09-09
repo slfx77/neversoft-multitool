@@ -60,24 +60,39 @@ internal static class PsxPowerupPlacementResolver
     private static readonly Dictionary<int, uint[]> FebProtoTable = new()
     {
         // ctor @0x800349CC, jumptable @0x800B03A4 (2000-2-18, 6-mesh items.psx)
-        [8] = [WebCartridge], [9] = [YellowGear], [11] = [QuestionMark],
-        [14] = [GreyGear], [15] = [GreyGear], [16] = [GreyGear]
+        [8] = [WebCartridge],
+        [9] = [YellowGear],
+        [11] = [QuestionMark],
+        [14] = [GreyGear],
+        [15] = [GreyGear],
+        [16] = [GreyGear]
     };
 
     private static readonly Dictionary<int, uint[]> AprProtoTable = new()
     {
         // ctor @0x8001EA70, jumptable @0x80091570 (2000-4-29, 7-mesh items.psx)
-        [8] = [WebCartridge], [9] = [YellowGear], [11] = [QuestionMark],
-        [12] = [PanelModel6], [13] = [YellowGear],
-        [14] = [GreyGear], [15] = [GreyGear], [16] = [GreyGear]
+        [8] = [WebCartridge],
+        [9] = [YellowGear],
+        [11] = [QuestionMark],
+        [12] = [PanelModel6],
+        [13] = [YellowGear],
+        [14] = [GreyGear],
+        [15] = [GreyGear],
+        [16] = [GreyGear]
     };
 
     private static readonly Dictionary<int, uint[]> FinalTable = new()
     {
         // ctor @0x8001DE00-region, jumptable @0x80093674 (2000-9-1, 9-mesh items.psx)
-        [8] = [WebCartridge], [10] = [PanelModel7], [11] = [QuestionMark],
-        [12] = [PanelModel6], [13] = [YellowGear],
-        [14] = [GreyGear], [15] = [GreyGear], [16] = [GreyGear], [18] = [PanelModel7]
+        [8] = [WebCartridge],
+        [10] = [PanelModel7],
+        [11] = [QuestionMark],
+        [12] = [PanelModel6],
+        [13] = [YellowGear],
+        [14] = [GreyGear],
+        [15] = [GreyGear],
+        [16] = [GreyGear],
+        [18] = [PanelModel7]
     };
 
     // THPS1/THPS2 pickupType -> items.psx mesh-name hash, transcribed verbatim
@@ -89,7 +104,10 @@ internal static class PsxPowerupPlacementResolver
     // only) and THPS2 (full set) each place their own subset.
     private static readonly Dictionary<int, uint[]> ThpsTable = new()
     {
-        [4] = [0x2328A71C], [5] = [ThpsLetterS], [6] = [0x2EBF22CA], [10] = [0x29B68A16],
+        [4] = [0x2328A71C],
+        [5] = [ThpsLetterS],
+        [6] = [0x2EBF22CA],
+        [10] = [0x29B68A16],
         [15] = [0x34524351], // Secret tape: THPS2 names it Videotape_01 (0x7C1B2C4A); THPS1 final
         // ships Itm_Tape01 (0xD5108E8C — thps1_final.exe CPowerUp ctor
         // if-chain @0x8001FAF4, case-16 body @0x8001FC68); the 1999-4-9
@@ -101,11 +119,18 @@ internal static class PsxPowerupPlacementResolver
         [18] = [0x7C1B2C4A],
         // Bonus/money: the THPS1 proto collapses all three types onto one
         // mesh (0x91EEBD52, proto jump table cases 21/22/23 @0x80017360).
-        [21] = [0x6F0F6B9F, 0x91EEBD52], [22] = [0xF6063A25, 0x91EEBD52],
+        [21] = [0x6F0F6B9F, 0x91EEBD52],
+        [22] = [0xF6063A25, 0x91EEBD52],
         [23] = [0x81010AB3, 0x91EEBD52],
-        [24] = [0x694ED947], [25] = [0x260F4F80], [26] = [0xCC4E141F],
-        [27] = [0x483701E6], [28] = [0x608E06C7], [29] = [0x10122D2A],
-        [30] = [0xC12ED64B], [31] = [0x22908B06], [32] = [0x56891A69]
+        [24] = [0x694ED947],
+        [25] = [0x260F4F80],
+        [26] = [0xCC4E141F],
+        [27] = [0x483701E6],
+        [28] = [0x608E06C7],
+        [29] = [0x10122D2A],
+        [30] = [0xC12ED64B],
+        [31] = [0x22908B06],
+        [32] = [0x56891A69]
     };
 
     // Apocalypse pickupType -> items.psx mesh-name hash, read from the matched
@@ -116,8 +141,13 @@ internal static class PsxPowerupPlacementResolver
     // and 1/2/3/7/19/20 render no model — all omitted. No per-type scale.
     private static readonly Dictionary<int, uint[]> ApocalypseTable = new()
     {
-        [4] = [ApocalypseItemsMarker], [5] = [0xD40B155E], [6] = [0x51E46AAF],
-        [10] = [0x4D2C5D7C], [14] = [0x7E74F3D4], [15] = [0x7E74F3D4], [16] = [0x7E74F3D4]
+        [4] = [ApocalypseItemsMarker],
+        [5] = [0xD40B155E],
+        [6] = [0x51E46AAF],
+        [10] = [0x4D2C5D7C],
+        [14] = [0x7E74F3D4],
+        [15] = [0x7E74F3D4],
+        [16] = [0x7E74F3D4]
     };
 
     internal static readonly IReadOnlySet<uint> EmptyHashSet = new HashSet<uint>();

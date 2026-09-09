@@ -24,7 +24,7 @@ internal sealed record GlobalProgressSnapshot(string Label, double Fraction, boo
 /// </summary>
 internal static class GlobalProgress
 {
-    private static readonly object Sync = new();
+    private static readonly Lock Sync = new();
 
     // Active operations in begin order; the displayed one is the last. Dispose
     // removes by reference from anywhere in the list, so an older operation's

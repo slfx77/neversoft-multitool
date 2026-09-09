@@ -21,16 +21,16 @@ public sealed class SeqSynthesizerLoopTests
         var bankOriginal = bankBytes.ToArray();
         var songOriginal = songBytes.ToArray();
         var bank = VabProgramSet.Parse(bankBytes);
-        var song = SeqFile.Parse(songBytes);
+        var song = SeqFile.Parse(songBytes, TestContext.Current.CancellationToken);
         Assert.NotNull(bank);
         Assert.NotNull(song);
-        var decoded = bank.GetPcm(1);
+        var decoded = bank.GetPcm(1, TestContext.Current.CancellationToken);
         Assert.NotNull(decoded);
         Assert.Equal(authored, decoded.Samples);
         Assert.Equal(loopStart, decoded.LoopStart);
         Assert.Equal(authored.Length, decoded.LoopEnd);
 
-        var pcm = SeqSynthesizer.Render(song, bank);
+        var pcm = SeqSynthesizer.Render(song, bank, TestContext.Current.CancellationToken);
 
         Assert.NotNull(pcm);
         // This is a full public render, not a sampler helper test. The tone is
@@ -46,13 +46,13 @@ public sealed class SeqSynthesizerLoopTests
 
         // The boundary oracle explicitly includes the last original sample,
         // fractional interpolation over the seam, and the first wrapped one.
-        if (step == 1)
+        if (step.Equals(1d))
         {
             Assert.Equal(authored[^1], pcm[(authored.Length - 1) * 2]);
             Assert.Equal(authored[loopStart], pcm[authored.Length * 2]);
         }
 
-        if (step == 0.5)
+        if (step.Equals(0.5d))
         {
             Assert.Equal((short)((authored[^1] + authored[loopStart]) / 2),
                 pcm[(authored.Length * 2 - 1) * 2]);
@@ -75,12 +75,12 @@ public sealed class SeqSynthesizerLoopTests
         var bankOriginal = bankBytes.ToArray();
         var songOriginal = songBytes.ToArray();
         var bank = VabProgramSet.Parse(bankBytes);
-        var song = SeqFile.Parse(songBytes);
+        var song = SeqFile.Parse(songBytes, TestContext.Current.CancellationToken);
         Assert.NotNull(bank);
         Assert.NotNull(song);
-        Assert.False(bank.GetPcm(1)!.Loops);
+        Assert.False(bank.GetPcm(1, TestContext.Current.CancellationToken)!.Loops);
 
-        var pcm = SeqSynthesizer.Render(song, bank);
+        var pcm = SeqSynthesizer.Render(song, bank, TestContext.Current.CancellationToken);
 
         Assert.NotNull(pcm);
         for (var frame = 2; frame < 256; frame++)
@@ -90,10 +90,16 @@ public sealed class SeqSynthesizerLoopTests
             Assert.Equal((short)0, pcm[frame * 2 + 1]);
         }
 
-        if (step == 1)
+        if (step.Equals(1d))
+        {
             Assert.Equal(authored[^1], pcm[(authored.Length - 1) * 2]);
-        if (step == 0.5)
+        }
+
+        if (step.Equals(0.5d))
+        {
             Assert.Equal(authored[^1], pcm[(authored.Length * 2 - 1) * 2]);
+        }
+
         var exhaustedFrame = (int)Math.Ceiling(authored.Length / step);
         Assert.All(pcm.Skip(exhaustedFrame * 2), sample => Assert.Equal((short)0, sample));
         Assert.Equal(songOriginal, songBytes);
@@ -103,7 +109,9 @@ public sealed class SeqSynthesizerLoopTests
     private static short ExpectedSample(short[] authored, double position, int loopStart)
     {
         if (loopStart < 0 && position >= authored.Length)
+        {
             return 0;
+        }
         // Independent oracle: sample the unbounded integer timeline, mapping
         // each adjacent integer into the authored intro/period separately.
         // Production instead wraps a fractional cursor before interpolation.
@@ -111,8 +119,16 @@ public sealed class SeqSynthesizerLoopTests
 
         short At(int time)
         {
-            if (time < authored.Length) return authored[time];
-            if (loopStart < 0) return authored[^1];
+            if (time < authored.Length)
+            {
+                return authored[time];
+            }
+
+            if (loopStart < 0)
+            {
+                return authored[^1];
+            }
+
             var period = authored.Length - loopStart;
             var cycles = (time - loopStart) / period;
             return authored[time - cycles * period];
@@ -173,9 +189,15 @@ public sealed class SeqSynthesizerLoopTests
             var encoded = bank.AsSpan(sizeTable + 512 + block * 16, 16);
             encoded[0] = 4;
             if (loopStart >= 0 && block * 28 == loopStart)
+            {
                 encoded[1] = SpuAdpcm.FlagLoopStart;
+            }
+
             if (block == blockCount - 1)
+            {
                 encoded[1] |= (byte)(SpuAdpcm.FlagEnd | (loopStart >= 0 ? SpuAdpcm.FlagLoop : 0));
+            }
+
             for (var pair = 0; pair < 14; pair++)
             {
                 var index = block * 28 + pair * 2;

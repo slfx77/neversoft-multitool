@@ -14,13 +14,6 @@ internal sealed class Vid1BitReader(byte[] data)
 
     public int BitPosition { get; private set; }
 
-    public Vid1BitReader Clone()
-    {
-        var clone = new Vid1BitReader(_data);
-        clone.BitPosition = BitPosition;
-        return clone;
-    }
-
     public void Restore(Vid1BitReader snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -142,7 +143,7 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
             Assert.All(File.ReadAllBytes(Path.Combine(output, "screen_33/effective-attributes.bin")),
                 value => Assert.Equal((byte)4, value));
             var resources = record.GetProperty("thps2CompressedResources").EnumerateArray().ToArray();
-            Assert.Equal(new[] { 0, 3 }, resources.Select(resource => resource.GetProperty("index").GetInt32()));
+            Assert.Equal([0, 3], resources.Select(resource => resource.GetProperty("index").GetInt32()));
             foreach (var resource in resources)
             {
                 var selector = resource.GetProperty("index").GetInt32();
@@ -233,7 +234,7 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
     {
         var source = paths.FindSampleFile(build, "game.gbc");
         Assert.SkipWhen(source == null, "GBC cartridge not available");
-        var bytes = File.ReadAllBytes(source!);
+        var bytes = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-bitmaps-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -245,14 +246,7 @@ public sealed class GbcBitmapsCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-bitmaps-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-bitmaps-test-");
         }
     }
 }

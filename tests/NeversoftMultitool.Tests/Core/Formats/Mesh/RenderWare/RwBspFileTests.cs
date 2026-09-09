@@ -9,7 +9,7 @@ public sealed class RwBspFileTests(TestPaths paths)
 {
     private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
 
-    // ── IsBspFile ──
+    // â”€â”€ IsBspFile â”€â”€
 
     [CorpusFact]
     public void IsBspFile_ValidBspFile_ReturnsTrue()
@@ -31,7 +31,7 @@ public sealed class RwBspFileTests(TestPaths paths)
     [Fact]
     public void IsBspFile_GarbageData_ReturnsFalse()
     {
-        Assert.False(RwBspFile.IsBspFile(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0 }));
+        Assert.False(RwBspFile.IsBspFile([0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0]));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public sealed class RwBspFileTests(TestPaths paths)
         Assert.Empty(section.TriangleCollisionFlags);
     }
 
-    // ── Parse known files ──
+    // â”€â”€ Parse known files â”€â”€
 
     [CorpusTheory]
     [InlineData("Burn.bsp")]
@@ -195,7 +195,7 @@ public sealed class RwBspFileTests(TestPaths paths)
         Assert.Contains(world.Materials, m => !string.IsNullOrEmpty(m.TextureName));
     }
 
-    // ── Vertex data validation ──
+    // â”€â”€ Vertex data validation â”€â”€
 
     [CorpusFact]
     public void Parse_Burn_VerticesAreFinite()
@@ -235,7 +235,7 @@ public sealed class RwBspFileTests(TestPaths paths)
         }
     }
 
-    // ── Batch parse all BSP files ──
+    // â”€â”€ Batch parse all BSP files â”€â”€
 
     [CorpusFact]
     public void Parse_AllBspFiles_ZeroFailures()
@@ -246,18 +246,19 @@ public sealed class RwBspFileTests(TestPaths paths)
         Assert.SkipWhen(files.Length == 0, "No BSP files found");
 
         var failures = new List<string>();
-        var totalTriangles = 0;
 
         foreach (var file in files)
         {
             try
             {
                 var data = File.ReadAllBytes(file);
-                if (!RwBspFile.IsBspFile(data)) continue;
+                if (!RwBspFile.IsBspFile(data))
+                {
+                    continue;
+                }
 
                 var world = RwBspFile.Parse(data);
                 Assert.NotNull(world);
-                totalTriangles += world.Sections.Sum(s => s.Triangles.Length);
             }
             catch (Exception ex)
             {
@@ -284,15 +285,12 @@ public sealed class RwBspFileTests(TestPaths paths)
         foreach (var file in files)
         {
             var world = RwBspFile.Parse(file);
-            for (var sectionIndex = 0; sectionIndex < world.Sections.Length; sectionIndex++)
+            foreach (var section in world.Sections)
             {
-                var section = world.Sections[sectionIndex];
                 triangleCount += section.Triangles.Length;
-                if (section.Triangles.Length > 0
-                    && section.TriangleCollisionFlags.Length != section.Triangles.Length)
+                if (section.Triangles.Length > 0 && section.TriangleCollisionFlags.Length != section.Triangles.Length)
                 {
-                    filesWithoutFlags.Add(
-                        Path.GetRelativePath(buildRoot, file).Replace('\\', '/'));
+                    filesWithoutFlags.Add(Path.GetRelativePath(buildRoot, file).Replace('\\', '/'));
                 }
             }
         }
@@ -312,7 +310,7 @@ public sealed class RwBspFileTests(TestPaths paths)
             filesWithoutFlags.Order(StringComparer.OrdinalIgnoreCase));
     }
 
-    // ── glTF output ──
+    // â”€â”€ glTF output â”€â”€
 
     [CorpusFact]
     public void Write_Burn_ProducesValidGlb()
@@ -335,7 +333,9 @@ public sealed class RwBspFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -372,7 +372,9 @@ public sealed class RwBspFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 

@@ -28,7 +28,7 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
             throw new InvalidOperationException("Rejected header reached companion I/O"));
         var missingOutput = Path.Combine(scratch.Path, "not-created");
 
-        AssertSkipped(SeqExtractor.ConvertToWav(source, data, "song", missingOutput));
+        AssertSkipped(SeqExtractor.ConvertToWav(source, data, "song", missingOutput, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(missingOutput));
         Assert.Equal(0, source.CompanionReads);
         Assert.Equal(0, source.SourceReads);
@@ -38,7 +38,7 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         var output = Path.Combine(existingOutput, "song.wav");
         byte[] sentinel = [0x51, 0xA7, 0xC3, 0x9D];
         File.WriteAllBytes(output, sentinel);
-        AssertSkipped(SeqExtractor.ConvertToWav(source, data, "song", existingOutput));
+        AssertSkipped(SeqExtractor.ConvertToWav(source, data, "song", existingOutput, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(sentinel, File.ReadAllBytes(output));
         Assert.Single(Directory.GetFiles(existingOutput));
         Assert.Equal(0, source.CompanionReads);
@@ -53,7 +53,7 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         var source = new ObservedSource("Song.With.Dots.SEQ", _ => null);
         var output = Path.Combine(scratch.Path, "not-created");
 
-        var result = SeqExtractor.ConvertToWav(source, BuildSeq(), "renamed-output", output);
+        var result = SeqExtractor.ConvertToWav(source, BuildSeq(), "renamed-output", output, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.False(result.Skipped);
@@ -71,7 +71,7 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         var source = new ObservedSource("song.seq", _ => [1, 2, 3]);
         var output = Path.Combine(scratch.Path, "not-created");
 
-        var result = SeqExtractor.ConvertToWav(source, BuildSeq(), "song", output);
+        var result = SeqExtractor.ConvertToWav(source, BuildSeq(), "song", output, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.False(result.Skipped);
@@ -101,9 +101,9 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         File.WriteAllBytes(seqPath, seq);
         File.WriteAllBytes(vabPath, vab);
 
-        AssertConverted(SeqExtractor.ConvertToWav(source, seq, "renamed", adapterOutput));
-        AssertConverted(SeqExtractor.ConvertToWav(seq, vab, "renamed", byteOutput));
-        AssertConverted(SeqExtractor.ConvertToWav(seqPath, pathOutput, "renamed"));
+        AssertConverted(SeqExtractor.ConvertToWav(source, seq, "renamed", adapterOutput, cancellationToken: TestContext.Current.CancellationToken));
+        AssertConverted(SeqExtractor.ConvertToWav(seq, vab, "renamed", byteOutput, cancellationToken: TestContext.Current.CancellationToken));
+        AssertConverted(SeqExtractor.ConvertToWav(seqPath, pathOutput, "renamed", cancellationToken: TestContext.Current.CancellationToken));
 
         var actual = File.ReadAllBytes(Path.Combine(adapterOutput, "renamed.wav"));
         Assert.Equal(File.ReadAllBytes(Path.Combine(byteOutput, "renamed.wav")), actual);
@@ -127,15 +127,15 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
         var data = File.ReadAllBytes(input);
         var original = data.ToArray();
         Assert.Equal(1845, data.Length);
-        Assert.True(data.AsSpan().StartsWith("\x13\0\0\0Sequencer File V1.0\x1A\x07"u8));
+        Assert.True(data.AsSpan().StartsWith("\u0013\0\0\0Sequencer File V1.0\u001A\u0007"u8));
         var source = new ObservedSource("COST99.SEQ", _ =>
             throw new InvalidOperationException("Dreamcast timeline requested a VAB"));
         using var scratch = new ScratchDirectory();
         var adapterOutput = Path.Combine(scratch.Path, "adapter");
         var pathOutput = Path.Combine(scratch.Path, "path");
 
-        var adapter = SeqExtractor.ConvertToWav(source, data, "cost99", adapterOutput);
-        var path = SeqExtractor.ConvertToWav(input, pathOutput);
+        var adapter = SeqExtractor.ConvertToWav(source, data, "cost99", adapterOutput, TestContext.Current.CancellationToken);
+        var path = SeqExtractor.ConvertToWav(input, pathOutput, cancellationToken: TestContext.Current.CancellationToken);
 
         AssertSkipped(adapter);
         AssertSkipped(path);
@@ -165,15 +165,47 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
 
     private static byte[] RejectedHeader(int variant)
     {
-        if (variant == 0) return "\x13\0\0\0Sequencer File V1.0\x1A\x07"u8.ToArray();
-        if (variant == 1) return [];
-        if (variant == 2) return "pQE"u8.ToArray();
+        if (variant == 0)
+        {
+            return "\u0013\0\0\0Sequencer File V1.0\u001A\u0007"u8.ToArray();
+        }
+
+        if (variant == 1)
+        {
+            return [];
+        }
+
+        if (variant == 2)
+        {
+            return "pQE"u8.ToArray();
+        }
+
         var data = BuildSeq();
-        if (variant == 3) return data[..14];
-        if (variant == 4) data[0] = (byte)'x';
-        if (variant == 5) BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), 0);
-        if (variant == 6) BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), 2);
-        if (variant == 7) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 1);
+        if (variant == 3)
+        {
+            return data[..14];
+        }
+
+        if (variant == 4)
+        {
+            data[0] = (byte)'x';
+        }
+
+        if (variant == 5)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), 0);
+        }
+
+        if (variant == 6)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), 2);
+        }
+
+        if (variant == 7)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), 1);
+        }
+
         return data;
     }
 
@@ -239,15 +271,15 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
             return readCompanion(nameWithExtension);
         }
 
-        public override bool CompanionExists(string nameWithExtension)
-        {
-            throw new InvalidOperationException("Adapter must make one direct companion lookup");
-        }
-
-        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+        public override byte[] TryReadCompanion(string stem, IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)
         {
             throw new InvalidOperationException("Adapter must not broaden companion discovery");
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            throw new InvalidOperationException("Adapter must make one direct companion lookup");
         }
     }
 
@@ -264,7 +296,10 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
                 if (!Directory.Exists(System.IO.Path.Combine(directory.FullName, "src", "NeversoftMultitool"))
                     || !Directory.Exists(
                         System.IO.Path.Combine(directory.FullName, "tests", "NeversoftMultitool.Tests")))
+                {
                     continue;
+                }
+
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, "seq-asset-source-tests-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
@@ -281,7 +316,10 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("seq-asset-source-tests-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, true);
+            }
         }
     }
 }

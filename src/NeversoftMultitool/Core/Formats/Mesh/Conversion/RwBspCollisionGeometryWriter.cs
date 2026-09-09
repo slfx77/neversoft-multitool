@@ -41,11 +41,8 @@ internal static class RwBspCollisionGeometryWriter
                 return false;
             }
 
-            for (var triangleIndex = 0;
-                 triangleIndex < section.Triangles.Length;
-                 triangleIndex++)
+            foreach (var triangle in section.Triangles)
             {
-                var triangle = section.Triangles[triangleIndex];
                 if (!HasValidIndices(section, triangle))
                 {
                     return false;
@@ -81,9 +78,7 @@ internal static class RwBspCollisionGeometryWriter
         var groups = new SortedDictionary<ushort, GeometryGroup>();
         foreach (var section in world.Sections)
         {
-            for (var triangleIndex = 0;
-                 triangleIndex < section.Triangles.Length;
-                 triangleIndex++)
+            for (var triangleIndex = 0; triangleIndex < section.Triangles.Length; triangleIndex++)
             {
                 var triangle = section.Triangles[triangleIndex];
                 if (!HasValidIndices(section, triangle))

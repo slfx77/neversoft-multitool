@@ -138,8 +138,12 @@ internal sealed class AudioConverterTabConversionController : IDisposable
 
                             entry.SampleCount = result.SamplesWritten;
                             entry.Details = result.ErrorMessage ?? result.Notice;
-                            entry.Status = result.Skipped ? ExtractionStatus.Skipped
-                                : result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                            entry.Status = (result.Skipped, result.Success) switch
+                            {
+                                (true, _) => ExtractionStatus.Skipped,
+                                (_, true) => ExtractionStatus.Done,
+                                _ => ExtractionStatus.Error
+                            };
                             conversionProgress.Value = (double)processed / totalFiles * 100;
                         });
                     }

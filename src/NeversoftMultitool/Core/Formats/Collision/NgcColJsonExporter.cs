@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -133,6 +134,8 @@ public static class NgcColJsonExporter
         return [value.X, value.Y, value.Z, value.W];
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -163,6 +166,8 @@ public static class NgcColJsonExporter
         public required ManifestObject[] Objects { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestObject
     {
         public required string Checksum { get; init; }
@@ -182,6 +187,8 @@ public static class NgcColJsonExporter
         public required ManifestBspNode Bsp { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestFace
     {
         public required ushort Flags { get; init; }
@@ -190,6 +197,8 @@ public static class NgcColJsonExporter
         public required byte[] CornerIntensities { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestBspNode
     {
         public required int NodeByteOffset { get; init; }

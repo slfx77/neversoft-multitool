@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
@@ -258,7 +259,7 @@ public sealed class PsxColourPulseChannels
             1 => new Vector4(1f, 1f, 1f, color.W * luminance),
             2 => new Vector4(0f, 0f, 0f, color.W * luminance),
             3 => new Vector4(1f, 1f, 1f, color.W * luminance * 0.25f),
-            _ => new Vector4(color.X, color.Y, color.Z, color.W * 0.5f)
+            _ => color with { W = color.W * 0.5f }
         };
     }
 
@@ -266,6 +267,8 @@ public sealed class PsxColourPulseChannels
     ///     The dedup key. Every field changes the exported colour, so all of them
     ///     have to participate — see the class remarks.
     /// </summary>
+    // Generated equality and hashing read every component of this dictionary key.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private readonly record struct ChannelKey(
         PsxMeshFile File,
         byte PaletteIndex,

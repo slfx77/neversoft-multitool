@@ -22,7 +22,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
         foreach (var expected in golden.RootElement.GetProperty("kvag").EnumerateArray())
         {
             var name = expected.GetProperty("name").GetString();
-            var entry = Assert.Single(archive.Entries.Where(entry => entry.Name == name));
+            var entry = Assert.Single(archive.Entries, entry => entry.Name == name);
             var data = archive.ReadEntry(entry);
             Assert.Equal(expected.GetProperty("sourceSha256").GetString(), Hash(data));
             var pcm = KvagAudio.Decode(data);
@@ -47,7 +47,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
     [Fact(Explicit = true)]
     public void Ogg_AllSevenNgageSongsConvertToReferencePcm()
     {
-        Assert.SkipWhen(SfdConverter.FindFfmpeg() == null, "FFmpeg unavailable.");
+        Assert.SkipWhen(SfdConverter.FindFfmpeg(TestContext.Current.CancellationToken) == null, "FFmpeg unavailable.");
         using var golden = Golden();
         var root = Assert.Single(Imported("N-Gage"));
         using var temp = new TempDirectory();
@@ -64,7 +64,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
     [Fact(Explicit = true)]
     public void Mp3_DownhillJamAlternateSoundtrackMatchesReferencePcm()
     {
-        Assert.SkipWhen(SfdConverter.FindFfmpeg() == null, "FFmpeg unavailable.");
+        Assert.SkipWhen(SfdConverter.FindFfmpeg(TestContext.Current.CancellationToken) == null, "FFmpeg unavailable.");
         using var golden = Golden();
         var expected = Assert.Single(golden.RootElement.GetProperty("mp3").EnumerateArray());
         var file = Assert.Single(Imported("J2ME").SelectMany(root => Directory.GetFiles(
@@ -85,7 +85,7 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
     [Fact(Explicit = true)]
     public void Amr_AllPackagesProbeAndEveryDistinctClipMatchesReferencePcm()
     {
-        Assert.SkipWhen(SfdConverter.FindFfmpeg() == null, "FFmpeg unavailable.");
+        Assert.SkipWhen(SfdConverter.FindFfmpeg(TestContext.Current.CancellationToken) == null, "FFmpeg unavailable.");
         using var golden = Golden();
         var expected = golden.RootElement.GetProperty("amr").EnumerateArray()
             .ToDictionary(item => item.GetProperty("sourceSha256").GetString()!);
@@ -93,13 +93,18 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
         using var temp = new TempDirectory();
         var count = 0;
         foreach (var root in Imported("J2ME"))
-        foreach (var file in Directory.GetFiles(Path.Combine(root, "Contents"), "*.amr", SearchOption.AllDirectories))
         {
-            count++;
-            var data = File.ReadAllBytes(file);
-            Assert.Equal("AMR", MobileAudioFormatSupport.Probe(data)?.Format);
-            var digest = Hash(data);
-            if (seen.Add(digest)) ConvertAndCheck(data, "AMR", digest, temp.Path, expected[digest]);
+            foreach (var file in Directory.GetFiles(Path.Combine(root, "Contents"), "*.amr", SearchOption.AllDirectories))
+            {
+                count++;
+                var data = File.ReadAllBytes(file);
+                Assert.Equal("AMR", MobileAudioFormatSupport.Probe(data)?.Format);
+                var digest = Hash(data);
+                if (seen.Add(digest))
+                {
+                    ConvertAndCheck(data, "AMR", digest, temp.Path, expected[digest]);
+                }
+            }
         }
 
         Assert.Equal(204, count);
@@ -129,11 +134,11 @@ public sealed class MobileAudioCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         return catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported"
                            && item.GetProperty("title").GetProperty("platform").GetString() == platform)
-            .Select(item => Path.Combine(root!, item.GetProperty("outputPath").GetString()!)).ToArray();
+            .Select(item => Path.Combine(root, item.GetProperty("outputPath").GetString()!)).ToArray();
     }
 
     private static string Hash(ReadOnlySpan<byte> bytes)

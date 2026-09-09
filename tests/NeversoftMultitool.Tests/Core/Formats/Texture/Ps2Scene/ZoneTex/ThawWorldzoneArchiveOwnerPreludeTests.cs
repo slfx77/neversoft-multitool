@@ -28,19 +28,19 @@ public sealed class ThawWorldzoneArchiveOwnerPreludeTests(TestPaths paths)
         using var wad = ArchiveFileSystem.TryOpen(WadPath);
         Assert.SkipWhen(wad == null, "DATAP.WAD did not open as a WAD archive");
 
-        var pakEntry = wad!.FindByPath(PakPath);
+        var pakEntry = wad.FindByPath(PakPath);
         Assert.NotNull(pakEntry);
-        var pakBytes = wad.ReadEntry(pakEntry!);
+        var pakBytes = wad.ReadEntry(pakEntry);
 
-        using var pak = wad.TryOpenNested(pakEntry!);
+        using var pak = wad.TryOpenNested(pakEntry);
         Assert.NotNull(pak);
-        var stexEntry = pak!.FindByName("000018A0.stex");
+        var stexEntry = pak.FindByName("000018A0.stex");
         var mdlEntry = pak.FindByName("00009630.mdl");
         Assert.NotNull(stexEntry);
         Assert.NotNull(mdlEntry);
 
-        var stexBytes = pak.ReadEntry(stexEntry!);
-        var mdlBytes = pak.ReadEntry(mdlEntry!);
+        var stexBytes = pak.ReadEntry(stexEntry);
+        var mdlBytes = pak.ReadEntry(mdlEntry);
 
         Assert.True(ThawZoneTexOwnerBlobDecoder.TryFindOwnerBlobHeader(
             stexBytes,
@@ -88,7 +88,7 @@ public sealed class ThawWorldzoneArchiveOwnerPreludeTests(TestPaths paths)
         {
             Assert.True(textures.TryGetValue(anchor.Checksum, out var texture),
                 $"Missing decoded texture 0x{anchor.Checksum:X8}");
-            Assert.Equal(anchor.Width, texture!.Width);
+            Assert.Equal(anchor.Width, texture.Width);
             Assert.Equal(anchor.Height, texture.Height);
             Assert.NotNull(texture.Pixels);
             Assert.Equal(anchor.RgbaSha256,
@@ -100,7 +100,7 @@ public sealed class ThawWorldzoneArchiveOwnerPreludeTests(TestPaths paths)
             out var catalog));
         Assert.NotNull(catalog);
 
-        var textureHint = catalog!.FindTextureEntryHintBefore(PakPath, 0x9630);
+        var textureHint = catalog.FindTextureEntryHintBefore(PakPath, 0x9630);
         Assert.Equal("z_sz.pak.ps2::000018A0", textureHint);
         var resolver = catalog.CreateDebugTex0Resolver(textureHint);
         var scene = Ps2GeomFile.ParsePakMdl(mdlBytes);

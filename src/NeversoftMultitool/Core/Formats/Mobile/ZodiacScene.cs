@@ -237,13 +237,13 @@ public static class ZodiacScene
             for (var y = 0; y < size; y++)
             {
                 for (var x = 0; x < size; x++)
-            {
-                // Each little-endian 32-bit word contributes eight pixels,
-                // most significant nibble first, including 16-wide menu tiles.
-                var packed = scene.Data[source + y * size / 2 + x / 8 * 4 + 3 - x % 8 / 2];
-                var local = x % 2 == 0 ? packed >> 4 : packed & 15;
-                pixels[tile * size * size + y * size + x] = scene.Data[remap + local];
-            }
+                {
+                    // Each little-endian 32-bit word contributes eight pixels,
+                    // most significant nibble first, including 16-wide menu tiles.
+                    var packed = scene.Data[source + y * size / 2 + x / 8 * 4 + 3 - x % 8 / 2];
+                    var local = x % 2 == 0 ? packed >> 4 : packed & 15;
+                    pixels[tile * size * size + y * size + x] = scene.Data[remap + local];
+                }
             }
         }
 
@@ -295,7 +295,7 @@ public static class ZodiacScene
                     throw new InvalidDataException("Zodiac plane run exceeds row width");
                 }
 
-                var needed = kind < 2 ? 0 : kind == 2 ? 2 : count * 2;
+                var needed = kind switch { < 2 => 0, 2 => 2, _ => count * 2 };
                 if (needed > data.Length - cursor)
                 {
                     throw new InvalidDataException("Truncated Zodiac plane values");
@@ -303,7 +303,12 @@ public static class ZodiacScene
 
                 for (var i = 0; i < count; i++)
                 {
-                    var value = kind < 2 ? op : U16(data, cursor + (kind == 2 ? 0 : i * 2));
+                    var value = kind switch
+                    {
+                        < 2 => op,
+                        2 => U16(data, cursor),
+                        _ => U16(data, cursor + i * 2)
+                    };
                     if (value >= metaCount)
                     {
                         throw new InvalidDataException("Zodiac plane references an absent metatile");

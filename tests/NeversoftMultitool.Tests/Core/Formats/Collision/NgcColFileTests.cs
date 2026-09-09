@@ -382,7 +382,10 @@ public sealed class NgcColFileTests(TestPaths paths)
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 
@@ -400,7 +403,10 @@ public sealed class NgcColFileTests(TestPaths paths)
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 
@@ -423,7 +429,10 @@ public sealed class NgcColFileTests(TestPaths paths)
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 
@@ -485,7 +494,11 @@ public sealed class NgcColFileTests(TestPaths paths)
             nonFfIntensityBytes += scene.CornerIntensities.LongCount(static value => value != 0xFF);
             nodeBytes += scene.BspNodeByteCount;
             poolBytes += scene.PoolElementCount * 2L;
-            if (scene.Objects.Length == 0) empty++;
+            if (scene.Objects.Length == 0)
+            {
+                empty++;
+            }
+
             foreach (var obj in scene.Objects)
             {
                 var total = obj.BspRoot.CountNodes();
@@ -495,10 +508,23 @@ public sealed class NgcColFileTests(TestPaths paths)
                 maxDepth = Math.Max(maxDepth, GetTreeDepth(obj.BspRoot));
             }
 
-            if (scene.CornerIntensitiesUniform) uniform++;
-            else varied++;
-            if (scene.FaceIndicesWithinCumulativeDeclaredVertexRanges) contained++;
-            else compact++;
+            if (scene.CornerIntensitiesUniform)
+            {
+                uniform++;
+            }
+            else
+            {
+                varied++;
+            }
+
+            if (scene.FaceIndicesWithinCumulativeDeclaredVertexRanges)
+            {
+                contained++;
+            }
+            else
+            {
+                compact++;
+            }
 
             var normalizedRelative = file.Relative.Replace('\\', '/');
             pathAndHashDigest.AppendData(Encoding.UTF8.GetBytes(normalizedRelative));
@@ -535,7 +561,9 @@ public sealed class NgcColFileTests(TestPaths paths)
         // so they prove parser acceptance only and never contribute to the
         // authoritative content totals above.
         foreach (var copy in expandedCopies)
+        {
             _ = NgcColFile.Parse(copy.Path);
+        }
     }
 
     // ── Synthetic minimal file ──
@@ -603,7 +631,11 @@ public sealed class NgcColFileTests(TestPaths paths)
 
     private string? FindCanonicalSampleFile(string fileName)
     {
-        if (paths.SampleBuildsDir is null) return null;
+        if (paths.SampleBuildsDir is null)
+        {
+            return null;
+        }
+
         var buildRoot = Path.Combine(paths.SampleBuildsDir, ThawGcBuild);
         return paths.FindSampleFiles(ThawGcBuild, fileName)
             .FirstOrDefault(file => !IsArchiveExpandedPath(Path.GetRelativePath(buildRoot, file)));
@@ -612,7 +644,11 @@ public sealed class NgcColFileTests(TestPaths paths)
     private static bool IsArchiveExpandedPath(string relativePath)
     {
         var directory = Path.GetDirectoryName(relativePath);
-        if (string.IsNullOrEmpty(directory)) return false;
+        if (string.IsNullOrEmpty(directory))
+        {
+            return false;
+        }
+
         return directory.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
                 StringSplitOptions.RemoveEmptyEntries)
             .Any(static component => component.EndsWith(".apk", StringComparison.OrdinalIgnoreCase));

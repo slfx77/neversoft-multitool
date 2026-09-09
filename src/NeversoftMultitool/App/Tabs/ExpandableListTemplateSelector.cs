@@ -13,7 +13,7 @@ public sealed class ExpandableListTemplateSelector : DataTemplateSelector
 
     protected override DataTemplate SelectTemplateCore(object item)
     {
-        if (item is IListEntry entry && entry.IsChildEntry)
+        if (item is IListEntry { IsChildEntry: true })
         {
             return ChildTemplate!;
         }

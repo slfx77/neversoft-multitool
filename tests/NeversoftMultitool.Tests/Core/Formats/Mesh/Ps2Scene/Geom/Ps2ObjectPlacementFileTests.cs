@@ -67,7 +67,9 @@ public sealed class Ps2ObjectPlacementFileTests(TestPaths paths)
     {
         var existing = TryGetExtractedEntry(pakStem, entryName);
         if (existing != null)
+        {
             return File.ReadAllBytes(existing);
+        }
 
         var pakPath = paths.FindSampleFile(BuildName, pakStem + ".pak.ps2");
         Assert.SkipWhen(pakPath is null, $"{pakStem}.pak.ps2 not found");
@@ -78,7 +80,7 @@ public sealed class Ps2ObjectPlacementFileTests(TestPaths paths)
         try
         {
             Directory.CreateDirectory(tempDir);
-            PakArchive.ExtractFiles(pakPath!, tempDir, token: TestContext.Current.CancellationToken);
+            PakArchive.ExtractFiles(pakPath, tempDir, token: TestContext.Current.CancellationToken);
 
             var candidate = Path.Combine(tempDir, pakStem + ".pak", entryName);
             Assert.True(File.Exists(candidate), $"placement entry not extracted: {entryName}");
@@ -87,21 +89,27 @@ public sealed class Ps2ObjectPlacementFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
     private string? TryGetExtractedEntry(string pakStem, string entryName)
     {
         if (paths.TestOutputDir == null)
+        {
             return null;
+        }
 
         // Pre-extracted cache under tests/TestOutput/thaw_ps2_mdl_review/extracted/...
         var cached = Path.Combine(
             paths.TestOutputDir, "thaw_ps2_mdl_review", "extracted",
             pakStem + "_pak", pakStem + ".pak", entryName);
         if (File.Exists(cached))
+        {
             return cached;
+        }
 
         // Older / alt cache layout (matches Ps2MdlPreambleTests.TryGetExtractedMdl).
         var alt = Path.Combine(paths.TestOutputDir, pakStem + "_pak", pakStem + ".pak", entryName);

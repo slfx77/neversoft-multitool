@@ -48,7 +48,7 @@ public sealed class GbcThps3SpriteClipCatalog
         foreach (var address in new ushort[] { 0x5602, 0x62A2 })
         {
             var rows = new List<CallbackRecord>();
-            for (var index = 0;; index++)
+            for (var index = 0; index <= 64; index++)
             {
                 token.ThrowIfCancellationRequested();
                 if (index >= 64)
@@ -63,8 +63,7 @@ public sealed class GbcThps3SpriteClipCatalog
                     break;
                 }
 
-                rows.Add(new CallbackRecord(index, condition, Array.AsReadOnly(new[]
-                    { U16(rom, offset + 2), U16(rom, offset + 4), U16(rom, offset + 6) })));
+                rows.Add(new CallbackRecord(index, condition, Array.AsReadOnly<ushort>([U16(rom, offset + 2), U16(rom, offset + 4), U16(rom, offset + 6)])));
             }
 
             if (rows.Count != (address == 0x5602 ? 16 : 17))
@@ -182,7 +181,7 @@ public sealed class GbcThps3SpriteClipCatalog
             Pointers(pair.Key, tableKinds[pair.Key] == SelectorKind.Orientation ? 4 : 5), pair.Value.AsReadOnly()));
         _roots = rootOwners.ToDictionary(pair => pair.Key, pair => new SlopeRoot(At(rom, 5, pair.Key, 16),
             Pointers(pair.Key, 8),
-            Array.AsReadOnly(pair.Key == 0x4628 ? new[] { 0, 1 } : Enumerable.Range(0, 8).ToArray()),
+            Array.AsReadOnly(Enumerable.Range(0, pair.Key == 0x4628 ? 2 : 8).ToArray()),
             pair.Value.AsReadOnly()));
         Clips = Array.AsReadOnly(_clips.Values.OrderBy(value => value.Address).ToArray());
         SelectorTables = Array.AsReadOnly(_tables.Values.OrderBy(value => value.Address).ToArray());
@@ -190,8 +189,8 @@ public sealed class GbcThps3SpriteClipCatalog
         PhaseDescriptors = descriptors.AsReadOnly();
         CallbackTables = callbackTables.AsReadOnly();
         SpeedOrientationTables = speedOrientationTables.AsReadOnly();
-        Evidence = Array.AsReadOnly(new[]
-        {
+        Evidence = Array.AsReadOnly<Owner>(
+        [
             new Owner("controller task entry", At(rom, 0, 0x260F, 10)),
             new Owner("task entry bank/address ownership", At(rom, 0, 0x1468, 0x3B)),
             new Owner("native initializer37A9", At(rom, 0, 0x37A9, 0x15)),
@@ -202,7 +201,7 @@ public sealed class GbcThps3SpriteClipCatalog
             new Owner("three-phase fields", At(rom, 2, 0x5407, 0x8C)),
             new Owner("paired-phase fields", At(rom, 2, 0x6080, 0x98)),
             new Owner("speed bucket clamp", At(rom, 2, 0x5AAC, 0x4A))
-        });
+        ]);
         if (_roots.Count != 9 || _tables.Count != 179 || _clips.Count != ClipCount ||
             _clips.Values.Sum(value => value.FrameCount) != FrameWordCount ||
             _clips.Values.Sum(value => value.Source.Bytes) != 10717)
@@ -433,7 +432,6 @@ public sealed class GbcThps3SpriteClipCatalog
     {
         public ushort Address => Source.Address;
         public int FrameCount => Frames.Count;
-        public string GroupScope => GroupPolicy;
     }
 
     public sealed record SelectorTable(
@@ -453,8 +451,8 @@ public sealed class GbcThps3SpriteClipCatalog
     {
         public ushort Address => Source.Address;
 
-        public string ControllerPolicy =>
-            "Fixed384B masks all eight source positions; controller42B3 restricts root4628 to slopes0/1 and otherwise selects4000. This gate is metadata, not a restriction invented for384B";
+        // Fixed384B masks all eight source positions. Controller42B3 restricts root4628 to slopes 0/1
+        // and otherwise selects4000. This gate is metadata, not a restriction invented for384B.
     }
 
     public sealed record PhaseDescriptor(

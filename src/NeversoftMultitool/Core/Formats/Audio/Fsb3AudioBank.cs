@@ -20,7 +20,6 @@ public static class Fsb3AudioBank
     public const int MainHeaderSize = 24;
     public const int SampleHeaderSize = 80;
     public const int XmaPacketSize = XmaRiffAudio.PacketSize;
-    public const int XmaBlockSize = XmaRiffAudio.BlockSize;
     public const int XmaWaveHeaderSize = XmaRiffAudio.WaveHeaderSize;
 
     private const uint Fsb31Version = 0x00030001;
@@ -28,12 +27,12 @@ public static class Fsb3AudioBank
     private const uint FsoundMono = 0x00000020;
     private const uint FsoundStereo = 0x00000040;
     private const uint FsoundMpeg = 0x00000200;
-    private const uint Fsound3d = 0x00100000;
+    private const uint Fsound3D = 0x00100000;
     private const uint FsoundXma = 0x01000000;
     private const uint MpegMonoMode = FsoundMpeg | FsoundMono;
     private const uint MpegStereoMode = FsoundMpeg | FsoundStereo;
-    private const uint XmaMonoMode = FsoundXma | Fsound3d | FsoundMono;
-    private const uint XmaStereoMode = FsoundXma | Fsound3d | FsoundStereo;
+    private const uint XmaMonoMode = FsoundXma | Fsound3D | FsoundMono;
+    private const uint XmaStereoMode = FsoundXma | Fsound3D | FsoundStereo;
     private const int MaximumHeaderSectionSize = 64 * 1024 * 1024;
     private const int MaximumHeaderPadding = 15;
 
@@ -502,7 +501,6 @@ public static class Fsb3AudioBank
             || flags != 0
             || sampleCount32 is 0 or > int.MaxValue
             || sampleHeadersSize32 is < SampleHeaderSize or > MaximumHeaderSectionSize
-            || sampleHeadersSize32 > int.MaxValue
             || dataSize32 is 0 or > int.MaxValue
             || MainHeaderSize + (long)sampleHeadersSize32 + dataSize32 != stream.Length)
         {

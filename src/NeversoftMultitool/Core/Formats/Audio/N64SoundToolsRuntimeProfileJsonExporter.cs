@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -51,6 +52,8 @@ internal static class N64SoundToolsRuntimeProfileJsonExporter
         return JsonSerializer.Serialize(manifest, JsonOptions);
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }

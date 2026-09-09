@@ -18,15 +18,15 @@ public sealed class ThawSceneAnimationCorpusTests(TestPaths paths)
         var builds = paths.SampleBuildsDir;
         Assert.SkipWhen(builds == null || !File.Exists(Path.Combine(builds, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(builds!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(builds, "mobile-catalog.json")));
         using var golden =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "ThawSceneAnimation.json")));
         var expected = Assert.Single(golden.RootElement.EnumerateArray()
-            .Where(item => item.GetProperty("profile").GetString() == profile));
+, item => item.GetProperty("profile").GetString() == profile);
         var directory = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me")
-            .Select(item => Path.Combine(builds!, item.GetProperty("outputPath").GetString()!, "Contents"))
+            .Select(item => Path.Combine(builds, item.GetProperty("outputPath").GetString()!, "Contents"))
             .First(item => Hash(File.ReadAllBytes(Path.Combine(item, "i.class"))) ==
                            expected.GetProperty("loaderSha256").GetString());
         var originalHashes = Directory.GetFiles(directory)
@@ -63,7 +63,9 @@ public sealed class ThawSceneAnimationCorpusTests(TestPaths paths)
 
         Assert.Equal(views, cache.Count);
         foreach (var item in Directory.GetFiles(directory))
+        {
             Assert.Equal(originalHashes[Path.GetFileName(item)], Hash(File.ReadAllBytes(item)));
+        }
     }
 
     private static string Hash(byte[] bytes)

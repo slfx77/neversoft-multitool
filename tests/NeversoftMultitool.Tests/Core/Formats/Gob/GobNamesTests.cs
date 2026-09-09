@@ -15,14 +15,14 @@ public sealed class GobNamesTests
     {
         Assert.Equal(22819, GobNames.Count);
 
-        var checked_ = 0;
+        var checkedCount = 0;
         foreach (var (key, name) in EnumerateResource())
         {
             Assert.Equal(key, GobNames.Hash(name));
-            checked_++;
+            checkedCount++;
         }
 
-        Assert.Equal(GobNames.Count, checked_);
+        Assert.Equal(GobNames.Count, checkedCount);
     }
 
     [Fact]
@@ -53,11 +53,14 @@ public sealed class GobNamesTests
     {
         using var stream = typeof(GobNames).Assembly.GetManifestResourceStream("GobNames.txt");
         Assert.NotNull(stream);
-        using var reader = new StreamReader(stream!);
+        using var reader = new StreamReader(stream);
         while (reader.ReadLine() is { } line)
         {
             if (line.Length == 0)
+            {
                 continue;
+            }
+
             var separator = line.LastIndexOf('=');
             Assert.True(separator > 0, $"malformed line: {line}");
             yield return (Convert.ToUInt32(line[(separator + 3)..], 16), line[..separator]);

@@ -10,6 +10,37 @@ public sealed class AdxDecoderTests
     private const int SamplesPerFrame = 32;
     private const int SampleRate = 44100;
 
+    [Theory]
+    [InlineData((byte)0)]
+    [InlineData((byte)2)]
+    [InlineData((byte)8)]
+    [InlineData(byte.MaxValue)]
+    public void UnsupportedSampleWidth_IsRejectedBeforeCreatingWav(byte bitsPerSample)
+    {
+        var data = CreateAdx(true);
+        data[6] = bitsPerSample;
+        var outputDir = CreateTempPath();
+
+        try
+        {
+            Assert.Null(AdxDecoder.Probe(data));
+
+            var result = AdxDecoder.ConvertToWav(data, "unsupported-width", outputDir);
+
+            Assert.False(result.Success);
+            Assert.Equal(0, result.SamplesWritten);
+            Assert.Equal($"Unsupported ADX bits per sample: {bitsPerSample}", result.ErrorMessage);
+            Assert.False(Directory.Exists(outputDir));
+        }
+        finally
+        {
+            if (Directory.Exists(outputDir))
+            {
+                Directory.Delete(outputDir, true);
+            }
+        }
+    }
+
     [Fact]
     public void ConvertToWav_DeclaredFrameWithoutPayload_FailsWithoutOutput()
     {
@@ -32,7 +63,9 @@ public sealed class AdxDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -53,7 +86,9 @@ public sealed class AdxDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -77,7 +112,9 @@ public sealed class AdxDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 

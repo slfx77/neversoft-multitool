@@ -40,13 +40,13 @@ public static class Ps2MdlPreamble
             return new Preamble
             {
                 VifStart = vifStart,
-                Bones = Array.Empty<MdlBone>(),
+                Bones = [],
                 Records = records
             };
         }
 
         var trailer = TryParseObjectTrailer(data, sentinelStart);
-        var bones = Array.Empty<MdlBone>();
+        MdlBone[] bones = [];
         uint? boneSectionSize = null;
         uint? boneSectionPadding = null;
 
@@ -181,7 +181,7 @@ public static class Ps2MdlPreamble
     {
         totalSize = 0;
         padding = 0;
-        bones = Array.Empty<MdlBone>();
+        bones = [];
 
         if (sentinelEnd + BoneHeaderSize > data.Length)
         {
@@ -333,7 +333,7 @@ public static class Ps2MdlPreamble
         public int? SentinelEnd { get; init; }
         public uint? BoneSectionSize { get; init; }
         public uint? BoneSectionPadding { get; init; }
-        public IReadOnlyList<MdlBone> Bones { get; init; } = Array.Empty<MdlBone>();
+        public IReadOnlyList<MdlBone> Bones { get; init; } = [];
         public ObjectTrailer? Trailer { get; init; }
 
         /// <summary>
@@ -404,7 +404,7 @@ public static class Ps2MdlPreamble
         public required uint Marker { get; init; }
         public required uint Count { get; init; }
         public required uint RawPointer { get; init; }
-        public IReadOnlyList<uint> Indices { get; init; } = Array.Empty<uint>();
+        public IReadOnlyList<uint> Indices { get; init; } = [];
     }
 
     /// <summary>
@@ -412,8 +412,5 @@ public static class Ps2MdlPreamble
     ///     Each record is 80 bytes: 16B header + 64B row-major 4x4 float matrix.
     ///     Row 3 of the matrix contains the position (X, Y, Z, 1.0).
     /// </summary>
-    public readonly record struct MdlBone(uint Checksum, uint ParentChecksum, ushort Index, Matrix4x4 Transform)
-    {
-        public Vector3 Position => new(Transform.M41, Transform.M42, Transform.M43);
-    }
+    public readonly record struct MdlBone(uint Checksum, uint ParentChecksum, ushort Index, Matrix4x4 Transform);
 }

@@ -18,7 +18,7 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
     private string? RomPath => paths.FindSampleFile(
         "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)", "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
 
-    private ModelDocument Build(byte[] rom, byte[] record, bool showBoundary)
+    private static ModelDocument Build(byte[] rom, byte[] record, bool showBoundary)
     {
         var rec = GbaLevelCarver.FindRecordOffset(rom, record);
         var native = new GbaLevelNativeSource(record, rom, rec, "level", "");
@@ -36,7 +36,7 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var off = Build(rom, carve[0].Data, false);
@@ -61,7 +61,7 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var off = Build(rom, carve[0].Data, false);
@@ -81,7 +81,7 @@ public sealed class GbaLevelBoundaryTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         for (var level = 0; level < 9; level++)

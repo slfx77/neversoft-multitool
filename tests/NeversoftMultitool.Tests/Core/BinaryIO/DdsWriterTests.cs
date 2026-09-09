@@ -29,7 +29,9 @@ public sealed class DdsWriterTests
         finally
         {
             if (Directory.Exists(outputRoot))
+            {
                 Directory.Delete(outputRoot, true);
+            }
         }
     }
 
@@ -56,7 +58,9 @@ public sealed class DdsWriterTests
         finally
         {
             if (Directory.Exists(outputRoot))
+            {
                 Directory.Delete(outputRoot, true);
+            }
         }
     }
 
@@ -79,7 +83,9 @@ public sealed class DdsWriterTests
         finally
         {
             if (Directory.Exists(outputRoot))
+            {
                 Directory.Delete(outputRoot, true);
+            }
         }
     }
 

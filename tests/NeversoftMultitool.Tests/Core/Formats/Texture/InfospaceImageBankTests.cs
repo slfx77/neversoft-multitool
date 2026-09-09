@@ -120,7 +120,7 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var banks = 0;
         var packages = 0;
@@ -128,8 +128,11 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
         {
             if (variant.GetProperty("status").GetString() != "imported" ||
                 variant.GetProperty("title").GetProperty("id").GetString() is not ("thp8-j2me" or "thpg-j2me"))
+            {
                 continue;
-            var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
+            }
+
+            var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
             var packageId = Path.GetFileName(directory);
             using var jar = ArchiveFileSystem.TryOpen(Path.Combine(directory, "original.jar"));
             Assert.NotNull(jar);
@@ -137,7 +140,11 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
             foreach (var entry in jar.Entries)
             {
                 using var nested = jar.TryOpenNested(entry);
-                if (nested?.Type != ArchiveAssetType.J2meResource) continue;
+                if (nested?.Type != ArchiveAssetType.J2meResource)
+                {
+                    continue;
+                }
+
                 foreach (var resource in
                          nested.Entries.Where(item => InfospaceImageBank.IsCandidateFileName(item.Name)))
                 {
@@ -200,7 +207,11 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
     private static byte[] Palette(int colors)
     {
         var palette = new byte[colors * 3];
-        for (var color = 0; color < colors; color++) palette[color * 3] = (byte)color;
+        for (var color = 0; color < colors; color++)
+        {
+            palette[color * 3] = (byte)color;
+        }
+
         return palette;
     }
 

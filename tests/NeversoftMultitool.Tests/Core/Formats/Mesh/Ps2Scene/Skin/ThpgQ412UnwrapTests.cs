@@ -23,8 +23,8 @@ public sealed class ThpgQ412UnwrapTests(TestPaths paths)
         Assert.SkipWhen(p8Path is null, "P8 gped_bam.skin.ps2 not found");
         Assert.SkipWhen(thpgPath is null, "THPG gped_bam.skin.ps2 not found");
 
-        var p8 = ThawPs2SkinFile.Parse(File.ReadAllBytes(p8Path!));
-        var thpg = ThawPs2SkinFile.Parse(File.ReadAllBytes(thpgPath!));
+        var p8 = ThawPs2SkinFile.Parse(File.ReadAllBytes(p8Path));
+        var thpg = ThawPs2SkinFile.Parse(File.ReadAllBytes(thpgPath));
 
         var p8Meshes = p8.MeshGroups.SelectMany(static g => g.Meshes).ToList();
         var thpgMeshes = thpg.MeshGroups.SelectMany(static g => g.Meshes).ToList();
@@ -46,7 +46,9 @@ public sealed class ThpgQ412UnwrapTests(TestPaths paths)
                 var d = b[i].Position - a[i].Position;
                 // P8 quantizes to 1/16; THPG to 1/4096 — matched positions differ < 1/16.
                 if (MathF.Abs(d.X) < 0.1f && MathF.Abs(d.Y) < 0.1f && MathF.Abs(d.Z) < 0.1f)
+                {
                     continue;
+                }
 
                 mismatched++;
                 meshMismatch++;
@@ -77,7 +79,9 @@ public sealed class ThpgQ412UnwrapTests(TestPaths paths)
                 $"TOTAL: {mismatched}/{total} mismatched"));
             report.AppendLine("band-error histogram (dx,dy,dz in 16-unit bands -> count):");
             foreach (var (key, n) in bandErrors.OrderByDescending(static kv => kv.Value).Take(12))
+            {
                 report.AppendLine(string.Create(CultureInfo.InvariantCulture, $"  {key}: {n}"));
+            }
         }
 
         // Known limitation: three small detail pieces (~4% of vertices on gped_bam)

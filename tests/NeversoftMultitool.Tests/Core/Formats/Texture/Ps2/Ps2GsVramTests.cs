@@ -233,7 +233,7 @@ public class Ps2GsVramTests
     public void ReadPixelRgba_Psmct16_ExpandsAlphaViaTexa()
     {
         // Regression: PSMCT16/16S stores only 1 bit of alpha. PS2 GS spec says framebuffer
-        // Cd reads expand that bit via TEXA — TA1 when alpha-bit=1, TA0 when alpha-bit=0,
+        // Cd reads expand that bit via TEXA â€” TA1 when alpha-bit=1, TA0 when alpha-bit=0,
         // with AEM=1 forcing alpha=0 for fully-black non-alpha pixels. Without this, the
         // ABE blend path sees binary 0/255 alpha for PSMCT16 framebuffers (HUD scanout
         // at FBP=4480, post-fx layers), causing wrong blend factors. The texa=0 fallback
@@ -241,27 +241,27 @@ public class Ps2GsVramTests
         var vram = new Ps2GsVram();
 
         // TEXA register layout: TA0 at bits 0..7, AEM at bit 15, TA1 at bits 32..39.
-        const ulong texaTa0_00_Ta1_80 = 0x80UL << 32; // TA0=0x00, TA1=0x80
-        const ulong texaTa0_80_Ta1_FF_AemSet = (0xFFUL << 32) | (1UL << 15) | 0x80UL;
+        const ulong texaDefaultAlpha = 0x80UL << 32; // TA0=0x00, TA1=0x80
+        const ulong texaCustomAlphaWithAem = (0xFFUL << 32) | (1UL << 15) | 0x80UL;
 
         // Alpha-bit=1 (a >= 128) -> read with TEXA -> alpha = TA1.
         vram.WritePixel(0u, 5u, Ps2GsVram.PSMCT16, 7, 11, 0x40, 0x20, 0x10, 0xFF);
-        var pBit1 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 11, texaTa0_00_Ta1_80);
+        var pBit1 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 11, texaDefaultAlpha);
         Assert.Equal((byte)0x80, pBit1.A);
 
         // Alpha-bit=0 (a < 128) -> read with same TEXA -> alpha = TA0 = 0.
         vram.WritePixel(0u, 5u, Ps2GsVram.PSMCT16, 7, 12, 0x40, 0x20, 0x10, 0x00);
-        var pBit0 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 12, texaTa0_00_Ta1_80);
+        var pBit0 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 12, texaDefaultAlpha);
         Assert.Equal((byte)0x00, pBit0.A);
 
         // AEM rule: alpha-bit=0 AND RGB=0 -> alpha forced to 0 regardless of TA0.
         vram.WritePixel(0u, 5u, Ps2GsVram.PSMCT16, 7, 13, 0x00, 0x00, 0x00, 0x00);
-        var pAem = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 13, texaTa0_80_Ta1_FF_AemSet);
+        var pAem = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 13, texaCustomAlphaWithAem);
         Assert.Equal((byte)0x00, pAem.A);
 
         // AEM rule does NOT fire when alpha-bit=1, even with RGB=0 -> alpha = TA1.
         vram.WritePixel(0u, 5u, Ps2GsVram.PSMCT16, 7, 14, 0x00, 0x00, 0x00, 0xFF);
-        var pAemBit1 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 14, texaTa0_80_Ta1_FF_AemSet);
+        var pAemBit1 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT16, 7, 14, texaCustomAlphaWithAem);
         Assert.Equal((byte)0xFF, pAemBit1.A);
 
         // texa=0 fallback: behaviour matches the pre-fix 0/255 contract for non-blend callers.
@@ -275,7 +275,7 @@ public class Ps2GsVramTests
     public void PsmZ32_WritesToZSwizzledAddress_DiffersFromPsmct32_AtSameCoord()
     {
         // Regression for the THAW bloom-pyramid Z-as-texture gap. PCSX2 swizzle32Z
-        // (GSLocalMemory.h:479) reuses swizzleTables32 with blockXor=0x18 → pixel-address
+        // (GSLocalMemory.h:479) reuses swizzleTables32 with blockXor=0x18 â†’ pixel-address
         // XOR 0x18 << 6 = 0x600. Without this XOR our Z bytes land at the same VRAM word
         // as PSMCT32 writes at the same coordinate, so games that sample the Z buffer as a
         // PSMZ24 texture (THAW: 844 sample draws at TBP=0x1A40 PSMZ24 1024x1024) read color
@@ -342,7 +342,7 @@ public class Ps2GsVramTests
     {
         // PSMZ16 / PSMZ16S writes used to be silently dropped (~71k/frame on THAW dump
         // 20260507234126). After the Z-buffer correctness sweep, WritePixel(PSMZ16, ...)
-        // stores (r | g << 8) as a raw halfword — PCSX2 WritePixel16Z preserves the low
+        // stores (r | g << 8) as a raw halfword â€” PCSX2 WritePixel16Z preserves the low
         // 16 bits of Z verbatim, no 5-bit quantization. The roundtrip via ReadRectPSMZ16
         // returns the raw bytes; both halfword selectors are exercised, including the
         // odd-x upper-halfword case.
@@ -406,13 +406,13 @@ public class Ps2GsVramTests
         // the same FBP between PSMCT32 and PSMCT24 (e.g. FBP=13632 in the canonical capture)
         // and depend on subsequent Cd reads returning the real mid-tone alpha, not a hardcoded
         // 128. Hardcoded 128 collapsed our FBP=0 alpha distribution to bimodal 0/128 and
-        // over-amplified the bloom downsample's `Cs * Cs.A` math by up to 2x.
+        // over-amplified the `Cs * Cs.A` math used by bloom downsampling by up to 2x.
         var vram = new Ps2GsVram();
 
         // Seed: write PSMCT32 with alpha=0x40 (a mid-tone the bloom math depends on).
         vram.WritePixel(0u, 5u, Ps2GsVram.PSMCT32, 17, 23, 0x11, 0x22, 0x33, 0x40);
 
-        // Overwrite RGB via PSMCT24 — the WritePixel PSMCT24 case ORs 0xFF000000 into the
+        // Overwrite RGB via PSMCT24 â€” the WritePixel PSMCT24 case ORs 0xFF000000 into the
         // mask so the supplied alpha argument is ignored; 0x40 stays in VRAM.
         vram.WritePixel(0u, 5u, 0x01u, 17, 23, 0x44, 0x55, 0x66, 0xFF);
 
@@ -423,7 +423,7 @@ public class Ps2GsVramTests
         Assert.Equal((byte)0x66, psmct24.B);
         Assert.Equal((byte)0x40, psmct24.A);
 
-        // PSMCT32 sees the same word — sanity-check the RGB update landed.
+        // PSMCT32 sees the same word â€” sanity-check the RGB update landed.
         var psmct32 = vram.ReadPixelRgba(0u, 5u, Ps2GsVram.PSMCT32, 17, 23);
         Assert.Equal((byte)0x40, psmct32.A);
     }
@@ -447,7 +447,10 @@ public class Ps2GsVramTests
     {
         var linear = new byte[width * height];
         for (var i = 0; i < linear.Length; i++)
+        {
             linear[i] = (byte)(i & 0xFF);
+        }
+
         return linear;
     }
 
@@ -461,7 +464,9 @@ public class Ps2GsVramTests
         {
             var linearNibble = mapping[outputNibble];
             if (linearNibble < 0 || linearNibble >= totalNibbles)
+            {
                 continue;
+            }
 
             var srcByte = linearNibble / 2;
             var srcShift = (linearNibble & 1) * 4;
@@ -484,7 +489,9 @@ public class Ps2GsVramTests
         {
             var linearByte = mapping[outputByte];
             if (linearByte < 0 || linearByte >= linear.Length)
+            {
                 continue;
+            }
 
             swizzled[outputByte] = linear[linearByte];
         }
@@ -495,7 +502,9 @@ public class Ps2GsVramTests
     private static byte[] PermuteQwordWords(byte[] data, Ps2GifQwordWordOrder gifQwordWordOrder)
     {
         if (gifQwordWordOrder.IsIdentity)
+        {
             return data.ToArray();
+        }
 
         var permuted = new byte[data.Length];
         var limit = data.Length - data.Length % 16;
@@ -520,9 +529,9 @@ public class Ps2GsVramTests
     {
         return methodName switch
         {
-            "BuildConv4to32Mapping" => Ps2TexSwizzlePageMappingBuilder.BuildConv4to32Mapping(width, height),
-            "BuildConv4to16Mapping" => Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping(width, height),
-            "BuildConv8to32Mapping" => Ps2TexSwizzlePageMappingBuilder.BuildConv8to32Mapping(width, height),
+            "BuildConv4to32Mapping" => Ps2TexSwizzlePageMappingBuilder.BuildConv4To32Mapping(width, height),
+            "BuildConv4to16Mapping" => Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping(width, height),
+            "BuildConv8to32Mapping" => Ps2TexSwizzlePageMappingBuilder.BuildConv8To32Mapping(width, height),
             _ => throw new InvalidOperationException($"Unsupported mapping method: {methodName}")
         };
     }

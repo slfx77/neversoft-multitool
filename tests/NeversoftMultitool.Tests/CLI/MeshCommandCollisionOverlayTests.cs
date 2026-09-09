@@ -20,7 +20,7 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
     private const string Thug2Ps2Build =
         "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
-    private const string Thps2xBuild =
+    private const string Thps2XBuild =
         "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
 
     private const string Thug2RemixPspBuild =
@@ -51,10 +51,10 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         var overlayDirectory = Path.Combine(temp.Path, "overlay");
 
         Assert.Equal(0, MeshCommand.Create()
-            .Parse([scenePath!, "--output", plainDirectory])
+            .Parse([scenePath, "--output", plainDirectory])
             .Invoke());
         Assert.Equal(0, MeshCommand.Create()
-            .Parse([scenePath!, "--output", overlayDirectory, "--collision-overlay"])
+            .Parse([scenePath, "--output", overlayDirectory, "--collision-overlay"])
             .Invoke());
 
         var plain = ReadOnlyGlb(plainDirectory);
@@ -70,12 +70,12 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
     public void CollisionOverlayOption_ExportsAuthoredThps2xDdmPsxPair()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
-        var scenePath = paths.FindSampleFile(Thps2xBuild, "skware.DDM");
+        var scenePath = paths.FindSampleFile(Thps2XBuild, "skware.DDM");
         Assert.SkipWhen(scenePath == null, "THPS2X skware authored level family not found");
 
         using var temp = new TempDirectory();
         Assert.Equal(0, MeshCommand.Create()
-            .Parse([scenePath!, "--output", temp.Path, "--collision-overlay"])
+            .Parse([scenePath, "--output", temp.Path, "--collision-overlay"])
             .Invoke());
 
         var overlay = ReadOnlyGlb(temp.Path);
@@ -91,7 +91,7 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         var scenePath = paths.FindSampleFile(Thug2RemixPspBuild, "ap.psp_level");
         Assert.SkipWhen(scenePath == null, "THUG2 Remix ap PSP level not found");
 
-        AssertCollisionOverlayAddsTriangles(scenePath!);
+        AssertCollisionOverlayAddsTriangles(scenePath);
     }
 
     [CorpusFact]
@@ -101,7 +101,7 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         var scenePath = paths.FindSampleFile(Project8PspBuild, "z_dj.psp_level");
         Assert.SkipWhen(scenePath == null, "Project 8 PSP z_dj level not found");
 
-        AssertCollisionOverlayAddsTriangles(scenePath!);
+        AssertCollisionOverlayAddsTriangles(scenePath);
     }
 
     [CorpusFact]
@@ -127,7 +127,7 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         var scenePath = paths.FindSampleFile(Thps2PsxBuild, "skware.psx");
         Assert.SkipWhen(scenePath == null, "THPS2 PSX skware level not found");
 
-        AssertCollisionOverlayAddsTriangles(scenePath!);
+        AssertCollisionOverlayAddsTriangles(scenePath);
     }
 
     [CorpusFact]
@@ -137,7 +137,7 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         var scenePath = paths.FindSampleFile(SpiderManDcBuild, "l1a2a_g.psx");
         Assert.SkipWhen(scenePath == null, "Spider-Man Dreamcast l1a2a_g level not found");
 
-        AssertCollisionOverlayAddsTriangles(scenePath!);
+        AssertCollisionOverlayAddsTriangles(scenePath);
     }
 
     [CorpusFact]
@@ -147,7 +147,7 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         var scenePath = paths.FindSampleFile(Thps3Ps2Build, "Burn.bsp");
         Assert.SkipWhen(scenePath == null, "THPS3 PS2 Burn BSP not found");
 
-        AssertCollisionOverlayAddsTriangles(scenePath!);
+        AssertCollisionOverlayAddsTriangles(scenePath);
     }
 
     private static void AssertCollisionOverlayAddsTriangles(string scenePath)
@@ -202,7 +202,9 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

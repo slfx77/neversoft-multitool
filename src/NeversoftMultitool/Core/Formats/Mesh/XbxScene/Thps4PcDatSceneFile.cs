@@ -531,7 +531,7 @@ public static class Thps4PcDatSceneFile
                     $"index/checksum ({parentIndex},0x{parentChecksum:X8})");
             }
 
-            var transform = reader.ReadMatrix4x4($"hierarchy object {i} setup matrix");
+            var transform = reader.ReadMatrix4X4($"hierarchy object {i} setup matrix");
             links[i] = new XbxLink
             {
                 SectorChecksum = checksum,
@@ -584,7 +584,7 @@ public static class Thps4PcDatSceneFile
 
     private sealed class Reader(byte[] data)
     {
-        public int Offset { get; private set; }
+        private int Offset { get; set; }
         public long Remaining => data.LongLength - Offset;
 
         public byte ReadByte(string field)
@@ -646,7 +646,7 @@ public static class Thps4PcDatSceneFile
             return value;
         }
 
-        public float ReadSingle(string field)
+        private float ReadSingle(string field)
         {
             return BitConverter.Int32BitsToSingle(ReadInt32(field));
         }
@@ -668,7 +668,7 @@ public static class Thps4PcDatSceneFile
                 ReadFiniteSingle($"{field} Z"));
         }
 
-        public Matrix4x4 ReadMatrix4x4(string field)
+        public Matrix4x4 ReadMatrix4X4(string field)
         {
             return new Matrix4x4(
                 ReadFiniteSingle($"{field} M11"), ReadFiniteSingle($"{field} M12"),
@@ -687,7 +687,7 @@ public static class Thps4PcDatSceneFile
             long reserveBytes = 0)
         {
             var raw = ReadUInt32(field);
-            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes, false);
+            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes);
         }
 
         public int ReadNonZeroCount(
@@ -696,7 +696,12 @@ public static class Thps4PcDatSceneFile
             long reserveBytes = 0)
         {
             var raw = ReadUInt32(field);
-            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes, true);
+            if (raw == 0)
+            {
+                throw new InvalidDataException($"THPS4 PC scene {field} must be nonzero");
+            }
+
+            return ValidateCount(raw, field, minimumRecordBytes, reserveBytes);
         }
 
         public void Skip(long count, string field)
@@ -718,14 +723,8 @@ public static class Thps4PcDatSceneFile
             uint raw,
             string field,
             long minimumRecordBytes,
-            long reserveBytes,
-            bool requireNonZero)
+            long reserveBytes)
         {
-            if (requireNonZero && raw == 0)
-            {
-                throw new InvalidDataException($"THPS4 PC scene {field} must be nonzero");
-            }
-
             if (raw > int.MaxValue)
             {
                 throw new InvalidDataException($"THPS4 PC scene {field} {raw} is too large");

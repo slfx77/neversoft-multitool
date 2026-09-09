@@ -17,7 +17,7 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var packages = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(v => v.GetProperty("status").GetString() == "imported")
             .ToDictionary(v => v.GetProperty("sha256").GetString()!, v => v.GetProperty("outputPath").GetString()!);
@@ -32,9 +32,13 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
             {
                 locations++;
                 var package = source.GetProperty("package").GetString()!;
-                var directory = Path.Combine(root!, packages[package]);
+                var directory = Path.Combine(root, packages[package]);
                 var original = Path.Combine(directory, "original.jar");
-                if (validated.Add(package)) Assert.Equal(package, Hash(File.ReadAllBytes(original)));
+                if (validated.Add(package))
+                {
+                    Assert.Equal(package, Hash(File.ReadAllBytes(original)));
+                }
+
                 var member = source.GetProperty("member").GetString()!;
                 byte[] raw;
                 if (member.StartsWith("graph:", StringComparison.Ordinal))
@@ -70,8 +74,11 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
                     Assert.NotNull(jar);
                     var marker = member.IndexOf("#id=", StringComparison.Ordinal);
                     var name = marker < 0 ? member : member[..marker];
-                    var entry = Assert.Single(jar.Entries.Where(e => e.FullName == name));
-                    if (marker < 0) raw = jar.ReadEntry(entry);
+                    var entry = Assert.Single(jar.Entries, e => e.FullName == name);
+                    if (marker < 0)
+                    {
+                        raw = jar.ReadEntry(entry);
+                    }
                     else
                     {
                         var match = Regex.Match(member[marker..], @"^#id=(\d+)@(\d+)$");
@@ -79,8 +86,8 @@ public sealed class StandardMidiCorpusTests(TestPaths paths)
                         var id = int.Parse(match.Groups[1].Value);
                         using var nested = jar.TryOpenNested(entry);
                         Assert.NotNull(nested);
-                        var resource = Assert.Single(nested.Entries.Where(e =>
-                            e.Name.StartsWith($"resource_{id:D3}_", StringComparison.Ordinal)));
+                        var resource = Assert.Single(nested.Entries, e =>
+                            e.Name.StartsWith($"resource_{id:D3}_", StringComparison.Ordinal));
                         Assert.Equal(int.Parse(match.Groups[2].Value), resource.Offset);
                         raw = nested.ReadEntry(resource);
                     }

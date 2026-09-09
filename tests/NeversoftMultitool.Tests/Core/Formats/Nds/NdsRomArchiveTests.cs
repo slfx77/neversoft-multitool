@@ -24,7 +24,7 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
 
     // ---- synthetic minimal NDS ROM -----------------------------------------
 
-    private static readonly byte[] RootTextBytes = Encoding.ASCII.GetBytes("root file contents");
+    private static readonly byte[] RootTextBytes = "root file contents"u8.ToArray();
     private static readonly byte[] ChildBinBytes = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04];
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
             // Byte-exact reads through the disk-backed filesystem.
             using var fs = ArchiveFileSystem.TryOpen(path);
             Assert.NotNull(fs);
-            Assert.Equal(ArchiveAssetType.Nds, fs!.Type);
+            Assert.Equal(ArchiveAssetType.Nds, fs.Type);
             Assert.Equal(RootTextBytes, fs.ReadEntry(fs.FindByPath("root.txt")!));
             Assert.Equal(ChildBinBytes, fs.ReadEntry(fs.FindByPath("sub/child.bin")!));
         }
@@ -114,22 +114,24 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        Assert.True(NdsRomArchive.IsNdsRom(romPath!));
+        Assert.True(NdsRomArchive.IsNdsRom(romPath));
 
-        using var fs = ArchiveFileSystem.TryOpen(romPath!);
+        using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
-        Assert.Equal(ArchiveAssetType.Nds, fs!.Type);
+        Assert.Equal(ArchiveAssetType.Nds, fs.Type);
 
         // The Vicarious Visions container pair is the point of the whole DS effort.
         var gfc = fs.FindByPath(gfcPath);
         var gob = fs.FindByPath(gobPath);
         Assert.NotNull(gfc);
         Assert.NotNull(gob);
-        Assert.Equal(gfcSize, gfc!.Size);
+        Assert.Equal(gfcSize, gfc.Size);
 
         // Every entry is readable at its declared size, both Nitro and _system.
         foreach (var entry in fs.Entries)
+        {
             Assert.Equal(entry.Size, fs.ReadEntry(entry).Length);
+        }
 
         var header = fs.ReadEntry(fs.FindByPath("_system/header.bin")!);
         Assert.Equal(512, header.Length);
@@ -154,8 +156,8 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         var rom = new byte[0x10000];
 
         // header identity
-        Encoding.ASCII.GetBytes("SYNTH").CopyTo(rom.AsSpan(0x00));
-        Encoding.ASCII.GetBytes("ZZZE").CopyTo(rom.AsSpan(0x0C));
+        "SYNTH"u8.ToArray().CopyTo(rom.AsSpan(0x00));
+        "ZZZE"u8.ToArray().CopyTo(rom.AsSpan(0x0C));
 
         // ARM9 {off, entry, ram, size}; ARM7 at 0x30. Point them at padding so
         // the _system reads land in-bounds.
@@ -198,7 +200,7 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
         var p = fntOff + sub0;
         WriteFileEntry(rom, ref p, "root.txt");
         WriteDirEntry(rom, ref p, "sub", 0xF001);
-        rom[p++] = 0x00;
+        rom[p] = 0x00;
 
         p = fntOff + sub1;
         WriteFileEntry(rom, ref p, "child.bin");
@@ -254,7 +256,9 @@ public sealed class NdsRomArchiveTests(TestPaths paths)
                 var carry = crc & 1;
                 crc >>= 1;
                 if (carry != 0)
+                {
                     crc ^= 0xA001;
+                }
             }
         }
 

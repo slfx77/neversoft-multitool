@@ -18,7 +18,7 @@ public static class ThugGameMidletSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "One THUG GameMIDlet lN.bin, or directory containing l0.bin–l6.bin" };
+        { Description = "One THUG GameMIDlet lN.bin, or directory containing l0.bin–l6.bin" };
         var output = new Option<string>("-o", "--output")
         {
             Description = "Directory for typed scene JSON, exact metadata/adjacency and embedded PNGs",
@@ -27,24 +27,29 @@ public static class ThugGameMidletSceneCommand
         var command = new Command("thug-gamemidlet-scene",
             "Export THUG GameMIDlet authored placements, background segments and draw adjacency");
         var render = new Option<bool>("--render")
-            { Description = "Also render the defined authored-spawn viewport using adjacent s.box and s.seq" };
+        { Description = "Also render the defined authored-spawn viewport using adjacent s.box and s.seq" };
         var width = new Option<int>("--canvas-width")
-            { Description = "Canvas width for the authored view", DefaultValueFactory = _ => 128 };
+        { Description = "Canvas width for the authored view", DefaultValueFactory = _ => 128 };
         var height = new Option<int>("--canvas-height")
-            { Description = "Canvas height including two 40-pixel HUD margins", DefaultValueFactory = _ => 160 };
+        { Description = "Canvas height including two 40-pixel HUD margins", DefaultValueFactory = _ => 160 };
         command.Arguments.Add(input);
         command.Options.Add(output);
         command.Options.Add(render);
         command.Options.Add(width);
         command.Options.Add(height);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            token,
-            result.GetValue(render), result.GetValue(width), result.GetValue(height))));
+            token: token,
+            render: result.GetValue(render), canvasWidth: result.GetValue(width), canvasHeight: result.GetValue(height))));
         return command;
     }
 
-    internal static int Execute(string input, string output, CancellationToken token = default,
-        bool render = false, int canvasWidth = 128, int canvasHeight = 160)
+    internal static int Execute(
+        string input,
+        string output,
+        bool render = false,
+        int canvasWidth = 128,
+        int canvasHeight = 160,
+        CancellationToken token = default)
     {
         try
         {

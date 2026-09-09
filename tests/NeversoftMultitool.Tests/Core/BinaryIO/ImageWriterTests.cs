@@ -21,7 +21,9 @@ public class ImageWriterTests
         finally
         {
             if (Directory.Exists(outputRoot))
+            {
                 Directory.Delete(outputRoot, true);
+            }
         }
     }
 
@@ -42,7 +44,9 @@ public class ImageWriterTests
         finally
         {
             if (Directory.Exists(outputRoot))
+            {
                 Directory.Delete(outputRoot, true);
+            }
         }
     }
 

@@ -18,7 +18,7 @@ public sealed class GdiSheet
 
     /// <summary>LBA of the high-density data session (usually 45000).</summary>
     public long DataSessionLba =>
-        Tracks.Where(t => t.IsData && t.StartLba >= 45000)
+        Tracks.Where(t => t is { IsData: true, StartLba: >= 45000 })
             .Select(t => t.StartLba)
             .DefaultIfEmpty(Tracks.First(t => t.IsData).StartLba)
             .First();

@@ -35,7 +35,7 @@ public sealed class ZodiacProjectionCommandTests(TestPaths paths)
                              ("p0", level.Rails[i].P0), ("p1", level.Rails[i].P1), ("centre", level.Rails[i].Centre)
                          })
                 {
-                    Assert.Equal(new[] { point.X, point.Y, point.Z },
+                    Assert.Equal([point.X, point.Y, point.Z],
                         rails[i].GetProperty(name).EnumerateArray().Select(value => value.GetInt32()));
                     var projected = rails[i].GetProperty("projected").GetProperty(name);
                     var expected = profile.ProjectRaw(point);
@@ -64,7 +64,7 @@ public sealed class ZodiacProjectionCommandTests(TestPaths paths)
             var archive = ZodiacProjectionTests.ReadArchive(paths);
             File.WriteAllBytes(input, prc);
             File.WriteAllBytes(art, archive);
-            Assert.Equal(1, ZodiacNativeCommand.Execute(input, root, TestContext.Current.CancellationToken, art));
+            Assert.Equal(1, ZodiacNativeCommand.Execute(input, root, token: TestContext.Current.CancellationToken, sceneArt: art));
             Assert.Equal(prc, File.ReadAllBytes(input));
             Assert.Equal(archive, File.ReadAllBytes(art));
             Assert.Equal(2, Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length);
@@ -73,7 +73,7 @@ public sealed class ZodiacProjectionCommandTests(TestPaths paths)
             art = Path.Combine(last, "THSL.dat");
             byte[] unrelatedOriginal = [7, 11, 19, 29, 43];
             File.WriteAllBytes(adjacent, unrelatedOriginal); // Distinct, unselected original beside the second carrier.
-            Assert.Equal(1, ZodiacNativeCommand.Execute(input, root, TestContext.Current.CancellationToken, art));
+            Assert.Equal(1, ZodiacNativeCommand.Execute(input, root, token: TestContext.Current.CancellationToken, sceneArt: art));
             Assert.Equal(unrelatedOriginal, File.ReadAllBytes(adjacent));
             Assert.Equal(3, Directory.GetFiles(root, "*", SearchOption.AllDirectories).Length);
         });
@@ -107,7 +107,7 @@ public sealed class ZodiacProjectionCommandTests(TestPaths paths)
             File.WriteAllBytes(input, prc);
             File.WriteAllBytes(art, [1, 2, 3]);
             var output = Path.Combine(root, "export");
-            Assert.Equal(1, ZodiacNativeCommand.Execute(input, output, TestContext.Current.CancellationToken, art));
+            Assert.Equal(1, ZodiacNativeCommand.Execute(input, output, token: TestContext.Current.CancellationToken, sceneArt: art));
             Assert.False(Directory.Exists(output));
             Assert.Equal(prc, File.ReadAllBytes(input));
         });
@@ -125,7 +125,7 @@ public sealed class ZodiacProjectionCommandTests(TestPaths paths)
             File.WriteAllBytes(input, prc);
             File.WriteAllBytes(art, archive);
             var output = Path.Combine(root, "export");
-            Assert.Equal(0, ZodiacNativeCommand.Execute(input, output, TestContext.Current.CancellationToken, art));
+            Assert.Equal(0, ZodiacNativeCommand.Execute(input, output, token: TestContext.Current.CancellationToken, sceneArt: art));
             Assert.Equal(prc, File.ReadAllBytes(input));
             Assert.Equal(archive, File.ReadAllBytes(art));
             Assert.Equal(8, Directory.GetFiles(output, "rails.svg", SearchOption.AllDirectories).Length);
@@ -141,7 +141,7 @@ public sealed class ZodiacProjectionCommandTests(TestPaths paths)
         });
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-projection-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

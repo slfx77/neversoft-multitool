@@ -46,7 +46,10 @@ public sealed class MdecCorruptionRejectionTests
         for (var i = 0; i < bits.Length; i++)
         {
             if (bits[i] != '1')
+            {
                 continue;
+            }
+
             var word = i / 16;
             var bitInWord = 15 - i % 16;
             var value = (ushort)(1 << bitInWord);
@@ -68,7 +71,10 @@ public sealed class MdecCorruptionRejectionTests
     {
         var sb = new StringBuilder(count);
         for (var i = count - 1; i >= 0; i--)
+        {
             sb.Append((value >> i) & 1);
+        }
+
         return sb.ToString();
     }
 
@@ -83,8 +89,10 @@ public sealed class MdecCorruptionRejectionTests
         for (var prefix = 0; prefix < 1 << bitLength; prefix++)
         {
             var entry = MdecTables.VlcTable[prefix << shift];
-            if (entry.BitLength == bitLength && !entry.IsEscape && !entry.IsEndOfBlock)
+            if (entry.BitLength == bitLength && entry is { IsEscape: false, IsEndOfBlock: false })
+            {
                 return Bits(prefix, bitLength);
+            }
         }
 
         return null;
@@ -124,7 +132,7 @@ public sealed class MdecCorruptionRejectionTests
     ///     Six zero bits is not the escape ("000001") and not any run/level
     ///     code, so the table entry has zero length. Plenty of payload follows,
     ///     which is what separates this from simple exhaustion: the frame has
-    ///     bits left and they do not mean anything.
+    ///     bits left, and they do not mean anything.
     /// </summary>
     [Fact]
     public void DecodeFrame_UnrecognizedVlcCode_IsRejectedAtTheReadingPosition()

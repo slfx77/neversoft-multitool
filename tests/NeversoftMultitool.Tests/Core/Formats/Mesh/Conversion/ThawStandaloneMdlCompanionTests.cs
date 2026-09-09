@@ -24,15 +24,15 @@ public sealed class ThawStandaloneMdlCompanionTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_mainmenu_net.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_mainmenu_net.pak.ps2 sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pakPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pakPath);
         Assert.SkipWhen(backend == null, "z_mainmenu_net.pak.ps2 did not open as an archive");
-        var mdlEntry = backend!.Entries.FirstOrDefault(static e =>
+        var mdlEntry = backend.Entries.FirstOrDefault(static e =>
             e.Name.Equals("0007B1B0.mdl", StringComparison.OrdinalIgnoreCase));
         Assert.SkipWhen(mdlEntry == null, "entry 0007B1B0.mdl not found in the pak");
 
         // In-archive companion selection (the GUI path): the nearest preceding
         // texture entry is the zone TEX dictionary 00000B40.tex.
-        var source = new ArchiveAssetSource(backend, mdlEntry!);
+        var source = new ArchiveAssetSource(backend, mdlEntry);
         var companion = MeshCompanionResolver.ReadTextureCompanion(
             source, "0007B1B0", [".tex.ps2", ".tex", ".img.ps2", ".stex", ".img"], []);
         Assert.NotNull(companion);
@@ -43,7 +43,7 @@ public sealed class ThawStandaloneMdlCompanionTests(TestPaths paths)
         // must be the zone decoder's, not the scene-TEX misparse. (Bytes alone
         // cannot decide — both v6 parsers false-accept the other's layout, so
         // ParsePs2Scene passes preferZoneTex for the PakMdl sub-format.)
-        var reference = ThawZoneTexFile.DecodeAllFromFile(companion!)
+        var reference = ThawZoneTexFile.DecodeAllFromFile(companion)
             .Where(static texture => texture.Pixels != null)
             .ToDictionary(static texture => texture.Checksum);
         Assert.Equal(84, reference.Count);
@@ -52,7 +52,7 @@ public sealed class ThawStandaloneMdlCompanionTests(TestPaths paths)
         Assert.NotNull(provider);
         foreach (var (checksum, texture) in reference)
         {
-            var png = provider!(checksum);
+            var png = provider(checksum);
             Assert.NotNull(png);
             var expected = ImageWriter.WritePngToMemory(
                 texture.Width, texture.Height, texture.Pixels!);

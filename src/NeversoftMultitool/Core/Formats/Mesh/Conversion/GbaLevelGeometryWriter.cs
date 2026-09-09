@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Gba;
 
@@ -134,11 +134,12 @@ internal static class GbaLevelGeometryWriter
         // (School II has a deep notch between its building wings). The THUG family's
         // origin is not decoded: its centred projection is useful as a texture
         // preview, but must never be allowed to delete real collision geometry.
-        var exactOrigin = later is { } laterForOrigin
-            ? GbaLevelArtProjection.TryReadThps4Origin(rom, laterForOrigin)
-            : thps3 is { } thps3ForOrigin
-                ? GbaLevelArtProjection.TryReadThps3Origin(rom, thps3ForOrigin)
-                : GbaLevelArtProjection.TryReadOrigin(rom, trueRecord);
+        var exactOrigin = (later, thps3) switch
+        {
+            ({ } laterForOrigin, _) => GbaLevelArtProjection.TryReadThps4Origin(rom, laterForOrigin),
+            (_, { } thps3ForOrigin) => GbaLevelArtProjection.TryReadThps3Origin(rom, thps3ForOrigin),
+            _ => GbaLevelArtProjection.TryReadOrigin(rom, trueRecord)
+        };
         var hasExactArtOrigin = exactOrigin != null;
         var undrawn = hasExactArtOrigin
             ? GbaLevelArtCoverage.BuildUndrawnMask(art.Rgba, art.Width, art.Height)
@@ -165,32 +166,32 @@ internal static class GbaLevelGeometryWriter
         for (var gy = 0; gy < h; gy++)
         {
             for (var gx = 0; gx < w; gx++)
-        {
-            var index = gy * w + gx;
-            // Judged by the material's own sampled surface, never the raw
-            // base-height word — material 30 stores something else there, and
-            // trusting it punched holes where real objects stand.
-            var outOfBounds = GbaCollisionRenderer.IsOutOfBounds(rom, grid, gx, gy);
-            if (outOfBounds)
+            {
+                var index = gy * w + gx;
+                // Judged by the material's own sampled surface, never the raw
+                // base-height word — material 30 stores something else there, and
+                // trusting it punched holes where real objects stand.
+                var outOfBounds = GbaCollisionRenderer.IsOutOfBounds(rom, grid, gx, gy);
+                if (outOfBounds)
                 {
                     boundaryCells++;
                 }
 
                 live[index] = !outOfBounds || showBoundary;
-            if (!live[index])
+                if (!live[index])
                 {
                     continue;
                 }
 
                 var samples = grid.SampleCell(rom, gx, gy, step);
-            var values = new double[samples.Length];
-            for (var i = 0; i < samples.Length; i++)
+                var values = new double[samples.Length];
+                for (var i = 0; i < samples.Length; i++)
                 {
                     values[i] = samples[i] / Fixed;
                 }
 
                 heights[index] = values;
-        }
+            }
         }
 
         var origin = exactOrigin ?? CentreProjectionOnArt(grid, heights, live, art);
@@ -209,34 +210,34 @@ internal static class GbaLevelGeometryWriter
         for (var gy = 0; gy < h; gy++)
         {
             for (var gx = 0; gx < w; gx++)
-        {
-            var index = gy * w + gx;
-            if (!live[index])
+            {
+                var index = gy * w + gx;
+                if (!live[index])
                 {
                     continue;
                 }
 
                 var values = heights[index];
 
-            // Top surface: Sub×Sub quads over the engine's sampled heights.
-            for (var j = 0; j < Sub; j++)
+                // Top surface: Sub×Sub quads over the engine's sampled heights.
+                for (var j = 0; j < Sub; j++)
                 {
                     for (var i = 0; i < Sub; i++)
-            {
-                var a = SurfaceVertex(gx, gy, i, j, values[j * step + i], origin, art);
-                var b = SurfaceVertex(gx, gy, i + 1, j, values[j * step + i + 1], origin, art);
-                var c = SurfaceVertex(gx, gy, i + 1, j + 1, values[(j + 1) * step + i + 1], origin, art);
-                var d = SurfaceVertex(gx, gy, i, j + 1, values[(j + 1) * step + i], origin, art);
-                if (IsUndrawnQuad(undrawn, art, a, b, c, d))
+                    {
+                        var a = SurfaceVertex(gx, gy, i, j, values[j * step + i], origin, art);
+                        var b = SurfaceVertex(gx, gy, i + 1, j, values[j * step + i + 1], origin, art);
+                        var c = SurfaceVertex(gx, gy, i + 1, j + 1, values[(j + 1) * step + i + 1], origin, art);
+                        var d = SurfaceVertex(gx, gy, i, j + 1, values[(j + 1) * step + i], origin, art);
+                        if (IsUndrawnQuad(undrawn, art, a, b, c, d))
                         {
                             continue;
                         }
 
                         // Slope across this quad, in world units per world unit.
                         var span = GbaLevelArtProjection.WorldUnitsPerCell / Sub;
-                var slopeX = (values[j * step + i + 1] - values[j * step + i]) / span;
-                var slopeY = (values[(j + 1) * step + i] - values[j * step + i]) / span;
-                if (GbaLevelArtProjection.IsGrazing(slopeX, slopeY))
+                        var slopeX = (values[j * step + i + 1] - values[j * step + i]) / span;
+                        var slopeY = (values[(j + 1) * step + i] - values[j * step + i]) / span;
+                        if (GbaLevelArtProjection.IsGrazing(slopeX, slopeY))
                         {
                             AddQuad(grazedVertices, grazedIndices, a, b, c, d);
                         }
@@ -250,69 +251,69 @@ internal static class GbaLevelGeometryWriter
                 // Vertical skirts down to each neighbour's surface (a short lip at the
                 // grid boundary), so ledges and walls are solid in the viewer.
                 foreach (var (dx, dy) in (ReadOnlySpan<(int, int)>)[(1, 0), (0, 1), (-1, 0), (0, -1)])
-            {
-                var nx = gx + dx;
-                var ny = gy + dy;
-                var neighbour = nx >= 0 && nx < w && ny >= 0 && ny < h && live[ny * w + nx]
-                    ? heights[ny * w + nx]
-                    : null;
-                for (var t = 0; t < Sub; t++)
                 {
-                    (int I, int J) ea, eb;
-                    if (dx == 1)
+                    var nx = gx + dx;
+                    var ny = gy + dy;
+                    var neighbour = nx >= 0 && nx < w && ny >= 0 && ny < h && live[ny * w + nx]
+                        ? heights[ny * w + nx]
+                        : null;
+                    for (var t = 0; t < Sub; t++)
                     {
-                        ea = (Sub, t);
-                        eb = (Sub, t + 1);
-                    }
-                    else if (dx == -1)
-                    {
-                        ea = (0, t + 1);
-                        eb = (0, t);
-                    }
-                    else if (dy == 1)
-                    {
-                        ea = (t + 1, Sub);
-                        eb = (t, Sub);
-                    }
-                    else
-                    {
-                        ea = (t, 0);
-                        eb = (t + 1, 0);
-                    }
+                        (int I, int J) ea, eb;
+                        if (dx == 1)
+                        {
+                            ea = (Sub, t);
+                            eb = (Sub, t + 1);
+                        }
+                        else if (dx == -1)
+                        {
+                            ea = (0, t + 1);
+                            eb = (0, t);
+                        }
+                        else if (dy == 1)
+                        {
+                            ea = (t + 1, Sub);
+                            eb = (t, Sub);
+                        }
+                        else
+                        {
+                            ea = (t, 0);
+                            eb = (t + 1, 0);
+                        }
 
-                    var hi1 = values[ea.J * step + ea.I];
-                    var hi2 = values[eb.J * step + eb.I];
-                    double lo1, lo2;
-                    if (neighbour != null)
-                    {
-                        lo1 = neighbour[(ea.J - dy * Sub) * step + (ea.I - dx * Sub)];
-                        lo2 = neighbour[(eb.J - dy * Sub) * step + (eb.I - dx * Sub)];
-                    }
-                    else
-                    {
-                        lo1 = lo2 = Math.Min(hi1, hi2) - 0.5;
-                    }
+                        var hi1 = values[ea.J * step + ea.I];
+                        var hi2 = values[eb.J * step + eb.I];
+                        double lo1, lo2;
+                        if (neighbour != null)
+                        {
+                            lo1 = neighbour[(ea.J - dy * Sub) * step + (ea.I - dx * Sub)];
+                            lo2 = neighbour[(eb.J - dy * Sub) * step + (eb.I - dx * Sub)];
+                        }
+                        else
+                        {
+                            lo1 = lo2 = Math.Min(hi1, hi2) - 0.5;
+                        }
 
-                    lo1 = Math.Min(lo1, hi1);
-                    lo2 = Math.Min(lo2, hi2);
-                    if (hi1 - lo1 < 1e-4 && hi2 - lo2 < 1e-4)
+                        lo1 = Math.Min(lo1, hi1);
+                        lo2 = Math.Min(lo2, hi2);
+                        if (hi1 - lo1 < 1e-4 && hi2 - lo2 < 1e-4)
                         {
                             continue;
                         }
 
                         var a = SurfaceVertex(gx, gy, ea.I, ea.J, hi1, origin, art);
-                    var b = SurfaceVertex(gx, gy, eb.I, eb.J, hi2, origin, art);
-                    var c = SurfaceVertex(gx, gy, eb.I, eb.J, lo2, origin, art);
-                    var d = SurfaceVertex(gx, gy, ea.I, ea.J, lo1, origin, art);
-                    if (IsUndrawnQuad(undrawn, art, a, b, c, d))
+                        var b = SurfaceVertex(gx, gy, eb.I, eb.J, hi2, origin, art);
+                        var c = SurfaceVertex(gx, gy, eb.I, eb.J, lo2, origin, art);
+                        var d = SurfaceVertex(gx, gy, ea.I, ea.J, lo1, origin, art);
+                        if (IsUndrawnQuad(undrawn, art, a, b, c, d))
                         {
                             continue;
                         }
 
                         AddQuad(vertices, indices, a, b, c, d);
+                    }
                 }
             }
-        }
         }
 
         var mesh = new ModelMesh { Name = native.LevelName };
@@ -393,24 +394,24 @@ internal static class GbaLevelGeometryWriter
         for (var gy = 0; gy < grid.Height; gy++)
         {
             for (var gx = 0; gx < grid.Width; gx++)
-        {
-            var index = gy * grid.Width + gx;
-            if (!live[index])
+            {
+                var index = gy * grid.Width + gx;
+                if (!live[index])
                 {
                     continue;
                 }
 
                 var values = heights[index];
-            foreach (var (i, j) in (ReadOnlySpan<(int, int)>)[(0, 0), (Sub, 0), (0, Sub), (Sub, Sub)])
-            {
-                var (wx, wy) = GbaLevelArtProjection.CellSamplePosition(gx, gy, i, j, Sub);
-                var projected = GbaLevelArtProjection.Project((0, 0), wx, wy, values[j * step + i]);
-                minX = Math.Min(minX, projected.X);
-                maxX = Math.Max(maxX, projected.X);
-                minY = Math.Min(minY, projected.Y);
-                maxY = Math.Max(maxY, projected.Y);
+                foreach (var (i, j) in (ReadOnlySpan<(int, int)>)[(0, 0), (Sub, 0), (0, Sub), (Sub, Sub)])
+                {
+                    var (wx, wy) = GbaLevelArtProjection.CellSamplePosition(gx, gy, i, j, Sub);
+                    var projected = GbaLevelArtProjection.Project((0, 0), wx, wy, values[j * step + i]);
+                    minX = Math.Min(minX, projected.X);
+                    maxX = Math.Max(maxX, projected.X);
+                    minY = Math.Min(minY, projected.Y);
+                    maxY = Math.Max(maxY, projected.Y);
+                }
             }
-        }
         }
 
         if (minX > maxX)

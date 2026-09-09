@@ -27,10 +27,10 @@ public class ThawSkeletonFileTests(TestPaths paths)
     private static string[] OrderedSkeletonFiles(string pakPath, string extractDir, string suffix)
     {
         var byName = Directory.GetFiles(extractDir, "*" + suffix, SearchOption.AllDirectories)
-            .ToDictionary(static file => Path.GetFileName(file)!, static file => file);
+            .ToDictionary(static file => Path.GetFileName(file), static file => file);
         return PakArchive.GetFileList(pakPath)
             .Where(e => e.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            .Select(e => byName[Path.GetFileName(e.Name)!])
+            .Select(e => byName[Path.GetFileName(e.Name)])
             .ToArray();
     }
 
@@ -42,14 +42,14 @@ public class ThawSkeletonFileTests(TestPaths paths)
         var gcPak = paths.FindSampleFile(ThawGcBuild, "bh_11_main.apk.ngc");
         Assert.SkipWhen(ps2Pak is null || gcPak is null, "bh_11_main archives not found");
 
-        var ps2Dir = ExtractPak(ps2Pak!, "SkePs2");
-        var gcDir = ExtractPak(gcPak!, "SkeGc");
+        var ps2Dir = ExtractPak(ps2Pak, "SkePs2");
+        var gcDir = ExtractPak(gcPak, "SkeGc");
         try
         {
             // Pair by pak ENTRY ORDER (extracted filenames sort differently:
             // PS2 = offset-named, GC = QbKey-named).
-            var ps2Files = OrderedSkeletonFiles(ps2Pak!, ps2Dir, ".ske");
-            var gcFiles = OrderedSkeletonFiles(gcPak!, gcDir, ".ske.ngc");
+            var ps2Files = OrderedSkeletonFiles(ps2Pak, ps2Dir, ".ske");
+            var gcFiles = OrderedSkeletonFiles(gcPak, gcDir, ".ske.ngc");
             Assert.Equal(ps2Files.Length, gcFiles.Length);
             Assert.True(ps2Files.Length >= 5, $"expected the cutscene cast, got {ps2Files.Length}");
 
@@ -96,7 +96,9 @@ public class ThawSkeletonFileTests(TestPaths paths)
         {
             var buildDir = Path.Combine(paths.SampleBuildsDir!, build);
             if (!Directory.Exists(buildDir))
+            {
                 continue;
+            }
 
             var files = Directory.GetFiles(buildDir, pattern, SearchOption.AllDirectories);
             Assert.True(files.Length >= minimum,
@@ -113,9 +115,13 @@ public class ThawSkeletonFileTests(TestPaths paths)
                     // Parents must precede their children (verified corpus-wide),
                     // which also rules out cycles.
                     for (var b = 0; b < skeleton.Bones.Length; b++)
+                    {
                         if (skeleton.Bones[b].ParentIndex >= b)
+                        {
                             throw new InvalidDataException(
                                 $"bone {b} parented forward to {skeleton.Bones[b].ParentIndex}");
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {

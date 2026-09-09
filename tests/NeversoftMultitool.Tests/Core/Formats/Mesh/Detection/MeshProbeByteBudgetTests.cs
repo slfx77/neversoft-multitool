@@ -18,6 +18,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Detection;
 /// </summary>
 public class MeshProbeByteBudgetTests(TestPaths paths)
 {
+    private static readonly string[] ModelPatterns = ["*.skin.ngc", "*.mdl.ngc", "*.scn.ngc"];
+
     private const string ThawGameCube =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
 
@@ -112,9 +114,9 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         var path = paths.FindSampleFile(build, fileName);
         Assert.SkipWhen(path == null, $"{build}/{fileName} not present");
 
-        var budgeted = MeshTypeDetector.Detect(path!);
+        var budgeted = MeshTypeDetector.Detect(path);
         var whole = MeshTypeDetector.DetectFromBytes(
-            Path.GetFileName(path!), File.ReadAllBytes(path!), new FileInfo(path!).Length);
+            Path.GetFileName(path), File.ReadAllBytes(path), new FileInfo(path).Length);
 
         Assert.Equal(whole.Kind, budgeted.Kind);
         Assert.Equal(whole.DisplayFormat, budgeted.DisplayFormat);
@@ -155,7 +157,7 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
 
     private string[] FindNgcScenes(string build)
     {
-        return new[] { "*.skin.ngc", "*.mdl.ngc", "*.scn.ngc" }
+        return ModelPatterns
             .SelectMany(pattern => paths.FindSampleFiles(build, pattern))
             .Distinct(StringComparer.Ordinal)
             .OrderBy(static file => file, StringComparer.Ordinal)

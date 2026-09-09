@@ -28,7 +28,7 @@ public sealed class SfdConverterProbeTests
         // This case tests pipe ordering, not the production deadline (covered
         // below). Cold Windows PowerShell startup alone can exceed six seconds.
         var result = await Task.Run(() => SfdConverter.RunProbe(command.Executable, command.Arguments,
-                "<stdin>", null, null, input, TestContext.Current.CancellationToken, TimeSpan.FromSeconds(30)))
+                "<stdin>", null, null, input, cancellationToken: TestContext.Current.CancellationToken, timeout: TimeSpan.FromSeconds(30)))
             .WaitAsync(TimeSpan.FromSeconds(40), TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
@@ -47,8 +47,8 @@ public sealed class SfdConverterProbeTests
         var command = fixture.Command($"[Console]::Out.Write('{VideoJson}');",
             $"printf '%s' '{VideoJson}'");
         var result = await Task.Run(() => SfdConverter.RunProbe(command.Executable, command.Arguments,
-                "<stdin>", null, null, new byte[4 * 1024 * 1024], TestContext.Current.CancellationToken,
-                TimeSpan.FromSeconds(30)))
+                "<stdin>", null, null, new byte[4 * 1024 * 1024], cancellationToken: TestContext.Current.CancellationToken,
+                timeout: TimeSpan.FromSeconds(30)))
             .WaitAsync(TimeSpan.FromSeconds(40), TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
@@ -70,7 +70,7 @@ public sealed class SfdConverterProbeTests
         // Keep both recorded-PID assertions: absence is not a passing cleanup.
         var result = await Task.Run(() => SfdConverter.RunProbe(command.Executable, command.Arguments,
                 "<stdin>", null, null, stdin ? new byte[4 * 1024 * 1024] : null,
-                TestContext.Current.CancellationToken))
+                cancellationToken: TestContext.Current.CancellationToken))
             .WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         Assert.Null(result);
@@ -85,17 +85,17 @@ public sealed class SfdConverterProbeTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var command = fixture.StalledTreeCommand();
         var probe = Task.Run(() => SfdConverter.RunProbe(command.Executable, command.Arguments,
-            "<stdin>", null, null, new byte[4 * 1024 * 1024], cancellation.Token, TimeSpan.FromSeconds(30)));
+            "<stdin>", null, null, new byte[4 * 1024 * 1024], cancellationToken: cancellation.Token, timeout: TimeSpan.FromSeconds(30)), CancellationToken.None);
         try
         {
             await fixture.WaitForRecordedProcesses();
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             Assert.Null(await probe.WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken));
             fixture.AssertRecordedProcessesExited(2);
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
         }
     }
 
@@ -107,7 +107,7 @@ public sealed class SfdConverterProbeTests
         cancellation.Cancel();
         var command = fixture.Command($"[Console]::Out.Write('{VideoJson}');", $"printf '%s' '{VideoJson}'");
         Assert.Null(SfdConverter.RunProbe(command.Executable, command.Arguments,
-            "<stdin>", null, null, [], cancellation.Token));
+            "<stdin>", null, null, [], cancellationToken: cancellation.Token));
         Assert.False(File.Exists(fixture.ProcessIdsPath));
     }
 
@@ -125,7 +125,10 @@ public sealed class SfdConverterProbeTests
             Assert.SkipWhen(!File.Exists(_shell), "Platform shell unavailable for deterministic subprocess test");
             var repository = new DirectoryInfo(AppContext.BaseDirectory);
             while (repository != null && !File.Exists(Path.Combine(repository.FullName, "CLAUDE.md")))
+            {
                 repository = repository.Parent;
+            }
+
             Assert.NotNull(repository);
             _directory = Path.Combine(repository.FullName, "TestOutput", "sfd-probe-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_directory);
@@ -141,12 +144,17 @@ public sealed class SfdConverterProbeTests
                 try
                 {
                     using var process = Process.GetProcessById(id);
-                    if (!process.HasExited) process.Kill(true);
+                    if (!process.HasExited)
+                    {
+                        process.Kill(true);
+                    }
+
                     process.WaitForExit(1000);
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
                                                or Win32Exception)
                 {
+                    // The recorded child may already have exited before cleanup can open it.
                 }
             }
 
@@ -209,7 +217,10 @@ public sealed class SfdConverterProbeTests
             // the six-second post-cancellation cleanup assertion. This remains
             // below the cancellation test's thirty-second emergency deadline.
             while (!File.Exists(ProcessIdsPath) && timer.Elapsed < TimeSpan.FromSeconds(20))
+            {
                 await Task.Delay(25, TestContext.Current.CancellationToken);
+            }
+
             Assert.True(File.Exists(ProcessIdsPath), "Probe child did not reach its ready marker");
             Assert.Equal(2, ReadProcessIds().Length);
         }

@@ -19,7 +19,9 @@ public sealed class N64BoundsFileTests
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), records[i].Kind);
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset + 4), records[i].RawRadius);
             for (var a = 0; a < 6; a++)
+            {
                 BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(offset + 8 + a * 2), records[i].Axes[a]);
+            }
         }
 
         return data;

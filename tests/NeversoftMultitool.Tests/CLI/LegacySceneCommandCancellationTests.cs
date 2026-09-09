@@ -74,7 +74,9 @@ public sealed class LegacySceneCommandCancellationTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

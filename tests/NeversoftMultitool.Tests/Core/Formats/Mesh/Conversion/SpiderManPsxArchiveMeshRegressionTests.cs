@@ -28,27 +28,27 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry(entryName);
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var parsed = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(parsed);
         var objectEntryName = Path.GetFileNameWithoutExtension(entryName)[..^2] + "_o.psx";
         var objectBytes = source.TryReadCompanion(objectEntryName);
         Assert.NotNull(objectBytes);
-        var objectLayer = PsxMeshFile.Parse(objectBytes!);
+        var objectLayer = PsxMeshFile.Parse(objectBytes);
         Assert.NotNull(objectLayer);
         var objectPlacements = PsxLevelObjectPlacementResolver.Resolve(
             source,
             entryName,
-            objectLayer!);
+            objectLayer);
         var emittedObjectMeshes = objectPlacements.Keys
-            .Select(objectIndex => objectLayer!.Objects[objectIndex].MeshIndex)
+            .Select(objectIndex => objectLayer.Objects[objectIndex].MeshIndex)
             .Distinct()
-            .Select(meshIndex => objectLayer!.Meshes[meshIndex]);
+            .Select(meshIndex => objectLayer.Meshes[meshIndex]);
 
         // The POWERUP layer also emits items.psx pickups, whose textures the
         // document embeds, so they belong in the "used" set.
@@ -57,14 +57,14 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
             source, Path.GetFileNameWithoutExtension(entryName)[..^2]);
         var powerupPlacements = items == null
             ? null
-            : PsxPowerupPlacementResolver.Resolve(powerupTrg, items.File, parsed!.TranslationDivisor);
+            : PsxPowerupPlacementResolver.Resolve(powerupTrg, items.File, parsed.TranslationDivisor);
         var emittedItemsMeshes = powerupPlacements == null
-            ? Enumerable.Empty<PsxMesh>()
+            ? []
             : powerupPlacements.Keys
                 .Select(objectIndex => items!.File.Objects[objectIndex].MeshIndex)
                 .Distinct()
                 .Select(meshIndex => items!.File.Meshes[meshIndex]);
-        var usedTextureHashes = parsed!.Meshes
+        var usedTextureHashes = parsed.Meshes
             .Concat(emittedObjectMeshes)
             .Concat(emittedItemsMeshes)
             .SelectMany(static mesh => mesh.Faces)
@@ -109,7 +109,7 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
             // authored 5,036-triangle level and every companion texture.
             var trgBytes = source.TryReadCompanion("l1a3_t.trg");
             Assert.NotNull(trgBytes);
-            using (var stream = new MemoryStream(trgBytes!, false))
+            using (var stream = new MemoryStream(trgBytes, false))
             using (var reader = new BinaryReader(stream))
             {
                 var trg = TrgFile.Parse(reader, "l1a3_t.trg");
@@ -125,8 +125,7 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
             // it is a build-tool id, not a recoverable filename hash.
             Assert.Contains(0x3CE37DB3u, usedTextureHashes);
             Assert.Contains(document.Textures,
-                static texture => texture.NativeChecksum == 0x3CE37DB3u
-                                  && texture.PngBytes is { Length: > 0 });
+                static texture => texture is { NativeChecksum: 0x3CE37DB3u, PngBytes.Length: > 0 });
         }
     }
 
@@ -137,16 +136,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("lda2_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        var spotlight = file!.Meshes[88];
+        var spotlight = file.Meshes[88];
         Assert.Equal(24, spotlight.Faces.Count);
         Assert.All(spotlight.Faces, face =>
         {
@@ -203,12 +202,12 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l5a1_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         var document = ParseDocument(source, entry.Name);
         // Re-pinned 2026-07-23: +128 from the POWERUP layer's items.psx pickups.
@@ -247,12 +246,12 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l2a1_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         // Ten PLATFORM nodes (160-172) run C_IF_WHAT_IF before their
         // V_MODEL_CHECKSUM: their easter-egg props (the motorcycle on the
@@ -292,12 +291,12 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l1a2_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         // The Watcher's giant head (bank mesh 7, hash 0xD7833D12) ships with
         // every face loader-invisible; PLATFORM node 100 places it and the
@@ -347,21 +346,21 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("lda3_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         var libraryBytes = source.TryReadCompanion("lda3_l.psx");
         Assert.NotNull(libraryBytes);
         var header = Assert.Single(
-            PsxLibrary.EnumerateTextures(libraryBytes!),
+            PsxLibrary.EnumerateTextures(libraryBytes),
             pair => pair.NameHash == billboardTextureHash).Header;
         Assert.Equal((uint)16, header.PalSize);
 
-        using (var stream = new MemoryStream(libraryBytes!, false))
+        using (var stream = new MemoryStream(libraryBytes, false))
         using (var reader = new BinaryReader(stream))
         {
             reader.ReadBytes(4); // PSX magic, already validated by enumeration
@@ -392,7 +391,7 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         Assert.Equal(9366, pixels.Count(static pixel => pixel.A == 0));
         Assert.Equal(7018, pixels.Count(static pixel => pixel.A == byte.MaxValue));
         Assert.DoesNotContain(pixels, static pixel =>
-            pixel.A != 0 && pixel.R == byte.MaxValue && pixel.G == 0 && pixel.B == byte.MaxValue);
+            pixel is { A: not 0, R: byte.MaxValue, G: 0, B: byte.MaxValue });
     }
 
     [CorpusFact]
@@ -401,25 +400,25 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l1a4_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
 
         var trgBytes = source.TryReadCompanion("l1a4_t.trg");
         Assert.NotNull(trgBytes);
-        using (var stream = new MemoryStream(trgBytes!, false))
+        using (var stream = new MemoryStream(trgBytes, false))
         using (var reader = new BinaryReader(stream))
         {
             var trg = TrgFile.Parse(reader, "l1a4_t.trg");
             Assert.Equal(2, trg.Nodes.Count(static node => node.Type == "RESTART"));
         }
 
-        var authoredTriangleCount = file!.Objects
+        var authoredTriangleCount = file.Objects
             .Where(obj => obj.MeshIndex < file.Meshes.Count)
             .Sum(obj => file.Meshes[obj.MeshIndex].Faces.Sum(static face => face.IsQuad ? 2 : 1));
         Assert.Equal(3859, authoredTriangleCount);
@@ -453,16 +452,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry(entryName);
         Assert.NotNull(entry);
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        var wibbledFaces = file!.Meshes
+        var wibbledFaces = file.Meshes
             .SelectMany(static mesh => mesh.Faces)
             .Where(static face => face.TextureWibble != null)
             .ToArray();
@@ -535,15 +534,15 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry(entryName);
         Assert.NotNull(entry);
 
-        var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry!));
+        var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry));
         Assert.NotNull(file);
-        Assert.Equal(expectedPulseCount, file!.ColourPulses.Count);
+        Assert.Equal(expectedPulseCount, file.ColourPulses.Count);
         Assert.NotNull(file.GouraudPalette);
 
         if (entryName.Equals("firedome.psx", StringComparison.OrdinalIgnoreCase))
@@ -593,16 +592,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("items.psx");
         Assert.NotNull(entry);
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        Assert.Equal(20, file!.ColourPulses.Count);
+        Assert.Equal(20, file.ColourPulses.Count);
         Assert.NotNull(file.GouraudPalette);
         Assert.Equal(questionMarkMeshHash, file.MeshNameHashes[5]);
 
@@ -641,7 +640,9 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
             new Vector4(25f / 255f, 50f / 255f, 1f, 1f)
         };
         for (var index = 0; index < expectedPalette.Length; index++)
+        {
             Assert.Equal(expectedPalette[index], file.GouraudPalette![28 + index]);
+        }
 
         Assert.All(questionMark.Faces, face =>
         {
@@ -649,7 +650,9 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
             Assert.InRange(face.G, (byte)28, (byte)33);
             Assert.InRange(face.B, (byte)28, (byte)33);
             if (face.IsQuad)
+            {
                 Assert.InRange(face.Mode, (byte)28, (byte)33);
+            }
         });
 
         var nativeQuestionColor = PsxGeometryHelpers.ComputePsxFaceColors(
@@ -668,23 +671,23 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l2a1_g.psx");
         Assert.NotNull(entry);
 
-        var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry!));
+        var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry));
         Assert.NotNull(file);
-        var overlays = PsxCoplanarOverlayDetector.Find(file!);
+        var overlays = PsxCoplanarOverlayDetector.Find(file);
 
         // Re-pinned 2026-07-29: near-equal flags now demand interior
         // (centroid-inside) overlap — edge-adjacent diagonal pairs no longer
         // count. 75 small-decal + 7 genuine stacks (was 394 with 312
         // edge-adjacent false positives). Re-pinned 2026-08-03 (82 to 77):
         // back-to-back single-sided pairs no longer flag — backface culling
-        // already separates them. Re-pinned 2026-08-10 (77 to 80): secondary-
-        // triangle discovery recovers one verified overlay and writer-expanded
+        // already separates them. Re-pinned 2026-08-10 (77 to 80):
+        // secondary-triangle discovery recovers one verified overlay and writer-expanded
         // sprite corners recover two more (matching the live corpus census).
         Assert.Equal(80, overlays.Count);
         Assert.Contains(new PsxFaceInstanceKey(47, 0), overlays);
@@ -696,16 +699,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("sym_dark.psx");
         Assert.NotNull(entry);
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        Assert.Equal(41, file!.GouraudPalette?.Length);
+        Assert.Equal(41, file.GouraudPalette?.Length);
 
         // These solid regions are authored PSX primitives, not textured
         // packets that the reader failed to classify.  Bit 0 is clear on all
@@ -825,16 +828,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l7a3_g.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        var railingFaces = file!.Meshes
+        var railingFaces = file.Meshes
             .SelectMany(static mesh => mesh.Faces)
             .Where(face => face.TextureHash == railingTextureHash)
             .ToArray();
@@ -884,13 +887,13 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man PSX CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l1a3_g.psx");
         Assert.NotNull(entry);
 
-        var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry!));
+        var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry));
         Assert.NotNull(file);
 
         // These four thin boxes were previously misidentified in this test as
@@ -900,7 +903,7 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         // flat-color primitives with no hash or UV payload.
         foreach (var meshIndex in new[] { 60, 64, 168, 172 })
         {
-            var faces = file!.Meshes[meshIndex].Faces;
+            var faces = file.Meshes[meshIndex].Faces;
             Assert.Equal(5, faces.Count);
             Assert.Equal((ushort)0x4003, faces[0].Flags);
             Assert.True(faces[0].IsTextured);
@@ -923,7 +926,7 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         }
 
         var document = new ModelDocument { Name = "l1a3_g" };
-        PsxGeometryWriter.PopulatePsx(document, file!, null);
+        PsxGeometryWriter.PopulatePsx(document, file, null);
         var untextured = Assert.Single(document.Materials, material => material.Name == "untextured");
         Assert.Equal(1f, untextured.BaseColor.X);
         Assert.Equal(1f, untextured.BaseColor.Y);
@@ -937,16 +940,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var pkrPath = paths.FindSampleFile(PcBuildName, "data.pkr");
         Assert.SkipWhen(pkrPath == null, "Spider-Man PC data.pkr sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pkrPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pkrPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("L1A1_G.psx");
         Assert.NotNull(entry);
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        Assert.Equal((ushort)0x06, file!.Version);
+        Assert.Equal((ushort)0x06, file.Version);
         Assert.Equal(256, file.GouraudPalette?.Length);
 
         // This exact face uses two strongly colored RGBs entries. Treating its
@@ -994,16 +997,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var pkrPath = paths.FindSampleFile(PcBuildName, "data.pkr");
         Assert.SkipWhen(pkrPath == null, "Spider-Man PC data.pkr sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pkrPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pkrPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = Assert.Single(
             backend.FindAllByName("jameson.psx"),
             static candidate => !candidate.FullName.Contains("lowres", StringComparison.OrdinalIgnoreCase));
         var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        Assert.Equal((ushort)0x06, file!.Version);
+        Assert.Equal((ushort)0x06, file.Version);
         Assert.True(file.IsSuperModel);
         Assert.Equal(16, file.Meshes.Count);
         Assert.Equal(213, file.GouraudPalette?.Length);
@@ -1058,9 +1061,9 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var path = paths.FindSampleFile(dreamcastBuild, "jameson.psx");
         Assert.SkipWhen(path == null, "Spider-Man Dreamcast Jameson sample not available");
 
-        var file = PsxMeshFile.Parse(path!);
+        var file = PsxMeshFile.Parse(path);
         Assert.NotNull(file);
-        Assert.Equal((ushort)0x06, file!.Version);
+        Assert.Equal((ushort)0x06, file.Version);
         Assert.Equal(16, file.Meshes.Count);
         Assert.Equal(213, file.GouraudPalette?.Length);
         Assert.All(file.Meshes, static mesh => Assert.True(mesh.UsesDynamicLighting));
@@ -1083,16 +1086,16 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var pkrPath = paths.FindSampleFile(PcBuildName, "data.pkr");
         Assert.SkipWhen(pkrPath == null, "Spider-Man PC data.pkr sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pkrPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pkrPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("L2A1_G.psx");
         Assert.NotNull(entry);
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
-        Assert.Equal((ushort)0x06, file!.Version);
+        Assert.Equal((ushort)0x06, file.Version);
 
         var wibbledFaces = file.Meshes
             .SelectMany(static mesh => mesh.Faces)
@@ -1150,17 +1153,17 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         var archivePath = paths.FindSampleFile(buildName, archiveName);
         Assert.SkipWhen(archivePath == null, $"{buildName} {archiveName} sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(archivePath!);
+        var backend = ArchiveAssetBackend.TryOpen(archivePath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("l2a1_g.psx");
         Assert.NotNull(entry);
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var bytes = source.ReadBytes();
         var file = PsxMeshFile.Parse(bytes);
         Assert.NotNull(file);
-        Assert.Equal((ushort)expectedVersion, file!.Version);
+        Assert.Equal((ushort)expectedVersion, file.Version);
 
         // Both the PS1 source and the v6 PC port author this rooftop piece as
         // the same five positions and three triangles. It is a connected fan,
@@ -1192,7 +1195,9 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         for (var first = 0; first < sourceTriangles.Length; first++)
         {
             for (var second = first + 1; second < sourceTriangles.Length; second++)
+            {
                 Assert.True(sourceTriangles[first].Overlaps(sourceTriangles[second]));
+            }
         }
 
         // Each source record has four zero bytes after the parsed fields in
@@ -1228,7 +1233,9 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
         for (var first = 0; first < emittedTriangles.Length; first++)
         {
             for (var second = first + 1; second < emittedTriangles.Length; second++)
+            {
                 Assert.True(emittedTriangles[first].Overlaps(emittedTriangles[second]));
+            }
         }
 
         // Duplicating vertices per face must not introduce a visible texture

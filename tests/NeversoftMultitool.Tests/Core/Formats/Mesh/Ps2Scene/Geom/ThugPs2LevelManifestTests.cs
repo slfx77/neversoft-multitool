@@ -10,6 +10,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Geom;
 
 public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 {
+    private static readonly string[] ExpectedSceneNames =
+    [
+        "CarTest", "Lon", "Lon_Sky", "Motox", "motox2", "pink_sky", "Sch", "Sch_Sky", "SJ_Sky", "SkateShop",
+        "Skateshop_Sky", "SP", "SP_Sky", "Team_HQ"
+    ];
+
     private const string Build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string SceneSuffix = ".geom.ps2";
 
@@ -141,7 +147,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
         WithSyntheticArchive(
             [
-                (@"levels\NJ\NJ.geom.ps2", new byte[] { 0 }),
+                (@"levels\NJ\NJ.geom.ps2", [0]),
                 (@"pre\NJscn.pre", uniquePre)
             ],
             composition =>
@@ -161,7 +167,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
         WithSyntheticArchive(
             [
-                (@"levels\NJ\NJ.geom.ps2", new byte[] { 0 }),
+                (@"levels\NJ\NJ.geom.ps2", [0]),
                 (@"pre\NJscn.pre", uniquePre),
                 ("PRE/njSCN.PRE", uniquePre)
             ],
@@ -175,7 +181,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
         WithSyntheticArchive(
             [
-                (@"levels\NJ\NJ.geom.ps2", new byte[] { 0 }),
+                (@"levels\NJ\NJ.geom.ps2", [0]),
                 (@"pre\NJscn.pre", duplicateEntryPre)
             ],
             composition => Assert.Throws<InvalidDataException>(() =>
@@ -188,7 +194,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
         WithSyntheticArchive(
             [
-                (@"levels\NJ\NJ.geom.ps2", new byte[] { 0 }),
+                (@"levels\NJ\NJ.geom.ps2", [0]),
                 (@"pre\NJscn_NET.pre", uniquePre)
             ],
             composition =>
@@ -208,7 +214,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var bytes = File.ReadAllBytes(manifest!);
+        var bytes = File.ReadAllBytes(manifest);
         Assert.Equal(ThugPs2LevelManifest.ShippingManifestLength, bytes.Length);
         Assert.Equal(
             "A03F65BD1912D35A13215ACFF9270961DE0404FF6233CCE495F8547AF78CE7E9",
@@ -284,7 +290,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var levelsRoot = GetLevelsRoot(manifest!);
+        var levelsRoot = GetLevelsRoot(manifest);
         var scenes = FindScenes(levelsRoot);
         var resolved = scenes
             .Select(path => (
@@ -324,7 +330,9 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
             composedTriangles += CountStandaloneTriangles(candidate.Path);
             if (candidate.Ownership!.SkyScenePath != null)
+            {
                 composedTriangles += CountStandaloneTriangles(candidate.Ownership.SkyScenePath);
+            }
         }
 
         Assert.Equal(1_481_704, composedTriangles);
@@ -335,7 +343,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var levelsRoot = GetLevelsRoot(manifest!);
+        var levelsRoot = GetLevelsRoot(manifest);
         var skate5Root = Directory.GetParent(levelsRoot)!.FullName;
         var resolved = FindScenes(levelsRoot)
             .Select(path => (
@@ -473,8 +481,8 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var levelsRoot = GetLevelsRoot(manifest!);
-        var wadPath = Path.Combine(GetBuildRoot(manifest!), "SKATE5.WAD");
+        var levelsRoot = GetLevelsRoot(manifest);
+        var wadPath = Path.Combine(GetBuildRoot(manifest), "SKATE5.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG PS2 SKATE5.WAD is not available");
 
         ArchiveAssetBackend? backend = null;
@@ -482,7 +490,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            Assert.Equal(9_591, backend!.Entries.Count);
+            Assert.Equal(9_591, backend.Entries.Count);
             Assert.Equal(
                 backend.Entries.Count,
                 backend.Entries.Select(static entry => NormalizeArchivePath(entry.FullName))
@@ -517,7 +525,10 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 var ownership = candidate.Ownership!;
                 relevantPaths.Add(NormalizeArchivePath(ownership.LevelScenePath));
                 if (ownership.SkyScenePath != null)
+                {
                     relevantPaths.Add(NormalizeArchivePath(ownership.SkyScenePath));
+                }
+
                 var owner = ownership.ManifestEntry.LevelName;
                 var net = ownership.IsNetworkVariant ? "_NET" : string.Empty;
                 relevantPaths.Add($"pre/{owner}scn{net}.pre");
@@ -536,12 +547,12 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             foreach (var relativePath in relevantPaths)
             {
                 TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
-                var archiveEntry = Assert.Single(backend.Entries.Where(entry =>
+                var archiveEntry = Assert.Single(backend.Entries, entry =>
                     NormalizeArchivePath(entry.FullName).Equals(
-                        relativePath, StringComparison.OrdinalIgnoreCase)));
+                        relativePath, StringComparison.OrdinalIgnoreCase));
                 Assert.True(looseFiles.TryGetValue(relativePath, out var loosePath));
                 var archiveBytes = backend.ReadEntryBytes(archiveEntry);
-                Assert.Equal(File.ReadAllBytes(loosePath!), archiveBytes);
+                Assert.Equal(File.ReadAllBytes(loosePath), archiveBytes);
                 relevantBytes += archiveBytes.Length;
             }
 
@@ -581,10 +592,13 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 Assert.NotNull(looseOwnership!.LevelTexturePath);
                 Assert.Equal(File.ReadAllBytes(looseOwnership.LevelTexturePath!), mainBytes);
                 dictionaries++;
-                dictionaryBytes += mainBytes!.Length;
+                dictionaryBytes += mainBytes.Length;
 
                 if (ownership.ManifestEntry.SkyName is not { } skyName)
+                {
                     continue;
+                }
+
                 var skyBytes = ThugPs2LevelManifest.ReadRawPackagedTexture(
                     ownership,
                     skyName,
@@ -602,7 +616,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
                 Assert.NotNull(looseOwnership.SkyTexturePath);
                 Assert.Equal(File.ReadAllBytes(looseOwnership.SkyTexturePath!), skyBytes);
                 dictionaries++;
-                dictionaryBytes += skyBytes!.Length;
+                dictionaryBytes += skyBytes.Length;
             }
 
             Assert.Equal(68, dictionaries);
@@ -619,9 +633,9 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var levelsRoot = GetLevelsRoot(manifest!);
+        var levelsRoot = GetLevelsRoot(manifest);
         var scenes = FindScenes(levelsRoot);
-        var referencedAssetNames = ReferencedAssetNames(QbFile.Parse(manifest!));
+        var referencedAssetNames = ReferencedAssetNames(QbFile.Parse(manifest));
         var residue = scenes
             .Select(static path => StripNetworkSuffix(
                 Path.GetFileName(path)[..^SceneSuffix.Length]))
@@ -629,16 +643,11 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        Assert.Equal(new[]
-        {
-            "CarTest", "Lon", "Lon_Sky", "Motox", "motox2", "pink_sky",
-            "Sch", "Sch_Sky", "SJ_Sky", "SkateShop", "Skateshop_Sky",
-            "SP", "SP_Sky", "Team_HQ"
-        }.Order(StringComparer.OrdinalIgnoreCase), residue);
+        Assert.Equal(ExpectedSceneNames.Order(StringComparer.OrdinalIgnoreCase), residue);
 
-        Assert.Empty(Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
-            .Where(static path => path.EndsWith(".col.ps2", StringComparison.OrdinalIgnoreCase)
-                                  || path.EndsWith(".col", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain(Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
+, static path => path.EndsWith(".col.ps2", StringComparison.OrdinalIgnoreCase)
+                                  || path.EndsWith(".col", StringComparison.OrdinalIgnoreCase));
 
         var buildRoot = Directory.GetParent(
             Directory.GetParent(levelsRoot)!.FullName)!.FullName;
@@ -680,7 +689,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var scenes = FindScenes(GetLevelsRoot(manifest!));
+        var scenes = FindScenes(GetLevelsRoot(manifest));
         long triangles = 0;
         foreach (var path in scenes)
         {
@@ -823,7 +832,7 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
     private static void WithSyntheticArchive(
         IReadOnlyList<(string Name, byte[] Data)> entries,
-        Action<ThugPs2LevelManifest.Resolved> assertion)
+        [JetBrains.Annotations.InstantHandle] Action<ThugPs2LevelManifest.Resolved> assertion)
     {
         var tempDirectory = Directory.CreateTempSubdirectory(
             "nmt-thug-ps2-package-").FullName;
@@ -855,10 +864,10 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
 
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var mainEntry = Assert.Single(backend!.Entries.Where(static entry =>
+            var mainEntry = Assert.Single(backend.Entries, static entry =>
                 NormalizeArchivePath(entry.FullName).Equals(
                     "levels/NJ/NJ.geom.ps2",
-                    StringComparison.OrdinalIgnoreCase)));
+                    StringComparison.OrdinalIgnoreCase));
             Assert.Empty(mainEntry.Directory);
             Assert.Contains('\\', mainEntry.Name);
             var mainSource = new ArchiveAssetSource(backend, mainEntry);
@@ -893,7 +902,9 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(tempDirectory))
+                {
                     Directory.Delete(tempDirectory, true);
+                }
             }
             catch
             {
@@ -1040,9 +1051,15 @@ public sealed class ThugPs2LevelManifestTests(TestPaths paths)
             AddNameField("load_script", definition.LoadScript);
             AddStringField("level", definition.Level);
             if (definition.Sky != null)
+            {
                 AddStringField("sky", definition.Sky);
+            }
+
             if (definition.Shell != null)
+            {
                 AddStringField("outer_shell", definition.Shell);
+            }
+
             AddLine(Token(QbTokenType.EndStruct));
         }
 

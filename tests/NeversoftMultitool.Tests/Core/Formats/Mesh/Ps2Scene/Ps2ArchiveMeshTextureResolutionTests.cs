@@ -48,21 +48,21 @@ public sealed class Ps2ArchiveMeshTextureResolutionTests(TestPaths paths)
         ArchiveAssetBackend? pak = null;
         try
         {
-            var pakEntry = wad!.FindByPath(pakPath);
+            var pakEntry = wad.FindByPath(pakPath);
             Assert.NotNull(pakEntry);
-            pak = wad.TryOpenNested(pakEntry!);
+            pak = wad.TryOpenNested(pakEntry);
             Assert.NotNull(pak);
 
-            var meshEntry = pak!.FindEntry(meshName);
+            var meshEntry = pak.FindEntry(meshName);
             Assert.NotNull(meshEntry);
-            var source = new ArchiveAssetSource(pak, meshEntry!);
+            var source = new ArchiveAssetSource(pak, meshEntry);
             var data = source.ReadBytes();
             var subFormat = GetSubFormat(data);
 
             var document = new MeshModelParser().Parse(new MeshImportRequest
             {
                 Source = source,
-                FileName = meshEntry!.Name,
+                FileName = meshEntry.Name,
                 OutputStem = Path.GetFileNameWithoutExtension(meshEntry.Name),
                 SourceKind = ModelSourceKind.Ps2Scene,
                 Ps2SubFormat = subFormat
@@ -78,18 +78,26 @@ public sealed class Ps2ArchiveMeshTextureResolutionTests(TestPaths paths)
         finally
         {
             pak?.FileSystem.Dispose();
-            wad?.FileSystem.Dispose();
+            wad.FileSystem.Dispose();
         }
     }
 
     private static Ps2SceneSubFormat GetSubFormat(byte[] data)
     {
         if (ThawPs2SkinFile.IsPakSkin(data))
+        {
             return Ps2SceneSubFormat.PakSkin;
+        }
+
         if (Ps2GeomFile.IsPakMdl(data))
+        {
             return Ps2SceneSubFormat.PakMdl;
+        }
+
         if (ThawPs2SkinFile.IsThawPs2Skin(data, data.Length))
+        {
             return Ps2SceneSubFormat.ThawSkin;
+        }
 
         throw new InvalidDataException("Fixture is not a supported THAW PS2 package mesh.");
     }

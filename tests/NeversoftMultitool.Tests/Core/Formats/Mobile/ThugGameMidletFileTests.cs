@@ -52,8 +52,8 @@ public sealed class ThugGameMidletFileTests
         Assert.Equal((29, 0, -1, 58, 0, 60, -2),
             (animation.Index, animation.AnimationIndex, animation.Facing, animation.StartWord,
                 animation.CycleStartStep, animation.LoopWordOffset, animation.LoopDelta));
-        Assert.Equal(new[] { 0, 1 }, animation.Steps.Select(step => step.SpriteIndex));
-        Assert.Equal(new[] { 58, 59 }, animation.Steps.Select(step => step.WordOffset));
+        Assert.Equal([0, 1], animation.Steps.Select(step => step.SpriteIndex));
+        Assert.Equal([58, 59], animation.Steps.Select(step => step.WordOffset));
         var canvas = ThugGameMidletSpriteRenderer.GetCanvas(file, animation);
         Assert.Equal(new ThugAnimationCanvas(0, 0, 2, 1), canvas);
         Assert.Equal(file.Sprites[1].Pixels, ThugGameMidletSpriteRenderer.RenderStep(file, animation.Steps[1], canvas));
@@ -66,8 +66,8 @@ public sealed class ThugGameMidletFileTests
         var fixture = GameMidletFixture.Create();
         fixture.Seq = GameMidletFixture.Sequence(62, [0, 1, 2, 3, 4, -5]);
         var animation = fixture.ParseSprites().TraceAnimation(0);
-        Assert.Equal(new[] { 62, 58, 59, 60, 61 }, animation.Steps.Select(step => step.WordOffset));
-        Assert.Equal(new[] { 4, 0, 1, 2, 3 }, animation.Steps.Select(step => step.SpriteIndex));
+        Assert.Equal([62, 58, 59, 60, 61], animation.Steps.Select(step => step.WordOffset));
+        Assert.Equal([4, 0, 1, 2, 3], animation.Steps.Select(step => step.SpriteIndex));
         Assert.Equal(0, animation.CycleStartStep);
         Assert.Equal(63, animation.LoopWordOffset);
         Assert.Equal(-5, animation.LoopDelta);
@@ -141,7 +141,7 @@ public sealed class ThugGameMidletFileTests
             case "noTerminator": GameMidletFixture.Write16(fixture.Seq, 2 + 60 * 2, 0); break;
         }
 
-        Assert.Throws<InvalidDataException>(() => fixture.ParseSprites());
+        Assert.Throws<InvalidDataException>(fixture.ParseSprites);
     }
 }
 
@@ -179,8 +179,16 @@ internal sealed class GameMidletFixture(byte[] resource, byte[] box, byte[] seq,
     {
         var seq = new byte[2 + (58 + commands.Length) * 2];
         Write16(seq, 0, 58 + commands.Length);
-        for (var index = 0; index < 58; index++) Write16(seq, 2 + index * 2, start);
-        for (var index = 0; index < commands.Length; index++) Write16(seq, 2 + (58 + index) * 2, commands[index]);
+        for (var index = 0; index < 58; index++)
+        {
+            Write16(seq, 2 + index * 2, start);
+        }
+
+        for (var index = 0; index < commands.Length; index++)
+        {
+            Write16(seq, 2 + (58 + index) * 2, commands[index]);
+        }
+
         return seq;
     }
 
@@ -219,7 +227,11 @@ internal sealed class GameMidletFixture(byte[] resource, byte[] box, byte[] seq,
     internal void WriteDirectory(string directory)
     {
         Directory.CreateDirectory(directory);
-        for (var index = 0; index < 7; index++) File.WriteAllBytes(Path.Combine(directory, $"l{index}.bin"), Resource);
+        for (var index = 0; index < 7; index++)
+        {
+            File.WriteAllBytes(Path.Combine(directory, $"l{index}.bin"), Resource);
+        }
+
         File.WriteAllBytes(Path.Combine(directory, "s.box"), Box);
         File.WriteAllBytes(Path.Combine(directory, "s.seq"), Seq);
     }

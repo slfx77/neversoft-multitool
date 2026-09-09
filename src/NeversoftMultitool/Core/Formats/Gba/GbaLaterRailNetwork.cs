@@ -182,7 +182,7 @@ public static class GbaLaterRailNetwork
                         list.Add(railIndex);
                     }
 
-                    node = next == 0 ? 0 : IsRomPointer(rom, next) ? (int)(next - RomBase) : 0;
+                    node = next != 0 && IsRomPointer(rom, next) ? (int)(next - RomBase) : 0;
                 }
 
                 cellRails[y * width + x] = list;
@@ -227,7 +227,10 @@ public static class GbaLaterRailNetwork
     /// <summary>A 3D point in signed 20.12 world units.</summary>
     public readonly record struct Point3(int X, int Y, int Z);
 
-    /// <summary>One 48-byte rail record.</summary>
+    /// <summary>
+    ///     One 48-byte rail record. The low byte of Flags is the skater's grind type;
+    ///     higher bits hold the enable-table index.
+    /// </summary>
     public readonly record struct Rail(
         int Offset,
         uint SnapHandler,
@@ -238,9 +241,6 @@ public static class GbaLaterRailNetwork
         Point3 C,
         RailKind Kind)
     {
-        /// <summary>The low byte the skater takes as its grind type.</summary>
-        public int Type => (int)(Flags & 0xFF);
-
         /// <summary>The runtime enable-table index; 0 means always present.</summary>
         public int GateIndex => (int)(Flags >> 8);
 

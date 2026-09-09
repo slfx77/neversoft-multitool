@@ -36,7 +36,9 @@ public sealed class PspGeTextureRuntimeTests(TestPaths paths)
         Assert.Equal(0xAC850000u, Word(boot, textOffset + paletteAddress + 20));
 
         if (textOffset != 0x80)
+        {
             return;
+        }
 
         // Remix's loader keeps a source pointer, marks byte+40 with mask02,
         // adds source[14] to the source base, and publishes that texture base

@@ -49,13 +49,13 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
 
             backend = ArchiveAssetBackend.TryOpenIncludingCut(cutPath);
             Assert.NotNull(backend);
-            Assert.Equal(ArchiveAssetType.Cut, backend!.Type);
+            Assert.Equal(ArchiveAssetType.Cut, backend.Type);
             Assert.True(PspCutSkinRigResolver.TryRead(backend, out var backendMap));
             Assert.NotNull(backendMap);
 
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var pathMap));
             Assert.NotNull(pathMap);
-            Assert.Equal(pathMap!.Bindings.ToArray(), backendMap!.Bindings.ToArray());
+            Assert.Equal(pathMap.Bindings.ToArray(), backendMap.Bindings.ToArray());
             Assert.Equal(pathMap.SkinEntryCount, backendMap.SkinEntryCount);
             Assert.Equal(pathMap.SkeletonEntryCount, backendMap.SkeletonEntryCount);
             Assert.Equal(pathMap.SkinDeclarationCount, backendMap.SkinDeclarationCount);
@@ -87,7 +87,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
         {
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var map));
             Assert.NotNull(map);
-            Assert.Equal(2, map!.SkinEntryCount);
+            Assert.Equal(2, map.SkinEntryCount);
             Assert.Equal(2, map.SkeletonEntryCount);
             Assert.Equal(1, map.SkinDeclarationCount);
             Assert.Equal(1, map.SkeletonDeclarationCount);
@@ -131,7 +131,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
         {
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var map));
             Assert.NotNull(map);
-            Assert.Empty(map!.Bindings);
+            Assert.Empty(map.Bindings);
             Assert.Equal(1, map.SkinDeclarationCount);
             Assert.Equal(0, map.SkeletonDeclarationCount);
             Assert.Equal(1, map.MissingSkeletonDeclarationCount);
@@ -158,7 +158,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
         {
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var map));
             Assert.NotNull(map);
-            Assert.Empty(map!.Bindings);
+            Assert.Empty(map.Bindings);
             Assert.Equal(1, map.UnresolvedSkeletonDeclarationCount);
         }
         finally
@@ -185,16 +185,22 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
             new(rigKey, ExtSke, [0x33])
         };
         if (ambiguity == Ambiguity.DuplicateSkinTarget)
+        {
             members.Add(new Member(skinKey, ExtSkin, [0x44]));
+        }
+
         if (ambiguity == Ambiguity.DuplicateSkeletonTarget)
+        {
             members.Add(new Member(rigKey, ExtSke, [0x55]));
+        }
+
         var cutPath = WriteCut(members.ToArray());
 
         try
         {
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var map));
             Assert.NotNull(map);
-            Assert.Empty(map!.Bindings);
+            Assert.Empty(map.Bindings);
             Assert.False(PspCutSkinRigResolver.TryResolve(cutPath, skinKey, out _));
         }
         finally
@@ -244,14 +250,14 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
     [Fact]
     public void TryRead_CameraOnlyPspCutIsAValidEmptyOwnershipDomain()
     {
-        const uint ExtCam = 0x05CA1497;
-        var cutPath = WriteCut(new Member(0, ExtCam, [0x00]));
+        const uint extCam = 0x05CA1497;
+        var cutPath = WriteCut(new Member(0, extCam, [0x00]));
 
         try
         {
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var map));
             Assert.NotNull(map);
-            Assert.Empty(map!.Bindings);
+            Assert.Empty(map.Bindings);
             Assert.Equal(0, map.SkinEntryCount);
             Assert.Equal(0, map.SkeletonEntryCount);
             Assert.Equal(0, map.SkinDeclarationCount);
@@ -277,7 +283,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
         {
             Assert.True(PspCutSkinRigResolver.TryRead(cutPath, out var map));
             Assert.NotNull(map);
-            var binding = Assert.Single(map!.Bindings);
+            var binding = Assert.Single(map.Bindings);
             Assert.Equal(skinKey, binding.SkinNameChecksum);
             Assert.Equal(rigKey, binding.SkeletonNameChecksum);
         }
@@ -312,10 +318,10 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
             {
                 backend = ArchiveAssetBackend.TryOpenIncludingCut(cut);
                 Assert.NotNull(backend);
-                Assert.Equal(ArchiveAssetType.Cut, backend!.Type);
+                Assert.Equal(ArchiveAssetType.Cut, backend.Type);
                 Assert.True(PspCutSkinRigResolver.TryRead(backend, out var map), cut);
                 Assert.NotNull(map);
-                skinEntries += map!.SkinEntryCount;
+                skinEntries += map.SkinEntryCount;
                 skeletonEntries += map.SkeletonEntryCount;
                 skinDeclarations += map.SkinDeclarationCount;
                 skeletonDeclarations += map.SkeletonDeclarationCount;
@@ -336,14 +342,14 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
 
                 foreach (var binding in map.Bindings)
                 {
-                    var skinEntry = Assert.Single(backend.Entries.Where(entry =>
+                    var skinEntry = Assert.Single(backend.Entries, entry =>
                         entry.Crc == binding.SkinNameChecksum
                         && entry.Offset == binding.SkinOffset
                         && entry.Size == binding.SkinSize
                         && string.Equals(
                             entry.Name,
                             binding.SkinEntryName,
-                            StringComparison.OrdinalIgnoreCase)));
+                            StringComparison.OrdinalIgnoreCase));
                     var skinSource = new ArchiveAssetSource(backend, skinEntry);
                     var mesh = PspGeMeshFile.Parse(skinSource.ReadBytes());
 
@@ -356,7 +362,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
                             out var prepared),
                         $"{cut}::{binding.SkinEntryName} -> {binding.SkeletonEntryName}");
                     Assert.NotNull(prepared);
-                    Assert.Equal(binding, prepared!.Ownership);
+                    Assert.Equal(binding, prepared.Ownership);
                 }
             }
             finally
@@ -377,9 +383,9 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
 
         var peach = paths.FindSampleFile(RemixBuild, "at_peachsceneprt1.cut.psp");
         Assert.NotNull(peach);
-        Assert.True(PspCutSkinRigResolver.TryResolve(peach!, 0xB2B6F5AE, out var body));
+        Assert.True(PspCutSkinRigResolver.TryResolve(peach, 0xB2B6F5AE, out var body));
         Assert.Equal(0xBD8EA933u, body!.SkeletonNameChecksum);
-        Assert.True(PspCutSkinRigResolver.TryResolve(peach!, 0xB2B6F5AF, out var head));
+        Assert.True(PspCutSkinRigResolver.TryResolve(peach, 0xB2B6F5AF, out var head));
         Assert.Equal(0x749C26BAu, head!.SkeletonNameChecksum);
     }
 
@@ -393,21 +399,21 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
         ArchiveAssetBackend? secondBackend = null;
         try
         {
-            backend = ArchiveAssetBackend.TryOpenIncludingCut(peach!);
+            backend = ArchiveAssetBackend.TryOpenIncludingCut(peach);
             Assert.NotNull(backend);
-            Assert.True(PspCutSkinRigResolver.TryRead(backend!, out var map));
+            Assert.True(PspCutSkinRigResolver.TryRead(backend, out var map));
             Assert.NotNull(map);
-            Assert.True(PspCutSkinRigResolver.TryResolve(map!, 0xB2B6F5AE, out var binding));
+            Assert.True(PspCutSkinRigResolver.TryResolve(map, 0xB2B6F5AE, out var binding));
             Assert.NotNull(binding);
 
-            var skinEntry = Assert.Single(backend.Entries.Where(entry =>
-                entry.Crc == binding!.SkinNameChecksum
+            var skinEntry = Assert.Single(backend.Entries, entry =>
+                entry.Crc == binding.SkinNameChecksum
                 && entry.Offset == binding.SkinOffset
                 && entry.Size == binding.SkinSize
                 && string.Equals(
                     entry.Name,
                     binding.SkinEntryName,
-                    StringComparison.OrdinalIgnoreCase)));
+                    StringComparison.OrdinalIgnoreCase));
             var skinSource = new ArchiveAssetSource(backend, skinEntry);
             var parsed = PspGeMeshFile.Parse(skinSource.ReadBytes());
             Assert.True(parsed.Summary.WeightedVertexCount > 0);
@@ -421,16 +427,16 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
 
             // An entry and map from another handle to the same physical CUT are
             // still a different ownership domain and must fail closed.
-            secondBackend = ArchiveAssetBackend.TryOpenIncludingCut(peach!);
+            secondBackend = ArchiveAssetBackend.TryOpenIncludingCut(peach);
             Assert.NotNull(secondBackend);
-            var foreignSkinEntry = Assert.Single(secondBackend!.Entries.Where(entry =>
+            var foreignSkinEntry = Assert.Single(secondBackend.Entries, entry =>
                 entry.Crc == binding.SkinNameChecksum
                 && entry.Offset == binding.SkinOffset
                 && entry.Size == binding.SkinSize
                 && string.Equals(
                     entry.Name,
                     binding.SkinEntryName,
-                    StringComparison.OrdinalIgnoreCase)));
+                    StringComparison.OrdinalIgnoreCase));
             Assert.False(PspCutSkinRigResolver.TryPrepare(
                 backend,
                 foreignSkinEntry,
@@ -450,7 +456,7 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
                 FileName = binding.SkinEntryName,
                 OutputStem = "peach_authored_body",
                 SourceKind = ModelSourceKind.XbxScene,
-                PreparedSkeleton = prepared!.Skeleton,
+                PreparedSkeleton = prepared.Skeleton,
                 PreparedSkeletonSourceName = binding.SkeletonEntryName
             });
 
@@ -484,7 +490,10 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
             WriteName(writer, FieldObjectName, objectName);
             WriteName(writer, FieldType, TypeInternalSkinnedModel);
             if (skeletonName is { } skeleton)
+            {
                 WriteName(writer, FieldSkeletonName, skeleton);
+            }
+
             writer.Write((byte)0); // object struct terminator
         }
 
@@ -573,7 +582,9 @@ public class PspCutSkinRigResolverTests(TestPaths paths)
             }
 
             foreach (var member in members)
+            {
                 writer.Write(member.Payload);
+            }
         }
 
         File.WriteAllBytes(path, stream.ToArray());

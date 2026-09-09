@@ -107,7 +107,7 @@ public static class GbaLevelCommand
 
     /// <summary>THPS3's all-8bpp predecessor to the later mixed tile surface.</summary>
     private static int ExecuteThps3(
-        byte[] rom, IReadOnlyList<GbaThps3LevelArt.Thps3Level> levels,
+        byte[] rom, List<GbaThps3LevelArt.Thps3Level> levels,
         string input, string? outputDir, bool verbose, CancellationToken cancellationToken)
     {
         AnsiConsole.MarkupLine($"Found [green]{levels.Count}[/] levels");

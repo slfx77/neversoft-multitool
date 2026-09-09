@@ -21,14 +21,14 @@ public sealed class WiiDspCliConversionTests
         var encoded = WiiDspStreamingFixture.BuildTransitions(out var expectedPcm);
         File.WriteAllBytes(source, encoded);
         var destination = Path.Combine(output, "transition.wav");
-        File.WriteAllBytes(destination, WiiDspStreamingFixture.ExpectedWave(new short[] { 123, -456 }, 8000));
+        File.WriteAllBytes(destination, WiiDspStreamingFixture.ExpectedWave([123, -456], 8000));
 
         var result = AudioCommand.Execute(input, output, true, 11025,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
         Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expectedPcm), File.ReadAllBytes(destination));
-        Assert.True(XmaRiffAudio.IsPcm16WaveFile(destination, 32000, 1));
+        Assert.True(XmaRiffAudio.IsPcm16WaveFile(destination, 32000, 1, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(encoded, File.ReadAllBytes(source));
         Assert.Equal(source, Assert.Single(Directory.EnumerateFiles(input)));
         Assert.Equal(destination, Assert.Single(Directory.EnumerateFiles(output)));
@@ -44,21 +44,21 @@ public sealed class WiiDspCliConversionTests
         var dspPath = Path.Combine(input, "same");
         var wavePath = Path.Combine(input, "same.wav");
         var encoded = WiiDspStreamingFixture.BuildTransitions(out var expectedPcm);
-        var originalWave = WiiDspStreamingFixture.ExpectedWave(new short[] { 177, -233, 355 }, 8000);
+        var originalWave = WiiDspStreamingFixture.ExpectedWave([177, -233, 355], 8000);
         File.WriteAllBytes(dspPath, encoded);
         File.WriteAllBytes(wavePath, originalWave);
 
         var result = AudioCommand.Execute(input, input, true, 11025,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
         // Pin the extensionless identity independently of the production planner.
         var dspOutput = Path.Combine(input, "same_0967115f.wav");
-        var waveSuffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("same.wav")))[..8]
+        var waveSuffix = Convert.ToHexString(SHA256.HashData("same.wav"u8.ToArray()))[..8]
             .ToLowerInvariant();
         var waveOutput = Path.Combine(input, $"same_{waveSuffix}.wav");
         Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expectedPcm), File.ReadAllBytes(dspOutput));
-        Assert.True(XmaRiffAudio.IsPcm16WaveFile(dspOutput, 32000, 1));
+        Assert.True(XmaRiffAudio.IsPcm16WaveFile(dspOutput, 32000, 1, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(originalWave, File.ReadAllBytes(waveOutput));
         Assert.Equal(encoded, File.ReadAllBytes(dspPath));
         Assert.Equal(originalWave, File.ReadAllBytes(wavePath));
@@ -79,13 +79,13 @@ public sealed class WiiDspCliConversionTests
         var source = Path.Combine(input, "transition");
         File.WriteAllBytes(source, encoded);
         var destination = Path.Combine(output, "transition.wav");
-        var originalWave = WiiDspStreamingFixture.ExpectedWave(new short[] { 123, -456 }, 8000);
+        var originalWave = WiiDspStreamingFixture.ExpectedWave([123, -456], 8000);
         File.WriteAllBytes(destination, originalWave);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
         var failure = Assert.ThrowsAny<OperationCanceledException>(() => AudioCommand.Execute(
-            input, output, true, 11025, cancellation.Token));
+            input, output, true, 11025, cancellationToken: cancellation.Token));
 
         Assert.Equal(cancellation.Token, failure.CancellationToken);
         Assert.Equal(encoded, File.ReadAllBytes(source));

@@ -34,7 +34,7 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
 
         var directProbe = SkaIntermediateParser.TryProbe(data);
         Assert.NotNull(directProbe);
-        Assert.Equal(2, directProbe!.BoneCount);
+        Assert.Equal(2, directProbe.BoneCount);
         Assert.Equal(2f, directProbe.Duration);
 
         var animation = SkaFile.Parse(data);
@@ -106,7 +106,9 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputRoot))
+            {
                 Directory.Delete(outputRoot, true);
+            }
         }
     }
 
@@ -168,8 +170,7 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
             File.WriteAllBytes(ske, BuildThps4Skeleton());
             File.WriteAllBytes(skin, BuildEmptyPs2Scene());
 
-            var exitCode = SkaCommand.Execute(
-                ska, output, false, ske, skin, null, null);
+            var exitCode = SkaCommand.Execute(ska, output, false, ske, skin, null, null, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, exitCode);
             Assert.True(File.Exists(Path.Combine(output, "master.ska.json")));
@@ -198,8 +199,7 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
             File.WriteAllBytes(Path.Combine(input, "foo.bar.ska"), BuildFixture());
             File.WriteAllBytes(Path.Combine(input, "foo.baz.ska"), BuildFixture());
 
-            var exitCode = SkaCommand.Execute(
-                input, output, false, null, null, null, null);
+            var exitCode = SkaCommand.Execute(input, output, false, null, null, null, null, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, exitCode);
             Assert.True(File.Exists(Path.Combine(output, "one", "shared.ska.json")));
@@ -481,8 +481,16 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
                 qTotal += rawQCount;
                 tTotal += rawTCount;
                 parsed++;
-                if (rawVersion == 2) v2++;
-                if (rawVersion == 3) v3++;
+                if (rawVersion == 2)
+                {
+                    v2++;
+                }
+
+                if (rawVersion == 3)
+                {
+                    v3++;
+                }
+
                 var flagKey = (rawVersion, rawFlags);
                 flagCounts[flagKey] = flagCounts.GetValueOrDefault(flagKey) + 1;
 
@@ -513,10 +521,10 @@ public sealed class SkaIntermediateParserTests(TestPaths paths)
         var cut = paths.FindSampleFile(ThugPs2Build, fileName);
         Assert.SkipWhen(cut == null, $"{fileName} not found in sample builds");
         var entry = Assert.Single(
-            CutArchive.GetFileList(cut!),
+            CutArchive.GetFileList(cut),
             entry => entry.Crc == crc &&
                      entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase));
-        var data = File.ReadAllBytes(cut!);
+        var data = File.ReadAllBytes(cut);
         return data.AsSpan(
             checked((int)entry.Offset), checked((int)entry.Size)).ToArray();
     }

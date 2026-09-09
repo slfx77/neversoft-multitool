@@ -26,15 +26,20 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
     {
         var state = DefaultState() with
         {
-            AlphaBlendEnable = blendEnable, AlphaTestEnable = testEnable,
-            Blend = blend, AlphaTest = test
+            AlphaBlendEnable = blendEnable,
+            AlphaTestEnable = testEnable,
+            Blend = blend,
+            AlphaTest = test
         };
         var png = MakePng();
         var document = CreateDocument(state, png);
         var material = Assert.Single(document.Materials);
         Assert.Equal(expected, material.AlphaMode);
         if (expected == ModelAlphaMode.Mask)
+        {
             Assert.Equal(2 / 255f, material.AlphaCutoff);
+        }
+
         Assert.Equal(0, material.TextureIndex);
         Assert.Equal(png, Assert.Single(document.Textures).PngBytes);
         Assert.True(material.DoubleSided);
@@ -89,7 +94,8 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
     {
         var document = CreateDocument(DefaultState() with
         {
-            TextureEnable = textureEnable, TextureFunction = function
+            TextureEnable = textureEnable,
+            TextureFunction = function
         }, MakePng());
         var material = Assert.Single(document.Materials);
         Assert.Null(material.TextureIndex);
@@ -102,10 +108,18 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
     {
         var state = DefaultState() with
         {
-            TextureWrap = 0x100, CullEnable = 0, CullMode = 1,
-            AlphaBlendEnable = 1, AlphaTestEnable = 1, Blend = 0x32,
-            BlendFixA = 0x102030, BlendFixB = null, MapLights = 0x201,
-            LightingEnable = 1, MaterialSpecularColor = 0x6E4F42, MaterialSpecularExponentRaw = 0x418000
+            TextureWrap = 0x100,
+            CullEnable = 0,
+            CullMode = 1,
+            AlphaBlendEnable = 1,
+            AlphaTestEnable = 1,
+            Blend = 0x32,
+            BlendFixA = 0x102030,
+            BlendFixB = null,
+            MapLights = 0x201,
+            LightingEnable = 1,
+            MaterialSpecularColor = 0x6E4F42,
+            MaterialSpecularExponentRaw = 0x418000
         };
         var document = CreateDocument(state, MakePng());
         var manifest = BlendPackageManifest.FromDocument(document, "psp-material.blend");
@@ -113,16 +127,16 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
         Assert.Equal("psp_ge_material", raw["kind"]);
         Assert.Equal("base_texture_approximation", raw["portableAppearance"]);
         Assert.Equal("bound_authored_uv", raw["bindingStatus"]);
-        Assert.Equal(true, raw["baseTextureDecoded"]);
-        Assert.Equal(true, raw["baseTextureBound"]);
-        Assert.Equal(true, raw["rgbDoublingUnapplied"]);
-        Assert.Equal(true, raw["lightingUnapplied"]);
+        Assert.True(Assert.IsType<bool>(raw["baseTextureDecoded"]));
+        Assert.True(Assert.IsType<bool>(raw["baseTextureBound"]));
+        Assert.True(Assert.IsType<bool>(raw["rgbDoublingUnapplied"]));
+        Assert.True(Assert.IsType<bool>(raw["lightingUnapplied"]));
         Assert.Equal(1u, raw["lightingEnable"]);
         Assert.Equal(0x6E4F42u, raw["materialSpecularColor"]);
         Assert.Equal(0x418000u, raw["materialSpecularExponentRaw"]);
-        Assert.Equal(true, raw["alphaTestUnapplied"]); // glTF BLEND cannot also alpha-test.
-        Assert.Equal(true, raw["nativeMipChainUnapplied"]);
-        Assert.Equal(false, raw["cullUnapplied"]);
+        Assert.True(Assert.IsType<bool>(raw["alphaTestUnapplied"])); // glTF BLEND cannot also alpha-test.
+        Assert.True(Assert.IsType<bool>(raw["nativeMipChainUnapplied"]));
+        Assert.False(Assert.IsType<bool>(raw["cullUnapplied"]));
         Assert.Equal(0x30001u, raw["textureMode"]);
         Assert.Equal(0x10100u, raw["textureFunction"]);
         Assert.Equal(0xFF0207u, raw["alphaTest"]);
@@ -164,7 +178,8 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
         var control = CreateDocument(DefaultState(), png);
         var document = CreateDocument(DefaultState() with
         {
-            MaterialSpecularColor = color, MaterialSpecularExponentRaw = exponent
+            MaterialSpecularColor = color,
+            MaterialSpecularExponentRaw = exponent
         }, png);
         var material = Assert.Single(document.Materials);
         var ordinary = Assert.Single(control.Materials);
@@ -265,7 +280,8 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
     {
         var document = CreateDocument(DefaultState() with
         {
-            AlphaTestEnable = 1, AlphaTest = 0xFF0007 | (reference << 8)
+            AlphaTestEnable = 1,
+            AlphaTest = 0xFF0007 | (reference << 8)
         }, MakePng());
         var material = Assert.Single(document.Materials);
         Assert.Equal(ModelAlphaMode.Mask, material.AlphaMode);
@@ -293,7 +309,9 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
     {
         var document = CreateDocument(DefaultState() with
         {
-            TextureEnable = textureEnable, LightingEnable = lightingEnable, TextureFunction = function
+            TextureEnable = textureEnable,
+            LightingEnable = lightingEnable,
+            TextureFunction = function
         }, MakePng());
         var metadata = Assert.IsType<PspGeMaterialRenderMetadata>(
             Assert.Single(Assert.Single(document.Materials).NativeMetadata));
@@ -397,7 +415,9 @@ public sealed class PspGeMaterialMetadataTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

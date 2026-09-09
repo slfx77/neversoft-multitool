@@ -4,21 +4,15 @@ namespace NeversoftMultitool.Core.Formats;
 ///     <see cref="AssetSource" /> backed by a real file on disk. Companion lookups
 ///     walk the filesystem via <see cref="CompanionSearch" />.
 /// </summary>
-public sealed class FileSystemAssetSource : AssetSource
+public sealed class FileSystemAssetSource(string filePath) : AssetSource
 {
-    private readonly string _directory;
-
-    public FileSystemAssetSource(string filePath)
-    {
-        DisplayName = filePath;
-        _directory = Path.GetDirectoryName(Path.GetFullPath(filePath))
+    private readonly string _directory = Path.GetDirectoryName(Path.GetFullPath(filePath))
                      ?? Directory.GetCurrentDirectory();
-    }
 
-    public override string DisplayName { get; }
+    public override string DisplayName { get; } = filePath;
 
     public override string EntryName => Path.GetFileName(DisplayName);
-    public override string? FileSystemPath => DisplayName;
+    public override string FileSystemPath => DisplayName;
 
     public override byte[] ReadBytes()
     {

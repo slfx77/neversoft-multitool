@@ -42,7 +42,7 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_ho.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_ho.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var resources = Ps2WorldzoneQbObjectResolver.Resolve(
             pakBytes, PakArchive.GetTypedEntries(pakBytes));
         var ownerByMdl = resources.ToDictionary(
@@ -61,10 +61,16 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         foreach (var node in document.Nodes)
         {
             if (node.MeshIndex is not { } meshIndex)
+            {
                 continue;
+            }
+
             var mesh = document.Meshes[meshIndex];
             if (!mesh.Name.Contains("_world_leaf_", StringComparison.Ordinal))
+            {
                 continue;
+            }
+
             foreach (var primitive in mesh.Primitives)
             {
                 for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
@@ -84,11 +90,16 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         foreach (var node in document.Nodes)
         {
             if (node.MeshIndex is not { } meshIndex)
+            {
                 continue;
+            }
+
             var mesh = document.Meshes[meshIndex];
             var marker = mesh.Name.IndexOf("_qb_leaf_", StringComparison.Ordinal);
             if (marker < 0)
+            {
                 continue;
+            }
 
             var mdl = mesh.Name[..marker];
             var placement = node.Name.Length > mesh.Name.Length &&
@@ -105,7 +116,9 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
             foreach (var primitive in mesh.Primitives)
             {
                 foreach (var vertex in primitive.Vertices)
+                {
                     bucket.Points.Add(Vector3.Transform(vertex.Position, node.Transform));
+                }
             }
         }
 
@@ -129,16 +142,23 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
             foreach (var (a, b, c) in floorTriangles)
             {
                 if (!TryGetTrianglePlaneY(a, b, c, sample, out var y))
+                {
                     continue;
+                }
                 // Nearest surface to the base within a generous band — the
                 // floor a sunken chair pokes through sits ABOVE its base.
                 if (Math.Abs(y - baseY) > 200f)
+                {
                     continue;
+                }
+
                 if (floorY == null || Math.Abs(y - baseY) < Math.Abs(floorY.Value - baseY))
+                {
                     floorY = y;
+                }
             }
 
-            var owner = ownerByMdl.TryGetValue(mdl, out var name) ? name : "?";
+            var owner = ownerByMdl.GetValueOrDefault(mdl, "?");
             var embed = floorY is { } f ? f - baseY : 0f;
             var line = string.Join(',',
                 owner, mdl, key.Length > mdl.Length ? key[mdl.Length..] : "p0000",
@@ -153,7 +173,9 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         File.WriteAllText(reportPath, sb.ToString());
         output.WriteLine($"Report: {reportPath}");
         foreach (var row in rows)
+        {
             output.WriteLine(row);
+        }
     }
 
     /// <summary>
@@ -170,13 +192,13 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         var pakPath = paths.FindSampleFile(ThawPs2Build, "sm_levelevent_main.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 sm_levelevent_main.pak.ps2 sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pakPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pakPath);
         Assert.SkipWhen(backend == null, "sm_levelevent_main.pak.ps2 did not open as an archive");
-        var entry = backend!.Entries.FirstOrDefault(static e =>
+        var entry = backend.Entries.FirstOrDefault(static e =>
             e.Name.Equals("00034A60.mdl", StringComparison.OrdinalIgnoreCase));
         Assert.SkipWhen(entry == null, "entry 00034A60.mdl not found in the pak");
 
-        var mdlBytes = backend.ReadEntryBytes(entry!);
+        var mdlBytes = backend.ReadEntryBytes(entry);
         var rejections = new List<Ps2GeomLeafRejection>();
         var scene = Ps2GeomFile.ParsePakMdl(mdlBytes, "00034A60", rejections.Add);
 
@@ -184,7 +206,10 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
         output.WriteLine($"bytes={mdlBytes.Length}");
         output.WriteLine($"leaves={scene.Leaves.Count} rejections={rejections.Count}");
         foreach (var group in rejections.GroupBy(static r => $"{r.Stage}/{r.Reason}"))
+        {
             output.WriteLine($"  rejection {group.Key}: {group.Count()}");
+        }
+
         output.WriteLine(preamble == null
             ? "preamble=none"
             : $"preamble: bones={preamble.Bones.Count} records={preamble.Records.Count} " +
@@ -248,13 +273,17 @@ public sealed class ThawTriageProbeTests(TestPaths paths, ITestOutputHelper outp
 
         var denom = dot00 * dot11 - dot01 * dot01;
         if (Math.Abs(denom) < 1e-6f)
+        {
             return false;
+        }
 
         var inv = 1f / denom;
         var u = (dot11 * dot02 - dot01 * dot12) * inv;
         var v = (dot00 * dot12 - dot01 * dot02) * inv;
         if (u < -1e-4f || v < -1e-4f || u + v > 1f + 1e-4f)
+        {
             return false;
+        }
 
         y = a.Y + u * (c.Y - a.Y) + v * (b.Y - a.Y);
         return true;

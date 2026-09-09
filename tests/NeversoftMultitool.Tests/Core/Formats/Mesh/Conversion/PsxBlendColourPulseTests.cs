@@ -410,7 +410,7 @@ public sealed class PsxBlendColourPulseTests
             .GetProperty("Primitives")[0];
         var bufferPath = primitive.GetProperty("ColourPulseBuffer").GetString();
         Assert.NotNull(bufferPath);
-        using var buffer = archive.GetEntry(bufferPath!)!.Open();
+        using var buffer = archive.GetEntry(bufferPath)!.Open();
         using var bytes = new MemoryStream();
         buffer.CopyTo(bytes);
         Assert.Equal(new byte[] { 1, 0, 2 }, bytes.ToArray());
@@ -452,8 +452,8 @@ public sealed class PsxBlendColourPulseTests
         Assert.SkipWhen(path is null, "l1a1_o.psx not present in Sample/Builds");
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
-            FileName = Path.GetFileName(path!),
+            Source = new FileSystemAssetSource(path),
+            FileName = Path.GetFileName(path),
             OutputStem = "l1a1_o",
             SourceKind = ModelSourceKind.Psx
         });
@@ -481,7 +481,9 @@ public sealed class PsxBlendColourPulseTests
             {
                 pulsedVertices += value > 0 ? 1 : 0;
                 if (value > 0)
+                {
                     keptCounts[value] = keptCounts.GetValueOrDefault(value) + 1;
+                }
             }
         }
 
@@ -578,7 +580,9 @@ public sealed class PsxBlendColourPulseTests
         var helperPath = GetBlenderHelperOrSkip();
         var importerPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (!File.Exists(importerPath))
+        {
             Assert.Skip("Packaged Blender importer is unavailable for the fps_base oracle.");
+        }
 
         using var temp = new TempDirectory();
         var createScript = Path.Combine(temp.Path, "create_fps_base.py");
@@ -605,10 +609,10 @@ public sealed class PsxBlendColourPulseTests
 
         var report = JsonSerializer.Deserialize<FpsBaseReport>(File.ReadAllText(reportPath))!;
         Assert.Equal(20f, report.EffectiveFramesPerSecond, 5);
-        AssertColorsClose([new[] { 1f, 0f, 0f, 1f }], [report.FrameOne], 1e-6f);
+        AssertColorsClose([[1f, 0f, 0f, 1f]], [report.FrameOne], 1e-6f);
         // fps=30, fps_base=1.5 -> effective 20 fps -> Blender frame 2 is
         // native frame 3, exactly halfway through the six-frame interval.
-        AssertColorsClose([new[] { 0.5f, 0.5f, 0f, 1f }], [report.FrameTwo], 2e-5f);
+        AssertColorsClose([[0.5f, 0.5f, 0f, 1f]], [report.FrameTwo], 2e-5f);
         Assert.True(report.SameTableReusedOneGroup);
         Assert.True(report.DifferentFpsCreatedDifferentGroup);
         Assert.True(report.DifferentTableCreatedDifferentGroup);
@@ -668,8 +672,8 @@ public sealed class PsxBlendColourPulseTests
             Assert.SkipWhen(path is null, $"{fixture.Build}/{fixture.File} is unavailable.");
             var document = new MeshModelParser().Parse(new MeshImportRequest
             {
-                Source = new FileSystemAssetSource(path!),
-                FileName = Path.GetFileName(path!),
+                Source = new FileSystemAssetSource(path),
+                FileName = Path.GetFileName(path),
                 OutputStem = fixture.Name,
                 SourceKind = ModelSourceKind.Psx
             });
@@ -740,7 +744,10 @@ public sealed class PsxBlendColourPulseTests
         {
             var sample = firedome.ChannelSamples.FirstOrDefault(value => value.Code == item.Code);
             if (sample == null)
+            {
                 return false;
+            }
+
             var expected = Evaluate(item.Channel, firedomeElapsed);
             return Vector4.Distance(
                 expected,
@@ -781,10 +788,13 @@ public sealed class PsxBlendColourPulseTests
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         var importerPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath) || !File.Exists(importerPath))
+        {
             Assert.Skip(
                 "Set NEVERSOFT_BLENDER_HELPER to Blender 5.1 and make the packaged importer available " +
                 "to run the native colour-pulse oracle.");
-        return helperPath!;
+        }
+
+        return helperPath;
     }
 
     private static ModelDocument CreateAnimatedSyntheticDocument()
@@ -974,8 +984,8 @@ public sealed class PsxBlendColourPulseTests
     }
 
     private static List<float[]> ExpectedLoopColors(
-        IReadOnlyList<float[]> baseColors,
-        IReadOnlyList<int> cornerCodes,
+        List<float[]> baseColors,
+        List<int> cornerCodes,
         IReadOnlyList<ModelColourPulseChannel> channels,
         int elapsedFrames)
     {
@@ -1000,7 +1010,10 @@ public sealed class PsxBlendColourPulseTests
         {
             var interval = channel.Intervals[index];
             if (interval == 0 || time < interval)
+            {
                 break;
+            }
+
             time -= interval;
             index = (index + 1) % channel.PortableKeys.Count;
         }
@@ -1052,7 +1065,10 @@ public sealed class PsxBlendColourPulseTests
         process.StartInfo.RedirectStandardError = true;
         process.StartInfo.CreateNoWindow = true;
         foreach (var argument in arguments)
+        {
             process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start(), $"Failed to start Blender for {operation}.");
         var stdout = process.StandardOutput.ReadToEnd();
         var stderr = process.StandardError.ReadToEnd();
@@ -1076,7 +1092,10 @@ public sealed class PsxBlendColourPulseTests
         process.StartInfo.RedirectStandardError = true;
         process.StartInfo.CreateNoWindow = true;
         foreach (var argument in arguments)
+        {
             process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start(), $"Failed to start Blender for {operation}.");
         process.StandardInput.BaseStream.Write(input);
         process.StandardInput.Close();
@@ -1089,15 +1108,17 @@ public sealed class PsxBlendColourPulseTests
     }
 
     private static void AssertColorsClose(
-        IReadOnlyList<float[]> expected,
-        IReadOnlyList<float[]> actual,
+        List<float[]> expected,
+        List<float[]> actual,
         float tolerance)
     {
         Assert.Equal(expected.Count, actual.Count);
         for (var i = 0; i < expected.Count; i++)
         {
             for (var component = 0; component < 4; component++)
+            {
                 Assert.InRange(Math.Abs(expected[i][component] - actual[i][component]), 0f, tolerance);
+            }
         }
     }
 
@@ -1148,7 +1169,10 @@ public sealed class PsxBlendColourPulseTests
         {
             var interval = channel.Intervals[index];
             if (interval == 0 || time < interval)
+            {
                 break;
+            }
+
             time -= interval;
             index = (index + 1) % channel.PortableKeys.Count;
         }
@@ -1202,6 +1226,8 @@ public sealed class PsxBlendColourPulseTests
         List<float[]> BaseColors,
         List<float[]> LateColors);
 
+    // Constructed by System.Text.Json when reading the external Blender report.
+    [JetBrains.Annotations.UsedImplicitly]
     private sealed record RealPulseReport(
         string Name,
         int GroupCount,
@@ -1220,6 +1246,8 @@ public sealed class PsxBlendColourPulseTests
         float FrameOneMaxDifference,
         float LaterMaxDifference);
 
+    // Constructed by System.Text.Json when reading the external Blender report.
+    [JetBrains.Annotations.UsedImplicitly]
     private sealed record RealChannelSample(int Code, float[] LaterColor);
 
     private sealed class TempDirectory : IDisposable
@@ -1234,7 +1262,10 @@ public sealed class PsxBlendColourPulseTests
             if (!Path.StartsWith(root.TrimEnd(System.IO.Path.DirectorySeparatorChar,
                         System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase))
+            {
                 throw new InvalidOperationException("Pulse evidence path escapes TestOutput.");
+            }
+
             Directory.CreateDirectory(Path);
         }
 

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -21,7 +21,7 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
         var clips = GbaSkaterModel.ReadClips(rom, model);
 
@@ -34,11 +34,16 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
             Assert.Equal(clip.TickCount, frames.Length);
             Assert.All(frames, f => Assert.InRange(f, 0, model.FrameCount - 1));
             if (frames.Length == 0)
+            {
                 continue;
+            }
+
             nonEmpty++;
             referenced.UnionWith(frames);
             if (frames.Distinct().Count() == 1)
+            {
                 singlePose++;
+            }
         }
 
         // The four authored-empty clips; every other clip plays 5..97 ticks.
@@ -124,7 +129,9 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
         Assert.Equal(ticks.Length, channel.KeyCount);
         Assert.Empty(animation.Channels);
         for (var tick = 0; tick < ticks.Length; tick++)
+        {
             Assert.Equal(tick / GbaAnimatedModelWriter.TicksPerSecond, channel.Times[tick]);
+        }
 
         // Every key applies exactly one target at full weight, and base + that
         // target is the ROM's pose for the tick — the per-frame anchor bytes
@@ -143,11 +150,13 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
             // Exactly one target at full weight, or none at all — all-zero
             // weights are how a tick shows the base pose.
             var applied = Enumerable.Range(0, channel.TargetCount)
-                .Where(t => channel.Weights[tick * channel.TargetCount + t] != 0f)
+                .Where(t => !channel.Weights[tick * channel.TargetCount + t].Equals(0f))
                 .ToArray();
             Assert.True(applied.Length <= 1);
             if (applied.Length == 1)
+            {
                 Assert.Equal(1f, channel.Weights[tick * channel.TargetCount + applied[0]]);
+            }
 
             var pose = GbaSkaterModel.ReadFrameVertices(rom, model, ticks[tick])
                 .SelectMany(sub => sub.Select(GbaModelGeometryWriter.ToGlb))
@@ -158,7 +167,9 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
                     ? primitive.MorphTargets![applied[0]].PositionDeltas
                     : new Vector3[primitive.Vertices.Length];
                 for (var v = 0; v < primitive.Vertices.Length; v++)
+                {
                     Assert.Contains(primitive.Vertices[v].Position + deltas[v], pose);
+                }
             }
         }
     }
@@ -191,9 +202,9 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
         var (glb, triangles) = ModelExportService.BuildGlbBytes(document);
         Assert.NotNull(glb);
         Assert.Equal(234, triangles); // Spider-Man's part set
-        AssertKhronosClean(glb!);
+        AssertKhronosClean(glb);
 
-        using var stream = new MemoryStream(glb!, false);
+        using var stream = new MemoryStream(glb, false);
         var exported = ModelRoot.ReadGLB(stream);
 
         // The cart names clip 20 "Kickflip"; the clip carries its index because a
@@ -216,7 +227,7 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
         var record = rom.AsSpan(
             model.CharacterTableOffset + 13 * GbaSkaterModel.CharacterRecordSize,
@@ -236,7 +247,9 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
     {
         var validator = FindKhronosValidator();
         if (validator == null)
+        {
             return;
+        }
 
         var path = Path.Combine(
             Path.GetTempPath(), "nmt-gba-animation-" + Guid.NewGuid().ToString("N") + ".glb");
@@ -255,7 +268,7 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
             startInfo.ArgumentList.Add(path);
             using var process = Process.Start(startInfo);
             Assert.NotNull(process);
-            var stdout = process!.StandardOutput.ReadToEnd();
+            var stdout = process.StandardOutput.ReadToEnd();
             var stderr = process.StandardError.ReadToEnd();
             Assert.True(process.WaitForExit(60_000), "Khronos glTF Validator timed out");
             Assert.True(process.ExitCode == 0,
@@ -275,7 +288,10 @@ public sealed class GbaSkaterAnimationTests(TestPaths paths)
             var candidate = Path.Combine(
                 directory, "tools", "vendor", "gltf-validator", "gltf_validator.exe");
             if (File.Exists(candidate))
+            {
                 return candidate;
+            }
+
             directory = Path.GetDirectoryName(directory);
         }
 

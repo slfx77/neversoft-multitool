@@ -101,7 +101,9 @@ public sealed class SourceSafeOutputFileTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

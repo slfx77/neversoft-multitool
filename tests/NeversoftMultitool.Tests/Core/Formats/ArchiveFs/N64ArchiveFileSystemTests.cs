@@ -23,17 +23,17 @@ public sealed class N64ArchiveFileSystemTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        using var fs = ArchiveFileSystem.TryOpen(romPath!);
+        using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
-        Assert.Equal(ArchiveAssetType.N64, fs!.Type);
+        Assert.Equal(ArchiveAssetType.N64, fs.Type);
 
         // Same listing the extraction paths produce.
-        Assert.Equal(N64RomArchive.GetFileList(romPath!).Count, fs.Entries.Count);
+        Assert.Equal(N64RomArchive.GetFileList(romPath).Count, fs.Entries.Count);
 
         // Full-path lookup with Directory/Name split entries.
         var abutton = fs.FindByPath("textures/0000_abutton.tex.n64");
         Assert.NotNull(abutton);
-        Assert.Equal("textures", abutton!.Directory);
+        Assert.Equal("textures", abutton.Directory);
         Assert.Equal("0000_abutton.tex.n64", abutton.Name);
 
         // Entry bytes are the carved asset verbatim and decode in place.
@@ -44,7 +44,7 @@ public sealed class N64ArchiveFileSystemTests(TestPaths paths)
 
         var image = fs.FindByPath("images/003.img.n64");
         Assert.NotNull(image);
-        Assert.Equal(512, N64TexFile.Decode(fs.ReadEntry(image!)).Width);
+        Assert.Equal(512, N64TexFile.Decode(fs.ReadEntry(image)).Width);
 
         // ReadEntry hands out copies — a consumer mutation must not poison
         // later reads of the same entry.

@@ -44,9 +44,9 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
         {
             var romPath = paths.FindSampleFile(build, rom);
             Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-            var backend = ArchiveAssetBackend.TryOpen(romPath!);
+            var backend = ArchiveAssetBackend.TryOpen(romPath);
             Assert.NotNull(backend);
-            using var fileSystem = backend!.FileSystem;
+            using var fileSystem = backend.FileSystem;
 
             var actual = new Expected();
             foreach (var entry in backend.Entries.Where(static entry =>
@@ -59,19 +59,22 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
                 var renderBankId = N64ModelCompanions.TryReadRenderBankId(source);
                 if (shell == null || renderData == null
                                   || !TryGetLastAnimationHeader(shellData, out var tag, out var rawClipCount))
+                {
                     continue;
+                }
 
                 var meshes = N64RenderBankFile.Parse(renderData);
                 var byNode = meshes.GroupBy(static mesh => mesh.NodeIndex)
                     .ToDictionary(static group => group.Key, static group => group.ToArray());
                 var placements = shell.Objects.Select((obj, index) => (Object: obj, Index: index))
                     .Where(item => byNode.TryGetValue(item.Object.MeshIndex, out var matches)
-                                   && matches.Length == 1
-                                   && matches[0].Triangles.Count > 0)
+                                   && matches is [{ Triangles.Count: > 0 }])
                     .Select(item => (item.Index, Mesh: byNode[item.Object.MeshIndex][0]))
                     .ToArray();
                 if (placements.Length == 0)
+                {
                     continue;
+                }
 
                 actual.Animated++;
                 actual.RawClips += rawClipCount;
@@ -112,9 +115,7 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
                                      && (interpretationsCoincide
                                          || relativeLookupFails
                                          || positionalHierarchy);
-                var exactRelativeEligible = shell.IsSuperModel
-                                            && !shell.HasHierarchy
-                                            && shell.Objects.Count == 12
+                var exactRelativeEligible = shell is { IsSuperModel: true, HasHierarchy: false, Objects.Count: 12 }
                                             && meshes.Count == 12
                                             && placements.Length == shell.Objects.Count
                                             && uniqueNodes
@@ -128,16 +129,24 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
                     shellData, shell, renderData, renderBankId, meshes));
 
                 if (legacyCoincident)
+                {
                     actual.LegacyCoincident++;
+                }
                 else if (uniqueNodes && globalInRange)
                 {
                     residualGlobalAndUnique++;
                     if (relativeLookupFails)
+                    {
                         residualProvenByRelativeOutOfRange++;
+                    }
                     else if (positionalHierarchy)
+                    {
                         residualProvenByHierarchicalPartOrder++;
+                    }
                     else if (exactRelativeEligible)
+                    {
                         residualProvenByExactRelativePayload++;
+                    }
                 }
 
                 if (eligible)
@@ -293,31 +302,51 @@ public sealed class N64MultiPlacementAuditTests(TestPaths paths)
         lastTag = 0;
         lastClipCount = 0;
         if (data.Length < 12)
+        {
             return false;
+        }
 
         var cursorValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4));
         if (cursorValue > int.MaxValue)
+        {
             return false;
+        }
+
         var cursor = (int)cursorValue;
         var found = false;
         for (var chunk = 0; chunk < 64 && cursor + 4 <= data.Length; chunk++)
         {
             var tag = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor));
             if (tag == uint.MaxValue)
+            {
                 return found;
+            }
+
             if (cursor + 8 > data.Length)
+            {
                 return false;
+            }
+
             var length = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor + 4));
             var next = (long)cursor + 8 + length;
             if (next > data.Length)
+            {
                 return false;
+            }
+
             if (tag is PsxMeshFile.HierChunkV1Tag or PsxMeshFile.HierChunkV2Tag)
             {
                 if (length < 4)
+                {
                     return false;
+                }
+
                 var countValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor + 8));
                 if (countValue is 0 or > 4096)
+                {
                     return false;
+                }
+
                 lastTag = tag;
                 lastClipCount = (int)countValue;
                 found = true;

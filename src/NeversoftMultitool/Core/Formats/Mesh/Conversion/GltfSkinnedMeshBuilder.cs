@@ -1,3 +1,4 @@
+using System.Collections;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
@@ -19,10 +20,12 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         PrimitiveBuilder<MaterialBuilder, VertexPositionNormal, TMaterial, VertexJoints4>,
         List<(int A, int B, int C)>> _skinnedTriangles = [];
 
-    IReadOnlyCollection<IPrimitiveReader<MaterialBuilder>> IMeshBuilder<MaterialBuilder>.Primitives =>
-        ReadPrimitives().ToArray();
+    private IPrimitiveReader<MaterialBuilder>[] _primitiveReaders = [];
 
-    bool IMeshBuilder<MaterialBuilder>.IsEmpty => !ReadPrimitives().Any();
+    IReadOnlyCollection<IPrimitiveReader<MaterialBuilder>> IMeshBuilder<MaterialBuilder>.Primitives =>
+        _primitiveReaders;
+
+    bool IMeshBuilder<MaterialBuilder>.IsEmpty => _primitiveReaders.Length == 0;
 
     // This is an export-only view. Callers must append complete skinned triangles,
     // not mutate the underlying point topology through the general builder API.
@@ -39,10 +42,13 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
     IMeshBuilder<MaterialBuilder> IMeshBuilder<MaterialBuilder>.Clone(
         Func<MaterialBuilder, MaterialBuilder> materialCloneCallback)
     {
-        var clone = new GltfSkinnedMeshBuilder<TMaterial>(Name) { Extras = Extras?.DeepClone() };
         // These are already-preprocessed vertices. Do not normalize or quantize them again.
-        clone.VertexPreprocessor = null;
-        foreach (var source in ReadPrimitives())
+        var clone = new GltfSkinnedMeshBuilder<TMaterial>(Name)
+        {
+            Extras = Extras?.DeepClone(),
+            VertexPreprocessor = null
+        };
+        foreach (var source in _primitiveReaders)
         {
             var material = materialCloneCallback is null ? source.Material : materialCloneCallback(source.Material);
             if (material is null)
@@ -118,6 +124,7 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         {
             triangles = [];
             _skinnedTriangles.Add(primitive, triangles);
+            _primitiveReaders = ReadPrimitives().ToArray();
         }
 
         triangles.Add((ia, ib, ic));
@@ -155,8 +162,7 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
         public IReadOnlyList<(int A, int B)> Lines => [];
         public IReadOnlyList<(int A, int B, int C)> Triangles => triangles;
 
-        public IReadOnlyList<(int A, int B, int C, int? D)> Surfaces =>
-            triangles.Select(static triangle => (triangle.A, triangle.B, triangle.C, (int?)null)).ToArray();
+        public IReadOnlyList<(int A, int B, int C, int? D)> Surfaces { get; } = new TriangleSurfaceList(triangles);
 
         public IReadOnlyList<int> GetIndices()
         {
@@ -170,5 +176,27 @@ internal sealed class GltfSkinnedMeshBuilder<TMaterial>(string name) :
 
             return indices;
         }
+    }
+
+    private sealed class TriangleSurfaceList(IReadOnlyList<(int A, int B, int C)> triangles)
+        : IReadOnlyList<(int A, int B, int C, int? D)>
+    {
+        public int Count => triangles.Count;
+
+        public (int A, int B, int C, int? D) this[int index]
+        {
+            get
+            {
+                var triangle = triangles[index];
+                return (triangle.A, triangle.B, triangle.C, null);
+            }
+        }
+
+        public IEnumerator<(int A, int B, int C, int? D)> GetEnumerator()
+        {
+            return triangles.Select(static triangle => (triangle.A, triangle.B, triangle.C, (int?)null)).GetEnumerator();
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

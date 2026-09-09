@@ -55,7 +55,9 @@ public class Vid1DecoderTests(TestPaths paths)
     private string? FindCanonicalVid(string relativePath)
     {
         if (!paths.HasSampleBuilds)
+        {
             return null;
+        }
 
         var candidate = Path.Combine(paths.SampleBuildsDir!, ThawGcFinalBuild, relativePath);
         return File.Exists(candidate) ? candidate : null;
@@ -69,8 +71,8 @@ public class Vid1DecoderTests(TestPaths paths)
     {
         Assert.SkipWhen(path is null,
             $"External fixture {ThawGcFinalBuild}/{relativePath.Replace('\\', '/')} is not available");
-        Assert.Equal(expectedSize, new FileInfo(path!).Length);
-        var file = Vid1VideoFile.Parse(path!);
+        Assert.Equal(expectedSize, new FileInfo(path).Length);
+        var file = Vid1VideoFile.Parse(path);
         Assert.Equal(VidWidth, file.Width);
         Assert.Equal(VidHeight, file.Height);
         Assert.Equal(expectedFrameCount, file.FrameCount);
@@ -109,7 +111,9 @@ public class Vid1DecoderTests(TestPaths paths)
             // If a pixel is non-zero, it must not be the (0,G,0) green
             // that indicates the uninit-chroma bug.
             if (rgb[0] == 0 && rgb[2] == 0 && rgb[1] > 100)
+            {
                 Assert.Fail($"pixel {rgb[0]},{rgb[1]},{rgb[2]} is the known-bad green fallback");
+            }
         });
     }
 
@@ -167,9 +171,14 @@ public class Vid1DecoderTests(TestPaths paths)
         {
             var decoded = withBDecoder.DecodeFrame(file.Frames[i]);
             if (i == targetIndex)
+            {
                 bFrame = decoded;
+            }
+
             if (i == targetIndex + 1)
+            {
                 nextAfterB = decoded;
+            }
         }
 
         var skipBDecoder = new Vid1Decoder(file);
@@ -177,7 +186,9 @@ public class Vid1DecoderTests(TestPaths paths)
         for (var i = 0; i <= targetIndex + 1; i++)
         {
             if (i == targetIndex)
+            {
                 continue;
+            }
 
             nextWithoutB = skipBDecoder.DecodeFrame(file.Frames[i]);
         }
@@ -244,7 +255,10 @@ public class Vid1DecoderTests(TestPaths paths)
         var sw = Stopwatch.StartNew();
         var decoded = 0;
         while (decoded < frameLimit && provider.DecodeNextFrame() != null)
+        {
             decoded++;
+        }
+
         sw.Stop();
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
@@ -273,7 +287,10 @@ public class Vid1DecoderTests(TestPaths paths)
         var sw = Stopwatch.StartNew();
         var decoded = 0;
         while (decoded < frameLimit && provider.TryDecodeNextFrame(destination, out _))
+        {
             decoded++;
+        }
+
         sw.Stop();
         var allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
 
@@ -366,7 +383,9 @@ public class Vid1DecoderTests(TestPaths paths)
         var decoder = new Vid1Decoder(file);
         Vid1DecodedFrame? result = null;
         for (var i = 0; i <= 3; i++)
+        {
             result = decoder.DecodeFrame(file.Frames[i]);
+        }
 
         Assert.NotNull(result);
 
@@ -414,7 +433,9 @@ public class Vid1DecoderTests(TestPaths paths)
         {
             var frame = provider.DecodeNextFrame();
             if (frame == null)
+            {
                 break;
+            }
 
             sha.AppendData(BitConverter.GetBytes(frame.FrameIndex));
             sha.AppendData(BitConverter.GetBytes(frame.Bgra8.Length));

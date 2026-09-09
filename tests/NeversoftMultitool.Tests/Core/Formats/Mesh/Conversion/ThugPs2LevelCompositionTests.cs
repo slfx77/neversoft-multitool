@@ -6,6 +6,11 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
 {
+    private static readonly string[] ExpectedSceneNames =
+    [
+        "mainmenu", "mainmenu_net", "nj_skateshop", "nj_skateshop_net", "SJ", "SJ_net"
+    ];
+
     private const string Build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string SceneSuffix = ".geom.ps2";
 
@@ -14,7 +19,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var levelsRoot = GetLevelsRoot(manifest!);
+        var levelsRoot = GetLevelsRoot(manifest);
         var allScenes = FindScenes(levelsRoot);
         var mains = allScenes
             .Select(path => (
@@ -100,7 +105,9 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
                     var material = document.Materials[primitive.MaterialIndex];
                     Assert.StartsWith(expectedPrefix, material.Name, StringComparison.Ordinal);
                     if (material.TextureIndex is not { } textureIndex)
+                    {
                         continue;
+                    }
 
                     var texture = document.Textures[textureIndex];
                     Assert.StartsWith(expectedPrefix, texture.Name, StringComparison.Ordinal);
@@ -142,19 +149,16 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             }
 
             if (ownership.IsNetworkVariant)
+            {
                 networkCount++;
+            }
 
             triangleCount += document.TriangleCount;
         }
 
         Assert.Equal(32, skyCount);
         Assert.Equal(19, networkCount);
-        Assert.Equal(new[]
-        {
-            "mainmenu", "mainmenu_net",
-            "nj_skateshop", "nj_skateshop_net",
-            "SJ", "SJ_net"
-        }.Order(StringComparer.OrdinalIgnoreCase), noSky.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(ExpectedSceneNames.Order(StringComparer.OrdinalIgnoreCase), noSky.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(1_481_704, triangleCount);
         Assert.Equal(14_762, emittedTextureCount);
         Assert.Equal(94_826, boundMaterialCount);
@@ -167,7 +171,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG PS2 shipping Levels.qb is not available");
-        var buildRoot = GetBuildRoot(manifest!);
+        var buildRoot = GetBuildRoot(manifest);
         var wadPath = Path.Combine(buildRoot, "SKATE5.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG PS2 SKATE5.WAD is not available");
 
@@ -176,7 +180,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            Assert.Equal(9_591, backend!.Entries.Count);
+            Assert.Equal(9_591, backend.Entries.Count);
             Assert.Equal(
                 backend.Entries.Count,
                 backend.Entries.Select(static entry => NormalizeArchivePath(entry.FullName))
@@ -224,17 +228,27 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
                     true);
 
                 if (ownership.IsNetworkVariant)
+                {
                     networkCount++;
+                }
+
                 if (ownership.SkySceneName != null)
+                {
                     skyCount++;
+                }
+
                 foreach (var material in document.Materials.Where(static material =>
                              material.TextureIndex != null))
                 {
                     boundMaterials++;
                     if (material.Name.StartsWith("sky__", StringComparison.Ordinal))
+                    {
                         skyBoundMaterials++;
+                    }
                     else
+                    {
                         levelBoundMaterials++;
+                    }
                 }
 
                 triangles += document.TriangleCount;
@@ -258,8 +272,8 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             Assert.NotNull(archiveNj);
             var looseNjPath = FindLevelScene("NJ");
             Assert.NotNull(looseNjPath);
-            var looseNj = Parse(parser, looseNjPath!);
-            var (archiveGlb, archiveTriangles) = ModelExportService.BuildGlbBytes(archiveNj!);
+            var looseNj = Parse(parser, looseNjPath);
+            var (archiveGlb, archiveTriangles) = ModelExportService.BuildGlbBytes(archiveNj);
             var (looseGlb, looseTriangles) = ModelExportService.BuildGlbBytes(looseNj);
             Assert.Equal(looseTriangles, archiveTriangles);
             Assert.Equal(looseGlb, archiveGlb);
@@ -279,8 +293,8 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             "THUG PS2 NJ normal and network GEOMs are not both available");
 
         var parser = new MeshModelParser();
-        var normal = Parse(parser, normalPath!);
-        var network = Parse(parser, networkPath!);
+        var normal = Parse(parser, normalPath);
+        var network = Parse(parser, networkPath);
         var normalOwnership = Assert.Single(
             normal.NativeMetadata.OfType<ThugPs2LevelCompositionMetadata>());
         var networkOwnership = Assert.Single(
@@ -318,9 +332,9 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             temp.Path, "SKATE5", "Scripts", "game", "Levels.qb");
         var contextFreeMain = Path.Combine(
             temp.Path, "standalone", "NJ.geom.ps2");
-        CopyFile(manifest!, copiedManifest);
-        CopyFile(sourceMain!, canonicalMain);
-        CopyFile(sourceMain!, contextFreeMain);
+        CopyFile(manifest, copiedManifest);
+        CopyFile(sourceMain, canonicalMain);
+        CopyFile(sourceMain, contextFreeMain);
 
         if (materializeMalformedSky)
         {
@@ -370,16 +384,16 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         Assert.SkipWhen(manifest == null || sourceMain == null,
             "THUG PS2 manifest and NJ main are not available");
         Assert.True(ThugPs2LevelManifest.TryResolve(
-            sourceMain!,
+            sourceMain,
             out var sourceComposition,
             TestContext.Current.CancellationToken));
         Assert.NotNull(sourceComposition);
-        Assert.NotNull(sourceComposition!.SkyScenePath);
+        Assert.NotNull(sourceComposition.SkyScenePath);
         Assert.NotNull(sourceComposition.LevelTexturePath);
         Assert.NotNull(sourceComposition.SkyTexturePath);
 
         using var temp = new TempDirectory();
-        var sourceSkate5Root = Directory.GetParent(GetLevelsRoot(manifest!))!.FullName;
+        var sourceSkate5Root = Directory.GetParent(GetLevelsRoot(manifest))!.FullName;
         var copiedSkate5Root = Path.Combine(temp.Path, "SKATE5");
 
         string CopyOwned(string source)
@@ -391,7 +405,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             return destination;
         }
 
-        CopyOwned(manifest!);
+        CopyOwned(manifest);
         var copiedMain = CopyOwned(sourceComposition.LevelScenePath);
         CopyOwned(sourceComposition.SkyScenePath!);
         CopyOwned(sourceComposition.LevelTexturePath!);
@@ -438,12 +452,12 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         Assert.SkipWhen(manifest == null || sourceMain == null,
             "THUG PS2 manifest and NJ main are not available");
         Assert.True(ThugPs2LevelManifest.TryResolve(
-            sourceMain!,
+            sourceMain,
             out var sourceComposition,
             TestContext.Current.CancellationToken));
         Assert.NotNull(sourceComposition!.SkyScenePath);
 
-        var sourceSkate5Root = Directory.GetParent(GetLevelsRoot(manifest!))!.FullName;
+        var sourceSkate5Root = Directory.GetParent(GetLevelsRoot(manifest))!.FullName;
         var rawPre = Path.Combine(sourceSkate5Root, "Pre", "NJscn.pre");
         Assert.SkipWhen(!File.Exists(rawPre), "THUG PS2 raw NJscn.pre is not available");
         using var temp = new TempDirectory();
@@ -458,7 +472,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             return destination;
         }
 
-        CopyRelative(manifest!);
+        CopyRelative(manifest);
         var copiedMain = CopyRelative(sourceComposition.LevelScenePath);
         CopyRelative(sourceComposition.SkyScenePath!);
         CopyRelative(rawPre);
@@ -472,7 +486,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
 
         var parser = new MeshModelParser();
         var rawOnly = Parse(parser, copiedMain);
-        var extracted = Parse(parser, sourceMain!);
+        var extracted = Parse(parser, sourceMain);
         Assert.Equal(853, rawOnly.Textures.Count);
         Assert.Equal(5_594, rawOnly.Materials.Count(static material =>
             material.TextureIndex != null));
@@ -521,7 +535,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
         cancelled.Cancel();
 
         Assert.Throws<OperationCanceledException>(() =>
-            Parse(new MeshModelParser(), main!, cancelled.Token));
+            Parse(new MeshModelParser(), main, cancelled.Token));
     }
 
     private string? FindShippingManifest()
@@ -601,7 +615,7 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             FileName = source.EntryName,
             OutputStem = Path.GetFileName(path)[..^SceneSuffix.Length],
             SourceKind = ModelSourceKind.Ps2Geom,
-            CancellationToken = cancellationToken == default
+            CancellationToken = cancellationToken == CancellationToken.None
                 ? TestContext.Current.CancellationToken
                 : cancellationToken
         });
@@ -659,7 +673,9 @@ public sealed class ThugPs2LevelCompositionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

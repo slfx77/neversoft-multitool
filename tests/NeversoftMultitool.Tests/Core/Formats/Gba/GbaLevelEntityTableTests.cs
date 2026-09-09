@@ -15,7 +15,7 @@ public sealed class GbaLevelEntityTableTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        return File.ReadAllBytes(romPath!);
+        return File.ReadAllBytes(romPath);
     }
 
     /// <summary>
@@ -59,7 +59,9 @@ public sealed class GbaLevelEntityTableTests(TestPaths paths)
         {
             if (tables[i].Offset + 4 + tables[i].Count * GbaLevelEntityTable.RecordBytes
                 == tables[i + 1].Offset)
+            {
                 adjacent++;
+            }
         }
 
         Assert.Equal(13, adjacent);
@@ -75,7 +77,7 @@ public sealed class GbaLevelEntityTableTests(TestPaths paths)
     public void EveryEntityLandsInsideItsOwnLevelsGrid()
     {
         var rom = Rom();
-        var checked_ = 0;
+        var checkedCount = 0;
         foreach (var rec in GbaLevelEntityTable.FindLevelRecordOffsets(rom))
         {
             var grid = GbaCollisionSurface.TryLoad(rom, rec);
@@ -84,16 +86,16 @@ public sealed class GbaLevelEntityTableTests(TestPaths paths)
             {
                 Assert.InRange(e.CellX, 0, grid.Width - 1);
                 Assert.InRange(e.CellY, 0, grid.Height - 1);
-                checked_++;
+                checkedCount++;
             }
         }
 
-        Assert.Equal(510, checked_);
+        Assert.Equal(510, checkedCount);
     }
 
     /// <summary>
-    ///     The field shapes a decode has to explain. None of these is a decode: they
-    ///     are the constraints one would have to satisfy.
+    ///     The field shapes a decoder has to explain. These are constraints that a
+    ///     decoding algorithm must satisfy, rather than an implementation.
     /// </summary>
     [Fact]
     public void TheUndecodedFieldsHaveShapesWorthPinning()

@@ -11,7 +11,7 @@ public sealed class StandardMidiFile
     public const int MaximumTimelineSeconds = 86400;
 
     private StandardMidiFile(int format, int division, byte[] headerExtension,
-        IReadOnlyList<Track> tracks, IReadOnlyList<OtherChunk> otherChunks, CancellationToken token)
+        IReadOnlyList<MidiTrack> tracks, IReadOnlyList<OtherChunk> otherChunks, CancellationToken token)
     {
         Format = format;
         Division = division;
@@ -37,13 +37,15 @@ public sealed class StandardMidiFile
             var tempo = 500000;
             var smpte = (division & 0x8000) != 0;
             var fps = smpte ? -(sbyte)(division >> 8) : 0;
+            var framesPerSecondNumerator = fps == 29 ? 30000L : fps;
+            var smpteTickMultiplier = fps == 29 ? 1001 : 1;
             var denominator = smpte
-                ? (fps == 29 ? 30000L : fps) * (division & 255)
+                ? framesPerSecondNumerator * (division & 255)
                 : division * 1000000L;
             foreach (var item in events)
             {
                 token.ThrowIfCancellationRequested();
-                var multiplier = smpte ? fps == 29 ? 1001 : 1 : tempo;
+                var multiplier = smpte ? smpteTickMultiplier : tempo;
                 var increment = checked((item.Tick - previousTick) * multiplier);
                 numerator = checked(numerator + increment);
                 if (numerator > denominator * MaximumTimelineSeconds)
@@ -68,7 +70,7 @@ public sealed class StandardMidiFile
     public int Format { get; }
     public int Division { get; }
     public byte[] HeaderExtension { get; }
-    public IReadOnlyList<Track> Tracks { get; }
+    public IReadOnlyList<MidiTrack> Tracks { get; }
     public IReadOnlyList<OtherChunk> OtherChunks { get; }
     public IReadOnlyList<Timeline> Timelines { get; }
     public bool HasNonConductorTempo { get; }
@@ -122,7 +124,7 @@ public sealed class StandardMidiFile
             }
 
             var extension = header.Take(headerLength - 6).ToArray();
-            var tracks = new List<Track>();
+            var tracks = new List<MidiTrack>();
             var otherChunks = new List<OtherChunk>();
             var totalEvents = 0;
             var chunks = 0;
@@ -145,7 +147,7 @@ public sealed class StandardMidiFile
                     }
 
                     var events = ReadTrack(raw, tracks.Count, ref totalEvents, token);
-                    tracks.Add(new Track(tracks.Count, offset + 8, raw.Length, events));
+                    tracks.Add(new MidiTrack(tracks.Count, offset + 8, raw.Length, events));
                 }
                 else
                 {
@@ -166,11 +168,11 @@ public sealed class StandardMidiFile
         }
     }
 
-    private static List<Event> ReadTrack(ReadOnlySpan<byte> raw, int track, ref int totalEvents,
+    private static List<MidiEvent> ReadTrack(ReadOnlySpan<byte> raw, int track, ref int totalEvents,
         CancellationToken token)
     {
         var cursor = new Cursor(raw);
-        var events = new List<Event>();
+        var events = new List<MidiEvent>();
         byte running = 0;
         long tick = 0;
         var ended = false;
@@ -237,7 +239,7 @@ public sealed class StandardMidiFile
                 throw new InvalidDataException("Unsupported status in MIDI track.");
             }
 
-            events.Add(new Event(track, events.Count, offset, cursor.Position - offset, delta, tick,
+            events.Add(new MidiEvent(track, events.Count, offset, cursor.Position - offset, delta, tick,
                 status, meta, omitted, payload));
         }
 
@@ -249,7 +251,7 @@ public sealed class StandardMidiFile
         return events;
     }
 
-    public sealed record Event(
+    public sealed record MidiEvent(
         int Track,
         int Order,
         int Offset,
@@ -297,11 +299,11 @@ public sealed class StandardMidiFile
         }
     }
 
-    public sealed record Track(int Index, int Offset, int Length, IReadOnlyList<Event> Events);
+    public sealed record MidiTrack(int Index, int Offset, int Length, IReadOnlyList<MidiEvent> Events);
 
     public sealed record OtherChunk(byte[] Id, int Offset, byte[] Payload);
 
-    public sealed record Timeline(int Sequence, IReadOnlyList<Event> Events, Time Duration);
+    public sealed record Timeline(int Sequence, IReadOnlyList<MidiEvent> Events, Time Duration);
 
     private ref struct Cursor(ReadOnlySpan<byte> data)
     {

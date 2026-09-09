@@ -100,9 +100,9 @@ public class PakArchiveXenTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(P8Build, "dbgq.pak.xen");
         Assert.SkipWhen(pakPath is null, "P8 X360 dbgq.pak.xen not found");
 
-        Assert.True(PakArchive.IsPakArchive(pakPath!));
+        Assert.True(PakArchive.IsPakArchive(pakPath));
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.Equal(2, entries.Count);
         Assert.Equal("911201C0.qb.xen", entries[0].Name);
         Assert.Equal(0x468, entries[0].Size);
@@ -112,7 +112,7 @@ public class PakArchiveXenTests(TestPaths paths)
         var outputDir = Path.Combine(Path.GetTempPath(), $"xen_pak_test_{Guid.NewGuid():N}");
         try
         {
-            PakArchive.ExtractFiles(pakPath!, outputDir);
+            PakArchive.ExtractFiles(pakPath, outputDir);
             var bigQb = Path.Combine(outputDir, "dbgq.pak", "944E720D.qb.xen");
             var data = File.ReadAllBytes(bigQb);
             Assert.Equal(0x2A7BC, data.Length);
@@ -125,7 +125,9 @@ public class PakArchiveXenTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -135,7 +137,7 @@ public class PakArchiveXenTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawBuild, "qb.pak.xen");
         Assert.SkipWhen(pakPath is null, "THAW X360 qb.pak.xen not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.Equal(267, entries.Count);
         Assert.All(entries, e => Assert.True(e.Size > 0, $"Entry {e.Name} has zero size"));
         Assert.Contains(entries, e =>
@@ -152,7 +154,7 @@ public class PakArchiveXenTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawBuild, "cap_assets_sfx.pak.xen");
         Assert.SkipWhen(pakPath is null, "THAW X360 cap_assets_sfx.pak.xen not found");
 
-        Assert.False(PakArchive.IsPakArchive(pakPath!));
+        Assert.False(PakArchive.IsPakArchive(pakPath));
     }
 
     [CorpusFact]
@@ -161,7 +163,7 @@ public class PakArchiveXenTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(PgBuild, "qb.pak.xen");
         Assert.SkipWhen(pakPath is null, "PG X360 qb.pak.xen not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.Equal(1074, entries.Count);
         Assert.All(entries, e => Assert.True(e.Size > 0, $"Entry {e.Name} has zero size"));
         Assert.All(entries, e => Assert.EndsWith(".xen", e.Name, StringComparison.OrdinalIgnoreCase));
@@ -173,9 +175,9 @@ public class PakArchiveXenTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(P8Build, "dbgq.pak.xen");
         Assert.SkipWhen(pakPath is null, "P8 X360 dbgq.pak.xen not found");
 
-        using var fs = ArchiveFileSystem.TryOpen(pakPath!);
+        using var fs = ArchiveFileSystem.TryOpen(pakPath);
         Assert.NotNull(fs);
-        Assert.Equal(2, fs!.Entries.Count);
+        Assert.Equal(2, fs.Entries.Count);
 
         var big = fs.Entries.Single(e => e.Name == "944E720D.qb.xen");
         var data = fs.ReadEntry(big);

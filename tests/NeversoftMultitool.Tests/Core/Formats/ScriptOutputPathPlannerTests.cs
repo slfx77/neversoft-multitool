@@ -78,7 +78,9 @@ public sealed class ScriptOutputPathPlannerTests
         Assert.Equal("level.qb.q", forward[2]);
         Assert.Equal("level.trg.json", forward[3]);
         for (var index = 0; index < inputs.Length; index++)
+        {
             Assert.Equal(forward[index], reversedBySource[inputs[index].SourcePath]);
+        }
     }
 
     [Fact]
@@ -181,7 +183,9 @@ public sealed class ScriptOutputPathPlannerTests
             if (char.IsHighSurrogate(value[index]))
             {
                 if (index + 1 >= value.Length || !char.IsLowSurrogate(value[index + 1]))
+                {
                     return false;
+                }
 
                 index += 2;
             }

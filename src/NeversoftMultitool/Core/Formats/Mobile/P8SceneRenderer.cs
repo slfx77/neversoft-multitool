@@ -43,7 +43,7 @@ public static class P8SceneRenderer
         {
             for (var x = 0; x < view.Width; x++)
             {
-                Color(backdrop, (y * view.Width + x) * 4,
+                WriteColor(backdrop, (y * view.Width + x) * 4,
                 view.Y + y * view.Scale < file.ViewportHeight / 2 ? environment.UpperColor : environment.LowerColor);
             }
         }
@@ -58,36 +58,36 @@ public static class P8SceneRenderer
             for (var y = y0; y < y1; y++)
             {
                 for (var x = x0; x < x1; x++)
-            {
-                var px = view.X + x * view.Scale;
-                var py = view.Y + y * view.Scale;
-                var destination = (y * view.Width + x) * 4;
-                if (command.Triangle is { } triangle && !InTriangle(px, py, triangle))
+                {
+                    var px = view.X + x * view.Scale;
+                    var py = view.Y + y * view.Scale;
+                    var destination = (y * view.Width + x) * 4;
+                    if (command.Triangle is { } triangle && !InTriangle(px, py, triangle))
                     {
                         continue;
                     }
 
                     if (command.Image is not { } image)
-                {
-                    Color(output, destination, command.Color);
-                    continue;
-                }
+                    {
+                        WriteColor(output, destination, command.Color);
+                        continue;
+                    }
 
-                var sx = px - command.ImageX;
-                var sy = py - command.ImageY;
-                if (command.Tiled)
-                {
-                    sx %= image.Width;
-                    sy %= image.Height;
-                }
+                    var sx = px - command.ImageX;
+                    var sy = py - command.ImageY;
+                    if (command.Tiled)
+                    {
+                        sx %= image.Width;
+                        sy %= image.Height;
+                    }
 
-                if (sx < 0 || sy < 0 || sx >= image.Width || sy >= image.Height)
+                    if (sx < 0 || sy < 0 || sx >= image.Width || sy >= image.Height)
                     {
                         continue;
                     }
 
                     var source = (sy * image.Width + sx) * 4;
-                if (image.Pixels[source + 3] != 0)
+                    if (image.Pixels[source + 3] != 0)
                     {
                         image.Pixels.AsSpan(source, 4).CopyTo(output.AsSpan(destination, 4));
                     }
@@ -471,7 +471,7 @@ public static class P8SceneRenderer
     private static int Normalize(int angle)
     {
         angle %= 360;
-        return angle > 180 ? angle - 360 : angle < -180 ? angle + 360 : angle;
+        return angle switch { > 180 => angle - 360, < -180 => angle + 360, _ => angle };
     }
 
     private static int Ceil(int value, int divisor)
@@ -479,7 +479,7 @@ public static class P8SceneRenderer
         return value / divisor + (value % divisor > 0 ? 1 : 0);
     }
 
-    private static void Color(byte[] pixels, int position, int color)
+    private static void WriteColor(byte[] pixels, int position, int color)
     {
         pixels[position] = (byte)(color >> 16);
         pixels[position + 1] = (byte)(color >> 8);

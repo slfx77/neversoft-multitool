@@ -42,14 +42,16 @@ public sealed class AnimationDiscoveryArchiveScopingTests
         finally
         {
             if (File.Exists(archivePath))
+            {
                 File.Delete(archivePath);
+            }
         }
     }
 
     private static byte[] BuildSkaHeader()
     {
         // One PLATFORM track needs its Q/T count bytes after the 28-byte
-        // header. Zero counts plus alignment form a valid empty-pose clip;
+        // header. Zero counts plus alignment form a valid empty-pose clip,
         // a header alone is correctly rejected by full archive validation.
         var data = new byte[32];
         BinaryPrimitives.WriteUInt32LittleEndian(data, 1);

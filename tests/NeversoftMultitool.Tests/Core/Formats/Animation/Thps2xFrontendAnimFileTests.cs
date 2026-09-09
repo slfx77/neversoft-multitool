@@ -111,7 +111,9 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
     {
         var node = Node("leaf", "close");
         for (var i = 0; i < Thps2XFrontendAnimFile.MaxDepth; i++)
+        {
             node = Node($"node{i}", "close", children: [node]);
+        }
 
         var ex = Assert.Throws<InvalidDataException>(() => Thps2XFrontendAnimFile.Parse(BuildFile(1f, node)));
         Assert.Contains("nesting exceeds", ex.Message, StringComparison.Ordinal);
@@ -122,7 +124,9 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
     {
         var node = Node("leaf", "close");
         for (var i = 1; i < Thps2XFrontendAnimFile.MaxDepth; i++)
+        {
             node = Node($"node{i}", "close", children: [node]);
+        }
 
         var animation = Thps2XFrontendAnimFile.Parse(BuildFile(1f, node));
 
@@ -210,7 +214,7 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         var path = GetFrontendFile("TitleBG.ANIM");
         Assert.SkipWhen(path == null, "THPS2X frontend corpus is not available");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         var animation = Thps2XFrontendAnimFile.Parse(data);
 
         Assert.Equal(346, data.Length);
@@ -231,7 +235,7 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         var path = GetFrontendFile("CareerSelectFileMenuLeftScroll.ANIM");
         Assert.SkipWhen(path == null, "THPS2X frontend corpus is not available");
 
-        var animation = Thps2XFrontendAnimFile.Parse(File.ReadAllBytes(path!));
+        var animation = Thps2XFrontendAnimFile.Parse(File.ReadAllBytes(path));
 
         var root = Assert.Single(animation.Roots);
         Assert.Equal("career name 01", root.Name);
@@ -249,7 +253,7 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         var frontend = GetFrontendDirectory();
         Assert.SkipWhen(frontend == null, "THPS2X frontend corpus is not available");
 
-        var files = Directory.EnumerateFiles(frontend!, "*", SearchOption.TopDirectoryOnly)
+        var files = Directory.EnumerateFiles(frontend, "*", SearchOption.TopDirectoryOnly)
             .Where(static file => Path.GetExtension(file)
                 .Equals(".anim", StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase)
@@ -272,7 +276,9 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
             nodes += animation.NodeCount;
             keys += animation.KeyCount;
             foreach (var root in animation.Roots)
+            {
                 Visit(root, 0, ref maximumDepth);
+            }
         }
 
         Assert.Equal(921, roots);
@@ -284,14 +290,22 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
     private string? GetFrontendFile(string fileName)
     {
         var directory = GetFrontendDirectory();
-        if (directory == null) return null;
+        if (directory == null)
+        {
+            return null;
+        }
+
         var path = Path.Combine(directory, fileName);
         return File.Exists(path) ? path : null;
     }
 
     private string? GetFrontendDirectory()
     {
-        if (!paths.HasSampleBuilds) return null;
+        if (!paths.HasSampleBuilds)
+        {
+            return null;
+        }
+
         var directory = Path.Combine(paths.SampleBuildsDir!, BuildName, "frontend");
         return Directory.Exists(directory) ? directory : null;
     }
@@ -301,9 +315,14 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         maximumDepth = Math.Max(maximumDepth, depth);
         Assert.Equal(12, node.BaseValues.Length);
         foreach (var key in node.Keys)
+        {
             Assert.Equal(9, key.Values.Length);
+        }
+
         foreach (var child in node.Children)
+        {
             Visit(child, depth + 1, ref maximumDepth);
+        }
     }
 
     private static SyntheticNode Node(
@@ -331,7 +350,10 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         writer.Write(duration);
         writer.Write((uint)roots.Length);
         foreach (var root in roots)
+        {
             WriteNode(writer, root);
+        }
+
         writer.Flush();
         return stream.ToArray();
     }
@@ -342,20 +364,29 @@ public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
         WriteString(writer, node.Name);
         Assert.Equal(12, node.BaseValues.Length);
         foreach (var value in node.BaseValues)
+        {
             writer.Write(value);
+        }
+
         writer.Write((uint)node.Keys.Length);
         writer.Write(node.RawUnknown32);
         foreach (var key in node.Keys)
         {
             Assert.Equal(9, key.Values.Length);
             foreach (var value in key.Values)
+            {
                 writer.Write(value);
+            }
+
             writer.Write(key.RawUnknown16);
             writer.Write(key.TrailingValue);
         }
 
         foreach (var child in node.Children)
+        {
             WriteNode(writer, child);
+        }
+
         WriteString(writer, node.ClosingName);
     }
 

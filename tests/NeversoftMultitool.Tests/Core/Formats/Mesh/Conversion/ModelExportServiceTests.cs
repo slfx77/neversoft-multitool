@@ -249,8 +249,10 @@ public sealed class ModelExportServiceTests
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath) || !File.Exists(scriptPath))
+        {
             Assert.Skip(
                 "Set NEVERSOFT_BLENDER_HELPER and ensure BlenderExporter/import_package.py is copied to run this smoke test.");
+        }
 
         using var temp = new TempDirectory();
         var document = CreateTriangleDocument();
@@ -379,7 +381,10 @@ public sealed class ModelExportServiceTests
         using var stream = entry.Open();
         using var reader = new BinaryReader(stream);
         for (var i = 0; i < 10; i++)
+        {
             _ = reader.ReadSingle();
+        }
+
         Assert.Equal(4096f, reader.ReadSingle());
         Assert.Equal(-2048f, reader.ReadSingle());
         Assert.Equal(595f, reader.ReadSingle());
@@ -519,7 +524,9 @@ public sealed class ModelExportServiceTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

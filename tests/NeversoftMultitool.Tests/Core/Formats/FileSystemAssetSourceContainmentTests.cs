@@ -40,7 +40,9 @@ public sealed class FileSystemAssetSourceContainmentTests
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -77,7 +79,9 @@ public sealed class FileSystemAssetSourceContainmentTests
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 }

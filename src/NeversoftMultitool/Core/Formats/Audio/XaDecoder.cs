@@ -242,7 +242,7 @@ public static class XaDecoder
         // Raw format: continuous sound groups, assume stereo 37800 Hz
         const int sampleRate = 37800;
         const bool isStereo = true;
-        var outputChannels = isStereo ? 2 : 1;
+        const int outputChannels = 2;
 
         var groupCount = data.Length / SoundGroupSize;
         var pcmSamples = new List<short>();

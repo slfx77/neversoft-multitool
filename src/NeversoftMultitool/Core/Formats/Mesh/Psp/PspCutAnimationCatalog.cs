@@ -141,11 +141,11 @@ internal static class PspCutAnimationCatalog
             foreach (var key in skas.Keys)
             {
                 foreach (var segment in segments)
-            {
-                // Bound the cross-product by physical TOC entries, not by a
-                // possibly much larger number of unreferenced CIF objects.
-                var objectKey = unchecked(key - 10u * (uint)segment.Index);
-                if (objectKeys.Contains(objectKey))
+                {
+                    // Bound the cross-product by physical TOC entries, not by a
+                    // possibly much larger number of unreferenced CIF objects.
+                    var objectKey = unchecked(key - 10u * (uint)segment.Index);
+                    if (objectKeys.Contains(objectKey))
                     {
                         claims[key] = claims.GetValueOrDefault(key) + 1;
                     }
@@ -156,10 +156,10 @@ internal static class PspCutAnimationCatalog
             foreach (var owner in skinRigs.Bindings)
             {
                 foreach (var segment in segments)
-            {
-                var key = AnimationKey(owner.SkinNameChecksum, segment.Index);
-                if (skas.TryGetValue(key, out var entries) && entries.Length == 1
-                                                           && claims[key] == 1)
+                {
+                    var key = AnimationKey(owner.SkinNameChecksum, segment.Index);
+                    if (skas.TryGetValue(key, out var entries) && entries.Length == 1
+                                                               && claims[key] == 1)
                     {
                         clips.Add(new Clip(owner, segment, entries[0]));
                     }
@@ -290,13 +290,11 @@ internal static class PspCutAnimationCatalog
                 _ = Normalize(key.Rotation);
             }
 
-            foreach (var key in track.TranslationKeys)
+            if (track.TranslationKeys.Any(static key =>
+                    !float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y)
+                                                       || !float.IsFinite(key.Translation.Z)))
             {
-                if (!float.IsFinite(key.Translation.X) || !float.IsFinite(key.Translation.Y)
-                                                       || !float.IsFinite(key.Translation.Z))
-                {
-                    throw new InvalidDataException("Invalid PSP translation.");
-                }
+                throw new InvalidDataException("Invalid PSP translation.");
             }
 
             var qTimes = WindowTimes(track.RotationKeys.Select(static key => key.Time), segment);
@@ -316,8 +314,10 @@ internal static class PspCutAnimationCatalog
 
         return new SkaAnimation
         {
-            Version = animation.Version, Flags = animation.Flags,
-            Duration = segment.EndTime - segment.StartTime, BoneTracks = tracks
+            Version = animation.Version,
+            Flags = animation.Flags,
+            Duration = segment.EndTime - segment.StartTime,
+            BoneTracks = tracks
         };
     }
 

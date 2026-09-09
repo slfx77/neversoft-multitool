@@ -16,7 +16,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 ///     Normals are computed facets; the format stores none.
 ///     <para>
 ///         <b>The rigid parts' rotation is not applied</b> (see
-///         <see cref="GbaThps4RiderModel" /> — one part corroborates a Euler
+///         <see cref="GbaThps4RiderModel" /> — one part corroborates an Euler
 ///         convention and the other picks a different one, so it stays a fit).
 ///         At frame 0 that costs almost nothing: the deck's three fields are
 ///         0.4°/0°/0.4° and the head's 0.4°/0°/11.2°, so the static export is

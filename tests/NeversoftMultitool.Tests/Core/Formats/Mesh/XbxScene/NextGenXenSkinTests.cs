@@ -322,16 +322,16 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
             ArchiveAssetSourceTests.BuildWadOnDisk(
                 ("models/animals/character.skin.ps3", data),
                 ("models/animals/character.skiv.ps3", vram),
-                ("models/other/character.skiv.ps3", new byte[] { 0xFF }));
+                ("models/other/character.skiv.ps3", [0xFF]));
         ArchiveAssetBackend? backend = null;
 
         try
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("models/animals/character.skin.ps3");
+            var entry = backend.FindByPath("models/animals/character.skin.ps3");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
             Assert.Equal("models/animals/character.skin.ps3", source.EntryName);
 
             var route = NextGenSceneAssetRouter.Parse(
@@ -370,9 +370,9 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("models/animals/character.skin.ps3");
+            var entry = backend.FindByPath("models/animals/character.skin.ps3");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
 
             var error = Assert.Throws<InvalidDataException>(() =>
                 NextGenSceneAssetRouter.Parse(source.EntryName, source.ReadBytes(), source));
@@ -561,7 +561,9 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
                 Path.GetDirectoryName(path)!,
                 NextGenSceneFile.GetVramCompanionName(Path.GetFileName(path))!);
             if (!File.Exists(companion))
+            {
                 continue;
+            }
 
             NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene;
             try
@@ -592,16 +594,33 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
             {
                 foreach (var vertex in mesh.Vertices)
                 {
-                    if (vertex.BoneWeight0 > 0f) maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex0);
-                    if (vertex.BoneWeight1 > 0f) maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex1);
-                    if (vertex.BoneWeight2 > 0f) maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex2);
-                    if (vertex.BoneWeight3 > 0f) maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex3);
+                    if (vertex.BoneWeight0 > 0f)
+                    {
+                        maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex0);
+                    }
+
+                    if (vertex.BoneWeight1 > 0f)
+                    {
+                        maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex1);
+                    }
+
+                    if (vertex.BoneWeight2 > 0f)
+                    {
+                        maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex2);
+                    }
+
+                    if (vertex.BoneWeight3 > 0f)
+                    {
+                        maxPositiveJoint = Math.Max(maxPositiveJoint, vertex.BoneIndex3);
+                    }
                 }
 
                 var hasColor = mesh.Vertices[0].HasColor;
                 Assert.All(mesh.Vertices, vertex => Assert.Equal(hasColor, vertex.HasColor));
                 if (!hasColor)
+                {
                     continue;
+                }
 
                 colorMeshes++;
                 colorVertices += mesh.Vertices.Length;
@@ -675,10 +694,10 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
 
         static bool HasPositiveJoint104(XbxVertex vertex)
         {
-            return (vertex.BoneIndex0 == 104 && vertex.BoneWeight0 > 0f)
-                   || (vertex.BoneIndex1 == 104 && vertex.BoneWeight1 > 0f)
-                   || (vertex.BoneIndex2 == 104 && vertex.BoneWeight2 > 0f)
-                   || (vertex.BoneIndex3 == 104 && vertex.BoneWeight3 > 0f);
+            return vertex is { BoneIndex0: 104, BoneWeight0: > 0f }
+                   || vertex is { BoneIndex1: 104, BoneWeight1: > 0f }
+                   || vertex is { BoneIndex2: 104, BoneWeight2: > 0f }
+                   || vertex is { BoneIndex3: 104, BoneWeight3: > 0f };
         }
     }
 
@@ -703,7 +722,9 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         {
             var data = File.ReadAllBytes(path);
             if (!NextGenSceneFile.IsNextGenScene(data))
+            {
                 continue;
+            }
 
             NeversoftMultitool.Core.Formats.Mesh.XbxScene.XbxScene scene;
             try
@@ -732,7 +753,9 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
                 var hasColor = mesh.Vertices[0].HasColor;
                 Assert.All(mesh.Vertices, vertex => Assert.Equal(hasColor, vertex.HasColor));
                 if (!hasColor)
+                {
                     continue;
+                }
 
                 colorMeshes++;
                 colorVertices += mesh.Vertices.Length;
@@ -765,7 +788,10 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
     {
         var data = new byte[0x700];
         for (var offset = 4; offset < 32; offset += 4)
+        {
             WriteUInt32(data, offset, 0xFAAABACA);
+        }
+
         WriteUInt32(data, 0x24, 0x20);
         WriteUInt32(data, 0x40, 0xBABEFACE);
 
@@ -801,7 +827,10 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
         CopyIndexStrip(data, IndexBlock + 0x20);
 
         for (var offset = 0; offset < 16; offset += 4)
+        {
             WriteUInt32(data, Descriptor + offset, 0xCAFEBAB4);
+        }
+
         WriteUInt32(data, Descriptor + 0x14, 1);
         WriteUInt32(data, Descriptor + 0x18, 1);
         WriteUInt32(data, Descriptor + 0x1C, 1);
@@ -839,7 +868,9 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
     {
         ushort[] strip = [0, 1, 2, 0x7FFF, 3, 4, 5];
         for (var index = 0; index < strip.Length; index++)
+        {
             WriteUInt16(data, offset + index * 2, strip[index]);
+        }
     }
 
     private static int WriteBatch(

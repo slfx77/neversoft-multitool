@@ -10,7 +10,10 @@ public sealed class MascotModelCommandTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, true);
+        }
     }
 
     [Fact]
@@ -19,7 +22,7 @@ public sealed class MascotModelCommandTests : IDisposable
         var input = Source("model.mbac", MascotModelFixture.Build());
         var texture = Source("texture.bmp", MascotModelFixture.Bmp());
         var output = Path.Combine(_root, "export");
-        Assert.Equal(0, MascotModelCommand.Execute(input, output, texture));
+        Assert.Equal(0, MascotModelCommand.Execute(input, output, texture, token: TestContext.Current.CancellationToken));
         var glb = File.ReadAllBytes(Path.Combine(output, "model.glb"));
         Assert.Equal(0x46546C67u, BitConverter.ToUInt32(glb));
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "model.json")));
@@ -38,24 +41,24 @@ public sealed class MascotModelCommandTests : IDisposable
     public void CoincidentTriangleOmissionHasTruthfulCountsAndOriginalVertexIndices()
     {
         var source = MascotModelFixture.Build();
-        var parsed = MascotCapsuleModel.Parse(source);
+        var parsed = MascotCapsuleModel.Parse(source, TestContext.Current.CancellationToken);
         source = MascotModelFixture.ReplaceBits(source,
             parsed.Polygons[0].BitOffset + parsed.MaterialBits + 2 * parsed.IndexBits,
             parsed.IndexBits, parsed.Polygons[0].Indices[1]);
         var input = Source("coincident.mbac", source);
         var output = Path.Combine(_root, "export");
-        Assert.Equal(0, MascotModelCommand.Execute(input, output));
+        Assert.Equal(0, MascotModelCommand.Execute(input, output, token: TestContext.Current.CancellationToken));
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "coincident.json")));
         var root = manifest.RootElement;
         Assert.Equal(3, root.GetProperty("submittedTriangles").GetInt32());
         Assert.Equal(2, root.GetProperty("exportTriangles").GetInt32());
         var omitted = Assert.Single(root.GetProperty("omittedCoincidentTriangles").EnumerateArray());
         Assert.Equal(0, omitted.GetProperty("sourcePolygonIndex").GetInt32());
-        Assert.Equal(new[] { 0, 1, 2 },
+        Assert.Equal([0, 1, 2],
             omitted.GetProperty("corners").EnumerateArray().Select(value => value.GetInt32()));
-        Assert.Equal(new[] { 0, 1, 1 },
+        Assert.Equal([0, 1, 1],
             omitted.GetProperty("sourceVertexIndices").EnumerateArray().Select(value => value.GetInt32()));
-        Assert.Equal(new[] { 0, 1, 1 },
+        Assert.Equal([0, 1, 1],
             root.GetProperty("polygons")[0].GetProperty("indices").EnumerateArray().Select(value => value.GetInt32()));
         Assert.Equal(source, File.ReadAllBytes(input));
     }
@@ -65,7 +68,7 @@ public sealed class MascotModelCommandTests : IDisposable
     {
         var input = Source("model.mbac", MascotModelFixture.Build());
         var original = Source("model.json", "original adjacent data"u8.ToArray());
-        Assert.Equal(1, MascotModelCommand.Execute(input, Path.GetDirectoryName(input)!));
+        Assert.Equal(1, MascotModelCommand.Execute(input, Path.GetDirectoryName(input)!, token: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(input)!, "model.glb")));
         Assert.Equal("original adjacent data", File.ReadAllText(original));
     }
@@ -76,7 +79,7 @@ public sealed class MascotModelCommandTests : IDisposable
         Source("a.mbac", MascotModelFixture.Build());
         Source("z.mbac", [0]);
         var output = Path.Combine(_root, "export");
-        Assert.Equal(1, MascotModelCommand.Execute(Path.Combine(_root, "source"), output));
+        Assert.Equal(1, MascotModelCommand.Execute(Path.Combine(_root, "source"), output, token: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 
@@ -88,7 +91,7 @@ public sealed class MascotModelCommandTests : IDisposable
         var texture = Source("texture.bmp", MascotModelFixture.Bmp());
         var output = Path.Combine(_root, "export");
         Assert.Equal(1, MascotModelCommand.Execute(input, output, token: new CancellationToken(true)));
-        Assert.Equal(1, MascotModelCommand.Execute(Path.GetDirectoryName(input)!, output, texture));
+        Assert.Equal(1, MascotModelCommand.Execute(Path.GetDirectoryName(input)!, output, texture, token: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 

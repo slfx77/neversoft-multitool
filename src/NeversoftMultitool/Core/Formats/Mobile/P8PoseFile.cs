@@ -113,7 +113,7 @@ public sealed class P8PoseFile
         foreach (var pair in resources)
         {
             token.ThrowIfCancellationRequested();
-            if (pair.Key is < 0 or > 255 || pair.Value == null || (inputBytes += pair.Value.Length) > 16 * 1024 * 1024)
+            if (pair.Key is < 0 or > 255 || (inputBytes += ResourceLength(pair.Value)) > 16 * 1024 * 1024)
             {
                 throw Invalid("Input resource dictionary exceeds its bounds");
             }
@@ -137,7 +137,11 @@ public sealed class P8PoseFile
 
             var kind = delta switch
             {
-                -8 => "hierarchy", -7 => "lengths", -4 => "poses", -3 => "clip_offsets", -2 => "clips",
+                -8 => "hierarchy",
+                -7 => "lengths",
+                -4 => "poses",
+                -3 => "clip_offsets",
+                -2 => "clips",
                 _ => $"level_{delta:D2}"
             };
             provenance.Add(new P8PoseResource(id, kind, null, null, bytes.Length, Hash(bytes),
@@ -213,14 +217,9 @@ public sealed class P8PoseFile
                 ? joint
                 : joint with { RadialBitOffset = joint.RadialBitOffset + angleBytes * 8 }).ToList();
         var encodedPoses = Required(-4);
-        if (encodedPoses.Length == 0 || encodedPoses.Length % frameBytes != 0 ||
-            encodedPoses.Length / frameBytes > MaximumPoses)
-        {
-            throw Invalid("Packed pose count or frame boundary is invalid");
-        }
-
+        var poseCount = ReadPoseCount(encodedPoses.Length, frameBytes);
         var poses = new List<P8PackedPose>();
-        for (var index = 0; index < encodedPoses.Length / frameBytes; index++)
+        for (var index = 0; index < poseCount; index++)
         {
             token.ThrowIfCancellationRequested();
             var offset = index * frameBytes;
@@ -497,6 +496,27 @@ public sealed class P8PoseFile
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
 
+    private static int ReadPoseCount(int encodedBytes, int frameBytes)
+    {
+        if (frameBytes < 1 || encodedBytes < 1)
+        {
+            throw Invalid("Packed pose count or frame boundary is invalid");
+        }
+
+        var count = encodedBytes / frameBytes;
+        if (encodedBytes % frameBytes != 0 || count > MaximumPoses)
+        {
+            throw Invalid("Packed pose count or frame boundary is invalid");
+        }
+
+        return count;
+    }
+
+    private static int ResourceLength(byte[]? bytes)
+    {
+        return bytes?.Length ?? throw Invalid("Input resource dictionary exceeds its bounds");
+    }
+
     private static InvalidDataException Invalid(string message)
     {
         return new InvalidDataException("P8 poses: " + message + ".");
@@ -537,7 +557,10 @@ public sealed class P8PoseFile
         {
             return width switch
             {
-                0 => 0, 1 => SignedByte(), 2 => (short)Word(), _ => throw Invalid("Unknown signed field width")
+                0 => 0,
+                1 => SignedByte(),
+                2 => (short)Word(),
+                _ => throw Invalid("Unknown signed field width")
             };
         }
 

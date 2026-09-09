@@ -28,18 +28,17 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
         var levelPath = paths.FindSampleFile(RemixBuild, "ap.psp_level");
         Assert.SkipWhen(levelPath == null, "THUG2 Remix ap PSP level not available");
 
-        var source = new FileSystemAssetSource(levelPath!);
+        var source = new FileSystemAssetSource(levelPath);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             source, source.EntryName, ModelSourceKind.XbxScene));
 
-        var plain = Parse(levelPath!, false);
-        var overlaid = Parse(levelPath!, true);
+        var plain = Parse(levelPath, false);
+        var overlaid = Parse(levelPath, true);
 
         Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         var overlay = Assert.Single(
             overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
-        Assert.True(string.Equals(
-            "ap.col.ps2", overlay.CompanionName, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("ap.col.ps2", overlay.CompanionName, ignoreCase: true);
         Assert.True(overlay.ObjectCount > 0);
         Assert.True(overlay.TriangleCount > 0);
         Assert.Equal(plain.TriangleCount + overlay.TriangleCount, overlaid.TriangleCount);
@@ -111,7 +110,7 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
                 source.EntryName, ModelSourceKind.XbxScene));
             var bytes = source.TryReadCompanion(companionName);
             Assert.NotNull(bytes);
-            var collision = ColFile.Parse(bytes!);
+            var collision = ColFile.Parse(bytes);
             foreach (var obj in collision.Objects)
             {
                 vertices += obj.Vertices.Length;
@@ -152,19 +151,19 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
         var levelPath = paths.FindSampleFile(build, "z_dj.psp_level");
         Assert.SkipWhen(levelPath == null, $"{build} z_dj PSP level not available");
 
-        var source = new FileSystemAssetSource(levelPath!);
+        var source = new FileSystemAssetSource(levelPath);
         Assert.False(File.Exists(Path.Combine(
-            Path.GetDirectoryName(levelPath!)!, "z_dj.col.ps2")));
+            Path.GetDirectoryName(levelPath)!, "z_dj.col.ps2")));
         Assert.True(File.Exists(Path.Combine(
-            Path.GetDirectoryName(levelPath!)!, "z_dj.pak.psp")));
+            Path.GetDirectoryName(levelPath)!, "z_dj.pak.psp")));
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             source,
             source.EntryName,
             ModelSourceKind.XbxScene,
             cancellationToken: TestContext.Current.CancellationToken));
 
-        var plain = Parse(levelPath!, false);
-        var overlaid = Parse(levelPath!, true);
+        var plain = Parse(levelPath, false);
+        var overlaid = Parse(levelPath, true);
         var overlay = Assert.Single(
             overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         Assert.StartsWith("z_dj.pak.psp::", overlay.CompanionName,
@@ -243,7 +242,9 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
                 ModelSourceKind.XbxScene,
                 cancellationToken);
             if (ownerPaths.Contains(Path.GetFullPath(levelPath)))
+            {
                 Assert.True(supported, levelPath);
+            }
             else
             {
                 Assert.False(supported, levelPath);
@@ -275,7 +276,7 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
             typedCollisionEntries += typed.Length;
             using var package = ArchiveFileSystem.TryOpen(packagePath);
             Assert.NotNull(package);
-            Assert.Equal(ArchiveAssetType.Pak, package!.Type);
+            Assert.Equal(ArchiveAssetType.Pak, package.Type);
 
             var packageRenderable = 0;
             foreach (var (_, entry) in typed)
@@ -289,7 +290,7 @@ public sealed class PspLevelCollisionOverlayTests(TestPaths paths)
                 var collision = ColFile.Parse(data);
                 Assert.Equal(10, collision.Version);
 
-                if (collision.TotalVertices == 0 && collision.TotalTriangles == 0)
+                if (collision is { TotalVertices: 0, TotalTriangles: 0 })
                 {
                     authoredEmptyEntries++;
                     continue;

@@ -57,7 +57,10 @@ public sealed class CompressedAudioCancellationSourceContractTests
                      "ThawXmaBank", "Fsb3AudioBank", "Thps4PcDeeAudio", "Thps4PcSmoAudio",
                      "PsmfAudioExtractor", "LatePlatformAudio", "HandheldAudioFormatSupport"
                  })
+        {
             AssertTokenOnEveryCall(batch, type + ".ConvertToWav(");
+        }
+
         Assert.Contains("cancellationToken.ThrowIfCancellationRequested();", batch);
         Assert.Contains("NokiaOtaOutputProtection.Preflight([source]", batch);
         Assert.Contains("ConvertN64Rom(entry, outputDir, outputStem, cancellationToken)", batch);
@@ -77,7 +80,10 @@ public sealed class CompressedAudioCancellationSourceContractTests
                      "Thps4PcDeeAudio", "Thps4PcSmoAudio", "PsmfAudioExtractor",
                      "LatePlatformAudio", "HandheldAudioFormatSupport"
                  })
+        {
             AssertTokenOnEveryCall(file, type + ".ConvertToWav(");
+        }
+
         var sample = Method(operations, "private static string? ConvertSamplePreview(");
         Assert.Equal(2, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleToWav("));
         Assert.Equal(2, AssertTokenOnEveryCall(sample, "Fsb3AudioBank.ConvertSingleToWav("));
@@ -95,7 +101,10 @@ public sealed class CompressedAudioCancellationSourceContractTests
         var candidates = Method(cli, "internal static string[] SelectNamedCandidatePaths(");
         Assert.Contains("CancellationToken cancellationToken = default", candidates);
         foreach (var type in new[] { "LatePlatformAudio", "Thps4PcDeeAudio", "Thps4PcSmoAudio", "PsmfAudioExtractor" })
+        {
             Assert.Contains(type + ".Probe(path, cancellationToken)", candidates);
+        }
+
         Assert.Contains(
             ".Where(path =>\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
             candidates);
@@ -105,13 +114,16 @@ public sealed class CompressedAudioCancellationSourceContractTests
                      "ThawXmaBank", "Fsb3AudioBank", "Thps4PcDeeAudio", "Thps4PcSmoAudio",
                      "PsmfAudioExtractor", "LatePlatformAudio", "At3Decoder"
                  })
+        {
             AssertTokenOnEveryCall(convert, type + ".ConvertToWav(");
+        }
+
         Assert.Contains("At3Decoder.ConvertToWav(file, outputDirectory, cancellationToken)", convert);
         Assert.Contains("At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken)", convert);
         Assert.Contains("catch (Exception ex) when (ex is not OperationCanceledException)", convert);
         Assert.DoesNotContain("catch (Exception ex)\n", convert);
         Assert.Contains(
-            "cancellationToken,\n                midiOptions);\n            cancellationToken.ThrowIfCancellationRequested();",
+            "cancellationToken: cancellationToken,\n                midiOptions: midiOptions);\n            cancellationToken.ThrowIfCancellationRequested();",
             Method(cli, "internal static int Execute("));
     }
 
@@ -176,8 +188,15 @@ public sealed class CompressedAudioCancellationSourceContractTests
             var end = start + call.Length;
             for (; end < source.Length && depth > 0; end++)
             {
-                if (source[end] == '(') depth++;
-                if (source[end] == ')') depth--;
+                if (source[end] == '(')
+                {
+                    depth++;
+                }
+
+                if (source[end] == ')')
+                {
+                    depth--;
+                }
             }
 
             Assert.Equal(0, depth);
@@ -205,7 +224,11 @@ public sealed class CompressedAudioCancellationSourceContractTests
              directory != null;
              directory = directory.Parent)
         {
-            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
+                continue;
+            }
+
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }

@@ -189,7 +189,10 @@ public sealed class DxtDecoderTests
 
         uint selectors = 0;
         for (var pixel = 0; pixel < 16; pixel++)
+        {
             selectors |= (uint)selector << (pixel * 2);
+        }
+
         BinaryPrimitives.WriteUInt32LittleEndian(block[4..], selectors);
     }
 
@@ -204,9 +207,14 @@ public sealed class DxtDecoderTests
 
         ulong selectors = 0;
         for (var pixel = 0; pixel < 16; pixel++)
+        {
             selectors |= (ulong)selector << (pixel * 3);
+        }
+
         for (var i = 0; i < 6; i++)
+        {
             block[2 + i] = (byte)(selectors >> (i * 8));
+        }
     }
 
     private static void AssertSolidColor(

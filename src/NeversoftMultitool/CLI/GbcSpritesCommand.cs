@@ -13,23 +13,23 @@ public static class GbcSpritesCommand
 {
     // Thousands of source records and their owner graph are preserved even for
     // a selected raster. The complete batch remains bounded before publication.
-    internal const int MaximumOutputBytes = 128 * 1024 * 1024;
+    internal const int ExportByteLimit = 128 * 1024 * 1024;
 
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "Verified Tony Hawk GBC cartridge with a source sprite catalog" };
+        { Description = "Verified Tony Hawk GBC cartridge with a source sprite catalog" };
         var context = new Option<int?>("--context")
-            { Description = "Optional source character/art/group context ID (default all contexts)" };
+        { Description = "Optional source character/art/group context ID (default all contexts)" };
         var frame = new Option<int?>("--frame")
-            { Description = "Optional source frame ID within --context; requires --context" };
+        { Description = "Optional source frame ID within --context; requires --context" };
         var clothing = new Option<int>("--clothing")
         {
             Description =
                 "Source clothing choice (default 0; THPS2 0..2, THPS1 depends on context; THPS3 accepts only 0 and uses its default group palette)"
         };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory (default TestOutput/gbc-sprites)" };
+        { Description = "Output directory (default TestOutput/gbc-sprites)" };
         var command = new Command("gbc-sprites",
             "Export authored GBC sprite PNGs, original anchors and native source records");
         command.Arguments.Add(input);
@@ -71,10 +71,13 @@ public static class GbcSpritesCommand
             var selection = new Selection(contextIndex, frameIndex, clothingIndex);
             // Add subsequent verified titles here with their own title plan and
             // JsonContext; the common export and publication path stays shared.
-            var plan = GbcThps1SpriteCatalog.IsSupported(rom) ? GbcSpritesThps1Export.Plan(rom, selection, token)
-                : GbcThps2SpriteCatalog.IsSupported(rom) ? PlanThps2(rom, selection, token)
-                : GbcThps3SpriteCatalog.IsSupported(rom) ? GbcSpritesThps3Export.Plan(rom, selection, token)
-                : throw new InvalidDataException("No verified source sprite catalog for this GBC cartridge");
+            var plan = rom switch
+            {
+                _ when GbcThps1SpriteCatalog.IsSupported(rom) => GbcSpritesThps1Export.Plan(rom, selection, token),
+                _ when GbcThps2SpriteCatalog.IsSupported(rom) => PlanThps2(rom, selection, token),
+                _ when GbcThps3SpriteCatalog.IsSupported(rom) => GbcSpritesThps3Export.Plan(rom, selection, token),
+                _ => throw new InvalidDataException("No verified source sprite catalog for this GBC cartridge")
+            };
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-sprites"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
             var artifacts = new List<Artifact>();
@@ -88,7 +91,7 @@ public static class GbcSpritesCommand
             Add("gbc-sprites-manifest.json", "manifest", () => JsonSerializer.SerializeToUtf8Bytes(
                 new Manifest(1, Path.GetFileName(input), Hash(rom), plan.TitleId, header, plan.Scope,
                     plan.RasterPolicy, plan.AnchorPolicy, plan.TimelinePolicy, selection,
-                    plan.SourceContextCount, plan.SourceBoundFrameCount, plan.SelectedRasterCount, MaximumOutputBytes,
+                    plan.SourceContextCount, plan.SourceBoundFrameCount, plan.SelectedRasterCount, ExportByteLimit,
                     plan.Catalog, plan.RawSources, plan.DecodedArt, plan.ComposedPalettes, plan.Rasters, artifacts),
                 GbcSpritesJsonContext.Default.Manifest));
             var materialized = new List<(string Path, byte[] Bytes)>();
@@ -98,7 +101,7 @@ public static class GbcSpritesCommand
                 token.ThrowIfCancellationRequested();
                 var bytes = item.Content();
                 total += bytes.Length;
-                if (total > MaximumOutputBytes)
+                if (total > ExportByteLimit)
                 {
                     throw new InvalidDataException("GBC sprite export exceeds 128 MiB");
                 }
@@ -279,24 +282,24 @@ public static class GbcSpritesCommand
         {
             foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.Index == selection.FrameIndex))
-        {
-            var path = $"frames/{context.Name}/clothing_{selection.ClothingIndex}/{frame.Name}.png";
-            selectedCount++;
-            files.Add(new Planned(path, "authoredBodyFrame", () =>
             {
-                using var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
-                var rgba = new byte[image.Width * image.Height * 4];
-                image.CopyPixelDataTo(rgba);
-                using var encoded = new MemoryStream();
-                image.SaveAsPng(encoded);
-                var png = encoded.ToArray();
-                rasters.Add(new Raster(context.Index, frame.Index, selection.ClothingIndex, path, image.Width,
-                    image.Height,
-                    frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
-                    Hash(rgba), Hash(png), frame.Index));
-                return png;
-            }));
-        }
+                var path = $"frames/{context.Name}/clothing_{selection.ClothingIndex}/{frame.Name}.png";
+                selectedCount++;
+                files.Add(new Planned(path, "authoredBodyFrame", () =>
+                {
+                    using var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
+                    var rgba = new byte[image.Width * image.Height * 4];
+                    image.CopyPixelDataTo(rgba);
+                    using var encoded = new MemoryStream();
+                    image.SaveAsPng(encoded);
+                    var png = encoded.ToArray();
+                    rasters.Add(new Raster(context.Index, frame.Index, selection.ClothingIndex, path, image.Width,
+                        image.Height,
+                        frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
+                        Hash(rgba), Hash(png), frame.Index));
+                    return png;
+                }));
+            }
         }
 
         var contexts = catalog.Contexts.Select(context => new Thps2Context(context.Index, context.Name,

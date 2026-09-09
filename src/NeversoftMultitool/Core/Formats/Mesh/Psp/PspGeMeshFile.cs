@@ -349,81 +349,79 @@ public sealed class PspGeMeshFile
                     break;
 
                 case 0x04: // PRIM
-                {
-                    if (!vertexType.HasValue)
+                    {
+                        if (!vertexType.HasValue)
                         {
                             throw new InvalidDataException("PSP GE PRIM appears before VTYPE");
                         }
 
                         var primitiveType = (int)((argument >> 16) & 7);
-                    if (primitiveType is not 3 and not 4)
-                    {
-                        throw new InvalidDataException(
-                            $"Unsupported PSP GE primitive type {primitiveType} (only triangles/strips occur)");
-                    }
+                        if (primitiveType is not 3 and not 4)
+                        {
+                            throw new InvalidDataException(
+                                $"Unsupported PSP GE primitive type {primitiveType} (only triangles/strips occur)");
+                        }
 
-                    var count = (int)(argument & 0xFFFF);
-                    var layout = DecodeVertexLayout(vertexType.Value);
-                    if (layout.WeightCount > 0)
-                    {
-                        if (!hasBoneMatrixNumber || bonePalette.Count != layout.WeightCount)
+                        var count = (int)(argument & 0xFFFF);
+                        var layout = DecodeVertexLayout(vertexType.Value);
+                        if (layout.WeightCount > 0
+                            && (!hasBoneMatrixNumber || bonePalette.Count != layout.WeightCount))
                         {
                             throw new InvalidDataException(
                                 $"PSP GE weighted PRIM declares {layout.WeightCount} weights but its "
                                 + $"draw-group palette has {bonePalette.Count} entries");
                         }
-                    }
 
-                    var primitiveBytes = checked(count * layout.Stride);
-                    var startInBuffer = checked(completedGroupBytes + groupBytes);
-                    if (startInBuffer < 0 || primitiveBytes > vbSize - startInBuffer)
-                    {
-                        throw new InvalidDataException(
-                            $"PSP GE PRIM needs {primitiveBytes} vertex bytes at {startInBuffer}, " +
-                            $"outside the {vbSize}-byte buffer");
-                    }
+                        var primitiveBytes = checked(count * layout.Stride);
+                        var startInBuffer = checked(completedGroupBytes + groupBytes);
+                        if (startInBuffer < 0 || primitiveBytes > vbSize - startInBuffer)
+                        {
+                            throw new InvalidDataException(
+                                $"PSP GE PRIM needs {primitiveBytes} vertex bytes at {startInBuffer}, " +
+                                $"outside the {vbSize}-byte buffer");
+                        }
 
-                    if (layout.WeightCount > 0)
-                    {
-                        declaredWeightWidthHistogram[layout.WeightCount - 1] = checked(
-                            declaredWeightWidthHistogram[layout.WeightCount - 1] + count);
-                        ValidateWeightRecords(
-                            payload,
-                            checked(vbOffset + startInBuffer),
-                            count,
-                            layout,
-                            positiveWeightCountHistogram);
-                    }
+                        if (layout.WeightCount > 0)
+                        {
+                            declaredWeightWidthHistogram[layout.WeightCount - 1] = checked(
+                                declaredWeightWidthHistogram[layout.WeightCount - 1] + count);
+                            ValidateWeightRecords(
+                                payload,
+                                checked(vbOffset + startInBuffer),
+                                count,
+                                layout,
+                                positiveWeightCountHistogram);
+                        }
 
-                    var materialChecksum = count > 0 ? materials.Resolve(textureBlob) : 0;
-                    if (buildScene && count > 0)
-                    {
-                        meshes!.Add(DecodePrimitive(
-                            payload,
-                            checked(vbOffset + startInBuffer),
-                            count,
-                            primitiveType,
-                            layout,
-                            uScale,
-                            vScale,
-                            uOffset,
-                            vOffset,
-                            bonePalette,
-                            materialChecksum));
-                    }
+                        var materialChecksum = count > 0 ? materials.Resolve(textureBlob) : 0;
+                        if (buildScene && count > 0)
+                        {
+                            meshes!.Add(DecodePrimitive(
+                                payload,
+                                checked(vbOffset + startInBuffer),
+                                count,
+                                primitiveType,
+                                layout,
+                                uScale,
+                                vScale,
+                                uOffset,
+                                vOffset,
+                                bonePalette,
+                                materialChecksum));
+                        }
 
-                    groupBytes = checked(groupBytes + primitiveBytes);
-                    primitiveCount++;
-                    vertexCount = checked(vertexCount + count);
-                    if (layout.WeightFormat != 0)
+                        groupBytes = checked(groupBytes + primitiveBytes);
+                        primitiveCount++;
+                        vertexCount = checked(vertexCount + count);
+                        if (layout.WeightFormat != 0)
                         {
                             weightedVertexCount = checked(weightedVertexCount + count);
                         }
 
                         theoreticalTriangleCount = checked(theoreticalTriangleCount +
                                                        (primitiveType == 3 ? count / 3 : Math.Max(0, count - 2)));
-                    break;
-                }
+                        break;
+                    }
 
                 case 0xFF: // Neversoft draw-group terminator
                     completedGroupBytes = checked(completedGroupBytes + Align4(groupBytes));

@@ -23,12 +23,37 @@ public sealed record PspGeMaterialRenderMetadata(
     public bool BaseTextureBound { get; init; }
     public string PortableAppearance => "base_texture_approximation";
 
-    public string BindingStatus => BaseTextureBound ? "bound_authored_uv"
-        : State.TextureEnable != 1 ? "texturing_disabled_or_unspecified"
-        : State.MapMode == null ? "mapping_unspecified"
-        : GeneratedCoordinatesUnapplied ? "generated_coordinates_unapplied"
-        : TextureFunctionUnapplied ? "texture_function_unapplied"
-        : "base_texture_unavailable";
+    /// <summary>
+    ///     Why the base texture is or is not bound. First match wins, so the order is
+    ///     from the most specific reason to the general fallback.
+    /// </summary>
+    public string BindingStatus
+    {
+        get
+        {
+            if (BaseTextureBound)
+            {
+                return "bound_authored_uv";
+            }
+
+            if (State.TextureEnable != 1)
+            {
+                return "texturing_disabled_or_unspecified";
+            }
+
+            if (State.MapMode == null)
+            {
+                return "mapping_unspecified";
+            }
+
+            if (GeneratedCoordinatesUnapplied)
+            {
+                return "generated_coordinates_unapplied";
+            }
+
+            return TextureFunctionUnapplied ? "texture_function_unapplied" : "base_texture_unavailable";
+        }
+    }
 
     // C9 is inactive when texturing is explicitly disabled. When enabled,
     // doubling acts on the texture-function result, not the stored RGBA4444

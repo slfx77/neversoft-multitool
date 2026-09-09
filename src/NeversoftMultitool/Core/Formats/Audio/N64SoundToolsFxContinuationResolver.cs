@@ -54,7 +54,7 @@ public static class N64SoundToolsFxContinuationResolver
                 StopClassification(initialEvent),
                 1,
                 offset + 1,
-                new byte[] { 0xE2 });
+                [0xE2]);
         }
 
         if (remaining == 2 &&

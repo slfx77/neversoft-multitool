@@ -104,7 +104,7 @@ public sealed class StrMediaSource : IDisposable
         // Build the stream source
         MediaStreamSource streamSource;
 
-        if (audioBytes != null && audioBytes.Length > 0)
+        if (audioBytes is { Length: > 0 })
         {
             var audioProps = AudioEncodingProperties.CreatePcm(
                 (uint)audioSampleRate, (uint)audioChannels, 16);

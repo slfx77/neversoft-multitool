@@ -67,7 +67,9 @@ public class CutArchiveTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempCut))
+            {
                 File.Delete(tempCut);
+            }
         }
     }
 
@@ -103,7 +105,9 @@ public class CutArchiveTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempCut))
+            {
                 File.Delete(tempCut);
+            }
         }
     }
 
@@ -138,7 +142,9 @@ public class CutArchiveTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempCut))
+            {
                 File.Delete(tempCut);
+            }
         }
     }
 
@@ -182,7 +188,9 @@ public class CutArchiveTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempCut))
+            {
                 File.Delete(tempCut);
+            }
         }
     }
 
@@ -199,7 +207,9 @@ public class CutArchiveTests(TestPaths paths)
             var candidateEntries = CutArchive.GetFileList(candidate);
             if (!candidateEntries.Any(static entry =>
                     entry.Name.EndsWith(".cas.xbx", StringComparison.OrdinalIgnoreCase)))
+            {
                 continue;
+            }
 
             cut = candidate;
             entries = candidateEntries;
@@ -207,8 +217,8 @@ public class CutArchiveTests(TestPaths paths)
         }
 
         Assert.SkipWhen(cut == null || entries == null, "No CAS-bearing .cut.xbx found in THUG2 Xbox build");
-        var selectedEntries = entries!;
-        Assert.True(CutArchive.IsCut(cut!));
+        var selectedEntries = entries;
+        Assert.True(CutArchive.IsCut(cut));
         Assert.NotEmpty(selectedEntries);
         Assert.Contains(selectedEntries, static entry =>
             entry.Name.EndsWith(".cas.xbx", StringComparison.OrdinalIgnoreCase));
@@ -223,7 +233,7 @@ public class CutArchiveTests(TestPaths paths)
         Assert.All(platformTyped, e => Assert.EndsWith(".xbx", e.Name));
 
         // Full coverage: entry sizes account for the data region minus alignment padding
-        var dataBytes = new FileInfo(cut!).Length - 8 - selectedEntries.Count * 16;
+        var dataBytes = new FileInfo(cut).Length - 8 - selectedEntries.Count * 16;
         var payload = selectedEntries.Sum(e => e.Size);
         Assert.InRange(dataBytes - payload, 0, selectedEntries.Count * 8L);
     }
@@ -239,8 +249,8 @@ public class CutArchiveTests(TestPaths paths)
             .FirstOrDefault();
         Assert.SkipWhen(cut == null, "No bare .cut found in THUG PS2 build");
 
-        Assert.True(CutArchive.IsCut(cut!));
-        var entries = CutArchive.GetFileList(cut!);
+        Assert.True(CutArchive.IsCut(cut));
+        var entries = CutArchive.GetFileList(cut);
         Assert.NotEmpty(entries);
         Assert.All(entries, e => Assert.False(
             e.Name.EndsWith(".ps2", StringComparison.Ordinal) ||
@@ -257,13 +267,13 @@ public class CutArchiveTests(TestPaths paths)
             .FirstOrDefault();
         Assert.SkipWhen(cut == null, "No .cut.ps2 found in THUG2 PS2 build");
 
-        var entries = CutArchive.GetFileList(cut!);
+        var entries = CutArchive.GetFileList(cut);
         var tempDir = Path.Combine(Path.GetTempPath(), "NsMultitool_Test_Cut_" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
-            CutArchive.ExtractFiles(cut!, tempDir, null, TestContext.Current.CancellationToken);
+            CutArchive.ExtractFiles(cut, tempDir, null, TestContext.Current.CancellationToken);
 
-            var stem = ArchiveNaming.GetExtractionStem(cut!);
+            var stem = ArchiveNaming.GetExtractionStem(cut);
             foreach (var entry in entries)
             {
                 var extractedPath = Path.Combine(tempDir, stem, entry.Name);
@@ -284,7 +294,9 @@ public class CutArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -333,7 +345,9 @@ public class CutArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -360,9 +374,13 @@ public class CutArchiveTests(TestPaths paths)
             var ps2Type = ps2Entries[i].Name[(ps2Entries[i].Name.IndexOf('.') + 1)..];
             var xboxType = xboxEntries[i].Name[(xboxEntries[i].Name.IndexOf('.') + 1)..];
             if (ps2Type.StartsWith("geom", StringComparison.Ordinal))
+            {
                 Assert.StartsWith("mdl", xboxType);
+            }
             else
+            {
                 Assert.Equal(ps2Type.Replace(".ps2", ""), xboxType.Replace(".xbx", ""));
+            }
         }
     }
 
@@ -395,7 +413,9 @@ public class CutArchiveTests(TestPaths paths)
                     var ext = Path.GetExtension(entry.Name.Replace(".ps2", "").Replace(".xbx", ""));
                     if (ext.Length == 9 && uint.TryParse(ext[1..], NumberStyles.HexNumber,
                             null, out var key))
+                    {
                         unknownKeys.Add(key);
+                    }
                 }
             }
             catch (Exception ex)
@@ -497,7 +517,10 @@ public class CutArchiveTests(TestPaths paths)
                     entry.Name.EndsWith(".wgt.ps2", StringComparison.OrdinalIgnoreCase))
                 .ToArray();
             if (wgtEntries.Length > 0)
+            {
                 version2Containers++;
+            }
+
             foreach (var entry in wgtEntries)
             {
                 var payload = data.AsSpan(
@@ -578,7 +601,9 @@ public class CutArchiveTests(TestPaths paths)
                  || entry.Name.Contains(".cas.", StringComparison.OrdinalIgnoreCase))
                 && !entry.Name.EndsWith(expectedSuffix, StringComparison.OrdinalIgnoreCase));
             if (casEntries.Length == 0)
+            {
                 continue;
+            }
 
             containersWithCas++;
             var data = File.ReadAllBytes(cutPath);
@@ -590,7 +615,9 @@ public class CutArchiveTests(TestPaths paths)
                 byteCount += entry.Size;
                 entryCount += document.Entries.Length;
                 if (document.Entries.Length == 0)
+                {
                     zeroEntryCount++;
+                }
             }
         }
 
@@ -621,7 +648,9 @@ public class CutArchiveTests(TestPaths paths)
                  || entry.Name.Contains(".wgt.", StringComparison.OrdinalIgnoreCase))
                 && !entry.Name.EndsWith(expectedSuffix, StringComparison.OrdinalIgnoreCase));
             if (wgtEntries.Length == 0)
+            {
                 continue;
+            }
 
             containersWithWgt++;
             var data = File.ReadAllBytes(cutPath);

@@ -32,8 +32,8 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        Assert.True(GbaGaxCatalog.IsSupported(rom!));
-        var entries = GbaGaxCatalog.Enumerate(rom!);
+        Assert.True(GbaGaxCatalog.IsSupported(rom));
+        var entries = GbaGaxCatalog.Enumerate(rom);
 
         Assert.Equal(songs, entries.Count(e => e.Kind == GbaGaxEntryKind.Song));
         Assert.Equal(samples, entries.Count(e => e.Kind == GbaGaxEntryKind.Sample));
@@ -47,7 +47,7 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
             Enumerable.Range(0, songs).Select(GbaGaxCatalog.SongName),
             entries.Where(e => e.Kind == GbaGaxEntryKind.Song).Select(e => e.Name));
         Assert.Equal(
-            GbaGaxAudio.FindWaveSets(rom!)
+            GbaGaxAudio.FindWaveSets(rom)
                 .SelectMany(set => set.Samples.Select(s => GbaGaxCatalog.SampleName(set.Index, s.Index))),
             entries.Where(e => e.Kind == GbaGaxEntryKind.Sample).Select(e => e.Name));
 
@@ -58,14 +58,14 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
 
         // Every stored sample renders to the same PCM the command decodes, at
         // the same stated inspection rate, and states the duration that implies.
-        var sets = GbaGaxAudio.FindWaveSets(rom!);
+        var sets = GbaGaxAudio.FindWaveSets(rom);
         foreach (var entry in entries.Where(e => e.Kind == GbaGaxEntryKind.Sample))
         {
             var set = sets.Single(s => s.Index == entry.BankIndex);
             var sample = set.Samples.Single(s => s.Index == entry.SampleIndex);
-            var expected = GbaGaxAudio.DecodeToPcm16(GbaGaxAudio.GetSampleBytes(rom!, sample), set.Encoding);
+            var expected = GbaGaxAudio.DecodeToPcm16(GbaGaxAudio.GetSampleBytes(rom, sample), set.Encoding);
 
-            var pcm = GbaGaxCatalog.Render(rom!, entry, out var rate);
+            var pcm = GbaGaxCatalog.Render(rom, entry, out var rate);
             Assert.Equal(GbaGaxAudio.DefaultSampleRate, rate);
             Assert.Equal(expected, pcm);
             Assert.Equal(sample.Size, entry.DataSize);
@@ -79,15 +79,15 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
         var rom = Load(Thps2);
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
-        var entry = GbaGaxCatalog.Enumerate(rom!).First(e => e.Kind == GbaGaxEntryKind.Song);
-        var header = GbaGaxMusic.FindSongHeaders(rom!)[0];
+        var entry = GbaGaxCatalog.Enumerate(rom).First(e => e.Kind == GbaGaxEntryKind.Song);
+        var header = GbaGaxMusic.FindSongHeaders(rom)[0];
 
         // gba-music's rule for a GAX 1.99 cart: song 0 at the title rate.
         var expected = GaxRenderer.RenderSong(
-            rom!, header,
+            rom, header,
             new GaxRenderer.Options { RequestedRateHz = GaxRenderer.TitleRateHz, MaxSeconds = 2 },
             out var expectedRate);
-        var pcm = GbaGaxCatalog.Render(rom!, entry, out var rate, 2);
+        var pcm = GbaGaxCatalog.Render(rom, entry, out var rate, 2);
 
         Assert.Equal(expectedRate, rate);
         Assert.Equal(expectedRate, entry.SampleRate);
@@ -105,8 +105,8 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
         var missingSample =
             new GbaGaxEntry(GbaGaxEntryKind.Sample, 0, -1, 99, 1, "bank_99_sample_001", "?", 0, 0, null);
 
-        Assert.Empty(GbaGaxCatalog.Render(rom!, missingSong, out _));
-        Assert.Empty(GbaGaxCatalog.Render(rom!, missingSample, out _));
+        Assert.Empty(GbaGaxCatalog.Render(rom, missingSong, out _));
+        Assert.Empty(GbaGaxCatalog.Render(rom, missingSample, out _));
     }
 
     /// <summary>
@@ -118,7 +118,9 @@ public sealed class GbaGaxCatalogTests(TestPaths paths)
     {
         var notARom = new byte[1 << 16];
         for (var i = 0; i < notARom.Length; i++)
+        {
             notARom[i] = (byte)(i * 31 + 7);
+        }
 
         Assert.False(GbaGaxCatalog.IsSupported(notARom));
         Assert.Empty(GbaGaxCatalog.Enumerate(notARom));

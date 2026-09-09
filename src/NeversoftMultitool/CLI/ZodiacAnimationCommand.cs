@@ -17,7 +17,7 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Explicit native update samples with a static source-correct GLB for every distinct selected frame.</summary>
 public static class ZodiacAnimationCommand
 {
-    public const string GeometryPolicy =
+    public const string ExportGeometryPolicy =
         "Native Zodiac Q30 rigid rotations and signed frame-anchor subtraction; GLB scale 2 and axes (x,z,-y). Normals are generated facets per exported pose. Rider appearance is source-bound; other models retain diagnostic materials without invented texture bindings.";
 
     public static Command Create()
@@ -27,28 +27,28 @@ public static class ZodiacAnimationCommand
         var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
         var index = new Option<int>("--index") { Required = true, Description = "Explicit source model index 0..5" };
         var clip = new Option<int>("--clip")
-            { Required = true, Description = "Explicit nonempty native clip index; source initial rider clip is 146" };
+        { Required = true, Description = "Explicit nonempty native clip index; source initial rider clip is 146" };
         var updates = new Option<string>("--updates")
         {
             Required = true,
             Description = "1..4096 comma-separated nondecreasing native update counts within 0..65536; no FPS implied"
         };
         var mode = new Option<int>("--mode")
-            { DefaultValueFactory = _ => 1, Description = "Native mode 0..3: hold, clamp/turn, loop, reverse" };
+        { DefaultValueFactory = _ => 1, Description = "Native mode 0..3: hold, clamp/turn, loop, reverse" };
         var step = new Option<int>("--step")
-            { DefaultValueFactory = _ => 128, Description = "Explicit 8.8 cursor increment per update; default 128" };
+        { DefaultValueFactory = _ => 128, Description = "Explicit 8.8 cursor increment per update; default 128" };
         var start = new Option<int>("--start")
-            { Description = "Start tick; a negative value selects the clip's final tick" };
+        { Description = "Start tick; a negative value selects the clip's final tick" };
         var end = new Option<int>("--end")
-            { DefaultValueFactory = _ => -1, Description = "End tick; default -1 selects the clip's final tick" };
+        { DefaultValueFactory = _ => -1, Description = "End tick; default -1 selects the clip's final tick" };
         var turn = new Option<int>("--turn")
-            { DefaultValueFactory = _ => -1, Description = "Optional source turn tick; default -1" };
+        { DefaultValueFactory = _ => -1, Description = "Optional source turn tick; default -1" };
         var target = new Option<int?>("--counter-target")
-            { Description = "Optional transition to native mode 4 with this target tick" };
+        { Description = "Optional transition to native mode 4 with this target tick" };
         var origin = new Option<int?>("--counter-origin")
-            { Description = "Literal global counter at transition setup; required with target" };
+        { Description = "Literal global counter at transition setup; required with target" };
         var counters = new Option<string?>("--counters")
-            { Description = "Literal global counter for every requested sample; required with target" };
+        { Description = "Literal global counter for every requested sample; required with target" };
         var outfit = new Option<int?>("--outfit") { Description = "Rider-only full outfit 0..35; default 0" };
         var board = new Option<int?>("--board") { Description = "Rider-only board 0..189; default 0" };
         var command = new Command("zodiac-animation",
@@ -221,7 +221,7 @@ public static class ZodiacAnimationCommand
                     new Carrier(Path.GetFileName(archive), Hash(archiveBytes), archiveBytes.Length), bank.Source,
                     textureSource,
                     modelIndex, modelEntry.Offset, modelEntry.StoredSize, modelEntry.EncodedSize, clock.ModelSha256,
-                    GeometryPolicy,
+                    ExportGeometryPolicy,
                     timeline, appearance?.SelectedOutfit, appearance?.SelectedBoard, faces, frames.ToArray(),
                     timeline.Samples.Select((sample, index) => new SampleOutput(index, sample.Update,
                         sample.GlobalCounter,
@@ -344,15 +344,15 @@ public static class ZodiacAnimationCommand
                      .Distinct(StringComparer.OrdinalIgnoreCase))
         {
             foreach (var path in Directory.EnumerateFiles(directory))
-        {
-            token.ThrowIfCancellationRequested();
-            if (!files.Add(path))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!files.Add(path))
                 {
                     continue;
                 }
 
                 bytes += new FileInfo(path).Length;
-            if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
+                if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
                 {
                     throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
                 }

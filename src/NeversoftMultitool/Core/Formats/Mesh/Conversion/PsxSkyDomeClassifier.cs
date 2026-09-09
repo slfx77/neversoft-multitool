@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Globalization;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -47,8 +48,6 @@ internal static class PsxSkyDomeClassifier
     /// </summary>
     private const float SkyParkingClusterRadius = 1_500f;
 
-    private static readonly Dictionary<int, int> EmptyLayerOrder = [];
-
     /// <summary>
     ///     Classifies the bank's sky objects, preferring the exact TRG
     ///     BackgroundCreate join; the anchor is the position of the (RESTART)
@@ -73,7 +72,7 @@ internal static class PsxSkyDomeClassifier
         // order: every layer gets rank 0 rather than an invented one.
         return geometric == null
             ? null
-            : new Result(geometric, null, skyColor, EmptyLayerOrder);
+            : new Result(geometric, null, skyColor, FrozenDictionary<int, int>.Empty);
     }
 
     /// <summary>

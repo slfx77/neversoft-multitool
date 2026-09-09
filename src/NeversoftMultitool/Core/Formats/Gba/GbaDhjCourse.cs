@@ -280,15 +280,15 @@ public static class GbaDhjCourse
         for (var y = 0; y < dimension; y++)
         {
             for (var x = 0; x < dimension; x++)
-        {
-            var paletteIndex = rom[source + y * step * TexturePageDimension + x * step];
-            if (paletteIndex >= PaletteColourCount)
+            {
+                var paletteIndex = rom[source + y * step * TexturePageDimension + x * step];
+                if (paletteIndex >= PaletteColourCount)
                 {
                     throw new InvalidDataException("Downhill Jam texture references an absent palette colour");
                 }
 
                 palette.AsSpan(paletteIndex * 4, 4).CopyTo(rgba.AsSpan((y * dimension + x) * 4, 4));
-        }
+            }
         }
 
         return new TexturePage(pageIndex, dimension, dimension, rgba);

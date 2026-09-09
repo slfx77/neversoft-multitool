@@ -157,11 +157,11 @@ internal static class N64BundleNameResolver
             return;
         }
 
-        foreach (var bundle in bundles)
+        foreach (var bundleSlot in bundles.Select(static bundle => bundle.Slot))
         {
-            if (int.TryParse(bundle.Slot, out var slot) && table.TryGetValue(slot, out var name))
+            if (int.TryParse(bundleSlot, out var slot) && table.TryGetValue(slot, out var name))
             {
-                resolved[bundle.Slot] = name;
+                resolved[bundleSlot] = name;
             }
         }
     }

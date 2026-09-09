@@ -38,7 +38,7 @@ public class SkaNextGenRoutingTests(TestPaths paths)
         var ska = paths.FindSampleFile(ThawX360, "CAM_1.ska.xen");
         Assert.SkipWhen(ska == null, "THAW X360 cutscene animations not present");
 
-        Assert.NotNull(SkaCommand.FindCompressTable(ska!));
+        Assert.NotNull(SkaCommand.FindCompressTable(ska));
     }
 
     /// <summary>
@@ -56,7 +56,7 @@ public class SkaNextGenRoutingTests(TestPaths paths)
         // The count is per-cutscene and not worth pinning; the invariant that
         // matters is that NONE fail. Before the table lookup reached
         // data/anims, roughly a third of any such directory failed.
-        var directory = Path.GetDirectoryName(sample!)!;
+        var directory = Path.GetDirectoryName(sample)!;
         var files = Directory.GetFiles(directory, "*.ska.xen");
         Assert.True(files.Length > 100, $"Expected a full cutscene directory, found {files.Length}");
 
@@ -67,8 +67,14 @@ public class SkaNextGenRoutingTests(TestPaths paths)
             try
             {
                 var animation = SkaFile.Parse(File.ReadAllBytes(file), SkaCommand.FindCompressTable(file));
-                if (animation.BoneTracks.Length > 0) parsed++;
-                else failures.Add($"{Path.GetFileName(file)}: no bone tracks");
+                if (animation.BoneTracks.Length > 0)
+                {
+                    parsed++;
+                }
+                else
+                {
+                    failures.Add($"{Path.GetFileName(file)}: no bone tracks");
+                }
             }
             catch (Exception ex)
             {

@@ -27,7 +27,9 @@ public sealed class FormatProbePartitionTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 }

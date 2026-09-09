@@ -150,7 +150,10 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
                 finiteCount += finite ? 1 : 0;
                 repeatCount += repeat ? 1 : 0;
                 if (finite && playback.PointerWave.Loop != null)
+                {
                     totalFiniteEffectsUsingStoredLoops++;
+                }
+
                 var envelope = playback.InitialEvent.Envelope;
                 if (envelope.InitialVolumeRaw != envelope.PeakVolumeRaw ||
                     envelope.PeakVolumeRaw != envelope.SustainVolumeRaw)
@@ -304,7 +307,7 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(expected.Build, expected.Rom);
         Assert.SkipWhen(romPath == null, $"{expected.Build} ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         Assert.True(N64AssetCarver.TryCarve(rom, out var assets));
         var boot = Assert.Single(assets,
             static asset => asset.Path == N64AssetCarver.BootAssetPath).Data;
@@ -315,7 +318,7 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
         Assert.True(waveSources.PointerData.AsSpan().SequenceEqual(fxSources.PointerData));
         var bank = N64SoundToolsBank.Parse(waveSources.PointerData, waveSources.WaveData);
         return new LoadedCorpus(
-            romPath!,
+            romPath,
             boot,
             waveSources.WaveData,
             bank.PointerBank,
@@ -419,7 +422,10 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
     {
         var bytes = new byte[checked(pcm.Length * sizeof(short))];
         for (var index = 0; index < pcm.Length; index++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(index * sizeof(short)), pcm[index]);
+        }
+
         return bytes;
     }
 
@@ -500,7 +506,9 @@ public sealed class N64SoundToolsEffectPcmRendererCorpusTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(DirectoryPath))
+            {
                 Directory.Delete(DirectoryPath, true);
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using JetBrains.Annotations;
 
 namespace NeversoftMultitool.Core.Formats.Gba;
 
@@ -77,6 +78,8 @@ public static class GbaRailTable
     /// <summary>Which shape-space coordinate a placement runs along, and whether its cross position is mirrored.</summary>
     public enum Axis
     {
+        // Read from native axis words and recognized by Enum.IsDefined.
+        [UsedImplicitly(ImplicitUseKindFlags.Access)]
         AlongB = 0x10,
         AlongBMirrored = 0x20,
         AlongA = 0x40,

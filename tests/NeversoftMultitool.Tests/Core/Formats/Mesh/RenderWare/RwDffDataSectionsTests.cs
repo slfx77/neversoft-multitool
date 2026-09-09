@@ -95,7 +95,9 @@ public sealed class RwDffDataSectionsTests
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(4), (uint)materialListStructSize);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(12), 1);
         if (materialListStructSize >= 8)
+        {
             BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(16), -1);
+        }
 
         var materialOffset = 12 + materialListStructSize;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(materialOffset), RwChunkReader.RW_MATERIAL);

@@ -21,7 +21,11 @@ public class QbFileTests(TestPaths paths)
 
     private string[] GetAllQbFiles()
     {
-        if (!paths.HasSampleBuilds) return [];
+        if (!paths.HasSampleBuilds)
+        {
+            return [];
+        }
+
         return Directory.EnumerateDirectories(paths.SampleBuildsDir!)
             .OrderBy(static build => build, StringComparer.Ordinal)
             .SelectMany(static build => Directory.EnumerateFiles(
@@ -33,7 +37,11 @@ public class QbFileTests(TestPaths paths)
 
     private string? FindQbFile(string fileName)
     {
-        if (!paths.HasSampleBuilds) return null;
+        if (!paths.HasSampleBuilds)
+        {
+            return null;
+        }
+
         var file = Path.Combine(
             paths.SampleBuildsDir!, Thps3Ps2Build, "SKATE3", "Scripts", fileName);
         return File.Exists(file) ? file : null;
@@ -96,7 +104,7 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("airtricks.qb");
         Assert.SkipWhen(file == null, "THPS3 airtricks.qb not found");
 
-        var qb = ParseAirtricksFixture(file!);
+        var qb = ParseAirtricksFixture(file);
 
         Assert.True(qb.LocalNames.Count > 0,
             "Expected CHECKSUM_NAME tokens to populate LocalNames");
@@ -109,7 +117,7 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("alf_scripts.qb");
         Assert.SkipWhen(file == null, "THPS3 alf_scripts.qb not found");
 
-        var qb = ParseAlfScriptsFixture(file!);
+        var qb = ParseAlfScriptsFixture(file);
         var scripts = qb.Items.Where(i => i.Kind == QbItemKind.Script).ToList();
 
         Assert.True(scripts.Count > 0, "Expected at least one script item");
@@ -127,7 +135,7 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("airtricks.qb");
         Assert.SkipWhen(file == null, "THPS3 airtricks.qb not found");
 
-        var qb = ParseAirtricksFixture(file!);
+        var qb = ParseAirtricksFixture(file);
         var globals = qb.Items.Where(i => i.Kind == QbItemKind.Global).ToList();
 
         Assert.True(globals.Count > 0, "Expected at least one global item");
@@ -143,7 +151,7 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("alf_scripts.qb");
         Assert.SkipWhen(file == null, "THPS3 alf_scripts.qb not found");
 
-        var qb = ParseAlfScriptsFixture(file!);
+        var qb = ParseAlfScriptsFixture(file);
         var source = QbDecompiler.Decompile(qb);
 
         Assert.NotEmpty(source);
@@ -157,7 +165,7 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("alf_scripts.qb");
         Assert.SkipWhen(file == null, "THPS3 alf_scripts.qb not found");
 
-        var qb = ParseAlfScriptsFixture(file!);
+        var qb = ParseAlfScriptsFixture(file);
         var source = QbDecompiler.Decompile(qb);
 
         // Should contain if/endif blocks
@@ -179,11 +187,11 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("alf_scripts.qb");
         Assert.SkipWhen(file == null, "THPS3 alf_scripts.qb not found");
 
-        var qb = ParseAlfScriptsFixture(file!);
+        var qb = ParseAlfScriptsFixture(file);
         var scriptItem = qb.Items.FirstOrDefault(i => i.Kind == QbItemKind.Script);
         Assert.SkipWhen(scriptItem == null, "No script items found");
 
-        var source = QbDecompiler.DecompileItem(qb, scriptItem!);
+        var source = QbDecompiler.DecompileItem(qb, scriptItem);
 
         Assert.NotEmpty(source);
         Assert.Contains("script ", source);
@@ -249,7 +257,7 @@ public class QbFileTests(TestPaths paths)
         var file = FindQbFile("airtricks.qb");
         Assert.SkipWhen(file == null, "THPS3 airtricks.qb not found");
 
-        var qb = ParseAirtricksFixture(file!);
+        var qb = ParseAirtricksFixture(file);
         Assert.SkipWhen(qb.LocalNames.Count == 0, "No local names in file");
 
         // Local names should take priority

@@ -168,7 +168,7 @@ public static class PsxAnimDumpCommand
         cancellationToken.ThrowIfCancellationRequested();
         AnsiConsole.MarkupLine("\n[bold underline]Layer 1[/] [grey]— hex dump after boundary[/]");
         PsxAnimDumpWalker.DumpHex(data, boundary, (int)Math.Min(hexBytes, trailing));
-        PsxAnimDumpWalker.DumpFirstU32s(data, boundary, (int)Math.Min(16, trailing / 4));
+        PsxAnimDumpWalker.DumpFirstUInt32Values(data, boundary, (int)Math.Min(16, trailing / 4));
         cancellationToken.ThrowIfCancellationRequested();
 
         // ─── Layer 2: speculative anim-packet walk ──────────────────────

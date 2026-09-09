@@ -33,7 +33,7 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
     [Fact]
     public void DecodeCompressedQKeys_WideLiteralsStaySignedWhileNarrowLiteralIsUnsigned()
     {
-        // Only Y is byte-width. X=-128 and Z=-256 remain signed s16 values;
+        // Only Y is byte-width. X=-128 and Z=-256 remain signed s16 values,
         // Y=0x80 promotes to positive 128 under the runtime grammar.
         byte[] data = [0x07, 0x50, 0x80, 0xFF, 0x80, 0x00, 0xFF];
         var offset = 0;
@@ -65,7 +65,7 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
         Assert.Equal(512f / 16384f, q.Rotation.Z);
 
         // T has no byte-width literal component branch. Its high-bit byte is
-        // only an unsigned table index; table entries themselves remain s16.
+        // only an unsigned table index, table entries themselves remain s16.
         byte[] tData = [0xC9, 0xFE];
         var tOffset = 0;
         var t = Assert.Single(SkaCompressedKeyDecoders.DecodeCompressedTKeys(
@@ -93,7 +93,7 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
     [Fact]
     public void DecodeCompressedQKeys_NarrowComponentCannotCrossDeclaredTrackEnd()
     {
-        // All components are byte-width; the declared range ends before Z,
+        // All components are byte-width, the declared range ends before Z,
         // while the backing buffer deliberately contains a tempting next byte.
         byte[] data = [0x00, 0x78, 0x01, 0x02, 0x03];
 
@@ -252,11 +252,13 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
                         Assert.True(rawByFrame.TryGetValue(frame, out var raw),
                             $"compiled frame {frame} missing from bare track {bone}");
 
-                        // Three v2 members lack PREROTATEDROOT; compilation adds
+                        // Three v2 members lack PREROTATEDROOT, compilation adds
                         // the root conversion, so their single root Q key is not
                         // a representation-level quantization comparison.
                         if ((bare.Flags & FlagPreRotatedRoot) == 0 && bone == 0)
+                        {
                             continue;
+                        }
 
                         comparedKeys++;
                         var decoded = key.Rotation;
@@ -314,7 +316,9 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
             var nameChecksum = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(toc + 8));
             var extensionChecksum = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(toc + 12));
             if (extensionChecksum == ExtSka)
+            {
                 members.Add(nameChecksum, data.AsSpan(offset, size).ToArray());
+            }
         }
 
         return members;
@@ -338,8 +342,11 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
         var offset = checked(40 + 12 * boneCount);
         var counts = new int[boneCount];
         for (var bone = 0; bone < boneCount; bone++)
+        {
             counts[bone] = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(
                 data.AsSpan(offset + 4 * bone)));
+        }
+
         offset += 4 * boneCount;
 
         var tracks = new BareRotationKey[boneCount][];
@@ -378,7 +385,10 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
         var offset = 36;
         var sizes = new int[boneCount];
         for (var bone = 0; bone < boneCount; bone++)
+        {
             sizes[bone] = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset + 2 * bone));
+        }
+
         offset = checked(offset + 4 * boneCount); // skip Q and T size tables
         offset = (offset + 3) & ~3;
 
@@ -410,7 +420,10 @@ public sealed class SkaCompressedUnsignedComponentTests(TestPaths paths)
                     {
                         narrowComponents++;
                         if ((data[offset] & 0x80) != 0)
+                        {
                             highBitNarrowComponents++;
+                        }
+
                         offset++;
                     }
                     else

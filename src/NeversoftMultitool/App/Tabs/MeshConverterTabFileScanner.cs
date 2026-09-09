@@ -185,7 +185,7 @@ internal static class MeshConverterTabFileScanner
     {
         var removed = new HashSet<MeshFileEntry>();
         var candidateGroups = entries
-            .Where(static entry => entry.IsRwDff && entry.Source is ArchiveAssetSource)
+            .Where(static entry => entry is { IsRwDff: true, Source: ArchiveAssetSource })
             .GroupBy(static entry => entry.FileName, StringComparer.OrdinalIgnoreCase)
             .Where(static group => group.Count() > 1);
 
@@ -570,7 +570,7 @@ internal static class MeshConverterTabFileScanner
 
         // Bare .skin/.mdl carry no kind in their name — resolve from content so a
         // THAW PC scene reaches the scene reader instead of the PS2 skin reader.
-        if (route.Kind == MeshFileKind.None && route.RequiresContentProbe)
+        if (route is { Kind: MeshFileKind.None, RequiresContentProbe: true })
         {
             route = MeshTypeDetector.DetectNested(name, source.ReadBytes());
         }

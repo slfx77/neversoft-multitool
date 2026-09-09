@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
 /// <summary>
@@ -10,5 +12,7 @@ internal enum Vid1ControlStage
     SpriteWarp,
     Motion,
     A878,
+    [SuppressMessage("ReSharper", "UnusedMember.Global",
+        Justification = "Preserves the independent Python CallerControlProbe.stage vocabulary, which includes other.")]
     Other
 }

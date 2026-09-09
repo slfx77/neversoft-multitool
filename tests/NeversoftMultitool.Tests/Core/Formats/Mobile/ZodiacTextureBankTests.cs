@@ -14,7 +14,7 @@ public sealed class ZodiacTextureBankTests(TestPaths paths)
         var rom = ZodiacCorpus.ReadGbaRom(paths);
         Assert.Equal(369, textures.Count);
         Assert.Equal(346, textures.Count(entry => entry.IsGbaPage));
-        Assert.Equal(23, textures.Count(entry => entry.Codec == 0x50 && entry.DecodedSize == 32768));
+        Assert.Equal(23, textures.Count(entry => entry is { Codec: 0x50, DecodedSize: 32768 }));
         foreach (var entry in textures.Where(entry => entry.IsGbaPage))
         {
             var page = ZodiacTextureBank.DecodePage(entry);
@@ -52,6 +52,6 @@ public sealed class ZodiacTextureBankTests(TestPaths paths)
         invalid = data.ToArray();
         invalid[4] = (byte)'/';
         Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(invalid));
-        Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(data[..^4]));
+        Assert.Throws<InvalidDataException>(() => ZodiacTextureBank.Parse(data.AsSpan(..^4)));
     }
 }

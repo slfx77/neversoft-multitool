@@ -141,14 +141,17 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
         testOutput.WriteLine($"Retained PSP color evidence ({kind}): {output}");
         var cases = Cases();
         var package = Path.Combine(output, "fixture.zip");
-        using (var stream = File.Create(package))
+        await using (var stream = File.Create(package))
+        {
             BlendPackageWriter.Write(CreateDocument(kind, cases), stream, Path.Combine(output, "fixture.blend"));
+        }
+
         var script = Path.Combine(output, "render.py");
         var report = Path.Combine(output, "pixels.json");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(4));
         await File.WriteAllTextAsync(script, RenderScript, deadline.Token);
-        await RunBlender(blender!, importer, package, script, report, output, deadline.Token);
+        await RunBlender(blender, importer, package, script, report, output, deadline.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, deadline.Token));
         var result = json.RootElement;
         Assert.True(result.GetProperty("reopened").GetBoolean());
@@ -163,11 +166,17 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             var colors = row.GetProperty("loopColors").EnumerateArray().ToArray();
             Assert.Equal(6, colors.Length);
             foreach (var color in colors)
+            {
                 Assert.Equal(new[] { item.Color.X, item.Color.Y, item.Color.Z, item.Color.W },
                     color.EnumerateArray().Select(value => value.GetSingle()).ToArray());
+            }
 
             Assert.Equal(item.Psp, row.GetProperty("hasPspShader").GetBoolean());
-            if (!item.Psp) continue;
+            if (!item.Psp)
+            {
+                continue;
+            }
+
             Assert.Equal("material_texture_vertex_product", row.GetProperty("projection").GetString());
             var native = Assert.Single(row.GetProperty("metadata").EnumerateArray());
             Assert.Equal("psp_ge_material", native.GetProperty("kind").GetString());
@@ -187,22 +196,32 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             if (item.Texture is { } sourcePixel)
             {
                 Assert.Equal("CHANNEL_PACKED", row.GetProperty("imageAlphaMode").GetString());
-                using var image = Image.Load<Rgba32>(Path.Combine(output, item.Name + "-packed.png"));
+                using var image = await Image.LoadAsync<Rgba32>(Path.Combine(output, item.Name + "-packed.png"), TestContext.Current.CancellationToken);
                 Assert.Equal(2, image.Width);
                 Assert.Equal(2, image.Height);
                 for (var y = 0; y < image.Height; y++)
-                for (var x = 0; x < image.Width; x++)
-                    Assert.Equal(sourcePixel, image[x, y]);
+                {
+                    for (var x = 0; x < image.Width; x++)
+                    {
+                        Assert.Equal(sourcePixel, image[x, y]);
+                    }
+                }
+
                 Assert.InRange(Math.Abs(row.GetProperty("imageAlpha").GetSingle() - sourcePixel.A / 255f),
                     0f, 1e-7f);
             }
             else
+            {
                 Assert.Equal(JsonValueKind.Null, row.GetProperty("imageAlpha").ValueKind);
+            }
 
             var rgb = new Vector3(item.Color.X * item.BaseColor.X, item.Color.Y * item.BaseColor.Y,
                 item.Color.Z * item.BaseColor.Z);
             if (item.Texture is { } pixel)
+            {
                 rgb *= new Vector3(SrgbToLinear(pixel.R), SrgbToLinear(pixel.G), SrgbToLinear(pixel.B));
+            }
+
             var alpha = item.Color.W * item.BaseColor.W * (item.Texture?.A / 255f ?? 1f);
             var coverage = item.Mode switch
             {
@@ -289,8 +308,12 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             var item = cases[index];
             var material = new RenderMaterial
             {
-                Name = item.Name, BaseColor = item.BaseColor, AlphaMode = item.Mode,
-                AlphaCutoff = .5f, Unlit = true, DoubleSided = true
+                Name = item.Name,
+                BaseColor = item.BaseColor,
+                AlphaMode = item.Mode,
+                AlphaCutoff = .5f,
+                Unlit = true,
+                DoubleSided = true
             };
             if (item.Texture is { } pixel)
             {
@@ -302,6 +325,7 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
             }
 
             if (item.Psp)
+            {
                 material.NativeMetadata.Add(new PspGeMaterialRenderMetadata((uint)(0x5000 + index), null,
                     new PspGeMaterialInfo(0, item.Texture.HasValue ? 1u : 0u,
                         item.Mode == ModelAlphaMode.Blend ? 1u : 0u, 0,
@@ -310,16 +334,20 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
                         MaterialSpecularColor: item.MaterialSpecularColor,
                         MaterialSpecularExponentRaw: item.MaterialSpecularExponentRaw))
                 {
-                    BaseTextureDecoded = item.Texture.HasValue, BaseTextureBound = item.Texture.HasValue
+                    BaseTextureDecoded = item.Texture.HasValue,
+                    BaseTextureBound = item.Texture.HasValue
                 });
+            }
             // Reverse material order while keeping primitive order fixed. The
             // importer must use MaterialIndex, never the enclosing mesh/kind.
             document.Materials.Insert(0, material);
             var x = index % 6 + .5f;
-            var y = index / 6 + .5f;
+            var row = index / 6;
+            var y = row + .5f;
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = item.Name, MaterialIndex = cases.Length - 1 - index,
+                Name = item.Name,
+                MaterialIndex = cases.Length - 1 - index,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Color, Vector2.Zero),
@@ -343,17 +371,23 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
     {
         var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", importer, package, report, output
-                 }) start.ArgumentList.Add(argument);
+                 })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
         var cancelled = false;
         try
         {
@@ -361,7 +395,11 @@ public sealed class PspGeBlendColorPrecisionTests(TestPaths paths, ITestOutputHe
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }

@@ -1,4 +1,4 @@
-﻿using System.CommandLine;
+using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh;
@@ -284,9 +284,9 @@ public static class MeshCommand
                 verbose,
                 format,
                 blenderHelperPath,
-                cancellationToken,
-                includeCollisionOverlay,
-                animationOptions);
+                cancellationToken: cancellationToken,
+                includeCollisionOverlay: includeCollisionOverlay,
+                animationOptions: animationOptions);
         }
 
         if (animationOptions.IncludeAllPspCutAnimations
@@ -444,9 +444,9 @@ public static class MeshCommand
         bool verbose,
         MeshOutputFormat format,
         string? blenderHelperPath,
-        CancellationToken cancellationToken,
         bool includeCollisionOverlay,
-        MeshAnimationExportOptions animationOptions)
+        MeshAnimationExportOptions animationOptions,
+        CancellationToken cancellationToken)
     {
         var isCut = Path.GetFileName(input).EndsWith(".cut.psp", StringComparison.OrdinalIgnoreCase);
         var suffix = isCut ? ".cut.psp" : ".pak.psp";
@@ -769,7 +769,7 @@ public static class MeshCommand
             OutputStemFor(file, route),
             route.DisplayFormat ?? route.Kind.ToString(),
             route.Ps2SubFormat,
-            route.Kind == MeshFileKind.Ddm && HasPlacedPsxCompanion(file, psxPath));
+            route.Kind == MeshFileKind.Ddm && FindsPlacedPsxCompanion(file, psxPath));
         return true;
     }
 
@@ -784,7 +784,7 @@ public static class MeshCommand
             : MeshTypeDetector.GetStem(file);
     }
 
-    private static bool HasPlacedPsxCompanion(string file, string? psxPath)
+    private static bool FindsPlacedPsxCompanion(string file, string? psxPath)
     {
         return psxPath != null
                || HasSibling(file, Path.GetFileNameWithoutExtension(file), ".psx");

@@ -189,7 +189,7 @@ public sealed class SkeletonRootTransformTests
         });
 
         var report = InspectPlacedBlend(
-            helperPath!, Assert.Single(export.OutputPaths), temp.Path);
+            helperPath, Assert.Single(export.OutputPaths), temp.Path);
         var sourceCentroid = new Vector3(1f / 3f, 1f / 3f, 0f);
         var expected = new Dictionary<string, Vector3>(StringComparer.Ordinal)
         {
@@ -326,7 +326,9 @@ public sealed class SkeletonRootTransformTests
         var expectedValues = MatrixValues(expected);
         var actualValues = MatrixValues(actual);
         for (var i = 0; i < expectedValues.Length; i++)
+        {
             Assert.Equal(expectedValues[i], actualValues[i], 5);
+        }
     }
 
     private static float[] MatrixValues(Matrix4x4 matrix)

@@ -37,14 +37,16 @@ public sealed class PspGeAlphaProjectionContractTests(TestPaths paths)
         var draws = native.Scene.Sectors.SelectMany(sector => sector.Meshes)
             .Select(mesh => states[mesh.MaterialChecksum]).ToArray();
         Assert.Equal(testedDraws, draws.Count(IsCombined));
-        Assert.Equal(opaqueDraws, draws.Count(state => state.AlphaBlendEnable == 0 && state.AlphaTestEnable == 0));
+        Assert.Equal(opaqueDraws, draws.Count(state => state is { AlphaBlendEnable: 0, AlphaTestEnable: 0 }));
         Assert.Equal(testedDraws + opaqueDraws, draws.Length);
         Assert.All(draws.Where(IsCombined), state => Assert.Equal(0xFF0007u | (reference << 8), state.AlphaTest));
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path), FileName = Path.GetFileName(path),
-            OutputStem = "alpha-witness", SourceKind = ModelSourceKind.XbxScene
+            Source = new FileSystemAssetSource(path),
+            FileName = Path.GetFileName(path),
+            OutputStem = "alpha-witness",
+            SourceKind = ModelSourceKind.XbxScene
         });
         var combined = document.Materials.Where(material => material.NativeMetadata
             .OfType<PspGeMaterialRenderMetadata>().Any(metadata => IsCombined(metadata.State))).ToArray();
@@ -94,7 +96,7 @@ public sealed class PspGeAlphaProjectionContractTests(TestPaths paths)
     private static bool IsCombined(PspGeMaterialInfo state)
     {
         return state is
-                   { AlphaBlendEnable: 1, Blend: 0x32, AlphaTestEnable: 1, AlphaTest: { } test }
+        { AlphaBlendEnable: 1, Blend: 0x32, AlphaTestEnable: 1, AlphaTest: { } test }
                && (test & 7) == 7 && ((test >> 16) & 255) == 255;
     }
 }

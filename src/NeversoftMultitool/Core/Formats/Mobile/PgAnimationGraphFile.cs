@@ -144,13 +144,11 @@ public static class PgAnimationGraphFile
             token.ThrowIfCancellationRequested();
             var b = action.NativeBytes;
             var s = action.NativeShorts;
-            if (action.Kind is 0 or 1 or 4 or 5 or 6)
+            if (action.Kind is 0 or 1 or 4 or 5 or 6 &&
+                (b[2] < 0 || b[3] < 0 || b[2] > clipIds.Length - b[3] || s[0] > motion.Length - b[4] ||
+                 ((action.Flags & 32) != 0 && (b[4] & 1) != 0)))
             {
-                if (b[2] < 0 || b[3] < 0 || b[2] > clipIds.Length - b[3] || s[0] > motion.Length - b[4] ||
-                    ((action.Flags & 32) != 0 && (b[4] & 1) != 0))
-                {
-                    throw Invalid("Action clip or motion range is invalid.");
-                }
+                throw Invalid("Action clip or motion range is invalid.");
             }
 
             if (action.Kind == 3 && ((uint)b[5] >= (uint)routes.Length || b[6] < 0 ||
@@ -232,26 +230,20 @@ public static class PgAnimationGraphFile
         return new InvalidDataException("PG graph: " + message);
     }
 
-    private ref struct Cursor
+    private ref struct Cursor(ReadOnlySpan<byte> raw)
     {
-        private readonly ReadOnlySpan<byte> raw;
-
-        public Cursor(ReadOnlySpan<byte> raw)
-        {
-            this.raw = raw;
-            Offset = 0;
-        }
+        private readonly ReadOnlySpan<byte> _raw = raw;
 
         public int Offset { get; private set; }
 
-        public ReadOnlySpan<byte> Take(int count)
+        private ReadOnlySpan<byte> Take(int count)
         {
-            if ((uint)count > (uint)(raw.Length - Offset))
+            if ((uint)count > (uint)(_raw.Length - Offset))
             {
                 throw Invalid("Truncated graph field.");
             }
 
-            var value = raw.Slice(Offset, count);
+            var value = _raw.Slice(Offset, count);
             Offset += count;
             return value;
         }
@@ -283,12 +275,12 @@ public static class PgAnimationGraphFile
 
         public string Hex(int start)
         {
-            return Convert.ToHexStringLower(raw.Slice(start, Offset - start));
+            return Convert.ToHexStringLower(_raw.Slice(start, Offset - start));
         }
 
         public void End()
         {
-            if (Offset != raw.Length)
+            if (Offset != _raw.Length)
             {
                 throw Invalid("Graph has trailing bytes.");
             }

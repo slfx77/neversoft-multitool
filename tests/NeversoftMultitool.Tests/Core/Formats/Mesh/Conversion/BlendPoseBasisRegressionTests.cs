@@ -127,9 +127,11 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath) || !File.Exists(scriptPath))
+        {
             Assert.Skip(
                 "Set NEVERSOFT_BLENDER_HELPER to blender.exe (and ensure BlenderExporter/import_package.py " +
                 "is copied next to the test binary) to run this Blender round-trip regression.");
+        }
 
         using var temp = new TempDirectory();
         var (document, sourceVertices, childWeights, rootInverseBind, childInverseBind) = CreateDocument();
@@ -144,7 +146,7 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
             });
 
         var blendPath = Assert.Single(result.OutputPaths);
-        var report = InspectBlend(helperPath!, blendPath, temp.Path);
+        var report = InspectBlend(helperPath, blendPath, temp.Path);
 
         Assert.Equal(2, report.Actions);
 
@@ -185,7 +187,9 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath) || !File.Exists(scriptPath))
+        {
             Assert.Skip("Set NEVERSOFT_BLENDER_HELPER to blender.exe to run this Blender regression.");
+        }
 
         using var temp = new TempDirectory();
         var (document, _, _, _, _) = CreateDocument(new Vector3(2f, 1f, 1f));
@@ -207,7 +211,10 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
     {
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath))
+        {
             Assert.Skip("Set NEVERSOFT_BLENDER_HELPER to blender.exe to run this Blender regression.");
+        }
+
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
         const string skeletonFileName = "Ped_F.ske";
@@ -220,23 +227,23 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         Assert.SkipWhen(skinPath is null, $"Test file not found: {skinFileName}");
         Assert.SkipWhen(animationPath is null, $"Test file not found: {animationFileName}");
 
-        var skeleton = SkeletonFile.Parse(skeletonPath!);
-        var compressTable = SkaCommand.FindCompressTable(animationPath!);
+        var skeleton = SkeletonFile.Parse(skeletonPath);
+        var compressTable = SkaCommand.FindCompressTable(animationPath);
         Assert.NotNull(compressTable);
-        var animation = SkaFile.Parse(File.ReadAllBytes(animationPath!), compressTable);
+        var animation = SkaFile.Parse(File.ReadAllBytes(animationPath), compressTable);
         if (skeleton.Version == 1)
         {
-            var defaultPath = SkaCommand.FindDefaultPoseFile(skeletonPath!, animationPath!);
+            var defaultPath = SkaCommand.FindDefaultPoseFile(skeletonPath, animationPath);
             Assert.NotNull(defaultPath);
-            var defaultTable = SkaCommand.FindCompressTable(defaultPath!);
-            var defaultAnimation = SkaFile.Parse(File.ReadAllBytes(defaultPath!), defaultTable);
+            var defaultTable = SkaCommand.FindCompressTable(defaultPath);
+            var defaultAnimation = SkaFile.Parse(File.ReadAllBytes(defaultPath), defaultTable);
             skeleton = Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, defaultAnimation);
         }
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(skinPath!),
-            FileName = Path.GetFileName(skinPath!),
+            Source = new FileSystemAssetSource(skinPath),
+            FileName = Path.GetFileName(skinPath),
             OutputStem = "Ped_F_Walk",
             SourceKind = ModelSourceKind.Ps2Scene,
             PreparedSkeleton = skeleton,
@@ -285,7 +292,7 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         var model = ModelRoot.Load(Assert.Single(glbResult.OutputPaths));
         var glbAnimation = Assert.Single(model.LogicalAnimations);
         var actual = InspectActionBoneMatrices(
-            helperPath!, Assert.Single(blendResult.OutputPaths), temp.Path,
+            helperPath, Assert.Single(blendResult.OutputPaths), temp.Path,
             "Ped_F_Walk", sampleTime * 24f);
         Assert.NotEmpty(actual);
 
@@ -301,7 +308,7 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
             Assert.NotNull(glbNode);
             Assert.True(actual.TryGetValue(bone.Name, out var blendMatrix),
                 $"Blender armature did not contain bone '{bone.Name}'.");
-            var expectedMatrix = glbNode!.GetWorldMatrix(glbAnimation, sampleTime);
+            var expectedMatrix = glbNode.GetWorldMatrix(glbAnimation, sampleTime);
             hasAnimatedPoseDelta |= MaxMatrixDifference(expectedMatrix, worldBinds[boneIndex]) > 1e-3f;
             var difference = MaxMatrixDifference(expectedMatrix, blendMatrix);
             Assert.True(difference < 2e-3f,
@@ -528,7 +535,9 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
         process.StartInfo.RedirectStandardError = true;
         process.StartInfo.CreateNoWindow = true;
         foreach (var arg in new[] { "-b", "--factory-startup", "--python", scriptPath, "--", blendPath, reportPath })
+        {
             process.StartInfo.ArgumentList.Add(arg);
+        }
 
         Assert.True(process.Start(), "Failed to start Blender for .blend inspection.");
         var stderr = process.StandardError.ReadToEnd();
@@ -576,7 +585,9 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
                      "-b", "--factory-startup", "--python", scriptPath, "--",
                      blendPath, reportPath, actionName, frame.ToString(CultureInfo.InvariantCulture)
                  })
+        {
             process.StartInfo.ArgumentList.Add(arg);
+        }
 
         Assert.True(process.Start(), "Failed to start Blender for real-rig inspection.");
         var stderr = process.StandardError.ReadToEnd();
@@ -630,7 +641,9 @@ public sealed class BlendPoseBasisRegressionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

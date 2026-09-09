@@ -392,8 +392,8 @@ internal static class PsxAnimationChannelWriter
             // Hemisphere normalisation: q and -q encode the same rotation but
             // glTF/Blender SLERP between them takes the long way around (the
             // "spasm" failure mode). Force each key onto the same hemisphere
-            // as the previous one. Euler decomposition + parent-chain pre-
-            // division can independently flip sign frame-to-frame; flipping is
+            // as the previous one. Euler decomposition + parent-chain
+            // pre-division can independently flip sign frame-to-frame; flipping is
             // safe because it preserves the underlying rotation.
             if (frame > 0)
             {

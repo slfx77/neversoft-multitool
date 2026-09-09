@@ -79,7 +79,9 @@ public sealed class Ps2SceneGltfWriterTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

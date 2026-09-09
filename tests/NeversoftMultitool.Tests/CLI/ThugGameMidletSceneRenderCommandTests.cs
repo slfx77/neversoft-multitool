@@ -17,7 +17,11 @@ public sealed class ThugGameMidletSceneRenderCommandTests
             WriteFixture(source);
             var before = Directory.GetFiles(source).ToDictionary(path => path, File.ReadAllBytes);
             Assert.Equal(0, ThugGameMidletSceneCommand.Execute(Path.Combine(source, "l0.bin"), output, render: true));
-            foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
+            foreach (var (path, bytes) in before)
+            {
+                Assert.Equal(bytes, File.ReadAllBytes(path));
+            }
+
             var image = StandardImageFile.Parse(File.ReadAllBytes(Path.Combine(output, "scene_view.png")));
             Assert.True(image.Success);
             Assert.Equal(128, image.Textures[0].Width);
@@ -77,7 +81,7 @@ public sealed class ThugGameMidletSceneRenderCommandTests
         File.WriteAllBytes(Path.Combine(source, "s.seq"), skater.Seq);
     }
 
-    private static void InDirectory(Action<string> action)
+    private static void InDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-gamemidlet-render-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

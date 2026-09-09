@@ -50,7 +50,7 @@ public sealed class PsxObjectPositionParserTests
         return data;
     }
 
-    private static void WithTempPsx(byte[] data, Action<string> assertion)
+    private static void WithTempPsx(byte[] data, [JetBrains.Annotations.InstantHandle] Action<string> assertion)
     {
         var path = Path.Combine(Path.GetTempPath(), $"nmt-psx-position-{Guid.NewGuid():N}.psx");
         try

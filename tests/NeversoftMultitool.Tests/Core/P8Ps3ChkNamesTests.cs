@@ -8,9 +8,9 @@ namespace NeversoftMultitool.Tests.Core;
 ///     keeping the real directory tree. QbKeyNames.P8Ps3Disc.txt preserves the
 ///     2026-08-25 harvest (sibling P8 X360/PS2/PSP trees, PG PS3's real-named
 ///     loose tree, the VRAM-twin suffix map, tip/cam pattern fans, and the P8
-///     PS3 DWARF ELF's module strings) — 4,826 of the 4,835 shipped stems, each
+///     PS3 DWARF ELF's module strings) â€” 4,826 of the 4,835 shipped stems, each
 ///     accepted only on re-hash. These tests re-prove the whole resource and
-///     pin the corpus rename's effect.
+///     pin the effect of renaming the corpus.
 /// </summary>
 public class P8Ps3ChkNamesTests(TestPaths paths)
 {
@@ -22,7 +22,7 @@ public class P8Ps3ChkNamesTests(TestPaths paths)
         var assembly = typeof(P8Ps3ChkNames).Assembly;
         using var stream = assembly.GetManifestResourceStream("QbKeyNames.P8Ps3Disc.txt");
         Assert.NotNull(stream);
-        using var reader = new StreamReader(stream!);
+        using var reader = new StreamReader(stream);
 
         var pairs = 0;
         var seen = new HashSet<uint>();
@@ -33,7 +33,7 @@ public class P8Ps3ChkNamesTests(TestPaths paths)
             var name = line[..eq];
             var hash = uint.Parse(line[(eq + 3)..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
-            // The harvest stores the exact lowercased string the console hashed;
+            // The harvest stores the exact lowercased string the console hashed,
             // re-hashing is the proof of every pair.
             Assert.Equal(name, name.ToLowerInvariant());
             Assert.DoesNotContain('\\', name);
@@ -53,7 +53,7 @@ public class P8Ps3ChkNamesTests(TestPaths paths)
         Assert.True(P8Ps3ChkNames.TryResolve(0xDAA226C5, out var name));
         Assert.Equal("streamall.dat.ps3", name);
 
-        // Movies hash their Xbox logical .xen name; MEMCARD art its bare name;
+        // Movies hash their Xbox logical .xen name, MEMCARD art its bare name,
         // the fmod SPU module was read out of the DWARF ELF's strings.
         Assert.True(P8Ps3ChkNames.TryResolve(0x99A33296, out name));
         Assert.Equal("cas.png", name);

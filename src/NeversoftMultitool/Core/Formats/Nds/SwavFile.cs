@@ -116,33 +116,33 @@ public sealed class SwavFile
         switch (waveType)
         {
             case NitroWaveType.Pcm8:
-            {
-                var samples = new short[payload.Length];
-                for (var i = 0; i < payload.Length; i++)
+                {
+                    var samples = new short[payload.Length];
+                    for (var i = 0; i < payload.Length; i++)
                     {
                         samples[i] = (short)((sbyte)payload[i] << 8);
                     }
 
                     return samples;
-            }
+                }
 
             case NitroWaveType.Pcm16:
-            {
-                var samples = new short[payload.Length / 2];
-                for (var i = 0; i < samples.Length; i++)
+                {
+                    var samples = new short[payload.Length / 2];
+                    for (var i = 0; i < samples.Length; i++)
                     {
                         samples[i] = BinaryPrimitives.ReadInt16LittleEndian(payload[(i * 2)..]);
                     }
 
                     return samples;
-            }
+                }
 
             default:
-            {
-                var samples = new short[NitroAdpcm.SampleCount(payload.Length)];
-                var written = NitroAdpcm.Decode(payload, samples);
-                return written == samples.Length ? samples : samples[..written];
-            }
+                {
+                    var samples = new short[NitroAdpcm.SampleCount(payload.Length)];
+                    var written = NitroAdpcm.Decode(payload, samples);
+                    return written == samples.Length ? samples : samples[..written];
+                }
         }
     }
 }

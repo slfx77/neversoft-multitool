@@ -190,7 +190,7 @@ public sealed class PsxFormatRevisionCrossGameTests(TestPaths paths)
         var path = paths.FindSampleFile(buildName, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in {buildName}");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         var psxFile = PsxMeshFile.Parse(data);
         Assert.NotNull(psxFile);
         var animFile = PsxAnimFile.Parse(data, psxFile.Objects.Count);

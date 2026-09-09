@@ -159,7 +159,9 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
         var textures = manifest.RootElement.GetProperty("Textures");
         Assert.Equal(4, textures.GetArrayLength());
         foreach (var texture in textures.EnumerateArray())
+        {
             Assert.Equal(nearest, texture.GetProperty("NearestFilter").GetBoolean());
+        }
     }
 
     [Theory]
@@ -182,14 +184,17 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
             .Select(material => material.TextureIndex).Distinct().ToArray();
         Assert.Single(shared); // positive and both negative controls share the exact IR resource
         var package = Path.Combine(output, "fixture.zip");
-        using (var stream = File.Create(package))
+        await using (var stream = File.Create(package))
+        {
             BlendPackageWriter.Write(document, stream, Path.Combine(output, "fixture.blend"));
+        }
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(4));
         var script = Path.Combine(output, "render.py");
         var report = Path.Combine(output, "pixels.json");
         await File.WriteAllTextAsync(script, RenderScript, deadline.Token);
-        await RunBlender(blender!, importer, package, script, report, output, deadline.Token);
+        await RunBlender(blender, importer, package, script, report, output, deadline.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, deadline.Token));
         var result = json.RootElement;
         Assert.True(result.GetProperty("reopened").GetBoolean());
@@ -210,13 +215,19 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
             var corners = row.GetProperty("loopColors").EnumerateArray().ToArray();
             Assert.Equal(6, corners.Length);
             foreach (var corner in corners)
+            {
                 Assert.Equal(new[] { item.Color.X, item.Color.Y, item.Color.Z, item.Color.W },
                     corner.EnumerateArray().Select(value => value.GetSingle()).ToArray());
+            }
+
             if (!standard)
             {
                 Assert.False(row.GetProperty("hasStandardNodes").GetBoolean());
                 if (kind == ModelSourceKind.Psx && item.Name is "lookalike__st1" or "lookalike__st3")
+                {
                     Assert.Equal("additive", row.GetProperty("recipe").GetString());
+                }
+
                 continue;
             }
 
@@ -233,9 +244,13 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                 var mixed = item.WrapU != item.WrapV;
                 Assert.Equal(mixed && !item.Nearest ? 4 : 1, samplers.Length);
                 foreach (var sampler in samplers)
+                {
                     Assert.Equal(mixed || item.Nearest ? "Closest" : "Linear",
                         sampler.GetProperty("interpolation").GetString());
+                }
+
                 if (!mixed)
+                {
                     Assert.Equal(item.WrapU switch
                     {
                         ModelTextureWrap.Repeat => "REPEAT",
@@ -243,16 +258,24 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                         ModelTextureWrap.MirroredRepeat => "MIRROR",
                         _ => throw new InvalidOperationException("Unexpected wrap mode.")
                     }, samplers[0].GetProperty("extension").GetString());
-                using var packed = Image.Load<Rgba32>(Path.Combine(output, item.Name + "-packed.png"));
+                }
+
+                using var packed = await Image.LoadAsync<Rgba32>(Path.Combine(output, item.Name + "-packed.png"), TestContext.Current.CancellationToken);
                 Assert.Equal(2, packed.Width);
                 Assert.Equal(2, packed.Height);
-                var original = Pixels(item.Pixels);
+                var original = CreatePixels(item.Pixels);
                 for (var y = 0; y < 2; y++)
-                for (var x = 0; x < 2; x++)
-                    Assert.Equal(original[y * 2 + x], packed[x, y]);
+                {
+                    for (var x = 0; x < 2; x++)
+                    {
+                        Assert.Equal(original[y * 2 + x], packed[x, y]);
+                    }
+                }
             }
             else
+            {
                 Assert.Equal(JsonValueKind.Null, row.GetProperty("imageAlphaMode").ValueKind);
+            }
 
             var sampled = Sample(item);
             var rgb = new Vector3(item.Color.X * item.BaseColor.X * sampled.X,
@@ -264,7 +287,11 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                 ModelAlphaMode.Mask => alpha >= item.Cutoff ? 1f : 0f,
                 _ => alpha
             };
-            if (item.BackFacing && !item.DoubleSided) coverage = 0;
+            if (item is { BackFacing: true, DoubleSided: false })
+            {
+                coverage = 0;
+            }
+
             foreach (var (name, background) in new[] { ("black", 0f), ("gray", .25f) })
             {
                 var expected = rgb * coverage + new Vector3(background * (1f - coverage));
@@ -296,7 +323,7 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
 
     private static bool IsStandard(MaterialCase item, ModelSourceKind kind)
     {
-        return item.Unlit && !item.Native &&
+        return item is { Unlit: true, Native: false } &&
                !(kind == ModelSourceKind.Psx && item.Name is "lookalike__st1" or "lookalike__st3");
     }
 
@@ -324,11 +351,17 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
             new("lookalike__st1__conditional", Pixels: TexturePixels.Colored)
         };
         foreach (var textured in new[] { false, true })
-        foreach (var (name, alpha) in new[] { ("below", .25f), ("equal", .5f), ("above", .75f) })
-            cases.Add(new MaterialCase($"mask_{name}_{textured}", ModelAlphaMode.Mask,
+        {
+            foreach (var (name, alpha) in new[] { ("below", .25f), ("equal", .5f), ("above", .75f) })
+            {
+                cases.Add(new MaterialCase($"mask_{name}_{textured}", ModelAlphaMode.Mask,
                 textured ? TexturePixels.Colored : TexturePixels.None, VertexAlpha: 1, BaseAlpha: alpha));
+            }
+        }
+
         foreach (var nearest in new[] { false, true })
-        foreach (var (u, v) in new[]
+        {
+            foreach (var (u, v) in new[]
                  {
                      (ModelTextureWrap.Repeat, ModelTextureWrap.Repeat),
                      (ModelTextureWrap.ClampToEdge, ModelTextureWrap.ClampToEdge),
@@ -340,18 +373,21 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
                      (ModelTextureWrap.MirroredRepeat, ModelTextureWrap.ClampToEdge),
                      (ModelTextureWrap.ClampToEdge, ModelTextureWrap.MirroredRepeat)
                  })
-        {
-            cases.Add(new MaterialCase($"sample_{nearest}_{u}_{v}", Pixels: TexturePixels.Pattern,
-                Nearest: nearest, WrapU: u, WrapV: v, Uv: new Vector2(-.1f, 1.2f)));
-            if (!nearest)
-                cases.Add(new MaterialCase($"seam_{u}_{v}", Pixels: TexturePixels.Pattern,
+            {
+                cases.Add(new MaterialCase($"sample_{nearest}_{u}_{v}", Pixels: TexturePixels.Pattern,
+                    Nearest: nearest, WrapU: u, WrapV: v, Uv: new Vector2(-.1f, 1.2f)));
+                if (!nearest)
+                {
+                    cases.Add(new MaterialCase($"seam_{u}_{v}", Pixels: TexturePixels.Pattern,
                     WrapU: u, WrapV: v, Uv: new Vector2(1f, 0f)));
+                }
+            }
         }
 
         return cases.ToArray();
     }
 
-    private static Rgba32[] Pixels(TexturePixels kind)
+    private static Rgba32[] CreatePixels(TexturePixels kind)
     {
         return kind == TexturePixels.Pattern
             ?
@@ -369,8 +405,12 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
 
     private static Vector4 Sample(MaterialCase item)
     {
-        if (item.Pixels == TexturePixels.None) return Vector4.One;
-        var pixels = Pixels(item.Pixels);
+        if (item.Pixels == TexturePixels.None)
+        {
+            return Vector4.One;
+        }
+
+        var pixels = CreatePixels(item.Pixels);
 
         Vector4 Tap(int x, int y)
         {
@@ -379,7 +419,10 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
         }
 
         if (item.Nearest)
+        {
             return Tap((int)MathF.Floor(item.SampleUv.X * 2), (int)MathF.Floor(item.SampleUv.Y * 2));
+        }
+
         var x = item.SampleUv.X * 2 - .5f;
         var y = item.SampleUv.Y * 2 - .5f;
         var ix = (int)MathF.Floor(x);
@@ -417,35 +460,53 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
             var item = cases[index];
             var material = new RenderMaterial
             {
-                Name = item.Name, BaseColor = item.BaseColor, Unlit = item.Unlit,
-                AlphaMode = item.Mode, AlphaCutoff = item.Cutoff, DoubleSided = item.DoubleSided
+                Name = item.Name,
+                BaseColor = item.BaseColor,
+                Unlit = item.Unlit,
+                AlphaMode = item.Mode,
+                AlphaCutoff = item.Cutoff,
+                DoubleSided = item.DoubleSided
             };
-            if (item.Native) material.NativeMetadata.Add(new TestNativeMetadata());
+            if (item.Native)
+            {
+                material.NativeMetadata.Add(new TestNativeMetadata());
+            }
+
             if (item.Pixels != TexturePixels.None)
             {
                 if (item.Shared && sharedTexture is { } shared)
+                {
                     material.TextureIndex = shared;
+                }
                 else
                 {
                     material.TextureIndex = document.Textures.Count;
-                    using var image = Image.LoadPixelData(Pixels(item.Pixels), 2, 2);
+                    using var image = Image.LoadPixelData(CreatePixels(item.Pixels), 2, 2);
                     using var png = new MemoryStream();
                     image.SaveAsPng(png);
                     document.Textures.Add(new ModelTexture
                     {
-                        Name = item.Name + "_tex", PngBytes = png.ToArray(),
-                        NearestFilter = item.Nearest, WrapU = item.WrapU, WrapV = item.WrapV
+                        Name = item.Name + "_tex",
+                        PngBytes = png.ToArray(),
+                        NearestFilter = item.Nearest,
+                        WrapU = item.WrapU,
+                        WrapV = item.WrapV
                     });
-                    if (item.Shared) sharedTexture = material.TextureIndex;
+                    if (item.Shared)
+                    {
+                        sharedTexture = material.TextureIndex;
+                    }
                 }
             }
 
             document.Materials.Insert(0, material); // material order is independent of primitive order
             var x = index % 8 + .5f;
-            var y = index / 8 + .5f;
+            var row = index / 8;
+            var y = row + .5f;
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = item.Name, MaterialIndex = cases.Length - 1 - index,
+                Name = item.Name,
+                MaterialIndex = cases.Length - 1 - index,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Color, item.SampleUv),
@@ -469,14 +530,20 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
     {
         var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", importer, package, report, output
-                 }) start.ArgumentList.Add(argument);
+                 })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
         var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
@@ -487,7 +554,11 @@ public sealed class BlendStandardUnlitMaterialTests(TestPaths paths, ITestOutput
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }

@@ -167,7 +167,6 @@
       <NavigationView.FooterMenuItems>
         <!--  Settings drawer toggle (cog, meta-functionality → footer)  -->
         <NavigationViewItem
-          x:Name="SettingsNavItem"
           Content="Settings"
           SelectsOnInvoked="False"
           Tag="Settings">
@@ -208,7 +207,7 @@
                                FontSize="13"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock
-                      Text=".blend export runs Blender in the background. The path is auto-detected from PATH and standard install folders; pin it here if detection fails."
+                      Text=".blend export runs Blender in the background. The path is auto-detected from PATH and standard installation folders; pin it here if detection fails."
                       FontSize="12"
                       TextWrapping="Wrap"
                       Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
@@ -228,7 +227,7 @@
                       Content="Use auto-detect"
                       HorizontalAlignment="Stretch"
                       IsEnabled="False"
-                      ToolTipService.ToolTip="Forget the pinned Blender path and search PATH and standard install folders"
+                      ToolTipService.ToolTip="Forget the pinned Blender path and search PATH and standard installation folders"
                       Click="BlenderAutoDetect_Click" />
                   </StackPanel>
                   <StackPanel Spacing="4">

@@ -11,7 +11,10 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, true);
+        }
     }
 
     [Fact]
@@ -20,8 +23,8 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
         var input = Path.Combine(_root, "input");
         Directory.CreateDirectory(input);
         var output = Path.Combine(_root, "output");
-        Assert.Equal(1, NgageSceneCommand.Execute(input, output, players: 3));
-        Assert.Equal(1, NgageSceneCommand.Execute(input, output));
+        Assert.Equal(1, NgageSceneCommand.Execute(input, output, players: 3, token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, NgageSceneCommand.Execute(input, output, token: TestContext.Current.CancellationToken));
         Assert.Equal(1, NgageSceneCommand.Execute(input, output, token: new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
@@ -51,7 +54,11 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
         Assert.NotEmpty(meshes);
         Assert.All(result.GetProperty("sceneNodes").EnumerateArray(), node =>
         {
-            if (!node.TryGetProperty("meshIndex", out var index)) return;
+            if (!node.TryGetProperty("meshIndex", out var index))
+            {
+                return;
+            }
+
             Assert.InRange(index.GetInt32(), 0, meshes.Length - 1);
             Assert.Equal(index.GetInt32(), meshes[index.GetInt32()].GetProperty("index").GetInt32());
             Assert.Equal(3, meshes[index.GetInt32()].GetProperty("exportLocalSeparation").GetArrayLength());
@@ -77,11 +84,19 @@ public sealed class NgageSceneCommandTests(TestPaths paths) : IDisposable
         foreach (var entry in archive.Entries)
         {
             if (!entry.Name.EndsWith(".psx", StringComparison.OrdinalIgnoreCase) &&
-                !entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase)) continue;
+                !entry.Name.EndsWith(".trg", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             if (geometryNames.Contains(entry.Name) && !entry.Name.Equals("SkVans.psx",
                                                        StringComparison.OrdinalIgnoreCase)
                                                    && !entry.Name.Equals("SkWare.psx",
-                                                       StringComparison.OrdinalIgnoreCase)) continue;
+                                                       StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             File.WriteAllBytes(Path.Combine(input, entry.Name), archive.ReadEntryBytes(entry));
         }
 

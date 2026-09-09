@@ -59,7 +59,7 @@ public sealed class AudioProcessRunnerTests
             await Task.Delay(1250, TestContext.Current.CancellationToken);
             fixture.AssertTrackedProcessesAlive();
             Assert.False(operation.IsCompleted, "Completion grace became a whole-conversion deadline.");
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 operation.WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken));
@@ -69,7 +69,7 @@ public sealed class AudioProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             fixture.KillTrackedProcesses();
             await ObserveOwnedOperation(operation);
         }
@@ -80,7 +80,7 @@ public sealed class AudioProcessRunnerTests
     {
         using var fixture = new AudioProcessFixture();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var command = fixture.Command("exit 0;", "exit 0");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
@@ -115,7 +115,7 @@ public sealed class AudioProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             fixture.KillTrackedProcesses();
             await ObserveOwnedOperation(operation);
         }
@@ -139,14 +139,14 @@ public sealed class AudioProcessRunnerTests
                 operation.WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken));
 
             Assert.Contains("completing after stderr EOF or parent exit", error.Message);
-            // This is a real held pipe, not just a slow parent: the parent is
+            // This is a real held pipe, not just a slow parent: the parent has
             // already exited, but our independently tracked child still lives.
             fixture.AssertOnlyTrackedChildAlive();
             fixture.AssertFilesUntouched();
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             // The fixture, not the runner, owns cleanup of this deliberately
             // orphaned test child through its previously captured process handle.
             fixture.KillTrackedProcesses();
@@ -192,7 +192,7 @@ public sealed class AudioProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             fixture.KillTrackedProcesses();
             await ObserveOwnedOperation(operation);
         }
@@ -205,7 +205,7 @@ public sealed class AudioProcessRunnerTests
     {
         using var fixture = new AudioProcessFixture();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var sourceBytes = File.ReadAllBytes(fixture.InputPath);
+        var sourceBytes = await File.ReadAllBytesAsync(fixture.InputPath, TestContext.Current.CancellationToken);
         var originalBytes = sourceBytes.ToArray();
         var command = fixture.TreeCommand(TreeBehavior.Quiet);
         var stages = new ConcurrentQueue<(string Input, string Output)>();
@@ -224,7 +224,7 @@ public sealed class AudioProcessRunnerTests
             ? StrictFfmpegAudioConverter.ConvertBytes(sourceBytes, ".at3", "existing", fixture.DirectoryPath,
                 22050, 1, "test audio", transcoder, cancellation.Token)
             : StrictFfmpegAudioConverter.ConvertPath(fixture.InputPath, "existing", fixture.DirectoryPath,
-                22050, 1, "test audio", transcoder, cancellation.Token));
+                22050, 1, "test audio", transcoder, cancellation.Token), CancellationToken.None);
         try
         {
             await fixture.WaitForReady();
@@ -234,17 +234,19 @@ public sealed class AudioProcessRunnerTests
             Assert.Equal(fixture.DirectoryPath, Path.GetDirectoryName(stage.Output));
             Assert.EndsWith(".tmp", stage.Output);
             Assert.True(File.Exists(stage.Output));
-            Assert.Equal(originalBytes, File.ReadAllBytes(stage.Input));
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(stage.Input, TestContext.Current.CancellationToken));
             if (byteInput)
             {
                 Assert.NotEqual(fixture.InputPath, stage.Input);
                 Assert.Equal(fixture.DirectoryPath, Path.GetDirectoryName(stage.Input));
             }
             else
+            {
                 Assert.Equal(fixture.InputPath, stage.Input);
+            }
 
             fixture.AssertFilesUntouched();
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 operation.WaitAsync(TimeSpan.FromSeconds(8), TestContext.Current.CancellationToken));
@@ -254,13 +256,17 @@ public sealed class AudioProcessRunnerTests
             fixture.AssertFilesUntouched();
             Assert.Equal(originalBytes, sourceBytes);
             Assert.False(File.Exists(stage.Output));
-            if (byteInput) Assert.False(File.Exists(stage.Input));
+            if (byteInput)
+            {
+                Assert.False(File.Exists(stage.Input));
+            }
+
             Assert.Empty(Directory.GetFiles(fixture.DirectoryPath, "*.tmp"));
             Assert.Equal(new[] { fixture.InputPath }, Directory.GetFiles(fixture.DirectoryPath, "*.at3"));
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             fixture.KillTrackedProcesses();
             await ObserveOwnedOperation(operation);
         }
@@ -331,7 +337,7 @@ public sealed class AudioProcessRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             await ObserveOwnedOperation(operation);
         }
     }
@@ -347,7 +353,7 @@ public sealed class AudioProcessRunnerTests
     {
         try
         {
-            await operation.WaitAsync(TimeSpan.FromSeconds(8));
+            await operation.WaitAsync(TimeSpan.FromSeconds(8), CancellationToken.None);
         }
         catch
         {
@@ -357,16 +363,6 @@ public sealed class AudioProcessRunnerTests
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
         }
-    }
-
-    private static string PowerShellQuote(string value)
-    {
-        return value.Replace("'", "''", StringComparison.Ordinal);
-    }
-
-    private static string ShellQuote(string value)
-    {
-        return value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
     }
 
     private enum TreeBehavior
@@ -397,7 +393,10 @@ public sealed class AudioProcessRunnerTests
             Assert.SkipWhen(!File.Exists(_shell), "Platform shell unavailable for deterministic process fixture.");
             var repository = new DirectoryInfo(AppContext.BaseDirectory);
             while (repository != null && !File.Exists(Path.Combine(repository.FullName, "NeversoftMultitool.slnx")))
+            {
                 repository = repository.Parent;
+            }
+
             Assert.NotNull(repository);
             _outputRoot = Path.GetFullPath(Path.Combine(repository.FullName, "TestOutput"));
             DirectoryPath = Path.Combine(_outputRoot, "audio-process-" + Guid.NewGuid().ToString("N"));
@@ -420,11 +419,18 @@ public sealed class AudioProcessRunnerTests
         public void Dispose()
         {
             KillTrackedProcesses();
-            foreach (var process in _tracked) process.Dispose();
+            foreach (var process in _tracked)
+            {
+                process.Dispose();
+            }
+
             var target = Path.GetFullPath(DirectoryPath);
             Assert.Equal(_outputRoot, Path.GetDirectoryName(target));
             Assert.StartsWith("audio-process-", Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, true);
+            }
         }
 
         internal ProcessStartInfo Command(string windows, string unix)
@@ -486,11 +492,23 @@ public sealed class AudioProcessRunnerTests
                 : Encode(windows + "[Threading.Thread]::Sleep(60000);", unix + "wait");
         }
 
+        private static string PowerShellQuote(string value)
+        {
+            return value.Replace("'", "''", StringComparison.Ordinal);
+        }
+
+        private static string ShellQuote(string value)
+        {
+            return value.Replace("'", "'\"'\"'", StringComparison.Ordinal);
+        }
+
         private ProcessStartInfo Encode(string windows, string unix)
         {
             var result = new ProcessStartInfo(_shell)
             {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
             };
             if (OperatingSystem.IsWindows())
             {
@@ -528,7 +546,10 @@ public sealed class AudioProcessRunnerTests
             // Cold PowerShell/Add-Type startup is not part of the cancellation
             // or completion-grace deadline under test.
             while (!File.Exists(ProcessIdsPath) && timer.Elapsed < TimeSpan.FromSeconds(30))
+            {
                 await Task.Delay(25, TestContext.Current.CancellationToken);
+            }
+
             Assert.True(File.Exists(ProcessIdsPath), "Audio shim did not publish readiness.");
             var ids = ReadIds();
             Assert.Equal(2, ids.Length);
@@ -559,7 +580,9 @@ public sealed class AudioProcessRunnerTests
         {
             Assert.Equal(2, _tracked.Count);
             foreach (var process in _tracked)
+            {
                 Assert.False(process.HasExited, $"Owned process {process.Id} exited before the trigger.");
+            }
         }
 
         internal async Task WaitForParentExit()
@@ -579,7 +602,9 @@ public sealed class AudioProcessRunnerTests
         {
             Assert.Equal(2, _tracked.Count);
             foreach (var process in _tracked)
+            {
                 Assert.True(process.WaitForExit(2000), $"Owned process {process.Id} survived runner cleanup.");
+            }
         }
 
         internal void AssertRecordedProcessesExited(int count)
@@ -595,6 +620,7 @@ public sealed class AudioProcessRunnerTests
                 }
                 catch (ArgumentException)
                 {
+                    // The shim may already have exited before this cleanup check.
                 }
             }
         }
@@ -613,12 +639,17 @@ public sealed class AudioProcessRunnerTests
             {
                 try
                 {
-                    if (!process.HasExited) process.Kill(true);
+                    if (!process.HasExited)
+                    {
+                        process.Kill(true);
+                    }
+
                     process.WaitForExit(2000);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or NotSupportedException)
                 {
+                    // The shim may already have exited before this cleanup check.
                 }
             }
         }

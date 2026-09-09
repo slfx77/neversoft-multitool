@@ -31,7 +31,7 @@ public static class P8PoseEvaluator
             throw Invalid("Selected native phase mode has not been verified for playback");
         }
 
-        if (clip.Keys.Count is < 1 or > 8192 || (clip.Mode == 2 && clip.Keys.Count < 2))
+        if (clip.Keys.Count is < 1 or > 8192 || clip is { Mode: 2, Keys.Count: < 2 })
         {
             throw Invalid("Selected clip has no valid key interval");
         }
@@ -80,13 +80,10 @@ public static class P8PoseEvaluator
         }
 
         var selectors = new Dictionary<int, P8PoseSelector>();
-        foreach (var selector in first.Selectors)
+        if (first.Selectors.Any(selector => selector.Joint is < 0 or >= 25 || selector.Raw is < 0 or > 15 ||
+                                            !selectors.TryAdd(selector.Joint, selector)))
         {
-            if (selector.Joint is < 0 or >= 25 || selector.Raw is < 0 or > 15 ||
-                !selectors.TryAdd(selector.Joint, selector))
-            {
-                throw Invalid("Selected interpolation selectors are invalid or duplicated");
-            }
+            throw Invalid("Selected interpolation selectors are invalid or duplicated");
         }
 
         var positions = new List<P8JointPosition>(25);

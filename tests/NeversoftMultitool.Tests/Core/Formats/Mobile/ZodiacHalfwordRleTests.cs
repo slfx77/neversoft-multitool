@@ -9,10 +9,10 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
     [Fact]
     public void Decompress_RepeatCountsHalfwordsWithoutBiasAndLiteralAddsOne()
     {
-        Assert.Equal(new byte[] { 1, 2, 1, 2, 1, 2 }, ZodiacHalfwordRle.Decompress(Stream(6, 0x83, 1, 2)));
-        Assert.Equal(new byte[] { 1, 2, 3, 4 }, ZodiacHalfwordRle.Decompress(Stream(4, 1, 1, 2, 3, 4)));
+        Assert.Equal(new byte[] { 1, 2, 1, 2, 1, 2 }, ZodiacHalfwordRle.Decompress(Stream(6, 0x83, 1, 2), token: TestContext.Current.CancellationToken));
+        Assert.Equal(new byte[] { 1, 2, 3, 4 }, ZodiacHalfwordRle.Decompress(Stream(4, 1, 1, 2, 3, 4), token: TestContext.Current.CancellationToken));
         Assert.Equal(Enumerable.Repeat(new byte[] { 0xAB, 0xCD }, 127).SelectMany(value => value).ToArray(),
-            ZodiacHalfwordRle.Decompress(Stream(254, 0xFF, 0xAB, 0xCD)));
+            ZodiacHalfwordRle.Decompress(Stream(254, 0xFF, 0xAB, 0xCD), token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
     {
         var source = Stream(2, 0x80, 0x12, 0x34, 0, 0x1F, 0x7C);
         source[^1] = 0xEE;
-        Assert.Equal(new byte[] { 0x1F, 0x7C }, ZodiacHalfwordRle.Decompress(source));
+        Assert.Equal(new byte[] { 0x1F, 0x7C }, ZodiacHalfwordRle.Decompress(source, token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -33,7 +33,10 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
             [.. Stream(2, 0x81, 1, 2), 0, 0, 0, 0]
         ];
         foreach (var source in invalid)
-            Assert.Throws<InvalidDataException>(() => ZodiacHalfwordRle.Decompress(source));
+        {
+            Assert.Throws<InvalidDataException>(() => ZodiacHalfwordRle.Decompress(source, TestContext.Current.CancellationToken));
+        }
+
         Assert.Throws<OperationCanceledException>(() => ZodiacHalfwordRle.Decompress([], new CancellationToken(true)));
     }
 
@@ -52,7 +55,7 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
         }
 
         var entry = new ZodiacTextureBank.Entry("overlay", 0, [0, 0, 0, 0], 4, Stream(32768, [.. commands]));
-        var image = ZodiacTextureBank.DecodeImage(entry);
+        var image = ZodiacTextureBank.DecodeImage(entry, TestContext.Current.CancellationToken);
         Assert.Equal(128, image.Width);
         Assert.Equal(128, image.Height);
         Assert.Equal(new byte[] { 255, 0, 255, 0, 255, 0, 0, 255, 0, 255, 0, 255 }, image.Rgba[..12]);
@@ -70,13 +73,18 @@ public sealed class ZodiacHalfwordRleTests(TestPaths paths)
             var decoded = ZodiacHalfwordRle.Decompress(entry.Art, TestContext.Current.CancellationToken);
             Assert.Equal(32768, decoded.Length);
             digest.AppendData(decoded);
-            var image = ZodiacTextureBank.DecodeImage(entry);
+            var image = ZodiacTextureBank.DecodeImage(entry, TestContext.Current.CancellationToken);
             Assert.Equal(128, image.Width);
             Assert.Equal(128, image.Height);
             var transparent = 0;
             for (var pixel = 0; pixel < 16384; pixel++)
+            {
                 if (image.Rgba[pixel * 4 + 3] == 0)
+                {
                     transparent++;
+                }
+            }
+
             Assert.InRange(transparent, 15000, 16383);
         }
 

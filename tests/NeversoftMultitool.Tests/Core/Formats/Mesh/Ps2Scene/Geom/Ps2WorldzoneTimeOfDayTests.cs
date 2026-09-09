@@ -107,7 +107,7 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_sm.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_sm.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var (all, allGroups) = Convert(pakBytes, WorldzoneTimeOfDay.All);
         var (day, _) = Convert(pakBytes, WorldzoneTimeOfDay.Day);
         var (night, _) = Convert(pakBytes, WorldzoneTimeOfDay.Night);
@@ -116,7 +116,7 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         // 89 leaf instances; one NightOff leaf places twice → 90 meshes.
         Assert.Equal(90, all - night);
         Assert.Contains(allGroups, static group =>
-            group.Id == "thaw.variant.nodeflag_z_sm_ferrisaframe_before" && !group.IsEnabled);
+            group is { Id: "thaw.variant.nodeflag_z_sm_ferrisaframe_before", IsEnabled: false });
     }
 
     /// <summary>
@@ -135,12 +135,12 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         var preBallBase = QbKey.HashLower("Z_BH_g_cityhall_pre_ball_base");
         var postBallBase = QbKey.HashLower("Z_BH_g_cityhall_post_ball_base");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var (_, defaultGroups, defaultLeaves) = ConvertDocument(pakBytes, "z_bh.pak.ps2",
             WorldzoneTimeOfDay.Day, null);
         Assert.DoesNotContain(defaultLeaves, checksum => checksum == preBallBase || checksum == postBallBase);
         Assert.Contains(defaultGroups, static group =>
-            group.Id == "thaw.variant.nodeflag_z_bh_cityhallpost" && !group.IsEnabled);
+            group is { Id: "thaw.variant.nodeflag_z_bh_cityhallpost", IsEnabled: false });
 
         var (_, postGroups, postLeaves) = ConvertDocument(pakBytes, "z_bh.pak.ps2",
             WorldzoneTimeOfDay.Day,
@@ -148,7 +148,7 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
         Assert.Contains(postLeaves, checksum => checksum == postBallBase);
         Assert.DoesNotContain(postLeaves, checksum => checksum == preBallBase);
         Assert.Contains(postGroups, static group =>
-            group.Id == "thaw.variant.nodeflag_z_bh_cityhallpost" && group.IsEnabled);
+            group is { Id: "thaw.variant.nodeflag_z_bh_cityhallpost", IsEnabled: true });
     }
 
     private static (int MeshCount, IReadOnlyList<ModelVisibilityGroup> Groups) Convert(
@@ -166,7 +166,7 @@ public sealed class Ps2WorldzoneTimeOfDayTests(TestPaths paths)
             Dictionary<string, bool>? visibilityOverrides)
     {
         var document = new ModelDocument { Name = $"{sourceName}_{timeOfDay}" };
-        var collector = new Ps2GeomDebugCollector(sourceName);
+        var collector = new Ps2GeomDebugCollector();
         Ps2WorldzoneGeometryWriter.PopulatePs2Worldzone(
             document, pakBytes, sourceName,
             null, null, null, null, null,

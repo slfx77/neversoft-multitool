@@ -8,12 +8,12 @@ using NeversoftMultitool.Core.QbKey;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Geom;
 
 /// <summary>
-///     E12 v1 (2026-08-19): the zone's authored Class = levellight nodes —
-///     position, colour, radii, exclusions, and TOD/story gates — parse from
+///     E12 v1 (2026-08-19): the zone's authored Class = levellight nodes â€”
+///     position, colour, radii, exclusions, and TOD/story gates â€” parse from
 ///     the node array and ship as GLB scene extras. Data-only: authored
-///     brightness is a runtime placeholder (116/117 z_bh lights author 0; the
+///     brightness is a runtime placeholder (116/117 z_bh lights author 0, the
 ///     TOD scripts drive live values), so the export never claims engine
-///     lighting — that application layer is the A1 follow-up, whose full data
+///     lighting â€” that application layer is the A1 follow-up, whose full data
 ///     model (tod_manager_default_{morning,afternoon,evening,night} world
 ///     rigs) is documented in the backlog.
 /// </summary>
@@ -27,14 +27,14 @@ public sealed class Ps2WorldzoneLevelLightTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_bh.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
-        // 157 = every authored levellight node (inline + template-inherited);
+        var pakBytes = File.ReadAllBytes(pakPath);
+        // 157 = every authored levellight node (inline + template-inherited),
         // the QbKey name inventory counts 158 with one duplicate name deduped.
         var lights = Ps2WorldzoneQbObjectResolver.ResolveLevelLights(
             pakBytes, PakArchive.GetTypedEntries(pakBytes));
         Assert.Equal(157, lights.Count);
 
-        // Z_BH_TRG_Night_LevelLight_04_Street70 — values verbatim from the
+        // Z_BH_TRG_Night_LevelLight_04_Street70 â€” values verbatim from the
         // decompiled node array (TestOutput evidence, 2026-08-19).
         var street70 = Assert.Single(lights, static light =>
             light.NameChecksum == QbKey
@@ -59,7 +59,7 @@ public sealed class Ps2WorldzoneLevelLightTests(TestPaths paths)
         var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
         Assert.NotNull(glbBytes);
 
-        using var json = ParseGlbJson(glbBytes!);
+        using var json = ParseGlbJson(glbBytes);
         var scene = json.RootElement.GetProperty("scenes")[0];
         var exported = scene.GetProperty("extras").GetProperty("neversoftLevelLights");
         Assert.Equal(157, exported.GetArrayLength());

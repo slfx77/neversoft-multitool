@@ -79,9 +79,4 @@ public static class NdsGxCommand
         };
     }
 
-    /// <summary>True when the opcode places a vertex (and so advances primitive assembly).</summary>
-    public static bool IsVertex(byte opcode)
-    {
-        return opcode is Vertex16 or Vertex10 or VertexXy or VertexXz or VertexYz or VertexDiff;
-    }
 }

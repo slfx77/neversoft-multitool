@@ -86,13 +86,13 @@ internal static class NdsEntityPlacer
                 placement.Position.X, placement.Position.Z, -placement.Position.Y);
             for (var m = before; m < document.Meshes.Count; m++)
             {
-                foreach (var primitive in document.Meshes[m].Primitives)
+                foreach (var vertices in document.Meshes[m].Primitives.Select(static primitive => primitive.Vertices))
                 {
-                    for (var v = 0; v < primitive.Vertices.Length; v++)
+                    for (var v = 0; v < vertices.Length; v++)
                     {
-                        primitive.Vertices[v] = primitive.Vertices[v] with
+                        vertices[v] = vertices[v] with
                         {
-                            Position = primitive.Vertices[v].Position + offset
+                            Position = vertices[v].Position + offset
                         };
                     }
                 }

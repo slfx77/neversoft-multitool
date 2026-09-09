@@ -36,6 +36,7 @@ public static class Ps1TextureDecoder
             return null;
         }
 
+        Span<byte> rgba = stackalloc byte[4];
         // Find matching palette
         foreach (var pal in palette4Bit)
         {
@@ -48,7 +49,6 @@ public static class Ps1TextureDecoder
             var runtimeAlpha = preserveRuntimeSemiTransparency
                 ? BuildRuntimePaletteAlpha(pal.ColorData)
                 : null;
-            Span<byte> rgba = stackalloc byte[4];
 
             for (var y = 0; y < header.Height; y++)
             {
@@ -111,6 +111,7 @@ public static class Ps1TextureDecoder
             return null;
         }
 
+        Span<byte> rgba = stackalloc byte[4];
         // Find matching palette
         foreach (var pal in palette8Bit)
         {
@@ -123,7 +124,6 @@ public static class Ps1TextureDecoder
             var runtimeAlpha = preserveRuntimeSemiTransparency
                 ? BuildRuntimePaletteAlpha(pal.ColorData)
                 : null;
-            Span<byte> rgba = stackalloc byte[4];
 
             for (var y = 0; y < header.Height; y++)
             {

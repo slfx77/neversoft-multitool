@@ -7,6 +7,9 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed partial class GbcCollisionCommandTests
 {
+    private static readonly string[] SpanFields = ["worldX", "worldY", "anchorX", "anchorY", "span", "orientation"];
+    private static readonly string[] AngleFields = ["magnitudeX", "magnitudeY", "rawAngle", "orientedAngle"];
+
     [Fact]
     public void VerticalSpanExportsMatchNineOriginalSourceCalculationsAndTheirAnchors()
     {
@@ -33,18 +36,31 @@ public sealed partial class GbcCollisionCommandTests
                 var actual = inspection.GetProperty("result");
                 var expected = row.GetProperty("result");
                 var inputs = row.GetProperty("inputs");
-                var fields = new[] { "worldX", "worldY", "anchorX", "anchorY", "span", "orientation" };
-                for (var i = 0; i < fields.Length; i++) Assert.Equal(inputs[i].GetInt32(), I(actual, fields[i]));
-                foreach (var field in new[] { "magnitudeX", "magnitudeY", "rawAngle", "orientedAngle" })
+                var fields = SpanFields;
+                for (var i = 0; i < fields.Length; i++)
+                {
+                    Assert.Equal(inputs[i].GetInt32(), I(actual, fields[i]));
+                }
+
+                foreach (var field in AngleFields)
+                {
                     Assert.Equal(I(expected, field), I(actual, field));
+                }
+
                 Assert.Equal(expected.GetProperty("negativeX").GetBoolean(),
                     actual.GetProperty("negativeX").GetBoolean());
                 Assert.Equal(I(expected, "position"), I(actual, "positionD7C0"));
                 Assert.Equal(expected.GetProperty("tableValue").GetRawText(),
                     actual.GetProperty("tableValue").GetRawText());
                 if (expected.GetProperty("lookupAddress").ValueKind == JsonValueKind.Null)
+                {
                     Assert.Equal(JsonValueKind.Null, actual.GetProperty("lookupSource").ValueKind);
-                else Assert.Equal(I(expected, "lookupAddress"), I(actual.GetProperty("lookupSource"), "address"));
+                }
+                else
+                {
+                    Assert.Equal(I(expected, "lookupAddress"), I(actual.GetProperty("lookupSource"), "address"));
+                }
+
                 var sources = inspection.GetProperty("sources");
                 Assert.Equal(3, sources.GetArrayLength());
                 foreach (var source in sources.EnumerateArray())
@@ -81,7 +97,10 @@ public sealed partial class GbcCollisionCommandTests
             Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
             Assert.Equal(0, GbcCollisionCommand.Execute(input, options, output));
             using (var plain = JsonDocument.Parse(File.ReadAllBytes(output)))
+            {
                 Assert.False(plain.RootElement.TryGetProperty("spanPosition", out _));
+            }
+
             Assert.Equal(0, GbcCollisionCommand.Execute(input, options with { SpanPosition = true }, output));
             using (var inspected = JsonDocument.Parse(File.ReadAllBytes(output)))
             {

@@ -7,6 +7,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
 public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper output)
 {
+    private static readonly uint[] StandardAnimationFlags = [0x06911000u, 0x06911100u];
+    private static readonly uint[] CustomAnimationFlags =
+    [
+        0x06810000u, 0x06834000u, 0x06835000u, 0x0683C000u, 0x0683D000u, 0x068B4000u, 0x068B5000u, 0x068BC000u
+    ];
+
     private const string BuildName = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
     private const int TextAddress = 0x100000;
     private const int TextFileOffset = 0x1000;
@@ -19,8 +25,8 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
         var backend = ArchiveAssetBackend.TryOpenIncludingCut(file);
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
-        var entry = Assert.Single(backend.Entries.Where(static entry =>
-            entry.Crc == 0x5E9F5D33 && entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase)));
+        var entry = Assert.Single(backend.Entries, static entry =>
+            entry.Crc == 0x5E9F5D33 && entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(30888, entry.Offset);
         Assert.Equal(1176, entry.Size);
         var source = new ArchiveAssetSource(backend, entry);
@@ -52,7 +58,7 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
         Assert.Equal(25, animation.BoneTracks.Length);
         Assert.Equal(25, animation.BoneTracks.Sum(static track => track.RotationKeys.Length));
         Assert.Equal(99, animation.BoneTracks.Sum(static track => track.TranslationKeys.Length));
-        var key = Assert.Single(animation.BoneTracks[1].RotationKeys.Where(static key => key.Time == 288 / 60f));
+        var key = Assert.Single(animation.BoneTracks[1].RotationKeys, static key => key.Time.Equals(288 / 60f));
         // Shared SKA IR conjugates source XYZ. Undo that sign here to pin the
         // actual runtime s16 scalar (-64), not the old incorrect +244 literal.
         Assert.Equal(-64f, -key.Rotation.Y * 16384f);
@@ -78,7 +84,7 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
         Assert.Equal(50, animation.BoneTracks.Length);
         Assert.Equal(84, animation.BoneTracks.Sum(static track => track.RotationKeys.Length));
         Assert.Equal(30, animation.BoneTracks.Sum(static track => track.TranslationKeys.Length));
-        Assert.Equal(new[] { 30, 34, 35, 36 }, animation.BoneTracks
+        Assert.Equal([30, 34, 35, 36], animation.BoneTracks
             .Where(static track => track.RotationKeys.Length != 0 || track.TranslationKeys.Length != 0)
             .Select(static track => track.BoneIndex));
     }
@@ -106,8 +112,9 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
             Hash(data.AsSpan(ToFileOffset(0x11E0B0), 0x238)));
 
         // Disassembled from the shipped ELF, not inferred from parse success.
-        // t0 is the animation's +4 flags. t4=0x468598 is standardkeyQ's base;
-        // t3=t4+6 points at its fourth halfword. Bit 16 selects indexed scalar
+        // Register t0 contains the animation flags at offset +4. Register t4 holds
+        // standardkeyQ's base address, 0x468598. Register t3 points six bytes
+        // beyond that base, at the fourth halfword. Bit 16 selects indexed scalar
         // components even when the independent compact-width bit 15 is clear.
         AssertInstructions(data,
             (0x11E0C0, 0x3C020047u), // lui v0,0x47
@@ -200,7 +207,10 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
             var entries = backend.Entries.Where(static entry =>
                 entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (entries.Length != 0)
+            {
                 nonemptyCuts++;
+            }
+
             SkaCompressTable? firstTable = null;
             foreach (var entry in entries)
             {
@@ -217,7 +227,7 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
                 Assert.Same(firstTable, table);
                 var data = source.ReadBytes();
                 var flags = ReadUInt32(data, 4);
-                Assert.Contains(flags, new[] { 0x06911000u, 0x06911100u });
+                Assert.Contains(flags, StandardAnimationFlags);
                 AssertHeaderArithmetic(data);
                 var animation = SkaFile.Parse(data, table);
                 AssertDecodedTracks(data, animation, $"{file}::{entry.Name}");
@@ -267,13 +277,11 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
             }
 
             if ((flags & (1u << 19)) != 0)
-                partial++;
-
-            Assert.Contains(flags, new[]
             {
-                0x06810000u, 0x06834000u, 0x06835000u, 0x0683C000u, 0x0683D000u,
-                0x068B4000u, 0x068B5000u, 0x068BC000u
-            });
+                partial++;
+            }
+
+            Assert.Contains(flags, CustomAnimationFlags);
             AssertHeaderArithmetic(data);
             var animation = SkaFile.Parse(data, table);
             AssertDecodedTracks(data, animation, file);
@@ -356,7 +364,10 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
             {
                 var mask = ReadUInt32(data, tableEnd + 4 + 4 * (bone / 32));
                 if ((mask & (1u << (bone % 32))) != 0)
+                {
                     continue;
+                }
+
                 Assert.Equal(0, ReadUInt16(data, 36 + 2 * bone));
                 Assert.Equal(0, ReadUInt16(data, 36 + 2 * bones + 2 * bone));
             }
@@ -441,6 +452,8 @@ public sealed class SkaThug2ScalarCorpusTests(TestPaths paths, ITestOutputHelper
     private static void AssertInstructions(byte[] data, params (int Address, uint Instruction)[] instructions)
     {
         foreach (var (address, expected) in instructions)
+        {
             Assert.Equal(expected, ReadUInt32(data, ToFileOffset(address)));
+        }
     }
 }

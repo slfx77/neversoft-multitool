@@ -21,9 +21,9 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        Assert.True(N64RomArchive.IsN64Rom(romPath!));
+        Assert.True(N64RomArchive.IsN64Rom(romPath));
 
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var tables = N64RomArchive.FindTables(rom);
 
         Assert.NotEmpty(tables);
@@ -48,7 +48,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var tables = N64RomArchive.FindTables(rom);
         var standalone = N64RomArchive.FindStandaloneBlocks(rom, tables);
 
@@ -79,7 +79,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
 
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         Assert.True(N64RomArchive.TryReadMasterDirectory(rom, out _, out var groups, out var bootTable));
 
         Assert.Equal(expectedGroups, groups.Count);
@@ -103,7 +103,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        var entries = N64RomArchive.GetFileList(romPath!);
+        var entries = N64RomArchive.GetFileList(romPath);
         Assert.Equal(3_995, entries.Count);
 
         int CountUnder(string dir)
@@ -138,7 +138,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         // skater animation bank they all reference. The ROM's own name table
         // says so outright.
         Assert.Contains(entries, static entry =>
-            entry.Name == "models/045/045_sk2anim.psx.n64" && entry.Size == 587_000);
+            entry is { Name: "models/045/045_sk2anim.psx.n64", Size: 587_000 });
         Assert.Contains(entries, static entry => entry.Name == "models/008/008_c_kart.psx.n64");
         Assert.Contains(entries, static entry => entry.Name == "textures/0000_abutton.tex.n64");
         Assert.Contains(entries, static entry => entry.Name == "misc/anims_fe.psh");
@@ -171,7 +171,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
 
-        var entries = N64RomArchive.GetFileList(romPath!);
+        var entries = N64RomArchive.GetFileList(romPath);
         Assert.Equal(expectedEntries, entries.Count);
         Assert.Equal(pinnedCount, entries.Count(entry =>
             entry.Name.StartsWith(pinnedDir + "/", StringComparison.Ordinal)));
@@ -197,9 +197,9 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var outputDir = Directory.CreateTempSubdirectory("n64-extract-test").FullName;
         try
         {
-            N64RomArchive.ExtractFiles(romPath!, outputDir, token: TestContext.Current.CancellationToken);
+            N64RomArchive.ExtractFiles(romPath, outputDir, token: TestContext.Current.CancellationToken);
 
-            var listing = N64RomArchive.GetFileList(romPath!)
+            var listing = N64RomArchive.GetFileList(romPath)
                 .ToDictionary(static entry => entry.Name, static entry => entry.Size);
             var files = Directory.GetFiles(outputDir, "*", SearchOption.AllDirectories);
             Assert.Equal(listing.Count, files.Length);
@@ -249,7 +249,7 @@ public sealed class N64RomArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
 
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var tables = N64RomArchive.FindTables(rom);
         var standalone = N64RomArchive.FindStandaloneBlocks(rom, tables);
         var blocks = tables.SelectMany(static table => table.Blocks)

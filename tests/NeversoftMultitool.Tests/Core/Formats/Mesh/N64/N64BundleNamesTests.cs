@@ -124,7 +124,9 @@ public sealed class N64BundleNamesTests(TestPaths paths)
         {
             var resolved = N64BundleNames.TryResolve(key);
             if (resolved != null)
+            {
                 Assert.Contains(resolved, N64BundleNames.ResolveAll(key));
+            }
         }
     }
 
@@ -142,7 +144,7 @@ public sealed class N64BundleNamesTests(TestPaths paths)
         var candidates = N64BundleNames.ResolveAll(key);
         var mutable = Assert.IsAssignableFrom<IList<string>>(candidates);
         var original = mutable[0];
-        Exception? mutationException = null;
+        Exception? mutationException;
 
         try
         {
@@ -153,7 +155,9 @@ public sealed class N64BundleNamesTests(TestPaths paths)
             // The old implementation exposed the backing array. Restore it so
             // an old-code test failure cannot poison later static lookups.
             if (!StringComparer.Ordinal.Equals(mutable[0], original))
+            {
                 mutable[0] = original;
+            }
         }
 
         Assert.Equal(["skss_o", "skss_o2"], N64BundleNames.ResolveAll(key));
@@ -203,7 +207,7 @@ public sealed class N64BundleNamesTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         var parsed = 0;
         var resolved = 0;
@@ -218,9 +222,14 @@ public sealed class N64BundleNamesTests(TestPaths paths)
             var name = N64BundleNames.TryResolveShell(asset.Data);
             // A stub slot parses to nothing; only count shells with content.
             if (PsxN64ShellFileHasContent(asset.Data))
+            {
                 parsed++;
+            }
+
             if (name != null)
+            {
                 resolved++;
+            }
         }
 
         Assert.Equal(expectedParsed, parsed);

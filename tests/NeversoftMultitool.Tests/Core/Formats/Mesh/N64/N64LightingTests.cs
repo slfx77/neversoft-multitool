@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -59,7 +60,7 @@ public sealed class N64LightingTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps1N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS1 N64 ROM sample not available");
-        return romPath!;
+        return romPath;
     }
 
     private ModelDocument ParseBundle(string slot, out IArchiveFileSystem fs)
@@ -111,7 +112,7 @@ public sealed class N64LightingTests(TestPaths paths)
 
         Assert.NotNull(rig);
         // Monochrome grey: ambient (95,95,95), light (120,120,120), dir (73,73,73).
-        Assert.Equal(Thps1Ambient, rig!.Ambient.X, 3);
+        Assert.Equal(Thps1Ambient, rig.Ambient.X, 3);
         Assert.Equal(rig.Ambient.X, rig.Ambient.Y);
         Assert.Equal(rig.Ambient.X, rig.Ambient.Z);
         Assert.Equal(120f / 255f, rig.Colour.X, 3);
@@ -179,7 +180,7 @@ public sealed class N64LightingTests(TestPaths paths)
     /// </summary>
     [CorpusTheory]
     [InlineData("004")] // Downtown, the user's report
-    [InlineData("008")] // c_kart, which the geometric oracle mis-read as lit
+    [InlineData("008")] // c_kart, which the geometric oracle misread as lit
     public void UnlitBank_KeepsItsAuthoredColour(string bundle)
     {
         var document = ParseBundle(bundle, out var fs);

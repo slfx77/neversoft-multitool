@@ -51,9 +51,9 @@ internal sealed class GsTextureOracleComparer(
     private const double QuantizationMae = 8.0;
 
     private const double AlphaProtocolMae = 16.0;
-    private readonly Dictionary<uint, (byte[] Rgba, int Width, int Height)?> catalogCache = [];
+    private readonly Dictionary<uint, (byte[] Rgba, int Width, int Height)?> _catalogCache = [];
 
-    private readonly Dictionary<string, GsTextureOracleRow> rows = [];
+    private readonly Dictionary<string, GsTextureOracleRow> _rows = [];
 
     public void Add(GsRuntimeTextureDump dump)
     {
@@ -72,12 +72,12 @@ internal sealed class GsTextureOracleComparer(
         // One row per unique dump key; repeated resolutions of the same state
         // would only duplicate the identical comparison.
         var key = audit.Key;
-        if (rows.ContainsKey(key))
+        if (_rows.ContainsKey(key))
         {
             return;
         }
 
-        rows[key] = Compare(checksum, audit, dump.Rgba);
+        _rows[key] = Compare(checksum, audit, dump.Rgba);
     }
 
     public GsTextureOracleReport BuildReport(string capture)
@@ -87,7 +87,7 @@ internal sealed class GsTextureOracleComparer(
         // static TEX0→checksum attribution is only trustworthy for the
         // best-agreeing dump at each TEX0. Every other dump in a multi-content
         // group is a slot-reuse suspect, not a decode-defect lead.
-        var reclassified = rows.Values
+        var reclassified = _rows.Values
             .GroupBy(static row => row.Tex0, StringComparer.Ordinal)
             .SelectMany(static group =>
             {
@@ -307,7 +307,7 @@ internal sealed class GsTextureOracleComparer(
 
     private (byte[] Rgba, int Width, int Height)? ResolveCatalogPixels(uint checksum)
     {
-        if (catalogCache.TryGetValue(checksum, out var cached))
+        if (_catalogCache.TryGetValue(checksum, out var cached))
         {
             return cached;
         }
@@ -322,7 +322,7 @@ internal sealed class GsTextureOracleComparer(
             result = (rgba, image.Width, image.Height);
         }
 
-        catalogCache[checksum] = result;
+        _catalogCache[checksum] = result;
         return result;
     }
 

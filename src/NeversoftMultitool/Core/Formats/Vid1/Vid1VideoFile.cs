@@ -338,7 +338,7 @@ public sealed class Vid1VideoFile
         if (payload.Length < ViddTag16Offset + 2)
         {
             error = "VIDD payload is too small";
-            frame = default!;
+            frame = null!;
             return false;
         }
 
@@ -388,7 +388,7 @@ public sealed class Vid1VideoFile
             preambleClass = reader.ReadBits(2);
             var hasOptionalHeader = reader.ReadFlag();
 
-            var stateFlag3c = false;
+            var stateFlag3C = false;
             if (hasOptionalHeader)
             {
                 var spriteConfigPresent = reader.ReadFlag();
@@ -412,7 +412,7 @@ public sealed class Vid1VideoFile
                     }
                 }
 
-                stateFlag3c = reader.ReadFlag();
+                stateFlag3C = reader.ReadFlag();
                 _ = reader.ReadFlag();
             }
 
@@ -461,7 +461,7 @@ public sealed class Vid1VideoFile
                 }
             }
 
-            if (stateFlag3c)
+            if (stateFlag3C)
             {
                 _ = reader.ReadFlag();
                 _ = reader.ReadFlag();
@@ -515,8 +515,8 @@ public sealed class Vid1VideoFile
     }
 
     // Custom quant matrix layout per FUN_8029C2F8 (m4decoder_decompiled.c:8754-8824):
-    // entries read 8 bits each, written through the MPEG-4 zigzag scan, zero-
-    // terminated. After a zero, the last-non-zero value fills the remaining
+    // entries read 8 bits each, written through the MPEG-4 zigzag scan, and end
+    // with a zero. The last nonzero value fills the remaining
     // (scan-ordered) positions. See vid1_fun_8029c650_sprite.md memory and
     // MPEG-4 §7.4.7 (load_intra_quant_mat).
     private static byte[] ParseMatrix(Vid1BitReader reader)

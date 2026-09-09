@@ -61,7 +61,7 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
 
         Assert.Equal(FormatProbe.FormatSupport.Supported, FormatProbe.ProbeAudio(valid).Support);
         Assert.Equal(FormatProbe.FormatSupport.Unsupported, FormatProbe.ProbeAudio(foreign).Support);
-        Assert.Equal([valid], AudioCommand.SelectNamedCandidatePaths([valid, foreign, renamed]));
+        Assert.Equal([valid], AudioCommand.SelectNamedCandidatePaths([valid, foreign, renamed], cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class Thps4PcSmoAudioTests(TestPaths paths)
             return true;
         }
 
-        var result = Thps4PcSmoAudio.ConvertToWav(data, "music", temp.Path, Transcode);
+        var result = Thps4PcSmoAudio.ConvertToWav(data, "music", temp.Path, Transcode, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);

@@ -14,8 +14,8 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         using var golden = Golden();
         var expected = golden.RootElement;
         Assert.Equal(43, catalog.GameSelectors.Count);
-        Assert.Equal(new[] { 32, 7 }, catalog.Drivers.Select(driver => driver.Sequences.Count));
-        Assert.Equal(new[] { 1, 32 }, catalog.Drivers.Select(driver => driver.SecondaryEffects.Count));
+        Assert.Equal([32, 7], catalog.Drivers.Select(driver => driver.Sequences.Count));
+        Assert.Equal([1, 32], catalog.Drivers.Select(driver => driver.SecondaryEffects.Count));
         foreach (var selector in catalog.GameSelectors)
         {
             var row = expected.GetProperty("gameSelectors")[selector.Index];
@@ -57,7 +57,10 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
                         Assert.Equal(source.GetProperty("address").GetInt32(), channel.OrderAddress);
                         CheckSource(channel.PointerSource!, source.GetProperty("pointerSource"), rom);
                     }
-                    else Assert.Null(channel.OrderAddress);
+                    else
+                    {
+                        Assert.Null(channel.OrderAddress);
+                    }
                 }
 
                 if (sequence.WaveInitialization is { } wave)
@@ -67,7 +70,10 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
                     Assert.Equal(value.GetProperty("envelopeAddress").GetInt32(), wave.EnvelopeAddress);
                     CheckSource(wave.Wave, value.GetProperty("wave"), rom);
                 }
-                else Assert.Equal(JsonValueKind.Null, row.GetProperty("waveInitialization").ValueKind);
+                else
+                {
+                    Assert.Equal(JsonValueKind.Null, row.GetProperty("waveInitialization").ValueKind);
+                }
             }
 
             foreach (var effect in driver.SecondaryEffects)
@@ -115,8 +121,10 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
             var overlaps = expected.GetProperty("overlapsOtherCopiedSpans").EnumerateArray().ToArray();
             Assert.Equal(overlaps.Length, stream.Overlaps.Count);
             foreach (var overlap in stream.Overlaps)
+            {
                 Assert.Contains(overlaps, row => row.GetProperty("index").GetInt32() == overlap.OtherStreamIndex
                                                  && row.GetProperty("bytes").GetInt32() == overlap.Bytes);
+            }
         }
 
         Assert.Contains(catalog.Streams.SelectMany(stream => stream.Overlaps), overlap => overlap.Bytes == 8);
@@ -135,14 +143,14 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
             var replay = expected.GetProperty("sourceReplay");
             var stream = GbcThps3WaveStream.Restore(catalog,
                 Convert.FromHexString(replay.GetProperty("beforeHex").GetString()!));
-            var setup = stream.RequestStream(index, (byte)replay.GetProperty("preSetupNr51").GetInt32());
+            var setup = stream.RequestStream(index, (byte)replay.GetProperty("preSetupNr51").GetInt32(), cancellationToken: TestContext.Current.CancellationToken);
             Assert.True(setup.Accepted);
             Assert.Equal(replay.GetProperty("afterSetupHex").GetString(), StateHex(setup.State));
             AssertRawWrites(replay.GetProperty("setupWrites"), setup.Writes);
             foreach (var step in replay.GetProperty("steps").EnumerateArray())
             {
                 var block = step.GetProperty("block").GetInt32();
-                var result = stream.ServiceTimer(step.GetProperty("interruptedBank").GetInt32(), true);
+                var result = stream.ServiceTimer(step.GetProperty("interruptedBank").GetInt32(), true, cancellationToken: TestContext.Current.CancellationToken);
                 Assert.True(result.Copied);
                 Assert.Equal(index, result.Block!.StreamIndex);
                 Assert.Equal(block, result.Block.BlockIndex);
@@ -153,8 +161,8 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
                 total++;
             }
 
-            Assert.False(stream.ServiceTimer(0x3D, true).Copied);
-            Assert.Empty(stream.ServiceTimer(0x3D, true).Writes);
+            Assert.False(stream.ServiceTimer(0x3D, true, cancellationToken: TestContext.Current.CancellationToken).Copied);
+            Assert.Empty(stream.ServiceTimer(0x3D, true, cancellationToken: TestContext.Current.CancellationToken).Writes);
         }
 
         Assert.Equal(1462, total);
@@ -168,8 +176,7 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         var capture = golden.RootElement.GetProperty("nativeCapture");
         var stream = GbcThps3WaveStream.Restore(catalog,
             Convert.FromHexString(capture.GetProperty("beforeHex").GetString()!));
-        var setup = stream.RequestStream(capture.GetProperty("stream").GetInt32(),
-            (byte)capture.GetProperty("preSetupNr51").GetInt32());
+        var setup = stream.RequestStream(capture.GetProperty("stream").GetInt32(), (byte)capture.GetProperty("preSetupNr51").GetInt32(), cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(setup.Accepted);
         Assert.Equal(capture.GetProperty("afterSetupHex").GetString(), StateHex(setup.State));
         AssertNativeWrites(capture.GetProperty("setupWrites"), setup.Writes);
@@ -177,7 +184,7 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         foreach (var step in capture.GetProperty("steps").EnumerateArray())
         {
             var bank = step.GetProperty("interruptedBank").GetInt32();
-            var result = stream.ServiceTimer(bank, true);
+            var result = stream.ServiceTimer(bank, true, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(bank, result.RestoredBank);
             Assert.Equal(step.GetProperty("afterHex").GetString(), StateHex(result.State));
             AssertNativeWrites(step.GetProperty("writes"), result.Writes);
@@ -199,8 +206,7 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         {
             var before = Convert.FromHexString(row.GetProperty("beforeHex").GetString()!);
             var stream = GbcThps3WaveStream.Restore(catalog, before);
-            var result = stream.RequestStream(row.GetProperty("stream").GetInt32(),
-                (byte)row.GetProperty("preSetupNr51").GetInt32());
+            var result = stream.RequestStream(row.GetProperty("stream").GetInt32(), (byte)row.GetProperty("preSetupNr51").GetInt32(), cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(row.GetProperty("accepted").GetBoolean(), result.Accepted);
             Assert.Equal(row.GetProperty("afterHex").GetString(), StateHex(result.State));
             AssertRawWrites(row.GetProperty("writes"), result.Writes);
@@ -214,14 +220,14 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         var (catalog, _) = Catalog();
         var bytes = new byte[] { 7, 9, 1, 0xF0, 0x22, 0x33, 0xA7, 1 };
         var stream = GbcThps3WaveStream.Restore(catalog, bytes, 41);
-        var result = stream.ServiceTimer(0, false);
+        var result = stream.ServiceTimer(0, false, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(result.Copied);
         Assert.Empty(result.Writes);
         Assert.Equal(bytes, result.State.NativeBytes);
         Assert.Equal(41UL, result.State.WriteOrdinal);
         bytes[0] = bytes[1] = 0;
         stream = GbcThps3WaveStream.Restore(catalog, bytes);
-        Assert.Equal(bytes, stream.ServiceTimer(63, true).State.NativeBytes);
+        Assert.Equal(bytes, stream.ServiceTimer(63, true, cancellationToken: TestContext.Current.CancellationToken).State.NativeBytes);
     }
 
     [Fact]
@@ -231,23 +237,23 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         var stream = GbcThps3WaveStream.Restore(catalog, new byte[8]);
         var before = stream.CaptureState();
         Assert.Throws<InvalidDataException>(() =>
-            stream.RequestStream(0, 0xFF, new GbcThps3WaveStream.ExecutionBounds(4)));
+            stream.RequestStream(0, 0xFF, new GbcThps3WaveStream.ExecutionBounds(4), TestContext.Current.CancellationToken));
         EqualState(before, stream.CaptureState());
-        stream.RequestStream(0, 0xFF);
+        stream.RequestStream(0, 0xFF, cancellationToken: TestContext.Current.CancellationToken);
         before = stream.CaptureState();
         Assert.Throws<InvalidDataException>(() =>
-            stream.ServiceTimer(1, true, new GbcThps3WaveStream.ExecutionBounds(23)));
+            stream.ServiceTimer(1, true, new GbcThps3WaveStream.ExecutionBounds(23), cancellationToken: TestContext.Current.CancellationToken));
         EqualState(before, stream.CaptureState());
         Assert.Throws<OperationCanceledException>(() =>
             stream.ServiceTimer(1, true, cancellationToken: new CancellationToken(true)));
         EqualState(before, stream.CaptureState());
-        var invalid = GbcThps3WaveStream.Restore(catalog, new byte[] { 1, 0, 1, 0x3E, 0, 0x40, 0xA7, 1 });
+        var invalid = GbcThps3WaveStream.Restore(catalog, [1, 0, 1, 0x3E, 0, 0x40, 0xA7, 1]);
         before = invalid.CaptureState();
-        Assert.Throws<InvalidDataException>(() => invalid.ServiceTimer(1, true));
+        Assert.Throws<InvalidDataException>(() => invalid.ServiceTimer(1, true, cancellationToken: TestContext.Current.CancellationToken));
         EqualState(before, invalid.CaptureState());
         var exhausted = GbcThps3WaveStream.Restore(catalog, new byte[8], ulong.MaxValue);
         before = exhausted.CaptureState();
-        Assert.Throws<OverflowException>(() => exhausted.RequestStream(1, 0));
+        Assert.Throws<OverflowException>(() => exhausted.RequestStream(1, 0, cancellationToken: TestContext.Current.CancellationToken));
         EqualState(before, exhausted.CaptureState());
     }
 
@@ -265,10 +271,10 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         var initial = stream.CaptureState();
         Assert.All(initial.NativeBytes, value => Assert.Equal(0, value));
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)initial.NativeBytes)[0] = 4);
-        var setup = stream.RequestStream(6, 0);
+        var setup = stream.RequestStream(6, 0, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Throws<NotSupportedException>(() => ((IList<GbcThps3WaveStream.RegisterWrite>)setup.Writes).Clear());
         var saved = setup.Writes.ToArray();
-        stream.ServiceTimer(1, true);
+        stream.ServiceTimer(1, true, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(saved, setup.Writes);
         Assert.Equal(5UL, setup.State.WriteOrdinal);
         Assert.Equal(0UL, initial.WriteOrdinal);
@@ -279,8 +285,8 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
     {
         var (catalog, rom) = Catalog();
         rom[^1] ^= 1;
-        Assert.Throws<InvalidDataException>(() => GbcThps3AudioCatalog.Load(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps3AudioCatalog.Load(new byte[32768]));
+        Assert.Throws<InvalidDataException>(() => GbcThps3AudioCatalog.Load(rom, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => GbcThps3AudioCatalog.Load(new byte[32768], TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => GbcThps3AudioCatalog.Load([], new CancellationToken(true)));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadPackedStream(8));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadSequenceDescriptor(0x3D, 32));
@@ -290,17 +296,17 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
         var stream = GbcThps3WaveStream.Restore(catalog, new byte[8]);
         Assert.Throws<InvalidDataException>(() =>
             GbcThps3WaveStream.Restore(catalog, stream.CaptureState() with { RomSha256 = "wrong" }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => stream.RequestStream(-1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => stream.ServiceTimer(64, true));
+        Assert.Throws<ArgumentOutOfRangeException>(() => stream.RequestStream(-1, 0, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => stream.ServiceTimer(64, true, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            stream.ServiceTimer(1, true, new GbcThps3WaveStream.ExecutionBounds(0)));
+            stream.ServiceTimer(1, true, new GbcThps3WaveStream.ExecutionBounds(0), TestContext.Current.CancellationToken));
     }
 
     private (GbcThps3AudioCatalog Catalog, byte[] Rom) Catalog()
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 cartridge not available");
-        var bytes = File.ReadAllBytes(path!);
+        var bytes = File.ReadAllBytes(path);
         return (GbcThps3AudioCatalog.Load(bytes), bytes);
     }
 

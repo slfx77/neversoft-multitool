@@ -80,7 +80,7 @@ public sealed class PsxStitchCorpusRegressionTests(TestPaths paths)
     {
         var path = paths.FindSampleFile(build, "lasek2.psx");
         Assert.SkipWhen(path is null, $"lasek2.psx not found in {build}");
-        return PsxMeshFile.Parse(path!)!;
+        return PsxMeshFile.Parse(path)!;
     }
 
     private static (PsxMesh Mesh, int Index) FindHead(PsxMeshFile file)

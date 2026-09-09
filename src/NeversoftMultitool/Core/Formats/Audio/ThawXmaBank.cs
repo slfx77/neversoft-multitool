@@ -500,7 +500,7 @@ public static class ThawXmaBank
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        bank = default!;
+        bank = null!;
         if (!wad.CanRead || !wad.CanSeek
                          || wad.Length <= 0
                          || wad.Length > uint.MaxValue

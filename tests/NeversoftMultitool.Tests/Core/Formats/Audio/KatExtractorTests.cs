@@ -83,7 +83,9 @@ public sealed class KatExtractorTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -107,7 +109,9 @@ public sealed class KatExtractorTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -130,7 +134,9 @@ public sealed class KatExtractorTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -149,7 +155,9 @@ public sealed class KatExtractorTests
         WriteEntry(writer, tableSize + sampleSize, sampleSize, sampleRate, bitsPerSample);
         writer.Write((short)0x1234);
         if (includeSecondPayload)
+        {
             writer.Write((short)0x5678);
+        }
 
         return stream.ToArray();
     }

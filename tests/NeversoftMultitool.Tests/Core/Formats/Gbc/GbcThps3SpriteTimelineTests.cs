@@ -104,8 +104,11 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
                 actual.Fields.Select(value => value.Address));
         }
 
-        Assert.Equal(new[] { 16, 17 }, catalog.CallbackTables.Select(table => table.Records.Count));
-        foreach (var source in catalog.Sources) Assert.Equal(source.Sha256, Hash(catalog.ReadSource(source)));
+        Assert.Equal([16, 17], catalog.CallbackTables.Select(table => table.Records.Count));
+        foreach (var source in catalog.Sources)
+        {
+            Assert.Equal(source.Sha256, Hash(catalog.ReadSource(source)));
+        }
     }
 
     [Fact]
@@ -121,18 +124,15 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
             var timeline = GbcThps3SpriteTimeline.Restore(catalog, before, root);
             switch (expected.GetProperty("operation").GetString())
             {
-                case "initialize": timeline.InitializeClip(U16(expected, "clipAddress"), U16(expected, "rate")); break;
+                case "initialize": timeline.InitializeClip(U16(expected, "clipAddress"), U16(expected, "rate"), token: TestContext.Current.CancellationToken); break;
                 case "orientation":
-                    timeline.SelectOrientation(U16(expected, "tableAddress"), U8(expected, "selectorByte"),
-                        U16(expected, "rate")); break;
+                    timeline.SelectOrientation(U16(expected, "tableAddress"), U8(expected, "selectorByte"), U16(expected, "rate"), token: TestContext.Current.CancellationToken); break;
                 case "speed":
-                    timeline.SelectSpeedFrame(U16(expected, "tableAddress"),
-                        expected.GetProperty("index").GetInt32()); break;
+                    timeline.SelectSpeedFrame(U16(expected, "tableAddress"), expected.GetProperty("index").GetInt32(), token: TestContext.Current.CancellationToken); break;
                 case "slope":
-                    timeline.SelectSlope(U16(expected, "rootAddress"), U8(expected, "slopeByte"),
-                        U8(expected, "selectorByte"), U16(expected, "rate")); break;
+                    timeline.SelectSlope(U16(expected, "rootAddress"), U8(expected, "slopeByte"), U8(expected, "selectorByte"), U16(expected, "rate"), token: TestContext.Current.CancellationToken); break;
                 case "step":
-                    var step = Assert.Single(timeline.AdvanceFrame().Steps);
+                    var step = Assert.Single(timeline.AdvanceFrame(token: TestContext.Current.CancellationToken).Steps);
                     Assert.Equal(expected.GetProperty("carry").GetBoolean(), step.Carry);
                     Assert.Equal(before[22], step.PreviousFrameIndex);
                     Assert.Equal(Word(before, 21), step.PreviousAccumulator);
@@ -165,10 +165,14 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
         {
             var timeline = GbcThps3SpriteTimeline.Restore(catalog,
                 Convert.FromHexString(expected.GetProperty("beforeHex").GetString()!));
-            var step = Assert.Single(timeline.AdvanceFrame().Steps);
+            var step = Assert.Single(timeline.AdvanceFrame(token: TestContext.Current.CancellationToken).Steps);
             Assert.Equal(Convert.FromHexString(expected.GetProperty("afterHex").GetString()!), step.State.NativeBytes);
             Assert.Equal(expected.GetProperty("carry").GetBoolean(), step.Carry);
-            if (!expected.GetProperty("fullBusReplayMatches").GetBoolean()) interrupts++;
+            if (!expected.GetProperty("fullBusReplayMatches").GetBoolean())
+            {
+                interrupts++;
+            }
+
             count++;
         }
 
@@ -180,12 +184,12 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
     public void OldFramePrecedesCounterAndLoopClampAndUnsignedWrapStayDistinct()
     {
         var catalog = LoadCatalog();
-        var looping = catalog.Clips.First(clip => clip.Loop && clip.FrameCount > 1);
-        var clamping = catalog.Clips.First(clip => !clip.Loop && clip.FrameCount > 1);
+        var looping = catalog.Clips.First(clip => clip is { Loop: true, FrameCount: > 1 });
+        var clamping = catalog.Clips.First(clip => clip is { Loop: false, FrameCount: > 1 });
         foreach (var clip in new[] { looping, clamping })
         {
             var bytes = Seed(clip.Address, 0x101, (ushort)((clip.FrameCount - 1) * 256 + 255));
-            var step = Assert.Single(GbcThps3SpriteTimeline.Restore(catalog, bytes).AdvanceFrame().Steps);
+            var step = Assert.Single(GbcThps3SpriteTimeline.Restore(catalog, bytes).AdvanceFrame(token: TestContext.Current.CancellationToken).Steps);
             Assert.Equal(clip.Frames[^1].SourceFrameIndex, step.SourceFrameIndex);
             Assert.True(step.Carry);
             Assert.Equal(clip.Loop, step.Looped);
@@ -195,7 +199,7 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
         }
 
         var wrap = Seed(looping.Address, ushort.MaxValue, 1);
-        var wrapped = Assert.Single(GbcThps3SpriteTimeline.Restore(catalog, wrap).AdvanceFrame().Steps);
+        var wrapped = Assert.Single(GbcThps3SpriteTimeline.Restore(catalog, wrap).AdvanceFrame(token: TestContext.Current.CancellationToken).Steps);
         Assert.True(wrapped.CounterWrapped);
         Assert.False(wrapped.Carry);
         Assert.Equal((ushort)0, wrapped.Accumulator);
@@ -210,22 +214,22 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
         var seed = Seed(row.Pointers[0].Address, 0x123, 0xFFFF);
         seed[12] = 0xFE;
         var timeline = GbcThps3SpriteTimeline.Restore(catalog, seed, 0xCAFE);
-        var selected = timeline.SelectOrientation(row.Address, 0xFF, 0x321);
+        var selected = timeline.SelectOrientation(row.Address, 0xFF, 0x321, token: TestContext.Current.CancellationToken);
         Assert.Equal(GbcThps3SpriteTimeline.AccumulatorDisposition.Retained, selected.Accumulator);
         Assert.Equal((ushort)0xFFFF, Word(selected.State.NativeBytes.ToArray(), 21));
         Assert.Equal((ushort)0xCAFE, selected.State.SlopeRootShadow);
         Assert.Equal((byte)0xFE, selected.State.NativeBytes[12]);
         var checkpoint = timeline.CaptureState();
-        Assert.Throws<InvalidDataException>(() => timeline.AdvanceFrame());
+        Assert.Throws<InvalidDataException>(() => timeline.AdvanceFrame(token: TestContext.Current.CancellationToken));
         AssertSnapshot(checkpoint, timeline.CaptureState());
-        var initialized = timeline.InitializeClip(row.Pointers[1].Address, 0);
+        var initialized = timeline.InitializeClip(row.Pointers[1].Address, 0, token: TestContext.Current.CancellationToken);
         Assert.Equal(GbcThps3SpriteTimeline.AccumulatorDisposition.Reset, initialized.Accumulator);
         Assert.Equal((ushort)0, Word(initialized.State.NativeBytes.ToArray(), 21));
         Assert.Equal((byte)0xFE, initialized.State.NativeBytes[12]);
-        timeline.AdvanceFrame();
+        timeline.AdvanceFrame(token: TestContext.Current.CancellationToken);
         // The controller's4628 gate is not added to original384B itself.
-        Assert.Equal(catalog.GetRoot(0x4628).Pointers[7].Address, (ushort)0x4638);
-        timeline.SelectSlope(0x4628, 255, 255, 0);
+        Assert.Equal((ushort)0x4638, catalog.GetRoot(0x4628).Pointers[7].Address);
+        timeline.SelectSlope(0x4628, 255, 255, 0, token: TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -235,19 +239,19 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
         var timeline = GbcThps3SpriteTimeline.Restore(catalog, Seed(0x4010, 0, 0), 0xABCD);
         var checkpoint = timeline.CaptureState();
         Assert.Throws<InvalidDataException>(() =>
-            timeline.AdvanceFrames(2, new GbcThps3SpriteTimeline.ExecutionBounds(1)));
+            timeline.AdvanceFrames(2, new GbcThps3SpriteTimeline.ExecutionBounds(1), TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            timeline.AdvanceFrames(3, new GbcThps3SpriteTimeline.ExecutionBounds(MaxSourceReads: 7)));
+            timeline.AdvanceFrames(3, new GbcThps3SpriteTimeline.ExecutionBounds(MaxSourceReads: 7), TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            timeline.SelectSlope(0x4000, 0, 0, 1, new GbcThps3SpriteTimeline.ExecutionBounds(MaxSourceReads: 2)));
+            timeline.SelectSlope(0x4000, 0, 0, 1, new GbcThps3SpriteTimeline.ExecutionBounds(MaxSourceReads: 2), TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => timeline.AdvanceFrame(token: new CancellationToken(true)));
         AssertSnapshot(checkpoint, timeline.CaptureState());
         timeline = GbcThps3SpriteTimeline.Restore(catalog, Seed(0x4010, 0, 0), 0xABCD, ulong.MaxValue - 1);
         checkpoint = timeline.CaptureState();
-        Assert.Throws<OverflowException>(() => timeline.AdvanceFrames(2));
+        Assert.Throws<OverflowException>(() => timeline.AdvanceFrames(2, token: TestContext.Current.CancellationToken));
         AssertSnapshot(checkpoint, timeline.CaptureState());
         var batch = GbcThps3SpriteTimeline.Restore(catalog, Seed(0x4010, 0, 0));
-        var result = batch.AdvanceFrames(3);
+        var result = batch.AdvanceFrames(3, token: TestContext.Current.CancellationToken);
         Assert.Equal(new ulong[] { 1, 2, 3 }, result.Steps.Select(step => step.State.CommandOrdinal));
         Assert.Equal(9, result.SourceReads);
     }
@@ -256,14 +260,14 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
     public void SnapshotCatalogAndResultCollectionsAreIsolatedAndInputsRemainSourceBound()
     {
         var rom = LoadRom();
-        var catalog = GbcThps3SpriteClipCatalog.Load(rom);
+        var catalog = GbcThps3SpriteClipCatalog.Load(rom, TestContext.Current.CancellationToken);
         var source = catalog.ReadClipSource(0x4010);
         Array.Fill(rom, (byte)0);
         var seed = Seed(0x4010, 0, 0);
         var timeline = GbcThps3SpriteTimeline.Restore(catalog, seed);
         Array.Fill(seed, (byte)255);
         var snapshot = timeline.CaptureState();
-        var result = timeline.AdvanceFrame();
+        var result = timeline.AdvanceFrame(token: TestContext.Current.CancellationToken);
         Assert.Equal(source, catalog.ReadClipSource(0x4010));
         Array.Fill(source, (byte)0);
         Assert.NotEqual(Hash(source), Hash(catalog.ReadClipSource(0x4010)));
@@ -272,20 +276,20 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
         Assert.Throws<NotSupportedException>(() => ((IList<GbcThps3SpriteClipCatalog.Clip>)catalog.Clips).Clear());
         Assert.Throws<NotSupportedException>(() =>
             ((IList<GbcThps3SpriteClipCatalog.FrameWord>)catalog.Clips[0].Frames).Clear());
-        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.InitializeClip(0x4011, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.SelectOrientation(0x7000, 0, 0));
-        Assert.Throws<ArgumentException>(() => timeline.SelectOrientation(0x431C, 0, 0));
-        Assert.Throws<ArgumentException>(() => timeline.SelectSpeedFrame(0x401C, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.SelectSpeedFrame(0x431C, 5));
-        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.AdvanceFrames(0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.AdvanceFrames(4097));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.InitializeClip(0x4011, 0, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.SelectOrientation(0x7000, 0, 0, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => timeline.SelectOrientation(0x431C, 0, 0, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentException>(() => timeline.SelectSpeedFrame(0x401C, 0, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.SelectSpeedFrame(0x431C, 5, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.AdvanceFrames(0, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => timeline.AdvanceFrames(4097, token: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            timeline.AdvanceFrame(new GbcThps3SpriteTimeline.ExecutionBounds(MaxSourceReads: 0)));
+            timeline.AdvanceFrame(new GbcThps3SpriteTimeline.ExecutionBounds(MaxSourceReads: 0), TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentException>(() => GbcThps3SpriteTimeline.Restore(catalog, new byte[26]));
         Assert.Throws<InvalidDataException>(() =>
             GbcThps3SpriteTimeline.Restore(catalog, snapshot with { RomSha256 = "other" }));
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(catalog.Clips[0].Source with { Bytes = 1 }));
-        Assert.Throws<InvalidDataException>(() => GbcThps3SpriteClipCatalog.Load(rom));
+        Assert.Throws<InvalidDataException>(() => GbcThps3SpriteClipCatalog.Load(rom, TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() =>
             GbcThps3SpriteClipCatalog.Load(rom, new CancellationToken(true)));
     }
@@ -325,7 +329,7 @@ public sealed class GbcThps3SpriteTimelineTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 cartridge unavailable");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private JsonDocument LoadGolden(string name)

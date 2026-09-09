@@ -8,10 +8,10 @@ internal static class MdecTables
 {
     // ── YCbCr -> RGB fixed-point coefficients (16-bit fractional) ─────────
 
-    public const long Cr_R = 91893; // ~1.402
-    public const long Cb_G = 22525; // ~0.3437
-    public const long Cr_G = 46812; // ~0.7143
-    public const long Cb_B = 116224; // ~1.772
+    public const long CrToR = 91893; // ~1.402
+    public const long CbToG = 22525; // ~0.3437
+    public const long CrToG = 46812; // ~0.7143
+    public const long CbToB = 116224; // ~1.772
 
     // ── IDCT constants (simple_idct from FFmpeg, Loeffler algorithm) ──────
 

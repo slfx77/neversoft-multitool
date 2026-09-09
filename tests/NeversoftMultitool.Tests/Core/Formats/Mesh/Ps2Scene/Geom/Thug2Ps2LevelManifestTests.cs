@@ -54,11 +54,11 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(scene)!);
             File.WriteAllBytes(scene, []);
-            Assert.False(Thug2Ps2LevelManifest.HasCanonicalManifestAnchor(scene));
+            Assert.False(Thug2Ps2LevelManifest.HasCanonicalManifestAnchor(scene, cancellationToken: TestContext.Current.CancellationToken));
 
             Directory.CreateDirectory(Path.GetDirectoryName(levelsManifest)!);
             File.WriteAllBytes(levelsManifest, [0x00]);
-            Assert.True(Thug2Ps2LevelManifest.HasCanonicalManifestAnchor(scene));
+            Assert.True(Thug2Ps2LevelManifest.HasCanonicalManifestAnchor(scene, cancellationToken: TestContext.Current.CancellationToken));
 
             using var cancelled = new CancellationTokenSource();
             cancelled.Cancel();
@@ -69,7 +69,9 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -117,10 +119,10 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     {
         var first = Path.Combine("build", "DATAP", "levels", "TR");
         var duplicate = Path.Combine("build", "DATAP", "levels", "tr");
-        Assert.Null(Thug2Ps2LevelManifest.SelectUniqueOwnedPath([], "TR"));
-        Assert.Equal(first, Thug2Ps2LevelManifest.SelectUniqueOwnedPath([first], "tr"));
+        Assert.Null(Thug2Ps2LevelManifest.SelectUniqueOwnedPath([], "TR", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(first, Thug2Ps2LevelManifest.SelectUniqueOwnedPath([first], "tr", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(Thug2Ps2LevelManifest.SelectUniqueOwnedPath(
-            [first, duplicate], "TR"));
+            [first, duplicate], "TR", cancellationToken: TestContext.Current.CancellationToken));
 
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
@@ -137,7 +139,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     {
         var manifests = FindShippingManifests();
         Assert.SkipWhen(manifests == null, "THUG2 PS2 shipping manifests are not available");
-        var levelsBytes = File.ReadAllBytes(manifests!.Levels);
+        var levelsBytes = File.ReadAllBytes(manifests.Levels);
         var menuBytes = File.ReadAllBytes(manifests.Menu);
 
         Assert.Equal(Thug2Ps2LevelManifest.ShippingLevelsManifestLength, levelsBytes.Length);
@@ -202,7 +204,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     {
         var manifests = FindShippingManifests();
         Assert.SkipWhen(manifests == null, "THUG2 PS2 shipping manifests are not available");
-        var levelsRoot = GetLevelsRoot(manifests!.Levels);
+        var levelsRoot = GetLevelsRoot(manifests.Levels);
         var scenes = Directory.EnumerateFiles(
                 levelsRoot, "*", SearchOption.AllDirectories)
             .Where(static path => path.EndsWith(
@@ -262,7 +264,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         Assert.SkipWhen(buildRoot == null, "THUG2 PS2 final build is not available");
-        var wadPath = Path.Combine(buildRoot!, "DATAP.WAD");
+        var wadPath = Path.Combine(buildRoot, "DATAP.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG2 PS2 DATAP.WAD is not available");
 
         ArchiveAssetBackend? backend = null;
@@ -270,7 +272,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            Assert.Equal(11_954, backend!.Entries.Count);
+            Assert.Equal(11_954, backend.Entries.Count);
             Assert.Equal(
                 backend.Entries.Count,
                 backend.Entries
@@ -348,7 +350,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         Assert.SkipWhen(buildRoot == null, "THUG2 PS2 final build is not available");
-        var wadPath = Path.Combine(buildRoot!, "DATAP.WAD");
+        var wadPath = Path.Combine(buildRoot, "DATAP.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG2 PS2 DATAP.WAD is not available");
 
         ArchiveAssetBackend? backend = null;
@@ -356,7 +358,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var relevant = backend!.Entries
+            var relevant = backend.Entries
                 .Where(static entry =>
                     IsDirectLevelAsset(entry.FullName, ".geom.ps2")
                     || IsDirectLevelAsset(entry.FullName, ".tex.ps2")
@@ -376,7 +378,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
                 TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
                 var relativePath = NormalizeArchivePath(entry.FullName);
                 var loosePath = Path.Combine(
-                    buildRoot!, "DATAP", relativePath.Replace('/', Path.DirectorySeparatorChar));
+                    buildRoot, "DATAP", relativePath.Replace('/', Path.DirectorySeparatorChar));
                 Assert.True(File.Exists(loosePath), $"Missing loose twin: {relativePath}");
                 var archiveBytes = backend.ReadEntryBytes(entry);
                 var looseBytes = File.ReadAllBytes(loosePath);
@@ -397,7 +399,7 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     {
         var manifests = FindShippingManifests();
         Assert.SkipWhen(manifests == null, "THUG2 PS2 shipping manifests are not available");
-        var dataRoot = GetDataRoot(manifests!.Levels);
+        var dataRoot = GetDataRoot(manifests.Levels);
         var mirror = Path.Combine(
             dataRoot, "pre", "qb_scripts", "scripts", "game", "Levels.qb");
         Assert.True(File.Exists(mirror));
@@ -423,7 +425,10 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
     private string? FindBuildRoot()
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var root = Path.Combine(paths.SampleBuildsDir, Build);
         return Directory.Exists(root) ? root : null;
     }
@@ -508,9 +513,14 @@ public sealed class Thug2Ps2LevelManifestTests(TestPaths paths)
             .Concat(["Load_Default", "Load_TestLevel", "load_sk5ed_gameplay"])
             .ToArray();
         if (duplicateShippingLoader)
+        {
             loaders[1] = loaders[0];
+        }
+
         if (useUnknownDynamicLoader)
+        {
             loaders[^1] = "load_not_shipping";
+        }
 
         tokens.Add(Name("level_select_menu_level_info"));
         tokens.Add(Token(QbTokenType.Equals));

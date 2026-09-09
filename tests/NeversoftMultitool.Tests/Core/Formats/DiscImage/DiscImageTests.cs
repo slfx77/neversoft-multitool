@@ -24,8 +24,6 @@ public sealed class DiscImageTests : IDisposable
         {
             /* ignore */
         }
-
-        GC.SuppressFinalize(this);
     }
 
     // ─── Cue sheet parsing ────────────────────────────────────────────────
@@ -153,8 +151,8 @@ public sealed class DiscImageTests : IDisposable
 
         var entries = DiscImageArchive.GetFileList(isoPath);
         Assert.Equal(2, entries.Count);
-        Assert.Contains(entries, e => e.Name == "HELLO.TXT" && e.Directory == "" && e.Size == 13);
-        Assert.Contains(entries, e => e.Name == "NESTED.BIN" && e.Directory == "DATA" && e.Size == 5);
+        Assert.Contains(entries, e => e is { Name: "HELLO.TXT", Directory: "", Size: 13 });
+        Assert.Contains(entries, e => e is { Name: "NESTED.BIN", Directory: "DATA", Size: 5 });
 
         var outDir = Path.Combine(_tempDir, "out_iso");
         DiscImageArchive.ExtractFiles(
@@ -356,7 +354,10 @@ public sealed class DiscImageTests : IDisposable
     {
         var nameBytes = Encoding.ASCII.GetBytes(name);
         var length = 33 + nameBytes.Length;
-        if (length % 2 != 0) length++;
+        if (length % 2 != 0)
+        {
+            length++;
+        }
 
         target[0] = (byte)length;
         BinaryPrimitives.WriteUInt32LittleEndian(target[2..], extentLba);

@@ -53,7 +53,10 @@ public sealed class AudioBankCancellationTests
                 () => fixture.ConvertSingle(output, 0, NeverTranscode, token)
             ];
         foreach (var route in routes)
+        {
             Assert.ThrowsAny<OperationCanceledException>(route);
+        }
+
         using var input = new MemoryStream(fixture.Data, false);
         Assert.ThrowsAny<OperationCanceledException>(() => fixture.Extract(input, output, token));
         Assert.Empty(Directory.GetFileSystemEntries(scratch.Path));
@@ -99,11 +102,23 @@ public sealed class AudioBankCancellationTests
             Assert.StartsWith(".", Path.GetFileName(input));
             fixture.WriteWave(output, calls++);
             error = "decoder observed cancellation";
-            if (calls == 1) return true;
+            if (calls == 1)
+            {
+                return true;
+            }
+
             firstCommitted = File.ReadAllBytes(Path.Combine(bankDirectory, fixture.Stems[0] + ".wav"));
             cancellation.Cancel();
-            if (completion == 2) token.ThrowIfCancellationRequested();
-            if (completion == 3) throw new IOException("decoder failed while cancellation was requested");
+            if (completion == 2)
+            {
+                token.ThrowIfCancellationRequested();
+            }
+
+            if (completion == 3)
+            {
+                throw new IOException("decoder failed while cancellation was requested");
+            }
+
             return completion == 1; // Both a false and a successful decoder return must still cancel.
         }
     }
@@ -152,7 +167,11 @@ public sealed class AudioBankCancellationTests
 
             firstCommitted = File.ReadAllBytes(Path.Combine(bankDirectory, fixture.Stems[0] + ".wav"));
             File.WriteAllBytes(output, "partial or malformed WAV"u8.ToArray());
-            if (failure == 1) throw new IOException("synthetic decoder exception");
+            if (failure == 1)
+            {
+                throw new IOException("synthetic decoder exception");
+            }
+
             return failure == 2; // A claimed success with malformed PCM must fail validation.
         }
     }
@@ -210,7 +229,11 @@ public sealed class AudioBankCancellationTests
         using var input = new ObservedReadStream(fixture.Data, fixture.SecondDataOffset, () =>
         {
             Assert.True(File.Exists(Path.Combine(bankDirectory, fixture.Stems[0] + fixture.EncodedExtensions[0])));
-            if (ordinaryFailure) throw new IOException("synthetic payload read failure");
+            if (ordinaryFailure)
+            {
+                throw new IOException("synthetic payload read failure");
+            }
+
             cancellation.Cancel();
         });
 
@@ -385,7 +408,11 @@ public sealed class AudioBankCancellationTests
         private void Observe(long position, int requested)
         {
             MaximumReadRequest = Math.Max(MaximumReadRequest, requested);
-            if (Triggered || position != selectedOffset || requested < minimumRequest) return;
+            if (Triggered || position != selectedOffset || requested < minimumRequest)
+            {
+                return;
+            }
+
             Triggered = true; // Ignore the parser's four-byte packet/signature probes.
             afterPayloadRead();
         }
@@ -401,7 +428,11 @@ public sealed class AudioBankCancellationTests
                  directory != null;
                  directory = directory.Parent)
             {
-                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                {
+                    continue;
+                }
+
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, "audio-bank-cancellation-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
@@ -418,7 +449,10 @@ public sealed class AudioBankCancellationTests
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("audio-bank-cancellation-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, true);
+            }
         }
     }
 }

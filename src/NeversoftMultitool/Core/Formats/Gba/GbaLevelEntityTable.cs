@@ -106,7 +106,7 @@ public static class GbaLevelEntityTable
     ///     That method deduplicates by <c>(objectList, elementLibrary)</c> because it
     ///     renders art, and variants of one level share their art. Each variant still
     ///     carries its OWN entity table, so anything counting entities must walk the
-    ///     raw table or it silently loses those records.
+    ///     raw table, or it silently loses those records.
     /// </remarks>
     public static IReadOnlyList<int> FindLevelRecordOffsets(ReadOnlySpan<byte> rom)
     {

@@ -145,7 +145,8 @@ internal static partial class Thps4Ps2LevelManifest
         var scripts = new Dictionary<uint, (int Start, int End)>();
         var definitions = new Dictionary<uint, (int Start, int End)>();
         var symbols = new HashSet<uint>();
-        for (var index = 0; index < tokens.Count; index++)
+        var index = -1;
+        while (++index < tokens.Count)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (tokens[index].Type == QbTokenType.Name)
@@ -270,9 +271,10 @@ internal static partial class Thps4Ps2LevelManifest
 
             var fields = new Dictionary<uint, QbToken>();
             var parkEditor = false;
-            for (var index = range.Start + 1; index < range.End; index++)
+            var fieldIndex = range.Start;
+            while (++fieldIndex < range.End)
             {
-                var token = tokens[index];
+                var token = tokens[fieldIndex];
                 if (token.Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
                 {
                     continue;
@@ -288,7 +290,7 @@ internal static partial class Thps4Ps2LevelManifest
 
                 if (token.NameChecksum == Key("park_editor"))
                 {
-                    if (parkEditor || (index + 1 < range.End && tokens[index + 1].Type == QbTokenType.Equals))
+                    if (parkEditor || (fieldIndex + 1 < range.End && tokens[fieldIndex + 1].Type == QbTokenType.Equals))
                     {
                         return false;
                     }
@@ -297,17 +299,17 @@ internal static partial class Thps4Ps2LevelManifest
                     continue;
                 }
 
-                if (index + 2 >= range.End || tokens[index + 1].Type != QbTokenType.Equals
-                                           || tokens[index + 2].Type is not (QbTokenType.Name or QbTokenType.Enum
+                if (fieldIndex + 2 >= range.End || tokens[fieldIndex + 1].Type != QbTokenType.Equals
+                                           || tokens[fieldIndex + 2].Type is not (QbTokenType.Name or QbTokenType.Enum
                                                or QbTokenType.Integer or QbTokenType.HexInteger or QbTokenType.Float
                                                or QbTokenType.String or QbTokenType.LocalString or QbTokenType.Vector
                                                or QbTokenType.Pair)
-                                           || !fields.TryAdd(token.NameChecksum, tokens[index + 2]))
+                                           || !fields.TryAdd(token.NameChecksum, tokens[fieldIndex + 2]))
                 {
                     return false;
                 }
 
-                index += 2;
+                fieldIndex += 2;
             }
 
             if (!fields.ContainsKey(Key("level")) && !fields.ContainsKey(Key("colpre")))
@@ -363,7 +365,7 @@ internal static partial class Thps4Ps2LevelManifest
     }
 
     private static bool HasOrdinaryCollisionLoader(
-        IReadOnlyList<QbToken> tokens, (int Start, int End) range, uint structure)
+        List<QbToken> tokens, (int Start, int End) range, uint structure)
     {
         if (range.Start + 2 >= range.End
             || tokens[range.Start + 2].Type is not (QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber))
@@ -408,7 +410,7 @@ internal static partial class Thps4Ps2LevelManifest
     }
 
     private static bool HasScriptFingerprint(ReadOnlySpan<byte> bytes,
-        IReadOnlyList<QbToken> tokens, (int Start, int End) range, string expected)
+        List<QbToken> tokens, (int Start, int End) range, string expected)
     {
         var start = checked((int)tokens[range.Start].Offset);
         var end = checked((int)tokens[range.End].Offset + 1);

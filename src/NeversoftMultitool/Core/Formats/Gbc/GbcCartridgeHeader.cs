@@ -24,7 +24,7 @@ public sealed record GbcCartridgeHeader(
 {
     public const int MaximumRomBytes = 8 * 1024 * 1024;
 
-    private static readonly byte[] _logo = Convert.FromHexString(
+    private static readonly byte[] Logo = Convert.FromHexString(
         "CEED6666CC0D000B03730083000C000D0008111F8889000EDCCC6EE6DDDDD999BBBB67636E0EECCCDDDC999FBBB9333E");
 
     public int RomBanks => RomBytes / 16384;
@@ -32,7 +32,7 @@ public sealed record GbcCartridgeHeader(
     /// <summary>Requires exact declared ROM extent, logo, header checksum and global checksum.</summary>
     public static GbcCartridgeHeader Read(ReadOnlySpan<byte> rom)
     {
-        if (rom.Length is < 32768 or > MaximumRomBytes || !rom.Slice(0x104, 48).SequenceEqual(_logo))
+        if (rom.Length is < 32768 or > MaximumRomBytes || !rom.Slice(0x104, 48).SequenceEqual(Logo))
         {
             throw new InvalidDataException("Missing or invalid Game Boy cartridge logo/extent");
         }
@@ -50,7 +50,11 @@ public sealed record GbcCartridgeHeader(
 
         var ramBytes = rom[0x149] switch
         {
-            0 => 0, 2 => 8192, 3 => 32768, 4 => 131072, 5 => 65536,
+            0 => 0,
+            2 => 8192,
+            3 => 32768,
+            4 => 131072,
+            5 => 65536,
             _ => throw new InvalidDataException("Unsupported cartridge RAM-size code")
         };
         byte headerChecksum = 0;

@@ -41,8 +41,7 @@ internal static class NgageStartupScene
         using var reader = new BinaryReader(new MemoryStream(bytes, false));
         var trigger = TrgFile.Parse(reader, triggerName);
         if (!trigger.Nodes.Where(node => node.Commands != null).SelectMany(node => node.Commands!)
-                .Any(command => command.Opcode == 0x80 && command.Args is { Count: > 0 }
-                                                       && command.Args[0] is string name &&
+                .Any(command => command is { Opcode: 0x80, Args: [string name, ..] } &&
                                                        name.Equals(stem, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidDataException("N-Gage trigger does not register the selected geometry region");
@@ -63,7 +62,7 @@ internal static class NgageStartupScene
             ? TrgNodeMetadata.TypeAutoexec2
             : TrgNodeMetadata.TypeAutoexec)).Select(node => node.Index).ToArray();
         var spooledRegions = bootNodes.SelectMany(index => trigger.Nodes[index].Commands ?? [])
-            .Where(command => command.Opcode == 0x7E && command.Args is { Count: > 0 } && command.Args[0] is string)
+            .Where(command => command is { Opcode: 0x7E, Args: [string, ..] })
             .Select(command => (string)command.Args![0] + ".psx").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var bankName = selected.NamesBank ? selected.BankName + ".psx" : "";
         PsxMeshFile? bank = null;

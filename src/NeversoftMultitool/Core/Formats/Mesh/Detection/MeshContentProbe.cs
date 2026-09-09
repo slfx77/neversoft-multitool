@@ -367,13 +367,16 @@ internal static class MeshContentProbe
             ? BinaryPrimitives.ReadInt32BigEndian(data)
             : BinaryPrimitives.ReadInt32LittleEndian(data);
         var supported = isXen ? version == 10 : version is 8 or 9 or 10;
-        return supported
-            ? route with
+        if (supported)
+        {
+            return route with
             {
                 RequiresContentProbe = false,
                 DisplayFormat = isXen ? "X360 COL Collision (v10)" : $"COL Collision (v{version})"
-            }
-            : MeshFileRoute.Rejected(
+            };
+        }
+
+        return MeshFileRoute.Rejected(
                 route.Suffix,
                 isXen ? $"X360 COL (v{version})" : $"COL (v{version})",
                 isXen

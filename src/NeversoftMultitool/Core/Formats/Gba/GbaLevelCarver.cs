@@ -121,10 +121,10 @@ public static class GbaLevelCarver
         if (thps3.Count > 0)
         {
             var named = new List<CarvedLevel>(thps3.Count);
-            foreach (var level in thps3)
+            foreach (var index in thps3.Select(static level => level.Index))
             {
                 named.Add(new CarvedLevel(
-                    level.Index, $"level{level.Index}", "", $"levels/{level.Index}_level{LevelSuffix}"));
+                    index, $"level{index}", "", $"levels/{index}_level{LevelSuffix}"));
             }
 
             return named;
@@ -136,10 +136,10 @@ public static class GbaLevelCarver
             // The later cartridges' level record carries no name string, so the
             // carve numbers them rather than inventing one.
             var named = new List<CarvedLevel>(later.Count);
-            foreach (var level in later)
+            foreach (var index in later.Select(static level => level.Index))
             {
                 named.Add(new CarvedLevel(
-                    level.Index, $"level{level.Index}", "", $"levels/{level.Index}_level{LevelSuffix}"));
+                    index, $"level{index}", "", $"levels/{index}_level{LevelSuffix}"));
             }
 
             return named;
@@ -230,11 +230,11 @@ public static class GbaLevelCarver
             var complex = GbaThps4RiderModel.TryLocate(rom);
             if (complex != null)
             {
-                foreach (var entry in complex.Models)
+                foreach (var index in complex.Models.Select(static entry => entry.Index))
                 {
-                    var at = complex.DirectoryOffset + entry.Index * GbaThps4RiderModel.DirectoryRecordSize;
+                    var at = complex.DirectoryOffset + index * GbaThps4RiderModel.DirectoryRecordSize;
                     result.Add((
-                        $"models/{entry.Index:D2}_{(entry.Index == 0 ? "rider" : "model")}.chr.gba",
+                        $"models/{index:D2}_{(index == 0 ? "rider" : "model")}.chr.gba",
                         rom.AsSpan(at, GbaThps4RiderModel.DirectoryRecordSize).ToArray()));
                 }
 
@@ -244,15 +244,15 @@ public static class GbaLevelCarver
             // THUG, THUG2 and Sk8land carry the S3D version-11 generation instead.
             // Their models have no directory entry to carve, so the record IS the
             // header, which the parser matches back by content.
-            var s3d = GbaS3DModel.FindModels(rom);
-            if (s3d.Count > 0)
+            var s3D = GbaS3DModel.FindModels(rom);
+            if (s3D.Count > 0)
             {
-                for (var i = 0; i < s3d.Count; i++)
+                for (var i = 0; i < s3D.Count; i++)
                 {
-                    var name = s3d[i].Parts.Count > 1 ? "rider" : "model";
+                    var name = s3D[i].Parts.Count > 1 ? "rider" : "model";
                     result.Add((
                         $"models/{i:D2}_{name}.chr.gba",
-                        rom.AsSpan(s3d[i].Offset, GbaS3DModel.HeaderSize).ToArray()));
+                        rom.AsSpan(s3D[i].Offset, GbaS3DModel.HeaderSize).ToArray()));
                 }
 
                 result.Add(("models/" + RomEntryName, rom));
@@ -329,14 +329,14 @@ public static class GbaLevelCarver
 
         if (record.Length == GbaThps3LevelArt.LevelRecordStride)
         {
-            foreach (var level in GbaThps3LevelArt.FindLevels(rom))
+            foreach (var recordOffset in GbaThps3LevelArt.FindLevels(rom).Select(static level => level.LevelRecordOffset))
             {
-                if (!rom.Slice(level.LevelRecordOffset, record.Length).SequenceEqual(record))
+                if (!rom.Slice(recordOffset, record.Length).SequenceEqual(record))
                 {
                     continue;
                 }
 
-                return level.LevelRecordOffset;
+                return recordOffset;
             }
 
             return -1;

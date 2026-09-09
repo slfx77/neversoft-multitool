@@ -167,16 +167,6 @@ public sealed class RawSectorSource : IDiscSectorSource
         _tracks.Clear();
     }
 
-    /// <summary>Raw 2352 read for CD-DA extraction (audio tracks).</summary>
-    public int ReadRawSector(long lba, Span<byte> buffer)
-    {
-        var (region, stream) = FindTrack(lba);
-        ReadPhysical(region, stream, lba);
-        var size = region.PhysicalSectorSize;
-        _rawBuffer.AsSpan(0, size).CopyTo(buffer[..size]);
-        return size;
-    }
-
     private (DiscTrackRegion Region, FileStream Stream) FindTrack(long lba)
     {
         foreach (var track in _tracks)

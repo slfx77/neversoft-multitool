@@ -150,8 +150,8 @@ public sealed class GbcThps2SpriteCatalog
         ScriptRoots = Array.AsReadOnly(roots);
         ScriptCommands = Array.AsReadOnly(commands);
         CommandHandlers = Array.AsReadOnly(handlers);
-        Evidence = Array.AsReadOnly(new[]
-        {
+        Evidence = Array.AsReadOnly<SourceEvidence>(
+        [
             new SourceEvidence("spriteAssembler", At(0x20000, 0x1C7)),
             new SourceEvidence("artConsumerAndTemplateBinding", At(0x2502, 0x2611 - 0x2502)),
             new SourceEvidence("paletteComposition", At(0x1CEA, 0x1D35 - 0x1CEA)),
@@ -159,7 +159,7 @@ public sealed class GbcThps2SpriteCatalog
             new SourceEvidence("spriteHistoryInitialization", At(0x32C8, 0x3325 - 0x32C8)),
             new SourceEvidence("spriteTokenDecoder", At(0x3325, 0x3408 - 0x3325)),
             new SourceEvidence("animationDispatch", At(0x27B6, 0x27E9 - 0x27B6))
-        });
+        ]);
     }
 
     public string RomSha256 => SupportedSha256;
@@ -226,18 +226,18 @@ public sealed class GbcThps2SpriteCatalog
                 for (var y = 0; y < 16; y++)
                 {
                     for (var x = 0; x < 8; x++)
-                {
-                    var sy = (flags & 64) != 0 ? 15 - y : y;
-                    var sx = (flags & 32) != 0 ? 7 - x : x;
-                    var color = indices[sy * 8 + sx];
-                    if (color == 0)
+                    {
+                        var sy = (flags & 64) != 0 ? 15 - y : y;
+                        var sx = (flags & 32) != 0 ? 7 - x : x;
+                        var color = indices[sy * 8 + sx];
+                        if (color == 0)
                         {
                             continue;
                         }
 
                         image[piece.X - frame.MinimumOamOffsetX + x, piece.Y - frame.MinimumOamOffsetY + y]
                         = colors[(flags & 7) * 4 + color];
-                }
+                    }
                 }
             }
 
@@ -407,7 +407,13 @@ public sealed class GbcThps2SpriteCatalog
         for (var kind = 0; kind < tables.Length; kind++)
         {
             var start = roots[kind];
-            var end = kind == 0 ? 0x46BF : kind == 1 ? 0x49FB : kind == 17 ? 0x68D5 : roots[kind + 1];
+            var end = kind switch
+            {
+                0 => 0x46BF,
+                1 => 0x49FB,
+                17 => 0x68D5,
+                _ => roots[kind + 1]
+            };
             if (end <= start || (end - start) % 2 != 0)
             {
                 throw new InvalidDataException("Invalid THPS2 piece table extent");
@@ -453,9 +459,19 @@ public sealed class GbcThps2SpriteCatalog
                     templates.Add(address, template);
                 }
 
-                var status = kind < 2 ? "ROM template; generic art ownership unresolved"
-                    : kind == 8 && index == 56 ? "ROM template; no corresponding source art record"
-                    : "source-bound skater template";
+                string status;
+                if (kind < 2)
+                {
+                    status = "ROM template; generic art ownership unresolved";
+                }
+                else if (kind == 8 && index == 56)
+                {
+                    status = "ROM template; no corresponding source art record";
+                }
+                else
+                {
+                    status = "source-bound skater template";
+                }
                 references[index] = new TemplateReference(index, pointer, address, status, template);
             }
 
@@ -725,7 +741,6 @@ public sealed class GbcThps2SpriteCatalog
         public int PixelOriginOffsetY => MinimumOamOffsetY - 16;
         public int ObjectAnchorX => -PixelOriginOffsetX;
         public int ObjectAnchorY => -PixelOriginOffsetY;
-        public string CoordinatePolicy => AnchorPolicy;
     }
 
     public sealed record Context(

@@ -204,9 +204,13 @@ public sealed class Thps4PcDatImageFileTests(TestPaths paths)
                 p8Count++;
                 var paletteSize = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(28));
                 if (paletteSize == 64)
+                {
                     palette16Count++;
+                }
                 else if (paletteSize == 1024)
+                {
                     palette256Count++;
+                }
 
                 var widthExponent = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8));
                 var heightExponent = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12));
@@ -286,7 +290,9 @@ public sealed class Thps4PcDatImageFileTests(TestPaths paths)
             for (var channel = 0; channel < 3; channel++)
             {
                 if (left[offset + channel] == right[offset + channel])
+                {
                     count++;
+                }
             }
         }
 
@@ -329,7 +335,9 @@ public sealed class Thps4PcDatImageFileTests(TestPaths paths)
         }
 
         for (var index = 0; index < surfacePixels; index++)
+        {
             data[HeaderSize + paletteEntries * 4 + index] = (byte)index;
+        }
 
         return data;
     }

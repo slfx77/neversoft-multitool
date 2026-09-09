@@ -151,16 +151,22 @@ public sealed class P8SceneFile
 
         byte[] Required(int relative)
         {
-            var mapped = !reduced
-                ? relative
-: relative switch
-                {
-                    15 => 10, 17 => 12, 18 => 13, 19 => 14,
-                    30 => individualImages ? 106 : 23, 31 => 24,
-                    32 => individualImages ? 107 : 25,
-                    33 => individualImages ? 108 : 26,
-                    _ => relative
-                };
+            var mapped = (reduced, relative, individualImages) switch
+            {
+                (false, _, _) => relative,
+                (_, 15, _) => 10,
+                (_, 17, _) => 12,
+                (_, 18, _) => 13,
+                (_, 19, _) => 14,
+                (_, 30, true) => 106,
+                (_, 30, _) => 23,
+                (_, 31, _) => 24,
+                (_, 32, true) => 107,
+                (_, 32, _) => 25,
+                (_, 33, true) => 108,
+                (_, 33, _) => 26,
+                _ => relative
+            };
             return resources.TryGetValue(baseId + mapped, out var data) && data.Length <= 2 * 1024 * 1024
                 ? data
                 : throw Invalid($"P8 resource {baseId + mapped} is missing or too large.");
@@ -373,7 +379,10 @@ public sealed class P8SceneFile
                     var kind = data[offset];
                     var length = kind switch
                     {
-                        0 or 1 or 4 => 5 + At(data, offset + 4, bounds[3]), 2 or 3 => 5, 5 => 6, _ => 4
+                        0 or 1 or 4 => 5 + At(data, offset + 4, bounds[3]),
+                        2 or 3 => 5,
+                        5 => 6,
+                        _ => 4
                     };
                     Require(data, offset, length, bounds[3]);
                     events.Add(new P8PathEvent(offset, kind, U16(data, offset + 1) * 50, data[offset + 3] * 50,
@@ -441,11 +450,18 @@ public sealed class P8SceneFile
 
         return new P8SceneFile
         {
-            ResourceBase = baseId, ViewportWidth = viewportWidth, ViewportHeight = viewportHeight,
+            ResourceBase = baseId,
+            ViewportWidth = viewportWidth,
+            ViewportHeight = viewportHeight,
             Projection = projection,
-            CachedSlopeCellSize = slopeCell, GeneratedSlopeImages = generatedSlopes,
-            Scales = scales, EnabledLayers = layerFlags.Skip(1).Select(value => value == 1).ToArray(),
-            ObjectTypes = types, Images = images, Environments = environments, Levels = levels
+            CachedSlopeCellSize = slopeCell,
+            GeneratedSlopeImages = generatedSlopes,
+            Scales = scales,
+            EnabledLayers = layerFlags.Skip(1).Select(value => value == 1).ToArray(),
+            ObjectTypes = types,
+            Images = images,
+            Environments = environments,
+            Levels = levels
         };
     }
 

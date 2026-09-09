@@ -84,7 +84,7 @@ internal static class ThawZoneTexVramSupport
                         descriptors.Add(new VramUploadDescriptor(
                             dbp, dbw, dpsm, rrw, rrh,
                             dataOffset, imageDataSize, dataSize,
-                            firstGif >= 0 ? (uint)(dataOffset - firstGif) : (uint)dataOffset));
+                            (uint)(dataOffset - firstGif)));
                     }
                 }
             }
@@ -107,8 +107,8 @@ internal static class ThawZoneTexVramSupport
 
     /// <summary>
     ///     Fetch and cook the CLUT for an indexed texture read: raw VRAM read at CBP with
-    ///     the CPSM layout, plus the CSM1 unswizzle for 256-entry (PSMT8) palettes. This is
-    ///     the exact palette bytes a decode consumes — callers snapshotting the GS on-chip
+    ///     the CPSM layout, plus the CSM1 unswizzle for 256-entry (PSMT8) palettes. These are
+    ///     the exact palette bytes consumed during decoding — callers snapshotting the GS on-chip
     ///     CLUT buffer at TEX0-write time store this cooked form.
     /// </summary>
     internal static byte[]? FetchClut(Ps2GsVram vram, uint psm, uint cbp, uint cpsm, uint csm)
@@ -178,19 +178,19 @@ internal static class ThawZoneTexVramSupport
                 psm = Ps2TexPixelDecoder.PSMCT32;
                 break;
             case Ps2TexPixelDecoder.PSMCT24:
-            {
-                var raw32 = vram.ReadRectPSMCT32(tbp0, tbw, tw, th);
-                texData = StripAlphaTo24(raw32, tw, th);
-                psm = Ps2TexPixelDecoder.PSMCT24;
-                break;
-            }
+                {
+                    var raw32 = vram.ReadRectPSMCT32(tbp0, tbw, tw, th);
+                    texData = StripAlphaTo24(raw32, tw, th);
+                    psm = Ps2TexPixelDecoder.PSMCT24;
+                    break;
+                }
             case Ps2GsVram.PSMZ24:
-            {
-                var raw32 = vram.ReadRectPSMZ24(tbp0, tbw, tw, th);
-                texData = StripAlphaTo24(raw32, tw, th);
-                psm = Ps2TexPixelDecoder.PSMCT24;
-                break;
-            }
+                {
+                    var raw32 = vram.ReadRectPSMZ24(tbp0, tbw, tw, th);
+                    texData = StripAlphaTo24(raw32, tw, th);
+                    psm = Ps2TexPixelDecoder.PSMCT24;
+                    break;
+                }
             case Ps2TexPixelDecoder.PSMCT16:
                 texData = vram.ReadRectPSMCT16(tbp0, tbw, tw, th);
                 psm = Ps2TexPixelDecoder.PSMCT16;

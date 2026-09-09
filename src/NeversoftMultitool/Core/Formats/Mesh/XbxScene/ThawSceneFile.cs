@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -237,7 +237,7 @@ public static class ThawSceneFile
         }
 
         var afterMaterialList = offset + 0x20L + materialListSize;
-        if (afterMaterialList < 0 || afterMaterialList + 16 > data.Length)
+        if (afterMaterialList + 16 > data.Length)
         {
             return false;
         }

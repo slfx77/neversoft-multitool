@@ -19,7 +19,7 @@ public sealed class AudioCommandTests
         File.WriteAllBytes(Path.Combine(input, "[bad].vag"), new byte[4]);
 
         var result = AudioCommand.Execute(
-            input, output, true, 0, TestContext.Current.CancellationToken);
+            input, output, true, 0, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result);
         var wavPath = Path.Combine(output, "[good].wav");
@@ -36,7 +36,7 @@ public sealed class AudioCommandTests
             validOnlyOutput,
             true,
             32_000,
-            TestContext.Current.CancellationToken));
+            cancellationToken: TestContext.Current.CancellationToken));
         var validOnlyWav = File.ReadAllBytes(Path.Combine(validOnlyOutput, "[good].wav"));
         Assert.Equal(32_000, BinaryPrimitives.ReadInt32LittleEndian(validOnlyWav.AsSpan(0x18, 4)));
     }
@@ -52,9 +52,9 @@ public sealed class AudioCommandTests
         Directory.CreateDirectory(empty);
 
         Assert.Equal(1, AudioCommand.Execute(
-            missing, missingOutput, true, 0, TestContext.Current.CancellationToken));
+            missing, missingOutput, true, 0, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, AudioCommand.Execute(
-            empty, emptyOutput, true, 0, TestContext.Current.CancellationToken));
+            empty, emptyOutput, true, 0, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
     }
@@ -72,7 +72,7 @@ public sealed class AudioCommandTests
         cancellationSource.Cancel();
 
         Assert.Throws<OperationCanceledException>(() => AudioCommand.Execute(
-            input, output, true, 0, cancellationSource.Token));
+            input, output, true, 0, cancellationToken: cancellationSource.Token));
         Assert.False(Directory.Exists(output));
     }
 
@@ -90,7 +90,7 @@ public sealed class AudioCommandTests
                 output,
                 true,
                 0,
-                new CancellationToken(true)));
+                cancellationToken: new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }
 
@@ -105,7 +105,7 @@ public sealed class AudioCommandTests
         File.WriteAllBytes(Path.Combine(input, "same.vag"), new byte[16]);
 
         var result = AudioCommand.Execute(
-            input, output, true, 0, TestContext.Current.CancellationToken);
+            input, output, true, 0, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
         var expected = new[]
@@ -131,7 +131,7 @@ public sealed class AudioCommandTests
         File.WriteAllBytes(Path.Combine(input, "fallwater"), BuildWiiDsp());
 
         var result = AudioCommand.Execute(
-            input, output, true, 0, TestContext.Current.CancellationToken);
+            input, output, true, 0, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
         var wav = File.ReadAllBytes(Path.Combine(output, "fallwater.wav"));
@@ -148,7 +148,7 @@ public sealed class AudioCommandTests
         var wma = Path.Combine("input", "voice.WmA");
         var unrelated = Path.Combine("input", "notes.txt");
 
-        Assert.Equal([wave, wma], AudioCommand.SelectNamedCandidatePaths([wave, wma, unrelated]));
+        Assert.Equal([wave, wma], AudioCommand.SelectNamedCandidatePaths([wave, wma, unrelated], cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public sealed class AudioCommandTests
 
         Assert.Equal(
             [audio],
-            AudioCommand.SelectNamedCandidatePaths([audio, silent, malformed]));
+            AudioCommand.SelectNamedCandidatePaths([audio, silent, malformed], cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class AudioCommandTests
         File.WriteAllBytes(Path.Combine(input, "music.wav"), wave);
 
         var result = AudioCommand.Execute(
-            input, output, true, 0, TestContext.Current.CancellationToken);
+            input, output, true, 0, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, result);
         Assert.Equal(wave, File.ReadAllBytes(Path.Combine(output, "music.wav")));
@@ -244,7 +244,9 @@ public sealed class AudioCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

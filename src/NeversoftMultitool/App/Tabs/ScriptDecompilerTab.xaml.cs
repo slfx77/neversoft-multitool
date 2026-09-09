@@ -230,9 +230,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
             PublishEntries(result.Entries);
             var archiveName = Path.GetFileName(path);
-            var failureSuffix = result.UnreadableCount == 0
-                ? string.Empty
-                : $" ({result.UnreadableCount} unreadable entr{(result.UnreadableCount == 1 ? "y" : "ies")})";
+            var failureSuffix = result.UnreadableCount switch
+            {
+                0 => string.Empty,
+                1 => " (1 unreadable entry)",
+                _ => $" ({result.UnreadableCount} unreadable entries)"
+            };
             MainWindow.Instance?.SetStatus(result.Entries.Count == 0
                 ? $"{archiveName}: no script files found{failureSuffix}."
                 : $"Found {result.Entries.Count} script file(s) in {archiveName}{failureSuffix}.");

@@ -28,18 +28,18 @@ public static class DhjAnimationCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "Extracted DHJ Contents directory containing original source classes" };
+        { Description = "Extracted DHJ Contents directory containing original source classes" };
         var model = new Option<string>("--model")
-            { Required = true, Description = "Input-relative MBAC model; the native same-stem MTRA is required" };
+        { Required = true, Description = "Input-relative MBAC model; the native same-stem MTRA is required" };
         var caller = new Option<string>("--caller")
-            { Required = true, Description = "Explicit source clock: prop (30 units/tick) or rider (80 units/tick)" };
+        { Required = true, Description = "Explicit source clock: prop (30 units/tick) or rider (80 units/tick)" };
         var ticks = new Option<string>("--ticks")
         {
             DefaultValueFactory = _ => "0",
             Description = "Ordered nonnegative simulation tick history, comma separated; no seconds or FPS are inferred"
         };
         var first = new Option<int>("--first")
-            { DefaultValueFactory = _ => 0, Description = "Inclusive native clip start" };
+        { DefaultValueFactory = _ => 0, Description = "Inclusive native clip start" };
         var last = new Option<int?>("--last") { Description = "Inclusive native clip end; default authored endpoint" };
         var mode = new Option<int>("--mode")
         {
@@ -73,7 +73,7 @@ public static class DhjAnimationCommand
                     ParseTicks(result.GetValue(ticks)!),
                     result.GetValue(first), result.GetValue(last), result.GetValue(mode), result.GetValue(texture),
                     result.GetValue(mask));
-                return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, selected, token));
+                return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, selected, token: token));
             }
             catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException
                                            or InvalidDataException)
@@ -101,8 +101,12 @@ public static class DhjAnimationCommand
         return parts.Select(part => long.Parse(part, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
     }
 
-    internal static int Execute(string input, string output, Options selected, CancellationToken token = default,
-        Limits? limits = null)
+    internal static int Execute(
+        string input,
+        string output,
+        Options selected,
+        Limits? limits = null,
+        CancellationToken token = default)
     {
         try
         {

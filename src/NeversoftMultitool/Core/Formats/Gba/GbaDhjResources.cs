@@ -47,7 +47,7 @@ public static class GbaDhjResources
     public static IReadOnlyList<Resource> Read(ReadOnlySpan<byte> rom)
     {
         var table = TableAddress - (int)RomBase;
-        if (table < 0 || table >= rom.Length)
+        if (table >= rom.Length)
         {
             return [];
         }

@@ -8,89 +8,89 @@ internal sealed partial class GsGifInterpreter
 {
     private void SetPrim(ulong prim)
     {
-        if ((state.PrModeCont & 1) != 0)
+        if ((_state.PrModeCont & 1) != 0)
         {
-            state.Prim = prim & 0x7FF;
+            _state.Prim = prim & 0x7FF;
         }
         else
         {
-            state.Prim = (state.Prim & ~0x7UL) | (prim & 0x7);
+            _state.Prim = (_state.Prim & ~0x7UL) | (prim & 0x7);
         }
 
         // PS2 GS spec: writing PRIM always restarts the vertex queue, regardless
         // of whether the primitive type changes. Without this, sequential TRIANGLE_STRIP
         // primitives accumulate in the same buffer and draw bridging triangles between
         // them — visible as scrambled HUD-font glyphs and similar streak artifacts.
-        state.PrimitiveVertices.Clear();
+        _state.PrimitiveVertices.Clear();
     }
 
     private void SetPrMode(ulong prMode)
     {
-        if ((state.PrModeCont & 1) != 0)
+        if ((_state.PrModeCont & 1) != 0)
         {
             return;
         }
 
-        var primType = state.Prim & 0x7;
-        state.Prim = (prMode & 0x7F8) | primType;
-        state.PrimitiveVertices.Clear();
+        var primType = _state.Prim & 0x7;
+        _state.Prim = (prMode & 0x7F8) | primType;
+        _state.PrimitiveVertices.Clear();
     }
 
     private void SetPackedRgba(ReadOnlySpan<byte> qword)
     {
-        state.ColorR = qword[0];
-        state.ColorG = qword[4];
-        state.ColorB = qword[8];
-        state.ColorA = qword[12];
+        _state.ColorR = qword[0];
+        _state.ColorG = qword[4];
+        _state.ColorB = qword[8];
+        _state.ColorA = qword[12];
     }
 
     private void SetRgbaq(ulong value)
     {
-        state.ColorR = (byte)value;
-        state.ColorG = (byte)(value >> 8);
-        state.ColorB = (byte)(value >> 16);
-        state.ColorA = (byte)(value >> 24);
+        _state.ColorR = (byte)value;
+        _state.ColorG = (byte)(value >> 8);
+        _state.ColorB = (byte)(value >> 16);
+        _state.ColorA = (byte)(value >> 24);
         var qBits = (uint)(value >> 32);
         if (qBits != 0)
         {
-            state.Q = BitConverter.UInt32BitsToSingle(qBits);
+            _state.Q = BitConverter.UInt32BitsToSingle(qBits);
         }
     }
 
     private void SetSt(ReadOnlySpan<byte> qword)
     {
-        state.S = BitConverter.ToSingle(qword[..4]);
-        state.T = BitConverter.ToSingle(qword[4..8]);
-        state.Q = BitConverter.ToSingle(qword[8..12]);
+        _state.S = BitConverter.ToSingle(qword[..4]);
+        _state.T = BitConverter.ToSingle(qword[4..8]);
+        _state.Q = BitConverter.ToSingle(qword[8..12]);
     }
 
     private void SetSt(ulong value)
     {
-        state.S = BitConverter.UInt32BitsToSingle((uint)value);
-        state.T = BitConverter.UInt32BitsToSingle((uint)(value >> 32));
+        _state.S = BitConverter.UInt32BitsToSingle((uint)value);
+        _state.T = BitConverter.UInt32BitsToSingle((uint)(value >> 32));
     }
 
     private void SetUv(ulong value)
     {
-        state.U = (int)(value & 0x3FFF);
-        state.V = (int)((value >> 16) & 0x3FFF);
+        _state.U = (int)(value & 0x3FFF);
+        _state.V = (int)((value >> 16) & 0x3FFF);
     }
 
     private void SetPackedUv(ReadOnlySpan<byte> qword)
     {
-        state.U = (int)(BinaryPrimitives.ReadUInt32LittleEndian(qword) & 0x3FFF);
-        state.V = (int)(BinaryPrimitives.ReadUInt32LittleEndian(qword[4..]) & 0x3FFF);
+        _state.U = (int)(BinaryPrimitives.ReadUInt32LittleEndian(qword) & 0x3FFF);
+        _state.V = (int)(BinaryPrimitives.ReadUInt32LittleEndian(qword[4..]) & 0x3FFF);
     }
 
     private void SetFog(ulong value)
     {
-        state.Fog = (byte)(value >> 56);
+        _state.Fog = (byte)(value >> 56);
     }
 
     private void SetTex0(ulong value, int contextIndex)
     {
-        AddCount(tex0Writes, value);
-        state.Contexts[Math.Clamp(contextIndex, 0, 1)].Tex0 = value;
+        AddCount(_tex0Writes, value);
+        _state.Contexts[Math.Clamp(contextIndex, 0, 1)].Tex0 = value;
         LoadClutForTex0(value);
     }
 
@@ -102,7 +102,7 @@ internal sealed partial class GsGifInterpreter
     {
         const ulong tex2Mask = 0xFFFFFFE000000000UL | (0x3FUL << 20);
         var index = Math.Clamp(contextIndex, 0, 1);
-        var merged = (state.Contexts[index].Tex0 & ~tex2Mask) | (value & tex2Mask);
+        var merged = (_state.Contexts[index].Tex0 & ~tex2Mask) | (value & tex2Mask);
         SetTex0(merged, index);
     }
 
@@ -110,7 +110,7 @@ internal sealed partial class GsGifInterpreter
     ///     GS on-chip CLUT load per TEX0.CLD: 0 = keep current buffer, 1/2/3 = load
     ///     (2/3 also latch CBP into CBP0/CBP1), 4/5 = load only when CBP differs from
     ///     the latched CBP0/CBP1. The snapshot is the cooked palette (the same bytes the
-    ///     decode consumes), taken from VRAM NOW — later VRAM overwrites of the palette
+    ///     decoder consumes), taken from VRAM NOW — later VRAM overwrites of the palette
     ///     pool must not change already-loaded palettes (THAW time-multiplexes its
     ///     shadow/character LUTs through the 0x3590-0x359F pool).
     /// </summary>
@@ -129,18 +129,18 @@ internal sealed partial class GsGifInterpreter
         var load = cld switch
         {
             1 or 2 or 3 => true,
-            4 => cbp != state.Cbp0,
-            5 => cbp != state.Cbp1,
+            4 => cbp != _state.Cbp0,
+            5 => cbp != _state.Cbp1,
             _ => false
         };
         if (cld is 2 or 4)
         {
-            state.Cbp0 = cbp;
+            _state.Cbp0 = cbp;
         }
 
         if (cld is 3 or 5)
         {
-            state.Cbp1 = cbp;
+            _state.Cbp1 = cbp;
         }
 
         if (!load)
@@ -159,14 +159,14 @@ internal sealed partial class GsGifInterpreter
         var cpsm = (uint)((tex0 >> 51) & 0xF);
         var csm = (uint)((tex0 >> 55) & 0x1);
         var cooked = ThawZoneTexVramSupport.FetchClut(
-            vram, Ps2TexPixelDecoder.PSMT8, cbp, cpsm, csm);
+            _vram, Ps2TexPixelDecoder.PSMT8, cbp, cpsm, csm);
         if (cooked == null)
         {
             return;
         }
 
-        state.ClutSnapshot = cooked;
-        state.ClutSnapshotCpsm = cpsm;
-        state.ClutGeneration++;
+        _state.ClutSnapshot = cooked;
+        _state.ClutSnapshotCpsm = cpsm;
+        _state.ClutGeneration++;
     }
 }

@@ -27,7 +27,10 @@ public class PsxColourPulseExportTests
             var length = BitConverter.ToInt32(glb, offset);
             var type = BitConverter.ToUInt32(glb, offset + 4);
             if (type == 0x4E4F534A)
+            {
                 return JsonDocument.Parse(glb.AsMemory(offset + 8, length));
+            }
+
             offset += 8 + length;
         }
 
@@ -41,8 +44,8 @@ public class PsxColourPulseExportTests
 
         return new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
-            FileName = Path.GetFileName(path!),
+            Source = new FileSystemAssetSource(path),
+            FileName = Path.GetFileName(path),
             OutputStem = "l1a1_o",
             SourceKind = ModelSourceKind.Psx
         });
@@ -65,8 +68,8 @@ public class PsxColourPulseExportTests
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
-            FileName = Path.GetFileName(path!),
+            Source = new FileSystemAssetSource(path),
+            FileName = Path.GetFileName(path),
             OutputStem = "items",
             SourceKind = ModelSourceKind.Psx
         });
@@ -86,7 +89,7 @@ public class PsxColourPulseExportTests
     {
         var (glb, _) = ModelExportService.BuildGlbBytes(ParsePulsedBank());
         Assert.NotNull(glb);
-        return glb!;
+        return glb;
     }
 
     /// <summary>
@@ -199,7 +202,9 @@ public class PsxColourPulseExportTests
                      .SelectMany(mesh => mesh.GetProperty("primitives").EnumerateArray()))
         {
             if (!primitive.GetProperty("attributes").TryGetProperty("COLOR_1", out var index))
+            {
                 continue;
+            }
 
             var accessor = accessors[index.GetInt32()];
             Assert.Equal("VEC4", accessor.GetProperty("type").GetString());
@@ -248,7 +253,9 @@ public class PsxColourPulseExportTests
             }
 
             if (psx?.ColourPulses is not { Count: > 0 } || psx.Meshes.Count == 0)
+            {
                 continue;
+            }
 
             byte[]? glb;
             try
@@ -269,12 +276,16 @@ public class PsxColourPulseExportTests
             }
 
             if (glb == null)
+            {
                 continue;
+            }
 
             pulsedFiles++;
             totalVertices += PsxColourPulseGlbInspector.CheckFrameZero(glb, out var mismatches);
             foreach (var mismatch in mismatches.Take(3))
+            {
                 offenders.Add($"{Path.GetFileName(file)}: {mismatch}");
+            }
         }
 
         Assert.True(pulsedFiles > 0, "No pulse-bearing .psx files were found.");

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -68,7 +69,9 @@ public sealed class N64TrickTableLocatorTests(TestPaths paths)
         var source = new ArchiveAssetSource(backend, bundle);
 
         foreach (var slots in new[] { 44, 218, 300 })
+        {
             Assert.Empty(N64TrickTableLocator.ForBundle(source, slots));
+        }
     }
 
     /// <summary>
@@ -82,7 +85,7 @@ public sealed class N64TrickTableLocatorTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps2Build, Thps2Rom);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         var root = Path.Combine(Path.GetTempPath(), $"n64carve_{Guid.NewGuid():N}");
         try
@@ -134,16 +137,22 @@ public sealed class N64TrickTableLocatorTests(TestPaths paths)
         foreach (var entry in backend.Entries)
         {
             if (!entry.Name.EndsWith(".psx.n64", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             var source = new ArchiveAssetSource(backend, entry);
             var slots = N64CompressedAnimationBank.TryParse(source.ReadBytes())?.Entries.Count ?? 0;
             if (slots == 0)
+            {
                 continue;
+            }
 
             var names = N64TrickTableLocator.ForBundle(source, slots);
             if (names.Count > 0)
+            {
                 named.Add((entry.Directory.Split('/')[^1], slots, names.Count));
+            }
         }
 
         var detail = string.Join(", ", named.Select(n => $"{n.Slot}:{n.Slots}slots/{n.Names}names"));
@@ -181,8 +190,8 @@ public sealed class N64TrickTableLocatorTests(TestPaths paths)
     {
         var path = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(path == null, $"{build} ROM not available");
-        var backend = ArchiveAssetBackend.TryOpen(path!);
+        var backend = ArchiveAssetBackend.TryOpen(path);
         Assert.NotNull(backend);
-        return backend!;
+        return backend;
     }
 }

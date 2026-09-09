@@ -40,7 +40,7 @@ internal static class N64EmbeddedAnimationDiscovery
                 {
                     var animationSource = new N64AnimationSource(
                         source, index, entry.FrameCount,
-                        slotNames.TryGetValue(index, out var trick) ? trick : null);
+                        slotNames.GetValueOrDefault(index));
                     return new AnimationProbe(
                         animationSource,
                         animationSource.DisplayName,

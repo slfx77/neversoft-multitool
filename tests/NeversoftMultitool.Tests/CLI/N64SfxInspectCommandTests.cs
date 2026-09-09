@@ -116,17 +116,17 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         File.WriteAllBytes(malformed, badData);
 
         var absent = Path.Combine(temp.Path, "absent", "manifest.json");
-        Assert.Equal(1, N64SfxInspectCommand.Execute(malformed, absent));
+        Assert.Equal(1, N64SfxInspectCommand.Execute(malformed, absent, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(Path.GetDirectoryName(absent)));
 
         var existing = Path.Combine(temp.Path, "existing.json");
         const string sentinel = "existing output must survive";
         File.WriteAllText(existing, sentinel);
-        Assert.Equal(1, N64SfxInspectCommand.Execute(malformed, existing));
+        Assert.Equal(1, N64SfxInspectCommand.Execute(malformed, existing, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(sentinel, File.ReadAllText(existing));
 
         var missingOutput = Path.Combine(temp.Path, "missing.json");
-        Assert.Equal(1, N64SfxInspectCommand.Execute(Path.Combine(temp.Path, "missing.sfx.n64"), missingOutput));
+        Assert.Equal(1, N64SfxInspectCommand.Execute(Path.Combine(temp.Path, "missing.sfx.n64"), missingOutput, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(missingOutput));
     }
 
@@ -158,7 +158,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         File.WriteAllBytes(input, original);
         var outputAlias = Path.Combine(temp.Path, ".", Path.GetFileName(input));
 
-        Assert.Equal(1, N64SfxInspectCommand.Execute(input, outputAlias));
+        Assert.Equal(1, N64SfxInspectCommand.Execute(input, outputAlias, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(original, File.ReadAllBytes(input));
     }
 
@@ -173,7 +173,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         Assert.SkipWhen(!TryCreateHardLink(output, input),
             "hard links are unavailable on this filesystem");
 
-        Assert.Equal(1, N64SfxInspectCommand.Execute(input, output));
+        Assert.Equal(1, N64SfxInspectCommand.Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(original, File.ReadAllBytes(input));
         Assert.Equal(original, File.ReadAllBytes(output));
@@ -195,7 +195,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         var original = BuildBank(0xFE, 0x80);
         File.WriteAllBytes(input, original);
 
-        Assert.Equal(1, N64SfxInspectCommand.Execute(input, output));
+        Assert.Equal(1, N64SfxInspectCommand.Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(original, File.ReadAllBytes(input));
         Assert.Empty(Directory.GetFiles(realDirectory, ".*.tmp"));
     }
@@ -224,7 +224,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         using var temp = new TempDirectory();
         var output = Path.Combine(temp.Path, "manifest.json");
 
-        Assert.Equal(0, N64SfxInspectCommand.Execute(romPath!, output));
+        Assert.Equal(0, N64SfxInspectCommand.Execute(romPath, output));
 
         using var json = JsonDocument.Parse(File.ReadAllText(output));
         var root = json.RootElement;
@@ -255,7 +255,7 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         if (expectsCompiledMap)
         {
             var map = root.GetProperty("compiledAliasMap");
-            var expectedSources = N64SfxInspectCommand.Resolve(romPath!);
+            var expectedSources = N64SfxInspectCommand.Resolve(romPath);
             var expectedBinding = Assert.IsType<N64SfxCueEffectBankBindingProvenance>(
                 expectedSources.EffectBankBinding);
             var binding = map.GetProperty("effectBankBinding");
@@ -491,8 +491,12 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         string existingFileName,
         IntPtr securityAttributes);
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Globalization", "CA2101",
+        Justification = "POSIX link requires UTF-8 paths; both arguments explicitly marshal as lossless LPUTF8Str.")]
     [DllImport("libc", EntryPoint = "link", SetLastError = true)]
-    private static extern int CreateHardLinkUnix(string existingPath, string newPath);
+    private static extern int CreateHardLinkUnix(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string existingPath,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string newPath);
 
     private sealed class TempDirectory : IDisposable
     {
@@ -509,7 +513,9 @@ public sealed class N64SfxInspectCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

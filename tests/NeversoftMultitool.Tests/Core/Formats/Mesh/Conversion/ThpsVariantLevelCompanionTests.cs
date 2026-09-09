@@ -66,7 +66,7 @@ public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps1Final, "skmall_2.psx");
         Assert.SkipWhen(path == null, "THPS1 final skmall_2.psx sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         // 6,951 authored triangles + the skmallo2.psx bank layer + the 20
         // POWERUP pickups + the secret tape (414c7cd). Overlay/lift changes may
@@ -87,7 +87,7 @@ public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps1Final, "sksf_2.psx");
         Assert.SkipWhen(path == null, "THPS1 final sksf_2.psx sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         Assert.Contains(document.Meshes, static mesh =>
             mesh.Name.StartsWith("sky__", StringComparison.Ordinal));
@@ -132,7 +132,9 @@ public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
                     source, Path.GetFileName(file), out var companions),
                 $"{Path.GetFileName(file)} did not resolve");
             if (companions.BankCompanionName.Length == 0)
+            {
                 return;
+            }
 
             Assert.True(
                 source.CompanionExists(companions.BankCompanionName),

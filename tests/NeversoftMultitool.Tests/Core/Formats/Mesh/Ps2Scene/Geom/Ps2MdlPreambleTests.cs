@@ -43,7 +43,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         var preamble = Ps2MdlPreamble.TryParse(data, data.Length);
 
         Assert.NotNull(preamble);
-        Assert.Empty(preamble!.Records);
+        Assert.Empty(preamble.Records);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         var preamble = Ps2MdlPreamble.TryParse(data, data.Length);
 
         Assert.NotNull(preamble);
-        Assert.Empty(preamble!.Records);
+        Assert.Empty(preamble.Records);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         var preamble = Ps2MdlPreamble.TryParse(data, data.Length);
 
         Assert.NotNull(preamble);
-        var record = Assert.Single(preamble!.Records);
+        var record = Assert.Single(preamble.Records);
         Assert.Equal(0x50, record.Key);
         Assert.Equal(Quaternion.Identity, record.Value.Rotation);
     }
@@ -82,7 +82,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         var preamble = Ps2MdlPreamble.TryParse(data, data.Length);
 
         Assert.NotNull(preamble);
-        var record = Assert.Single(preamble!.Records);
+        var record = Assert.Single(preamble.Records);
         Assert.Equal(0, record.Key);
         Assert.Equal(Quaternion.Identity, record.Value.Rotation);
         Assert.Equal(Vector3.Zero, record.Value.Centre);
@@ -113,7 +113,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
 
         var preamble = Ps2MdlPreamble.TryParse(data, vifStart);
         Assert.NotNull(preamble);
-        Assert.Equal(vifStart, preamble!.VifStart);
+        Assert.Equal(vifStart, preamble.VifStart);
         Assert.Null(preamble.SentinelStart);
         Assert.Null(preamble.SentinelEnd);
         Assert.Null(preamble.BoneSectionSize);
@@ -132,7 +132,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
 
         var preamble = Ps2MdlPreamble.TryParse(data, vifStart);
         Assert.NotNull(preamble);
-        Assert.Equal(vifStart, preamble!.VifStart);
+        Assert.Equal(vifStart, preamble.VifStart);
         Assert.Null(preamble.SentinelStart);
         Assert.Null(preamble.SentinelEnd);
         Assert.Null(preamble.Trailer);
@@ -152,7 +152,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         var vifStart = Ps2GeomMdlBatchScanner.FindMdlVifStart(data);
         var preamble = Ps2MdlPreamble.TryParse(data, vifStart);
         Assert.NotNull(preamble);
-        Assert.True(preamble!.Records.Count >= 10,
+        Assert.True(preamble.Records.Count >= 10,
             $"Expected at least 10 preamble records, found {preamble.Records.Count}");
         Assert.True(preamble.Records.ContainsKey(0x8D50),
             "Expected rec 0 at canonical MDL offset 0x8D50 (zone header)");
@@ -196,7 +196,9 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
     {
         var existingExtracted = TryGetExtractedMdl(pakStem, mdlName);
         if (existingExtracted != null)
+        {
             return File.ReadAllBytes(existingExtracted);
+        }
 
         var pakPath = paths.FindSampleFile(BuildName, pakStem + ".pak.ps2");
         Assert.SkipWhen(pakPath is null, $"{pakStem}.pak.ps2 not found");
@@ -207,7 +209,7 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         try
         {
             Directory.CreateDirectory(tempDir);
-            PakArchive.ExtractFiles(pakPath!, tempDir, token: TestContext.Current.CancellationToken);
+            PakArchive.ExtractFiles(pakPath, tempDir, token: TestContext.Current.CancellationToken);
 
             var extractedDir = Path.Combine(tempDir, pakStem + ".pak");
             var mdlPath = Path.Combine(extractedDir, mdlName);
@@ -217,14 +219,18 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
     private string? TryGetExtractedMdl(string pakStem, string mdlName)
     {
         if (paths.TestOutputDir == null)
+        {
             return null;
+        }
 
         var candidate = Path.Combine(paths.TestOutputDir, pakStem + "_pak", pakStem + ".pak", mdlName);
         return File.Exists(candidate) ? candidate : null;
@@ -240,7 +246,9 @@ public sealed class Ps2MdlPreambleTests(TestPaths paths)
     private static bool IsOriginCenteredDetailLeaf(Ps2GeomLeaf leaf)
     {
         if (leaf.Vertices.Length == 0)
+        {
             return false;
+        }
 
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);

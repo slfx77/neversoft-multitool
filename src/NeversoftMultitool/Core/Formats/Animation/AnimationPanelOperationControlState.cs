@@ -11,6 +11,7 @@ internal readonly record struct AnimationPanelOperationControlState(
     bool ChooseArchiveSourceRigEnabled,
     bool ClearSourceRigEnabled)
 {
+    /// <summary>Computes which source controls are available for the current character and operation.</summary>
     /// <param name="isEmbeddedOnlyCharacter">
     ///     A character whose clips live only inside its own source (N64 bundles,
     ///     GBA characters). External animation sources cannot apply to it, so the

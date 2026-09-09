@@ -105,15 +105,9 @@ internal static class Vid1Dequant
             }
 
             var scale = matrix[i] * qpByte;
-            short value;
-            if (coeff > 0)
-            {
-                value = Clamp(((coeff * 2 + 1) * scale) >> 4);
-            }
-            else
-            {
-                value = ClampNegativeMagnitude(((-coeff * 2 + 1) * scale) >> 4);
-            }
+            var value = coeff > 0
+                ? Clamp(((coeff * 2 + 1) * scale) >> 4)
+                : ClampNegativeMagnitude(((-coeff * 2 + 1) * scale) >> 4);
 
             output[i] = value;
             parity ^= unchecked((ushort)value);

@@ -28,7 +28,7 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
             (0x90E24, 0x460D6380u), (0x90E2C, 0x460F7380u),
             (0x90E30, 0xC60C348Cu), (0x90E34, 0x460E603Cu),
             (0x90E3C, 0x45030093u), // before boundary: bypass BOTH replacements
-            // Same branch first increments CAM counter, then OBA counter.
+                                    // Same branch first increments CAM counter, then OBA counter.
             (0x90E48, 0x8E113474u), (0x90E6C, 0xAE063474u),
             (0x90EE4, 0xAE02001Cu), // install CAM data
             (0x90EF0, 0x8E113478u), (0x90EF4, 0x8E040010u),
@@ -64,7 +64,7 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
             (0x9083C, 0x460D6301u), // shared currentTime minus CAM correction
             (0x90848, 0x0C0057E2u),
             (0x15FDC, 0x3C044270u), (0x15FF4, 0x461A6682u), // time * 60
-            // Q's last key has both endpoints equal and alpha zero.
+                                                            // Q's last key has both endpoints equal and alpha zero.
             (0x1605C, 0x54850005u), (0x16064, 0x02E6A021u),
             (0x16068, 0x4600A586u), (0x16070, 0xAFB40020u),
             // Otherwise Q alpha is (time - previous timestamp) / (next - previous).
@@ -97,7 +97,7 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
         Assert.Equal(isHead, motion.Owners[objectKey].IsHead);
         Assert.Equal(isHead ? FaceBody : null, motion.Owners[objectKey].ParentBodyObjectKey);
 
-        var obaEntry = Assert.Single(backend.Entries, entry => entry.Crc == 0 && entry.Name.EndsWith(".oba"));
+        var obaEntry = Assert.Single(backend.Entries, entry => entry.Crc == 0 && entry.Name.EndsWith(".oba", StringComparison.Ordinal));
         var obaBytes = backend.ReadEntryBytes(obaEntry);
         Assert.Equal(956L, obaEntry.Offset);
         Assert.Equal(100, obaBytes.Length);
@@ -108,8 +108,8 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
         Assert.True(PspCutObjectMotionCatalog.TryReadSegment(motion, 0, out var segment));
         var world = Assert.Single(segment!.Tracks).Value;
         Assert.Equal(FaceBody, world.BoneNameChecksum);
-        Assert.Equal(new[] { 0f, 10f }, world.RotationKeys.Select(key => key.Time));
-        Assert.Equal(new[] { 0f, 10f }, world.TranslationKeys.Select(key => key.Time));
+        Assert.Equal([0f, 10f], world.RotationKeys.Select(key => key.Time));
+        Assert.Equal([0f, 10f], world.TranslationKeys.Select(key => key.Time));
         var clip = Assert.Single(motion.AnimationCatalog.Clips, candidate =>
             candidate.Owner.SkinNameChecksum == objectKey);
         Assert.True(PspCutAnimationImport.TryGetPlacement(motion, clip, out var placement, out var parent));
@@ -122,8 +122,11 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
         var source = new ArchiveAssetSource(backend, skinEntry);
         var request = new MeshImportRequest
         {
-            Source = source, FileName = source.EntryName, OutputStem = "face",
-            SourceKind = ModelSourceKind.XbxScene, IncludeAllPspCutAnimations = true,
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "face",
+            SourceKind = ModelSourceKind.XbxScene,
+            IncludeAllPspCutAnimations = true,
             CancellationToken = TestContext.Current.CancellationToken
         };
         // No caller-supplied rig or clip: exercise the final authenticated import
@@ -141,12 +144,12 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
             Assert.All(channel.Times, time => Assert.InRange(time, 0, 10));
             Assert.All(channel.Values, value => Assert.True(float.IsFinite(value)));
             if (channel.Property == ModelAnimationProperty.Scale)
+            {
                 Assert.All(channel.Values, value => Assert.Equal(1f, value));
+            }
         }
 
-        var rootT = Assert.Single(animation.Channels, channel => channel.BoneIndex == 0
-                                                                 && channel.Property ==
-                                                                 ModelAnimationProperty.Translation);
+        var rootT = Assert.Single(animation.Channels, channel => channel is { BoneIndex: 0, Property: ModelAnimationProperty.Translation });
         Assert.True(new Vector3(rootT.Values[0], rootT.Values[1], rootT.Values[2]).Length() > 400);
     }
 
@@ -174,6 +177,8 @@ public sealed class PspCutObjectMotionBoundaryTests(TestPaths paths)
     private static void AssertInstructions(byte[] data, params (int Address, uint Word)[] instructions)
     {
         foreach (var (address, word) in instructions)
+        {
             Assert.Equal(word, BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(TextFileOffset + address)));
+        }
     }
 }

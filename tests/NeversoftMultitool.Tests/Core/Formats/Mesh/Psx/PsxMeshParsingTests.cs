@@ -83,8 +83,10 @@ public sealed class PsxMeshParsingTests(TestPaths paths)
                 Assert.True(face.Index2 < (uint)mesh.Vertices.Count,
                     $"Face vertex index 2 ({face.Index2}) >= vertex count ({mesh.Vertices.Count})");
                 if (face.IsQuad)
+                {
                     Assert.True(face.Index3 < (uint)mesh.Vertices.Count,
                         $"Face vertex index 3 ({face.Index3}) >= vertex count ({mesh.Vertices.Count})");
+                }
 
                 Assert.True(face.NormalIndex < (uint)mesh.Normals.Count,
                     $"Face normal index ({face.NormalIndex}) >= normal count ({mesh.Normals.Count})");
@@ -168,7 +170,9 @@ public sealed class PsxMeshParsingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -190,7 +194,9 @@ public sealed class PsxMeshParsingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -273,7 +279,11 @@ public sealed class PsxMeshParsingTests(TestPaths paths)
         {
             foreach (var v in mesh.Vertices)
             {
-                if (!PsxMeshSemantics.IsExactStitchedReference(v.Type)) continue;
+                if (!PsxMeshSemantics.IsExactStitchedReference(v.Type))
+                {
+                    continue;
+                }
+
                 stitchedCount++;
 
                 Assert.True(float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z),

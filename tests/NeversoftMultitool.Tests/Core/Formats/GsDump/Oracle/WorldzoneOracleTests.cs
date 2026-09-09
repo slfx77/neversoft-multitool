@@ -55,13 +55,17 @@ public sealed class WorldzoneOracleTests
     private static string? ExpectedClassification(GsOracleStateBucket bucket)
     {
         if (!bucket.AlphaBlendEnabled)
+        {
             return null;
+        }
 
         var additive = bucket is { AlphaA: 0, AlphaB: 2, AlphaD: 1 };
         var subtractive = bucket is { AlphaA: 2, AlphaB: 0, AlphaD: 1 };
         var standardBlend = bucket is { AlphaA: 0, AlphaB: 1, AlphaC: 0, AlphaD: 1 };
         if (additive || subtractive || standardBlend)
+        {
             return "BLEND";
+        }
 
         return null;
     }

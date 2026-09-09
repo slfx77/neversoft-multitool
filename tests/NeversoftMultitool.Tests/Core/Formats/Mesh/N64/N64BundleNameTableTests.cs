@@ -70,7 +70,7 @@ public sealed class N64BundleNameTableTests(TestPaths paths)
 
         // Slots the array mentions but the carve does not produce would mean a
         // mismatch between the two slot spaces.
-        Assert.Empty(resolved.Keys.Where(slot => !carvedSlots.Contains(slot)));
+        Assert.DoesNotContain(resolved.Keys, slot => !carvedSlots.Contains(slot));
 
         // A slot the array spells two ways is declined rather than guessed:
         // THPS2's one- and two-player bank pairs share a slot, so there is no
@@ -189,7 +189,7 @@ public sealed class N64BundleNameTableTests(TestPaths paths)
         Assert.Equal(expectedCorrections, corrections.Length);
 
         // The table must never LOSE a name the inferred sources already had.
-        Assert.Empty(inferred.Keys.Where(slot => !stated.ContainsKey(slot)));
+        Assert.DoesNotContain(inferred.Keys, slot => !stated.ContainsKey(slot));
     }
 
     /// <summary>
@@ -238,8 +238,8 @@ public sealed class N64BundleNameTableTests(TestPaths paths)
         }
 
         Assert.Equal("aadnhl_o", stated["166"], StringComparer.OrdinalIgnoreCase);
-        Assert.Single(stated.Where(static kv =>
-            kv.Value.Equals("aadnhl_o", StringComparison.OrdinalIgnoreCase)));
+        Assert.Single(stated, static kv =>
+            kv.Value.Equals("aadnhl_o", StringComparison.OrdinalIgnoreCase));
 
         // The alignment shift: the aaair run used to place _L and _O one slot
         // early. Inference now declines those slots rather than guessing, and
@@ -321,11 +321,11 @@ public sealed class N64BundleNameTableTests(TestPaths paths)
         return path[(path.LastIndexOf('/', slash - 1) + 1)..slash];
     }
 
-    private IReadOnlyList<N64AssetCarver.CarvedAsset> Carve(string buildName, string romName)
+    private List<N64AssetCarver.CarvedAsset> Carve(string buildName, string romName)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return assets;
     }
 

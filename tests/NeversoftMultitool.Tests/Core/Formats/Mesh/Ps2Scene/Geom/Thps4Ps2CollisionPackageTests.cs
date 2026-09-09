@@ -21,7 +21,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
         var package = Package(Literals(expected), expected.Length);
         var original = package.ToArray();
 
-        var actual = Thps4Ps2CollisionPackage.Read(package, Entry);
+        var actual = Thps4Ps2CollisionPackage.Read(package, Entry, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, actual);
         Assert.Equal(original, package);
@@ -36,7 +36,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
     {
         byte[] compressed = [0, 0, (byte)(count - 3)];
 
-        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, count), Entry);
+        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, count), Entry, TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Repeat((byte)0x20, count), actual);
     }
@@ -48,7 +48,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
         // Copying the source in one bulk operation would not reproduce this run.
         byte[] compressed = [0x01, (byte)'A', 0xEE, 0xFF];
 
-        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 19), Entry);
+        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 19), Entry, TestContext.Current.CancellationToken);
 
         Assert.Equal(Enumerable.Repeat((byte)'A', 19), actual);
     }
@@ -59,7 +59,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
         // At 4077, the first space writes 4078 before the second read reaches it.
         byte[] compressed = [0, 0xED, 0xF1];
 
-        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 4), Entry);
+        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 4), Entry, TestContext.Current.CancellationToken);
 
         Assert.Equal("    "u8.ToArray(), actual);
     }
@@ -72,7 +72,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
         // six-byte match at 4094. It reads q,r,then the newly written q,r pairs.
         byte[] compressed = [.. Literals(prefix), 0xFE, 0xF3];
 
-        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 24), Entry);
+        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 24), Entry, TestContext.Current.CancellationToken);
 
         Assert.Equal("abcdefghijklmnopqrqrqrqr"u8.ToArray(), actual);
     }
@@ -84,7 +84,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
         // Exactly 512 full literal groups, then a new group referencing ring 4078.
         byte[] compressed = [.. Literals(prefix), 0, 0xEE, 0xFF];
 
-        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 4114), Entry);
+        var actual = Thps4Ps2CollisionPackage.Read(Package(compressed, 4114), Entry, TestContext.Current.CancellationToken);
 
         Assert.Equal(prefix.Concat(prefix.Take(18)), actual);
     }
@@ -95,7 +95,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
     [InlineData("Levels/sk4ed2_shell/sk4ed2_shell.col.ps2", "levels\\SK4ED2_SHELL\\sk4ed2_shell.col.ps2")]
     public void Read_LiteralOwnerComparisonNormalizesOnlyAsciiCaseAndSlashes(string stored, string expected)
     {
-        var actual = Thps4Ps2CollisionPackage.Read(Package([1, 42], 1, stored), expected);
+        var actual = Thps4Ps2CollisionPackage.Read(Package([1, 42], 1, stored), expected, TestContext.Current.CancellationToken);
 
         Assert.Equal(new byte[] { 42 }, actual);
     }
@@ -119,16 +119,16 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
     public void Read_UnsafeOrNonLiteralExpectedAndStoredPathsReject(string invalid)
     {
         var validPackage = Package([1, 42], 1);
-        Assert.Throws<InvalidDataException>(() => Thps4Ps2CollisionPackage.Read(validPackage, invalid));
+        Assert.Throws<InvalidDataException>(() => Thps4Ps2CollisionPackage.Read(validPackage, invalid, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            Thps4Ps2CollisionPackage.Read(Package([1, 42], 1, invalid), Entry));
+            Thps4Ps2CollisionPackage.Read(Package([1, 42], 1, invalid), Entry, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void Read_DifferentValidOwnerRejectsRatherThanSelectingItsOnlyEntry()
     {
         Assert.Throws<InvalidDataException>(() =>
-            Thps4Ps2CollisionPackage.Read(Package([1, 42], 1), "Levels/hof/hof.col.ps2"));
+            Thps4Ps2CollisionPackage.Read(Package([1, 42], 1), "Levels/hof/hof.col.ps2", TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -198,7 +198,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
             default: throw new ArgumentOutOfRangeException(nameof(mutation));
         }
 
-        Assert.Throws<InvalidDataException>(() => Thps4Ps2CollisionPackage.Read(package, Entry));
+        Assert.Throws<InvalidDataException>(() => Thps4Ps2CollisionPackage.Read(package, Entry, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -215,7 +215,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
     {
         var package = Package(Convert.FromHexString(hex), expandedSize);
 
-        Assert.Throws<InvalidDataException>(() => Thps4Ps2CollisionPackage.Read(package, Entry));
+        Assert.Throws<InvalidDataException>(() => Thps4Ps2CollisionPackage.Read(package, Entry, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -242,7 +242,7 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
                 paths.SampleBuildsDir, Build, "SKATE4", "pre", "sk4ed2_shellcol.pre");
         Assert.SkipWhen(packagePath == null || !File.Exists(packagePath),
             "The exact THPS4 PS2 small collision PRE witness is unavailable");
-        var package = File.ReadAllBytes(packagePath!);
+        var package = File.ReadAllBytes(packagePath);
         Assert.Equal(14_944, package.Length);
         Assert.Equal("6477704393a8b761c757d62046e2ca5a434a722434ab50e541ce9d72e11bc2f6",
             Convert.ToHexString(SHA256.HashData(package)).ToLowerInvariant());
@@ -280,7 +280,9 @@ public sealed class Thps4Ps2CollisionPackageTests(TestPaths paths)
             var length = Math.Min(8, bytes.Length - offset);
             compressed.Add((byte)((1 << length) - 1));
             for (var index = 0; index < length; index++)
+            {
                 compressed.Add(bytes[offset + index]);
+            }
         }
 
         return compressed.ToArray();

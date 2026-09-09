@@ -406,12 +406,12 @@ internal static class MobileAudioFormatSupport
             input = Path.Combine(Path.GetTempPath(), $"nmt-mobile-{Guid.NewGuid():N}.{format.ToLowerInvariant()}");
             staging = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.wav");
             File.WriteAllBytes(input, data.AsSpan(info.PayloadOffset, info.PayloadLength ?? data.Length));
-            using var process = new Process
+            using var process = new Process();
+            process.StartInfo = new ProcessStartInfo(ffmpeg)
             {
-                StartInfo = new ProcessStartInfo(ffmpeg)
-                {
-                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true
-                }
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
             };
             foreach (var arg in new[]
                      {
@@ -442,7 +442,7 @@ internal static class MobileAudioFormatSupport
             if (process.ExitCode != 0)
             {
                 return new AudioConvertResult
-                    { ErrorMessage = string.IsNullOrWhiteSpace(error) ? "ffmpeg decoding failed" : error.Trim() };
+                { ErrorMessage = string.IsNullOrWhiteSpace(error) ? "ffmpeg decoding failed" : error.Trim() };
             }
 
             var wav = File.Exists(staging) ? File.ReadAllBytes(staging) : [];
@@ -513,10 +513,13 @@ internal static class MobileAudioFormatSupport
     {
         public double DurationSeconds => SampleFrames / (double)SampleRate;
 
-        public string? RecoveryNote => Format == "OTA" ? NokiaOtaAudio.SynthesisNotice
-            : Format == "MIDI" ? MidiAudio.AuditionNotice
-            : Format == "SMAF" ? SmafPortableFmRenderer.Notice
-            : PayloadOffset == 0 && TrailingPadding == 0 ? null
-            : $"Recovered complete MP3 frames; omitted {PayloadOffset} leading bytes and {TrailingPadding} trailing zero bytes.";
+        public string? RecoveryNote => Format switch
+        {
+            "OTA" => NokiaOtaAudio.SynthesisNotice,
+            "MIDI" => MidiAudio.AuditionNotice,
+            "SMAF" => SmafPortableFmRenderer.Notice,
+            _ when PayloadOffset == 0 && TrailingPadding == 0 => null,
+            _ => $"Recovered complete MP3 frames; omitted {PayloadOffset} leading bytes and {TrailingPadding} trailing zero bytes."
+        };
     }
 }

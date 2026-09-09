@@ -426,17 +426,7 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
         var imageOutputs = _parentFiles.Where(entry => entry.Format is TextureFileFormat.StandardImage
                 or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages)
-            .Select(entry => entry.Format == TextureFileFormat.GbcImages
-                ? Core.Formats.Gbc.GbcTextureOutput.GetOutputDirectory(_outputDir,
-                    string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
-                    CreateSubDirsCheckbox.IsChecked == true, Core.Formats.Gbc.GbcTextureSourceCache.Get(entry.Source))
-                : entry.Format == TextureFileFormat.InfospaceImages
-                    ? Core.Formats.Texture.InfospaceImageBank.GetOutputDirectory(_outputDir,
-                        string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
-                        CreateSubDirsCheckbox.IsChecked == true)
-                    : Core.Formats.Texture.StandardImagePaths.GetOutputPath(_outputDir,
-                        string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath,
-                        CreateSubDirsCheckbox.IsChecked == true));
+            .Select(ImageOutputPath);
         if (imageOutputs.GroupBy(path => path, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
         {
             MainWindow.Instance?.SetStatus(
@@ -678,4 +668,28 @@ public sealed partial class TextureTab : UserControl, IDisposable
     {
         Dispose();
     }
+
+    /// <summary>
+    ///     Where one image entry's output lands. Each family owns its own naming, and
+    ///     an entry with no relative path is named by its file name alone.
+    /// </summary>
+    private string ImageOutputPath(PsxFileEntry entry)
+    {
+        var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
+        var subDirectories = CreateSubDirsCheckbox.IsChecked == true;
+        if (entry.Format == TextureFileFormat.GbcImages)
+        {
+            return Core.Formats.Gbc.GbcTextureOutput.GetOutputDirectory(
+                _outputDir, relative, subDirectories, Core.Formats.Gbc.GbcTextureSourceCache.Get(entry.Source));
+        }
+
+        if (entry.Format == TextureFileFormat.InfospaceImages)
+        {
+            return Core.Formats.Texture.InfospaceImageBank.GetOutputDirectory(
+                _outputDir, relative, subDirectories);
+        }
+
+        return Core.Formats.Texture.StandardImagePaths.GetOutputPath(_outputDir, relative, subDirectories);
+    }
+
 }

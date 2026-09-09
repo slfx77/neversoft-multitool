@@ -185,7 +185,9 @@ public sealed class Thps4PcDatAssetTests(TestPaths paths)
             totalTextures += parsed.Textures.Count;
             totalMipLevels += CountTextureMipLevels(File.ReadAllBytes(file));
             if (parsed.Textures.Count == 0)
+            {
                 emptyDictionaries++;
+            }
 
             for (var i = 0; i < parsed.Textures.Count; i++)
             {

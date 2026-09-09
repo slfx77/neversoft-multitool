@@ -12,7 +12,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Nds;
 ///     TEXIMAGE_PARAM bits, times the format's bits-per-texel, must equal the
 ///     declared texel-byte count. The corpus test additionally requires every
 ///     record's pixel id to resolve to a real GOB file of exactly that length —
-///     two independent statements that a mis-read layout cannot satisfy together.
+///     two independent statements that a misread layout cannot satisfy together.
 /// </summary>
 public sealed class NdsTextureBankTests(TestPaths paths)
 {
@@ -31,7 +31,7 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     {
         var bank = BuildBank(32, 16, NdsTextureFormat.Palette16, 16);
         Assert.True(NdsTextureBank.TryParse(bank, out var textures));
-        var texture = Assert.Single(textures!);
+        var texture = Assert.Single(textures);
 
         Assert.Equal(0xDEADBEEFu, texture.PixelId);
         Assert.Equal(NdsTextureFormat.Palette16, texture.Format);
@@ -69,7 +69,7 @@ public sealed class NdsTextureBankTests(TestPaths paths)
         // DS texture sizes are 8 << n, so 8x8 is the smallest legal texture.
         var bank = BuildBank(8, 8, NdsTextureFormat.Palette16, 16);
         Assert.True(NdsTextureBank.TryParse(bank, out var textures));
-        var entry = textures![0];
+        var entry = textures[0];
 
         var texels = new byte[8 * 8 / 2];
         texels[0] = 0x21;
@@ -92,11 +92,11 @@ public sealed class NdsTextureBankTests(TestPaths paths)
 
         var opaque = BuildBank(8, 8, NdsTextureFormat.Palette16, 16);
         Assert.True(NdsTextureBank.TryParse(opaque, out var noAlpha));
-        Assert.Equal(255, NdsTextureDecoder.Decode(noAlpha![0], texels)[7 * 8 * 4 + 3]);
+        Assert.Equal(255, NdsTextureDecoder.Decode(noAlpha[0], texels)[7 * 8 * 4 + 3]);
 
         var keyed = BuildBank(8, 8, NdsTextureFormat.Palette16, 16, true);
         Assert.True(NdsTextureBank.TryParse(keyed, out var keyedTextures));
-        var rgba = NdsTextureDecoder.Decode(keyedTextures![0], texels);
+        var rgba = NdsTextureDecoder.Decode(keyedTextures[0], texels);
         const int lastRow = 7 * 8 * 4;
         Assert.Equal(0, rgba[lastRow + 3]); // index 0 is a hole
         Assert.Equal(255, rgba[lastRow + 7]); // index 1 is not
@@ -116,7 +116,7 @@ public sealed class NdsTextureBankTests(TestPaths paths)
         texels[1] = 0x11;
         texels[2] = 0x11;
         texels[3] = 0x11;
-        var rgba = NdsTextureDecoder.Decode(textures![0], texels);
+        var rgba = NdsTextureDecoder.Decode(textures[0], texels);
 
         Assert.Equal(textures[0].Palette[0], Pack(rgba, 0)); // top output row is empty
         Assert.Equal(textures[0].Palette[1], Pack(rgba, 7 * 8)); // bottom output row is the first stored row
@@ -127,7 +127,7 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     {
         var bank = BuildBank(8, 8, NdsTextureFormat.Compressed4X4, 4);
         Assert.True(NdsTextureBank.TryParse(bank, out var textures));
-        var ex = Assert.Throws<InvalidDataException>(() => NdsTextureDecoder.Decode(textures![0], new byte[16]));
+        var ex = Assert.Throws<InvalidDataException>(() => NdsTextureDecoder.Decode(textures[0], new byte[16]));
         Assert.Contains("second palette-index block", ex.Message, StringComparison.Ordinal);
     }
 
@@ -139,11 +139,11 @@ public sealed class NdsTextureBankTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
-        var byPixelId = gob!.Entries
+        var byPixelId = gob.Entries
             .Where(e => e.Name.EndsWith(".texture.bin", StringComparison.Ordinal))
             .ToDictionary(e => uint.Parse(e.Name[..8], NumberStyles.HexNumber));
 
@@ -168,17 +168,22 @@ public sealed class NdsTextureBankTests(TestPaths paths)
             }
 
             if (!NdsTextureBank.TryParseValidated(data, PixelLength, out var parsed))
+            {
                 continue;
+            }
 
             banks++;
-            foreach (var texture in parsed!)
+            foreach (var texture in parsed)
             {
                 textures++;
                 var pixelEntry = byPixelId[texture.PixelId];
                 Assert.Equal(texture.PixelBytes, pixelEntry.Size);
 
                 if (texture.Format == NdsTextureFormat.Compressed4X4)
+                {
                     continue;
+                }
+
                 var rgba = NdsTextureDecoder.Decode(texture, gob.ReadEntry(pixelEntry));
                 Assert.Equal(texture.Width * texture.Height * 4, rgba.Length);
                 decoded++;
@@ -194,7 +199,10 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     {
         var data = new TheoryData<string, string, string, int, int>();
         foreach (var (build, rom, gob, banks, textures) in Carts)
+        {
             data.Add(build, rom, gob, banks, textures);
+        }
+
         return data;
     }
 
@@ -232,7 +240,10 @@ public sealed class NdsTextureBankTests(TestPaths paths)
         // Palette data is a self-describing {u32 count, u16 entries[count]} blob.
         BinaryPrimitives.WriteUInt32LittleEndian(bank.AsSpan(52), (uint)paletteEntries);
         for (var i = 0; i < paletteEntries; i++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(bank.AsSpan(56 + i * 2), (ushort)(i * 0x0421));
+        }
+
         return bank;
     }
 
@@ -240,7 +251,10 @@ public sealed class NdsTextureBankTests(TestPaths paths)
     {
         var shift = 0;
         while (8 << shift < size)
+        {
             shift++;
+        }
+
         return shift;
     }
 }

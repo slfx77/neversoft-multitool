@@ -253,8 +253,8 @@ public static class GbaSkaterModel
 
     /// <summary>
     ///     A character's flat per-material RGBA colours for one outfit: material →
-    ///     the mid shade of its palette ramp (runtime lighting normally sweeps the
-    ///     ramp; a fixed mid shade renders the skater's authored colours).
+    ///     the middle shade of its palette ramp (runtime lighting normally sweeps the
+    ///     ramp; a fixed middle shade renders the skater's authored colours).
     /// </summary>
     public static byte[][]? TryGetMaterialColors(
         ReadOnlySpan<byte> rom, ModelInfo model, int character, int outfit)
@@ -284,7 +284,7 @@ public static class GbaSkaterModel
         for (var material = 0; material < 46; material++)
         {
             // rowValue v → OBJ palette entry base 2v (entries 100..255 live in the
-            // 312-byte block at (entry−100)*2); mid shade = base + 6 of 12.
+            // 312-byte block at (entry−100)*2); middle shade = base + 6 of 12.
             var paletteEntry = Math.Clamp(2 * rom[row + material] + 6, 100, 255);
             var at = (paletteEntry - 100) * 2;
             var c = block[at] | (block[at + 1] << 8);

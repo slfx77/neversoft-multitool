@@ -23,7 +23,7 @@ public sealed class MeshCommandNgcCollisionTests(TestPaths paths)
         var overlayOutput = Path.Combine(temp.Path, "overlay");
 
         Assert.Equal(0, MeshCommand.Create()
-            .Parse([collision!, "--output", collisionOutput])
+            .Parse([collision, "--output", collisionOutput])
             .Invoke());
         Assert.Equal(0, MeshCommand.Create()
             .Parse([scene, "--output", plainOutput])
@@ -48,7 +48,10 @@ public sealed class MeshCommandNgcCollisionTests(TestPaths paths)
     private string? FindCanonical(string fileName)
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var root = Path.Combine(paths.SampleBuildsDir, BuildName);
         return paths.FindSampleFiles(BuildName, fileName)
             .FirstOrDefault(file =>
@@ -93,7 +96,9 @@ public sealed class MeshCommandNgcCollisionTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

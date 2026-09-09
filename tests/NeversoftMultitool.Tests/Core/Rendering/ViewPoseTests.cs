@@ -124,7 +124,7 @@ public sealed class ViewPoseTests
     {
         // At exactly ±90° the up vector collapses and the basis is degenerate. The
         // viewer's own look control clamps to the same limit, so this only ever
-        // guards a hand-written value.
+        // guards a handwritten value.
         Assert.True(ViewPose.TryCreate(
             "0,0,0", 0f, 90f, ViewPose.Unsupplied, null,
             64, out var pose, out _));

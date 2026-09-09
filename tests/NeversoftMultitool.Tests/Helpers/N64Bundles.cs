@@ -1,7 +1,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Archives;
 
-namespace NeversoftMultitool.Tests;
+namespace NeversoftMultitool.Tests.Helpers;
 
 /// <summary>
 ///     Finds a carved N64 model bundle by its SLOT rather than its file name.

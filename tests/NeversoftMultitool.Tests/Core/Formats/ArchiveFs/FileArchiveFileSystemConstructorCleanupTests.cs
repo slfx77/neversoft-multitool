@@ -66,7 +66,9 @@ public sealed class FileArchiveFileSystemConstructorCleanupTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch (IOException)
             {

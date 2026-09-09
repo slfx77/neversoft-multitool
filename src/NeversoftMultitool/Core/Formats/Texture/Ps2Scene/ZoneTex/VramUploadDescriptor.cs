@@ -9,7 +9,4 @@ internal readonly record struct VramUploadDescriptor(
     int ImageDataOffset,
     int ImageDataSize,
     int DataSize,
-    uint RelativeDataOffset)
-{
-    public int ImageDataEndOffset => ImageDataOffset + ImageDataSize;
-}
+    uint RelativeDataOffset);

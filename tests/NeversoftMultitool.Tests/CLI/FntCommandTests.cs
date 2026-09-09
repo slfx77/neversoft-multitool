@@ -17,7 +17,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(input, BuildFont());
         var output = Path.Combine(temp.Path, "out");
 
-        var exitCode = FntCommand.Execute(input, output, null, 512, true);
+        var exitCode = FntCommand.Execute(input, output, null, 512, true, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exitCode);
         Assert.True(File.Exists(Path.Combine(output, "sample.fnt.png")));
@@ -36,7 +36,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(Path.Combine(buildB, "score.fnt"), BuildFont());
         var output = Path.Combine(temp.Path, "out");
 
-        var exitCode = FntCommand.Execute(temp.Path, output, null, 512, false);
+        var exitCode = FntCommand.Execute(temp.Path, output, null, 512, false, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exitCode);
         Assert.True(File.Exists(Path.Combine(output, "buildA", "score.fnt.png")));
@@ -53,7 +53,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(input, BuildFont());
         var output = Path.Combine(temp.Path, "out");
 
-        Assert.Equal(0, FntCommand.Execute(input, output, 1, 512, false));
+        Assert.Equal(0, FntCommand.Execute(input, output, 1, 512, false, cancellationToken: TestContext.Current.CancellationToken));
 
         var json = File.ReadAllText(Path.Combine(output, "sample.fnt.json"));
         Assert.Contains("\"characterMapStatus\": \"appliedFromCallerArgument\"", json, StringComparison.Ordinal);
@@ -70,7 +70,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(Path.Combine(temp.Path, "other.fnt"), "this is not a Neversoft font"u8.ToArray());
         var output = Path.Combine(temp.Path, "out");
 
-        var exitCode = FntCommand.Execute(temp.Path, output, null, 512, false);
+        var exitCode = FntCommand.Execute(temp.Path, output, null, 512, false, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exitCode);
         Assert.False(Directory.Exists(output));
@@ -84,7 +84,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(Path.Combine(temp.Path, "other.fnt"), "not a font"u8.ToArray());
         var output = Path.Combine(temp.Path, "out");
 
-        var exitCode = FntCommand.Execute(temp.Path, output, null, 512, true);
+        var exitCode = FntCommand.Execute(temp.Path, output, null, 512, true, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, exitCode);
         Assert.True(File.Exists(Path.Combine(output, "[good].fnt.png")));
@@ -96,8 +96,7 @@ public sealed class FntCommandTests
         using var temp = new TempDirectory();
         var output = Path.Combine(temp.Path, "out");
 
-        var exitCode = FntCommand.Execute(
-            Path.Combine(temp.Path, "absent.fnt"), output, null, 512, false);
+        var exitCode = FntCommand.Execute(Path.Combine(temp.Path, "absent.fnt"), output, null, 512, false, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, exitCode);
         Assert.False(Directory.Exists(output));
@@ -113,7 +112,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(input, BuildFont());
         var output = Path.Combine(temp.Path, "out");
 
-        Assert.Equal(1, FntCommand.Execute(input, output, charMap, 512, false));
+        Assert.Equal(1, FntCommand.Execute(input, output, charMap, 512, false, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 
@@ -128,7 +127,7 @@ public sealed class FntCommandTests
         File.WriteAllBytes(input, BuildFont());
         var output = Path.Combine(temp.Path, "out");
 
-        Assert.Equal(1, FntCommand.Execute(input, output, null, atlasWidth, false));
+        Assert.Equal(1, FntCommand.Execute(input, output, null, atlasWidth, false, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 
@@ -138,7 +137,7 @@ public sealed class FntCommandTests
         using var temp = new TempDirectory();
         var output = Path.Combine(temp.Path, "out");
 
-        Assert.Equal(0, FntCommand.Execute(temp.Path, output, null, 512, false));
+        Assert.Equal(0, FntCommand.Execute(temp.Path, output, null, 512, false, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 
@@ -180,12 +179,19 @@ public sealed class FntCommandTests
         }
 
         for (var i = 0; i < 15; i++)
+        {
             writer.Write((ushort)(0x8000 | (i * 2) | ((i * 2) << 5) | ((i * 2) << 10)));
+        }
+
         writer.Write((ushort)0x0000);
 
         for (var glyph = 0; glyph < glyphCount; glyph++)
-        for (var i = 0; i < 12; i++)
-            writer.Write((byte)0x21);
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                writer.Write((byte)0x21);
+            }
+        }
 
         writer.Flush();
         return stream.ToArray();
@@ -205,7 +211,9 @@ public sealed class FntCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

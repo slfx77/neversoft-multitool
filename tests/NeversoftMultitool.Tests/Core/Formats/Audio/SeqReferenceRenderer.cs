@@ -19,21 +19,31 @@ internal static class SeqReferenceRenderer
     public static short[]? Render(SeqFile seq, VabProgramSet vab)
     {
         if (seq.Events.Count == 0)
+        {
             return null;
+        }
+
         if (seq.Events.Count > 128)
+        {
             throw new ArgumentOutOfRangeException(nameof(seq), "Reference fixtures must remain bounded.");
+        }
 
         // Tick → seconds through the tempo map (tempo events are absolute).
         var eventTimes = BuildEventTimes(seq);
         var totalSeconds = eventTimes[^1] + ReleaseTailSeconds;
         var totalFrames = checked((int)(totalSeconds * OutputSampleRate) + 1);
         if (totalFrames is <= 0 or > 200_000)
+        {
             throw new ArgumentOutOfRangeException(nameof(seq), "Reference fixtures must remain under 200,000 frames.");
+        }
+
         var mix = new float[totalFrames * 2];
 
         var channels = new ChannelState[16];
         for (var i = 0; i < channels.Length; i++)
+        {
             channels[i] = ChannelState.Default;
+        }
 
         var voices = new List<Voice>();
         for (var i = 0; i < seq.Events.Count; i++)
@@ -86,7 +96,9 @@ internal static class SeqReferenceRenderer
                     foreach (var voice in voices)
                     {
                         if (voice.ReleaseFrame < 0)
+                        {
                             voice.ReleaseFrame = frame;
+                        }
                     }
 
                     break;
@@ -94,9 +106,14 @@ internal static class SeqReferenceRenderer
         }
 
         if (voices.Count > 16)
+        {
             throw new ArgumentOutOfRangeException(nameof(seq), "Reference fixtures must remain at most 16 voices.");
+        }
+
         foreach (var voice in voices)
+        {
             voice.RenderInto(mix, totalFrames);
+        }
 
         return Normalize(mix, totalFrames);
     }
@@ -105,22 +122,29 @@ internal static class SeqReferenceRenderer
         List<Voice> voices,
         VabProgramSet vab,
         byte channelIndex,
-        in ChannelState channel,
+        ChannelState channel,
         byte note,
         int velocity,
         int frame)
     {
         if (channel.Program >= vab.Programs.Count)
+        {
             return;
+        }
 
         var program = vab.Programs[channel.Program];
         foreach (var tone in program.Tones)
         {
             if (note < tone.MinNote || note > tone.MaxNote)
+            {
                 continue;
+            }
+
             var pcm = vab.GetPcm(tone.VagIndex);
             if (pcm == null)
+            {
                 continue;
+            }
 
             // SsPitchFromNote, as pinned by SfxCueResolver.EstimateCueSampleRate.
             var semitones = note - tone.Centre - tone.Shift / 128f + channel.BendSemitones;
@@ -165,7 +189,9 @@ internal static class SeqReferenceRenderer
             lastTick = seqEvent.Tick;
             times[i] = lastTime;
             if (seqEvent.Type == SeqEventType.Tempo && seqEvent.Value > 0)
+            {
                 secondsPerTick = seqEvent.Value / 1_000_000.0 / seq.Resolution;
+            }
         }
 
         return times;
@@ -177,12 +203,16 @@ internal static class SeqReferenceRenderer
         // keep their authored dynamics.
         var peak = 0f;
         for (var i = 0; i < totalFrames * 2; i++)
+        {
             peak = MathF.Max(peak, MathF.Abs(mix[i]));
+        }
 
         var scale = peak > MaxLevel - 1 ? (MaxLevel - 1) / peak : 1f;
         var output = new short[totalFrames * 2];
         for (var i = 0; i < output.Length; i++)
+        {
             output[i] = (short)Math.Clamp(mix[i] * scale, short.MinValue, short.MaxValue);
+        }
 
         return output;
     }
@@ -210,11 +240,15 @@ internal static class SeqReferenceRenderer
             for (var frame = StartFrame; frame < totalFrames; frame++)
             {
                 if (ReleaseFrame >= 0 && frame == ReleaseFrame)
+                {
                     envelope.Release();
+                }
 
                 var level = envelope.Advance();
                 if (level <= 0f && envelope.Finished)
+                {
                     return;
+                }
 
                 if (loops && position >= Pcm.LoopEnd)
                 {
@@ -292,7 +326,9 @@ internal struct SeqReferenceEnvelope(ushort adsr1, ushort adsr2)
     public void Release()
     {
         if (_phase != Phase.Done)
+        {
             _phase = Phase.Release;
+        }
     }
 
     /// <summary>Advance one output sample; returns the level in 0..1.</summary>
@@ -301,76 +337,85 @@ internal struct SeqReferenceEnvelope(ushort adsr1, ushort adsr2)
         switch (_phase)
         {
             case Phase.Attack:
-            {
-                var shift = (adsr1 >> 10) & 0x1F;
-                var stepValue = 7 - ((adsr1 >> 8) & 3);
-                var rate = RatePerSample(shift, stepValue);
-                if ((adsr1 & 0x8000) != 0 && _level > 0x6000 / 32768f)
-                    rate *= 0.25f; // Exponential attack knee above 0x6000.
-                _level += rate;
-                if (_level >= 1f)
                 {
-                    _level = 1f;
-                    _phase = Phase.Decay;
-                }
+                    var shift = (adsr1 >> 10) & 0x1F;
+                    var stepValue = 7 - ((adsr1 >> 8) & 3);
+                    var rate = RatePerSample(shift, stepValue);
+                    if ((adsr1 & 0x8000) != 0 && _level > 0x6000 / 32768f)
+                    {
+                        rate *= 0.25f; // Exponential attack knee above 0x6000.
+                    }
 
-                break;
-            }
+                    _level += rate;
+                    if (_level >= 1f)
+                    {
+                        _level = 1f;
+                        _phase = Phase.Decay;
+                    }
+
+                    break;
+                }
 
             case Phase.Decay:
-            {
-                var shift = (adsr1 >> 4) & 0x0F;
-                var sustain = ((adsr1 & 0x0F) + 1) * 0x800 / 32768f;
-                _level -= RatePerSample(shift, 8) * MathF.Max(_level, 0.001f);
-                if (_level <= sustain)
                 {
-                    _level = sustain;
-                    _phase = Phase.Sustain;
+                    var shift = (adsr1 >> 4) & 0x0F;
+                    var sustain = ((adsr1 & 0x0F) + 1) * 0x800 / 32768f;
+                    _level -= RatePerSample(shift, 8) * MathF.Max(_level, 0.001f);
+                    if (_level <= sustain)
+                    {
+                        _level = sustain;
+                        _phase = Phase.Sustain;
+                    }
+
+                    break;
                 }
 
-                break;
-            }
-
             case Phase.Sustain:
-            {
-                var shift = (adsr2 >> 8) & 0x1F;
-                var stepValue = 7 - ((adsr2 >> 6) & 3);
-                var rate = RatePerSample(shift, stepValue);
-                if ((adsr2 & 0x4000) != 0)
                 {
-                    // Decreasing sustain; exponential mode scales by level.
-                    if ((adsr2 & 0x8000) != 0)
-                        rate *= MathF.Max(_level, 0.001f);
+                    var shift = (adsr2 >> 8) & 0x1F;
+                    var stepValue = 7 - ((adsr2 >> 6) & 3);
+                    var rate = RatePerSample(shift, stepValue);
+                    if ((adsr2 & 0x4000) != 0)
+                    {
+                        // Decreasing sustain; exponential mode scales by level.
+                        if ((adsr2 & 0x8000) != 0)
+                        {
+                            rate *= MathF.Max(_level, 0.001f);
+                        }
+
+                        _level -= rate;
+                        if (_level <= 0f)
+                        {
+                            _level = 0f;
+                            _phase = Phase.Done;
+                        }
+                    }
+                    else
+                    {
+                        _level = MathF.Min(1f, _level + rate);
+                    }
+
+                    break;
+                }
+
+            case Phase.Release:
+                {
+                    var shift = adsr2 & 0x1F;
+                    var rate = RatePerSample(shift, 8);
+                    if ((adsr2 & 0x20) != 0)
+                    {
+                        rate *= MathF.Max(_level, 0.001f); // Exponential release.
+                    }
+
                     _level -= rate;
                     if (_level <= 0f)
                     {
                         _level = 0f;
                         _phase = Phase.Done;
                     }
-                }
-                else
-                {
-                    _level = MathF.Min(1f, _level + rate);
-                }
 
-                break;
-            }
-
-            case Phase.Release:
-            {
-                var shift = adsr2 & 0x1F;
-                var rate = RatePerSample(shift, 8);
-                if ((adsr2 & 0x20) != 0)
-                    rate *= MathF.Max(_level, 0.001f); // Exponential release.
-                _level -= rate;
-                if (_level <= 0f)
-                {
-                    _level = 0f;
-                    _phase = Phase.Done;
+                    break;
                 }
-
-                break;
-            }
         }
 
         return _level;

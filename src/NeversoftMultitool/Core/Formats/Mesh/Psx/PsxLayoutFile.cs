@@ -107,10 +107,10 @@ public sealed class PsxLayoutFile
     /// </summary>
     private static void SkipTaggedChunks(BinaryReader reader)
     {
-        const uint TagStop = 0xFFFFFFFF;
+        const uint tagStop = 0xFFFFFFFF;
 
         var tag = reader.ReadUInt32();
-        while (tag != TagStop)
+        while (tag != tagStop)
         {
             var length = reader.ReadUInt32();
             reader.BaseStream.Seek(length, SeekOrigin.Current);

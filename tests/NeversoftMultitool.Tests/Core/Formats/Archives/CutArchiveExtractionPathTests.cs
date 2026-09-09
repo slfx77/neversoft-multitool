@@ -31,7 +31,9 @@ public class CutArchiveExtractionPathTests
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 

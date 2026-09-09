@@ -37,10 +37,9 @@ public sealed class PgPoseRendererCorpusTests(TestPaths paths)
                     (plan.View.Width, plan.View.Height));
                 Assert.Equal(view.GetProperty("commandsSha256").GetString(), Hash(Canonical(plan.Components)));
                 Assert.Equal(view.GetProperty("worldBounds").EnumerateArray().Select(v => v.GetInt32()),
-                    new[]
-                    {
+                    [
                         plan.WorldBounds.Left, plan.WorldBounds.Top, plan.WorldBounds.Right, plan.WorldBounds.Bottom
-                    });
+                   ]);
                 Assert.Equal(view.GetProperty("rgbaSha256").GetString(),
                     Hash(PgPoseRenderer.Render(plan, TestContext.Current.CancellationToken)));
                 views++;
@@ -91,13 +90,16 @@ public sealed class PgPoseRendererCorpusTests(TestPaths paths)
                 c.Component, c.Part, c.Direction[0], c.Direction[1], c.Length, c.Bend, c.Extent, c.Angle16,
                 c.World[0], c.World[1], c.Center[0], c.Center[1], c.Variant, c.MetricError, c.Orientation, c.Cell,
                 c.Turn,
-                c.VariantMirror is { } mirror ? mirror ? 1 : 0 : null, c.X, c.Y, c.Width, c.Height, c.Transform,
+                c.VariantMirror switch { true => 1, false => 0, null => (int?)null }, c.X, c.Y, c.Width, c.Height, c.Transform,
                 c.NativeSheetX, c.NativeSheetWidth, c.NativeSheetHeight
             ];
             text.AppendJoin('|',
-                values.Select(value =>
-                    value is null ? "-" :
-                    value is IFormattable f ? f.ToString(null, CultureInfo.InvariantCulture) : value.ToString()));
+                values.Select(value => value switch
+                {
+                    null => "-",
+                    IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+                    _ => value.ToString()
+                }));
             text.Append('\n');
         }
 

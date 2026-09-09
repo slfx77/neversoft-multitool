@@ -14,7 +14,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gob;
 ///     own templates suffix every resource they compose with a generic ".bin", so
 ///     those are excluded: they assert nothing about encoding, and a DHJ/PG
 ///     ".\&lt;id&gt;.animation.bin" being labelled ".comp" is the sniffer correctly
-///     reading its container, not a mislabel.
+///     reading its container, not mislabelling it.
 /// </summary>
 public sealed class GobContentTypesTests(TestPaths paths)
 {
@@ -38,7 +38,7 @@ public sealed class GobContentTypesTests(TestPaths paths)
         Assert.Equal(".comp", GobContentTypes.Detect("pmoc\0\0\0\0"u8));
         Assert.Equal(".lwc", GobContentTypes.Detect("LWC\0\0\0\0"u8));
         Assert.Equal(".sac", GobContentTypes.Detect([0x20, 0x00, 0x4B, 0x00, 0, 0, 0, 0]));
-        Assert.Equal(".xml", GobContentTypes.Detect(Encoding.ASCII.GetBytes("<menusystem>\n")));
+        Assert.Equal(".xml", GobContentTypes.Detect("<menusystem>\n"u8.ToArray()));
     }
 
     [Fact]
@@ -49,7 +49,10 @@ public sealed class GobContentTypesTests(TestPaths paths)
         // only when the container names them.
         var palette = new byte[512];
         for (var i = 0; i < 256; i++)
+        {
             palette[i * 2 + 1] = 0x7F;
+        }
+
         Assert.Null(GobContentTypes.Detect(palette));
     }
 
@@ -74,18 +77,23 @@ public sealed class GobContentTypesTests(TestPaths paths)
             var romPath = paths.FindSampleFile(build, rom);
             Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-            using var cart = ArchiveFileSystem.TryOpen(romPath!);
+            using var cart = ArchiveFileSystem.TryOpen(romPath);
             using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
             Assert.NotNull(gob);
 
-            foreach (var entry in gob!.Entries)
+            foreach (var entry in gob.Entries)
             {
                 var name = GobNames.TryResolve(entry.Crc);
                 if (name == null)
+                {
                     continue;
+                }
+
                 var dot = name.LastIndexOf('.');
                 if (dot < 0)
+                {
                     continue;
+                }
 
                 var truth = name[dot..].ToLowerInvariant();
 
@@ -94,18 +102,24 @@ public sealed class GobContentTypesTests(TestPaths paths)
                 // encoding and cannot referee a content rule. Those files are
                 // legitimately labelled by their wrapper — a DHJ/PG
                 // ".\<id>.animation.bin" really is a `comp` container — which is
-                // agreement, not a mislabel.
+                // agreement, not mislabelling.
                 if (truth == ".bin")
+                {
                     continue;
+                }
 
                 checkedFiles++;
                 var guess = GobContentTypes.Detect(gob.ReadEntry(entry));
                 if (guess == null)
+                {
                     continue;
+                }
 
                 labelled++;
                 if (!string.Equals(guess, truth, StringComparison.Ordinal))
+                {
                     mislabelled.Add($"{name} -> {guess}");
+                }
             }
         }
 

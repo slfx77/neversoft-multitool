@@ -56,15 +56,13 @@ public static class FntCommand
         command.Options.Add(atlasWidthOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-        {
-            return Task.FromResult(Execute(
+            Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(charMapOption),
                 parseResult.GetValue(atlasWidthOption),
                 parseResult.GetValue(verboseOption),
-                cancellationToken));
-        });
+                cancellationToken)));
 
         return command;
     }

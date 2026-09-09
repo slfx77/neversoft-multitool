@@ -72,9 +72,8 @@ public static class GbcLevelsCommand
                     () => LittleEndian(catalog.ReadVisualMap(index)));
                 Add(stem + "/collision-map-u8.bin", "logicalCollisionMap", index, null,
                     () => catalog.ReadCollisionMap(index));
-                foreach (var stream in level.Streams)
+                foreach (var slot in level.Streams.Select(stream => stream.Slot))
                 {
-                    var slot = stream.Slot;
                     Add($"{stem}/stream_{slot}.stored.bin", "storedStream", index, slot,
                         () => catalog.ReadStoredStream(index, slot));
                     Add($"{stem}/stream_{slot}.decoded.bin", "decodedStreamIncludingPadding", index, slot,
@@ -177,7 +176,8 @@ public static class GbcLevelsCommand
                     }
 
                     return bytes;
-                }));
+                }
+                ));
             }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException

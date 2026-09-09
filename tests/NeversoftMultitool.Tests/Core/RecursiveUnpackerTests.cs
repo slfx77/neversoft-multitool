@@ -21,7 +21,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -42,7 +44,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -65,7 +69,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -98,7 +104,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -123,7 +131,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -150,7 +160,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -174,7 +186,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -198,7 +212,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -216,14 +232,16 @@ public sealed class RecursiveUnpackerTests
             File.WriteAllBytes(archivePath, new byte[30]);
 
             var exception = Assert.Throws<InvalidDataException>(() =>
-                RecursiveUnpacker.ExtractArchive(archivePath));
+                RecursiveUnpacker.ExtractArchive(archivePath, TestContext.Current.CancellationToken));
 
             Assert.Equal($"Unsupported or invalid archive: {archivePath}", exception.Message);
         }
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -238,14 +256,12 @@ public sealed class RecursiveUnpackerTests
             var archivePath = Path.Combine(tempDir, "changed.zip");
             File.WriteAllBytes(archivePath, CreateRecognizedZipHeader());
 
-            var results = RecursiveUnpacker.ExtractAll(
-                tempDir,
-                onPassDiscovered: (_, archives) =>
+            var results = RecursiveUnpacker.ExtractAll(tempDir, onPassDiscovered: (_, archives) =>
                 {
                     var discovered = Assert.Single(archives);
                     Assert.Equal(archivePath, discovered.FilePath);
                     File.WriteAllBytes(archivePath, new byte[30]);
-                });
+                }, ct: TestContext.Current.CancellationToken);
 
             var result = Assert.Single(results);
             Assert.False(result.Extracted);
@@ -254,7 +270,9 @@ public sealed class RecursiveUnpackerTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

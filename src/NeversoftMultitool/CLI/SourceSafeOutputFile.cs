@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.CLI;
@@ -17,11 +18,22 @@ internal static class SourceSafeOutputFile
     internal static void WriteTransactionally(
         string outputPath,
         IReadOnlyList<string?> sourcePaths,
-        Action<string> writeTemporaryFile,
+        [InstantHandle] Action<string> writeTemporaryFile,
         CancellationToken cancellationToken = default)
     {
         TransactionalOutputFile.WriteTransactionally(
             outputPath, sourcePaths, writeTemporaryFile, cancellationToken);
+    }
+
+    internal static void WriteTransactionally(
+        string outputPath,
+        PreparedSources sources,
+        [InstantHandle] Action<string> writeTemporaryFile,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        TransactionalOutputFile.WriteTransactionally(
+            outputPath, sources.Inner, writeTemporaryFile, cancellationToken);
     }
 
     /// <summary>
@@ -33,17 +45,6 @@ internal static class SourceSafeOutputFile
         CancellationToken cancellationToken = default)
     {
         return new PreparedSources(sourcePaths, cancellationToken);
-    }
-
-    internal static void WriteTransactionally(
-        string outputPath,
-        PreparedSources sources,
-        Action<string> writeTemporaryFile,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(sources);
-        TransactionalOutputFile.WriteTransactionally(
-            outputPath, sources.Inner, writeTemporaryFile, cancellationToken);
     }
 
     internal static void WriteAllTextTransactionally(

@@ -223,7 +223,8 @@ internal static class PspLevelCompositionManifest
 
         var parsed = new List<Entry>();
         var tokens = qb.Tokens;
-        for (var index = 0; index < tokens.Count; index++)
+        var index = -1;
+        while (++index < tokens.Count)
         {
             if ((index & 0xFFF) == 0)
             {
@@ -301,7 +302,8 @@ internal static class PspLevelCompositionManifest
         var stack = new Stack<QbTokenType>();
         stack.Push(QbTokenType.EndStruct);
 
-        for (var index = start + 1; index < end; index++)
+        var index = start;
+        while (++index < end)
         {
             var token = qb.Tokens[index];
             if (token.Type == QbTokenType.KeywordScript)
@@ -520,7 +522,8 @@ internal static class PspLevelCompositionManifest
         int end)
     {
         var result = new List<LoadSceneCall>();
-        for (var index = start; index + 4 <= end; index++)
+        var index = start - 1;
+        while (++index + 4 <= end)
         {
             if (tokens[index].Type != QbTokenType.Name || tokens[index].NameChecksum != LoadSceneKey
                                                        || tokens[index + 1].Type != QbTokenType.Name ||
@@ -675,7 +678,8 @@ internal static class PspLevelCompositionManifest
         stack.Push(tokens[start].Type == QbTokenType.StartStruct
             ? QbTokenType.EndStruct
             : QbTokenType.EndArray);
-        for (var index = start + 1; index < tokens.Count; index++)
+        var index = start;
+        while (++index < tokens.Count)
         {
             var type = tokens[index].Type;
             if (type == QbTokenType.KeywordScript)
@@ -848,10 +852,13 @@ internal static class PspLevelCompositionManifest
     private static string? FindUniqueScene(string root, string assetName, bool network)
     {
         var directory = FindUniqueChildDirectory(root, assetName);
-        return directory == null
-            ? null
-            : FindUniqueChildFile(directory,
-                assetName + (network ? "_net" : string.Empty) + PspLevelFile.Suffix);
+        if (directory == null)
+        {
+            return null;
+        }
+
+        return FindUniqueChildFile(directory,
+            assetName + (network ? "_net" : string.Empty) + PspLevelFile.Suffix);
     }
 
     private static string? FindUniqueChildDirectory(string directory, string childName)

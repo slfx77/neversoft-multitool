@@ -31,14 +31,18 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
         {
             var grid = GbaLaterCollisionSurface.TryLoad(rom, level);
             if (grid != null && GbaLaterRailNetwork.Read(rom, grid) is { } network)
+            {
                 yield return (grid, network);
+            }
         }
 
         foreach (var level in GbaThps3LevelArt.FindLevels(rom))
         {
             var grid = GbaThps3CollisionSurface.TryLoad(rom, level);
             if (grid != null && GbaLaterRailNetwork.Read(rom, grid) is { } network)
+            {
                 yield return (grid, network);
+            }
         }
     }
 
@@ -49,11 +53,11 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var table = GbaLaterRailNetwork.TableFor(rom!);
+        var table = GbaLaterRailNetwork.TableFor(rom);
         Assert.NotNull(table);
-        Assert.Equal(code, table!.GameCode);
+        Assert.Equal(code, table.GameCode);
 
-        var networks = Networks(rom!).ToList();
+        var networks = Networks(rom).ToList();
         Assert.Equal(levels, networks.Count);
 
         var total = 0;
@@ -81,7 +85,9 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
                         _ => GbaLaterRailNetwork.NoRails
                     };
                     if (index != GbaLaterRailNetwork.NoRails)
+                    {
                         maxStart = Math.Max(maxStart, index);
+                    }
                 }
             }
 
@@ -101,11 +107,16 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
                     var cx = p.X / GbaLaterRailNetwork.CellSpan;
                     var cy = p.Y / GbaLaterRailNetwork.CellSpan;
                     if (p.X < 0 || p.Y < 0 || cx >= grid.Width || cy >= grid.Height)
+                    {
                         continue;
+                    }
+
                     endpointsInGrid++;
                     // The cell an endpoint sits in lists the rail - the axes are the grid's.
                     if (network.RailsAt(cx, cy).Contains(railIndex))
+                    {
                         endpointCellLists++;
+                    }
                 }
 
                 switch (rail.Kind)
@@ -113,12 +124,18 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
                     case GbaLaterRailNetwork.RailKind.Line:
                         lines++;
                         if (rail.HasMidpoint)
+                        {
                             linesWithMidpoint++;
+                        }
+
                         break;
                     case GbaLaterRailNetwork.RailKind.Arc:
                         arcs++;
                         if (rail.HasCornerCentre)
+                        {
                             arcsWithCorner++;
+                        }
+
                         break;
                 }
             }
@@ -140,13 +157,13 @@ public sealed class GbaLaterRailNetworkTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var carve = GbaLevelCarver.Carve(rom!);
+        var carve = GbaLevelCarver.Carve(rom);
         var record = carve[0].Data;
-        var offset = GbaLevelCarver.FindRecordOffset(rom!, record);
+        var offset = GbaLevelCarver.FindRecordOffset(rom, record);
 
-        var plain = Convert(rom!, record, offset,
+        var plain = Convert(rom, record, offset,
             new Dictionary<string, bool> { [GbaRailGeometryWriter.GroupId] = false });
-        var withRails = Convert(rom!, record, offset, null);
+        var withRails = Convert(rom, record, offset, null);
 
         Assert.Equal(GbaLevels.SurfaceTriangles(plain), GbaLevels.SurfaceTriangles(withRails));
         Assert.True(GbaLevels.RailTriangles(withRails) > 0);

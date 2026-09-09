@@ -385,19 +385,17 @@ public static class VabExtractor
             return null;
         }
 
-        var version = reader.ReadUInt32();
+        reader.ReadUInt32(); // version
         reader.ReadUInt32(); // vabId
         reader.ReadUInt32(); // totalSize
         reader.ReadUInt16(); // reserved (0xEEEE)
         var programCount = reader.ReadUInt16();
-        var toneCount = reader.ReadUInt16();
+        reader.ReadUInt16(); // toneCount
         var vagCount = reader.ReadUInt16();
 
         return new VabHeader
         {
-            Version = version,
             ProgramCount = programCount,
-            ToneCount = toneCount,
             VagCount = vagCount
         };
     }
@@ -409,28 +407,18 @@ public static class VabExtractor
 
     private readonly record struct VabToneInfo(byte Center, byte Shift, int Order);
 
-    private sealed class VabLayout
+    private sealed class VabLayout(VabExtractor.VabHeader header, int[] vagSizes, IReadOnlyDictionary<int, VabExtractor.VabToneInfo> toneMap,
+        long vagDataOffset)
     {
-        public VabLayout(VabHeader header, int[] vagSizes, IReadOnlyDictionary<int, VabToneInfo> toneMap,
-            long vagDataOffset)
-        {
-            Header = header;
-            VagSizes = vagSizes;
-            ToneMap = toneMap;
-            VagDataOffset = vagDataOffset;
-        }
-
-        public VabHeader Header { get; }
-        public int[] VagSizes { get; }
-        public IReadOnlyDictionary<int, VabToneInfo> ToneMap { get; }
-        public long VagDataOffset { get; }
+        public VabHeader Header { get; } = header;
+        public int[] VagSizes { get; } = vagSizes;
+        public IReadOnlyDictionary<int, VabToneInfo> ToneMap { get; } = toneMap;
+        public long VagDataOffset { get; } = vagDataOffset;
     }
 
     private sealed class VabHeader
     {
-        public uint Version { get; init; }
         public int ProgramCount { get; init; }
-        public int ToneCount { get; init; }
         public int VagCount { get; init; }
     }
 }

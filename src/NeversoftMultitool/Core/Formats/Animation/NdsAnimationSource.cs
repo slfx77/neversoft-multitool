@@ -10,14 +10,11 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 /// </summary>
 internal sealed class NdsAnimationSource(
     AssetSource modelSource,
-    int clipIndex,
-    int frames) : AssetSource
+    int clipIndex) : AssetSource
 {
     public AssetSource ModelSource { get; } = modelSource;
 
     public int ClipIndex { get; } = clipIndex;
-
-    public int Frames { get; } = frames;
 
     public string Label { get; } = $"anim_{clipIndex}";
 

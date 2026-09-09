@@ -18,7 +18,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
     {
         var data = BuildDsp([-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]);
 
-        var probe = WiiDspAudio.Probe(data);
+        var probe = WiiDspAudio.Probe(data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(probe);
         Assert.Equal(14, probe.SampleCount);
@@ -33,7 +33,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         int[] nibbles = [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
         var data = BuildDsp(nibbles);
 
-        var samples = WiiDspAudio.Decode(data);
+        var samples = WiiDspAudio.Decode(data, TestContext.Current.CancellationToken);
 
         Assert.Equal(nibbles.Select(static value => (short)(value * 2048)), samples);
     }
@@ -42,14 +42,14 @@ public sealed class WiiDspAudioTests(TestPaths paths)
     public void Decode_HonoursPredictorCoefficientsAndInitialHistory()
     {
         var data = BuildDsp(Enumerable.Repeat(0, 14).ToArray());
-        // Predictor 1, scale 1; c1=1.0, c2=0.0 in DSP's Q11 domain.
+        // Predictor 1, scale 1, c1=1.0, c2=0.0 in DSP's Q11 domain.
         data[WiiDspAudio.HeaderSize] = 0x10;
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x3E, 2), 0x10);
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x20, 2), 2048);
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x22, 2), 0);
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x40, 2), 1234);
 
-        var samples = WiiDspAudio.Decode(data);
+        var samples = WiiDspAudio.Decode(data, TestContext.Current.CancellationToken);
 
         Assert.All(samples, sample => Assert.Equal((short)1234, sample));
     }
@@ -68,7 +68,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         SetInitialHistories(data, initialHistory, 0);
 
         // (1024 + 1024*h1) >> 11 is floor(h1/2 + 1/2), including for h1<0.
-        Assert.Equal(new[] { expectedSample }, WiiDspAudio.Decode(data));
+        Assert.Equal(new[] { expectedSample }, WiiDspAudio.Decode(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -83,7 +83,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
 
         // At scale 32768, the first input is 229376 or -262144 and must saturate.
         // The next zero inputs halve the CLAMPED history, using DSP half-up rounding.
-        Assert.Equal(new[] { firstSample, secondSample, thirdSample }, WiiDspAudio.Decode(data));
+        Assert.Equal(new[] { firstSample, secondSample, thirdSample }, WiiDspAudio.Decode(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -98,9 +98,9 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         SetInitialHistories(data, initialHistory, initialHistory);
 
         // Before Q11 division, 2*32767*h + nibble*32768*2048 + 1024 is
-        // 2617115650 or -2684288000. Both exceed the signed 32-bit domain;
+        // 2617115650 or -2684288000. Both exceed the signed 32-bit domain,
         // their signs must survive accumulation before final PCM16 saturation.
-        Assert.Equal(new[] { expectedSample }, WiiDspAudio.Decode(data));
+        Assert.Equal(new[] { expectedSample }, WiiDspAudio.Decode(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
 
         // h1 - h2/2: 100-(-40)/2=120, 120-100/2=70,
         // 70-120/2=10, then 10-70/2=-25. All four terms are exact integers.
-        Assert.Equal(new short[] { 120, 70, 10, -25 }, WiiDspAudio.Decode(data));
+        Assert.Equal(new short[] { 120, 70, 10, -25 }, WiiDspAudio.Decode(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -137,21 +137,21 @@ public sealed class WiiDspAudioTests(TestPaths paths)
             .Concat(Enumerable.Range(1, 14).Select(static index => (short)(6 + 2 * index)))
             .ToArray();
 
-        Assert.Equal(expected, WiiDspAudio.Decode(data));
+        Assert.Equal(expected, WiiDspAudio.Decode(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void Decode_PartialFinalFrameStopsAtAuthoredSampleCountDespiteNonzeroPadding()
     {
-        var data = BuildDsp(Enumerable.Repeat(1, 14).Append(2).ToArray());
+        var data = BuildDsp([.. Enumerable.Repeat(1, 14), 2]);
         var finalFrameOffset = WiiDspAudio.HeaderSize + 8;
         data[finalFrameOffset + 1] |= 0x0F; // Unused low nibble is -1, not silence.
         data.AsSpan(finalFrameOffset + 2, 6).Fill(0x87); // Remaining padding is -8,7.
 
-        var probe = WiiDspAudio.Probe(data);
+        var probe = WiiDspAudio.Probe(data, TestContext.Current.CancellationToken);
         Assert.NotNull(probe);
         Assert.Equal(15, probe.SampleCount);
-        Assert.Equal(Enumerable.Repeat((short)2048, 14).Append((short)4096), WiiDspAudio.Decode(data));
+        Assert.Equal(Enumerable.Repeat((short)2048, 14).Append((short)4096), WiiDspAudio.Decode(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -160,8 +160,8 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         var data = BuildDsp(Enumerable.Repeat(0, 28).ToArray());
         SetFramePredictorScale(data, 1, 0x80);
 
-        Assert.Null(WiiDspAudio.Probe(data));
-        Assert.Throws<InvalidDataException>(() => WiiDspAudio.Decode(data));
+        Assert.Null(WiiDspAudio.Probe(data, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => WiiDspAudio.Decode(data, TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -185,7 +185,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
                 break;
         }
 
-        Assert.Null(WiiDspAudio.Probe(data));
+        Assert.Null(WiiDspAudio.Probe(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         using var temp = new TempDirectory();
         var data = BuildDsp(Enumerable.Range(-7, 14).ToArray());
 
-        var result = WiiDspAudio.ConvertToWav(data, "stream", temp.Path);
+        var result = WiiDspAudio.ConvertToWav(data, "stream", temp.Path, TestContext.Current.CancellationToken);
         var outputPath = Path.Combine(temp.Path, "stream.wav");
 
         Assert.True(result.Success, result.ErrorMessage);
@@ -204,7 +204,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         Assert.Equal(1, wave.Channels);
 
         var original = File.ReadAllBytes(outputPath);
-        var invalid = WiiDspAudio.ConvertToWav(data[..^1], "stream", temp.Path);
+        var invalid = WiiDspAudio.ConvertToWav(data[..^1], "stream", temp.Path, TestContext.Current.CancellationToken);
         Assert.True(invalid.Skipped);
         Assert.Equal(original, File.ReadAllBytes(outputPath));
     }
@@ -217,7 +217,7 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         var filePath = Path.Combine(temp.Path, "fallwater");
         File.WriteAllBytes(filePath, data);
 
-        var converted = HandheldAudioFormatSupport.ConvertToWav("DSP", data, "shared", temp.Path);
+        var converted = HandheldAudioFormatSupport.ConvertToWav("DSP", data, "shared", temp.Path, TestContext.Current.CancellationToken);
         var duration = AudioDurationProbe.Probe("DSP", data);
         var format = FormatProbe.ProbeAudio(filePath);
 
@@ -249,31 +249,43 @@ public sealed class WiiDspAudioTests(TestPaths paths)
         });
     }
 
-    private static byte[] BuildDsp(IReadOnlyList<int> nibbles)
+    private static byte[] BuildDsp(int[] nibbles)
     {
-        if (nibbles.Count <= 0)
+        if (nibbles.Length <= 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(nibbles));
+        }
 
-        var frameCount = checked((int)((nibbles.Count + 13L) / 14));
+        var frameCount = checked((int)((nibbles.Length + 13L) / 14));
         var data = new byte[checked(WiiDspAudio.HeaderSize + frameCount * 8)];
-        BinaryPrimitives.WriteUInt32BigEndian(data, (uint)nibbles.Count);
+        BinaryPrimitives.WriteUInt32BigEndian(data, (uint)nibbles.Length);
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(4), checked((uint)frameCount * 16));
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), 32_000);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x0C), 0);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x0E), 0);
         for (var frame = 0; frame < frameCount; frame++)
+        {
             SetFramePredictorScale(data, frame, 0x0B);
-        for (var index = 0; index < nibbles.Count; index++)
+        }
+
+        for (var index = 0; index < nibbles.Length; index++)
         {
             if (nibbles[index] is < -8 or > 7)
+            {
                 throw new ArgumentOutOfRangeException(nameof(nibbles), "DSP fixtures require signed four-bit inputs.");
+            }
+
             var nibble = nibbles[index] & 0x0F;
             var frameSample = index % 14;
             var byteOffset = WiiDspAudio.HeaderSize + index / 14 * 8 + 1 + frameSample / 2;
             if ((frameSample & 1) == 0)
+            {
                 data[byteOffset] = (byte)(nibble << 4);
+            }
             else
+            {
                 data[byteOffset] |= (byte)nibble;
+            }
         }
 
         return data;
@@ -283,7 +295,9 @@ public sealed class WiiDspAudioTests(TestPaths paths)
     {
         data[WiiDspAudio.HeaderSize + frameIndex * 8] = predictorScale;
         if (frameIndex == 0)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x3E, 2), predictorScale);
+        }
     }
 
     private static void SetCoefficients(byte[] data, int predictor, short coefficient1, short coefficient2)
@@ -308,7 +322,10 @@ public sealed class WiiDspAudioTests(TestPaths paths)
             var repository = new DirectoryInfo(AppContext.BaseDirectory);
             while (repository != null && !File.Exists(
                        System.IO.Path.Combine(repository.FullName, "NeversoftMultitool.slnx")))
+            {
                 repository = repository.Parent;
+            }
+
             Assert.NotNull(repository);
             _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(repository.FullName, "TestOutput"));
             Path = System.IO.Path.Combine(_outputRoot, $"nmt-wii-dsp-{Guid.NewGuid():N}");
@@ -322,7 +339,9 @@ public sealed class WiiDspAudioTests(TestPaths paths)
             // Cleanup owns only the unique direct child created by this fixture.
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(Path)));
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -35,8 +35,7 @@ public sealed class PsxAnimDumpCommandTests
     [Fact]
     public void Walker_BracketedPshBoneName_RendersLiterally()
     {
-        var psh = PshFile.Parse(Encoding.UTF8.GetBytes(
-            "#define TESTPART_[bone] 0\n"));
+        var psh = PshFile.Parse("#define TESTPART_[bone] 0\n"u8.ToArray());
         Assert.NotNull(psh);
         var data = new byte[13];
         BinaryPrimitives.WriteUInt32LittleEndian(data, 1);
@@ -123,7 +122,10 @@ public sealed class PsxAnimDumpCommandTests
             0, 0, 4096
         ];
         foreach (var value in matrix)
+        {
             writer.Write(value);
+        }
+
         writer.Write((short)36);
         writer.Write((short)0);
         writer.Write((short)0);
@@ -182,10 +184,10 @@ public sealed class PsxAnimDumpCommandTests
         writer.Write(PsxMeshFile.SpriteAnimChunkTag);
         writer.Write(4 + 12 + 8 + 12); // chunk size
         writer.Write(2); // groupCount
-        writer.Write(Encoding.ASCII.GetBytes("SHADOW\0\0"));
+        writer.Write("SHADOW\0\0"u8.ToArray());
         writer.Write(1); // animCount
         writer.Write(0L); // one 8-byte anim entry
-        writer.Write(Encoding.ASCII.GetBytes("SMOKE\0\0\0"));
+        writer.Write("SMOKE\0\0\0"u8.ToArray());
         writer.Write(0); // animCount
         writer.Flush();
         var data = stream.ToArray();
@@ -215,7 +217,9 @@ public sealed class PsxAnimDumpCommandTests
             var data = File.ReadAllBytes(file);
             if (!PsxMeshFile.TryGetChunk(
                     data, PsxMeshFile.SpriteAnimChunkTag, out var offset, out _))
+            {
                 continue;
+            }
 
             files++;
             var count = BitConverter.ToUInt32(data, offset);
@@ -254,7 +258,9 @@ public sealed class PsxAnimDumpCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

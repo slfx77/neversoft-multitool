@@ -8,6 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class ThawXenV3MaterialMetadataTests
 {
+    private static readonly uint[] ExpectedColorWords = [0x3F000000u, 0x3E800000u, 0x3E000000u, 0x00000000u];
+
     [Fact]
     public void BlendPackageManifest_SerializesEveryActivePassWithoutInterpretingRawWords()
     {
@@ -45,7 +47,7 @@ public sealed class ThawXenV3MaterialMetadataTests
         Assert.Equal(0x00000010u, passes[0]["rawFlags"]);
         Assert.Equal(0xDEADBEEFu, passes[0]["textureChecksum"]);
         Assert.Equal(
-            new[] { 0x3F000000u, 0x3E800000u, 0x3E000000u, 0x00000000u },
+            ExpectedColorWords,
             Assert.IsType<uint[]>(passes[0]["colorRawBits"]));
         Assert.Equal(0x00040001u, passes[0]["rawBlendWord"]);
         Assert.Equal(0x00010000u, passes[0]["rawAddressingWord"]);

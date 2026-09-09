@@ -373,7 +373,9 @@ internal static class SfxTestBuilder
         }
 
         if (appendTerminator)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(programs.Count * 16, 4), 0xFFFFFFFF);
+        }
 
         return data;
     }

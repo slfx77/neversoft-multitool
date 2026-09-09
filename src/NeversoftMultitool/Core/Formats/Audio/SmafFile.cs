@@ -11,7 +11,7 @@ public sealed class SmafFile
     public const int MaximumMilliseconds = 600000;
 
     private SmafFile(string hash, int length, ushort checksum, IReadOnlyList<Chunk> chunks,
-        IReadOnlyList<Track> tracks, IReadOnlyList<Voice> voices)
+        IReadOnlyList<SmafTrack> tracks, IReadOnlyList<Voice> voices)
     {
         Sha256 = hash;
         ByteCount = length;
@@ -26,7 +26,7 @@ public sealed class SmafFile
     public int ByteCount { get; }
     public ushort Checksum { get; }
     public IReadOnlyList<Chunk> Chunks { get; }
-    public IReadOnlyList<Track> Tracks { get; }
+    public IReadOnlyList<SmafTrack> Tracks { get; }
     public IReadOnlyList<Voice> Voices { get; }
     public int DurationMilliseconds { get; }
 
@@ -51,7 +51,7 @@ public sealed class SmafFile
         }
 
         var chunks = ReadChunks(data, 8, data.Length - 2, token);
-        var tracks = new List<Track>();
+        var tracks = new List<SmafTrack>();
         var voices = new List<Voice>();
         var eventCount = 0;
         if (chunks.Count(c => c.IdHex == "434e5449") != 1)
@@ -141,7 +141,7 @@ public sealed class SmafFile
 
             var events = ReadEvents(data.Slice(sequence.Offset + 8, sequence.Length), sequence.Offset + 8,
                 ref eventCount, token);
-            tracks.Add(new Track(number, header[0], header[1], header[2], header[3], Hex(header[4..]),
+            tracks.Add(new SmafTrack(number, header[0], header[1], header[2], header[3], Hex(header[4..]),
                 (int)seekStart, (int)seekStop, children, events));
         }
 
@@ -176,11 +176,11 @@ public sealed class SmafFile
             throw Invalid("Invalid MA-2 voice header/operator count");
         }
 
-        var operators = new List<Operator>(count);
+        var operators = new List<FmOperator>(count);
         for (var i = 0; i < count; i++)
         {
             var raw = p.Slice(5 + i * 5, 5);
-            operators.Add(new Operator(i, Hex(raw), raw[0] >> 4, (raw[0] >> 3) & 1, (raw[0] >> 2) & 1,
+            operators.Add(new FmOperator(i, Hex(raw), raw[0] >> 4, (raw[0] >> 3) & 1, (raw[0] >> 2) & 1,
                 (raw[0] >> 1) & 1, raw[0] & 1, raw[1] >> 4, raw[1] & 15, raw[2] >> 4, raw[2] & 15,
                 raw[3] >> 2, raw[3] & 3, raw[4] >> 6, (raw[4] >> 4) & 3, (raw[4] >> 3) & 1, raw[4] & 7));
         }
@@ -189,11 +189,11 @@ public sealed class SmafFile
             (p[3] >> 3) & 7, algorithm, p[4] & 3, p[4], operators);
     }
 
-    private static List<Event> ReadEvents(ReadOnlySpan<byte> data, int offset, ref int total,
+    private static List<SmafEvent> ReadEvents(ReadOnlySpan<byte> data, int offset, ref int total,
         CancellationToken token)
     {
         var reader = new EventReader(data, offset);
-        var events = new List<Event>();
+        var events = new List<SmafEvent>();
         var milliseconds = 0;
         while (!reader.AtEnd)
         {
@@ -206,7 +206,7 @@ public sealed class SmafFile
             var start = reader.Position;
             if (reader.Remaining == 4 && reader.RemainingData.SequenceEqual(new byte[4]))
             {
-                events.Add(new Event(events.Count, offset + start, milliseconds, 0, "end", Hex(reader.RemainingData)));
+                events.Add(new SmafEvent(events.Count, offset + start, milliseconds, 0, "end", Hex(reader.RemainingData)));
                 return events;
             }
 
@@ -260,8 +260,13 @@ public sealed class SmafFile
                 {
                     kind = value switch
                     {
-                        0 => "program", 1 => "bank", 2 => "octave_shift", 3 => "modulation",
-                        7 => "volume", 10 => "pan", 11 => "expression",
+                        0 => "program",
+                        1 => "bank",
+                        2 => "octave_shift",
+                        3 => "modulation",
+                        7 => "volume",
+                        10 => "pan",
+                        11 => "expression",
                         _ => throw Invalid("Unsupported long controller")
                     };
                     value = reader.Byte();
@@ -284,7 +289,8 @@ public sealed class SmafFile
 
                     kind = family switch
                     {
-                        0 => "expression_short", 2 => "modulation_short",
+                        0 => "expression_short",
+                        2 => "modulation_short",
                         _ => throw Invalid("Unsupported short pitch bend")
                     };
                 }
@@ -303,7 +309,7 @@ public sealed class SmafFile
                 kind = "note";
             }
 
-            events.Add(new Event(events.Count, offset + start, milliseconds, delta, kind,
+            events.Add(new SmafEvent(events.Count, offset + start, milliseconds, delta, kind,
                 Hex(data.Slice(start, reader.Position - start)), channel, value, note, octave, gate, exclusive));
         }
 
@@ -366,7 +372,7 @@ public sealed class SmafFile
 
     public sealed record Chunk(string IdHex, int Offset, int Length, string PayloadHex);
 
-    public sealed record Operator(
+    public sealed record FmOperator(
         int Index,
         string SourceHex,
         int Multiplier,
@@ -399,9 +405,9 @@ public sealed class SmafFile
         int Algorithm,
         int BasicOctave,
         int RawOctave,
-        IReadOnlyList<Operator> Operators);
+        IReadOnlyList<FmOperator> Operators);
 
-    public sealed record Event(
+    public sealed record SmafEvent(
         int Order,
         int Offset,
         int Milliseconds,
@@ -415,7 +421,7 @@ public sealed class SmafFile
         int Gate = 0,
         string? ExclusiveHex = null);
 
-    public sealed record Track(
+    public sealed record SmafTrack(
         int Number,
         int Format,
         int SequenceType,
@@ -425,33 +431,25 @@ public sealed class SmafFile
         int StartOffset,
         int StopOffset,
         IReadOnlyList<Chunk> Chunks,
-        IReadOnlyList<Event> Events);
+        IReadOnlyList<SmafEvent> Events);
 
-    private ref struct EventReader
+    private ref struct EventReader(ReadOnlySpan<byte> source, int sourceOffset)
     {
-        private readonly ReadOnlySpan<byte> data;
-        private readonly int offset;
-
-        public EventReader(ReadOnlySpan<byte> source, int sourceOffset)
-        {
-            data = source;
-            offset = sourceOffset;
-            Position = 0;
-        }
+        private readonly ReadOnlySpan<byte> _data = source;
 
         public int Position { get; private set; }
-        public readonly int Remaining => data.Length - Position;
-        public readonly bool AtEnd => Position == data.Length;
-        public readonly ReadOnlySpan<byte> RemainingData => data[Position..];
+        public readonly int Remaining => _data.Length - Position;
+        public readonly bool AtEnd => Position == _data.Length;
+        public readonly ReadOnlySpan<byte> RemainingData => _data[Position..];
 
         public int Byte()
         {
             if (AtEnd)
             {
-                throw Invalid($"Truncated sequence at {offset + Position}");
+                throw Invalid($"Truncated sequence at {sourceOffset + Position}");
             }
 
-            return data[Position++];
+            return _data[Position++];
         }
 
         public ReadOnlySpan<byte> Bytes(int count)
@@ -461,7 +459,7 @@ public sealed class SmafFile
                 throw Invalid("Truncated sequence payload");
             }
 
-            var result = data.Slice(Position, count);
+            var result = _data.Slice(Position, count);
             Position += count;
             return result;
         }

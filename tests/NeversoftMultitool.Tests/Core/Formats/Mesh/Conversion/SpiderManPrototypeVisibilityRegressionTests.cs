@@ -21,7 +21,7 @@ public sealed class SpiderManPrototypeVisibilityRegressionTests(TestPaths paths)
     {
         var fixture = OpenFixture();
         Assert.SkipWhen(fixture == null, "Spider-Man prototype CD.WAD sample not available");
-        using var fileSystem = fixture!.Value.Backend.FileSystem;
+        using var fileSystem = fixture.Value.Backend.FileSystem;
 
         var combined = ParseDocument(fixture.Value.GeometrySource, GeometryEntryName);
         var objects = ParseDocument(fixture.Value.ObjectSource, ObjectEntryName);
@@ -117,7 +117,7 @@ public sealed class SpiderManPrototypeVisibilityRegressionTests(TestPaths paths)
     {
         var fixture = OpenFixture();
         Assert.SkipWhen(fixture == null, "Spider-Man prototype CD.WAD sample not available");
-        using var fileSystem = fixture!.Value.Backend.FileSystem;
+        using var fileSystem = fixture.Value.Backend.FileSystem;
 
         var document = ParseDocument(
             fixture.Value.GeometrySource,
@@ -142,7 +142,7 @@ public sealed class SpiderManPrototypeVisibilityRegressionTests(TestPaths paths)
     {
         var fixture = OpenFixture();
         Assert.SkipWhen(fixture == null, "Spider-Man prototype CD.WAD sample not available");
-        using var fileSystem = fixture!.Value.Backend.FileSystem;
+        using var fileSystem = fixture.Value.Backend.FileSystem;
 
         var source = new ObjectCompanionOverrideSource(
             fixture.Value.GeometrySource,
@@ -166,11 +166,15 @@ public sealed class SpiderManPrototypeVisibilityRegressionTests(TestPaths paths)
     {
         var wadPath = paths.FindSampleFile(BuildName, "CD.WAD");
         if (wadPath == null)
+        {
             return null;
+        }
 
         var backend = ArchiveAssetBackend.TryOpen(wadPath);
         if (backend == null)
+        {
             return null;
+        }
 
         var geometryEntry = backend.FindEntry(GeometryEntryName);
         var objectEntry = backend.FindEntry(ObjectEntryName);

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -37,33 +38,37 @@ public sealed class GbcTextCommandTests(TestPaths paths)
             }
 
             for (var sheet = 0; sheet < 2; sheet++)
-            for (var style = 0; style < 4; style++)
             {
-                using var image = Image.Load<Rgba32>(Path.Combine(output, $"fonts/sheet_{sheet}_style_{style}.png"));
-                Assert.Equal((64, 64), (image.Width, image.Height));
-                for (var glyph = 0; glyph < 64; glyph++)
+                for (var style = 0; style < 4; style++)
                 {
-                    var bytes = new byte[256];
-                    for (var y = 0; y < 8; y++)
-                    for (var x = 0; x < 8; x++)
+                    using var image = Image.Load<Rgba32>(Path.Combine(output, $"fonts/sheet_{sheet}_style_{style}.png"));
+                    Assert.Equal((64, 64), (image.Width, image.Height));
+                    for (var glyph = 0; glyph < 64; glyph++)
                     {
-                        var p = image[glyph % 8 * 8 + x, glyph / 8 * 8 + y];
-                        var at = (y * 8 + x) * 4;
-                        bytes[at] = p.R;
-                        bytes[at + 1] = p.G;
-                        bytes[at + 2] = p.B;
-                        bytes[at + 3] = p.A;
+                        var bytes = new byte[256];
+                        for (var y = 0; y < 8; y++)
+                        {
+                            for (var x = 0; x < 8; x++)
+                            {
+                                var p = image[glyph % 8 * 8 + x, glyph / 8 * 8 + y];
+                                var at = (y * 8 + x) * 4;
+                                bytes[at] = p.R;
+                                bytes[at + 1] = p.G;
+                                bytes[at + 2] = p.B;
+                                bytes[at + 3] = p.A;
+                            }
+                        }
+
+                        Assert.Equal(
+                        golden.RootElement.GetProperty("glyphs")[sheet * 64 + glyph].GetProperty("rasters")[style]
+                            .GetProperty("rgbaSha256").GetString(), Hash(bytes));
                     }
 
                     Assert.Equal(
-                        golden.RootElement.GetProperty("glyphs")[sheet * 64 + glyph].GetProperty("rasters")[style]
-                            .GetProperty("rgbaSha256").GetString(), Hash(bytes));
+                        Convert.FromHexString(golden.RootElement.GetProperty("styles")[style]
+                            .GetProperty("nativePaletteHex").GetString()!),
+                        File.ReadAllBytes(Path.Combine(output, $"palettes/style_{style}.native.bin")));
                 }
-
-                Assert.Equal(
-                    Convert.FromHexString(golden.RootElement.GetProperty("styles")[style]
-                        .GetProperty("nativePaletteHex").GetString()!),
-                    File.ReadAllBytes(Path.Combine(output, $"palettes/style_{style}.native.bin")));
             }
 
             if (text)
@@ -81,11 +86,14 @@ public sealed class GbcTextCommandTests(TestPaths paths)
                     File.ReadAllBytes(Path.Combine(output, "text-template.bin")));
                 Assert.Equal(-16,
                     doc.GetProperty("text").GetProperty("layout").GetProperty("objectAnchorY").GetInt32());
-                Assert.Equal(new[] { "GET READY", "3" },
+                Assert.Equal(["GET READY", "3"],
                     doc.GetProperty("text").GetProperty("effectiveLines").EnumerateArray()
                         .Select(value => value.GetString()));
             }
-            else Assert.Equal(JsonValueKind.Null, doc.GetProperty("text").ValueKind);
+            else
+            {
+                Assert.Equal(JsonValueKind.Null, doc.GetProperty("text").ValueKind);
+            }
 
             var artifacts = doc.GetProperty("artifacts");
             Assert.Equal(artifacts.GetArrayLength() + 1,
@@ -144,11 +152,11 @@ public sealed class GbcTextCommandTests(TestPaths paths)
             GbcTextCommand.Execute("absent.gbc", null, token: new CancellationToken(true)));
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path is null, "THPS3 GBC cartridge not available");
-        var original = File.ReadAllBytes(path!);
+        var original = File.ReadAllBytes(path);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-text-cli-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -160,15 +168,7 @@ public sealed class GbcTextCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), Path.GetFullPath(parent),
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-text-cli-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected THPS3 text test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-text-cli-test-");
         }
     }
 

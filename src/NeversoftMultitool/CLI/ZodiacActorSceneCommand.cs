@@ -24,13 +24,13 @@ public static class ZodiacActorSceneCommand
             Description = "First authored start matching mask (native initializer uses 1 or 2)"
         };
         var start = new Option<int?>("--start-index")
-            { Description = "Explicit record index in the authored level start table" };
+        { Description = "Explicit record index in the authored level start table" };
         var position = new Option<string?>("--position")
-            { Description = "Explicit signed raw X,Y,Z; requires --heading and --level" };
+        { Description = "Explicit signed raw X,Y,Z; requires --heading and --level" };
         var heading = new Option<int?>("--heading")
-            { Description = "Override source heading byte 0..255; heading-only adjusted orientation" };
+        { Description = "Override source heading byte 0..255; heading-only adjusted orientation" };
         var frame = new Option<int>("--frame")
-            { Description = "Explicit source pose frame; default 0 is an export choice, with no FPS implied" };
+        { Description = "Explicit source pose frame; default 0 is an export choice, with no FPS implied" };
         var outfit = new Option<int>("--outfit") { Description = "Native full outfit 0..35" };
         var board = new Option<int>("--board") { Description = "Native board 0..189" };
         var state = new Option<int>("--actor-state")
@@ -39,7 +39,7 @@ public static class ZodiacActorSceneCommand
                 "Explicit actor byte for visual offset and depth only; default 0, no later state rotations simulated"
         };
         var gates = new Option<string?>("--gates")
-            { Description = "Literal overrides of initializer gates, e.g. 4=1,5=0; indices 0..31" };
+        { Description = "Literal overrides of initializer gates, e.g. 4=1,5=0; indices 0..31" };
         var command = new Command("zodiac-actor-scene",
             "Export authored Zodiac rider placement, native mask decisions and 64px texture previews");
         command.Arguments.Add(input);
@@ -250,15 +250,15 @@ public static class ZodiacActorSceneCommand
                      .Distinct(StringComparer.OrdinalIgnoreCase))
         {
             foreach (var path in Directory.EnumerateFiles(directory))
-        {
-            token.ThrowIfCancellationRequested();
-            if (!files.Add(path))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!files.Add(path))
                 {
                     continue;
                 }
 
                 bytes += new FileInfo(path).Length;
-            if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
+                if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
                 {
                     throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
                 }

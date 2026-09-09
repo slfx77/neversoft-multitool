@@ -215,9 +215,13 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var resolved = MeshModelParser.ResolveCompatiblePreparedMeshSkeleton(
             request, requireThawXen);
         if (expected)
+        {
             Assert.Same(skeleton, resolved);
+        }
         else
+        {
             Assert.Null(resolved);
+        }
     }
 
     [Fact]
@@ -629,16 +633,16 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.SkipWhen(skinPath == null || skeletonPath == null,
             "THUG2 Xbox pigeon skin/skeleton fixtures are unavailable");
 
-        var parsed = XbxSceneFile.Parse(skinPath!);
+        var parsed = XbxSceneFile.Parse(skinPath);
         Assert.Equal(46, parsed.TotalVertices);
         Assert.Equal(45, parsed.TotalTriangles);
 
-        var rigid = ParseReal(skinPath!, null);
+        var rigid = ParseReal(skinPath, null);
         Assert.Empty(rigid.Skeletons);
         Assert.All(rigid.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
 
-        var skinned = ParseReal(skinPath!, skeletonPath);
+        var skinned = ParseReal(skinPath, skeletonPath);
         var skeleton = Assert.Single(skinned.Skeletons);
         Assert.Equal(4, skeleton.Bones.Count);
         Assert.Equal(45, skinned.TriangleCount);
@@ -655,13 +659,13 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             .SelectMany(mesh => mesh.Primitives)
             .Sum(primitive => primitive.GetVertexAccessor("POSITION").Count));
 
-        var directorySelected = ParseReal(skinPath!, Path.GetDirectoryName(skeletonPath)!);
+        var directorySelected = ParseReal(skinPath, Path.GetDirectoryName(skeletonPath)!);
         Assert.Equal(4, Assert.Single(directorySelected.Skeletons).Bones.Count);
 
         var preparedSkeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var prepared = ParseReal(
-            skinPath!, null, preparedSkeleton);
+            skinPath, null, preparedSkeleton);
         Assert.Equal(4, Assert.Single(prepared.Skeletons).Bones.Count);
     }
 
@@ -719,16 +723,16 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.SkipWhen(skinPath == null || skeletonPath == null,
             "THAW PC pigeon and GC pigeon skeleton fixtures are unavailable");
 
-        var parsed = ThawSceneFile.Parse(File.ReadAllBytes(skinPath!));
+        var parsed = ThawSceneFile.Parse(File.ReadAllBytes(skinPath));
         Assert.Equal(46, parsed.TotalVertices);
         Assert.Equal(45, parsed.TotalTriangles);
 
-        var rigid = ParseReal(skinPath!, null);
+        var rigid = ParseReal(skinPath, null);
         Assert.Empty(rigid.Skeletons);
         Assert.All(rigid.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
 
-        var document = ParseReal(skinPath!, skeletonPath);
+        var document = ParseReal(skinPath, skeletonPath);
 
         Assert.Equal(45, document.TriangleCount);
         Assert.Equal(4, Assert.Single(document.Skeletons).Bones.Count);
@@ -754,21 +758,21 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         Assert.SkipWhen(skinPath == null || skeletonPath == null,
             "THAW GameCube pigeon skin/skeleton fixtures are unavailable");
 
-        var parsed = NgcSceneFile.Parse(File.ReadAllBytes(skinPath!));
+        var parsed = NgcSceneFile.Parse(File.ReadAllBytes(skinPath));
         Assert.Equal(46, parsed.TotalVertices);
         Assert.Equal(45, parsed.TotalTriangles);
         Assert.Contains(parsed.Sectors, static sector => sector.IsSkinned);
 
-        var rigid = ParseReal(skinPath!, null);
+        var rigid = ParseReal(skinPath, null);
         Assert.Empty(rigid.Skeletons);
         Assert.All(rigid.Meshes.SelectMany(mesh => mesh.Primitives),
             primitive => Assert.Null(primitive.Skin));
 
-        var direct = ParseReal(skinPath!, skeletonPath);
+        var direct = ParseReal(skinPath, skeletonPath);
         var preparedSkeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var prepared = ParseReal(
-            skinPath!, null, preparedSkeleton);
+            skinPath, null, preparedSkeleton);
 
         Assert.Equal(45, prepared.TriangleCount);
         var skeleton = Assert.Single(prepared.Skeletons);
@@ -863,7 +867,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var preparedSkeleton = SkeletonAssetLoader.Parse(
             Path.GetFileName(skeletonPath), File.ReadAllBytes(skeletonPath));
         var document = ParseReal(
-            skinPath!, null, preparedSkeleton);
+            skinPath, null, preparedSkeleton);
 
         using var temp = new BlendTempDirectory();
         var result = ModelExportService.Export(document, new MeshExportRequest
@@ -879,7 +883,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         var blendPath = Assert.Single(result.OutputPaths);
         Assert.True(File.Exists(blendPath));
 
-        var report = InspectNgcBlend(helperPath!, blendPath, temp.Path);
+        var report = InspectNgcBlend(helperPath, blendPath, temp.Path);
         Assert.Equal(1, report.Armatures);
         Assert.Equal(4, report.Bones);
         Assert.Equal(1, report.ArmatureModifiedMeshes);
@@ -1075,7 +1079,11 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
 
         foreach (var primitive in document.Meshes.SelectMany(mesh => mesh.Primitives))
         {
-            if (primitive.Skin is not { } skin) continue;
+            if (primitive.Skin is not { } skin)
+            {
+                continue;
+            }
+
             for (var index = 0; index < primitive.Vertices.Length; index++)
             {
                 var source = primitive.Vertices[index].Position;
@@ -1098,7 +1106,11 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         ModelSkeleton skeleton,
         Matrix4x4[] world)
     {
-        if (weight <= 0f) return;
+        if (weight <= 0f)
+        {
+            return;
+        }
+
         result += Vector3.Transform(
             source, skeleton.Bones[joint].InverseBindMatrix * world[joint]) * weight;
     }
@@ -1120,7 +1132,9 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
             actual.M41, actual.M42, actual.M43, actual.M44
         };
         for (var index = 0; index < expectedValues.Length; index++)
+        {
             Assert.InRange(MathF.Abs(expectedValues[index] - actualValues[index]), 0f, 1e-4f);
+        }
     }
 
     private static void AssertVectorClose(Vector3 expected, Vector3 actual)

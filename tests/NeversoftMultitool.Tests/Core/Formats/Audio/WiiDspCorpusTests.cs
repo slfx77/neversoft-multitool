@@ -14,6 +14,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// </summary>
 public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
     private const string DhjBuild = "Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)";
 
     private const string PgBuild = "Tony Hawk's Proving Ground (2007-10-16, Wii - Final)";
@@ -76,7 +78,9 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
             Assert.Equal(Hash(data), Hash(source.Read()));
             File.Delete(wavePath);
             if (pg.Count % 512 == 0)
+            {
                 output.WriteLine($"Verified {pg.Count}/4706 automatically discovered archive PCM streams.");
+            }
         }
 
         pg.AssertPinned(4706, 146342208, 255308256, 3, 20,
@@ -84,7 +88,10 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
             "F08698B039EAACFC317754F4D8C083563358F9AE3BB4C7D53EAA4DCAAA1E9622");
         Assert.Equal(before, HashFile(wadPath));
         foreach (var (name, _, expectedHash) in PgIndexes)
+        {
             Assert.Equal(expectedHash, HashFile(Path.Combine(Path.GetDirectoryName(wadPath)!, name)));
+        }
+
         output.WriteLine(JsonSerializer.Serialize(pg.Snapshot()));
 
         static string HashFile(string path)
@@ -118,10 +125,10 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
                 Directory.CreateDirectory(directory);
                 var input = Path.Combine(directory, "input.dsp");
                 Assert.False(File.Exists(input + ".txth"), "An oracle sidecar must not survive its batch.");
-                File.WriteAllBytes(input, data);
+                await File.WriteAllBytesAsync(input, data, TestContext.Current.CancellationToken);
                 if (HasZeroCoefficients(data))
                 {
-                    File.WriteAllText(input + ".txth", ZeroCoefficientDspTxth, new UTF8Encoding(false));
+                    await File.WriteAllTextAsync(input + ".txth", ZeroCoefficientDspTxth, new UTF8Encoding(false), TestContext.Current.CancellationToken);
                     output.WriteLine($"Raw DSP via TXTH for zero coefficient table: {source.Identity}");
                 }
 
@@ -132,7 +139,7 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
             for (var index = 0; index < batch.Length; index++)
             {
                 var source = batch[index];
-                var data = File.ReadAllBytes(oracleInputs[index]);
+                var data = await File.ReadAllBytesAsync(oracleInputs[index], TestContext.Current.CancellationToken);
                 var oraclePath = oracleInputs[index] + ".wav";
                 var oraclePcm = ReadStrictPcm(oraclePath, data, source.Identity);
                 var producedPath = ConvertAndRead(data, Path.GetDirectoryName(oraclePath)!);
@@ -174,7 +181,9 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
             Assert.Equal(Hash(data), Hash(source.Read()));
             File.Delete(wavePath);
             if ((dhj.Count + pg.Count) % 512 == 0)
+            {
                 output.WriteLine($"Verified {dhj.Count + pg.Count}/{sources.Count} frozen PCM sources.");
+            }
         }
 
         WriteSummary(dhj, pg);
@@ -208,7 +217,7 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
             "377979C1D0CF141648D6BEA546D564BB9109F696C613306CA2EB7F682EE17A91",
             "F08698B039EAACFC317754F4D8C083563358F9AE3BB4C7D53EAA4DCAAA1E9622");
         output.WriteLine(JsonSerializer.Serialize(new[] { dhj.Snapshot(), pg.Snapshot() },
-            new JsonSerializerOptions { WriteIndented = true }));
+            JsonOptions));
     }
 
     private List<DspSource> EnumerateSources()
@@ -229,10 +238,18 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
                 extensionless++;
                 using var stream = File.OpenRead(file);
                 var header = new byte[WiiDspAudio.HeaderSize];
-                if (stream.Length < header.Length) continue;
+                if (stream.Length < header.Length)
+                {
+                    continue;
+                }
+
                 stream.ReadExactly(header);
                 // Independent header-only candidate selection: never filter through the decoder being tested.
-                if (!HasProfile(header, stream.Length)) continue;
+                if (!HasProfile(header, stream.Length))
+                {
+                    continue;
+                }
+
                 var identity = family + ":" + Path.GetRelativePath(root, file).Replace('\\', '/');
                 result.Add(new DspSource(family, identity, file, 0, checked((int)stream.Length)));
                 accepted++;
@@ -329,7 +346,11 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
 
     private static bool HasProfile(ReadOnlySpan<byte> header, long length)
     {
-        if (header.Length < 0x60 || length < 0x68) return false;
+        if (header.Length < 0x60 || length < 0x68)
+        {
+            return false;
+        }
+
         var samples = BinaryPrimitives.ReadUInt32BigEndian(header);
         var nibbles = BinaryPrimitives.ReadUInt32BigEndian(header[4..]);
         var rate = BinaryPrimitives.ReadUInt32BigEndian(header[8..]);
@@ -345,7 +366,9 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
         Assert.True(HasProfile(data, data.Length), $"Not the stored DSP profile: {identity}");
         Assert.Equal(data[0x60], BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(0x3E)));
         for (var offset = 0x60; offset < data.Length; offset += 8)
+        {
             Assert.True(data[offset] >> 4 <= 7, $"Invalid DSP predictor at {offset:X}: {identity}");
+        }
     }
 
     private static byte[] ReadStrictPcm(string path, byte[] source, string identity)
@@ -413,21 +436,47 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
         public void Add(DspSource source, byte[] data, byte[] pcm)
         {
             Count++;
-            if (HasZeroCoefficients(data)) _zeroCoefficientTables++;
+            if (HasZeroCoefficients(data))
+            {
+                _zeroCoefficientTables++;
+            }
+
             _sourceBytes += data.Length;
             _sampleCount += pcm.Length / 2;
             var rate = (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(8));
             _rates[rate] = _rates.GetValueOrDefault(rate) + 1;
-            if (BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(0x0C)) != 0) _loopFlags++;
-            if (BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(0x40)) != 0) _nonzeroInitialHistories++;
-            if (BinaryPrimitives.ReadUInt32BigEndian(data) % 14 != 0) _partialFinalFrames++;
+            if (BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(0x0C)) != 0)
+            {
+                _loopFlags++;
+            }
+
+            if (BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(0x40)) != 0)
+            {
+                _nonzeroInitialHistories++;
+            }
+
+            if (BinaryPrimitives.ReadUInt32BigEndian(data) % 14 != 0)
+            {
+                _partialFinalFrames++;
+            }
+
             for (var offset = 0x60; offset < data.Length; offset += 8)
+            {
                 _predictorMask |= 1 << (data[offset] >> 4);
+            }
+
             for (var offset = 0; offset < pcm.Length; offset += 2)
             {
                 var sample = BinaryPrimitives.ReadInt16LittleEndian(pcm.AsSpan(offset));
-                if (sample == short.MinValue) _negativeClips++;
-                if (sample == short.MaxValue) _positiveClips++;
+                if (sample == short.MinValue)
+                {
+                    _negativeClips++;
+                }
+
+                if (sample == short.MaxValue)
+                {
+                    _positiveClips++;
+                }
             }
 
             _sourceHash.AppendData(Encoding.UTF8.GetBytes(source.Identity + "\0" + Hash(data) + "\n"));
@@ -438,11 +487,18 @@ public sealed class WiiDspCorpusTests(TestPaths paths, ITestOutputHelper output)
         {
             return new
             {
-                Family = name, Count, SourceBytes = _sourceBytes, Samples = _sampleCount, Rates = _rates,
-                LoopFlags = _loopFlags, NonzeroInitialHistories = _nonzeroInitialHistories,
-                PartialFinalFrames = _partialFinalFrames, PredictorMask = _predictorMask,
+                Family = name,
+                Count,
+                SourceBytes = _sourceBytes,
+                Samples = _sampleCount,
+                Rates = _rates,
+                LoopFlags = _loopFlags,
+                NonzeroInitialHistories = _nonzeroInitialHistories,
+                PartialFinalFrames = _partialFinalFrames,
+                PredictorMask = _predictorMask,
                 ZeroCoefficientTables = _zeroCoefficientTables,
-                MinimumPcm16Samples = _negativeClips, MaximumPcm16Samples = _positiveClips,
+                MinimumPcm16Samples = _negativeClips,
+                MaximumPcm16Samples = _positiveClips,
                 SourceManifestSha256 = Convert.ToHexString(_sourceHash.GetCurrentHash()),
                 PcmManifestSha256 = Convert.ToHexString(_pcmHash.GetCurrentHash())
             };

@@ -15,7 +15,7 @@ public sealed class FluidSynthMidiCorpusTests(TestPaths paths)
     {
         var builds = paths.SampleBuildsDir;
         Assert.SkipWhen(builds == null, "Imported mobile corpus unavailable.");
-        var repository = Path.GetFullPath(Path.Combine(builds!, "..", ".."));
+        var repository = Path.GetFullPath(Path.Combine(builds, "..", ".."));
         var tools = Path.Combine(repository, "output", "research-tools", "mobile-midi");
         var library = Path.Combine(tools, "fluidsynth", "fluidsynth-v2.6.0-win10-x64-cpp11", "bin",
             "libfluidsynth-3.dll");
@@ -26,7 +26,7 @@ public sealed class FluidSynthMidiCorpusTests(TestPaths paths)
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "MobileMidiAudio.json")));
         using var midiGolden =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "MobileMidi.json")));
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(builds!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(builds, "mobile-catalog.json")));
         var packages = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(v => v.GetProperty("status").GetString() == "imported")
             .ToDictionary(v => v.GetProperty("sha256").GetString()!, v => v.GetProperty("outputPath").GetString()!);
@@ -43,7 +43,7 @@ public sealed class FluidSynthMidiCorpusTests(TestPaths paths)
         {
             var digest = expected.GetProperty("sourceSha256").GetString()!;
             var source = sources[digest];
-            var raw = ReadOriginal(builds!, packages, source);
+            var raw = ReadOriginal(builds, packages, source);
             Assert.Equal(digest, Hash(raw));
             using var pcm = new MemoryStream();
             var result = FluidSynthMidiRenderer.Render(StandardMidiFile.Parse(raw), pcm, library, font);
@@ -124,7 +124,11 @@ public sealed class FluidSynthMidiCorpusTests(TestPaths paths)
         using var input = item.Open();
         using var bytes = new MemoryStream();
         input.CopyTo(bytes);
-        if (marker < 0) return bytes.ToArray();
+        if (marker < 0)
+        {
+            return bytes.ToArray();
+        }
+
         var offset = int.Parse(member[(member.LastIndexOf('@') + 1)..]);
         return bytes.ToArray().AsSpan(offset, source.GetProperty("bytes").GetInt32()).ToArray();
     }

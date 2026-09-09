@@ -339,25 +339,27 @@ public sealed class PsxWhatIfContentGateTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, $"{buildName} CD.WAD sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var geometryEntry = backend.FindEntry(levelStem + "_g.psx");
         Assert.NotNull(geometryEntry);
-        var source = new ArchiveAssetSource(backend, geometryEntry!);
+        var source = new ArchiveAssetSource(backend, geometryEntry);
 
         var triggerBytes = source.TryReadCompanion(levelStem + "_t.trg");
         Assert.NotNull(triggerBytes);
         TrgFile trg;
-        using (var stream = new MemoryStream(triggerBytes!, false))
+        using (var stream = new MemoryStream(triggerBytes, false))
         using (var reader = new BinaryReader(stream))
+        {
             trg = TrgFile.Parse(reader, levelStem + "_t.trg");
+        }
 
         var objectBytes = source.TryReadCompanion(levelStem + "_o.psx");
         Assert.NotNull(objectBytes);
-        var objectBank = PsxMeshFile.Parse(objectBytes!);
+        var objectBank = PsxMeshFile.Parse(objectBytes);
         Assert.NotNull(objectBank);
-        return (trg, objectBank!);
+        return (trg, objectBank);
     }
 
     private static int FindPlacedObjectIndex(

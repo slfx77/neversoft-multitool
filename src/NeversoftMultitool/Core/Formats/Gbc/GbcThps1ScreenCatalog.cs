@@ -98,8 +98,8 @@ public sealed partial class GbcThps1ScreenCatalog
             }
 
             var blocks = width * height / 4;
-            var mapOffset = RomOffset(source[3], mapAddress, blocks * 2);
-            var blockOffset = RomOffset(source[6], blockAddress, 8);
+            var mapOffset = ResolveRomOffset(source[3], mapAddress, blocks * 2);
+            var blockOffset = ResolveRomOffset(source[6], blockAddress, 8);
             var mapBytes = snapshot.AsSpan(mapOffset, blocks * 2);
             tiles[index] = new byte[width * height];
             attributes[index] = new byte[width * height];
@@ -128,12 +128,12 @@ public sealed partial class GbcThps1ScreenCatalog
         }
 
         var screens = new List<Screen>();
-        foreach (var group in ReadOwnerBindings(snapshot).GroupBy(binding => binding.Map).OrderBy(group => group.Key))
+        foreach (var group in ReadOwnerBindings(snapshot).GroupBy(binding => binding.MapIndex).OrderBy(group => group.Key))
         {
             token.ThrowIfCancellationRequested();
             var bindings = group.ToArray();
             var contexts = bindings
-                .Select(binding => ReadContext(snapshot, tiles[binding.Map], attributes[binding.Map], binding))
+                .Select(binding => ReadContext(snapshot, tiles[binding.MapIndex], attributes[binding.MapIndex], binding))
                 .ToArray();
             // Some paths include additional sprite transfers. Preserve all source
             // contexts and prove the palette plus every referenced tile is equal
@@ -236,12 +236,12 @@ public sealed partial class GbcThps1ScreenCatalog
             throw new InvalidDataException("THPS1 background transfer is outside the native tile range");
         }
 
-        var start = RomOffset(bank, address, size);
+        var start = ResolveRomOffset(bank, address, size);
         return new Transfer(index, offset, Convert.ToHexStringLower(source), bank, address, start, size,
             source[1] >> 7, destination, Hash(rom.AsSpan(start, size)));
     }
 
-    private static int RomOffset(byte bank, int address, int bytes)
+    private static int ResolveRomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 64 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
         {

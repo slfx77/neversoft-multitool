@@ -128,9 +128,11 @@ public sealed class PgBodyFile
         var file = Parse(resources, profile.ResourceBase, profile.AngleBits, profile.FrameBytes, token);
         return new PgBodyFile(file.Data with
         {
-            Package = Hash(snapshot), Resources = file.Data.Resources.Select(resource => resource with
+            Package = Hash(snapshot),
+            Resources = file.Data.Resources.Select(resource => resource with
             {
-                Archive = sources[resource.ResourceId].Archive, ArchiveOffset = sources[resource.ResourceId].Offset
+                Archive = sources[resource.ResourceId].Archive,
+                ArchiveOffset = sources[resource.ResourceId].Offset
             }).ToArray()
         }, profile);
     }
@@ -150,7 +152,7 @@ public sealed class PgBodyFile
         foreach (var pair in resources)
         {
             token.ThrowIfCancellationRequested();
-            if (pair.Key is < 0 or > 255 || pair.Value == null || pair.Value.Length > 2 * 1024 * 1024 ||
+            if (pair.Key is < 0 or > 255 || ResourceLength(pair.Value) > 2 * 1024 * 1024 ||
                 (bytes += pair.Value.Length) > 16 * 1024 * 1024)
             {
                 throw Invalid("Input resources exceed their byte budget.");
@@ -472,9 +474,21 @@ public sealed class PgBodyFile
                     pixels += width * height;
                     cellWidth = width / cellCount;
                     colors = raw[4] + 1;
-                    var bits = colors <= 2 ? 1 : colors <= 4 ? 2 : colors <= 16 ? 4 : 8;
-                    mode = colors == 2 ? "two-color-nibble-runs" :
-                        raw[5 + colors * 3] == 0 ? $"indexed-rle-{bits}" : $"packed-lsb-{bits}";
+                    var bits = colors switch
+                    {
+                        <= 2 => 1,
+                        <= 4 => 2,
+                        <= 16 => 4,
+                        _ => 8
+                    };
+                    if (colors == 2)
+                    {
+                        mode = "two-color-nibble-runs";
+                    }
+                    else
+                    {
+                        mode = raw[5 + colors * 3] == 0 ? $"indexed-rle-{bits}" : $"packed-lsb-{bits}";
+                    }
                     transparent = raw[5] == 255 && raw[6] == 0 && raw[7] == 255;
                     if (cellWidth == 0)
                     {
@@ -535,6 +549,11 @@ public sealed class PgBodyFile
     private static string Hash(ReadOnlySpan<byte> bytes)
     {
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
+    }
+
+    private static int ResourceLength(byte[]? bytes)
+    {
+        return bytes?.Length ?? throw Invalid("Input resources exceed their byte budget.");
     }
 
     private static InvalidDataException Invalid(string message)

@@ -35,14 +35,14 @@ public sealed class NdsTextureCompanionsTests(TestPaths paths)
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
         // Opened the way a tab opens it: a backend over the cart, then the nested GOB.
-        var cart = ArchiveAssetBackend.TryOpen(romPath!);
+        var cart = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(cart);
-        var gobEntry = cart!.FileSystem.FindByPath(gobPath);
+        var gobEntry = cart.FileSystem.FindByPath(gobPath);
         Assert.NotNull(gobEntry);
-        var backend = cart.TryOpenNested(gobEntry!);
+        var backend = cart.TryOpenNested(gobEntry);
         Assert.NotNull(backend);
 
-        var gob = backend!.FileSystem;
+        var gob = backend.FileSystem;
         var banks = 0;
         var textures = 0;
         var decoded = 0;
@@ -52,7 +52,9 @@ public sealed class NdsTextureCompanionsTests(TestPaths paths)
             // bank in all three carts carries this name, which is what makes keying on
             // it lossless — see the note in TextureTabTextureOperations.
             if (!entry.Name.EndsWith(".textureinfo.bin", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             var source = new ArchiveAssetSource(backend, entry);
             byte[] data;
@@ -66,7 +68,9 @@ public sealed class NdsTextureCompanionsTests(TestPaths paths)
             }
 
             if (!NdsTextureCompanions.TryParseBank(source, data, out var bank, out var texels))
+            {
                 continue;
+            }
 
             banks++;
             textures += bank.Count;
@@ -74,7 +78,7 @@ public sealed class NdsTextureCompanionsTests(TestPaths paths)
             {
                 var pixels = texels(record.PixelId);
                 Assert.NotNull(pixels);
-                var rgba = NdsTextureDecoder.Decode(record, pixels!);
+                var rgba = NdsTextureDecoder.Decode(record, pixels);
                 Assert.Equal(record.Width * record.Height * 4, rgba.Length);
                 decoded++;
             }

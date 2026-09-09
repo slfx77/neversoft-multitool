@@ -49,14 +49,6 @@ public static class N64AudioFxInspectCommand
     internal static int Execute(
         string input,
         string? pointerPath,
-        string jsonPath)
-    {
-        return Execute(input, pointerPath, jsonPath, CancellationToken.None);
-    }
-
-    internal static int Execute(
-        string input,
-        string? pointerPath,
         string jsonPath,
         CancellationToken cancellationToken)
     {
@@ -102,11 +94,6 @@ public static class N64AudioFxInspectCommand
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
-    }
-
-    internal static N64SoundToolsFxInputSources ResolveSources(string input, string? pointerPath)
-    {
-        return N64SoundToolsFxInputResolver.Resolve(input, pointerPath);
     }
 
     internal static N64SoundToolsFxInputSources SelectCarvedSources(

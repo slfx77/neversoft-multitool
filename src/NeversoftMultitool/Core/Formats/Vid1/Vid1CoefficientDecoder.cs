@@ -332,7 +332,7 @@ internal static class Vid1CoefficientDecoder
         if (peek >= 0x200)
         {
             var idx = (peek >> 5) - 0x10;
-            if (idx < 0 || idx >= primary.Length)
+            if (idx >= primary.Length)
             {
                 throw new InvalidDataException($"VLC prefix 0x{peek:X} out of primary table bounds");
             }
@@ -343,7 +343,7 @@ internal static class Vid1CoefficientDecoder
         if (peek >= 0x80)
         {
             var idx = (peek >> 2) - 0x20;
-            if (idx < 0 || idx >= secondary.Length)
+            if (idx >= secondary.Length)
             {
                 throw new InvalidDataException($"VLC prefix 0x{peek:X} out of secondary table bounds");
             }

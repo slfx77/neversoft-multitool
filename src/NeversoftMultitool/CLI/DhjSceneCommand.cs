@@ -33,7 +33,7 @@ public static class DhjSceneCommand
             Description = "Scene GLB, separate sky GLB and full source manifest directory"
         };
         var track = new Option<string?>("-t", "--track")
-            { Description = "One input-relative .track member, such as data/3d/cn_01.track; default all tracks" };
+        { Description = "One input-relative .track member, such as data/3d/cn_01.track; default all tracks" };
         var command = new Command("dhj-scene",
             "Export all authored Downhill Jam track placements at source frame zero");
         command.Arguments.Add(input);

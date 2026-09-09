@@ -21,7 +21,11 @@ public sealed class ThawAnimationCommandTests
             var output = Path.Combine(root, "output");
             ThawGraphFixture.WriteBundle(source, ThawGraphFixture.Images());
             var loader = Path.Combine(source, "i.class");
-            if (error == "unknown-loader") File.WriteAllBytes(loader, [0, 1, 2]);
+            if (error == "unknown-loader")
+            {
+                File.WriteAllBytes(loader, [0, 1, 2]);
+            }
+
             if (error == "oversized-loader")
             {
                 using var stream = File.Create(loader);
@@ -30,7 +34,12 @@ public sealed class ThawAnimationCommandTests
 
             var first = Path.Combine(source, "game.0");
             var before = File.ReadAllBytes(first);
-            int? sequence = error == "negative-sequence" ? -1 : error == "past-last-sequence" ? 32 : null;
+            int? sequence = error switch
+            {
+                "negative-sequence" => -1,
+                "past-last-sequence" => 32,
+                _ => null
+            };
             Assert.Equal(1,
                 ThawAnimationCommand.Execute(first, output, sequence,
                     token: new CancellationToken(error == "cancelled")));
@@ -39,7 +48,10 @@ public sealed class ThawAnimationCommandTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 }

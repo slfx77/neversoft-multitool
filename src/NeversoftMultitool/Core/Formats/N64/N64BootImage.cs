@@ -51,8 +51,6 @@ public sealed class N64BootImage
     /// <summary>The RAM address the first byte of the image occupies.</summary>
     public uint LoadBase { get; }
 
-    public ReadOnlySpan<byte> Data => _data;
-
     public int Length => _data.Length;
 
     /// <summary>

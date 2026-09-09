@@ -40,7 +40,8 @@ internal static class PsxLevelObjectPlacementResolver
     private const float CoincidenceToleranceWorldUnits = 16f;
 
     private static IReadOnlyDictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>
-        EmptyPlacements { get; } =
+        EmptyPlacements
+    { get; } =
         new Dictionary<int, IReadOnlyList<PsxLevelObjectPlacement>>();
 
     private static IReadOnlySet<int> EmptyNodeIndices { get; } = new HashSet<int>();
@@ -164,8 +165,7 @@ internal static class PsxLevelObjectPlacementResolver
                 continue;
             }
 
-            var displayOffByDefault = facts.HasUnconditionalDisplayOff
-                                      && !facts.HasDisplayOnOutsideWhatIf;
+            var displayOffByDefault = facts is { HasUnconditionalDisplayOff: true, HasDisplayOnOutsideWhatIf: false };
             if (facts.SelectedUnderWhatIf || displayOffByDefault)
             {
                 (gated ??= []).Add(node.Index);

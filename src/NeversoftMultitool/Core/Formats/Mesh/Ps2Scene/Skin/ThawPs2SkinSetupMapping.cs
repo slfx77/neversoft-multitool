@@ -83,7 +83,7 @@ internal static class ThawPs2SkinSetupMapping
         if (HasLeadingRawDirectPreamble(rawDirectOffsets, setupStarts))
         {
             var rawSectionTextures = BuildSectionTextureMapping(data, companionTexData, rawDirectOffsets);
-            if (rawSectionTextures != null && rawSectionTextures.Count > 0)
+            if (rawSectionTextures is { Count: > 0 })
             {
                 var rawSectionEntryIndices =
                     BuildSectionEntryIndices(entries, rawDirectOffsets.Count, rawSectionTextures);
@@ -513,12 +513,12 @@ internal static class ThawPs2SkinSetupMapping
         }
 
         var sectionCount = setupCount;
-        if (sectionTextures != null && sectionTextures.Count > 0)
+        if (sectionTextures is { Count: > 0 })
         {
             sectionCount = Math.Max(sectionCount, sectionTextures.Keys.Max() + 1);
         }
 
-        if (sectionAlphaRefs != null && sectionAlphaRefs.Count > 0)
+        if (sectionAlphaRefs is { Count: > 0 })
         {
             sectionCount = Math.Max(sectionCount, sectionAlphaRefs.Keys.Max() + 1);
         }

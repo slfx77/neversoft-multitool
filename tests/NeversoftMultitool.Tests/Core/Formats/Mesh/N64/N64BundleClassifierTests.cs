@@ -122,7 +122,7 @@ public sealed class N64BundleClassifierTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         var bounds = assets
             .Where(static a => a.Path.StartsWith("models/", StringComparison.Ordinal)
@@ -141,11 +141,15 @@ public sealed class N64BundleClassifierTests(TestPaths paths)
             // Authored-empty stubs carry no geometry and no bounds; they are not
             // a class, they are an absence.
             if (PsxN64ShellFile.Parse(asset.Data) == null)
+            {
                 continue;
+            }
 
             var directory = asset.Path[..asset.Path.LastIndexOf('/')];
             if (bounds.TryGetValue(directory, out var data))
+            {
                 radii.Add(N64BoundsFile.MaxRadius(data));
+            }
         }
 
         return radii;

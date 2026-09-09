@@ -98,19 +98,19 @@ public static class GbaRomImages
         for (var y = 0; y < ScreenHeight; y++)
         {
             for (var x = 0; x < ScreenWidth; x++)
-        {
-            var index = layout == ImageLayout.Linear ? image[y * ScreenWidth + x] : image[TiledByteIndex(x, y)];
-            var o = (y * ScreenWidth + x) * 4;
-            if (index < colors)
             {
-                var c = palette[index * 2] | (palette[index * 2 + 1] << 8);
-                rgba[o] = Expand5(c & 0x1F);
-                rgba[o + 1] = Expand5((c >> 5) & 0x1F);
-                rgba[o + 2] = Expand5((c >> 10) & 0x1F);
-            }
+                var index = layout == ImageLayout.Linear ? image[y * ScreenWidth + x] : image[TiledByteIndex(x, y)];
+                var o = (y * ScreenWidth + x) * 4;
+                if (index < colors)
+                {
+                    var c = palette[index * 2] | (palette[index * 2 + 1] << 8);
+                    rgba[o] = Expand5(c & 0x1F);
+                    rgba[o + 1] = Expand5((c >> 5) & 0x1F);
+                    rgba[o + 2] = Expand5((c >> 10) & 0x1F);
+                }
 
-            rgba[o + 3] = 0xFF;
-        }
+                rgba[o + 3] = 0xFF;
+            }
         }
 
         return rgba;

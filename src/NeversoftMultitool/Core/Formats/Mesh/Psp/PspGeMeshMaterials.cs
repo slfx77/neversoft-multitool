@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Psp;
@@ -120,8 +121,8 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
                 new XbxPass
                 {
                     TextureChecksum = checksum,
-                    UAddressing = (wrap & 1) != 0 ? 3u : 0u,
-                    VAddressing = (wrap & 0x100) != 0 ? 3u : 0u,
+                    UAddressing = (wrap & 1) * 3u,
+                    VAddressing = ((wrap >> 8) & 1) * 3u,
                     FilteringMode = info.TextureFilter ?? 0
                 }
             ];
@@ -234,11 +235,11 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
             for (var y = 0; y < level.Height; y++)
             {
                 for (var x = 0; x < level.Width; x++)
-            {
-                var xByte = key.Format == 5 ? x : x / 2;
-                var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
-                var index = key.Format == 5 ? value : (value >> ((x & 1) * 4)) & 15;
-                if (index >= palette.Length / 4)
+                {
+                    var xByte = key.Format == 5 ? x : x / 2;
+                    var value = packed[PspGeTextureDecoder.SwizzledByteOffset(xByte, y, level.RowBytes)];
+                    var index = key.Format == 5 ? value : (value >> ((x & 1) * 4)) & 15;
+                    if (index >= palette.Length / 4)
                     {
                         throw new InvalidDataException($"PSP GE embedded mip {mip} index exceeds its loaded palette");
                     }
@@ -271,6 +272,8 @@ internal sealed class PspGeMeshMaterials(bool buildPixels, int textureBlobLength
         }
     }
 
+    // Generated equality and hashing read every component of this dictionary key.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private readonly record struct MaterialKey(uint TextureChecksum, PspGeMaterialInfo State);
 
     private readonly record struct TextureLevel(uint Pointer, int Width, int Height, int RowBytes, int EncodedBytes);

@@ -514,7 +514,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
 
         return Animations
-            .Where(a => a.IsChecked && a.MatchesSkeleton)
+            .Where(a => a is { IsChecked: true, MatchesSkeleton: true })
             .Select(a => a.Probe)
             .ToList();
     }

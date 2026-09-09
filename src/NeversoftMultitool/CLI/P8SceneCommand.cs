@@ -9,6 +9,8 @@ namespace NeversoftMultitool.CLI;
 
 public static class P8SceneCommand
 {
+    private static readonly string[] SceneArtifactNames = ["backdrop.png", "scene.png", "scene.json"];
+
     private static readonly string[] Limitations =
     [
         "Static front-plane authored scene; skater poses, gameplay events, moving entities and camera tracking are not simulated.",
@@ -22,19 +24,19 @@ public static class P8SceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "Original Project 8 J2ME JAR with the supported five-level resource family" };
+        { Description = "Original Project 8 J2ME JAR with the supported five-level resource family" };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/p8-scene",
             Description = "PNG layers, logical images and scene metadata output directory"
         };
         var level = new Option<int>("--level")
-            { DefaultValueFactory = _ => -1, Description = "Level index 0–4, or -1 for every level" };
+        { DefaultValueFactory = _ => -1, Description = "Level index 0–4, or -1 for every level" };
         var x = new Option<int>("--x")
-            { Description = "Crop origin X in projected scene pixels; requires --width and --height" };
+        { Description = "Crop origin X in projected scene pixels; requires --width and --height" };
         var y = new Option<int>("--y") { Description = "Crop origin Y in projected scene pixels" };
         var width = new Option<int>("--width")
-            { Description = "Crop output width 1–2048; omit for a full authored-scene overview" };
+        { Description = "Crop output width 1–2048; omit for a full authored-scene overview" };
         var height = new Option<int>("--height") { Description = "Crop output height 1–2048" };
         var scale = new Option<int>("--scale")
         {
@@ -90,7 +92,7 @@ public static class P8SceneCommand
                 destinations.AddRange(Enumerable.Range(0, 5)
                     .Select(layer => Path.Combine(directory, $"layer_{layer:D2}.png")));
                 destinations.AddRange(
-                    new[] { "backdrop.png", "scene.png", "scene.json" }.Select(name => Path.Combine(directory, name)));
+                    SceneArtifactNames.Select(name => Path.Combine(directory, name)));
             }
 
             foreach (var destination in destinations)
@@ -132,7 +134,8 @@ public static class P8SceneCommand
                     file.EnabledLayers,
                     file.ObjectTypes, file.Images, file.Environments[current.Environment], current, Limitations)
                 {
-                    CachedSlopeCellSize = file.CachedSlopeCellSize, GeneratedSlopeImages = file.GeneratedSlopeImages
+                    CachedSlopeCellSize = file.CachedSlopeCellSize,
+                    GeneratedSlopeImages = file.GeneratedSlopeImages
                 };
                 var json = JsonSerializer.Serialize(manifest, P8SceneJsonContext.Default.P8SceneManifest);
                 SourceSafeOutputFile.WriteTransactionally(Path.Combine(directory, "scene.json"), sources,

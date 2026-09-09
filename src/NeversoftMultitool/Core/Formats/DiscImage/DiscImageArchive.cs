@@ -267,64 +267,64 @@ public static class DiscImageArchive
             switch (ext)
             {
                 case ".iso":
-                {
-                    var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    if (WiiDisc.IsWii(stream))
                     {
-                        // Decrypt the DATA partition to a GCM-shaped plaintext
-                        // stream; its FST fields are word-shifted (offsetShift 2).
-                        var partition = WiiDisc.TryOpenDataPartition(stream, out var wiiError);
-                        if (partition == null)
+                        var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                        if (WiiDisc.IsWii(stream))
                         {
-                            stream.Dispose();
-                            throw new InvalidDataException(wiiError ?? "Unsupported Wii disc image.");
+                            // Decrypt the DATA partition to a GCM-shaped plaintext
+                            // stream; its FST fields are word-shifted (offsetShift 2).
+                            var partition = WiiDisc.TryOpenDataPartition(stream, out var wiiError);
+                            if (partition == null)
+                            {
+                                stream.Dispose();
+                                throw new InvalidDataException(wiiError ?? "Unsupported Wii disc image.");
+                            }
+
+                            disc._kind = DiscKind.Wii;
+                            disc._gcmStream = partition; // owns the underlying disc handle
+                            disc.Files = GcmFileSystem.ReadFileList(partition, 2);
+                            return disc;
                         }
 
-                        disc._kind = DiscKind.Wii;
-                        disc._gcmStream = partition; // owns the underlying disc handle
-                        disc.Files = GcmFileSystem.ReadFileList(partition, 2);
-                        return disc;
-                    }
+                        if (GcmFileSystem.IsGcm(stream))
+                        {
+                            disc._kind = DiscKind.Gcm;
+                            disc._gcmStream = stream;
+                            disc.Files = GcmFileSystem.ReadFileList(stream);
+                            return disc;
+                        }
 
-                    if (GcmFileSystem.IsGcm(stream))
-                    {
-                        disc._kind = DiscKind.Gcm;
-                        disc._gcmStream = stream;
-                        disc.Files = GcmFileSystem.ReadFileList(stream);
-                        return disc;
+                        disc._source = new IsoSectorSource(stream);
+                        break;
                     }
-
-                    disc._source = new IsoSectorSource(stream);
-                    break;
-                }
 
                 case ".cue":
-                {
-                    var cue = CueSheet.Parse(path);
-                    disc._source = new RawSectorSource(cue.BuildRegions());
-                    disc.CollectAudioTracksFromCue(cue);
-                    break;
-                }
+                    {
+                        var cue = CueSheet.Parse(path);
+                        disc._source = new RawSectorSource(cue.BuildRegions());
+                        disc.CollectAudioTracksFromCue(cue);
+                        break;
+                    }
 
                 case ".gdi":
-                {
-                    var gdi = GdiSheet.Parse(path);
-                    disc._source = new RawSectorSource(gdi.BuildRegions());
-                    disc.CollectAudioTracks(((RawSectorSource)disc._source).Tracks);
-                    disc._kind = DiscKind.Iso9660;
-                    disc.Files = Iso9660FileSystem.ReadFileList(disc._source, gdi.DataSessionLba);
-                    return disc;
-                }
+                    {
+                        var gdi = GdiSheet.Parse(path);
+                        disc._source = new RawSectorSource(gdi.BuildRegions());
+                        disc.CollectAudioTracks(((RawSectorSource)disc._source).Tracks);
+                        disc._kind = DiscKind.Iso9660;
+                        disc.Files = Iso9660FileSystem.ReadFileList(disc._source, gdi.DataSessionLba);
+                        return disc;
+                    }
 
                 case ".img" or ".bin":
-                {
-                    var length = new FileInfo(path).Length;
-                    disc._source = new RawSectorSource(
-                    [
-                        new DiscTrackRegion(0, length / RawSectorSize, path, 0, RawSectorSize, false)
-                    ]);
-                    break;
-                }
+                    {
+                        var length = new FileInfo(path).Length;
+                        disc._source = new RawSectorSource(
+                        [
+                            new DiscTrackRegion(0, length / RawSectorSize, path, 0, RawSectorSize, false)
+                        ]);
+                        break;
+                    }
 
                 default:
                     throw new NotSupportedException($"Not a supported disc image: {path}");

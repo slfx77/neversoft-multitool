@@ -18,7 +18,7 @@ public sealed class TrickNameLocatorTests(TestPaths paths)
         var bankPath = paths.FindSampleFile(Thps2Final, "sk2anim.psx");
         Assert.SkipWhen(bankPath == null, "sk2anim.psx not available");
 
-        var names = TrickNameLocator.ForBank(new FileSystemAssetSource(bankPath!), 218);
+        var names = TrickNameLocator.ForBank(new FileSystemAssetSource(bankPath), 218);
         Assert.Equal(111, names.Count);
         Assert.Equal("Christ Air", names[75]);
         Assert.Equal("360 Flip", names[60]);
@@ -40,9 +40,9 @@ public sealed class TrickNameLocatorTests(TestPaths paths)
                        ?? paths.FindSampleFile(SpiderMan, "l1a1_g.psx");
         Assert.SkipWhen(bankPath == null, "Spider-Man sample not available");
         Assert.False(File.Exists(Path.Combine(
-            Path.GetDirectoryName(bankPath!)!, "tricks.bin")));
+            Path.GetDirectoryName(bankPath)!, "tricks.bin")));
 
-        Assert.Empty(TrickNameLocator.ForBank(new FileSystemAssetSource(bankPath!), 64));
+        Assert.Empty(TrickNameLocator.ForBank(new FileSystemAssetSource(bankPath), 64));
     }
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed class TrickNameLocatorTests(TestPaths paths)
     {
         var bankPath = paths.FindSampleFile(Thps2Final, "sk2anim.psx");
         Assert.SkipWhen(bankPath == null, "sk2anim.psx not available");
-        var source = new FileSystemAssetSource(bankPath!);
+        var source = new FileSystemAssetSource(bankPath);
 
         Assert.NotEmpty(TrickNameLocator.ForBank(source, 218));
         Assert.Empty(TrickNameLocator.ForBank(source, 217));

@@ -9,8 +9,8 @@ public class PreArchiveTests
     public void GetFileList_ValidBytes_ReturnsFramedEntries()
     {
         var data = BuildPlainPre(
-            ("a.bin", new byte[] { 0x11, 0x22, 0x33 }),
-            ("long-name.dat", new byte[] { 0x44 }));
+            ("a.bin", [0x11, 0x22, 0x33]),
+            ("long-name.dat", [0x44]));
 
         var entries = PreArchive.GetFileList(data);
 
@@ -100,8 +100,8 @@ public class PreArchiveTests
         {
             var prePath = Path.Combine(tempRoot, "level.pre");
             WritePlainPre(prePath,
-                ("safe.bin", new byte[] { 0x11 }),
-                ("../../escape.bin", new byte[] { 0x22 }));
+                ("safe.bin", [0x11]),
+                ("../../escape.bin", [0x22]));
             var escapePath = Path.Combine(tempRoot, "escape.bin");
             File.WriteAllBytes(escapePath, [0xCC]);
             var output = Path.Combine(tempRoot, "output");
@@ -128,7 +128,7 @@ public class PreArchiveTests
         try
         {
             var prePath = Path.Combine(tempRoot, "...pre");
-            WritePlainPre(prePath, ("safe.bin", new byte[] { 0x11 }));
+            WritePlainPre(prePath, ("safe.bin", [0x11]));
             Assert.Equal("..", ArchiveNaming.GetExtractionStem(prePath));
             var output = Path.Combine(tempRoot, "output");
 
@@ -157,13 +157,6 @@ public class PreArchiveTests
         WritePlainPre(stream, entries);
     }
 
-    private static byte[] BuildPlainPre(params (string Name, byte[] Data)[] entries)
-    {
-        using var stream = new MemoryStream();
-        WritePlainPre(stream, entries);
-        return stream.ToArray();
-    }
-
     private static void WritePlainPre(Stream stream, params (string Name, byte[] Data)[] entries)
     {
         using var writer = new BinaryWriter(stream, Encoding.ASCII);
@@ -179,9 +172,18 @@ public class PreArchiveTests
         }
     }
 
+    private static byte[] BuildPlainPre(params (string Name, byte[] Data)[] entries)
+    {
+        using var stream = new MemoryStream();
+        WritePlainPre(stream, entries);
+        return stream.ToArray();
+    }
+
     private static void AlignTo4(BinaryWriter writer)
     {
         while (writer.BaseStream.Position % 4 != 0)
+        {
             writer.Write((byte)0);
+        }
     }
 }

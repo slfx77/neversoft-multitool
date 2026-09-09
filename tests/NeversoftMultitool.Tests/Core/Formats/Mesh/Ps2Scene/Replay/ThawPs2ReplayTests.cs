@@ -77,8 +77,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         var data = File.ReadAllBytes(file);
         var batches = ThawPs2SkinFile.ReplayBatches(data);
         var firstMaterialKick = Assert.Single(batches, batch =>
-            batch.FirstCommandOffset == 0x001F3C &&
-            batch.CommandTrace.Length > 0 &&
+            batch is { FirstCommandOffset: 0x001F3C, CommandTrace.Length: > 0 } &&
             batch.CommandTrace[^1].CommandOffset == 0x0022EC);
 
         Assert.Equal(0x001F3C, firstMaterialKick.FirstCommandOffset);
@@ -126,7 +125,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         var data = File.ReadAllBytes(file);
         var batches = ThawPs2SkinFile.ReplayBatches(data);
         var meshZeroBatches = batches
-            .Where(batch => batch.VertexCount > 0 && batch.FirstCommandOffset >= 0x001F3C)
+            .Where(batch => batch is { VertexCount: > 0, FirstCommandOffset: >= 0x001F3C })
             .Take(5)
             .ToArray();
 
@@ -257,7 +256,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
 
         Assert.True(batches.Count > 0, "Expected replay batches");
         Assert.True(batches[0].IsPreambleBatch, "Expected the first replay batch to be marked as preamble");
-        Assert.Contains(batches, batch => batch.VertexCount > 0 && batch.FirstCommandOffset == 0x000BEC);
+        Assert.Contains(batches, batch => batch is { VertexCount: > 0, FirstCommandOffset: 0x000BEC });
     }
 
     [CorpusFact]
@@ -274,7 +273,7 @@ public sealed class ThawPs2ReplayTests(TestPaths paths)
         Assert.Equal(0x00015C, batches[0].FirstCommandOffset);
         Assert.True(batches[0].IsPreambleBatch);
         Assert.Equal(45, batches[0].VertexCount);
-        Assert.Contains(batches, batch => batch.FirstCommandOffset == 0x00217C && batch.SetupIndex == 1);
+        Assert.Contains(batches, batch => batch is { FirstCommandOffset: 0x00217C, SetupIndex: 1 });
     }
 
     [CorpusFact]

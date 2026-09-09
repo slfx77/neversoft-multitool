@@ -19,7 +19,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var input = scratch.Write("source", encoded);
         var output = WriteExistingWave(scratch.Path);
 
-        var result = Convert(overload, encoded, input, "protected", scratch.Path);
+        var result = Convert(overload, encoded, input, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.False(result.Skipped);
@@ -29,7 +29,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         Assert.Equal(original, File.ReadAllBytes(input));
         Assert.Equal(2, Directory.GetFiles(scratch.Path).Length);
         AssertNoTemporaryFiles(scratch.Path);
-        Assert.Equal(WiiDspAudio.Probe(encoded), WiiDspAudio.Probe(input));
+        Assert.Equal(WiiDspAudio.Probe(encoded, cancellationToken: TestContext.Current.CancellationToken), WiiDspAudio.Probe(input, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -88,12 +88,16 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var valid = WiiDspStreamingFixture.BuildTransitions(out _);
         var encoded = variant switch
         {
-            0 => Array.Empty<byte>(),
+            0 => [],
             1 => valid[..^1],
             2 => [.. valid, 0],
             _ => valid.ToArray()
         };
-        if (variant == 3) encoded[0x70] = 0x80;
+        if (variant == 3)
+        {
+            encoded[0x70] = 0x80;
+        }
+
         var original = encoded.ToArray();
         var input = scratch.Write("source", encoded);
         var output = WriteExistingWave(scratch.Path);
@@ -101,7 +105,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
 
         for (var overload = 0; overload < 3; overload++)
         {
-            var result = Convert(overload, encoded, input, "protected", scratch.Path);
+            var result = Convert(overload, encoded, input, "protected", scratch.Path, TestContext.Current.CancellationToken);
             Assert.False(result.Success);
             Assert.True(result.Skipped);
             Assert.Equal(0, result.SamplesWritten);
@@ -111,7 +115,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
 
         Assert.Equal(original, encoded);
         Assert.Equal(original, File.ReadAllBytes(input));
-        Assert.Null(WiiDspAudio.Probe(input));
+        Assert.Null(WiiDspAudio.Probe(input, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(2, Directory.GetFiles(scratch.Path).Length);
         AssertNoTemporaryFiles(scratch.Path);
     }
@@ -141,7 +145,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var original = encoded.ToArray();
         var outputDirectory = Path.Combine(scratch.Path, "not-created");
 
-        var result = WiiDspAudio.ConvertToWav(encoded, stem, outputDirectory);
+        var result = WiiDspAudio.ConvertToWav(encoded, stem, outputDirectory, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.False(Directory.Exists(outputDirectory));
@@ -162,7 +166,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var input = scratch.Write("source", encoded);
         var output = scratch.Write("protected.wav", encoded);
 
-        var result = Convert(overload, encoded, input, "protected", scratch.Path);
+        var result = Convert(overload, encoded, input, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Equal(original, File.ReadAllBytes(input));
@@ -184,8 +188,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var aliasedDirectory = Path.Combine(scratch.Path, ".");
 
         var result = assetAdapter
-            ? WiiDspAudio.ConvertToWav(new FileSystemAssetSource(input), "protected", aliasedDirectory)
-            : WiiDspAudio.ConvertToWav(input, "protected", aliasedDirectory);
+            ? WiiDspAudio.ConvertToWav(new FileSystemAssetSource(input), "protected", aliasedDirectory, TestContext.Current.CancellationToken) : WiiDspAudio.ConvertToWav(input, "protected", aliasedDirectory, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Equal(encoded, File.ReadAllBytes(input));
@@ -215,7 +218,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
                 Assert.Skip("Directory symbolic links are unavailable to this test process: " + error.Message);
             }
 
-            var result = WiiDspAudio.ConvertToWav(source, "protected", linkPath);
+            var result = WiiDspAudio.ConvertToWav(source, "protected", linkPath, TestContext.Current.CancellationToken);
 
             AssertFailure(result);
             Assert.Equal(encoded, File.ReadAllBytes(source));
@@ -224,7 +227,10 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         finally
         {
             // Delete only this owned link entry, never its target recursively.
-            if (new DirectoryInfo(linkPath).LinkTarget != null) Directory.Delete(linkPath);
+            if (new DirectoryInfo(linkPath).LinkTarget != null)
+            {
+                Directory.Delete(linkPath);
+            }
         }
     }
 
@@ -243,7 +249,11 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         Assert.NotNull(backend);
         using var outerFileSystem = backend.FileSystem;
         var inner = nested ? backend.TryOpenNested(backend.FindByPath("nested/inner.jar")!) : null;
-        if (nested) Assert.NotNull(inner);
+        if (nested)
+        {
+            Assert.NotNull(inner);
+        }
+
         using var innerFileSystem = inner?.FileSystem;
         var selected = inner ?? backend;
         Assert.Equal(carrierPath, selected.ArchivePath);
@@ -251,7 +261,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         Assert.NotNull(entry);
         var source = new ArchiveAssetSource(selected, entry);
 
-        var result = WiiDspAudio.ConvertToWav(source, "protected", scratch.Path);
+        var result = WiiDspAudio.ConvertToWav(source, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Equal(carrierBytes, File.ReadAllBytes(carrierPath));
@@ -274,7 +284,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var entry = backend.FindByPath("audio/source");
         Assert.NotNull(entry);
 
-        var result = WiiDspAudio.ConvertToWav(new ArchiveAssetSource(backend, entry), "sound", scratch.Path);
+        var result = WiiDspAudio.ConvertToWav(new ArchiveAssetSource(backend, entry), "sound", scratch.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expected),
@@ -298,7 +308,10 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var source = new WiiDspObservedSource(encoded, () =>
         {
             cancellation.Cancel();
-            if (throwIo) throw new IOException("synthetic canceled source read");
+            if (throwIo)
+            {
+                throw new IOException("synthetic canceled source read");
+            }
         });
 
         var error = Assert.ThrowsAny<OperationCanceledException>(() =>
@@ -320,7 +333,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         var original = File.ReadAllBytes(output);
         var source = new WiiDspObservedSource([], () => throw new IOException("synthetic DSP source failure"));
 
-        var result = WiiDspAudio.ConvertToWav(source, "protected", scratch.Path);
+        var result = WiiDspAudio.ConvertToWav(source, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains("synthetic DSP source failure", result.ErrorMessage!, StringComparison.Ordinal);
@@ -340,8 +353,16 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
     {
         using var scratch = new WiiDspSafetyDirectory();
         var encoded = WiiDspStreamingFixture.BuildRepeated(variant == 2 ? 3 : 200000);
-        if (variant == 0) encoded[^8] = 0x80;
-        if (variant == 5) encoded = [.. encoded, 0];
+        if (variant == 0)
+        {
+            encoded[^8] = 0x80;
+        }
+
+        if (variant == 5)
+        {
+            encoded = [.. encoded, 0];
+        }
+
         var source = scratch.Write("source", encoded);
         var output = WriteExistingWave(scratch.Path);
         var originalOutput = File.ReadAllBytes(output);
@@ -354,8 +375,15 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
             using var file = new FileStream(stage, FileMode.CreateNew, FileAccess.Write);
             using var observed = new WiiDspObservedOutput(file, () =>
             {
-                if (variant is 1 or 2 or 4) cancellation.Cancel();
-                if (variant is 3 or 4) throw new IOException("synthetic staged write failure");
+                if (variant is 1 or 2 or 4)
+                {
+                    cancellation.Cancel();
+                }
+
+                if (variant is 3 or 4)
+                {
+                    throw new IOException("synthetic staged write failure");
+                }
             });
             try
             {
@@ -368,9 +396,19 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         }, cancellation.Token));
 
         Assert.NotNull(error);
-        if (variant is 1 or 2 or 4) Assert.IsAssignableFrom<OperationCanceledException>(error);
-        else if (variant == 3) Assert.IsType<IOException>(error);
-        else WiiDspStreamingTests.AssertMalformed(error);
+        if (variant is 1 or 2 or 4)
+        {
+            Assert.IsAssignableFrom<OperationCanceledException>(error);
+        }
+        else if (variant == 3)
+        {
+            Assert.IsType<IOException>(error);
+        }
+        else
+        {
+            WiiDspStreamingTests.AssertMalformed(error);
+        }
+
         Assert.True(stagedPcmBytes > 0, "Failure witness must follow actual staged PCM writes");
         Assert.Equal(originalOutput, File.ReadAllBytes(output));
         Assert.Equal(encoded, File.ReadAllBytes(source));
@@ -391,7 +429,7 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
         {
             using var destination = new FileStream(stage, FileMode.CreateNew, FileAccess.Write);
             WiiDspAudio.WriteWave(destination, input);
-        }));
+        }, TestContext.Current.CancellationToken));
 
         Assert.NotNull(error);
         Assert.Contains("RIFF", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -406,13 +444,13 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
     {
         using var scratch = new WiiDspSafetyDirectory();
         var warm = scratch.Write("warm", WiiDspStreamingFixture.BuildRepeated(14));
-        Assert.True(WiiDspAudio.ConvertToWav(warm, "warm-output", scratch.Path).Success);
+        Assert.True(WiiDspAudio.ConvertToWav(warm, "warm-output", scratch.Path, TestContext.Current.CancellationToken).Success);
         const int sampleCount = 4_000_003;
         var encoded = WiiDspStreamingFixture.BuildRepeated(sampleCount);
         var source = scratch.Write("source", encoded);
         var allocationStart = GC.GetAllocatedBytesForCurrentThread();
 
-        var result = WiiDspAudio.ConvertToWav(source, "sound", scratch.Path);
+        var result = WiiDspAudio.ConvertToWav(source, "sound", scratch.Path, TestContext.Current.CancellationToken);
 
         var allocation = GC.GetAllocatedBytesForCurrentThread() - allocationStart;
         outputLog.WriteLine($"DSP physical conversion: samples={sampleCount}, allocatedBytes={allocation}, " +
@@ -474,12 +512,12 @@ public sealed class WiiDspConversionSafetyTests(ITestOutputHelper outputLog)
             throw new InvalidOperationException("DSP conversion requires no companion lookup");
         }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension)
+        public override byte[] TryReadCompanion(string nameWithExtension)
         {
             throw new InvalidOperationException("DSP conversion requires no companion lookup");
         }
 
-        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+        public override byte[] TryReadCompanion(string stem, IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)
         {
             throw new InvalidOperationException("DSP conversion requires no companion lookup");
@@ -496,7 +534,11 @@ internal sealed class WiiDspSafetyDirectory : IDisposable
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
         {
-            if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+            if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
+                continue;
+            }
+
             _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
             Path = System.IO.Path.Combine(_outputRoot, Prefix + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path);
@@ -513,7 +555,10 @@ internal sealed class WiiDspSafetyDirectory : IDisposable
         var target = System.IO.Path.GetFullPath(Path);
         Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
         Assert.StartsWith(Prefix, System.IO.Path.GetFileName(target));
-        if (Directory.Exists(target)) Directory.Delete(target, true);
+        if (Directory.Exists(target))
+        {
+            Directory.Delete(target, true);
+        }
     }
 
     public string Write(string name, byte[] bytes)

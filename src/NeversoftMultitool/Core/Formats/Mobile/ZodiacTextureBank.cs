@@ -152,12 +152,9 @@ public static class ZodiacTextureBank
             palette[i] = BinaryPrimitives.ReadUInt16LittleEndian(entry.Palette.AsSpan(i * 2, 2));
         }
 
-        foreach (var pixel in pixels)
+        if (pixels.Any(pixel => pixel >= colours))
         {
-            if (pixel >= colours)
-            {
-                throw new InvalidDataException($"Texture {entry.Name} indexes beyond its palette");
-            }
+            throw new InvalidDataException($"Texture {entry.Name} indexes beyond its palette");
         }
 
         return new GbaRiderPage(pixels, palette, []);

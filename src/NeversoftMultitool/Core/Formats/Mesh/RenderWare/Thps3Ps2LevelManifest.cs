@@ -46,7 +46,7 @@ internal static class Thps3Ps2LevelManifest
         }
 
         var fullBspPath = Path.GetFullPath(bspPath);
-        if (!TryFindRuntimeRoot(fullBspPath, out _, out var preRoot, out var manifestPath)
+        if (!TryFindRuntimeRoot(fullBspPath, out var preRoot, out var manifestPath)
             || !IsDescendantOf(fullBspPath, preRoot))
         {
             return false;
@@ -164,18 +164,18 @@ internal static class Thps3Ps2LevelManifest
         entries = [];
         var tokens = qb.Tokens;
         var matches = new List<(int Start, int End)>();
-        for (var i = 0; i + 2 < tokens.Count; i++)
+        for (var searchIndex = 0; searchIndex + 2 < tokens.Count; searchIndex++)
         {
-            if (tokens[i].Type != QbTokenType.Name
-                || tokens[i].NameChecksum != MasterLevelListKey
-                || tokens[i + 1].Type != QbTokenType.Equals
-                || tokens[i + 2].Type != QbTokenType.StartArray
-                || !TryFindContainerEnd(tokens, i + 2, out var end))
+            if (tokens[searchIndex].Type != QbTokenType.Name
+                || tokens[searchIndex].NameChecksum != MasterLevelListKey
+                || tokens[searchIndex + 1].Type != QbTokenType.Equals
+                || tokens[searchIndex + 2].Type != QbTokenType.StartArray
+                || !TryFindContainerEnd(tokens, searchIndex + 2, out var end))
             {
                 continue;
             }
 
-            matches.Add((i + 2, end));
+            matches.Add((searchIndex + 2, end));
         }
 
         if (matches.Count != 1)
@@ -185,7 +185,8 @@ internal static class Thps3Ps2LevelManifest
 
         var (start, closedAt) = matches[0];
         var depth = 1;
-        for (var i = start + 1; i < closedAt; i++)
+        var i = start;
+        while (++i < closedAt)
         {
             if (tokens[i].Type == QbTokenType.StartArray)
             {
@@ -334,7 +335,8 @@ internal static class Thps3Ps2LevelManifest
     {
         var parsed = new Dictionary<uint, (int Start, int End)>();
         var tokens = qb.Tokens;
-        for (var i = 0; i < tokens.Count; i++)
+        var i = -1;
+        while (++i < tokens.Count)
         {
             if (tokens[i].Type != QbTokenType.KeywordScript)
             {
@@ -528,7 +530,7 @@ internal static class Thps3Ps2LevelManifest
     }
 
     private static bool IsExactNonSinglePlayerCondition(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         int limit)
     {
@@ -597,7 +599,7 @@ internal static class Thps3Ps2LevelManifest
             return false;
         }
 
-        call = new GeometryCall(callIndex, level, sky, preSet, branchPath.ToArray());
+        call = new GeometryCall(level, sky, preSet, branchPath.ToArray());
         return true;
     }
 
@@ -696,7 +698,7 @@ internal static class Thps3Ps2LevelManifest
         return true;
     }
 
-    private static int FindStatementEnd(IReadOnlyList<QbToken> tokens, int start, int limit)
+    private static int FindStatementEnd(List<QbToken> tokens, int start, int limit)
     {
         for (var i = start; i < limit; i++)
         {
@@ -771,7 +773,7 @@ internal static class Thps3Ps2LevelManifest
     }
 
     private static bool TryFindContainerEnd(
-        IReadOnlyList<QbToken> tokens,
+        List<QbToken> tokens,
         int start,
         out int end)
     {
@@ -814,11 +816,9 @@ internal static class Thps3Ps2LevelManifest
 
     private static bool TryFindRuntimeRoot(
         string bspPath,
-        out string skate3Root,
         out string preRoot,
         out string manifestPath)
     {
-        skate3Root = string.Empty;
         preRoot = string.Empty;
         manifestPath = string.Empty;
         var directory = Path.GetDirectoryName(bspPath);
@@ -831,7 +831,6 @@ internal static class Thps3Ps2LevelManifest
                 var manifest = scripts == null ? null : FindUniqueChildFile(scripts, "levels.qb");
                 if (pre != null && manifest != null)
                 {
-                    skate3Root = directory;
                     preRoot = pre;
                     manifestPath = manifest;
                     return true;
@@ -938,7 +937,6 @@ internal static class Thps3Ps2LevelManifest
     private sealed record BranchArm(int Frame, int Arm, bool IsNonSinglePlayerCondition);
 
     private sealed record GeometryCall(
-        int TokenIndex,
         string LevelAssetPath,
         string? SkyAssetPath,
         string? PreSet,

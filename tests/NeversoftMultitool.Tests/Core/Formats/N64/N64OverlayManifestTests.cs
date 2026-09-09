@@ -41,7 +41,7 @@ public sealed class N64OverlayManifestTests(TestPaths paths)
         Assert.All(entries, static entry =>
         {
             Assert.NotEmpty(entry.Name);
-            Assert.True(entry.CodeSize > 0 && entry.RelocSize > 0);
+            Assert.True(entry is { CodeSize: > 0, RelocSize: > 0 });
         });
     }
 
@@ -95,7 +95,9 @@ public sealed class N64OverlayManifestTests(TestPaths paths)
             foreach (var b in slice)
             {
                 if (b != 0)
+                {
                     nonZero++;
+                }
             }
 
             Assert.True(nonZero > slice.Length / 8,
@@ -146,9 +148,13 @@ public sealed class N64OverlayManifestTests(TestPaths paths)
             {
                 var word = BinaryPrimitives.ReadUInt32BigEndian(overlay.Data.AsSpan(offset));
                 if (word == 0x03E0_0008)
+                {
                     returns++; // jr ra
+                }
                 else if (word >> 16 == 0x27BD && (word & 0x8000) != 0)
+                {
                     prologues++; // addiu sp, sp, -N
+                }
             }
 
             // Every overlay must contain at least one of the two idioms. Not
@@ -157,7 +163,9 @@ public sealed class N64OverlayManifestTests(TestPaths paths)
             Assert.True(returns > 0 || prologues > 0,
                 $"{overlay.Path}: no MIPS idioms at all — the slice is not aligned code");
             if (prologues > 0)
+            {
                 withPrologues++;
+            }
         }
 
         // Misaligning the stream by a byte would erase both idioms everywhere,
@@ -191,10 +199,10 @@ public sealed class N64OverlayManifestTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        return File.ReadAllBytes(romPath!);
+        return File.ReadAllBytes(romPath);
     }
 
-    private IReadOnlyList<N64AssetCarver.CarvedAsset> Carve(string buildName, string romName)
+    private List<N64AssetCarver.CarvedAsset> Carve(string buildName, string romName)
     {
         Assert.True(N64AssetCarver.TryCarve(ReadRom(buildName, romName), out var assets));
         return assets;

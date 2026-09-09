@@ -68,7 +68,9 @@ public static class MascotCapsuleGeometryWriter
                         Name = keyed ? "texture_index0_keyed" : "texture_opaque",
                         PngBytes = ImageWriter.WritePngToMemory(texture.Width, texture.Height,
                             texture.DecodeRgba(keyed)),
-                        WrapU = ModelTextureWrap.ClampToEdge, WrapV = ModelTextureWrap.ClampToEdge, NearestFilter = true
+                        WrapU = ModelTextureWrap.ClampToEdge,
+                        WrapV = ModelTextureWrap.ClampToEdge,
+                        NearestFilter = true
                     });
                     textureIndices.Add(keyed, index);
                 }
@@ -78,7 +80,8 @@ public static class MascotCapsuleGeometryWriter
 
             var material = new RenderMaterial
             {
-                Name = $"mbac_flags_{materialFlags:X4}", TextureIndex = textureIndex,
+                Name = $"mbac_flags_{materialFlags:X4}",
+                TextureIndex = textureIndex,
                 DoubleSided = (materialFlags & 16) != 0,
                 // Generic glTF lighting cannot encode a Mascot Light/Effect3D
                 // setup; flags remain exact in the source manifest.
@@ -125,7 +128,9 @@ public static class MascotCapsuleGeometryWriter
             var mesh = new ModelMesh { Name = $"pattern_{group.Key.PatternIndex:D2}_flags_{materialFlags:X4}" };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = mesh.Name, Vertices = vertices.ToArray(), Indices = indices.ToArray(),
+                Name = mesh.Name,
+                Vertices = vertices.ToArray(),
+                Indices = indices.ToArray(),
                 MaterialIndex = materialIndex
             });
             ModelDocumentGeometryAdapter.AddMeshNode(document, mesh.Name, mesh);

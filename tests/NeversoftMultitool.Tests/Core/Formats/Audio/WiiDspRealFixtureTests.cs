@@ -85,8 +85,11 @@ public sealed class WiiDspRealFixtureTests(TestPaths paths)
         Assert.Equal(96 + (sampleCount + 13L) / 14 * 8, encoded.LongLength);
         var predictors = new HashSet<int>();
         for (var frame = 96; frame < encoded.Length; frame += 8)
+        {
             predictors.Add(encoded[frame] >> 4);
-        Assert.Equal(expectedSilence ? new[] { 0 } : Enumerable.Range(0, 8), predictors.Order());
+        }
+
+        Assert.Equal(expectedSilence ? [0] : Enumerable.Range(0, 8), predictors.Order());
 
         var probe = WiiDspAudio.Probe(encoded);
         Assert.NotNull(probe);
@@ -106,11 +109,16 @@ public sealed class WiiDspRealFixtureTests(TestPaths paths)
             Assert.All(pcm, static sample => Assert.Equal((short)0, sample));
         }
         else
+        {
             Assert.Contains(pcm, static sample => sample != 0);
+        }
 
         var littleEndianPcm = new byte[checked(sampleCount * sizeof(short))];
         for (var sample = 0; sample < pcm.Length; sample++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(littleEndianPcm.AsSpan(sample * sizeof(short)), pcm[sample]);
+        }
+
         Assert.Equal(pcmSha256, Hash(littleEndianPcm));
         Assert.Equal(original, encoded);
 
@@ -171,7 +179,11 @@ public sealed class WiiDspRealFixtureTests(TestPaths paths)
             {
                 Assert.True(index.BaseStream.Position < index.BaseStream.Length);
                 var value = index.ReadByte();
-                if (value == 0) break;
+                if (value == 0)
+                {
+                    break;
+                }
+
                 Assert.InRange(value, (byte)0x20, (byte)0x7E);
                 Assert.True(name.Count < 256, "A bounded HED fixture name did not terminate.");
                 name.Add(value);
@@ -180,7 +192,11 @@ public sealed class WiiDspRealFixtureTests(TestPaths paths)
             var aligned = checked((index.BaseStream.Position + 3) & ~3L);
             Assert.True(aligned <= index.BaseStream.Length);
             index.BaseStream.Position = aligned;
-            if (!Encoding.ASCII.GetString(name.ToArray()).Equals(expectedName, StringComparison.Ordinal)) continue;
+            if (!Encoding.ASCII.GetString(name.ToArray()).Equals(expectedName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             matches++;
             Assert.Equal(sector, rawSector);
             Assert.Equal((uint)length, rawSize); // Also excludes an external/NO_WAD entry.

@@ -218,7 +218,7 @@ public static class GbaThps3RiderModel
     ///     of <c>{u32 header, part0 triples, part1 triples}</c>. Returns the frame
     ///     count and frame 0's two parts, or null when the bank does not decode to
     ///     an exact multiple of the stride. Parsed for the closure pins; the
-    ///     records' role (the counts suggest rider variants) is not established
+    ///     records' role (the counts suggest rider variants) is not established,
     ///     and they are not exported.
     /// </summary>
     public static (int FrameCount, sbyte[][] Part0, sbyte[][] Part1)? TryReadStaticRecord(
@@ -271,11 +271,11 @@ public static class GbaThps3RiderModel
         // The tick→frame remap fills the gap between the rider's bank end and the
         // next record's mesh — the directory states both ends.
         var regionEnd = int.MaxValue;
-        foreach (var record in records)
+        foreach (var meshOffset in records.Select(static record => record.MeshOffset))
         {
-            if (record.MeshOffset > rider.BankEnd)
+            if (meshOffset > rider.BankEnd)
             {
-                regionEnd = Math.Min(regionEnd, record.MeshOffset);
+                regionEnd = Math.Min(regionEnd, meshOffset);
             }
         }
 

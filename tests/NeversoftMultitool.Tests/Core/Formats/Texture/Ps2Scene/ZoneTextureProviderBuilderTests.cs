@@ -27,7 +27,9 @@ public sealed class ZoneTextureProviderBuilderTests
             };
 
             foreach (var name in names)
+            {
                 File.WriteAllBytes(Path.Combine(tempDir, name), []);
+            }
 
             var files = ZoneTextureProviderBuilder.GetTexFiles(Path.Combine(tempDir, "z_bh.pak.ps2"))
                 .Select(Path.GetFileName)
@@ -46,7 +48,9 @@ public sealed class ZoneTextureProviderBuilderTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

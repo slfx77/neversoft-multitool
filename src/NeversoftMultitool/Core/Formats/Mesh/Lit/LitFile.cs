@@ -76,7 +76,6 @@ public static class LitFile
         {
             "DirLight" => LitLightType.Directional,
             "SpotLight" => LitLightType.Spot,
-            "OmniLight" => LitLightType.Point,
             _ => LitLightType.Point
         };
 

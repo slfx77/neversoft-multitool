@@ -49,8 +49,10 @@ public sealed class MascotCapsuleModelCorpusTests(TestPaths paths)
                     Compare(Vector3.Transform(model.Vertices[i].ToVector3(), matrices[boneIndex]), referencePositions,
                         i, 0.01);
                     if (model.Normals.Length != 0)
+                    {
                         Compare(Vector3.TransformNormal(model.Normals[i].ToVector3(), matrices[boneIndex]),
                             referenceNormals, i, 0.002);
+                    }
                 }
             }
 
@@ -134,7 +136,10 @@ public sealed class MascotCapsuleModelCorpusTests(TestPaths paths)
         {
             var items = values.ToArray();
             w.Write(items.Length);
-            foreach (var value in items) w.Write(value);
+            foreach (var value in items)
+            {
+                w.Write(value);
+            }
         }
 
         void Vectors(MascotCapsuleModel.IntVector[] values)

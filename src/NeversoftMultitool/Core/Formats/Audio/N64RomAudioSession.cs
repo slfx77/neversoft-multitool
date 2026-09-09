@@ -11,7 +11,7 @@ internal sealed class N64RomAudioSession : IDisposable
     private readonly Func<AssetSource, CancellationToken, N64RomAudioCatalog> _load;
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly AssetSource _source;
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private N64RomAudioCatalog? _catalog;
     private bool _disposed;
 

@@ -121,7 +121,9 @@ public sealed class FntFileTests(TestPaths paths)
         for (var length = 0; length < data.Length; length++)
         {
             if (!FntFile.TryParse(data.AsSpan(0, length), out var truncated))
+            {
                 continue;
+            }
 
             // Exact end-of-file means a short read can never reproduce the real glyph table.
             Assert.False(
@@ -410,7 +412,9 @@ public sealed class FntFileTests(TestPaths paths)
         {
             var data = File.ReadAllBytes(file);
             if (!FntFile.TryParse(data, out var font))
+            {
                 continue;
+            }
 
             var asShipped = HorizontalRoughness(font, false);
             var swapped = HorizontalRoughness(font, true);
@@ -424,13 +428,25 @@ public sealed class FntFileTests(TestPaths paths)
             var shippedIsSmoother = asShipped < swapped;
             if (font.Layout == FntLayout.PalettedWithAdvance)
             {
-                if (shippedIsSmoother) palettedAgree++;
-                else palettedDisagree++;
+                if (shippedIsSmoother)
+                {
+                    palettedAgree++;
+                }
+                else
+                {
+                    palettedDisagree++;
+                }
             }
             else
             {
-                if (shippedIsSmoother) compactAgree++;
-                else compactDisagree++;
+                if (shippedIsSmoother)
+                {
+                    compactAgree++;
+                }
+                else
+                {
+                    compactDisagree++;
+                }
             }
         }
 
@@ -467,7 +483,9 @@ public sealed class FntFileTests(TestPaths paths)
                     // (meaningless) colour.
                     var luminance = (rgba[0] * 30 + rgba[1] * 59 + rgba[2] * 11) / 100 * rgba[3] / 255;
                     if (previous >= 0)
+                    {
                         roughness += Math.Abs(luminance - previous);
+                    }
 
                     previous = luminance;
                 }
@@ -522,7 +540,9 @@ public sealed class FntFileTests(TestPaths paths)
                 for (var index = 0; index < font.Palette.Length; index++)
                 {
                     if ((font.Palette[index] & 0x7FFF) != 0x7C1F)
+                    {
                         continue;
+                    }
 
                     Assert.DoesNotContain((byte)index, referenced);
                     unreferencedMagentaEntries++;
@@ -585,7 +605,9 @@ public sealed class FntFileTests(TestPaths paths)
             writer.Write(height);
             writer.Write(baseline);
             if (paletted)
+            {
                 writer.Write(advance);
+            }
         }
 
         if (paletted)
@@ -593,7 +615,10 @@ public sealed class FntFileTests(TestPaths paths)
             // Entry 0 is black with STP set (opaque); entry 15 is 0x0000 (the transparent texel).
             writer.Write((ushort)0x8000);
             for (var i = 1; i < FntFile.PaletteEntryCount - 1; i++)
+            {
                 writer.Write((ushort)(0x8000 | (i * 2) | ((i * 2) << 5) | ((i * 2) << 10)));
+            }
+
             writer.Write((ushort)0x0000);
         }
 
@@ -602,7 +627,9 @@ public sealed class FntFileTests(TestPaths paths)
             var pixels = Math.Max(0, widthUnits) * Math.Max(0, height);
             var length = (pixels << 1) + ((pixels & 1) << 1);
             for (var i = 0; i < length; i++)
+            {
                 writer.Write((byte)((((2 * i + 1) & 0x0F) << 4) | ((2 * i) & 0x0F)));
+            }
         }
 
         writer.Flush();

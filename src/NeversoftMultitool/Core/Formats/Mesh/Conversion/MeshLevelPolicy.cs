@@ -94,15 +94,18 @@ public static class MeshLevelPolicy
 
         // Supers are animated characters by definition (the anim-chunk flag),
         // never levels — Apocalypse's war/thebeast/bruce are v3 supers.
-        if (facts.IsPsx && !facts.PsxIsSuperModel &&
-            facts.PsxFormatRevision == PsxMeshFormatRevision.ApocalypseV3)
+        if (facts is
+            {
+                IsPsx: true, PsxIsSuperModel: false,
+                PsxFormatRevision: PsxMeshFormatRevision.ApocalypseV3
+            })
         {
             return true;
         }
 
         // THPS1/THPS2 bare-stem levels carry no _g suffix; the scanner's
         // corpus-proven level-companion resolution is the reliable signal.
-        if (facts.IsPsx && facts.HasSupportedLevelObjectCompanion)
+        if (facts is { IsPsx: true, HasSupportedLevelObjectCompanion: true })
         {
             return true;
         }

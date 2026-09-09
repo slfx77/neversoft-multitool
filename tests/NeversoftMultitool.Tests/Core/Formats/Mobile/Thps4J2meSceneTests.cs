@@ -5,7 +5,7 @@ using NeversoftMultitool.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
-public sealed class Thps4J2meSceneTests(TestPaths paths)
+public sealed class Thps4J2MeSceneTests(TestPaths paths)
 {
     [Fact]
     public void SignedBoxOffsetsClipAtSceneEdgesWithoutMovingTheAuthoredAnchor()
@@ -13,7 +13,7 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
         var rgba = new byte[] { 10, 0, 0, 255, 20, 0, 0, 255, 30, 0, 0, 255, 40, 0, 0, 255 };
         var bank = SyntheticBank(-38, -85, 2, 2, rgba);
         var background = new byte[176 * 208 * 4];
-        var preview = Thps4J2MeSceneFile.Compose(background, bank, 1, 0);
+        var preview = Thps4J2MeSceneFile.Compose(background, bank, 1, 0, TestContext.Current.CancellationToken);
         Assert.Equal((-1, -1), (preview.DrawX, preview.DrawY));
         Assert.Equal(new byte[] { 40, 0, 0, 255 }, preview.Rider[..4]);
         Assert.Equal(preview.Rider, preview.Composite);
@@ -32,7 +32,7 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
             background[at + 3] = 255;
         }
 
-        var preview = Thps4J2MeSceneFile.Compose(background, bank, 0, 0);
+        var preview = Thps4J2MeSceneFile.Compose(background, bank, 0, 0, TestContext.Current.CancellationToken);
         var atPixel = (84 * 176 + 37) * 4;
         Assert.Equal(new byte[] { 100, 0, 50, 255 }, preview.Composite[atPixel..(atPixel + 4)]);
         Assert.Equal(new byte[] { 17, 19, 23, 0 }, preview.Rider[(atPixel + 4)..(atPixel + 8)]);
@@ -45,8 +45,8 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
     {
         var bank = SyntheticBank(0, 0, 1, 1, [1, 2, 3, 255]);
         var background = new byte[176 * 208 * 4];
-        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2MeSceneFile.Compose(background, bank, -1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2MeSceneFile.Compose(background, bank, 0, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2MeSceneFile.Compose(background, bank, -1, 0, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Thps4J2MeSceneFile.Compose(background, bank, 0, 1, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
             Thps4J2MeSceneFile.DecodeBackground(ImageWriter.WritePngToMemory(1, 1, [1, 2, 3, 255])));
         Assert.Throws<OperationCanceledException>(() =>
@@ -58,7 +58,7 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
     {
         var slots = Thps4J2MeSceneFile.DrawSlots;
         Assert.Equal(Enumerable.Range(0, 10), slots.Select(slot => slot.Index));
-        Assert.Equal(new[] { "tl", "tr", "hl", "hr", "uib", "hb", "vb", "sc", "ss<selected+1>l", "ss<selected+1>r" },
+        Assert.Equal(["tl", "tr", "hl", "hr", "uib", "hb", "vb", "sc", "ss<selected+1>l", "ss<selected+1>r"],
             slots.Select(slot => slot.Asset));
         Assert.Equal(("W-88", "H-33", "true"),
             (slots[3].ConstructorX, slots[3].ConstructorY, slots[3].InitialVisibility));
@@ -94,11 +94,11 @@ public sealed class Thps4J2meSceneTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported THPS4 J2ME corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
-        var variant = Assert.Single(catalog.RootElement.GetProperty("variants").EnumerateArray().Where(item =>
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
+        var variant = Assert.Single(catalog.RootElement.GetProperty("variants").EnumerateArray(), item =>
             item.GetProperty("status").GetString() == "imported" &&
-            item.GetProperty("title").GetProperty("id").GetString() == "thps4-j2me"));
-        return Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "Contents");
+            item.GetProperty("title").GetProperty("id").GetString() == "thps4-j2me");
+        return Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "Contents");
     }
 
     private static Thps4J2MeSpriteFile SyntheticBank(sbyte x, sbyte y, byte width, byte height, byte[] pixels)

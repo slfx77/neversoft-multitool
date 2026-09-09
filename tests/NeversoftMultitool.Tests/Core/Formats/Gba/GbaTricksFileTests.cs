@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using NeversoftMultitool.Core.Formats.Gba;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gba;
@@ -19,7 +19,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var tricks = GbaTricksFile.TryRead(rom);
         Assert.NotNull(tricks);
@@ -44,7 +44,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
 
         var names = GbaTricksFile.TryBuildClipNames(rom, model.ClipCount);
@@ -68,7 +68,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
         Assert.Equal("Method", names[18]);
         Assert.Equal("{Christ Air}", names[169]);
         // Eight uppercase/lowercase pairs, so 16 names carry their clip.
-        Assert.Equal(16, names.Values.Count(v => v.EndsWith(")", StringComparison.Ordinal)
+        Assert.Equal(16, names.Values.Count(v => v.EndsWith(')')
                                                  && v.Contains(" (", StringComparison.Ordinal)));
 
         // No two clips can end up with names a case-insensitive consumer would
@@ -99,7 +99,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
         var names = GbaTricksFile.TryBuildClipNames(rom, model.ClipCount)!;
         var clips = GbaSkaterModel.ReadClips(rom, model);
@@ -135,7 +135,7 @@ public sealed class GbaTricksFileTests(TestPaths paths)
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
 
         // The locator fails closed rather than reading a lookalike structure.
-        Assert.Null(GbaTricksFile.TryRead(File.ReadAllBytes(romPath!)));
+        Assert.Null(GbaTricksFile.TryRead(File.ReadAllBytes(romPath)));
     }
 
     /// <summary>
@@ -160,8 +160,11 @@ public sealed class GbaTricksFileTests(TestPaths paths)
             var normal = Vector3.Normalize(Vector3.Cross(
                 ToVector(deck[b]) - ToVector(deck[a]), ToVector(deck[c]) - ToVector(deck[a])));
             if (previous.HasValue)
+            {
                 total += Math.Acos(Math.Clamp(Vector3.Dot(normal, previous.Value), -1f, 1f))
                     * 180.0 / Math.PI;
+            }
+
             previous = normal;
         }
 
@@ -172,14 +175,20 @@ public sealed class GbaTricksFileTests(TestPaths paths)
     {
         var best = (Area: -1f, A: 0, B: 1, C: 2);
         for (var i = 0; i < vertices.Length; i++)
-        for (var j = i + 1; j < vertices.Length; j++)
-        for (var k = j + 1; k < vertices.Length; k++)
         {
-            var area = Vector3.Cross(
-                ToVector(vertices[j]) - ToVector(vertices[i]),
-                ToVector(vertices[k]) - ToVector(vertices[i])).Length();
-            if (area > best.Area)
-                best = (area, i, j, k);
+            for (var j = i + 1; j < vertices.Length; j++)
+            {
+                for (var k = j + 1; k < vertices.Length; k++)
+                {
+                    var area = Vector3.Cross(
+                        ToVector(vertices[j]) - ToVector(vertices[i]),
+                        ToVector(vertices[k]) - ToVector(vertices[i])).Length();
+                    if (area > best.Area)
+                    {
+                        best = (area, i, j, k);
+                    }
+                }
+            }
         }
 
         return (best.A, best.B, best.C);

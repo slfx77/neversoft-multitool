@@ -80,7 +80,7 @@ internal static class PsxTrgBootScript
                 continue;
             }
 
-            if (command.Args[0] is string name && name.Length > 0)
+            if (command.Args[0] is string { Length: > 0 } name)
             {
                 bankName = name;
             }

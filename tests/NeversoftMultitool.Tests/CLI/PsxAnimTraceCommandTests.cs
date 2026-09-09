@@ -66,7 +66,9 @@ public sealed class PsxAnimTraceCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

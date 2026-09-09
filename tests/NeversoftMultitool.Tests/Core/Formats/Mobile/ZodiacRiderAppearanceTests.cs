@@ -38,14 +38,21 @@ public sealed class ZodiacRiderAppearanceTests(TestPaths paths)
                 actual.RawWords);
             var parts = expected.GetProperty("base_parts").EnumerateArray().ToArray();
             Assert.Equal(parts.Length, actual.Parts.Length);
-            for (var i = 0; i < parts.Length; i++) ComparePart(parts[i], actual.Parts[i]);
+            for (var i = 0; i < parts.Length; i++)
+            {
+                ComparePart(parts[i], actual.Parts[i]);
+            }
+
             var faces = appearance.ReadSelectedFaces(model);
             Assert.Equal(expected.GetProperty("visible_faces").GetInt32(), faces.Length);
             for (var part = 0; part < 4; part++)
+            {
                 Assert.Equal(
                     expected.GetProperty("visible_face_indices")[part].EnumerateArray()
                         .Select(value => value.GetInt32()),
                     faces.Where(face => face.Part == part).Select(face => face.PartFaceIndex));
+            }
+
             foreach (var face in faces)
             {
                 Assert.Equal(model.Data[face.SourceOffset + 11], face.Face.Flag);
@@ -54,7 +61,10 @@ public sealed class ZodiacRiderAppearanceTests(TestPaths paths)
                 Assert.Equal(model.Data[face.SourceOffset], face.Face.V0);
                 Assert.Equal(model.Data[face.SourceOffset + 1], face.Face.V1);
                 Assert.Equal(model.Data[face.SourceOffset + 2], face.Face.V2);
-                if (face.Alternate) Assert.InRange(Math.Max(face.Face.V0, Math.Max(face.Face.V1, face.Face.V2)), 0, 19);
+                if (face.Alternate)
+                {
+                    Assert.InRange(Math.Max(face.Face.V0, Math.Max(face.Face.V1, face.Face.V2)), 0, 19);
+                }
             }
 
             Assert.Equal(expected.GetProperty("page_with_board0_rgba_sha256").GetString(),

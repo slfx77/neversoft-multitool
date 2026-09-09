@@ -280,12 +280,9 @@ public static class ZodiacNativeData
                 }
             }
 
-            foreach (var other in poolStarts ?? [])
+            foreach (var other in (poolStarts ?? []).Where(other => other > offset))
             {
-                if (other > offset)
-                {
-                    limit = Math.Min(limit, other);
-                }
+                limit = Math.Min(limit, other);
             }
 
             for (var i = 0; i < map.Data.Length; i += 2)
@@ -451,10 +448,9 @@ public static class ZodiacNativeData
             }
         }
 
-        for (var run = 0; run < starts.Count; run++)
+        foreach (var (cell, first) in starts)
         {
             token.ThrowIfCancellationRequested();
-            var (cell, first) = starts[run];
             var end = first;
             while (objects[end * 12 + 5] == 0)
             {
@@ -474,27 +470,27 @@ public static class ZodiacNativeData
                 for (var gy = 0; gy < h; gy++)
                 {
                     for (var gx = 0; gx < w; gx++)
-                {
-                    var meta = U16(grids, (start + gy * stride + gx) * 2);
-                    for (var q = 0; q < 4; q++)
                     {
-                        var element = U16(metatiles, meta * 8 + q * 2);
-                        if (element == 0)
+                        var meta = U16(grids, (start + gy * stride + gx) * 2);
+                        for (var q = 0; q < 4; q++)
+                        {
+                            var element = U16(metatiles, meta * 8 + q * 2);
+                            if (element == 0)
                             {
                                 continue;
                             }
 
                             var px = originX + rec[0] + gx * 32 + q % 2 * 16;
-                        var py = originY + rec[1] + gy * 32 + q / 2 * 16;
-                        for (var y = 0; y < 16; y++)
-                        {
-                            if (py + y >= mask.Height)
+                            var py = originY + rec[1] + gy * 32 + q / 2 * 16;
+                            for (var y = 0; y < 16; y++)
+                            {
+                                if (py + y >= mask.Height)
                                 {
                                     continue;
                                 }
 
                                 var bits = U16(elements, element * 32 + y * 2);
-                            for (var x = 0; x < 16 && px + x < mask.Width; x++)
+                                for (var x = 0; x < 16 && px + x < mask.Width; x++)
                                 {
                                     if ((bits & (1 << x)) != 0)
                                     {
@@ -502,8 +498,8 @@ public static class ZodiacNativeData
                                     }
                                 }
                             }
+                        }
                     }
-                }
                 }
             }
         }

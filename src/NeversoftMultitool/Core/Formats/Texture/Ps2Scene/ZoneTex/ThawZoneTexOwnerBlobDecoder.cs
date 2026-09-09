@@ -39,7 +39,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 ///     - PSMT8: walk the unswizzled / linear byte buffer bottom-up, apply the
 ///     CSM1 index remap (DAT_005ad180), then look up in the CLUT.
 ///     This replaces the older heuristic <see cref="ThawZoneTexFile.TryGetHeaderDataLayout" />
-///     path which guessed the data base offset and the per-record layout.
+///     path which guessed the base offset of the data and the per-record layout.
 /// </summary>
 internal static class ThawZoneTexOwnerBlobDecoder
 {
@@ -111,7 +111,7 @@ internal static class ThawZoneTexOwnerBlobDecoder
         {
             var prim = BitConverter.ToUInt16(data[(off + 2)..]);
             var sec = BitConverter.ToInt32(data[(off + 4)..]);
-            if (prim is < 0 or > 200)
+            if (prim > 200)
             {
                 continue;
             }

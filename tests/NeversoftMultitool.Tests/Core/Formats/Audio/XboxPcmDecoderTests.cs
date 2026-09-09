@@ -17,7 +17,10 @@ public class XboxPcmDecoderTests
         BitConverter.GetBytes(predictor).CopyTo(block, 0);
         block[2] = stepIndex;
         for (var i = 4; i < block.Length; i++)
+        {
             block[i] = payloadByte;
+        }
+
         return block;
     }
 
@@ -131,7 +134,7 @@ public class XboxPcmDecoderTests
         var probe = XboxPcmDecoder.Probe(data);
 
         Assert.NotNull(probe);
-        Assert.Equal(44100, probe!.SampleRate);
+        Assert.Equal(44100, probe.SampleRate);
         Assert.Equal(1, probe.Channels);
         Assert.Equal(XboxImaAdpcm.SamplesPerBlock / 44100.0, probe.DurationSeconds);
         Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("PCM", data));
@@ -163,7 +166,7 @@ public class XboxPcmDecoderTests
         var path = _paths.FindSampleFile(XboxBuild, fileName);
         Assert.SkipWhen(path is null, $"{fileName} not present in Sample/Builds");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         Assert.True(RiffWaveReader.TryRead(data, out var info));
         Assert.Equal(XboxImaAdpcm.FormatTag, info.FormatTag);
         Assert.Equal(expectedRate, info.SampleRate);
@@ -187,7 +190,7 @@ public class XboxPcmDecoderTests
         var outputDir = Path.Combine(Path.GetTempPath(), "nmt_pcm_" + Guid.NewGuid().ToString("N"));
         try
         {
-            var result = XboxPcmDecoder.ConvertToWav(path!, outputDir);
+            var result = XboxPcmDecoder.ConvertToWav(path, outputDir);
             Assert.True(result.Success, result.ErrorMessage);
 
             var wav = File.ReadAllBytes(Path.Combine(outputDir, "CarBrakeSqueal.wav"));
@@ -200,7 +203,9 @@ public class XboxPcmDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -223,7 +228,9 @@ public class XboxPcmDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -258,7 +265,9 @@ public class XboxPcmDecoderTests
             var pcm = XboxImaAdpcm.Decode(data.AsSpan(info.DataOffset, info.DataLength), info.Channels);
             var expected = info.DataLength / XboxImaAdpcm.BlockAlignPerChannel * XboxImaAdpcm.SamplesPerBlock;
             if (pcm.Length != expected)
+            {
                 offenders.Add($"{Path.GetFileName(file)}: decoded {pcm.Length}, expected {expected}");
+            }
         }
 
         Assert.True(offenders.Count == 0, string.Join("\n", offenders.Take(20)));
@@ -280,11 +289,15 @@ public class XboxPcmDecoderTests
         {
             var data = File.ReadAllBytes(file);
             if (!RiffWaveReader.TryRead(data, out var info))
+            {
                 continue;
+            }
 
             var expected = info.SampleRate * XboxImaAdpcm.BlockAlignPerChannel / XboxImaAdpcm.SamplesPerBlock;
             if (info.AvgBytesPerSec != expected)
+            {
                 offenders.Add($"{Path.GetFileName(file)}: avg={info.AvgBytesPerSec}, expected {expected}");
+            }
         }
 
         Assert.True(offenders.Count == 0, string.Join("\n", offenders.Take(20)));

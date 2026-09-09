@@ -99,7 +99,10 @@ public sealed class CoplanarOverlayGeometryTests
         {
             var mirrored = new Vector3[face.Length];
             for (var i = 0; i < face.Length; i++)
+            {
                 mirrored[i] = face[i] with { X = -face[i].X };
+            }
+
             return mirrored;
         }
 

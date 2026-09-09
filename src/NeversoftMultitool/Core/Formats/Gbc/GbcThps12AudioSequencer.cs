@@ -51,7 +51,7 @@ public sealed partial class GbcThps12AudioSequencer
         _delta = catalog.RomSha256 == GbcThps12AudioCatalog.Thps2Sha256 ? 5 : 0;
     }
 
-    public IReadOnlyList<RegisterWrite> InitialRegisterWrites { get; private set; } = Array.Empty<RegisterWrite>();
+    public IReadOnlyList<RegisterWrite> InitialRegisterWrites { get; private set; } = [];
 
     public static GbcThps12AudioSequencer CreateCold(GbcThps12AudioCatalog catalog, int initialBank = 1)
     {
@@ -75,7 +75,7 @@ public sealed partial class GbcThps12AudioSequencer
     public static GbcThps12AudioSequencer Restore(GbcThps12AudioCatalog catalog, Snapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeStateBytes
+        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes is not { Count: NativeStateBytes }
                                                     || !Enum.IsDefined(snapshot.NextPhase))
         {
             throw new InvalidDataException("Incompatible audio state snapshot");
@@ -161,7 +161,7 @@ public sealed partial class GbcThps12AudioSequencer
                 Array.Clear(_state, 4, NativeStateBytes - 4);
             }
 
-            foreach (var address in new[] { 0xFF12, 0xFF17, 0xFF1C, 0xFF21, 0xFF25 })
+            foreach (var address in (ReadOnlySpan<int>)[0xFF12, 0xFF17, 0xFF1C, 0xFF21, 0xFF25])
             {
                 Emit(address, 0, 0x4004);
             }
@@ -333,14 +333,7 @@ public sealed partial class GbcThps12AudioSequencer
 
     private void RatePass()
     {
-        _state[0x16] = 0;
-        for (var i = 0; i < 4; i++)
-        {
-            if (Rate(8 + i * 2))
-            {
-                Sequence(Effect(i));
-            }
-        }
+        SequenceEffects();
 
         if (_state[0] != 0x80 || !Rate(0x10))
         {
@@ -351,6 +344,18 @@ public sealed partial class GbcThps12AudioSequencer
         for (var i = 0; i < 4; i++)
         {
             Sequence(Music(i));
+        }
+    }
+
+    private void SequenceEffects()
+    {
+        _state[0x16] = 0;
+        for (var i = 0; i < 4; i++)
+        {
+            if (Rate(8 + i * 2))
+            {
+                Sequence(Effect(i));
+            }
         }
     }
 
@@ -456,7 +461,12 @@ public sealed partial class GbcThps12AudioSequencer
             return;
         }
 
-        _state[music] = (byte)((_state[music] & 0x40) != 0 ? 0xC1 : (_state[music] & 0x20) != 0 ? 0xAB : 0x9B);
+        _state[music] = (_state[music] & 0x60) switch
+        {
+            0x40 or 0x60 => 0xC1,
+            0x20 => 0xAB,
+            _ => 0x9B
+        };
     }
 
     private void Fade()

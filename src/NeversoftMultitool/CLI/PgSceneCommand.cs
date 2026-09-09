@@ -17,11 +17,11 @@ public static class PgSceneCommand
             Description = "Scene images, native draw calls and original-resource metadata output"
         };
         var area = new Option<int>("--area")
-            { DefaultValueFactory = _ => -1, Description = "Area index, or -1 for every area" };
+        { DefaultValueFactory = _ => -1, Description = "Area index, or -1 for every area" };
         var x = new Option<int>("--camera-x") { Description = "Native camera X in source world units" };
         var y = new Option<int>("--camera-y") { Description = "Native camera Y in source world units" };
         var dataOnly = new Option<bool>("--data-only")
-            { Description = "Export typed placements, source images and resources without native scene rendering" };
+        { Description = "Export typed placements, source images and resources without native scene rendering" };
         var command = new Command("pg-scene",
             "Export Proving Ground J2ME authored scenes and original placement/image data");
         command.Arguments.Add(input);
@@ -116,7 +116,7 @@ public static class PgSceneCommand
                         "Native camera projection and culling retain source integer arithmetic. Gameplay, pickup motion and camera tracking are not simulated.",
                         "The data manifest retains all authored areas and image slots, including empty alternate-plane slots. Resource files retain their complete original bytes."
                     ])
-                { PointChainCaches = pointChains };
+            { PointChainCaches = pointChains };
             binaries.Add(("scene-data.json",
                 JsonSerializer.SerializeToUtf8Bytes(manifest, PgSceneJsonContext.Default.PgSceneExportManifest)));
             foreach (var plan in plans)
@@ -133,12 +133,12 @@ public static class PgSceneCommand
             var destinations = images.Select(item => item.Manifest.File).Concat(binaries.Select(item => item.Path))
                 .ToList();
             destinations.AddRange(generated.Select(image => image.File!));
-            foreach (var plan in plans)
+            foreach (var areaIndex in plans.Select(plan => plan.Area))
             {
                 destinations.AddRange(Enumerable.Range(0, 6)
-                    .Select(layer => $"area_{plan.Area:D2}/layer_{layer:D2}.png"));
-                destinations.Add($"area_{plan.Area:D2}/backdrop.png");
-                destinations.Add($"area_{plan.Area:D2}/scene.png");
+                    .Select(layer => $"area_{areaIndex:D2}/layer_{layer:D2}.png"));
+                destinations.Add($"area_{areaIndex:D2}/backdrop.png");
+                destinations.Add($"area_{areaIndex:D2}/scene.png");
             }
 
             // Every selected view, manifest, source image and destination is validated before first publication.

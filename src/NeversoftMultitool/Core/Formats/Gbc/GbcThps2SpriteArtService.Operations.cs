@@ -252,7 +252,7 @@ public sealed partial class GbcThps2SpriteArtService
         return new Packet(marker, source, known.Aliases.Count == 0 ? raw.Owner : known, raw.Asset);
     }
 
-    private Packet QueuedPacket(State state, byte slot)
+    private Packet QueuedPacket(MutableState state, byte slot)
     {
         if (slot > 1)
         {

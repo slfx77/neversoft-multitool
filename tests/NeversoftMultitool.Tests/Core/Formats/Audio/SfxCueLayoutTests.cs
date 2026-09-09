@@ -30,7 +30,7 @@ public sealed class SfxCueLayoutTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(SpiderManN64Build, RomName);
         Assert.SkipWhen(romPath == null, "Spider-Man N64 ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return assets
             .Where(static asset => asset.Path.EndsWith(".sfx.n64", StringComparison.Ordinal))
             .Select(static asset => asset.Data)
@@ -89,11 +89,16 @@ public sealed class SfxCueLayoutTests(TestPaths paths)
         foreach (var data in banks)
         {
             if (!SfxCueResolver.TryParseCues(data, SfxCueLayout.N64, out var wide, out _))
+            {
                 continue;
+            }
+
             nonZeroWide += wide.Count(static cue => cue.Alias != 0);
 
             if (SfxCueResolver.TryParseCues(data, narrow, out var narrowCues, out _))
+            {
                 nonZeroNarrow += narrowCues.Count(static cue => cue.Alias != 0);
+            }
         }
 
         Assert.True(nonZeroWide > 1000, $"expected populated aliases, got {nonZeroWide}");

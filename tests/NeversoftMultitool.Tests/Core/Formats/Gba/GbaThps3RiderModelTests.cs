@@ -12,7 +12,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 ///     the stride identity), the clip table read as tick ranges into the remap
 ///     that fills the region after the bank, and the exports. Every number was
 ///     derived by closure arithmetic during the decode (see GbaThps3RiderModel) —
-///     a change means the locate regressed, not that the ROM did.
+///     a change means the locator regressed, not that the ROM did.
 /// </summary>
 public sealed class GbaThps3RiderModelTests(TestPaths paths)
 {
@@ -24,7 +24,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var model = GbaThps3RiderModel.TryLocate(rom);
         Assert.NotNull(model);
@@ -69,7 +69,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaThps3RiderModel.TryLocate(rom)!;
 
         var faces = GbaThps3RiderModel.ReadFaces(rom, model);
@@ -88,9 +88,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
         Assert.Equal(new GbaThps3RiderModel.TexCoord(106, 108), first.T2);
         Assert.Equal((2, 1), (first.Material, first.Flag));
 
-        // Texel bytes stay inside the 64-texel page (6.2 fixed point: max 63.75).
-        Assert.All(faces, f => Assert.All(new[] { f.T0, f.T1, f.T2 },
-            t => Assert.True(t.U < 256 && t.V < 256)));
+        // Byte-backed 6.2 coordinates are bounded to the 64-texel page by their type.
         Assert.Equal(14, faces.Select(f => (int)f.Material).Distinct().Count());
         Assert.Equal(22, faces.Max(f => f.Material));
         Assert.All(faces, f => Assert.InRange(f.Flag, 1, 8));
@@ -106,7 +104,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaThps3RiderModel.TryLocate(rom)!;
 
         var clips = GbaThps3RiderModel.ReadClips(rom, model);
@@ -116,8 +114,12 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
         Assert.Equal(Enumerable.Range(3899, 22).Append(1275), frames);
 
         foreach (var clip in clips)
-        foreach (var frame in GbaThps3RiderModel.ClipFrames(rom, model, clip))
-            Assert.InRange(frame, 0, model.FrameCount - 1);
+        {
+            foreach (var frame in GbaThps3RiderModel.ClipFrames(rom, model, clip))
+            {
+                Assert.InRange(frame, 0, model.FrameCount - 1);
+            }
+        }
 
         // Holds are real: clip 0 plays six frames for two ticks each.
         Assert.Equal([1, 1, 196, 196, 197, 197, 198, 198, 199, 199, 200, 200],
@@ -135,7 +137,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaThps3RiderModel.TryLocate(rom)!;
 
         var header = GbaThps3RiderModel.ReadFrameHeader(rom, model, 686);
@@ -163,7 +165,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaThps3RiderModel.TryLocate(rom)!;
 
         int[] expectedFrames = [25, 25, 28, 1, 1];
@@ -190,7 +192,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var path = paths.FindSampleFile(build, file);
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        Assert.Null(GbaThps3RiderModel.TryLocate(File.ReadAllBytes(path!)));
+        Assert.Null(GbaThps3RiderModel.TryLocate(File.ReadAllBytes(path)));
     }
 
     [CorpusFact]
@@ -198,7 +200,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaThps3RiderModel.TryLocate(rom)!;
         var record = rom.AsSpan(model.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).ToArray();
         var native = new GbaThps3RiderNativeSource(record, rom);
@@ -239,10 +241,10 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         using var temp = new TempDirectory();
-        GbaLevelCarver.ExtractFiles(romPath!, temp.Path);
+        GbaLevelCarver.ExtractFiles(romPath, temp.Path);
         var record = Path.Combine(temp.Path, "models", "00_rider.chr.gba");
         Assert.True(File.Exists(record));
         Assert.Equal(GbaThps3RiderModel.DirectoryRecordSize, new FileInfo(record).Length);
@@ -278,7 +280,7 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
 
-        using var fs = ArchiveFileSystem.TryOpen(romPath!);
+        using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
         Assert.Equal(12, fs.Entries.Count); // 9 levels + the rider + two ROM companions
 
@@ -311,7 +313,9 @@ public sealed class GbaThps3RiderModelTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

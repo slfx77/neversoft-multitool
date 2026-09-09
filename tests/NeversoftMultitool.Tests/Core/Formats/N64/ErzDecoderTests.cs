@@ -45,7 +45,7 @@ public sealed class ErzDecoderTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var compressedSize = ErzDecoder.GetCompressedSize(rom.AsSpan(romOffset));
         var block = rom[romOffset..(romOffset + ErzDecoder.HeaderSize + compressedSize)];
 
@@ -79,7 +79,7 @@ public sealed class ErzDecoderTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
 
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var compressedSize = ErzDecoder.GetCompressedSize(rom.AsSpan(romOffset));
         var block = rom[romOffset..(romOffset + ErzDecoder.HeaderSize + compressedSize)];
 

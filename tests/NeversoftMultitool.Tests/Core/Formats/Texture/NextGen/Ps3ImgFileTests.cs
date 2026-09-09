@@ -153,9 +153,13 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
             var payloadPath = Path.Combine(root, "green.imv.ps3");
             File.WriteAllBytes(descriptorPath, BuildDescriptor(4, 4, 0x86));
             if (mode == "valid")
+            {
                 File.WriteAllBytes(payloadPath, SolidBlock(0x86, 0x07E0));
+            }
             else if (mode == "truncated")
+            {
                 File.WriteAllBytes(payloadPath, new byte[7]);
+            }
 
             var probe = FormatProbe.ProbeTexture(descriptorPath);
 
@@ -263,9 +267,18 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
             var descriptor = File.ReadAllBytes(file);
             Assert.True(Ps3ImgFile.TryInspect(descriptor, out var info, out var error),
                 $"{file}: {error}");
-            if (info.BaseGcmFormat == 0x86) dxt1++;
-            else if (info.BaseGcmFormat == 0x88) dxt5++;
-            else Assert.Fail($"{file}: unexpected GCM format 0x{info.GcmFormat:X2}");
+            if (info.BaseGcmFormat == 0x86)
+            {
+                dxt1++;
+            }
+            else if (info.BaseGcmFormat == 0x88)
+            {
+                dxt5++;
+            }
+            else
+            {
+                Assert.Fail($"{file}: unexpected GCM format 0x{info.GcmFormat:X2}");
+            }
 
             var resolution = Ps3ImgPayloadLocator.Resolve(file, info.PayloadSize);
             if (!resolution.Found)
@@ -309,7 +322,7 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
         var archive = paths.FindSampleFile(Project8Build, "cas_fem_vram.pak.ps3");
         Assert.SkipWhen(archive == null, "cas_fem_vram.pak.ps3 not present");
 
-        var entries = PakArchive.GetTypedEntries(archive!);
+        var entries = PakArchive.GetTypedEntries(archive);
 
         Assert.Equal(14, entries.Count(entry =>
             entry.TypeHash == Ps3ImgPayloadLocator.PayloadType));
@@ -366,7 +379,9 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
     private static IEnumerable<(byte R, byte G, byte B, byte A)> Pixels(byte[] rgba)
     {
         for (var i = 0; i < rgba.Length; i += 4)
+        {
             yield return (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
+        }
     }
 
     private static void AssertPixel(
@@ -419,7 +434,10 @@ public sealed class Ps3ImgFileTests(TestPaths paths)
             foreach (var extension in extensions)
             {
                 var bytes = TryReadCompanion(stem + extension);
-                if (bytes != null) return bytes;
+                if (bytes != null)
+                {
+                    return bytes;
+                }
             }
 
             return null;

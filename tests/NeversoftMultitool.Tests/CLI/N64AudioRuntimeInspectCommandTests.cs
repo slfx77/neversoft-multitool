@@ -229,20 +229,20 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
         File.WriteAllBytes(malformed, rom);
 
         var absent = Path.Combine(temp.Path, "absent", "runtime.json");
-        Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(malformed, absent));
+        Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(malformed, absent, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(Path.GetDirectoryName(absent)));
 
         var existing = Path.Combine(temp.Path, "existing.json");
         const string sentinel = "existing output must survive";
         File.WriteAllText(existing, sentinel);
-        Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(malformed, existing));
+        Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(malformed, existing, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(sentinel, File.ReadAllText(existing));
 
         var standalone = Path.Combine(temp.Path, "bank.ptr.n64");
         File.WriteAllBytes(standalone, [1, 2, 3, 4]);
         Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(
             standalone,
-            Path.Combine(temp.Path, "standalone.json")));
+            Path.Combine(temp.Path, "standalone.json"), cancellationToken: TestContext.Current.CancellationToken));
 
         var command = N64AudioRuntimeInspectCommand.Create();
         Assert.Equal("n64-audio-runtime-inspect", command.Name);
@@ -256,7 +256,7 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
 
         var missing = Path.Combine(temp.Path, "missing.z64");
         var missingOutput = Path.Combine(temp.Path, "missing.json");
-        Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(missing, missingOutput));
+        Assert.Equal(1, N64AudioRuntimeInspectCommand.Execute(missing, missingOutput, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(missingOutput));
     }
 
@@ -282,15 +282,12 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
         var alias = Path.Combine(temp.Path, ".", Path.GetFileName(input));
         var resolverCalls = 0;
 
-        var result = N64AudioRuntimeInspectCommand.Execute(
-            input,
-            alias,
-            path =>
+        var result = N64AudioRuntimeInspectCommand.Execute(input, alias, path =>
             {
                 resolverCalls++;
                 Assert.Equal(input, path);
                 return profile;
-            });
+            }, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, result);
         Assert.Equal(1, resolverCalls);
@@ -330,7 +327,7 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
         {
             var romPath = paths.FindSampleFile(expected.Build, expected.RomName);
             Assert.SkipWhen(romPath == null, $"{expected.Build} ROM sample not available");
-            var rom = File.ReadAllBytes(romPath!);
+            var rom = File.ReadAllBytes(romPath);
             Assert.Equal(expected.RomSha256, Hash(rom));
             Assert.Equal(0x45, rom[CountryCodeRomOffset]);
 
@@ -416,7 +413,7 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
 
             using var temp = new TempDirectory();
             var output = Path.Combine(temp.Path, "nested", "runtime.json");
-            Assert.Equal(0, N64AudioRuntimeInspectCommand.Execute(romPath!, output));
+            Assert.Equal(0, N64AudioRuntimeInspectCommand.Execute(romPath, output));
             using var json = JsonDocument.Parse(File.ReadAllText(output));
             var root = json.RootElement;
             Assert.Equal(expected.RomName, root.GetProperty("inputSource").GetString());
@@ -503,7 +500,9 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
         for (var offset = 0; offset <= data.Length - sequence.Length; offset++)
         {
             if (data.AsSpan(offset, sequence.Length).SequenceEqual(sequence))
+            {
                 count++;
+            }
         }
 
         return count;
@@ -624,7 +623,9 @@ public sealed class N64AudioRuntimeInspectCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

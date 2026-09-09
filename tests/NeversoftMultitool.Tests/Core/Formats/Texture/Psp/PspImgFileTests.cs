@@ -166,7 +166,9 @@ public class PspImgFileTests(TestPaths paths)
             Assert.True(PspImgFile.IsPspImg(data), $"Discriminator rejected {file}");
             var result = PspImgFile.Parse(data);
             if (!result.Success || result.Textures.Count != 1 || result.Textures[0].Pixels == null)
+            {
                 failures.Add($"{Path.GetRelativePath(root, file)}: {result.ErrorMessage ?? "no texture"}");
+            }
         }
 
         Assert.True(failures.Count == 0,

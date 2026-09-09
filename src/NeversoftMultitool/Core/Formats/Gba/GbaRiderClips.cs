@@ -59,11 +59,11 @@ public static class GbaRiderClips
             return entries;
         }
 
-        var s3d = TryFindS3dModel(rom, record);
-        if (s3d != null)
+        var s3D = TryFindS3DModel(rom, record);
+        if (s3D != null)
         {
-            var entries = new List<Entry>(s3d.ClipCount);
-            foreach (var clip in GbaS3DModel.ReadClips(s3d))
+            var entries = new List<Entry>(s3D.ClipCount);
+            foreach (var clip in GbaS3DModel.ReadClips(s3D))
             {
                 entries.Add(new Entry(clip.Index, clip.FrameCount, clip.FrameCount, null));
             }
@@ -93,7 +93,7 @@ public static class GbaRiderClips
     ///     The S3D model whose header this record is, or the cart's rider
     ///     (the only multi-part model) when none is given.
     /// </summary>
-    private static GbaS3DModel.ModelInfo? TryFindS3dModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
+    private static GbaS3DModel.ModelInfo? TryFindS3DModel(ReadOnlySpan<byte> rom, ReadOnlySpan<byte> record)
     {
         // FindModels needs the array; the span here is always over one.
         var models = GbaS3DModel.FindModels(rom.ToArray());
@@ -162,7 +162,7 @@ public static class GbaRiderClips
             return thps3.Rider.VertexCount;
         }
 
-        return TryFindS3dModel(rom, record)?.VertexCount
+        return TryFindS3DModel(rom, record)?.VertexCount
                ?? TryFindThps4Model(rom, record)?.VertexCount;
     }
 

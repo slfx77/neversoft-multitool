@@ -85,26 +85,30 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
             var lowestWall = int.MaxValue;
             var wallCount = 0;
             for (var y = 0; y < grid.Height; y++)
-            for (var x = 0; x < grid.Width; x++)
             {
-                seen[grid.HeightObjectAt(x, y)] = true;
-                var sampled = grid.SampleCell(rom, x, y, 3);
-                foreach (var height in sampled)
+                for (var x = 0; x < grid.Width; x++)
                 {
-                    BitConverter.TryWriteBytes(bytes, height);
-                    digest.AppendData(bytes);
-                }
+                    seen[grid.HeightObjectAt(x, y)] = true;
+                    var sampled = grid.SampleCell(rom, x, y, 3);
+                    foreach (var height in sampled)
+                    {
+                        BitConverter.TryWriteBytes(bytes, height);
+                        digest.AppendData(bytes);
+                    }
 
-                var cellMaximum = sampled.Max();
-                if (cellMaximum <= 30 * 4096)
-                    highestLive = Math.Max(highestLive, cellMaximum);
-                else
-                {
-                    lowestWall = Math.Min(lowestWall, cellMaximum);
-                    wallCount++;
-                }
+                    var cellMaximum = sampled.Max();
+                    if (cellMaximum <= 30 * 4096)
+                    {
+                        highestLive = Math.Max(highestLive, cellMaximum);
+                    }
+                    else
+                    {
+                        lowestWall = Math.Min(lowestWall, cellMaximum);
+                        wallCount++;
+                    }
 
-                cells++;
+                    cells++;
+                }
             }
 
             seenCounts.Add(seen.Count(value => value));
@@ -149,7 +153,10 @@ public sealed class GbaThps3CollisionSurfaceTests(TestPaths paths)
 
         var diagonal = new HashSet<(int, int)>();
         for (var shape = 9; shape <= 12; shape++)
+        {
             Assert.True(diagonal.Add(GbaThps3CollisionSurface.ShapeTransform(shape, 0x0400, 0x0900)));
+        }
+
         Assert.Equal(4, diagonal.Count);
     }
 

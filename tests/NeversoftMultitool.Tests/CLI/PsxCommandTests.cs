@@ -231,7 +231,10 @@ public sealed class PsxCommandTests
         writer.Write(uint.MaxValue); // tagged-chunk terminator
         writer.Write((uint)textureNameHashes.Length);
         foreach (var hash in textureNameHashes)
+        {
             writer.Write(hash);
+        }
+
         writer.Write(0u); // 4-bit palette count
         writer.Write(0u); // 8-bit palette count
     }
@@ -287,7 +290,9 @@ public sealed class PsxCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

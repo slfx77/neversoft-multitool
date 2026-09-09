@@ -122,7 +122,7 @@ public static class PgSceneRenderer
             Add(new PgSceneDrawCall(layer, placement, "fillTriangle", clip, x, y,
                     checked(Math.Max(a.X, Math.Max(b.X, c.X)) - x + 1),
                     checked(Math.Max(a.Y, Math.Max(b.Y, c.Y)) - y + 1), color.ToArray(), null, [a, b, c], null)
-                { Api = profile.TriangleApi });
+            { Api = profile.TriangleApi });
         }
 
         PgSceneImage? Image(int slot, int index)

@@ -34,11 +34,11 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         var bank = EmptyPlayableBank();
         using var destination = new ObservedStream();
         var allocated = GC.GetAllocatedBytesForCurrentThread();
-        var error = Assert.Throws<InvalidDataException>(() => SeqSynthesizer.WriteWave(destination, song, bank));
+        var error = Assert.Throws<InvalidDataException>(() => SeqSynthesizer.WriteWave(destination, song, bank, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("RIFF", error.Message);
         Assert.Equal(0, destination.Length);
         Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - allocated, 0, 1_000_000);
-        Assert.Throws<InvalidDataException>(() => SeqSynthesizer.Render(song, bank));
+        Assert.Throws<InvalidDataException>(() => SeqSynthesizer.Render(song, bank, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -98,13 +98,23 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
                         () =>
                         {
                             stagedBytes = file.Length;
-                            if (ioFailure) throw new IOException("Injected PCM destination failure");
+                            if (ioFailure)
+                            {
+                                throw new IOException("Injected PCM destination failure");
+                            }
                         });
                     SeqSynthesizer.WriteWave(observed, SilentSong(48), EmptyPlayableBank(), cancellationToken: cancellation.Token);
                 }, cancellation.Token));
 
-            if (ioFailure) Assert.IsType<IOException>(error);
-            else Assert.IsType<OperationCanceledException>(error);
+            if (ioFailure)
+            {
+                Assert.IsType<IOException>(error);
+            }
+            else
+            {
+                Assert.IsType<OperationCanceledException>(error);
+            }
+
             Assert.Equal(44 + 8192 * 4, stagedBytes);
             Assert.Equal(originalWave, File.ReadAllBytes(output));
             Assert.Equal(songBytes, File.ReadAllBytes(source));
@@ -132,24 +142,26 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         var song = SilentSong(48);
         song = new SeqFile
         {
-            Resolution = song.Resolution, InitialTempoMicroseconds = song.InitialTempoMicroseconds,
-            TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2,
+            Resolution = song.Resolution,
+            InitialTempoMicroseconds = song.InitialTempoMicroseconds,
+            TimeSignatureNumerator = 4,
+            TimeSignatureDenominatorPower = 2,
             Events = new GatedEvents(song.Events, entered, release)
         };
         var bank = EmptyPlayableBank();
-        var render = Task.Run(() => SeqSynthesizer.WriteWave(destination, song, bank, cancellationToken: cancellation.Token));
+        var render = Task.Run(() => SeqSynthesizer.WriteWave(destination, song, bank, cancellationToken: cancellation.Token), CancellationToken.None);
         try
         {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "Renderer did not enter event planning.");
-            cancellation.Cancel();
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken), "Renderer did not enter event planning.");
+            await cancellation.CancelAsync();
             release.Set();
             await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-                await render.WaitAsync(TimeSpan.FromSeconds(5)));
+                await render.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             Assert.Equal(0, destination.Length);
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             release.Set();
             // Join the exact owned, short-fixture task before disposing its resources.
             try
@@ -158,6 +170,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
             }
             catch (OperationCanceledException)
             {
+                // Cancellation is expected; await the worker before disposing its resources.
             }
         }
     }
@@ -175,12 +188,12 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
         var songHash = SHA256.HashData(songBytes);
         var bankHash = SHA256.HashData(bankBytes);
         Assert.Equal("5FC5D4BB543401A4B8F773887A2E93118B104CA64557AB02DEB41DCDC4B62BEA", Convert.ToHexString(songHash));
-        var song = Assert.IsType<SeqFile>(SeqFile.Parse(songBytes));
+        var song = Assert.IsType<SeqFile>(SeqFile.Parse(songBytes, cancellationToken: TestContext.Current.CancellationToken));
         var bank = Assert.IsType<VabProgramSet>(VabProgramSet.Parse(bankBytes));
         using var destination = new ObservedStream();
         var allocated = GC.GetAllocatedBytesForCurrentThread();
 
-        var frames = SeqSynthesizer.WriteWave(destination, song, bank);
+        var frames = SeqSynthesizer.WriteWave(destination, song, bank, cancellationToken: TestContext.Current.CancellationToken);
 
         var bytesAllocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
         const int expectedFrames = 46_369_078;
@@ -205,8 +218,10 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
     {
         return new SeqFile
         {
-            Resolution = 480, InitialTempoMicroseconds = 500_000,
-            TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2,
+            Resolution = 480,
+            InitialTempoMicroseconds = 500_000,
+            TimeSignatureNumerator = 4,
+            TimeSignatureDenominatorPower = 2,
             Events = [new SeqEvent(endTick, SeqEventType.EndOfTrack, 0, 0, 0)]
         };
     }
@@ -223,8 +238,13 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
     private static string RepositoryOutputRoot()
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
+        }
+
         throw new DirectoryNotFoundException("Repository TestOutput root was not found.");
     }
 
@@ -242,7 +262,10 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
             {
                 entered.Set();
                 if (!release.Wait(TimeSpan.FromSeconds(5)))
+                {
                     throw new TimeoutException("Test did not release the renderer's event gate.");
+                }
+
                 return events[index];
             }
         }
@@ -291,12 +314,19 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
             MaximumWrite = Math.Max(MaximumWrite, buffer.Length);
             _hash.AppendData(buffer);
             var headerBytes = (int)Math.Min(buffer.Length, Math.Max(0, 44 - _length));
-            if (headerBytes > 0) buffer[..headerBytes].CopyTo(Header.AsSpan((int)_length));
+            if (headerBytes > 0)
+            {
+                buffer[..headerBytes].CopyTo(Header.AsSpan((int)_length));
+            }
+
             var pcm = buffer[headerBytes..];
             var pcmPosition = Math.Max(0, _length - 44);
             var energyBytes = (int)Math.Min(pcm.Length, Math.Max(0, 20 * 44100 * 4L - pcmPosition));
             for (var i = 0; i + 1 < energyBytes; i += 2)
+            {
                 FirstTwentySecondsEnergy += Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(pcm[i..]));
+            }
+
             _length += buffer.Length;
             if (!pcm.IsEmpty)
             {
@@ -332,7 +362,11 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) _hash.Dispose();
+            if (disposing)
+            {
+                _hash.Dispose();
+            }
+
             base.Dispose(disposing);
         }
     }

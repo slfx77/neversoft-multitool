@@ -19,10 +19,18 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         {
             var before = Bytes(row, "beforeHex");
             sequencer.RestoreNativeState(before);
-            var result = sequencer.AdvanceCall();
+            var result = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
             Equal(row, result);
-            foreach (var command in result.Commands) kinds.Add(command.Opcode);
-            if (before[18] == 1) selectors++;
+            foreach (var command in result.Commands)
+            {
+                kinds.Add(command.Opcode);
+            }
+
+            if (before[18] == 1)
+            {
+                selectors++;
+            }
+
             var sourceBytes = result.Commands.Sum(visit =>
                 catalog.ScriptCommands.Single(command => command.Address == visit.Address).Source.Bytes);
             Assert.Equal(sourceBytes + (before[18] == 1 ? 2 : 0), result.SourceRecordBytes);
@@ -46,7 +54,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
             // These are paired native calls. Replacing the complete input is
             // intentional: art drains and controller writes occurred between them.
             sequencer.RestoreNativeState(Bytes(row, "beforeHex"), ordinal);
-            var result = sequencer.AdvanceCall();
+            var result = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
             Equal(row, result, ordinal);
             ordinal = result.State.CommandOrdinal;
         }
@@ -65,9 +73,9 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         foreach (var busy in new[] { 0, 1, 2, 3, 4 })
         {
             sequencer.RestoreNativeState(Case($"art-busy-{busy}-same-True"));
-            Assert.Equal("sameRequestFastPath", sequencer.AdvanceCall().Commands[0].Outcome);
+            Assert.Equal("sameRequestFastPath", sequencer.AdvanceCall(token: TestContext.Current.CancellationToken).Commands[0].Outcome);
             sequencer.RestoreNativeState(Case($"art-busy-{busy}-same-False"));
-            var request = sequencer.AdvanceCall();
+            var request = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
             Assert.Equal((busy & 3) != 0 ? "artBusy" : "artRequested", request.Commands[0].Outcome);
             if ((busy & 3) == 0)
             {
@@ -76,8 +84,11 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
             }
 
             sequencer.RestoreNativeState(Case($"mode-busy-{busy}"));
-            var mode = sequencer.AdvanceCall();
-            if (busy != 0) Assert.Equal("artBusy", mode.ReturnReason);
+            var mode = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
+            if (busy != 0)
+            {
+                Assert.Equal("artBusy", mode.ReturnReason);
+            }
         }
 
         byte[] Case(string name)
@@ -95,7 +106,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         var row = golden.RootElement.GetProperty("source").EnumerateArray()
             .Single(value => value.GetProperty("name").GetString() == "wait-counter-1");
         var sequencer = GbcThps2SpriteSequencer.Restore(catalog, Bytes(row, "beforeHex"));
-        var result = sequencer.AdvanceCall();
+        var result = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
         Assert.Equal("wait", result.ReturnReason);
         Assert.Single(result.Commands);
         Assert.Equal(0, result.State.WaitCounter);
@@ -104,11 +115,11 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         var native = result.State.CopyNativeBytes();
         BinaryPrimitives.WriteUInt16LittleEndian(native.AsSpan(19), stop.Address);
         sequencer.RestoreNativeState(native);
-        result = sequencer.AdvanceCall();
+        result = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
         Assert.Equal("stopped", result.ReturnReason);
         Assert.Equal(0, result.State.Phase);
         Assert.Equal(stop.Address, result.State.ScriptAddressOrSelector);
-        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -127,7 +138,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         Assert.Equal(Bytes(row, "beforeHex"), snapshot.NativeBytes);
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)snapshot.NativeBytes)[0] = 0);
         var restored = GbcThps2SpriteSequencer.Restore(catalog, snapshot);
-        var result = restored.AdvanceCall();
+        var result = restored.AdvanceCall(token: TestContext.Current.CancellationToken);
         Equal(row, result, 71);
         Assert.Equal(snapshot.NativeBytes, sequencer.CaptureState().NativeBytes);
         Assert.Throws<ArgumentException>(() => sequencer.RestoreNativeState(new byte[42]));
@@ -150,18 +161,18 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
         Assert.Equal(bytes, sequencer.CaptureState().NativeBytes);
         Assert.Equal(9UL, sequencer.CaptureState().CommandOrdinal);
         sequencer.RestoreNativeState(bytes, ulong.MaxValue);
-        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
         Assert.Equal(bytes, sequencer.CaptureState().NativeBytes);
         Assert.Equal(ulong.MaxValue, sequencer.CaptureState().CommandOrdinal);
         var invalid = (byte[])bytes.Clone();
         invalid[19] = invalid[20] = 0;
         sequencer.RestoreNativeState(invalid);
-        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
         Assert.Equal(invalid, sequencer.CaptureState().NativeBytes);
         invalid[18] = 1;
         invalid[19] = (byte)catalog.ScriptRoots.First(root => root.IsNull).Index;
         sequencer.RestoreNativeState(invalid);
-        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
         Assert.Equal(invalid, sequencer.CaptureState().NativeBytes);
 
         void Reject(Action action)
@@ -195,7 +206,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path is null, "THPS2 GBC cartridge not available");
-        return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path!));
+        return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path));
     }
 
     private JsonDocument Golden()

@@ -1,4 +1,4 @@
-﻿using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 
@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 ///     Pins the THPS2 GBA 3D skater model: the content-located header/clip/frame
 ///     complex, the shared-mesh + per-character-colour split, and the GLB
 ///     conversion. Every structural number here was derived by closure arithmetic
-///     during the original decode (see GbaSkaterModel) — a change means the locate
+///     during the original decode (see GbaSkaterModel) — a change means the locator
 ///     regressed, not that the ROM did.
 /// </summary>
 public sealed class GbaSkaterModelTests(TestPaths paths)
@@ -21,13 +21,13 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var model = GbaSkaterModel.TryLocate(rom);
         Assert.NotNull(model);
 
         // The header identity also matches a second, clipless mesh header earlier in
-        // the ROM (0x744C98) — the locate must walk past it to the skater complex.
+        // the ROM (0x744C98) — the locator must walk past it to the skater complex.
         Assert.Equal(0x775CDC, model.HeaderOffset);
         Assert.Equal(864, model.FrameStride);
         Assert.Equal(new byte[] { 6, 16, 18, 4, 99, 3, 26, 0 }, model.VertCounts);
@@ -53,7 +53,7 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
 
         var faces = GbaSkaterModel.ReadFaces(rom, model);
@@ -77,8 +77,12 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
         var clips = GbaSkaterModel.ReadClips(rom, model);
         Assert.Equal(221, clips.Count);
         foreach (var clip in clips)
+        {
             for (var t = clip.TickStart; t < clip.TickStart + clip.TickCount; t++)
+            {
                 Assert.InRange(GbaSkaterModel.FrameForTick(rom, model, t), 0, model.FrameCount - 1);
+            }
+        }
     }
 
     [Fact]
@@ -86,15 +90,17 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
 
         // Every character/outfit decodes a full 46-material colour set.
         for (var c = 0; c < model.CharacterCount; c++)
+        {
             Assert.NotNull(GbaSkaterModel.TryGetMaterialColors(rom, model, c, 0));
+        }
 
         // Spider-Man's suit is the can't-pass-by-accident check: material 0 is a
-        // red ramp (184,8,24 mid shade) and material 3 a blue one (24,24,176) —
+        // red ramp (184,8,24 middle shade) and material 3 a blue one (24,24,176) —
         // dominance, not exact shades, so the pin survives ramp-shade policy
         // changes.
         var spidey = GbaSkaterModel.TryGetMaterialColors(rom, model, 13, 0)!;
@@ -118,7 +124,7 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
 
         var masks = Enumerable.Range(0, model.CharacterCount)
@@ -180,7 +186,7 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
         // 3D riders: Downhill Jam, for example, has its own independently decoded
         // rider container. None closes as THPS2's header + clip/remap + roster
         // complex, so routing them through the THPS2 decoder would be fabricated.
-        Assert.Null(GbaSkaterModel.TryLocate(File.ReadAllBytes(path!)));
+        Assert.Null(GbaSkaterModel.TryLocate(File.ReadAllBytes(path)));
     }
 
     [CorpusFact]
@@ -188,7 +194,7 @@ public sealed class GbaSkaterModelTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom)!;
 
         var record = rom.AsSpan(model.CharacterTableOffset + 13 * 0x4C, 0x4C).ToArray();

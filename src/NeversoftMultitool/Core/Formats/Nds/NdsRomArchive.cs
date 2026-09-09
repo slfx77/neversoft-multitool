@@ -171,7 +171,7 @@ public static class NdsRomArchive
             return;
         }
 
-        var fat = ReadFat(rom, out _);
+        var fat = ReadFat(rom);
         for (long i = 0; i + 32 <= tableSize; i += 32)
         {
             var record = tableOff + i;
@@ -197,10 +197,10 @@ public static class NdsRomArchive
         }
     }
 
-    private static List<(long Start, long End)> ReadFat(byte[] rom, out uint fatSize)
+    private static List<(long Start, long End)> ReadFat(byte[] rom)
     {
         var fatOff = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(0x48));
-        fatSize = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(0x4C));
+        var fatSize = BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(0x4C));
         var slots = (int)(fatSize / 8);
         var fat = new List<(long, long)>(slots);
         for (var i = 0; i < slots; i++)
@@ -215,7 +215,7 @@ public static class NdsRomArchive
 
     private static void AddNitroEntries(byte[] rom, List<ArchiveEntry> entries)
     {
-        var fat = ReadFat(rom, out _);
+        var fat = ReadFat(rom);
         var fntOff = (int)BinaryPrimitives.ReadUInt32LittleEndian(rom.AsSpan(0x40));
 
         // Main table: record i = {u32 subTableOffset, u16 firstFileId, u16 parentId|dirCount}.
@@ -245,7 +245,7 @@ public static class NdsRomArchive
         // Walk each directory's sub-table once, collecting its own name (for
         // directories) and its files. Full paths are then assembled from the
         // parent chain (record 0 is the root, parent field is a count there).
-        var localName = new string[dirCount]; // this dir's own name
+        var localName = new string?[dirCount]; // this dir's own name, if its parent table supplied one
         localName[0] = "";
         var files = new List<(int DirIndex, string Name, int FileId)>();
         for (var i = 0; i < dirCount; i++)
@@ -314,7 +314,7 @@ public static class NdsRomArchive
         }
     }
 
-    private static string BuildDirPath(int dirIndex, string[] localName, int[] parentId)
+    private static string BuildDirPath(int dirIndex, string?[] localName, int[] parentId)
     {
         if (dirIndex == 0)
         {

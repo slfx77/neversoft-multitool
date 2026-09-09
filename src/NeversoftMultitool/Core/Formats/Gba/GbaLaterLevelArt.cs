@@ -82,12 +82,6 @@ public static class GbaLaterLevelArt
     /// <summary>A field with no flags byte: the engine always decompresses it.</summary>
     public const int AlwaysCompressed = -1;
 
-    /// <summary>True when this ROM carries a later-cart art table.</summary>
-    public static bool IsLaterLevelRom(ReadOnlySpan<byte> rom)
-    {
-        return FindLevels(rom).Count > 0;
-    }
-
     /// <summary>Every level this ROM's art table describes, in table order.</summary>
     public static List<LaterLevel> FindLevels(ReadOnlySpan<byte> rom)
     {
@@ -179,9 +173,9 @@ public static class GbaLaterLevelArt
             for (var y = 0; y < plane.Height; y++)
             {
                 for (var x = 0; x < plane.Width; x++)
-            {
-                var metatile = plane.Metatiles[y * plane.Width + x];
-                if (metatile >= payloads.MetatileCount)
+                {
+                    var metatile = plane.Metatiles[y * plane.Width + x];
+                    if (metatile >= payloads.MetatileCount)
                     {
                         return null;
                     }
@@ -194,14 +188,14 @@ public static class GbaLaterLevelArt
                     }
 
                     var px = x * ColourMetatilePixels;
-                var py = y * ColourMetatilePixels;
-                for (var quad = 0; quad < 4; quad++)
-                {
-                    var tileRef = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(
-                        payloads.MetatileTableOffset
-                        + metatile * ColourMetatileBytes + quad * 2, 2));
-                    var tile = tileRef & 0x3FFF;
-                    if (tile >= payloads.TileCount)
+                    var py = y * ColourMetatilePixels;
+                    for (var quad = 0; quad < 4; quad++)
+                    {
+                        var tileRef = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(
+                            payloads.MetatileTableOffset
+                            + metatile * ColourMetatileBytes + quad * 2, 2));
+                        var tile = tileRef & 0x3FFF;
+                        if (tile >= payloads.TileCount)
                         {
                             return null;
                         }
@@ -218,8 +212,8 @@ public static class GbaLaterLevelArt
                         px + quad % 2 * ColourTilePixels,
                         py + quad / 2 * ColourTilePixels,
                         rgba, width, height);
+                    }
                 }
-            }
             }
         }
 
@@ -303,15 +297,6 @@ public static class GbaLaterLevelArt
         return new GbaLevelImages.GbaLevelRender(width, height, rgba);
     }
 
-    /// <summary>
-    ///     Compatibility alias for the original decoder, which was published before
-    ///     its payload was identified as an occlusion mask.
-    /// </summary>
-    public static GbaLevelImages.GbaLevelRender? Render(ReadOnlySpan<byte> rom, LaterLevel level)
-    {
-        return RenderOcclusionMask(rom, level);
-    }
-
     private static ColourPayloads? ReadColourPayloads(ReadOnlySpan<byte> rom, LaterLevel level)
     {
         var rec = level.LevelRecordOffset;
@@ -369,8 +354,8 @@ public static class GbaLaterLevelArt
                     return null;
                 }
             }
-            else if (plane.Value.Width is < 1 || plane.Value.Width > expectedW + 1
-                                              || plane.Value.Height is < 1 || plane.Value.Height > expectedH + 1)
+            else if (plane.Value.Width < 1 || plane.Value.Width > expectedW + 1
+                                              || plane.Value.Height < 1 || plane.Value.Height > expectedH + 1)
             {
                 return null;
             }
@@ -426,10 +411,10 @@ public static class GbaLaterLevelArt
         for (var metatile = 0; metatile < metatileCount; metatile++)
         {
             for (var quad = 0; quad < 4; quad++)
-        {
-            var tileRef = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(
-                metatileTable + metatile * ColourMetatileBytes + quad * 2, 2));
-            if ((tileRef & 0x3FFF) >= tileCount)
+            {
+                var tileRef = BinaryPrimitives.ReadUInt16LittleEndian(rom.Slice(
+                    metatileTable + metatile * ColourMetatileBytes + quad * 2, 2));
+                if ((tileRef & 0x3FFF) >= tileCount)
                 {
                     return null;
                 }
@@ -688,33 +673,33 @@ public static class GbaLaterLevelArt
         for (var gy = 0; gy < gridH; gy++)
         {
             for (var gx = 0; gx < gridW; gx++)
-        {
-            var index = baseCell + gy * rec[4] + gx;
-            if (index < 0 || index * 2 + 2 > p.Grids.Length)
+            {
+                var index = baseCell + gy * rec[4] + gx;
+                if (index < 0 || index * 2 + 2 > p.Grids.Length)
                 {
                     continue;
                 }
 
                 var metatile = BinaryPrimitives.ReadUInt16LittleEndian(p.Grids.AsSpan(index * 2, 2));
-            if (metatile >= metatileCount)
+                if (metatile >= metatileCount)
                 {
                     continue;
                 }
 
                 for (var quad = 0; quad < 4; quad++)
-            {
-                var element = BinaryPrimitives.ReadUInt16LittleEndian(
-                    p.Metatiles.AsSpan(metatile * MetatileBytes + quad * 2, 2));
-                if (element == 0 || element >= elementCount)
+                {
+                    var element = BinaryPrimitives.ReadUInt16LittleEndian(
+                        p.Metatiles.AsSpan(metatile * MetatileBytes + quad * 2, 2));
+                    if (element == 0 || element >= elementCount)
                     {
                         continue;
                     }
 
                     var px = originX + rec[0] + gx * MetatilePixels + quad % 2 * ElementPixels;
-                var py = originY + rec[1] + gy * MetatilePixels + quad / 2 * ElementPixels;
-                BlitElement(p.Elements, element, px, py, rgba, width, height);
+                    var py = originY + rec[1] + gy * MetatilePixels + quad / 2 * ElementPixels;
+                    BlitElement(p.Elements, element, px, py, rgba, width, height);
+                }
             }
-        }
         }
     }
 

@@ -24,9 +24,6 @@ public readonly record struct PspGeWeightStatistics
     public int PositiveCount7 { get; init; }
     public int PositiveCount8 { get; init; }
 
-    public int WideDeclaredVertexCount => checked(
-        DeclaredWidth5 + DeclaredWidth6 + DeclaredWidth7 + DeclaredWidth8);
-
     /// <summary>
     ///     The widest weight count that any draw actually used, or zero when none did.
     /// </summary>

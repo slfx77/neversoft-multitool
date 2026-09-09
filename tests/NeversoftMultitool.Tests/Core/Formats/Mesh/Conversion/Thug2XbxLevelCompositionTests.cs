@@ -18,13 +18,13 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
     [Fact]
     public void UniqueOwnerSelectionRejectsCaseFoldedAmbiguity()
     {
-        Assert.Null(Thug2XbxLevelManifest.SelectUniqueOwnedPath([], "AP"));
+        Assert.Null(Thug2XbxLevelManifest.SelectUniqueOwnedPath([], "AP", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(
             Path.Combine("root", "AP"),
             Thug2XbxLevelManifest.SelectUniqueOwnedPath(
-                [Path.Combine("root", "AP")], "ap"));
+                [Path.Combine("root", "AP")], "ap", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(Thug2XbxLevelManifest.SelectUniqueOwnedPath(
-            [Path.Combine("a", "AP"), Path.Combine("b", "ap")], "AP"));
+            [Path.Combine("a", "AP"), Path.Combine("b", "ap")], "AP", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [CorpusFact]
@@ -33,7 +33,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         var owners = FindAllOwners();
         Assert.SkipWhen(owners == null,
             "THUG2 Xbox and Windows final builds are not both available");
-        Assert.Equal(60, owners!.Length);
+        Assert.Equal(60, owners.Length);
         Assert.Equal(15, owners.Count(static owner =>
             owner.Composition.SourceLayout ==
             Thug2XbxLevelManifest.Layout.XboxExtractedPre));
@@ -106,7 +106,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
                 true);
             Assert.NotNull(collision);
             collisionBytes += new FileInfo(owner.Composition.CollisionPath!).Length;
-            collisionObjects += collision!.Objects.Length;
+            collisionObjects += collision.Objects.Length;
             collisionVertices += collision.TotalVertices;
             collisionFaces += collision.TotalTriangles;
             var sceneChecksums = main.Sectors
@@ -140,7 +140,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         Assert.SkipWhen(owners == null,
             "THUG2 Xbox and Windows final builds are not both available");
 
-        var xbox = ByLevel(owners!, Thug2XbxLevelManifest.Layout.XboxExtractedPre, false);
+        var xbox = ByLevel(owners, Thug2XbxLevelManifest.Layout.XboxExtractedPre, false);
         var windowsPre = ByLevel(
             owners, Thug2XbxLevelManifest.Layout.WindowsExtractedPre, false);
         var windowsNormal = ByLevel(
@@ -176,9 +176,14 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
                 StringComparison.OrdinalIgnoreCase);
 
             if (FilesEqual(xbox[level].Path, windowsNormal[level].Path))
+            {
                 xboxWindowsIdenticalMains++;
+            }
+
             if (FilesEqual(windowsNormal[level].Path, windowsNetwork[level].Path))
+            {
                 normalNetworkIdenticalMains++;
+            }
         }
 
         Assert.Equal(10, xboxWindowsIdenticalMains);
@@ -193,7 +198,7 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
             "THUG2 Xbox and Windows final builds are not both available");
         var parser = new MeshModelParser();
         long emittedTriangles = 0;
-        foreach (var owner in owners!)
+        foreach (var owner in owners)
         {
             TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
             var source = new FileSystemAssetSource(owner.Path);
@@ -229,9 +234,12 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         Assert.InRange(emittedTriangles, 2_000_000, 2_493_816);
 
         var representative = owners.Single(owner =>
-            owner.Composition.SourceLayout == Thug2XbxLevelManifest.Layout.WindowsDirect
-            && !owner.Composition.IsNetworkVariant
-            && owner.Composition.ManifestEntry.LevelName == "AP");
+            owner.Composition is
+            {
+                SourceLayout: Thug2XbxLevelManifest.Layout.WindowsDirect,
+                IsNetworkVariant: false,
+                ManifestEntry.LevelName: "AP"
+            });
         var representativeSource = new FileSystemAssetSource(representative.Path);
         var plain = parser.Parse(Request(representativeSource, false));
         Assert.False(FilesEqual(
@@ -286,16 +294,19 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
         var owners = FindAllOwners();
         Assert.SkipWhen(owners == null,
             "THUG2 Xbox and Windows final builds are not both available");
-        var owner = owners!.Single(candidate =>
-            candidate.Composition.SourceLayout == Thug2XbxLevelManifest.Layout.WindowsDirect
-            && !candidate.Composition.IsNetworkVariant
-            && candidate.Composition.ManifestEntry.LevelName == "AP");
+        var owner = owners.Single(candidate =>
+            candidate.Composition is
+            {
+                SourceLayout: Thug2XbxLevelManifest.Layout.WindowsDirect,
+                IsNetworkVariant: false,
+                ManifestEntry.LevelName: "AP"
+            });
 
         var skySource = new FileSystemAssetSource(owner.Composition.SkyScenePath);
         Assert.True(Thug2XbxLevelManifest.IsCanonicalSceneCandidate(
             skySource, TestContext.Current.CancellationToken));
         Assert.False(Thug2XbxLevelManifest.TryResolve(
-            skySource.FileSystemPath!, out _, TestContext.Current.CancellationToken));
+            skySource.FileSystemPath, out _, TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
             skySource,
             skySource.EntryName,
@@ -378,14 +389,19 @@ public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
     private Owner[]? FindAllOwners()
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var roots = new[]
         {
             Path.Combine(paths.SampleBuildsDir, XboxBuild),
             Path.Combine(paths.SampleBuildsDir, WindowsBuild)
         };
         if (roots.Any(static root => !Directory.Exists(root)))
+        {
             return null;
+        }
 
         return roots.SelectMany(root =>
                 Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))

@@ -163,7 +163,7 @@ internal static class PsxAnimDumpDecoder
     ///     <c>Decomp_GetAnimTransform</c> (DECOMP.cpp:454-481), each entry in
     ///     the hierarchy table is ONE ANIMATION; its compressed data block holds
     ///     <c>numBones × 6</c> channels concatenated as
-    ///     <c>[bone0_ch0..ch5][bone1_ch0..ch5][…][boneN_ch5]</c>. Walking that
+    ///     <c>[bone0_ch0…ch5][bone1_ch0…ch5][…][boneN_ch5]</c>. Walking that
     ///     produces the full per-bone (Rx, Ry, Rz, Tx, Ty, Tz) trajectory for
     ///     all <paramref name="numBones" /> bones across <c>frameCount</c> frames.
     /// </summary>
@@ -183,7 +183,7 @@ internal static class PsxAnimDumpDecoder
 
         // Note: per the THPS2 release source layout, anim entries are NOT
         // sorted by pool offset — animIdx 0 may live at the END of the pool.
-        // So "next entry" doesn't give a meaningful byte budget. Instead we
+        // So "next entry" doesn't give a meaningful byte budget. Instead, we
         // compute a soft budget from "the next pool offset that's larger than
         // ours" (or pool span if none) and let the codec stop naturally at
         // streamLen frames per channel.
@@ -284,10 +284,11 @@ internal static class PsxAnimDumpDecoder
             AnsiConsole.MarkupLine("  [grey]bone | hdr0 hdr1 hdr2 hdr3 hdr4 hdr5 | b0 b1 b2 b3 b4 b5 | total[/]");
             for (var b = 0; b < numBones; b++)
             {
+                var currentBoneIndex = b;
                 var hdrs = string.Join(" ", Enumerable.Range(0, channelsPerBone)
-                    .Select(c => $"0x{perBoneChannelHeaders[b, c]:X2}"));
+                    .Select(c => $"0x{perBoneChannelHeaders[currentBoneIndex, c]:X2}"));
                 var bytes = string.Join(" ", Enumerable.Range(0, channelsPerBone)
-                    .Select(c => perBoneChannelBytes[b, c].ToString("D2")));
+                    .Select(c => perBoneChannelBytes[currentBoneIndex, c].ToString("D2")));
                 AnsiConsole.MarkupLine($"  [grey]{b,4}[/] | {hdrs} | {bytes} |   {perBoneBytes[b],3}");
             }
         }

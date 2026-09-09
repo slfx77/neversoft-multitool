@@ -48,7 +48,10 @@ internal static class PspCutAnimationPlacement
         // Rebase performs the same finite/key validation for OBA as for SKA.
         _ = PspCutAnimationCatalog.Rebase(new SkaAnimation
         {
-            Version = 1, Flags = 0, Duration = segment.EndTime, BoneTracks = [bodyWorldTrack]
+            Version = 1,
+            Flags = 0,
+            Duration = segment.EndTime,
+            BoneTracks = [bodyWorldTrack]
         }, segment);
 
         var neckChain = Array.Empty<int>();
@@ -130,7 +133,8 @@ internal static class PspCutAnimationPlacement
                 $"bone {bone}", cancellationToken);
             tracks[bone] = new SkaBoneTrack
             {
-                BoneIndex = source.BoneIndex, BoneNameChecksum = source.BoneNameChecksum,
+                BoneIndex = source.BoneIndex,
+                BoneNameChecksum = source.BoneNameChecksum,
                 RotationKeys = rotation.Select(key => new SkaRotationKey(
                     key.Time - segment.StartTime, key.Value.Rotation)).ToArray(),
                 TranslationKeys = local.BoneTracks[bone].TranslationKeys
@@ -139,8 +143,10 @@ internal static class PspCutAnimationPlacement
 
         return new SkaAnimation
         {
-            Version = animation.Version, Flags = animation.Flags,
-            Duration = local.Duration, BoneTracks = tracks,
+            Version = animation.Version,
+            Flags = animation.Flags,
+            Duration = local.Duration,
+            BoneTracks = tracks,
             NativePspPose = retainNativePose
                 ? PspNativePoseAnimation.Create(animation, skeleton, bodyWorldTrack, segment, parentSkeleton,
                     parentAnimation)
@@ -152,7 +158,8 @@ internal static class PspCutAnimationPlacement
     {
         return new SkaBoneTrack
         {
-            BoneIndex = source.BoneIndex, BoneNameChecksum = source.BoneNameChecksum,
+            BoneIndex = source.BoneIndex,
+            BoneNameChecksum = source.BoneNameChecksum,
             RotationKeys = keys.Select(key => new SkaRotationKey(key.Time - start, key.Value.Rotation)).ToArray(),
             TranslationKeys = keys.Select(key => new SkaTranslationKey(key.Time - start, key.Value.Translation))
                 .ToArray()

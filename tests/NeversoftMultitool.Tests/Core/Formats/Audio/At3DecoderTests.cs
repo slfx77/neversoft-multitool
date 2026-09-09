@@ -33,7 +33,7 @@ public sealed class At3DecoderTests
     [Fact]
     public void ConvertToWav_NonRiffPayload_SkipsWithoutFailing()
     {
-        var result = At3Decoder.ConvertToWav(new byte[64], "stem", Path.GetTempPath());
+        var result = At3Decoder.ConvertToWav(new byte[64], "stem", Path.GetTempPath(), TestContext.Current.CancellationToken);
 
         Assert.True(result.Skipped);
         Assert.False(result.Success);

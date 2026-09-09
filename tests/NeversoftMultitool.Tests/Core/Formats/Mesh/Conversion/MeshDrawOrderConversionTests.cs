@@ -86,7 +86,10 @@ public sealed class MeshDrawOrderConversionTests
         // along the plane normal. The separation vector now ships as metadata
         // only (magnitude 0.25 along +/-Y).
         foreach (var vertex in overlayMesh.Primitives.Single().Vertices)
+        {
             Assert.Equal(0f, vertex.Position.Y, 6);
+        }
+
         var offset = new Vector3(metadata.BlendOffsetX, metadata.BlendOffsetY, metadata.BlendOffsetZ);
         Assert.Equal(0.25f, offset.Length(), 5);
         Assert.Equal(0.25f, MathF.Abs(offset.Y), 5);
@@ -141,7 +144,9 @@ public sealed class MeshDrawOrderConversionTests
             overlayMesh.Primitives.Single().NativeMetadata.OfType<MeshDrawOrderMetadata>());
         Assert.Equal(0.25f, MathF.Abs(metadata.BlendOffsetY), 5);
         foreach (var vertex in overlayMesh.Primitives.Single().Vertices)
+        {
             Assert.Equal(0f, vertex.Position.Y, 6);
+        }
 
         // Sheet: TWO steps baked, clearing the overlay's one.
         var blendNode = Assert.Single(document.Nodes, static n => n.Name.Contains("__blend"));
@@ -194,7 +199,7 @@ public sealed class MeshDrawOrderConversionTests
         var direction = new Vector3(lift.DirectionX, lift.DirectionY, lift.DirectionZ);
         Assert.Equal(1f, direction.Length(), 4);
         Assert.Equal(1f, MathF.Abs(direction.Y), 4);
-        Assert.False(lift is IMeshDrawOrderExtras);
+        Assert.IsNotAssignableFrom<IMeshDrawOrderExtras>(lift);
     }
 
     [Fact]

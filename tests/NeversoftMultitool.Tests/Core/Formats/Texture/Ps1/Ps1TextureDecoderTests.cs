@@ -28,7 +28,7 @@ public sealed class Ps1TextureDecoderTests
     [Fact]
     public void Extract4BitTexture_MissingComputedPadding_ReturnsNull()
     {
-        using var stream = new MemoryStream(new byte[] { 0x10, 0x00, 0x00 }, false);
+        using var stream = new MemoryStream([0x10, 0x00, 0x00], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = Ps1TextureDecoder.Extract4BitTexture(
@@ -42,7 +42,7 @@ public sealed class Ps1TextureDecoderTests
     [Fact]
     public void Extract4BitTexture_CompletePayload_DecodesExactRgba()
     {
-        using var stream = new MemoryStream(new byte[] { 0x10, 0x00, 0x00, 0x00 }, false);
+        using var stream = new MemoryStream([0x10, 0x00, 0x00, 0x00], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = Ps1TextureDecoder.Extract4BitTexture(
@@ -63,7 +63,7 @@ public sealed class Ps1TextureDecoderTests
     [Fact]
     public void Extract8BitTexture_MissingComputedPadding_ReturnsNull()
     {
-        using var stream = new MemoryStream(new byte[] { 0x00, 0x01, 0x00 }, false);
+        using var stream = new MemoryStream([0x00, 0x01, 0x00], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = Ps1TextureDecoder.Extract8BitTexture(
@@ -95,7 +95,7 @@ public sealed class Ps1TextureDecoderTests
     [Fact]
     public void Extract8BitTexture_CompletePayload_DecodesExactRgba()
     {
-        using var stream = new MemoryStream(new byte[] { 0x00, 0x01, 0x00, 0x00 }, false);
+        using var stream = new MemoryStream([0x00, 0x01, 0x00, 0x00], false);
         using var reader = new BinaryReader(stream);
 
         var pixels = Ps1TextureDecoder.Extract8BitTexture(

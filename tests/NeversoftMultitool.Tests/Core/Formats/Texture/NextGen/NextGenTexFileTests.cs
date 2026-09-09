@@ -294,11 +294,12 @@ public class NextGenTexFileTests(TestPaths paths)
         {
             var dataRoot = CreatePs3DataRoot(root.FullName);
             var dictionary = BuildSinglePs3ArgbDictionary();
-            foreach (var (name, payload) in new[]
-                     {
-                         ("first", new byte[] { 255, 10, 20, 30 }),
-                         ("second", new byte[] { 255, 40, 50, 60 })
-                     })
+            (string Name, byte[] Payload)[] candidates =
+            [
+                ("first", [255, 10, 20, 30]),
+                ("second", [255, 40, 50, 60])
+            ];
+            foreach (var (name, payload) in candidates)
             {
                 var directory = Directory.CreateDirectory(Path.Combine(dataRoot, name));
                 File.WriteAllBytes(Path.Combine(directory.FullName, name + ".tex.ps3"), dictionary);
@@ -517,7 +518,7 @@ public class NextGenTexFileTests(TestPaths paths)
                 (NextGenVramTwinLocator.TexDescriptorType, collidingNameCrc, targetDictionary)));
             File.WriteAllBytes(vramPath, BuildCompactPs3Pak(
                 (NextGenVramTwinLocator.VtexPayloadType, collidingNameCrc,
-                    new byte[] { 255, 10, 20, 30 })));
+                    [255, 10, 20, 30])));
 
             var descriptors = PakArchive.GetTypedEntries(mainPath);
             Assert.Equal(2, descriptors.Count);
@@ -619,7 +620,7 @@ public class NextGenTexFileTests(TestPaths paths)
         var file = paths.FindSampleFile(ThawX360, "45EDAA46.stex.xen");
         Assert.SkipWhen(file == null, "45EDAA46.stex.xen not present");
 
-        var result = NextGenTexFile.Parse(File.ReadAllBytes(file!));
+        var result = NextGenTexFile.Parse(File.ReadAllBytes(file));
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(8, result.Textures.Count);
@@ -653,7 +654,7 @@ public class NextGenTexFileTests(TestPaths paths)
         var file = paths.FindSampleFile(ThawX360, "specs_vz04.tex.xen");
         Assert.SkipWhen(file == null, "specs_vz04.tex.xen not present");
 
-        var result = NextGenTexFile.Parse(File.ReadAllBytes(file!));
+        var result = NextGenTexFile.Parse(File.ReadAllBytes(file));
 
         Assert.True(result.Success, result.ErrorMessage);
         var texture = Assert.Single(result.Textures, texture => texture.Checksum == 0x40365BF6);
@@ -688,14 +689,14 @@ public class NextGenTexFileTests(TestPaths paths)
             return Assert.Single(result.Textures, texture => texture.Checksum == checksum);
         }
 
-        var mullenTexture = Texture(mullen!, 0xED658F30);
+        var mullenTexture = Texture(mullen, 0xED658F30);
         Assert.Equal((16, 32), (mullenTexture.Width, mullenTexture.Height));
         Assert.Equal(
             "7F9302188AE268211CD86CFF1EC21F4C71D497BB4A8975A850F089F8186343DF",
             Convert.ToHexString(SHA256.HashData(mullenTexture.Pixels!)));
 
-        var firstTexture = Texture(first!, 0x97289379);
-        var secondTexture = Texture(second!, 0x97289379);
+        var firstTexture = Texture(first, 0x97289379);
+        var secondTexture = Texture(second, 0x97289379);
         Assert.Equal(firstTexture.Pixels, secondTexture.Pixels);
         Assert.Equal(
             "BB8959420133BF1EC4DBB6F43DA1A519C0EAB403A1FDBB5FEB15A3562F80967B",
@@ -760,7 +761,10 @@ public class NextGenTexFileTests(TestPaths paths)
         foreach (var build in builds)
         {
             var root = Path.Combine(paths.SampleBuildsDir!, build);
-            if (!Directory.Exists(root)) continue;
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
 
             foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             {
@@ -774,7 +778,10 @@ public class NextGenTexFileTests(TestPaths paths)
                 }
 
                 var data = File.ReadAllBytes(file);
-                if (!NextGenTexFile.IsNextGenTex(data)) continue;
+                if (!NextGenTexFile.IsNextGenTex(data))
+                {
+                    continue;
+                }
 
                 files++;
                 var resolution = NextGenVramTwinLocator.ResolvePayload(file, data);
@@ -785,7 +792,11 @@ public class NextGenTexFileTests(TestPaths paths)
                     continue;
                 }
 
-                if (result.Textures.Count == 0) emptyDictionaries++;
+                if (result.Textures.Count == 0)
+                {
+                    emptyDictionaries++;
+                }
+
                 var representativeKey = build + "|" + Path.GetRelativePath(root, file)
                     .Replace('\\', '/');
                 if (representativeExpectations.ContainsKey(representativeKey)
@@ -793,7 +804,10 @@ public class NextGenTexFileTests(TestPaths paths)
                 {
                     using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                     foreach (var texture in result.Textures)
+                    {
                         hash.AppendData(texture.Pixels!);
+                    }
+
                     representativeResults[representativeKey] = (
                         resolution.Source,
                         Convert.ToHexString(hash.GetHashAndReset()));
@@ -1073,7 +1087,10 @@ public class NextGenTexFileTests(TestPaths paths)
             foreach (var extension in extensions)
             {
                 var bytes = TryReadCompanion(stem + extension);
-                if (bytes != null) return bytes;
+                if (bytes != null)
+                {
+                    return bytes;
+                }
             }
 
             return null;

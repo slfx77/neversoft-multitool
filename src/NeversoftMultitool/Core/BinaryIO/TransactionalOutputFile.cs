@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using JetBrains.Annotations;
 
 namespace NeversoftMultitool.Core.BinaryIO;
 
@@ -49,13 +50,23 @@ internal static class TransactionalOutputFile
     internal static void WriteTransactionally(
         string outputPath,
         IReadOnlyList<string?> sourcePaths,
-        Action<string> writeTemporaryFile,
+        [InstantHandle] Action<string> writeTemporaryFile,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sourcePaths);
         WriteTransactionallyCore(outputPath,
             path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile,
             cancellationToken);
+    }
+
+    internal static void WriteTransactionally(
+        string outputPath,
+        PreparedSources sources,
+        [InstantHandle] Action<string> writeTemporaryFile,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        WriteTransactionallyCore(outputPath, sources.RejectAliases, writeTemporaryFile, cancellationToken);
     }
 
     /// <summary>
@@ -69,18 +80,8 @@ internal static class TransactionalOutputFile
         return new PreparedSources(sourcePaths, cancellationToken);
     }
 
-    internal static void WriteTransactionally(
-        string outputPath,
-        PreparedSources sources,
-        Action<string> writeTemporaryFile,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(sources);
-        WriteTransactionallyCore(outputPath, sources.RejectAliases, writeTemporaryFile, cancellationToken);
-    }
-
-    private static void WriteTransactionallyCore(string outputPath, Action<string> rejectAliases,
-        Action<string> writeTemporaryFile, CancellationToken cancellationToken)
+    private static void WriteTransactionallyCore(string outputPath, [InstantHandle] Action<string> rejectAliases,
+        [InstantHandle] Action<string> writeTemporaryFile, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(writeTemporaryFile);
         cancellationToken.ThrowIfCancellationRequested();

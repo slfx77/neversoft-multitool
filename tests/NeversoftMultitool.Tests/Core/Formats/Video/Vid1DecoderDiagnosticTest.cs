@@ -46,13 +46,13 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             : null;
         Assert.SkipWhen(path is null || !File.Exists(path),
             $"External fixture {ThawGcFinalBuild}/{relativePath.Replace('\\', '/')} is not available");
-        Assert.Equal(expectedSize, new FileInfo(path!).Length);
+        Assert.Equal(expectedSize, new FileInfo(path).Length);
 
-        var file = Vid1VideoFile.Parse(path!);
+        var file = Vid1VideoFile.Parse(path);
         Assert.Equal(VidWidth, file.Width);
         Assert.Equal(VidHeight, file.Height);
         Assert.Equal(expectedFrameCount, file.FrameCount);
-        return (path!, file);
+        return (path, file);
     }
 
     private static byte[] BuildDefaultIntraMatrix()
@@ -109,7 +109,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         for (var i = 0; i < values.Length && parts.Count < 16; i++)
         {
             if (values[i] != 0)
+            {
                 parts.Add($"{i}:{values[i]}");
+            }
         }
 
         return parts.Count > 0 ? string.Join(" ", parts) : "(all zero)";
@@ -153,11 +155,15 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             }
 
             if (isZero)
+            {
                 break;
+            }
 
             var frameChunk = ReadChunk(data, offset);
             if (frameChunk.Tag != "FRAM")
+            {
                 break;
+            }
 
             var childOffset = frameChunk.Offset + 0x20;
             while (childOffset + 8 <= frameChunk.EndOffset)
@@ -165,7 +171,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 var child = ReadChunk(data, childOffset);
                 childOffset = child.EndOffset;
                 if (child.Tag != "VIDD")
+                {
                     continue;
+                }
 
                 if (index == frameIndex)
                 {
@@ -229,7 +237,10 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
     {
         var readerMode = Environment.GetEnvironmentVariable("VID1_DIAG_READER_MODE");
         if (string.IsNullOrWhiteSpace(readerMode))
+        {
             readerMode = Environment.GetEnvironmentVariable("VID1_READER_MODE");
+        }
+
         readerMode = string.IsNullOrWhiteSpace(readerMode) ? "" : readerMode.Trim();
         var skipFlagBitOffset = !string.Equals(readerMode, "split-no-flagskip", StringComparison.OrdinalIgnoreCase);
 
@@ -255,7 +266,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         };
 
         if (!ReferenceEquals(vlcReader, flagReader) && skipFlagBitOffset && frame.FlagBitOffset > 0)
+        {
             flagReader.SkipBits(frame.FlagBitOffset);
+        }
 
         return new DiagnosticReaders(vlcReader, flagReader, string.IsNullOrEmpty(readerMode) ? "default" : readerMode);
     }
@@ -277,11 +290,15 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         while (!string.IsNullOrEmpty(current))
         {
             if (File.Exists(Path.Combine(current, "NeversoftMultitool.slnx")))
+            {
                 return current;
+            }
 
             var parent = Directory.GetParent(current);
             if (parent == null)
+            {
                 break;
+            }
 
             current = parent.FullName;
         }
@@ -325,7 +342,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
 
             using var process = Process.Start(startInfo);
             if (process == null)
+            {
                 return null;
+            }
 
             var stdOut = process.StandardOutput.ReadToEnd();
             var stdErr = process.StandardError.ReadToEnd();
@@ -336,9 +355,7 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 .Select(static line => line.Trim())
                 .FirstOrDefault(static line => line.StartsWith("coeffs:", StringComparison.Ordinal));
 
-            var summary = summaryLine == null
-                ? null
-                : summaryLine["coeffs:".Length..].Trim();
+            var summary = summaryLine?["coeffs:".Length..].Trim();
 
             return (summary, stdOut, stdErr);
         }
@@ -364,7 +381,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         var file = fixture.File;
         var decoder = new Vid1Decoder(file);
         for (var index = 0; index < frameIndex; index++)
+        {
             decoder.DecodeFrame(file.Frames[index]);
+        }
 
         var contextField = typeof(Vid1Decoder).GetField("_context", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(contextField);
@@ -391,7 +410,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         for (var y = 15; y <= 20; y++)
         {
             for (var x = 18; x <= 24; x++)
+            {
                 targets.Add((x, y));
+            }
         }
 
         var log = new List<string>
@@ -417,11 +438,16 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                     $"MB {mbIndex} ({mbX},{mbY}) control vlc@{vlcStart}->{vlcReader.BitPosition} flag@{flagStart}->{flagReader.BitPosition}");
                 log.Add(
                     $"  stage={control.Stage} type={control.MacroblockType} cp=0x{control.ControlPrefix:X} sel={control.Selector} cbp=0x{control.ControlWord & 0x3F:X2} q={control.Quantizer} flags=0x{control.BlockFlags:X2}");
-                if (control.Stage == Vid1ControlStage.Motion && control.MacroblockType < 2 &&
+                if (control is { Stage: Vid1ControlStage.Motion, MacroblockType: < 2 } &&
                     (control.BlockFlags & 0x0C) == 0)
+                {
                     TraceAndDecodeSimpleMotionMacroblock(vlcReader, control, context, mbX, mbY, log);
+                }
                 else
+                {
                     Vid1MacroblockDecoder.Decode(vlcReader, flagReader, control, context, mbX, mbY);
+                }
+
                 continue;
             }
 
@@ -463,7 +489,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         var file = fixture.File;
         var decoder = new Vid1Decoder(file);
         for (var index = 0; index < frameIndex; index++)
+        {
             decoder.DecodeFrame(file.Frames[index]);
+        }
 
         var contextField = typeof(Vid1Decoder).GetField("_context", BindingFlags.Instance | BindingFlags.NonPublic);
         Assert.NotNull(contextField);
@@ -503,7 +531,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 var mbX = mbIndex % context.MbCols;
                 var mbY = mbIndex / context.MbCols;
                 if (mbY > maxMbY)
+                {
                     break;
+                }
 
                 var controlVlcStart = vlcReader.BitPosition;
                 var controlFlagStart = flagReader.BitPosition;
@@ -581,13 +611,20 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             var coded = (cbp & (1 << (5 - block))) != 0;
             var residualStart = vlcReader.BitPosition;
             if (coded)
+            {
                 Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, scan, quant);
+            }
+
             var residualEnd = vlcReader.BitPosition;
 
             if (context.UseIntraDequant)
+            {
                 Vid1Dequant.DequantInterResidual(dequant, quant, context.CurrentQuantizer, context.InterMatrix);
+            }
             else
+            {
                 Vid1Dequant.DequantInterResidual(dequant, quant, context.CurrentQuantizer);
+            }
 
             var idct = dequant.ToArray();
             Vid1Idct.Transform(idct);
@@ -761,7 +798,10 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 dcSize = Vid1IntraDc.DecodeSize(vlcReader, isLuma);
                 dcValue = dcSize == 0 ? 0 : Vid1IntraDc.DecodeValue(vlcReader, dcSize);
                 if (dcSize > 8)
+                {
                     flagReader.SkipBits(1);
+                }
+
                 quant[0] = (short)dcValue;
                 startIndex = 1;
             }
@@ -793,9 +833,13 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             }
 
             if (frame.UsesCustomQuantMatrices)
+            {
                 Vid1Dequant.DequantIntra(dequant, quant, control.Quantizer, dcScale, context.IntraMatrix);
+            }
             else
+            {
                 Vid1Dequant.DequantInter(dequant, quant, control.Quantizer, dcScale);
+            }
 
             var idct = dequant.ToArray();
             Vid1Idct.Transform(idct);
@@ -808,8 +852,10 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             var groundTruth =
                 TryRunPythonGroundTruth(path, frame.Index, residualStart, "B", scanName, startIndex, dcValue);
             if (groundTruth is { Summary: not null } python)
+            {
                 log.Add(
                     $"    python_raw={python.Summary} match={string.Equals(FormatNonZero(quant), python.Summary, StringComparison.Ordinal)}");
+            }
         }
     }
 
@@ -860,7 +906,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         currentQuantizer = probe.Quantizer;
 
         if (probe.Stage != Vid1ControlStage.A878)
+        {
             return;
+        }
 
         var cbp = probe.ControlWord & 0x3F;
         var dcThreshold = IntraDcThresholdTable[Math.Clamp(frame.IntraDcThresholdIndex, 0, 7)];
@@ -873,14 +921,21 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 var isLuma = block < 4;
                 var dcSize = Vid1IntraDc.DecodeSize(vlcReader, isLuma);
                 if (dcSize != 0)
+                {
                     _ = Vid1IntraDc.DecodeValue(vlcReader, dcSize);
+                }
+
                 if (dcSize > 8)
+                {
                     flagReader.SkipBits(1);
+                }
             }
 
             var isCoded = (cbp & (1 << (5 - block))) != 0;
             if (!isCoded)
+            {
                 continue;
+            }
 
             var quant = new short[64];
             Vid1CoefficientDecoder.DecodeBlock(
@@ -924,13 +979,13 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         var (_, file) = RequireIntroVid();
         var frame = file.Frames[0];
 
-        var log = new List<string>();
-        log.Add($"Frame 0: tag16=0x{frame.Tag16:X4} preamble_class={frame.PreambleClass}");
-        log.Add(
-            $"  quantizer={frame.Quantizer} forward_code={frame.ForwardCode} has_special_gate={frame.HasSpecialCallerGate}");
-        log.Add($"  coded_payload={frame.CodedPayload.Length} bytes, intra_dc_threshold={frame.IntraDcThresholdIndex}");
-        log.Add($"  state_word=0x{frame.CurrentFrameStateWord:X8} alt_state=0x{frame.AlternateFrameStateWord:X8}");
-        log.Add($"  custom_matrices={frame.UsesCustomQuantMatrices}");
+        List<string> log = [
+            $"Frame 0: tag16=0x{frame.Tag16:X4} preamble_class={frame.PreambleClass}",
+            $"  quantizer={frame.Quantizer} forward_code={frame.ForwardCode} has_special_gate={frame.HasSpecialCallerGate}",
+            $"  coded_payload={frame.CodedPayload.Length} bytes, intra_dc_threshold={frame.IntraDcThresholdIndex}",
+            $"  state_word=0x{frame.CurrentFrameStateWord:X8} alt_state=0x{frame.AlternateFrameStateWord:X8}",
+            $"  custom_matrices={frame.UsesCustomQuantMatrices}"
+        ];
 
         // Probe the first macroblock by hand
         var reader = new Vid1BitReader(frame.CodedPayload);
@@ -969,7 +1024,11 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                             var savedBefore = reader.BitPosition;
                             var dcSize = Vid1IntraDc.DecodeSize(reader, isLuma);
                             var dcValue = Vid1IntraDc.DecodeValue(reader, dcSize);
-                            if (dcSize > 8) reader.SkipBits(1);
+                            if (dcSize > 8)
+                            {
+                                reader.SkipBits(1);
+                            }
+
                             var coded = (cbp & (1 << (5 - block))) != 0;
                             log.Add(
                                 $"    block {block}: DC @{savedBefore} size={dcSize} val={dcValue} coded={coded} AC@{reader.BitPosition}");
@@ -1058,10 +1117,10 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         var path = fixture.Path;
         var file = fixture.File;
         var frame = file.Frames[0];
-        var log = new List<string>();
-        log.Add("=== Frame 0 first coded luma block-0 pixel pipeline ===");
-        log.Add(
-            $"frame0: tag16=0x{frame.Tag16:X4} preamble_class={frame.PreambleClass} quantizer={frame.Quantizer} has_special_gate={frame.HasSpecialCallerGate}");
+        List<string> log = [
+            "=== Frame 0 first coded luma block-0 pixel pipeline ===",
+            $"frame0: tag16=0x{frame.Tag16:X4} preamble_class={frame.PreambleClass} quantizer={frame.Quantizer} has_special_gate={frame.HasSpecialCallerGate}"
+        ];
 
         var context = BuildFrameContext(file, frame);
         var readers = CreateDiagnosticReaders(frame);
@@ -1173,7 +1232,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             dcSize = Vid1IntraDc.DecodeSize(vlcReader, true);
             dcValue = dcSize == 0 ? 0 : Vid1IntraDc.DecodeValue(vlcReader, dcSize);
             if (dcSize > 8)
+            {
                 flagReader.SkipBits(1);
+            }
 
             quant[0] = (short)dcValue;
             startIndex = 1;
@@ -1201,12 +1262,16 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         }
 
         Span<short> dequant = stackalloc short[64];
-        var dcScale = Vid1MacroblockDecoder.ComputeDcScale(control.Quantizer, targetBlock < 4);
+        var dcScale = Vid1MacroblockDecoder.ComputeDcScale(control.Quantizer, true);
         var defaultIntraMatrix = BuildDefaultIntraMatrix();
         if (frame.UsesCustomQuantMatrices)
+        {
             Vid1Dequant.DequantIntra(dequant, quant, control.Quantizer, dcScale, defaultIntraMatrix);
+        }
         else
+        {
             Vid1Dequant.DequantInter(dequant, quant, control.Quantizer, dcScale);
+        }
 
         var idctBlock = dequant.ToArray();
         Vid1Idct.Transform(idctBlock);
@@ -1233,7 +1298,7 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         }
 
         log.Add(
-            $"block{targetBlock}: dc_threshold={dcThreshold} dc_predecode={dcPreDecode} coded={(cbp & (1 << (5 - targetBlock))) != 0} bundle={bundleName} scan={scanName} startIndex={startIndex}");
+            $"block{targetBlock}: dc_threshold={dcThreshold} dc_predecode={dcPreDecode} coded={(cbp & (1 << 5)) != 0} bundle={bundleName} scan={scanName} startIndex={startIndex}");
         log.Add($"prediction: mode={predictionMode} enabled={usePrediction} preds={FormatFirstRow(predictions)}");
         log.Add($"dc: start={dcStartBit} size={dcSize} value={dcValue}");
         log.Add($"residual: start={residualStartBit} end={residualEndBit} bits={residualEndBit - residualStartBit}");
@@ -1251,12 +1316,20 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         {
             log.Add($"python_raw_coeffs: {python.Summary ?? "<missing coeffs line>"}");
             if (python.Summary != null)
+            {
                 log.Add(
                     $"raw_coeff_match: {string.Equals(FormatNonZero(quant), python.Summary, StringComparison.Ordinal)}");
+            }
+
             if (python.Summary == null)
+            {
                 log.Add("python_stdout_snippet: " + python.StdOut.Replace("\r", " ").Replace("\n", " ").Trim());
+            }
+
             if (!string.IsNullOrWhiteSpace(python.StdErr))
+            {
                 log.Add("python_stderr: " + python.StdErr.Replace("\r", " ").Replace("\n", " ").Trim());
+            }
         }
         else
         {
@@ -1276,15 +1349,14 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         var (_, file) = RequireIntroVid();
         var frame = file.Frames[0];
 
-        var log = new List<string>();
-        log.Add("=== Dual-reader diagnostic ===");
-        log.Add($"CodedPayload length: {frame.CodedPayload.Length} bytes");
-        log.Add($"Bitstream length: {frame.Bitstream.Length} bytes");
-        log.Add($"FlagBitOffset: {frame.FlagBitOffset} bits");
-        log.Add(
-            "Bitstream start reflects the decomp-backed flag window: VIDD payload + 0x04 through the 8-byte trailer.");
-
-        log.Add("First 8 bytes of CodedPayload (hex):");
+        List<string> log = [
+            "=== Dual-reader diagnostic ===",
+            $"CodedPayload length: {frame.CodedPayload.Length} bytes",
+            $"Bitstream length: {frame.Bitstream.Length} bytes",
+            $"FlagBitOffset: {frame.FlagBitOffset} bits",
+            "Bitstream start reflects the decomp-backed flag window: VIDD payload + 0x04 through the 8-byte trailer.",
+            "First 8 bytes of CodedPayload (hex):"
+        ];
         var cpFirst = frame.CodedPayload.AsSpan(0, Math.Min(8, frame.CodedPayload.Length)).ToArray();
         log.Add("  " + string.Join(" ", cpFirst.Select(b => $"{b:X2}")));
         log.Add("First 8 bytes of Bitstream (hex):");
@@ -1322,7 +1394,10 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                         var dcSize = Vid1IntraDc.DecodeSize(vlcReader, isLuma);
                         var dcValue = Vid1IntraDc.DecodeValue(vlcReader, dcSize);
                         if (dcSize > 8)
+                        {
                             flagReader.SkipBits(1);
+                        }
+
                         var coded = (cbp & (1 << (5 - block))) != 0;
                         log.Add(
                             $"  block {block}: DC vlc@{dcVlcPos}→{vlcReader.BitPosition} size={dcSize} val={dcValue} coded={coded}");
@@ -1353,7 +1428,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                     }
 
                     if (stopAfterAcFailure)
+                    {
                         break;
+                    }
                 }
             }
         }
@@ -1375,8 +1452,7 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
     {
         var (_, file) = RequireIntroVid();
         var frame = file.Frames[0];
-        var log = new List<string>();
-        log.Add("=== Frame 0 first-failure resync search ===");
+        List<string> log = ["=== Frame 0 first-failure resync search ==="];
 
         var readers = CreateDiagnosticReaders(frame);
         var vlcReader = readers.VlcReader;
@@ -1419,7 +1495,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 var trialVlc = failVlcStart + vlcDelta;
                 var trialFlag = failFlagStart + flagDelta;
                 if (trialVlc < 0 || trialFlag < 0)
+                {
                     continue;
+                }
 
                 var trialReaders = CreateDiagnosticReadersAtBits(frame, trialVlc, trialFlag);
                 var trialVlcReader = trialReaders.VlcReader;
@@ -1431,7 +1509,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                 try
                 {
                     for (; succeeded < 8; succeeded++)
+                    {
                         AdvanceMacroblockBitsOnly(frame, trialVlcReader, trialFlagReader, ref trialQuantizer);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -1478,8 +1558,7 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
     {
         var (_, file) = RequireIntroVid();
         var frame = file.Frames[0];
-        var log = new List<string>();
-        log.Add("=== Frame 0 pre-failure window ===");
+        List<string> log = ["=== Frame 0 pre-failure window ==="];
 
         var readers = CreateDiagnosticReaders(frame);
         var vlcReader = readers.VlcReader;
@@ -1507,7 +1586,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
 
                 currentQuantizer = probe.Quantizer;
                 if (probe.Stage != Vid1ControlStage.A878)
+                {
                     continue;
+                }
 
                 var cbp = probe.ControlWord & 0x3F;
                 var dcThreshold = IntraDcThresholdTable[Math.Clamp(frame.IntraDcThresholdIndex, 0, 7)];
@@ -1525,9 +1606,14 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                         var isLuma = block < 4;
                         dcSize = Vid1IntraDc.DecodeSize(vlcReader, isLuma);
                         if (dcSize != 0)
+                        {
                             dcValue = Vid1IntraDc.DecodeValue(vlcReader, dcSize);
+                        }
+
                         if (dcSize > 8)
+                        {
                             flagReader.SkipBits(1);
+                        }
                     }
 
                     var coded = (cbp & (1 << (5 - block))) != 0;
@@ -1539,7 +1625,9 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
                     {
                         var quant = new short[64];
                         if (dcPreDecode)
+                        {
                             quant[0] = (short)dcValue;
+                        }
 
                         if (shouldLogMb)
                         {
@@ -1597,14 +1685,12 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
     {
         var (_, file) = RequireIntroVid();
         var frame = file.Frames[1];
-        var log = new List<string>();
-        log.Add("=== Frame 1 active-path first failure ===");
-        log.Add(
-            $"frame1: tag16=0x{frame.Tag16:X4} class={frame.PreambleClass} qp={frame.Quantizer} " +
-            $"fwd={frame.ForwardCode} bwd={frame.BackwardCode} thr={frame.IntraDcThresholdIndex} " +
-            $"special={frame.HasSpecialCallerGate} coded={frame.CodedPayload.Length} flag={frame.Bitstream.Length}");
-        log.Add("coded first16: " + string.Join(" ", frame.CodedPayload.Take(16).Select(static b => $"{b:X2}")));
-        log.Add("flag  first16: " + string.Join(" ", frame.Bitstream.Take(16).Select(static b => $"{b:X2}")));
+        List<string> log = [
+            "=== Frame 1 active-path first failure ===",
+            $"frame1: tag16=0x{frame.Tag16:X4} class={frame.PreambleClass} qp={frame.Quantizer} " + $"fwd={frame.ForwardCode} bwd={frame.BackwardCode} thr={frame.IntraDcThresholdIndex} " + $"special={frame.HasSpecialCallerGate} coded={frame.CodedPayload.Length} flag={frame.Bitstream.Length}",
+            "coded first16: " + string.Join(" ", frame.CodedPayload.Take(16).Select(static b => $"{b:X2}")),
+            "flag  first16: " + string.Join(" ", frame.Bitstream.Take(16).Select(static b => $"{b:X2}"))
+        ];
 
         var context = BuildFrameContext(file, frame);
         var readers = CreateDiagnosticReaders(frame);
@@ -1661,10 +1747,10 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
         var payload = ReadFramePayload(path, 1);
         var headerStream = payload.AsSpan(12, payload.Length - 12 - 8).ToArray();
         var reader = new Vid1BitReader(headerStream);
-        var log = new List<string>();
-        log.Add("=== Frame 1 header walk ===");
-        log.Add(
-            $"parsed frame: qp={frame.Quantizer} fwd={frame.ForwardCode} thr={frame.IntraDcThresholdIndex} coded={frame.CodedPayload.Length}");
+        List<string> log = [
+            "=== Frame 1 header walk ===",
+            $"parsed frame: qp={frame.Quantizer} fwd={frame.ForwardCode} thr={frame.IntraDcThresholdIndex} coded={frame.CodedPayload.Length}"
+        ];
 
         var spritePointCount = frame.SpritePointCount;
 
@@ -1707,13 +1793,13 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             }
         }
 
-        var stateFlag3c = reader.ReadFlag();
+        var stateFlag3C = reader.ReadFlag();
         var discard = reader.ReadFlag();
         var threshold = reader.ReadBits(3);
         var quantizer = reader.ReadBits(5);
         var forwardCode = preambleClass != 0 ? reader.ReadBits(3) : -1;
         log.Add(
-            $"stateFlag3c={stateFlag3c} discard={discard} thr={threshold} qp={quantizer} " +
+            $"stateFlag3c={stateFlag3C} discard={discard} thr={threshold} qp={quantizer} " +
             $"fwd={forwardCode} bit={reader.BitPosition}");
 
         var stateWord = reader.ReadBitsUInt32();
@@ -1731,7 +1817,7 @@ public class Vid1DecoderDiagnosticTest(TestPaths paths)
             }
         }
 
-        if (stateFlag3c)
+        if (stateFlag3C)
         {
             var extra0 = reader.ReadFlag();
             var extra1 = reader.ReadFlag();

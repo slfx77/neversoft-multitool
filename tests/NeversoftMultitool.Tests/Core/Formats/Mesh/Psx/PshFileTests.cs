@@ -7,7 +7,11 @@ public class PshFileTests(TestPaths paths)
 {
     private string? FindHawk2Psh()
     {
-        if (!paths.HasSampleBuilds) return null;
+        if (!paths.HasSampleBuilds)
+        {
+            return null;
+        }
+
         var files = Directory.GetFiles(paths.SampleBuildsDir!, "hawk2.psh",
             new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, RecurseSubdirectories = true });
         return files.Length > 0 ? files[0] : null;
@@ -19,7 +23,7 @@ public class PshFileTests(TestPaths paths)
         var pshPath = FindHawk2Psh();
         Assert.SkipWhen(pshPath == null, "hawk2.psh not found in sample builds");
 
-        var psh = PshFile.Parse(pshPath!);
+        var psh = PshFile.Parse(pshPath);
 
         Assert.NotNull(psh);
         // hawk2.psh has 19 entries (indices 0-18): pelvis, legs, torso, arms, head, board, wheels
@@ -32,7 +36,7 @@ public class PshFileTests(TestPaths paths)
         var pshPath = FindHawk2Psh();
         Assert.SkipWhen(pshPath == null, "hawk2.psh not found in sample builds");
 
-        var psh = PshFile.Parse(pshPath!);
+        var psh = PshFile.Parse(pshPath);
         Assert.NotNull(psh);
 
         var pelvis = psh.Bones.FirstOrDefault(b => b.Index == 0);
@@ -47,7 +51,7 @@ public class PshFileTests(TestPaths paths)
         var pshPath = FindHawk2Psh();
         Assert.SkipWhen(pshPath == null, "hawk2.psh not found in sample builds");
 
-        var psh = PshFile.Parse(pshPath!);
+        var psh = PshFile.Parse(pshPath);
         Assert.NotNull(psh);
 
         // Index 1 = right shoe, parent = right shin
@@ -70,7 +74,7 @@ public class PshFileTests(TestPaths paths)
         var pshPath = FindHawk2Psh();
         Assert.SkipWhen(pshPath == null, "hawk2.psh not found in sample builds");
 
-        var psh = PshFile.Parse(pshPath!);
+        var psh = PshFile.Parse(pshPath);
         Assert.NotNull(psh);
 
         var name = psh.GetBoneName(0);
@@ -94,11 +98,14 @@ public class PshFileTests(TestPaths paths)
         foreach (var psxPath in psxFiles)
         {
             psh = PshFile.FindCompanion(psxPath);
-            if (psh != null) break;
+            if (psh != null)
+            {
+                break;
+            }
         }
 
         Assert.SkipWhen(psh == null, "No hawk2.psh companion found alongside hawk2.PSX");
-        Assert.True(psh!.Bones.Count > 0);
+        Assert.True(psh.Bones.Count > 0);
     }
 
     [Fact]

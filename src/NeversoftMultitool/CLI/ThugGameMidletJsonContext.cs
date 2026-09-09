@@ -7,6 +7,4 @@ namespace NeversoftMultitool.CLI;
 [JsonSerializable(typeof(ThugGameMidletAnimationManifest))]
 [JsonSerializable(typeof(ThugGameMidletSpriteManifest))]
 [JsonSerializable(typeof(ThugGameMidletEmbeddedAudioManifest))]
-internal sealed partial class ThugGameMidletJsonContext : JsonSerializerContext
-{
-}
+internal sealed partial class ThugGameMidletJsonContext : JsonSerializerContext;

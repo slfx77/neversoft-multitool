@@ -103,20 +103,20 @@ public static class QbStructBuffer
                     value = ReadCString(data, ref pos);
                     break;
                 case TypePair:
-                {
-                    var s = Slice(data, ref pos, 8);
-                    value = new[] { BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]) };
-                    break;
-                }
-                case TypeVector:
-                {
-                    var s = Slice(data, ref pos, 12);
-                    value = new[]
                     {
+                        var s = Slice(data, ref pos, 8);
+                        value = new[] { BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]) };
+                        break;
+                    }
+                case TypeVector:
+                    {
+                        var s = Slice(data, ref pos, 12);
+                        value = new[]
+                        {
                         BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]), BitConverter.ToSingle(s[8..])
                     };
-                    break;
-                }
+                        break;
+                    }
                 case TypeStructure:
                     value = ParseStruct(data, ref pos, depth + 1);
                     break;
@@ -183,20 +183,20 @@ public static class QbStructBuffer
                     array.Elements.Add(ReadCString(data, ref pos));
                     break;
                 case TypePair:
-                {
-                    var s = Slice(data, ref pos, 8);
-                    array.Elements.Add(new[] { BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]) });
-                    break;
-                }
-                case TypeVector:
-                {
-                    var s = Slice(data, ref pos, 12);
-                    array.Elements.Add(new[]
                     {
+                        var s = Slice(data, ref pos, 8);
+                        array.Elements.Add(new[] { BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]) });
+                        break;
+                    }
+                case TypeVector:
+                    {
+                        var s = Slice(data, ref pos, 12);
+                        array.Elements.Add(new[]
+                        {
                         BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]), BitConverter.ToSingle(s[8..])
                     });
-                    break;
-                }
+                        break;
+                    }
                 case TypeStructure:
                     array.Elements.Add(ParseStruct(data, ref pos, depth + 1));
                     break;

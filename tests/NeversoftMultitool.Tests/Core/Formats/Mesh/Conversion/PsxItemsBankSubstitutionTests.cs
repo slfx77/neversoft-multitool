@@ -89,13 +89,13 @@ public sealed class PsxItemsBankSubstitutionTests(TestPaths paths)
         Assert.NotNull(items);
         var bankBytes = source.TryReadCompanion("l1a1_o.psx");
         Assert.NotNull(bankBytes);
-        var bank = PsxMeshFile.Parse(bankBytes!, false);
+        var bank = PsxMeshFile.Parse(bankBytes, false);
         Assert.NotNull(bank);
 
-        var placements = PsxLevelObjectPlacementResolver.Resolve(source, "l1a1_g.psx", bank!);
+        var placements = PsxLevelObjectPlacementResolver.Resolve(source, "l1a1_g.psx", bank);
 
         // Unsuppressed: the bank "?" (object 4) redirects to items mesh 5.
-        var redirected = PsxItemsBankSubstitution.Split(items!.File, bank!, placements);
+        var redirected = PsxItemsBankSubstitution.Split(items.File, bank, placements);
         Assert.NotNull(redirected);
         var itemsObjectIndex = Assert.Single(redirected.Value.ItemsPlacements).Key;
         Assert.Equal(5, items.File.Objects[itemsObjectIndex].MeshIndex);
@@ -103,7 +103,7 @@ public sealed class PsxItemsBankSubstitutionTests(TestPaths paths)
 
         // Suppressed (POWERUP layer owns the "?"): the bank "?" is dropped.
         var suppressed = PsxItemsBankSubstitution.Split(
-            items.File, bank!, placements, new HashSet<uint> { SharedHash });
+            items.File, bank, placements, new HashSet<uint> { SharedHash });
         Assert.NotNull(suppressed);
         Assert.Empty(suppressed.Value.ItemsPlacements);
         Assert.DoesNotContain(4, suppressed.Value.RemainingBankPlacements.Keys);

@@ -178,7 +178,9 @@ public sealed class CasPolyRemovalFileTests(TestPaths paths)
         finally
         {
             if (File.Exists(output))
+            {
                 File.Delete(output);
+            }
         }
     }
 

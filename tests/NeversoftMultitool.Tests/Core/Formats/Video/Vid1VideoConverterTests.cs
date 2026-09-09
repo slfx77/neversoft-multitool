@@ -45,7 +45,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
             var probe = Vid1VideoConverter.Probe(tempFile);
 
             Assert.NotNull(probe);
-            Assert.InRange(probe!.Duration.TotalSeconds, 0.03, 0.04);
+            Assert.InRange(probe.Duration.TotalSeconds, 0.03, 0.04);
             Assert.Equal(320, probe.Width);
             Assert.Equal(240, probe.Height);
             Assert.Equal(1, probe.FrameCount);
@@ -82,16 +82,15 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
                     Assert.False(cancellationToken.IsCancellationRequested);
                     stagedOutputPath = stagePath;
                     if (writeEmptyStage)
+                    {
                         File.WriteAllBytes(stagePath, []);
+                    }
+
                     error = "";
                     return true;
                 };
 
-            var result = Vid1VideoConverter.ConvertToMp4(
-                inputPath,
-                outputDir,
-                () => "synthetic-ffmpeg",
-                pipeline);
+            var result = Vid1VideoConverter.ConvertToMp4(inputPath, outputDir, () => "synthetic-ffmpeg", pipeline, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.False(result.Success);
             Assert.Equal(MissingMp4Error, result.ErrorMessage);
@@ -132,11 +131,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
                     return true;
                 };
 
-            var result = Vid1VideoConverter.ConvertToMp4(
-                inputPath,
-                outputDir,
-                () => "synthetic-ffmpeg",
-                pipeline);
+            var result = Vid1VideoConverter.ConvertToMp4(inputPath, outputDir, () => "synthetic-ffmpeg", pipeline, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.ErrorMessage);
             Assert.Null(result.ErrorMessage);
@@ -175,11 +170,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
                     return true;
                 };
 
-            var result = Vid1VideoConverter.ConvertToMp4(
-                inputPath,
-                outputDir,
-                () => "synthetic-ffmpeg",
-                pipeline);
+            var result = Vid1VideoConverter.ConvertToMp4(inputPath, outputDir, () => "synthetic-ffmpeg", pipeline, cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.False(result.Success);
             Assert.Equal(MissingMp4Error, result.ErrorMessage);
@@ -258,12 +249,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
                     return true;
                 };
 
-            var result = Vid1VideoConverter.ConvertToMp4(
-                inputPath,
-                outputDir,
-                () => "synthetic-ffmpeg",
-                pipeline,
-                new ThrowOnCompletionProgress());
+            var result = Vid1VideoConverter.ConvertToMp4(inputPath, outputDir, () => "synthetic-ffmpeg", pipeline, new ThrowOnCompletionProgress(), cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.False(result.Success);
             Assert.Equal("completion progress failed", result.ErrorMessage);
@@ -289,7 +275,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         Assert.NotNull(introProbe);
         Assert.NotNull(atviProbe);
 
-        Assert.Equal(512, introProbe!.Width);
+        Assert.Equal(512, introProbe.Width);
         Assert.Equal(384, introProbe.Height);
         Assert.Equal(1292, introProbe.FrameCount);
         Assert.Equal(Vid1VideoVariant.ThawLongForm, introProbe.Variant);
@@ -297,7 +283,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         Assert.Equal(48000, introProbe.AudioSampleRate);
         Assert.Equal(2, introProbe.AudioChannels);
 
-        Assert.Equal(512, atviProbe!.Width);
+        Assert.Equal(512, atviProbe.Width);
         Assert.Equal(384, atviProbe.Height);
         Assert.Equal(319, atviProbe.FrameCount);
         Assert.Equal(Vid1VideoVariant.ThawAtvi, atviProbe.Variant);
@@ -399,7 +385,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         inputPath = Path.Combine(tempRoot, "sample.vid");
         outputDir = Path.Combine(tempRoot, "output");
         outputPath = Path.Combine(outputDir, "sample.mp4");
-        staleOutput = [0x53, 0x54, 0x41, 0x4C, 0x45];
+        staleOutput = "STALE"u8.ToArray();
 
         File.WriteAllBytes(inputPath, Vid1VideoTestBuilder.CreateVideoVid1());
         Directory.CreateDirectory(outputDir);
@@ -410,11 +396,11 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
     private static void AssertStagedPath(string? stagedOutputPath, string outputDir, string outputPath)
     {
         Assert.NotNull(stagedOutputPath);
-        var stage = stagedOutputPath!;
+        var stage = stagedOutputPath;
         Assert.Equal(outputDir, Path.GetDirectoryName(stage));
         Assert.NotEqual(outputPath, stage);
 
-        var fileName = Path.GetFileName(stage)!;
+        var fileName = Path.GetFileName(stage);
         Assert.StartsWith(".", fileName, StringComparison.Ordinal);
         Assert.EndsWith(".tmp.mp4", fileName, StringComparison.Ordinal);
         Assert.True(Guid.TryParseExact(fileName[1..^".tmp.mp4".Length], "N", out _));
@@ -425,7 +411,9 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         public void Report(double value)
         {
             if (value >= 1.0)
+            {
                 throw new InvalidOperationException("completion progress failed");
+            }
         }
     }
 }

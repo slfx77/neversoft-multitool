@@ -58,7 +58,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
 
         var file = PsxMeshFile.Parse(path);
         Assert.NotNull(file);
-        var overlays = PsxCoplanarOverlayDetector.Find(file!);
+        var overlays = PsxCoplanarOverlayDetector.Find(file);
 
         // Re-pinned 2026-07-30: the near-equal branch now requires real SHARED
         // AREA (exact coplanar polygon clip, >=1% of the smaller face) on top
@@ -80,7 +80,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         Assert.Contains(new PsxFaceInstanceKey(47, 5), overlays);
         Assert.All(
             overlays.Where(key => key.ObjectIndex == 47),
-            key => Assert.False(file!.Meshes[file.Objects[key.ObjectIndex].MeshIndex]
+            key => Assert.False(file.Meshes[file.Objects[key.ObjectIndex].MeshIndex]
                 .Faces[key.FaceIndex].IsSemiTransparent));
     }
 
@@ -183,7 +183,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // spuriously). Asserted against the rule in isolation via the empty
         // overlay map.
         var transparentOnly = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
-            file!, new Dictionary<PsxFaceInstanceKey, PsxCoplanarOverlayAssignment>());
+            file, new Dictionary<PsxFaceInstanceKey, PsxCoplanarOverlayAssignment>());
         Assert.Empty(transparentOnly);
 
         // Re-pinned 2026-08-17: the pre-clearance expectation of ZERO steps
@@ -193,7 +193,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // the "resolved by the standard one-step lift" claim ignored them.
         // Measured: 23 of the water tiles overlap a rank-1 overlay and now
         // step to 2 (0.50); the other tiles clear nothing and stay at 1.
-        var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(file!);
+        var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(file);
         Assert.Equal(23, steps.Count);
         Assert.All(steps, static step => Assert.Equal(2, step.Value));
     }
@@ -208,10 +208,10 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             "SKPH.PSX");
         Assert.SkipWhen(path == null, "THPS2 DC SKPH fixture not available");
 
-        var file = PsxMeshFile.Parse(path!);
+        var file = PsxMeshFile.Parse(path);
         Assert.NotNull(file);
-        var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(file!);
-        var faces = CollectSemiTransparentFaceTopology(file!);
+        var steps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(file);
+        var faces = CollectSemiTransparentFaceTopology(file);
 
         Assert.Equal(279, faces.Count);
         Assert.Equal(30, steps.Count);
@@ -281,10 +281,10 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)",
             "skware.psx");
         Assert.SkipWhen(skwarePath == null, "THPS2 PSX skware fixture not available");
-        var skware = PsxMeshFile.Parse(skwarePath!);
+        var skware = PsxMeshFile.Parse(skwarePath);
         Assert.NotNull(skware);
         Assert.Empty(PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(
-            skware!, new Dictionary<PsxFaceInstanceKey, PsxCoplanarOverlayAssignment>()));
+            skware, new Dictionary<PsxFaceInstanceKey, PsxCoplanarOverlayAssignment>()));
 
         // Re-pinned 2026-08-17 with the opaque-overlay clearance rule: 8
         // skware water faces cross opaque overlay stacks. This is the level
@@ -292,13 +292,13 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // (the corpus-wide maximum), so it carries the only step-3 faces in
         // the twelve-level corpus; clamping them to 2 would park the sheet at
         // the rank-2 overlay's own 0.50 height and preserve the collision.
-        var skwareSteps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(skware!);
+        var skwareSteps = PsxCoplanarOverlayDetector.FindSemiTransparentLayerSteps(skware);
         Assert.Equal(8, skwareSteps.Count);
         Assert.Equal(3, skwareSteps.Values.Max());
         Assert.Equal(
             2,
             PsxCoplanarOverlayDetector.MeasureMaxOpaqueRankUnderSemiTransparent(
-                skware!, PsxCoplanarOverlayDetector.FindGroups(skware!)));
+                skware, PsxCoplanarOverlayDetector.FindGroups(skware)));
     }
 
     [Fact]
@@ -497,8 +497,8 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             schoolPath == null || l2A1Path == null,
             "PSX round-3 residue fixtures not available");
 
-        var school = PsxMeshFile.Parse(schoolPath!);
-        var l2A1 = PsxMeshFile.Parse(l2A1Path!);
+        var school = PsxMeshFile.Parse(schoolPath);
+        var l2A1 = PsxMeshFile.Parse(l2A1Path);
         Assert.NotNull(school);
         Assert.NotNull(l2A1);
 
@@ -506,9 +506,9 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // triangle pairs collapse to eight source-face pairs. Six reach
         // production through the measured distance seam / rendered secondary
         // triangle; the final two use the writer's expanded sprite corners.
-        var schoolOverlays = PsxCoplanarOverlayDetector.Find(school!);
-        var l2A1Overlays = PsxCoplanarOverlayDetector.Find(l2A1!);
-        AssertAdjacentPlaneDistanceBuckets(school!, schoolOverlays,
+        var schoolOverlays = PsxCoplanarOverlayDetector.Find(school);
+        var l2A1Overlays = PsxCoplanarOverlayDetector.Find(l2A1);
+        AssertAdjacentPlaneDistanceBuckets(school, schoolOverlays,
         [
             (new PsxFaceInstanceKey(286, 0), new PsxFaceInstanceKey(981, 34),
                 new PsxFaceInstanceKey(286, 0)),
@@ -520,25 +520,25 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
                 new PsxFaceInstanceKey(968, 1))
         ]);
         AssertSecondaryTriangleMatch(
-            school!,
+            school,
             schoolOverlays,
             new PsxFaceInstanceKey(367, 3),
             new PsxFaceInstanceKey(982, 8),
             new PsxFaceInstanceKey(982, 8));
         AssertRecovered(
-            l2A1!,
+            l2A1,
             l2A1Overlays,
             new PsxFaceInstanceKey(46, 8),
             new PsxFaceInstanceKey(154, 0),
             new PsxFaceInstanceKey(154, 0));
         AssertRecovered(
-            l2A1!,
+            l2A1,
             l2A1Overlays,
             new PsxFaceInstanceKey(46, 10),
             new PsxFaceInstanceKey(151, 0),
             new PsxFaceInstanceKey(151, 0));
         AssertSecondaryTriangleMatch(
-            l2A1!,
+            l2A1,
             l2A1Overlays,
             new PsxFaceInstanceKey(124, 7),
             new PsxFaceInstanceKey(209, 33),
@@ -590,8 +590,8 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             Assert.Null(diagnostic.DeclineReason);
             Assert.Null(diagnostic.NotComparedReason);
             Assert.InRange(diagnostic.AdmittedPlaneDistanceDelta!.Value, 0f, 0.005f);
-            var admittedSharedArea = diagnostic.FirstAdmissionUsesPrimaryTriangle == true
-                                     && diagnostic.SecondAdmissionUsesPrimaryTriangle == true
+            var admittedSharedArea = diagnostic is
+                { FirstAdmissionUsesPrimaryTriangle: true, SecondAdmissionUsesPrimaryTriangle: true }
                 ? diagnostic.SharedAreaFraction
                 : diagnostic.AdmittedTriangleSharedAreaFraction;
             Assert.True(
@@ -611,7 +611,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             "skmar.psx");
         Assert.SkipWhen(path == null, "THPS2 PSX Marseille fixture not available");
 
-        var file = PsxMeshFile.Parse(path!);
+        var file = PsxMeshFile.Parse(path);
         Assert.NotNull(file);
 
         // Whole-quad projection reports 4.8..6.9% shared area for these
@@ -630,7 +630,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         foreach (var (first, second, reason) in secondarySlivers)
         {
             var diagnostic = PsxCoplanarOverlayDetector.DiagnosePair(
-                file!, first, second);
+                file, first, second);
             Assert.Null(diagnostic.Overlay);
             Assert.Equal(reason, diagnostic.DeclineReason);
             Assert.Null(diagnostic.NotComparedReason);
@@ -645,7 +645,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
                 < CoplanarOverlayGeometry.MinimumSharedAreaFraction);
         }
 
-        var overlays = PsxCoplanarOverlayDetector.Find(file!);
+        var overlays = PsxCoplanarOverlayDetector.Find(file);
         AssertAccepted(
             new PsxFaceInstanceKey(610, 1),
             new PsxFaceInstanceKey(610, 4),
@@ -658,7 +658,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         // This otherwise-identical neighbour measured 0.0073242188 apart,
         // outside the evidence-backed 0.005 seam, and remains undiscovered.
         var outside = PsxCoplanarOverlayDetector.DiagnosePair(
-            file!,
+            file,
             new PsxFaceInstanceKey(609, 1),
             new PsxFaceInstanceKey(609, 4));
         Assert.Null(outside.Overlay);
@@ -678,7 +678,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             PsxFaceInstanceKey overlay)
         {
             var diagnostic = PsxCoplanarOverlayDetector.DiagnosePair(
-                file!, first, second);
+                file, first, second);
             Assert.Equal(overlay, diagnostic.Overlay);
             Assert.Null(diagnostic.DeclineReason);
             Assert.Null(diagnostic.NotComparedReason);
@@ -712,7 +712,9 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         {
             var obj = file.Objects[objectIndex];
             if (obj.MeshIndex >= file.Meshes.Count)
+            {
                 continue;
+            }
 
             var mesh = file.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
@@ -721,7 +723,9 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             {
                 var face = mesh.Faces[faceIndex];
                 if (!face.IsSemiTransparent)
+                {
                     continue;
+                }
 
                 var corners = new Vector3[face.IsQuad ? 4 : 3];
                 for (var slot = 0; slot < corners.Length; slot++)
@@ -756,7 +760,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         IReadOnlyDictionary<PsxFaceInstanceKey, int> steps,
         PsxFaceInstanceKey key)
     {
-        return steps.TryGetValue(key, out var step) ? step : 1;
+        return steps.GetValueOrDefault(key, 1);
     }
 
     private static PsxMesh CreateQuad(

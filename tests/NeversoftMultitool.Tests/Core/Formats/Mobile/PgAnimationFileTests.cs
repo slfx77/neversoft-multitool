@@ -25,15 +25,26 @@ public sealed class PgAnimationFileTests(TestPaths paths)
         {
             foreach (var entry in input.Entries)
             {
-                if (kind == "missing-graph" && entry.FullName == original.Resource.Archive) continue;
+                if (kind == "missing-graph" && entry.FullName == original.Resource.Archive)
+                {
+                    continue;
+                }
+
                 using var entryStream = entry.Open();
                 using var buffer = new MemoryStream();
                 entryStream.CopyTo(buffer);
                 var bytes = buffer.ToArray();
-                if (kind == "unknown-class" && entry.FullName == original.Profile.Loader.ClassEntry) bytes[^1] ^= 1;
+                if (kind == "unknown-class" && entry.FullName == original.Profile.Loader.ClassEntry)
+                {
+                    bytes[^1] ^= 1;
+                }
+
                 if (kind == "missing-scene" && entry.FullName == original.Resource.Archive)
+                {
                     bytes[checked((int)original.Resource.ArchiveOffset!.Value) + original.Graph.Areas[0].Offset + 3] =
                         255;
+                }
+
                 using var saved = output.CreateEntry(entry.FullName).Open();
                 saved.Write(bytes);
             }
@@ -50,8 +61,12 @@ public sealed class PgAnimationFileTests(TestPaths paths)
     public void OriginalByteBudgetAndCancellationAreCheckedBeforeBodyParsing()
     {
         using var scratch = new Scratch();
-        using (var stream = File.Create(scratch.Input)) stream.SetLength(16 * 1024 * 1024 + 1);
-        var error = Assert.Throws<InvalidDataException>(() => PgAnimationFile.Read(scratch.Input));
+        using (var stream = File.Create(scratch.Input))
+        {
+            stream.SetLength(16 * 1024 * 1024 + 1);
+        }
+
+        var error = Assert.Throws<InvalidDataException>(() => PgAnimationFile.Read(scratch.Input, TestContext.Current.CancellationToken));
         Assert.Contains("byte budget", error.Message);
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
@@ -66,24 +81,32 @@ public sealed class PgAnimationFileTests(TestPaths paths)
 
     private sealed class Scratch : IDisposable
     {
-        private readonly string name = "nmt-pg-animation-reader-" + Guid.NewGuid().ToString("N");
-        private readonly string parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
-        private readonly string root;
+        private readonly string _name = "nmt-pg-animation-reader-" + Guid.NewGuid().ToString("N");
+        private readonly string _parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+        private readonly string _root;
 
         public Scratch()
         {
-            root = Path.Combine(parent, name);
-            Directory.CreateDirectory(root);
-            Input = Path.Combine(root, "original.jar");
+            _root = Path.Combine(_parent, _name);
+            Directory.CreateDirectory(_root);
+            Input = Path.Combine(_root, "original.jar");
         }
 
         public string Input { get; }
 
         public void Dispose()
         {
-            var full = Path.GetFullPath(root);
-            if (Path.GetDirectoryName(full) != parent || Path.GetFileName(full) != name)
+            DeleteOwnedDirectory();
+        }
+
+        private void DeleteOwnedDirectory()
+        {
+            var full = Path.GetFullPath(_root);
+            if (Path.GetDirectoryName(full) != _parent || Path.GetFileName(full) != _name)
+            {
                 throw new InvalidOperationException("Scratch escaped its verified parent.");
+            }
+
             Directory.Delete(full, true);
         }
     }

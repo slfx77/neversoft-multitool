@@ -31,13 +31,11 @@ public static class Thps2XFrontendAnimCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
         command.SetAction((parseResult, cancellationToken) =>
-        {
-            return Task.FromResult(Execute(
+            Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
-                cancellationToken));
-        });
+                cancellationToken)));
 
         return command;
     }

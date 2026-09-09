@@ -10,7 +10,7 @@ public sealed class DhjTrackFileTests
     public void StoredTransformsAndOrderedReferencesRetainTheirWidths()
     {
         var (bytes, _) = Fixture();
-        var track = DhjTrackFile.Parse(bytes);
+        var track = DhjTrackFile.Parse(bytes, TestContext.Current.CancellationToken);
         Assert.Equal(new DhjTrackFile.Pair(2, 3), track.GridSize);
         Assert.Equal(new DhjTrackFile.Pair(1, 2), track.StartCell);
         Assert.Equal(new DhjTrackFile.Vector(100_000, -200_000, 300_000), track.StartPosition);
@@ -32,8 +32,11 @@ public sealed class DhjTrackFileTests
     {
         var (bytes, _) = Fixture();
         for (var end = 0; end < bytes.Length; end++)
-            Assert.Throws<InvalidDataException>(() => DhjTrackFile.Parse(bytes.AsSpan(0, end)));
-        Assert.Throws<InvalidDataException>(() => DhjTrackFile.Parse([..bytes, 0]));
+        {
+            Assert.Throws<InvalidDataException>(() => DhjTrackFile.Parse(bytes.AsSpan(0, end), TestContext.Current.CancellationToken));
+        }
+
+        Assert.Throws<InvalidDataException>(() => DhjTrackFile.Parse([.. bytes, 0], TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => DhjTrackFile.Parse(bytes, new CancellationToken(true)));
     }
 
@@ -63,7 +66,7 @@ public sealed class DhjTrackFileTests
             default: bytes[offset] = 255; break;
         }
 
-        Assert.Throws<InvalidDataException>(() => DhjTrackFile.Parse(bytes));
+        Assert.Throws<InvalidDataException>(() => DhjTrackFile.Parse(bytes, TestContext.Current.CancellationToken));
     }
 
     private static (byte[] Bytes, Dictionary<string, int> Offsets) Fixture()

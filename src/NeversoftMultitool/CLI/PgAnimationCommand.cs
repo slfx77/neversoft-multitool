@@ -16,20 +16,20 @@ public static class PgAnimationCommand
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/pg-animation" };
         var area = new Option<int>("--area") { Required = true, Description = "Explicit authored graph area index" };
         var node = new Option<int>("--node")
-            { Required = true, Description = "Explicit node index within the selected graph area" };
+        { Required = true, Description = "Explicit node index within the selected graph area" };
         var speed = new Option<int>("--speed")
-            { DefaultValueFactory = _ => 1, Description = "Explicit native speed stat, 1 through 5" };
+        { DefaultValueFactory = _ => 1, Description = "Explicit native speed stat, 1 through 5" };
         var milliseconds = new Option<string>("--milliseconds")
         {
             DefaultValueFactory = _ => "0",
             Description = "Ordered comma-separated native path milliseconds relative to this action; no FPS inferred"
         };
         var viewport = new Option<bool>("--viewport")
-            { Description = "Crop to the original handset viewport; default preserves full sprite bounds" };
+        { Description = "Crop to the original handset viewport; default preserves full sprite bounds" };
         var cameraX = new Option<int>("--camera-x")
-            { Description = "Explicit source camera X; the authored player position is retained" };
+        { Description = "Explicit source camera X; the authored player position is retained" };
         var cameraY = new Option<int>("--camera-y")
-            { Description = "Explicit source camera Y; the authored player position is retained" };
+        { Description = "Explicit source camera Y; the authored player position is retained" };
         var command = new Command("pg-animation",
             "Export a selected Proving Ground authored action timeline and timed sprites");
         command.Arguments.Add(input);
@@ -45,7 +45,7 @@ public static class PgAnimationCommand
                 var selected = new Options(result.GetValue(area), result.GetValue(node), result.GetValue(speed),
                     ParseMilliseconds(result.GetValue(milliseconds)!), result.GetValue(viewport),
                     result.GetValue(cameraX), result.GetValue(cameraY));
-                return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, selected, token));
+                return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, selected, token: token));
             }
             catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException
                                            or InvalidDataException)
@@ -73,8 +73,12 @@ public static class PgAnimationCommand
         return parts.Select(part => int.Parse(part, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
     }
 
-    internal static int Execute(string input, string output, Options selected, CancellationToken token = default,
-        Limits? limits = null)
+    internal static int Execute(
+        string input,
+        string output,
+        Options selected,
+        Limits? limits = null,
+        CancellationToken token = default)
     {
         try
         {

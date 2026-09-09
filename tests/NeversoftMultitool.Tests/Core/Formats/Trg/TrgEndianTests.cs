@@ -30,7 +30,7 @@ public sealed class TrgEndianTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps1N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS1 N64 ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return assets
             .Where(static asset => asset.Path.EndsWith(".trg.n64", StringComparison.Ordinal))
             .Select(static asset => asset.Data)
@@ -69,7 +69,9 @@ public sealed class TrgEndianTests(TestPaths paths)
             {
                 nodes++;
                 if (node.Type.StartsWith("UNKNOWN", StringComparison.Ordinal))
+                {
                     unknown++;
+                }
             }
         }
 
@@ -92,7 +94,9 @@ public sealed class TrgEndianTests(TestPaths paths)
                      "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", "*.trg"))
         {
             foreach (var node in TrgFile.Parse(file).Nodes)
+            {
                 ps1Types.Add(node.Type);
+            }
         }
 
         Assert.SkipWhen(ps1Types.Count == 0, "no PS1 TRG corpus available to compare against");
@@ -101,7 +105,9 @@ public sealed class TrgEndianTests(TestPaths paths)
         foreach (var data in CarveTriggers())
         {
             foreach (var node in ParseBytes(data).Nodes)
+            {
                 n64Types.Add(node.Type);
+            }
         }
 
         Assert.NotEmpty(n64Types);
@@ -122,7 +128,7 @@ public sealed class TrgEndianTests(TestPaths paths)
             .FirstOrDefault();
         Assert.SkipWhen(file == null, "no PS1 TRG sample available");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
         Assert.Equal(2, trg.VersionMajor);
         Assert.NotEmpty(trg.Nodes);
         Assert.DoesNotContain(trg.Nodes, n => n.Type.StartsWith("UNKNOWN", StringComparison.Ordinal));

@@ -27,10 +27,16 @@ public class PsxColourPulseViewerContractTests
         {
             var candidate = Path.Combine(directory, "src", "NeversoftMultitool", "Assets", "mesh-viewer.html");
             if (File.Exists(candidate))
+            {
                 return File.ReadAllText(candidate);
+            }
+
             var parent = Directory.GetParent(directory);
             if (parent == null)
+            {
                 break;
+            }
+
             directory = parent.FullName;
         }
 
@@ -332,7 +338,10 @@ public class PsxColourPulseViewerContractTests
                 case '}':
                     depth--;
                     if (depth == 0)
+                    {
                         return source[start..(i + 1)];
+                    }
+
                     break;
             }
         }

@@ -44,8 +44,8 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     {
         using var fixture = Open(Members());
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
-        var first = fixture.Backend.Entries.Single(entry => entry.Crc == 0 && entry.Name.EndsWith(".oba"));
-        var second = fixture.Backend.Entries.Single(entry => entry.Crc == 1 && entry.Name.EndsWith(".oba"));
+        var first = fixture.Backend.Entries.Single(entry => entry.Crc == 0 && entry.Name.EndsWith(".oba", StringComparison.Ordinal));
+        var second = fixture.Backend.Entries.Single(entry => entry.Crc == 1 && entry.Name.EndsWith(".oba", StringComparison.Ordinal));
         second.Offset = first.Offset;
         second.Size = first.Size;
         second.Crc = 0;
@@ -167,7 +167,11 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         // suffice: TryGetPlacement authenticates ownership before any decoding.
         members.Add(new Member(Body, 0xEAB51346, BuildCamera(0, 60, 1)));
         members.Add(new Member(Body + 11, 0xEAB51346, BuildCamera(120, 180, 3)));
-        if (hasParentClip) members.Add(new Member(Body + 10, 0xEAB51346, BuildCamera(120, 180, 3)));
+        if (hasParentClip)
+        {
+            members.Add(new Member(Body + 10, 0xEAB51346, BuildCamera(120, 180, 3)));
+        }
+
         using var fixture = Open(members);
         using var foreign = Open(members);
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
@@ -212,8 +216,8 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         Assert.NotNull(track);
         Assert.Equal(1, track.BoneIndex); // deliberately not the first OBA track
         Assert.Equal(Body, track.BoneNameChecksum);
-        Assert.Equal(new[] { 2f, 3f }, track.RotationKeys.Select(key => key.Time));
-        Assert.Equal(new[] { 2f, 3f }, track.TranslationKeys.Select(key => key.Time));
+        Assert.Equal([2f, 3f], track.RotationKeys.Select(key => key.Time));
+        Assert.Equal([2f, 3f], track.TranslationKeys.Select(key => key.Time));
         Assert.Equal(new Vector3(7, 8, 9), track.TranslationKeys[0].Translation);
         Assert.Equal(-0.5f, track.RotationKeys[0].Rotation.X); // shared IR conjugation, no extra flip
     }
@@ -228,7 +232,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         Assert.True(PspCutObjectMotionCatalog.TryReadObjectTrack(
             fixture.Backend, SecondSegment, Body, out var track));
         Assert.Equal(2f, Assert.Single(track!.RotationKeys).Time);
-        Assert.Equal(new[] { 2f, 121 / 60f }, track.TranslationKeys.Select(key => key.Time));
+        Assert.Equal([2f, 121 / 60f], track.TranslationKeys.Select(key => key.Time));
     }
 
     [Theory]
@@ -251,13 +255,16 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         Assert.True(PspCutObjectMotionCatalog.TryRead(fixture.Backend, out var map));
         Assert.True(PspCutObjectMotionCatalog.TryReadObjectTrack(map!, SecondSegment, Body, out var track));
         Assert.NotNull(track);
-        Assert.Equal(new[] { 2f, lastTick / 60f }, track.RotationKeys.Select(key => key.Time));
-        Assert.Equal(new[] { 2f, lastTick / 60f }, track.TranslationKeys.Select(key => key.Time));
+        Assert.Equal([2f, lastTick / 60f], track.RotationKeys.Select(key => key.Time));
+        Assert.Equal([2f, lastTick / 60f], track.TranslationKeys.Select(key => key.Time));
         Assert.Equal(SecondSegment, map!.AnimationCatalog.Segments[1]);
 
         var windowed = PspCutAnimationCatalog.Rebase(new SkaAnimation
         {
-            Version = 1, Flags = 0x17111000, Duration = durationTicks / 60f, BoneTracks = [track]
+            Version = 1,
+            Flags = 0x17111000,
+            Duration = durationTicks / 60f,
+            BoneTracks = [track]
         }, SecondSegment);
         Assert.Equal(1f, windowed.Duration);
         var result = Assert.Single(windowed.BoneTracks);
@@ -289,11 +296,16 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     {
         using var fixture = Open(Members());
         foreach (var key in new[] { 0u, Other, Body + 10 })
+        {
             Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(
                 fixture.Backend, SecondSegment, key, out _));
+        }
+
         foreach (var segment in new PspCutAnimationCatalog.Segment[]
                      { new(-1, 2, 3), new(2, 2, 3), new(0, 2, 3), new(1, 1, 3), new(1, 2, 4) })
+        {
             Assert.False(PspCutObjectMotionCatalog.TryReadObjectTrack(fixture.Backend, segment, Body, out _));
+        }
     }
 
     [Theory]
@@ -437,8 +449,8 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         {
             Assert.True(PspCutObjectMotionCatalog.TryReadSegment(map, 9, out var segment));
             var early = segment!.Tracks[0x22DA7C7F];
-            Assert.Equal(new[] { 1856 / 60f, 1858 / 60f }, early.RotationKeys.Select(key => key.Time));
-            Assert.Equal(new[] { 1856 / 60f, 1858 / 60f }, early.TranslationKeys.Select(key => key.Time));
+            Assert.Equal([1856 / 60f, 1858 / 60f], early.RotationKeys.Select(key => key.Time));
+            Assert.Equal([1856 / 60f, 1858 / 60f], early.TranslationKeys.Select(key => key.Time));
             Assert.Equal(2056 / 60f, segment.Window.EndTime);
         }
     }
@@ -461,11 +473,15 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         {
             using var fixture = OpenRealPath(file);
             var backend = fixture.Backend;
-            var cameras = backend.Entries.Where(entry => entry.Name.EndsWith(".cam"))
+            var cameras = backend.Entries.Where(entry => entry.Name.EndsWith(".cam", StringComparison.Ordinal))
                 .ToDictionary(entry => entry.Crc, entry => SkaFile.ParseLegacyExact(backend.ReadEntryBytes(entry)));
             var hasMap = PspCutObjectMotionCatalog.TryRead(backend, out var map);
-            if (hasMap) mapCount++;
-            foreach (var entry in backend.Entries.Where(entry => entry.Name.EndsWith(".oba")))
+            if (hasMap)
+            {
+                mapCount++;
+            }
+
+            foreach (var entry in backend.Entries.Where(entry => entry.Name.EndsWith(".oba", StringComparison.Ordinal)))
             {
                 var data = backend.ReadEntryBytes(entry);
                 var animation = SkaFile.ParseLegacyExact(data);
@@ -493,7 +509,10 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                                + BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(20));
                 Assert.Equal(streamStart + keyCount * 16, data.LongLength);
                 for (var offset = namesAndCounts; offset < streamStart; offset++)
+                {
                     Assert.Equal(0, data[(int)offset]);
+                }
+
                 if (!cameras.TryGetValue(entry.Crc, out var camera))
                 {
                     missingCameras.Add(Path.GetFileName(file));
@@ -518,13 +537,18 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
                     Assert.Equal(start, track.TranslationKeys[0].Time);
                     pairedTracks++;
                     if (track.RotationKeys[^1].Time < end || track.TranslationKeys[^1].Time < end)
+                    {
                         earlyTailTracks++;
+                    }
                     // OBA durations can exceed CAM endpoints by two ticks.
                     // Count against integer ticks so float division/rounding
                     // cannot make an exact endpoint look like an early tail.
                     var lastTick = MathF.Round(Math.Min(track.RotationKeys[^1].Time,
                         track.TranslationKeys[^1].Time) * 60);
-                    if (lastTick < MathF.Round(animation.Duration * 60)) earlyObaDurationTracks++;
+                    if (lastTick < MathF.Round(animation.Duration * 60))
+                    {
+                        earlyObaDurationTracks++;
+                    }
                 }
 
                 if (hasMap)
@@ -549,9 +573,9 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         // that actually end at CAM's endpoint despite the longer OBA header.
         Assert.Equal(2573, earlyObaDurationTracks);
         Assert.Equal(
-            new[] { "be_smallevent_wall.cut.psp", "bo_smallevent_scaffold.cut.psp", "bo_smallevent_ship.cut.psp" },
+            ["be_smallevent_wall.cut.psp", "bo_smallevent_scaffold.cut.psp", "bo_smallevent_ship.cut.psp"],
             missingCameras.Order(StringComparer.Ordinal));
-        Assert.Equal(new[] { "se2_levelevent.cut.psp", "se_levelevent.cut.psp", "test_character_face.cut.psp" },
+        Assert.Equal(["se2_levelevent.cut.psp", "se_levelevent.cut.psp", "test_character_face.cut.psp"],
             mismatchedDurations.Order(StringComparer.Ordinal));
     }
 
@@ -585,7 +609,11 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         writer.Write(tracks.Sum(track => track.Q.Length));
         writer.Write(tracks.Sum(track => track.T.Length));
         writer.Write(0u);
-        foreach (var track in tracks) writer.Write(track.Name);
+        foreach (var track in tracks)
+        {
+            writer.Write(track.Name);
+        }
+
         foreach (var track in tracks)
         {
             if ((flags & SkaFile.FlagHiResFramePointers) != 0)
@@ -600,13 +628,27 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             }
         }
 
-        while ((stream.Position & 3) != 0) writer.Write((byte)0);
+        while ((stream.Position & 3) != 0)
+        {
+            writer.Write((byte)0);
+        }
+
         foreach (var track in tracks)
-        foreach (var time in track.Q)
-            WriteKey(writer, time, new Vector3(track.Name == Body ? 0.5f : 0.25f, 0, 0));
+        {
+            foreach (var time in track.Q)
+            {
+                WriteKey(writer, time, new Vector3(track.Name == Body ? 0.5f : 0.25f, 0, 0));
+            }
+        }
+
         foreach (var track in tracks)
-        foreach (var time in track.T)
-            WriteKey(writer, time, track.Name == Body ? new Vector3(7, 8, 9) : Vector3.One);
+        {
+            foreach (var time in track.T)
+            {
+                WriteKey(writer, time, track.Name == Body ? new Vector3(7, 8, 9) : Vector3.One);
+            }
+        }
+
         return stream.ToArray();
     }
 
@@ -623,7 +665,11 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         writer.Write(0u);
         writer.Write((short)2);
         writer.Write((short)2);
-        foreach (var time in new[] { start, end, start, end }) WriteKey(writer, time, Vector3.Zero);
+        foreach (var time in new[] { start, end, start, end })
+        {
+            WriteKey(writer, time, Vector3.Zero);
+        }
+
         return stream.ToArray();
     }
 
@@ -694,7 +740,11 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
             offset = checked(offset + member.Payload.Length);
         }
 
-        foreach (var member in members) writer.Write(member.Payload);
+        foreach (var member in members)
+        {
+            writer.Write(member.Payload);
+        }
+
         File.WriteAllBytes(path, stream.ToArray());
         var backend = ArchiveAssetBackend.TryOpenIncludingCut(path);
         if (backend == null)
@@ -710,7 +760,7 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile(Build, name);
         Assert.SkipWhen(path == null, "Remix fixture unavailable");
-        return OpenRealPath(path!);
+        return OpenRealPath(path);
     }
 
     private static Fixture OpenRealPath(string path)
@@ -741,7 +791,10 @@ public sealed class PspCutObjectMotionCatalogTests(TestPaths paths)
         public void Dispose()
         {
             Backend.FileSystem.Dispose();
-            if (DeleteFile) File.Delete(Path);
+            if (DeleteFile)
+            {
+                File.Delete(Path);
+            }
         }
     }
 }

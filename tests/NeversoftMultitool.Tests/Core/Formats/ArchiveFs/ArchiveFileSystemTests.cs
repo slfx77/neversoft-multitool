@@ -77,7 +77,7 @@ public class ArchiveFileSystemTests(TestPaths paths)
         using var fs = ArchiveFileSystem.TryOpen(pre, "test.pre", "test.pre");
 
         Assert.NotNull(fs);
-        Assert.Equal(ArchiveAssetType.CompressedPre, fs!.Type);
+        Assert.Equal(ArchiveAssetType.CompressedPre, fs.Type);
         Assert.NotNull(fs.FindByPath("levels/ap/ap.bsp"));
         Assert.NotNull(fs.FindByPath("LEVELS\\AP\\AP.BSP"));
         Assert.NotNull(fs.FindByName("ap.bsp"));
@@ -106,7 +106,9 @@ public class ArchiveFileSystemTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -120,14 +122,14 @@ public class ArchiveFileSystemTests(TestPaths paths)
         using var fs = ArchiveFileSystem.TryOpen(pre, "test.pre", "test.pre");
 
         Assert.NotNull(fs);
-        Assert.Equal(2, fs!.FindAllByName("tex.img").Count);
+        Assert.Equal(2, fs.FindAllByName("tex.img").Count);
         Assert.Single(fs.FindAllByName("other.img"));
         Assert.Empty(fs.FindAllByName("absent.img"));
 
         // First-wins flat lookup matches the historical backend behavior.
         var first = fs.FindByName("tex.img");
         Assert.NotNull(first);
-        Assert.Equal("a", first!.Directory);
+        Assert.Equal("a", first.Directory);
     }
 
     [Fact]
@@ -139,13 +141,13 @@ public class ArchiveFileSystemTests(TestPaths paths)
 
         var entry = fs!.FindByName("data.bin");
         Assert.NotNull(entry);
-        Assert.Equal(payload, fs.ReadEntry(entry!));
+        Assert.Equal(payload, fs.ReadEntry(entry));
     }
 
     [Fact]
     public void TryOpenNested_PreInsideWad_ListsAndReadsInnerEntries()
     {
-        var innerPayload = Encoding.ASCII.GetBytes("BSP-DATA-0123456789");
+        var innerPayload = "BSP-DATA-0123456789"u8.ToArray();
         var pre = BuildCompressedPreV3(("Levels\\Ap\\Ap.bsp", innerPayload));
         var (wadPath, tempDir) = BuildWadOnDisk(
             ("filler.bin", [9, 9, 9, 9]),
@@ -155,21 +157,21 @@ public class ArchiveFileSystemTests(TestPaths paths)
         {
             using var fs = ArchiveFileSystem.TryOpen(wadPath);
             Assert.NotNull(fs);
-            Assert.Equal(ArchiveAssetType.Wad, fs!.Type);
+            Assert.Equal(ArchiveAssetType.Wad, fs.Type);
 
             var preEntry = fs.FindByName("pre\\ApBSP.pre") ??
                            fs.Entries.First(e => e.Name.EndsWith(".pre", StringComparison.OrdinalIgnoreCase));
             using var nested = fs.TryOpenNested(preEntry);
 
             Assert.NotNull(nested);
-            Assert.Equal(ArchiveAssetType.CompressedPre, nested!.Type);
+            Assert.Equal(ArchiveAssetType.CompressedPre, nested.Type);
             Assert.Equal(1, nested.NestingDepth);
             Assert.Contains("::", nested.DisplayPath);
             Assert.Equal(wadPath, nested.ContainerPath);
 
             var inner = nested.FindByName("Ap.bsp");
             Assert.NotNull(inner);
-            Assert.Equal(innerPayload, nested.ReadEntry(inner!));
+            Assert.Equal(innerPayload, nested.ReadEntry(inner));
 
             // Non-archive entries refuse to nest.
             var filler = fs.FindByName("filler.bin");
@@ -191,12 +193,14 @@ public class ArchiveFileSystemTests(TestPaths paths)
         using var fs = ArchiveFileSystem.TryOpen(pkrPath);
         Assert.NotNull(fs);
 
-        var expected = fs!.Entries.ToDictionary(e => e.FullName, fs.ReadEntry);
+        var expected = fs.Entries.ToDictionary(e => e.FullName, fs.ReadEntry);
 
         Parallel.For(0, 8, _ =>
         {
             foreach (var entry in fs.Entries)
+            {
                 Assert.Equal(expected[entry.FullName], fs.ReadEntry(entry));
+            }
         });
     }
 
@@ -267,7 +271,11 @@ public class ArchiveFileSystemTests(TestPaths paths)
             using var fs = ArchiveFileSystem.TryOpen(wadPath);
             var noWad = new ArchiveEntry
             {
-                Name = "external.bin", Directory = "gfx", Size = 4, Offset = 0, IsCompressed = true
+                Name = "external.bin",
+                Directory = "gfx",
+                Size = 4,
+                Offset = 0,
+                IsCompressed = true
             };
 
             var ex = Assert.Throws<InvalidDataException>(() => fs!.ReadEntry(noWad));
@@ -288,11 +296,11 @@ public class ArchiveFileSystemTests(TestPaths paths)
 
         var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        Assert.Equal(wadPath, backend!.ArchivePath);
+        Assert.Equal(wadPath, backend.ArchivePath);
         Assert.Equal(ArchiveAssetType.Wad, backend.Type);
         Assert.NotEmpty(backend.Entries);
 
-        var legacy = WadArchive.GetFileList(wadPath);
+        var legacy = WadArchive.GetFileList(wadPath, TestContext.Current.CancellationToken);
         Assert.Equal(legacy.Count, backend.Entries.Count);
 
         var first = backend.Entries.First(e => e.Size > 0);
@@ -325,7 +333,9 @@ public class ArchiveFileSystemTests(TestPaths paths)
         protected override void Dispose(bool disposing)
         {
             if (disposing)
+            {
                 DisposeCalls++;
+            }
 
             base.Dispose(disposing);
         }

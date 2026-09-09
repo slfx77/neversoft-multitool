@@ -91,23 +91,22 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             Assert.InRange(MathF.Abs(Vector3.Dot(frame.Normal, frame.Binormal)), 0f, 1e-5f);
         });
         for (var index = 1; index < frames.Count; index++)
+        {
             Assert.True(Vector3.Dot(frames[index - 1].Normal, frames[index].Normal) > 0f);
+        }
     }
 
     [CorpusFact]
     public void Carnage_FromCdWad_TreatsAxeHandsAsAlternateMeshes()
     {
         using var fixture = OpenArchiveEntry("carnage.psx");
-        if (fixture == null)
-            return;
-
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
         Assert.NotNull(file);
 
         // The ordinary and axe hands are stitched to the same two wrist
         // joints, but intentionally have different silhouettes/topology.
         // They are pose alternatives, not four simultaneous hands.
-        AssertMeshTopology(file!, 13, 20, 25);
+        AssertMeshTopology(file, 13, 20, 25);
         AssertMeshTopology(file, 14, 27, 40);
         AssertMeshTopology(file, 17, 20, 25);
         AssertMeshTopology(file, 18, 27, 40);
@@ -171,14 +170,11 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         int firstControllerObject)
     {
         using var fixture = OpenArchiveEntry(entryName);
-        if (fixture == null)
-            return;
-
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
         Assert.NotNull(file);
 
         var chains = PsxSplineAppendageGeometry.DiscoverControllerChains(
-            file!, fixture.Source, fixture.Source.ReadBytes());
+            file, fixture.Source, fixture.Source.ReadBytes());
 
         Assert.Equal(expectedChainCount, chains.Count);
         Assert.Equal(firstControllerObject, chains[0].ObjectIndices[0]);
@@ -198,13 +194,10 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         int expectedTipObjectIndex)
     {
         using var fixture = OpenArchiveEntry("scorpion.psx", buildName, archiveName);
-        if (fixture == null)
-            return;
-
         var bytes = fixture.Source.ReadBytes();
         var file = PsxMeshFile.Parse(bytes);
         Assert.NotNull(file);
-        Array.Fill(file!.MeshNameHashes, 0u);
+        Array.Fill(file.MeshNameHashes, 0u);
 
         var chain = Assert.Single(PsxSplineAppendageGeometry.DiscoverControllerChains(
             file, fixture.Source, bytes));
@@ -220,15 +213,12 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     {
         using var fixture = OpenArchiveEntry(
             "lizard.psx", PrototypeBuildName);
-        if (fixture == null)
-            return;
-
         var bytes = fixture.Source.ReadBytes();
         var file = PsxMeshFile.Parse(bytes);
         Assert.NotNull(file);
 
         Assert.Empty(PsxSplineAppendageGeometry.DiscoverControllerChains(
-            file!, fixture.Source, bytes));
+            file, fixture.Source, bytes));
     }
 
     [CorpusTheory]
@@ -238,12 +228,9 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     public void OrdinaryCharacters_FromCdWad_DoNotMatchSplineControllerSignature(string entryName)
     {
         using var fixture = OpenArchiveEntry(entryName);
-        if (fixture == null)
-            return;
-
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
         Assert.NotNull(file);
-        Assert.Empty(PsxSplineAppendageGeometry.FindControllerChains(file!));
+        Assert.Empty(PsxSplineAppendageGeometry.FindControllerChains(file));
     }
 
     [CorpusTheory]
@@ -256,13 +243,10 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         int expectedTriangles)
     {
         using var fixture = OpenArchiveEntry(entryName);
-        if (fixture == null)
-            return;
-
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
         Assert.NotNull(file);
         var chains = PsxSplineAppendageGeometry.DiscoverControllerChains(
-            file!, fixture.Source, fixture.Source.ReadBytes());
+            file, fixture.Source, fixture.Source.ReadBytes());
         Assert.Equal(expectedChainCount, chains.Count);
 
         var document = ParseAnimated(fixture.Source, entryName, file.Objects.Count);
@@ -289,9 +273,9 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         {
             var clawBytes = fixture.Source.TryReadCompanion("claw.psx");
             Assert.NotNull(clawBytes);
-            var claw = PsxMeshFile.Parse(clawBytes!);
+            var claw = PsxMeshFile.Parse(clawBytes);
             Assert.NotNull(claw);
-            Assert.Equal([0x00000002u, 0xF65F4E07u, 0x9809FFF5u], claw!.TextureHashes);
+            Assert.Equal([0x00000002u, 0xF65F4E07u, 0x9809FFF5u], claw.TextureHashes);
             var clawMesh = Assert.Single(claw.Meshes);
 
             // The stream declares 24 records. The last two are opaque records
@@ -343,7 +327,7 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             // or level-name hardcoding. Longitudinal UVs repeat the strip and
             // the duplicated closing ring keeps every triangle local in V.
             var clawTextureProvider = MeshCompanionResolver.BuildPsxTextureProvider(
-                fixture.Source, "claw.psx", clawBytes!);
+                fixture.Source, "claw.psx", clawBytes);
             const uint expectedTubeTextureHash = 0x9809FFF5u;
             Assert.Equal(
                 expectedTubeTextureHash,
@@ -419,16 +403,14 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
 
             var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
             Assert.NotNull(glbBytes);
-            using var stream = new MemoryStream(glbBytes!, false);
+            using var stream = new MemoryStream(glbBytes, false);
             var model = ModelRoot.ReadGLB(stream);
             var gltfAnimation = Assert.Single(model.LogicalAnimations);
             var matchingAnimatedNormals = new List<int>();
             var bindScene = GlbModelLoader.Load(model, null, 0f);
             var bindTail = Assert.Single(
                 bindScene.Submeshes,
-                static submesh => submesh.TriangleCount == 236
-                                  && submesh.TextureWidth == 64
-                                  && submesh.TextureHeight == 64);
+                static submesh => submesh is { TriangleCount: 236, TextureWidth: 64, TextureHeight: 64 });
             matchingAnimatedNormals.Add(CountTrianglesWithMatchingNormals(bindTail));
             foreach (var amount in new[] { 0f, 0.25f, 0.5f, 0.75f, 1f })
             {
@@ -436,9 +418,7 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
                 var scene = GlbModelLoader.Load(model, gltfAnimation, time);
                 var animatedTail = Assert.Single(
                     scene.Submeshes,
-                    static submesh => submesh.TriangleCount == 236
-                                      && submesh.TextureWidth == 64
-                                      && submesh.TextureHeight == 64);
+                    static submesh => submesh is { TriangleCount: 236, TextureWidth: 64, TextureHeight: 64 });
                 matchingAnimatedNormals.Add(CountTrianglesWithMatchingNormals(animatedTail));
             }
 
@@ -451,21 +431,18 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     {
         using var fixture = OpenArchiveEntry(
             "docock.psx", PcBuildName, "data.pkr");
-        if (fixture == null)
-            return;
-
         var fileBytes = fixture.Source.ReadBytes();
         var file = PsxMeshFile.Parse(fileBytes);
         Assert.NotNull(file);
-        Assert.Equal((ushort)0x06, file!.Version);
+        Assert.Equal((ushort)0x06, file.Version);
         var chains = PsxSplineAppendageGeometry.FindControllerChains(file);
         Assert.Equal(4, chains.Count);
 
         var clawBytes = fixture.Source.TryReadCompanion("claw.psx");
         Assert.NotNull(clawBytes);
-        var claw = PsxMeshFile.Parse(clawBytes!);
+        var claw = PsxMeshFile.Parse(clawBytes);
         Assert.NotNull(claw);
-        var clawMesh = Assert.Single(claw!.Meshes);
+        var clawMesh = Assert.Single(claw.Meshes);
 
         // The archive-authored claw extends 26 units down local -Z from its
         // attachment origin, but only 12 units up +Z. Thus -Z is the distal
@@ -546,13 +523,10 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         string entryName)
     {
         using var fixture = OpenArchiveEntry(entryName);
-        if (fixture == null)
-            return;
-
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
         Assert.NotNull(file);
         var chains = PsxSplineAppendageGeometry.DiscoverControllerChains(
-            file!, fixture.Source, fixture.Source.ReadBytes());
+            file, fixture.Source, fixture.Source.ReadBytes());
         Assert.NotEmpty(chains);
 
         var document = Parse(fixture.Source, entryName);
@@ -576,12 +550,9 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     public void L8a4_FromCdWad_PreservesButInitiallyHidesKevinWhatIfGeometry()
     {
         using var fixture = OpenArchiveEntry("l8a4_g.psx");
-        if (fixture == null)
-            return;
-
         var file = PsxMeshFile.Parse(fixture.Source.ReadBytes());
         Assert.NotNull(file);
-        var ribbon = file!.Meshes[47];
+        var ribbon = file.Meshes[47];
 
         // This is deliberately three long quads in the Kevin_01 What-If
         // alternate. It is not malformed triangle data to cull or triangulate
@@ -627,7 +598,7 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         var objectEntry = fixture.Source.Backend.FindEntry("l8a4_o.psx");
         Assert.NotNull(objectEntry);
         var objectDocument = Parse(
-            new ArchiveAssetSource(fixture.Source.Backend, objectEntry!),
+            new ArchiveAssetSource(fixture.Source.Backend, objectEntry),
             "l8a4_o.psx");
         Assert.Equal(766, objectDocument.TriangleCount);
 
@@ -698,9 +669,6 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
     public void L1a1_FromCdWad_ExposesInitiallyHiddenWhatIfSign()
     {
         using var fixture = OpenArchiveEntry("l1a1_g.psx");
-        if (fixture == null)
-            return;
-
         var document = Parse(fixture.Source, "l1a1_g.psx");
         var signGroup = Assert.Single(document.VisibilityGroups,
             static group => group.Source == ModelVisibilityGroupSource.TriggerRange
@@ -724,10 +692,25 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
 
     private static IEnumerable<int> PositiveJointIndices(ModelBoneInfluences influences)
     {
-        if (influences.Weight0 > 0f) yield return influences.Joint0;
-        if (influences.Weight1 > 0f) yield return influences.Joint1;
-        if (influences.Weight2 > 0f) yield return influences.Joint2;
-        if (influences.Weight3 > 0f) yield return influences.Joint3;
+        if (influences.Weight0 > 0f)
+        {
+            yield return influences.Joint0;
+        }
+
+        if (influences.Weight1 > 0f)
+        {
+            yield return influences.Joint1;
+        }
+
+        if (influences.Weight2 > 0f)
+        {
+            yield return influences.Joint2;
+        }
+
+        if (influences.Weight3 > 0f)
+        {
+            yield return influences.Joint3;
+        }
     }
 
     private static int CountTrianglesWithMatchingNormals(ModelPrimitive primitive)
@@ -740,12 +723,16 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             var c = primitive.Vertices[triangle[2]];
             var geometric = Vector3.Cross(b.Position - a.Position, c.Position - a.Position);
             if (geometric.LengthSquared() <= 1e-8f)
+            {
                 continue;
+            }
 
             geometric = Vector3.Normalize(geometric);
             var averageNormal = Vector3.Normalize(a.Normal + b.Normal + c.Normal);
             if (Vector3.Dot(geometric, averageNormal) > 0f)
+            {
                 matching++;
+            }
         }
 
         return matching;
@@ -762,7 +749,9 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
             var c = ReadVector3(submesh.Positions, triangle[2]);
             var geometric = Vector3.Cross(b - a, c - a);
             if (geometric.LengthSquared() <= 1e-8f)
+            {
                 continue;
+            }
 
             geometric = Vector3.Normalize(geometric);
             var averageNormal = Vector3.Normalize(
@@ -770,7 +759,9 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
                 + ReadVector3(submesh.Normals!, triangle[1])
                 + ReadVector3(submesh.Normals!, triangle[2]));
             if (Vector3.Dot(geometric, averageNormal) > 0f)
+            {
                 matching++;
+            }
         }
 
         return matching;
@@ -838,7 +829,7 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
                 source,
                 boneCount,
                 TestContext.Current.CancellationToken)
-            .First(static item => item.MatchesSkeleton && item.Source is PsxAnimationSource);
+            .First(static item => item is { MatchesSkeleton: true, Source: PsxAnimationSource });
         var animation = Assert.IsType<PsxAnimationSource>(probe.Source).Decode();
 
         return new MeshModelParser().Parse(new MeshImportRequest
@@ -852,30 +843,26 @@ public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
         });
     }
 
-    private ArchiveFixture? OpenArchiveEntry(
+    private ArchiveFixture OpenArchiveEntry(
         string entryName,
         string buildName = BuildName,
         string archiveName = "CD.WAD")
     {
         var archivePath = paths.FindSampleFile(buildName, archiveName);
         Assert.SkipWhen(archivePath == null, $"{buildName} {archiveName} sample not available");
-        if (archivePath == null)
-            return null;
-
         var backend = ArchiveAssetBackend.TryOpen(archivePath);
         Assert.NotNull(backend);
-        if (backend == null)
-            return null;
-
-        var entry = backend.FindEntry(entryName);
-        Assert.NotNull(entry);
-        if (entry == null)
+        try
+        {
+            var entry = backend.FindEntry(entryName);
+            Assert.NotNull(entry);
+            return new ArchiveFixture(backend, new ArchiveAssetSource(backend, entry));
+        }
+        catch
         {
             backend.FileSystem.Dispose();
-            return null;
+            throw;
         }
-
-        return new ArchiveFixture(backend, new ArchiveAssetSource(backend, entry));
     }
 
     private sealed class ArchiveFixture(

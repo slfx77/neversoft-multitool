@@ -21,10 +21,9 @@ public sealed class ThawSceneTexFileTests(TestPaths paths)
     {
         // Version 3 (standard Ps2TexFile)
         Assert.False(ThawSceneTexFile.IsThawSceneTex(
-            new byte[]
-            {
+            [
                 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00
-            }));
+           ]));
     }
 
     [Fact]
@@ -133,8 +132,8 @@ public sealed class ThawSceneTexFileTests(TestPaths paths)
 
         foreach (var tex in result.Textures)
         {
-            Assert.True(tex.Width > 0 && tex.Width <= 2048, $"Width {tex.Width} out of range");
-            Assert.True(tex.Height > 0 && tex.Height <= 2048, $"Height {tex.Height} out of range");
+            Assert.True(tex.Width is > 0 and <= 2048, $"Width {tex.Width} out of range");
+            Assert.True(tex.Height is > 0 and <= 2048, $"Height {tex.Height} out of range");
             Assert.NotNull(tex.Pixels);
             Assert.Equal(tex.Width * tex.Height * 4, tex.Pixels!.Length);
         }
@@ -157,8 +156,8 @@ public sealed class ThawSceneTexFileTests(TestPaths paths)
         Assert.All(result.Textures, tex =>
         {
             Assert.True(tex.Checksum > 0xFFFF, $"Checksum 0x{tex.Checksum:X8} too small");
-            Assert.True(tex.Width > 0 && tex.Width <= 2048);
-            Assert.True(tex.Height > 0 && tex.Height <= 2048);
+            Assert.True(tex.Width is > 0 and <= 2048);
+            Assert.True(tex.Height is > 0 and <= 2048);
         });
     }
 
@@ -225,7 +224,9 @@ public sealed class ThawSceneTexFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

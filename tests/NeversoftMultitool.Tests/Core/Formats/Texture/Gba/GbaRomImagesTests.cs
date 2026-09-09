@@ -51,7 +51,10 @@ public sealed class GbaRomImagesTests(TestPaths paths)
         Assert.True(GbaBiosLz77.TryDecompress(stream, 0, out var payload, out _));
         var expected = new byte[32];
         for (var i = 0; i < 16; i++)
+        {
             expected[i] = expected[i + 16] = (byte)i;
+        }
+
         Assert.Equal(expected, payload);
     }
 
@@ -59,11 +62,11 @@ public sealed class GbaRomImagesTests(TestPaths paths)
     public void BiosLz77_RejectsNonStreamAndTruncation()
     {
         // Wrong type byte.
-        Assert.False(GbaBiosLz77.TryDecompress(new byte[] { 0x20, 32, 0, 0, 0 }, 0, out _, out _));
+        Assert.False(GbaBiosLz77.TryDecompress([0x20, 32, 0, 0, 0], 0, out _, out _));
         // Declares 32 bytes but the token data runs out.
-        Assert.False(GbaBiosLz77.TryDecompress(new byte[] { 0x10, 32, 0, 0, 0x00, 1, 2 }, 0, out _, out _));
+        Assert.False(GbaBiosLz77.TryDecompress([0x10, 32, 0, 0, 0x00, 1, 2], 0, out _, out _));
         // Back-reference before anything has been written (src < 0).
-        Assert.False(GbaBiosLz77.TryDecompress(new byte[] { 0x10, 32, 0, 0, 0x80, 0xD0, 0x0F }, 0, out _, out _));
+        Assert.False(GbaBiosLz77.TryDecompress([0x10, 32, 0, 0, 0x80, 0xD0, 0x0F], 0, out _, out _));
     }
 
     [Fact]
@@ -72,7 +75,7 @@ public sealed class GbaRomImagesTests(TestPaths paths)
         var path = paths.FindSampleFile(
             "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)", "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
         Assert.SkipWhen(path == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(path!);
+        var rom = File.ReadAllBytes(path);
 
         var images = GbaRomImages.ScanFullScreenImages(rom);
         Assert.Equal(13, images.Count);
@@ -95,11 +98,16 @@ public sealed class GbaRomImagesTests(TestPaths paths)
         Assert.Equal(41, vv.PaletteColors);
 
         foreach (var image in images)
+        {
             Assert.Equal(GbaRomImages.ScreenWidth * GbaRomImages.ScreenHeight * 4, image.Rgba.Length);
+        }
 
         using var sha = SHA256.Create();
         foreach (var image in images)
+        {
             sha.TransformBlock(image.Rgba, 0, image.Rgba.Length, null, 0);
+        }
+
         sha.TransformFinalBlock([], 0, 0);
         Assert.Equal(
             "41b6b6f896f0b0019ead7ed39edcc7129a4ee3afef08e6898541ef9d2434c604",
@@ -121,7 +129,7 @@ public sealed class GbaRomImagesTests(TestPaths paths)
     {
         var path = paths.FindSampleFiles(build, "*.gba").FirstOrDefault();
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        var rom = File.ReadAllBytes(path!);
+        var rom = File.ReadAllBytes(path);
         Assert.Equal(expected, GbaRomImages.ScanFullScreenImages(rom).Count);
     }
 }

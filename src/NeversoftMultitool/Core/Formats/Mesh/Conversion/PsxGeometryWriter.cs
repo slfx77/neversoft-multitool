@@ -387,14 +387,14 @@ internal static class PsxGeometryWriter
 
             var offset = ComputePsxOverlayLiftVector(
                 psxFile.Version, psxMesh, overlayGroup, liftContext.SpriteResolver) * drawRank;
-            foreach (var primitive in overlayMesh.Primitives)
+            foreach (var metadata in overlayMesh.Primitives.Select(static primitive => primitive.NativeMetadata))
             {
                 if (isSky)
                 {
-                    primitive.NativeMetadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
+                    metadata.Add(new PsxSkyRenderMetadata(skyColor, skyLayerIndex));
                 }
 
-                primitive.NativeMetadata.Add(new MeshDrawOrderMetadata(
+                metadata.Add(new MeshDrawOrderMetadata(
                     drawRank, drawRank, groupId, offset.X, offset.Y, offset.Z));
             }
 
@@ -596,9 +596,7 @@ internal static class PsxGeometryWriter
         foreach (var group in faces.GroupBy(static item =>
                      PsxGeometryHelpers.GetPsxMaterialKey(item.Face)))
         {
-            var materialIndex = group.Key.Hash == 0 &&
-                                !group.Key.SemiTransparent &&
-                                !group.Key.DoubleSided
+            var materialIndex = group.Key is { Hash: 0, SemiTransparent: false, DoubleSided: false }
                 ? untexturedMaterial
                 : PsxGeometryHelpers.GetOrCreatePsxMaterial(
                     document,
@@ -857,9 +855,8 @@ internal static class PsxGeometryWriter
         PsxMeshFile psxFile)
     {
         Dictionary<(int X, int Y, int Z), Vector3>? sums = null;
-        for (var objectIndex = 0; objectIndex < psxFile.Objects.Count; objectIndex++)
+        foreach (var obj in psxFile.Objects)
         {
-            var obj = psxFile.Objects[objectIndex];
             if (obj.MeshIndex >= psxFile.Meshes.Count)
             {
                 continue;
@@ -868,9 +865,8 @@ internal static class PsxGeometryWriter
             var mesh = psxFile.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
                 PsxMeshSemantics.GetObjectOffset(psxFile, obj));
-            for (var faceIndex = 0; faceIndex < mesh.Faces.Count; faceIndex++)
+            foreach (var face in mesh.Faces)
             {
-                var face = mesh.Faces[faceIndex];
                 if (!face.IsSemiTransparent)
                 {
                     continue;
@@ -1107,9 +1103,7 @@ internal static class PsxGeometryWriter
 
         internal int LiftStepsFor(int faceIndex)
         {
-            return stepsByFace.TryGetValue(new PsxFaceInstanceKey(objectIndex, faceIndex), out var steps)
-                ? steps
-                : 1;
+            return stepsByFace.GetValueOrDefault(new PsxFaceInstanceKey(objectIndex, faceIndex), 1);
         }
     }
 
@@ -1122,7 +1116,8 @@ internal static class PsxGeometryWriter
         internal Dictionary<uint, (int Width, int Height)> TextureDimensions { get; } = [];
 
         internal Dictionary<(uint Hash, bool SemiTransparent, bool DoubleSided, int BlendRate), int>
-            Materials { get; } = [];
+            Materials
+        { get; } = [];
 
         internal int? UntexturedMaterialIndex { get; set; }
 

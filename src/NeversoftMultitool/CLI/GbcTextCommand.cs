@@ -11,18 +11,18 @@ namespace NeversoftMultitool.CLI;
 
 public static class GbcTextCommand
 {
-    internal const int MaximumOutputBytes = 32 * 1024 * 1024;
+    internal const int ExportByteLimit = 32 * 1024 * 1024;
 
     public static Command Create()
     {
         var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
         var first = new Option<string?>("--first")
-            { Description = "Optional first text line (ASCII 0x20..0x5F, at most 31 characters)" };
+        { Description = "Optional first text line (ASCII 0x20..0x5F, at most 31 characters)" };
         var second = new Option<string?>("--second") { Description = "Optional second text line" };
         var style = new Option<int>("--style")
-            { Description = "Composed text palette style 0..3 (default 0); all font styles are exported" };
+        { Description = "Composed text palette style 0..3 (default 0); all font styles are exported" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory (default TestOutput/gbc-text)" };
+        { Description = "Output directory (default TestOutput/gbc-text)" };
         var command = new Command("gbc-text",
             "Export THPS3 source fonts and optionally compose its original two-line text sprite");
         command.Arguments.Add(input);
@@ -104,7 +104,7 @@ public static class GbcTextCommand
             Add("gbc-text-manifest.json", "manifest", () => JsonSerializer.SerializeToUtf8Bytes(
                 new Manifest(1, "thps3-gbc", Path.GetFileName(input), catalog.RomSha256,
                     GbcThps3TextCatalog.InputPolicy,
-                    GbcThps3TextCatalog.RuntimePolicy, MaximumOutputBytes, catalog.FontSheets, catalog.Styles,
+                    GbcThps3TextCatalog.RuntimePolicy, ExportByteLimit, catalog.FontSheets, catalog.Styles,
                     catalog.SourceEvidence,
                     sourceArtifacts, rasters, text, artifacts), GbcTextJsonContext.Default.Manifest));
             var prepared = new List<(string Path, byte[] Bytes)>();
@@ -114,7 +114,7 @@ public static class GbcTextCommand
                 token.ThrowIfCancellationRequested();
                 var raw = item.Content();
                 bytes += raw.Length;
-                if (bytes > MaximumOutputBytes)
+                if (bytes > ExportByteLimit)
                 {
                     throw new InvalidDataException("THPS3 font export exceeds32MiB");
                 }

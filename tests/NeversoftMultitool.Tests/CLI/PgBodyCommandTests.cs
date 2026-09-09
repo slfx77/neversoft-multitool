@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
@@ -24,11 +25,17 @@ public sealed class PgBodyCommandTests(TestPaths paths)
             Assert.True(data.GetProperty("clips")[0].GetProperty("nonmonotonic").GetBoolean());
             Assert.Equal(13, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
             foreach (var resource in resources)
+            {
                 Assert.Equal(resource.Value,
                     File.ReadAllBytes(Path.Combine(output, "resources", $"resource_{resource.Key:D3}.bin")));
+            }
+
             foreach (var png in Directory.GetFiles(output, "*.png", SearchOption.AllDirectories))
+            {
                 Assert.True(File.ReadAllBytes(png).AsSpan(0, 8)
                     .SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));
+            }
+
             Assert.Equal(0, PgBodyCommand.Execute(input, output));
             Assert.Equal(original, File.ReadAllBytes(input));
         });
@@ -122,6 +129,7 @@ public sealed class PgBodyCommandTests(TestPaths paths)
         Assert.SkipUnless(File.Exists(original), "PG original class corpus required.");
         var classes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         using (var jar = ZipFile.OpenRead(original))
+        {
             foreach (var entry in jar.Entries.Where(entry =>
                          entry.FullName.EndsWith(".class", StringComparison.Ordinal)))
             {
@@ -130,6 +138,7 @@ public sealed class PgBodyCommandTests(TestPaths paths)
                 stream.CopyTo(buffer);
                 classes.Add(entry.FullName, buffer.ToArray());
             }
+        }
 
         var directory = Path.Combine(Path.GetTempPath(), "pg-body-command-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -142,12 +151,7 @@ public sealed class PgBodyCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(directory);
-            if (Path.GetDirectoryName(full) !=
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) ||
-                !Path.GetFileName(full).StartsWith("pg-body-command-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected PG body test directory.");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(directory, Path.GetTempPath(), "pg-body-command-");
         }
     }
 
@@ -157,14 +161,21 @@ public sealed class PgBodyCommandTests(TestPaths paths)
         using var jar = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var stream = jar.CreateEntry("META-INF/MANIFEST.MF").Open())
         using (var writer = new StreamWriter(stream))
+        {
             writer.Write("Manifest-Version: 1.0\r\nMIDlet-Name: Tony Hawk\r\nMIDlet-1: Tony Hawk,,p\r\n\r\n");
+        }
+
         foreach (var item in classes)
         {
             using var stream = jar.CreateEntry(item.Key).Open();
             stream.Write(item.Value);
         }
 
-        using (var stream = jar.CreateEntry("res.raw").Open()) stream.Write(Bundle(resources));
+        using (var stream = jar.CreateEntry("res.raw").Open())
+        {
+            stream.Write(Bundle(resources));
+        }
+
         if (duplicate != null)
         {
             using var stream = jar.CreateEntry("res2.raw").Open();

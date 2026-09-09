@@ -554,10 +554,16 @@ public sealed class TrgNode
             var b2 = reader.ReadByte();
             node.LightParams = new TrgLightParams
             {
-                Range = range, InnerAngle = innerAngle,
-                OuterAngle = outerAngle, Falloff = falloff,
-                Color1R = r1, Color1G = g1, Color1B = b1,
-                Color2R = r2, Color2G = g2, Color2B = b2
+                Range = range,
+                InnerAngle = innerAngle,
+                OuterAngle = outerAngle,
+                Falloff = falloff,
+                Color1R = r1,
+                Color1G = g1,
+                Color1B = b1,
+                Color2R = r2,
+                Color2G = g2,
+                Color2B = b2
             };
         }
     }

@@ -61,18 +61,15 @@ public static class Ps2VramAllocator
             return mapping;
         }
 
-        if (version >= 3)
-        {
-            ReadU32(data, ref offset); // totalTextures
-        }
+        ReadU32(data, ref offset); // totalTextures (all supported versions)
 
         var vramBufferBase = VramBufferBaseInit;
 
         // Max mip levels: 12 (4096→1 = 12 levels). Pre-allocate outside loops (CA2014).
-        const int MaxMipLevels = 13;
+        const int maxMipLevels = 13;
 #pragma warning disable S1481 // SonarAnalyzer false positive: Span<T> usage through indexing not tracked
-        Span<uint> tbp = stackalloc uint[MaxMipLevels];
-        Span<uint> numVramBytes = stackalloc uint[MaxMipLevels];
+        Span<uint> tbp = stackalloc uint[maxMipLevels];
+        Span<uint> numVramBytes = stackalloc uint[maxMipLevels];
 #pragma warning restore S1481
 
         for (var g = 0; g < numGroups; g++)
@@ -84,10 +81,7 @@ public static class Ps2VramAllocator
             }
 
             var groupChecksum = ReadU32(data, ref offset);
-            if (version >= 2)
-            {
-                ReadU32(data, ref offset); // groupFlags
-            }
+            ReadU32(data, ref offset); // groupFlags (all supported versions)
 
             if (version >= 4)
             {
@@ -143,7 +137,7 @@ public static class Ps2VramAllocator
                 // Duplicate reference — skip VRAM allocation but still skip file data
                 var isDuplicate = mxlRaw < 0;
                 var mxl = isDuplicate ? 0 : mxlRaw & 0xFF;
-                if (mxl >= MaxMipLevels)
+                if (mxl >= maxMipLevels)
                 {
                     return mapping;
                 }

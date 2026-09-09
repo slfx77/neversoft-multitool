@@ -11,7 +11,9 @@ public class Vid1IdctTests
         Vid1Idct.Transform(block);
 
         for (var i = 0; i < 64; i++)
+        {
             Assert.Equal(0, block[i]);
+        }
     }
 
     [Fact]
@@ -24,7 +26,9 @@ public class Vid1IdctTests
 
         var expected = block[0];
         for (var i = 0; i < 64; i++)
+        {
             Assert.Equal(expected, block[i]);
+        }
     }
 
     [Fact]
@@ -66,7 +70,9 @@ public class Vid1IdctTests
 
         short[] expectedFirstColumn = [42, 17, -17, -42, -42, -17, 17, 42];
         for (var y = 0; y < 8; y++)
+        {
             Assert.Equal(expectedFirstColumn[y], block[y * 8]);
+        }
     }
 
     [Fact]

@@ -15,9 +15,9 @@ public sealed class SmafPortableFmAnalyticTests
         // Independent C reference analytic-left/right/zero: DC carrier, silent phase-zero
         // modulator, 91-sample linear attack, held to sample192, 1448-sample release.
         var file = SmafFile.Parse(Score(Track(1, Sequence(Control(0, 0), Control(7, volume), Control(10, pan),
-            Direct(12, 32), Direct(11, 0), Direct(12, 0, 1), Nop()))));
+            Direct(12, 32), Direct(11, 0), Direct(12, 0, 1), Nop()))), TestContext.Current.CancellationToken);
         using var pcm = new MemoryStream();
-        var result = SmafPortableFmRenderer.Render(file, pcm);
+        var result = SmafPortableFmRenderer.Render(file, pcm, token: TestContext.Current.CancellationToken);
         var data = pcm.ToArray();
         Assert.Equal(1640, result.Frames);
         Assert.Equal(1256, result.ReleaseFrames);
@@ -58,9 +58,9 @@ public sealed class SmafPortableFmAnalyticTests
     {
         var voice = Voice;
         voice[5] = 1;
-        var file = SmafFile.Parse(Score(Track(1, Sequence(Control(0, 0), Note(), Nop()), [voice])));
+        var file = SmafFile.Parse(Score(Track(1, Sequence(Control(0, 0), Note(), Nop()), [voice])), TestContext.Current.CancellationToken);
         using var output = new MemoryStream();
-        Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, output));
+        Assert.Throws<InvalidDataException>(() => SmafPortableFmRenderer.Render(file, output, token: TestContext.Current.CancellationToken));
         Assert.Equal(0, output.Length);
     }
 }

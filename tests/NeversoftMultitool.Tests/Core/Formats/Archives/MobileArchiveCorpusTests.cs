@@ -61,9 +61,20 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
                     var bytes = nested.ReadEntry(member);
                     Assert.Equal(data.AsSpan((int)member.Offset, (int)member.Size).ToArray(), bytes);
                     memberCount++;
-                    if (member.Name.EndsWith(".png", StringComparison.Ordinal)) pngCount++;
-                    if (member.Name.EndsWith(".mid", StringComparison.Ordinal)) midiCount++;
-                    if (member.Name.EndsWith(".ott", StringComparison.Ordinal)) otaCount++;
+                    if (member.Name.EndsWith(".png", StringComparison.Ordinal))
+                    {
+                        pngCount++;
+                    }
+
+                    if (member.Name.EndsWith(".mid", StringComparison.Ordinal))
+                    {
+                        midiCount++;
+                    }
+
+                    if (member.Name.EndsWith(".ott", StringComparison.Ordinal))
+                    {
+                        otaCount++;
+                    }
                 }
             }
         }
@@ -87,7 +98,10 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
         Assert.Equal(33, archive.Entries.Count);
         var data = File.ReadAllBytes(archivePath);
         foreach (var entry in archive.Entries)
+        {
             Assert.Equal(data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray(), archive.ReadEntry(entry));
+        }
+
         Assert.Equal(FormatProbe.FormatSupport.Supported, FormatProbe.ProbeArchive(archivePath).Support);
     }
 
@@ -121,18 +135,21 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var damaged = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(variant => variant.GetProperty("status").GetString() == "quarantined").ToArray();
         Assert.Equal(2, damaged.Length);
         foreach (var variant in damaged)
         {
-            var path = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "original.jar");
+            var path = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "original.jar");
             using var archive = ArchiveFileSystem.TryOpen(path);
             Assert.NotNull(archive);
             Assert.Throws<InvalidDataException>(() =>
             {
-                foreach (var entry in archive.Entries) _ = archive.ReadEntry(entry);
+                foreach (var entry in archive.Entries)
+                {
+                    _ = archive.ReadEntry(entry);
+                }
             });
         }
     }
@@ -140,7 +157,11 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
     private string[] Imported(string platform)
     {
         var root = paths.SampleBuildsDir;
-        if (root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json"))) return [];
+        if (root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")))
+        {
+            return [];
+        }
+
         using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         return document.RootElement.GetProperty("variants").EnumerateArray()
             .Where(variant => variant.GetProperty("status").GetString() == "imported" &&

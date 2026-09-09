@@ -7,7 +7,7 @@ using NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 namespace NeversoftMultitool.Tests.CLI;
 
-public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
+public sealed class Thps4J2MeSceneCommandTests(TestPaths paths)
 {
     [Fact]
     public void UnknownCodeRevisionAndCancellationCreateNoArtifacts()
@@ -28,7 +28,7 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
     [CorpusFact]
     public void DefaultExportHasSixVerifiedLayersExactProvenanceAndSeparateHudLayout()
     {
-        var corpus = Thps4J2meSceneTests.CorpusDirectory(paths);
+        var corpus = Thps4J2MeSceneTests.CorpusDirectory(paths);
         InDirectory(root =>
         {
             var source = CopySource(corpus, root);
@@ -44,12 +44,15 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
             Assert.Equal(15, manifest.GetProperty("verifiedInputs").GetArrayLength());
             Assert.Equal(before.Count, manifest.GetProperty("sourceInventory").GetArrayLength());
             foreach (var item in manifest.GetProperty("sourceInventory").EnumerateArray())
+            {
                 Assert.Equal(Hash(File.ReadAllBytes(Path.Combine(source, item.GetProperty("name").GetString()!))),
                     item.GetProperty("sha256").GetString());
+            }
+
             Assert.Contains("not a fixed animation FPS", manifest.GetProperty("timing").GetString());
             foreach (var scene in manifest.GetProperty("scenes").EnumerateArray())
             {
-                Assert.Equal(new[] { 47, 94 },
+                Assert.Equal([47, 94],
                     scene.GetProperty("drawPosition").EnumerateArray().Select(value => value.GetInt32()));
                 Assert.Equal(7, scene.GetProperty("sprite").GetInt32());
                 foreach (var layer in scene.GetProperty("layers").EnumerateArray())
@@ -62,14 +65,17 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
                 }
             }
 
-            foreach (var (path, bytes) in before) Assert.Equal(bytes, File.ReadAllBytes(path));
+            foreach (var (path, bytes) in before)
+            {
+                Assert.Equal(bytes, File.ReadAllBytes(path));
+            }
         });
     }
 
     [CorpusFact]
     public void LaterInvalidBackgroundAndUnusedDamagedSourceAliasArePreflighted()
     {
-        var corpus = Thps4J2meSceneTests.CorpusDirectory(paths);
+        var corpus = Thps4J2MeSceneTests.CorpusDirectory(paths);
         InDirectory(root =>
         {
             var source = CopySource(corpus, root);
@@ -98,7 +104,7 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
     [CorpusFact]
     public void ExplicitSceneFacingAndStepUseTheRequestedAuthoredPose()
     {
-        var corpus = Thps4J2meSceneTests.CorpusDirectory(paths);
+        var corpus = Thps4J2MeSceneTests.CorpusDirectory(paths);
         InDirectory(root =>
         {
             var output = Path.Combine(root, "export");
@@ -131,7 +137,7 @@ public sealed class Thps4J2meSceneCommandTests(TestPaths paths)
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
 
-    private static void InDirectory(Action<string> action)
+    private static void InDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-thps4-scene-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

@@ -21,7 +21,7 @@ public sealed class Ps2GeomFileTests(TestPaths paths)
         try
         {
             Directory.CreateDirectory(tempDir);
-            PakArchive.ExtractFiles(pakPath!, tempDir, token: TestContext.Current.CancellationToken);
+            PakArchive.ExtractFiles(pakPath, tempDir, token: TestContext.Current.CancellationToken);
 
             var extractedDir = Path.Combine(tempDir, "z_ho.pak");
             var mdlPath = Directory.GetFiles(extractedDir, "*.mdl", SearchOption.TopDirectoryOnly)
@@ -60,7 +60,9 @@ public sealed class Ps2GeomFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -76,7 +78,7 @@ public sealed class Ps2GeomFileTests(TestPaths paths)
         try
         {
             Directory.CreateDirectory(tempDir);
-            PakArchive.ExtractFiles(pakPath!, tempDir, token: TestContext.Current.CancellationToken);
+            PakArchive.ExtractFiles(pakPath, tempDir, token: TestContext.Current.CancellationToken);
 
             var extractedDir = Path.Combine(tempDir, "z_ho.pak");
             var mdlPath = Directory.GetFiles(extractedDir, "*.mdl", SearchOption.TopDirectoryOnly)
@@ -91,7 +93,9 @@ public sealed class Ps2GeomFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -111,7 +115,7 @@ public sealed class Ps2GeomFileTests(TestPaths paths)
             ["00045120.mdl"] = (2944, 4, 76, 52, 0)
         };
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var typedEntries = PakArchive.GetTypedEntries(pakBytes);
 
         foreach (var (name, counts) in expected)

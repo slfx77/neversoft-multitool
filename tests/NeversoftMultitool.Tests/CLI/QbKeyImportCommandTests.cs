@@ -12,7 +12,7 @@ public sealed class QbKeyImportCommandTests
         var input = Path.Combine(temp.Path, "names.txt");
         var exportDirectory = Path.Combine(temp.Path, "export");
         var export = Path.Combine(exportDirectory, "[cancelled].txt");
-        File.WriteAllText(input, "synthetic_candidate\n");
+        await File.WriteAllTextAsync(input, "synthetic_candidate\n", TestContext.Current.CancellationToken);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
             TestContext.Current.CancellationToken);
         await cancellation.CancelAsync();
@@ -103,7 +103,9 @@ public sealed class QbKeyImportCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

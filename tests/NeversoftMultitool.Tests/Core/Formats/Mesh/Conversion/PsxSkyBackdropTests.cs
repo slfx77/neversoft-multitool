@@ -25,6 +25,7 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
         AddTriangle(document);
 
         var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
+        Assert.NotNull(glbBytes);
 
         using var json = ParseGlbJson(glbBytes);
         var scene = json.RootElement.GetProperty("scenes")[0];
@@ -39,6 +40,7 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
         AddTriangle(document);
 
         var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
+        Assert.NotNull(glbBytes);
 
         using var json = ParseGlbJson(glbBytes);
         var scene = json.RootElement.GetProperty("scenes")[0];
@@ -65,7 +67,7 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
+            Source = new FileSystemAssetSource(path),
             FileName = "skny_2.psx",
             OutputStem = "skny_2",
             SourceKind = ModelSourceKind.Psx,
@@ -83,6 +85,7 @@ public sealed class PsxSkyBackdropTests(TestPaths paths)
         Assert.Equal(2329u, backdrop.SkyColor);
 
         var (glbBytes, _) = new GltfModelExporter().BuildGlbBytes(document);
+        Assert.NotNull(glbBytes);
         using var json = ParseGlbJson(glbBytes);
         var scene = json.RootElement.GetProperty("scenes")[0];
         Assert.Equal(

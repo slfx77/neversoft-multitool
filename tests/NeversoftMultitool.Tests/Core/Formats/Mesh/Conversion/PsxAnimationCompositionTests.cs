@@ -231,7 +231,7 @@ public sealed class PsxAnimationCompositionTests
 
         var channel = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
 
         Assert.Equal(100f / 36f, channel.Values[0], 3);
         Assert.Equal(820f / 36f, channel.Values[3], 3);
@@ -260,7 +260,7 @@ public sealed class PsxAnimationCompositionTests
 
         var channel = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
 
         Assert.Equal(3f, channel.Values[0], 3);
         Assert.Equal(4.25f, channel.Values[3], 3);
@@ -285,7 +285,7 @@ public sealed class PsxAnimationCompositionTests
 
         var channel = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
 
         Assert.Equal(2f, channel.Values[0], 3);
         Assert.Equal(0f, channel.Values[1], 3);
@@ -341,7 +341,7 @@ public sealed class PsxAnimationCompositionTests
         // anim translation at the vertex divisor, independent of frame.
         var mid = Assert.Single(
             localDocument.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
         AssertVectorClose(new Vector3(3f, 0f, 0f), ReadVector3Frame(mid, 0));
         AssertVectorClose(new Vector3(3f, 0f, 0f), ReadVector3Frame(mid, 1));
     }
@@ -368,7 +368,7 @@ public sealed class PsxAnimationCompositionTests
 
         var midTranslation = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
 
         AssertVectorClose(new Vector3(2f, 0f, 0f), ReadVector3Frame(midTranslation, 0));
         AssertVectorClose(new Vector3(2f, 0f, 0f), ReadVector3Frame(midTranslation, 1));
@@ -399,7 +399,7 @@ public sealed class PsxAnimationCompositionTests
 
         var midTranslation = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
 
         // Flat bank hierarchy: mid's engine world stays (72,0,0)/36 = (2,0,0)
         // at both frames. Under the rotated glTF root at frame 1, the solved
@@ -452,10 +452,10 @@ public sealed class PsxAnimationCompositionTests
 
         var slot1 = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 1);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 1 });
         var slot2 = Assert.Single(
             document.Animations[0].Channels,
-            static c => c.Property == ModelAnimationProperty.Translation && c.BoneIndex == 2);
+            static c => c is { Property: ModelAnimationProperty.Translation, BoneIndex: 2 });
 
         AssertVectorClose(new Vector3(1f, 0f, 0f), ReadVector3Frame(slot1, 0)); // own stream: 36/36
         AssertVectorClose(new Vector3(2f, 0f, 0f), ReadVector3Frame(slot2, 0)); // own stream: 72/36
@@ -625,7 +625,9 @@ public sealed class PsxAnimationCompositionTests
         const int frameCount = 1;
         var channels = new short[boneCount, PsxAnimation.ChannelsPerBone, frameCount];
         foreach (var (bone, channel, s16) in keys)
+        {
             channels[bone, channel, 0] = s16;
+        }
 
         return new PsxAnimation
         {
@@ -642,7 +644,9 @@ public sealed class PsxAnimationCompositionTests
         const int boneCount = 3;
         var channels = new short[boneCount, PsxAnimation.ChannelsPerBone, frameCount];
         foreach (var (bone, channel, frame, s16) in keys)
+        {
             channels[bone, channel, frame] = s16;
+        }
 
         return new PsxAnimation
         {

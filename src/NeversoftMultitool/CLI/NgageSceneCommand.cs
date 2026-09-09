@@ -16,12 +16,12 @@ public static class NgageSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "N-Gage game_data.dz or its extracted resource directory" };
+        { Description = "N-Gage game_data.dz or its extracted resource directory" };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/ngage-scenes" };
         var root = new Option<string?>("--root")
-            { Description = "Available geometry member, such as SkVen_2.psx; default all 22 regions" };
+        { Description = "Available geometry member, such as SkVen_2.psx; default all 22 regions" };
         var players = new Option<int>("--players")
-            { DefaultValueFactory = _ => 1, Description = "Explicit native player count, 1 or 2" };
+        { DefaultValueFactory = _ => 1, Description = "Explicit native player count, 1 or 2" };
         var mode = new Option<int>("--mode")
         {
             DefaultValueFactory = _ => 0,
@@ -168,9 +168,13 @@ public static class NgageSceneCommand
                     resolution.Trigger.Nodes.Count, token);
                 var document = new MeshModelParser().Parse(new MeshImportRequest
                 {
-                    Source = source, SourceKind = ModelSourceKind.Psx, FileName = resource.Name,
-                    OutputStem = Path.GetFileNameWithoutExtension(resource.Name), IncludeLevelObjects = true,
-                    NgageStartupSelection = state, CancellationToken = token
+                    Source = source,
+                    SourceKind = ModelSourceKind.Psx,
+                    FileName = resource.Name,
+                    OutputStem = Path.GetFileNameWithoutExtension(resource.Name),
+                    IncludeLevelObjects = true,
+                    NgageStartupSelection = state,
+                    CancellationToken = token
                 });
                 token.ThrowIfCancellationRequested();
                 var (glb, submitted) = ModelExportService.BuildGlbBytes(document);
@@ -378,13 +382,13 @@ public static class NgageSceneCommand
             foreach (var pair in PsxLevelObjectPlacementResolver.Resolve(resolution.Trigger, placedBank))
             {
                 foreach (var placement in pair.Value)
-            {
-                writer.WriteStartObject();
-                writer.WriteNumber("bankObjectIndex", pair.Key);
-                writer.WriteNumber("triggerNodeIndex", placement.TriggerNodeIndex);
-                Matrix("matrix", placement.Transform);
-                writer.WriteEndObject();
-            }
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("bankObjectIndex", pair.Key);
+                    writer.WriteNumber("triggerNodeIndex", placement.TriggerNodeIndex);
+                    Matrix("matrix", placement.Transform);
+                    writer.WriteEndObject();
+                }
             }
         }
 

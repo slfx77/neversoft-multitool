@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 
 public sealed class NgcSceneFileTests(TestPaths paths)
 {

@@ -8,6 +8,7 @@ public sealed class Thps4J2MeSceneFile
 {
     public const int Width = 176;
     public const int Height = 208;
+    private static readonly string[] RiderResourceStems = ["tl", "tr"];
     public const int ResetWorldX = 27;
     public const int ResetWorldY = 75;
     public const int RiderAnchorX = ResetWorldX - 20 + 30;
@@ -37,10 +38,10 @@ public sealed class Thps4J2MeSceneFile
     private byte[][] Backgrounds { get; }
     private Thps4J2MeSpriteFile[] Riders { get; }
     public IReadOnlyList<Thps4J2MeSceneSource> Sources { get; }
-    public static IReadOnlyList<string> BackgroundNames { get; } = Array.AsReadOnly(new[] { "alc", "cal" });
+    public static IReadOnlyList<string> BackgroundNames { get; } = Array.AsReadOnly<string>(["alc", "cal"]);
 
-    public static IReadOnlyList<Thps4J2MeDrawSlot> DrawSlots { get; } = Array.AsReadOnly(new[]
-    {
+    public static IReadOnlyList<Thps4J2MeDrawSlot> DrawSlots { get; } = Array.AsReadOnly<Thps4J2MeDrawSlot>(
+    [
         new Thps4J2MeDrawSlot(0, "tl", "normal rider", "0", "80", "false", "0", "facing=0",
             "i controller; later anchor includes BOX offsets and (30,39)"),
         new Thps4J2MeDrawSlot(1, "tr", "normal rider", "0", "80", "true", "0", "facing=1",
@@ -61,7 +62,7 @@ public sealed class Thps4J2MeSceneFile
             "seven special BOX sets are damaged; no repair or animation validity is inferred"),
         new Thps4J2MeDrawSlot(9, "ss<selected+1>r", "special rider", "0", "80", "false", "0", "selected special/facing",
             "seven special BOX sets are damaged; no repair or animation validity is inferred")
-    });
+    ]);
 
     public static Thps4J2MeSceneFile Read(string directory, CancellationToken token = default)
     {
@@ -72,17 +73,14 @@ public sealed class Thps4J2MeSceneFile
         }
 
         var paths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var path in Directory.GetFiles(directory))
+        if (Directory.GetFiles(directory).Any(path => !paths.TryAdd(Path.GetFileName(path), path)))
         {
-            if (!paths.TryAdd(Path.GetFileName(path), path))
-            {
-                throw new InvalidDataException("Ambiguous case-insensitive THPS4 resource filename.");
-            }
+            throw new InvalidDataException("Ambiguous case-insensitive THPS4 resource filename.");
         }
 
         var sources = new List<Thps4J2MeSceneSource>();
 
-        byte[] Read(string name)
+        byte[] ReadResource(string name)
         {
             token.ThrowIfCancellationRequested();
             if (!paths.TryGetValue(name, out var path))
@@ -102,16 +100,16 @@ public sealed class Thps4J2MeSceneFile
 
         foreach (var (name, hash) in RevisionClasses)
         {
-            if (Hash(Read(name)) != hash)
+            if (Hash(ReadResource(name)) != hash)
             {
                 throw new NotSupportedException(
                     $"THPS4 scene constants have not been verified for this {name} revision.");
             }
         }
 
-        var backgrounds = BackgroundNames.Select(name => DecodeBackground(Read(name + ".png"))).ToArray();
-        var riders = new[] { "tl", "tr" }.Select(stem => Thps4J2MeSpriteFile.Parse(
-            Read(stem + ".box"), Read(stem + ".seq"), Read(stem + ".png"), 25, 29)).ToArray();
+        var backgrounds = BackgroundNames.Select(name => DecodeBackground(ReadResource(name + ".png"))).ToArray();
+        var riders = RiderResourceStems.Select(stem => Thps4J2MeSpriteFile.Parse(
+            ReadResource(stem + ".box"), ReadResource(stem + ".seq"), ReadResource(stem + ".png"), 25, 29)).ToArray();
         return new Thps4J2MeSceneFile(backgrounds, riders, sources);
     }
 
@@ -132,7 +130,9 @@ public sealed class Thps4J2MeSceneFile
         var preview = Compose(Backgrounds[sceneIndex], Riders[facing], sequence, step, token);
         return preview with
         {
-            SceneIndex = sceneIndex, BackgroundName = BackgroundNames[sceneIndex] + ".png", Facing = facing
+            SceneIndex = sceneIndex,
+            BackgroundName = BackgroundNames[sceneIndex] + ".png",
+            Facing = facing
         };
     }
 

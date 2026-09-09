@@ -62,7 +62,7 @@ public sealed class AudioSampleEntry : IListEntry
 
     public string SizeDisplay => DataSize >= 1024 ? $"{DataSize / 1024:N0} KB" : $"{DataSize} B";
 
-    public string DurationDisplay => DurationSeconds is { } duration && duration > 0
+    public string DurationDisplay => DurationSeconds is > 0 and var duration
         ? TimeDisplay.Format(TimeSpan.FromSeconds(duration))
         : "";
 

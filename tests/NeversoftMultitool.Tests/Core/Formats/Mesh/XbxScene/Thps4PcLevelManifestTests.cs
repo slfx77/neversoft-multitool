@@ -52,7 +52,7 @@ public sealed class Thps4PcLevelManifestTests(TestPaths paths)
         var levelsQb = paths.FindSampleFile(Build, "Levels.qb");
         Assert.SkipWhen(levelsQb == null, "THPS4 PC Levels.qb is not available");
 
-        var qb = QbFile.Parse(levelsQb!);
+        var qb = QbFile.Parse(levelsQb);
         Assert.True(Thps4PcLevelManifest.TryParse(qb, out var entries));
         Assert.Equal(13, entries.Count);
 
@@ -88,7 +88,7 @@ public sealed class Thps4PcLevelManifestTests(TestPaths paths)
     {
         var levelsQb = paths.FindSampleFile(Build, "Levels.qb");
         Assert.SkipWhen(levelsQb == null, "THPS4 PC Levels.qb is not available");
-        var dataDirectory = Directory.GetParent(Path.GetDirectoryName(levelsQb!)!)!.FullName;
+        var dataDirectory = Directory.GetParent(Path.GetDirectoryName(levelsQb)!)!.FullName;
         var levelsDirectory = Path.Combine(dataDirectory, "levels");
 
         var sceneFiles = Directory.EnumerateFiles(levelsDirectory, "*", SearchOption.AllDirectories)
@@ -128,9 +128,17 @@ public sealed class Thps4PcLevelManifestTests(TestPaths paths)
         return BuildGlobals(entries.Select(entry =>
         {
             var fields = new List<IReadOnlyList<QbToken>> { Field("level", entry.Level) };
-            if (entry.Sky != null) fields.Add(Field("sky", entry.Sky));
-            if (entry.Shell != null) fields.Add(Field("outer_shell", entry.Shell));
-            return (entry.Structure, Struct(fields.ToArray()));
+            if (entry.Sky != null)
+            {
+                fields.Add(Field("sky", entry.Sky));
+            }
+
+            if (entry.Shell != null)
+            {
+                fields.Add(Field("outer_shell", entry.Shell));
+            }
+
+            return (entry.Structure, (IReadOnlyList<QbToken>)Struct(fields.ToArray()));
         }).ToArray());
     }
 
@@ -168,10 +176,14 @@ public sealed class Thps4PcLevelManifestTests(TestPaths paths)
         };
     }
 
-    private static IReadOnlyList<QbToken> Struct(params IReadOnlyList<QbToken>[] fields)
+    private static List<QbToken> Struct(params IReadOnlyList<QbToken>[] fields)
     {
         var result = new List<QbToken> { Token(QbTokenType.StartStruct) };
-        foreach (var field in fields) result.AddRange(field);
+        foreach (var field in fields)
+        {
+            result.AddRange(field);
+        }
+
         result.Add(Token(QbTokenType.EndStruct));
         return result;
     }

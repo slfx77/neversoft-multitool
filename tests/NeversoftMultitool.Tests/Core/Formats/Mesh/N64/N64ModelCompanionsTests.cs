@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -22,11 +23,11 @@ public sealed class N64ModelCompanionsTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
-        var fs = ArchiveFileSystem.TryOpen(romPath!);
+        var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        return (fs!, N64Bundles.OpenBundle(backend!, slot));
+        return (fs, N64Bundles.OpenBundle(backend, slot));
     }
 
     [CorpusFact]
@@ -41,7 +42,7 @@ public sealed class N64ModelCompanionsTests(TestPaths paths)
         var bank = N64ModelCompanions.TryReadRenderBank(source);
         Assert.NotNull(bank);
         // group2/022.bin opens with the recursive BE table the carver walks.
-        Assert.True(bank!.Length > 64);
+        Assert.True(bank.Length > 64);
         Assert.Equal(1u, BinaryPrimitives.ReadUInt32BigEndian(bank));
     }
 
@@ -57,7 +58,7 @@ public sealed class N64ModelCompanionsTests(TestPaths paths)
         // against the PS1 CLUT. Render-bank groups address textures BY SLOT.
         var texture = provider(2816);
         Assert.NotNull(texture);
-        Assert.Equal("psxtxt_bfd7c623", texture!.Name);
+        Assert.Equal("psxtxt_bfd7c623", texture.Name);
         Assert.Equal(24, texture.Width);
         Assert.Equal(48, texture.Height);
         Assert.Equal(0x89, texture.Png[0]);
@@ -79,7 +80,7 @@ public sealed class N64ModelCompanionsTests(TestPaths paths)
 
         var shell = PsxN64ShellFile.Parse(source.ReadBytes());
         Assert.NotNull(shell);
-        Assert.NotEmpty(shell!.Objects);
+        Assert.NotEmpty(shell.Objects);
         Assert.Equal(70u, N64ModelCompanions.TryReadRenderBankId(source));
     }
 }

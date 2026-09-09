@@ -32,7 +32,6 @@ public sealed class GbcThps3HighColorCatalog
         Evidence = Array.AsReadOnly(evidence);
     }
 
-    public string RomSha256 => GbcThps3BitmapCatalog.SupportedSha256;
     public IReadOnlyList<Picture> Pictures { get; }
     public PromptSource Prompt { get; }
     public IReadOnlyList<SourceEvidence> Evidence { get; }

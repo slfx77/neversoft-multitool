@@ -33,14 +33,20 @@ public sealed class Vid1AudioExtractorTests(TestPaths paths)
         {
             var candidate = Path.Combine(current, "TestOutput", "session7_atvi_src", "atvi.vid");
             if (File.Exists(candidate))
+            {
                 return candidate;
+            }
 
             if (File.Exists(Path.Combine(current, "NeversoftMultitool.slnx")))
+            {
                 break;
+            }
 
             var parent = Directory.GetParent(current);
             if (parent == null)
+            {
                 break;
+            }
 
             current = parent.FullName;
         }
@@ -51,7 +57,9 @@ public sealed class Vid1AudioExtractorTests(TestPaths paths)
     private string? FindRepresentativeVid()
     {
         if (File.Exists(RepresentativeSampleFile))
+        {
             return RepresentativeSampleFile;
+        }
 
         return FindRepoAtviVid();
     }
@@ -99,7 +107,7 @@ public sealed class Vid1AudioExtractorTests(TestPaths paths)
             var probe = Vid1AudioExtractor.Probe(vidPath);
 
             Assert.NotNull(probe);
-            Assert.Equal("VID1 Vorbis", probe!.CodecName);
+            Assert.Equal("VID1 Vorbis", probe.CodecName);
             Assert.Equal(32000, probe.SampleRate);
             Assert.Equal(1, probe.Channels);
             Assert.Equal(2048, probe.TotalSamples);
@@ -185,7 +193,7 @@ public sealed class Vid1AudioExtractorTests(TestPaths paths)
             var track2 = Vid1AudioExtractor.Probe(vidPath, 2);
 
             Assert.NotNull(track2);
-            Assert.Equal(2, track2!.TrackIndex);
+            Assert.Equal(2, track2.TrackIndex);
             Assert.Equal(46100, track2.SampleRate);
         }
         finally
@@ -315,7 +323,7 @@ public sealed class Vid1AudioExtractorTests(TestPaths paths)
         var probe = Vid1AudioExtractor.Probe(RepresentativeSampleFile);
 
         Assert.NotNull(probe);
-        Assert.Equal("VID1 Vorbis", probe!.CodecName);
+        Assert.Equal("VID1 Vorbis", probe.CodecName);
         Assert.Equal(44100, probe.SampleRate);
         Assert.Equal(2, probe.Channels);
         Assert.True(probe.TotalSamples > 0);
@@ -357,13 +365,13 @@ public sealed class Vid1AudioExtractorTests(TestPaths paths)
         Assert.SkipWhen(vidPath == null, "Representative THAW GameCube VID sample not found");
         Assert.SkipWhen(SfdConverter.FindFfmpeg() == null, "ffmpeg not found on PATH");
 
-        var video = Vid1VideoFile.Parse(vidPath!);
+        var video = Vid1VideoFile.Parse(vidPath);
 
-        var success = Vid1AudioExtractor.TryDecodeToPcm16(vidPath!, out var audio, out var error);
+        var success = Vid1AudioExtractor.TryDecodeToPcm16(vidPath, out var audio, out var error);
 
         Assert.True(success, error);
         Assert.NotNull(audio);
-        Assert.NotEmpty(audio!.Pcm16);
+        Assert.NotEmpty(audio.Pcm16);
         Assert.Equal(44100, audio.SampleRate);
         Assert.Equal(2, audio.Channels);
         Assert.True(audio.Duration > TimeSpan.Zero);
@@ -378,7 +386,7 @@ internal static class Vid1TestBuilder
 {
     public static byte[] CreateVid1(int sampleRate = 44100, int channels = 2, int totalSamples = 4096)
     {
-        return CreateMultiTrackVid1(1, i => sampleRate, i => channels, i => totalSamples);
+        return CreateMultiTrackVid1(1, _ => sampleRate, _ => channels, _ => totalSamples);
     }
 
     /// <summary>
@@ -476,21 +484,29 @@ internal static class Vid1TestBuilder
     {
         var sizeBits = 0;
         while (1 << (sizeBits + 1) <= packetSize && sizeBits < 15)
+        {
             sizeBits++;
+        }
 
         var bits = new List<int>(4 + sizeBits + 1);
         for (var i = 0; i < 4; i++)
+        {
             bits.Add((sizeBits >> i) & 1);
+        }
 
         for (var i = 0; i < sizeBits + 1; i++)
+        {
             bits.Add((packetSize >> i) & 1);
+        }
 
         var byteCount = (bits.Count + 7) / 8;
         var bytes = new byte[byteCount];
         for (var i = 0; i < bits.Count; i++)
         {
             if (bits[i] == 0)
+            {
                 continue;
+            }
 
             bytes[i / 8] |= (byte)(1 << (i % 8));
         }
@@ -517,7 +533,9 @@ internal static class Vid1TestBuilder
         packet[0] = 0x05;
         "vorbis"u8.CopyTo(packet.AsSpan(1, 6));
         for (var i = 7; i < packet.Length; i++)
+        {
             packet[i] = checked((byte)(i * 3));
+        }
 
         return packet;
     }

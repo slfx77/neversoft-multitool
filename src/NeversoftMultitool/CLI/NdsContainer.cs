@@ -6,7 +6,7 @@ namespace NeversoftMultitool.CLI;
 
 /// <summary>
 ///     Opens the GOB container a DS command needs, whether it was handed the GOB
-///     itself or the cart around it. Shared by the texture and mesh commands
+///     itself or its containing cartridge. Shared by the texture and mesh commands
 ///     because both need BOTH halves of a split asset in hand at once.
 /// </summary>
 internal static class NdsContainer

@@ -31,13 +31,13 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
         using var temp = new TempDirectory();
         var rigidOutput = Path.Combine(temp.Path, "rigid");
         var rigidExitCode = MeshCommand.Create()
-            .Parse([skinPath!, "--output", rigidOutput])
+            .Parse([skinPath, "--output", rigidOutput])
             .Invoke();
         Assert.Equal(0, rigidExitCode);
 
         var skinnedOutput = Path.Combine(temp.Path, "skinned");
         var skinnedExitCode = MeshCommand.Create()
-            .Parse([skinPath!, "--output", skinnedOutput, "--ske", skeletonPath!])
+            .Parse([skinPath, "--output", skinnedOutput, "--ske", skeletonPath])
             .Invoke();
         Assert.Equal(0, skinnedExitCode);
 
@@ -128,7 +128,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
         File.Copy(thawSkeletonPath, renamed);
 
         var baseline = ExportOne(skinPath, Path.Combine(temp.Path, "baseline"), null);
-        var rejectedSkeletons = new[] { legacySkeletonPath!, laterSkeletonPath, renamed };
+        var rejectedSkeletons = new[] { legacySkeletonPath, laterSkeletonPath, renamed };
         for (var i = 0; i < rejectedSkeletons.Length; i++)
         {
             var rejected = rejectedSkeletons[i];
@@ -156,7 +156,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
             "Later skin / THAW MDL containment fixtures are unavailable");
 
         using var temp = new TempDirectory();
-        foreach (var mesh in new[] { laterSkinPath, mdlPath! })
+        foreach (var mesh in new[] { laterSkinPath, mdlPath })
         {
             var stem = Path.GetFileName(mesh);
             var baseline = ExportOne(mesh, Path.Combine(temp.Path, stem + "-baseline"), null);
@@ -311,7 +311,9 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

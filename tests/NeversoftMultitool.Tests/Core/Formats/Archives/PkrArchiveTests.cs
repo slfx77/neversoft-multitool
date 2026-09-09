@@ -172,7 +172,7 @@ public class PkrArchiveTests(TestPaths paths)
             Directory.CreateDirectory(tempDir);
 
             var extractedCount = 0;
-            PkrArchive.ExtractFiles(pkrPath, tempDir, (current, total) => { extractedCount = current; },
+            PkrArchive.ExtractFiles(pkrPath, tempDir, (current, _) => { extractedCount = current; },
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(4, extractedCount);
@@ -201,7 +201,9 @@ public class PkrArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -217,7 +219,9 @@ public class PkrArchiveTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempFile))
+            {
                 File.Delete(tempFile);
+            }
         }
     }
 
@@ -227,13 +231,13 @@ public class PkrArchiveTests(TestPaths paths)
         var pkrPath = paths.FindSampleFile(SpiderManPcBuild, "data.pkr");
         Assert.SkipWhen(pkrPath == null, "Spider-Man PC data.pkr sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pkrPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pkrPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("jameson.psx");
         Assert.NotNull(entry);
 
-        Assert.Equal("data", entry!.Directory);
+        Assert.Equal("data", entry.Directory);
         Assert.Equal("data/jameson.PSX", entry.FullName);
         Assert.Equal(
             "data.pkr::data/jameson.PSX",

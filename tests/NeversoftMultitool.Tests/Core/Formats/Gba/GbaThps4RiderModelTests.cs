@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 ///     directory, the six models' census, and each identity that closes the
 ///     format. Every number was derived by closure arithmetic or read out of a
 ///     live capture (see <see cref="GbaThps4RiderModel" />) — a change means the
-///     locate regressed, not that the ROM did.
+///     locator regressed, not that the ROM did.
 /// </summary>
 public sealed class GbaThps4RiderModelTests(TestPaths paths)
 {
@@ -137,18 +137,22 @@ public sealed class GbaThps4RiderModelTests(TestPaths paths)
 
         // The payload is 30 bits wide in every frame of every rigid part, and the
         // first 10-bit field stays inside +-256 while the others do not: the shape
-        // a Euler triple with its pitch in the middle would have. The convention
+        // an Euler triple with its pitch in the middle would have. The convention
         // itself is NOT established (see GbaThps4RiderModel), so nothing uses it.
         var wide = 0;
         for (var frame = 0; frame < rider.FrameCount; frame++)
-        for (var part = 1; part <= 2; part++)
         {
-            var pose = GbaThps4RiderModel.ReadRigidPose(rider, part, frame)!.Value;
-            Assert.Equal(0u, pose.RawRotation >> 30);
-            var (a, _, _) = pose.RotationFields;
-            Assert.InRange(a, -256, 256);
-            if (Math.Abs(pose.RotationFields.B) > 256 || Math.Abs(pose.RotationFields.C) > 256)
-                wide++;
+            for (var part = 1; part <= 2; part++)
+            {
+                var pose = GbaThps4RiderModel.ReadRigidPose(rider, part, frame)!.Value;
+                Assert.Equal(0u, pose.RawRotation >> 30);
+                var (a, _, _) = pose.RotationFields;
+                Assert.InRange(a, -256, 256);
+                if (Math.Abs(pose.RotationFields.B) > 256 || Math.Abs(pose.RotationFields.C) > 256)
+                {
+                    wide++;
+                }
+            }
         }
 
         Assert.True(wide > 0, "the outer fields should use the full range the first one does not");
@@ -168,7 +172,7 @@ public sealed class GbaThps4RiderModelTests(TestPaths paths)
         var thps3Path = paths.FindSampleFile(
             "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)", "Tony Hawk's Pro Skater 3 (USA, Europe).gba");
         Assert.SkipWhen(thps3Path == null, "THPS3 GBA ROM sample not available");
-        var thps3 = File.ReadAllBytes(thps3Path!);
+        var thps3 = File.ReadAllBytes(thps3Path);
 
         var complex = GbaThps4RiderModel.TryLocate(rom)!;
         var deck = GbaThps4RiderModel.ReadPartVertices(complex.Rider, 2, 0);
@@ -176,7 +180,9 @@ public sealed class GbaThps4RiderModelTests(TestPaths paths)
         var thps3Deck = GbaThps3RiderModel.ReadDeckVertices(thps3, thps3Model);
         Assert.Equal(thps3Deck.Length, deck.Length);
         for (var i = 0; i < deck.Length; i++)
+        {
             Assert.Equal(thps3Deck[i], deck[i]);
+        }
 
         // THPS3's rider mesh header is 115/24 vertices and 215/28 faces.
         Assert.Equal([115, 24], complex.Models[1].Parts.Select(p => p.VertexCount).ToArray());
@@ -193,10 +199,10 @@ public sealed class GbaThps4RiderModelTests(TestPaths paths)
     [InlineData("Tony Hawk's Underground 2 (2004-10-4, GBA - Final)", "Tony Hawk's Underground 2 (USA, Europe).gba")]
     [InlineData("Tony Hawk's American Sk8land (2005-10-18, GBA - Final)", "Tony Hawk's American Sk8land (USA).gba")]
     [InlineData("Tony Hawk's Downhill Jam (2006-11-7, GBA - Final)", "Tony Hawk's Downhill Jam (USA).gba")]
-    public void OtherCartsDoNotClaimTheS3dVersionSixComplex(string build, string file)
+    public void OtherCartsDoNotClaimTheS3DVersionSixComplex(string build, string file)
     {
         var path = paths.FindSampleFile(build, file);
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        Assert.Null(GbaThps4RiderModel.TryLocate(File.ReadAllBytes(path!)));
+        Assert.Null(GbaThps4RiderModel.TryLocate(File.ReadAllBytes(path)));
     }
 }

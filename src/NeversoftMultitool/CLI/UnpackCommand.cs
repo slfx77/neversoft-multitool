@@ -24,12 +24,10 @@ public static class UnpackCommand
         command.Options.Add(verboseOption);
 
         command.SetAction((parseResult, cancellationToken) =>
-        {
-            return Task.FromResult(Execute(
+            Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(verboseOption),
-                cancellationToken));
-        });
+                cancellationToken)));
 
         return command;
     }

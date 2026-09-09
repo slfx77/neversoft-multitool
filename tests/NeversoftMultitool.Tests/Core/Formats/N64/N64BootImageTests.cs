@@ -34,7 +34,7 @@ public sealed class N64BootImageTests(TestPaths paths)
         var image = N64BootImage.TryOpen(boot);
 
         Assert.NotNull(image);
-        Assert.Equal(expectedBase, image!.LoadBase);
+        Assert.Equal(expectedBase, image.LoadBase);
 
         // The first byte resolves to the base, and the last byte still resolves;
         // one past the end does not.
@@ -58,7 +58,7 @@ public sealed class N64BootImageTests(TestPaths paths)
         var image = N64BootImage.TryOpen(ReadBoot(buildName, romName));
         Assert.NotNull(image);
 
-        var cached = image!.LoadBase | 0x1000u;
+        var cached = image.LoadBase | 0x1000u;
         var uncached = cached | 0x2000_0000u;
         Assert.True(image.TryGetOffset(cached, out var a));
         Assert.True(image.TryGetOffset(uncached, out var b));
@@ -78,7 +78,7 @@ public sealed class N64BootImageTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return Assert.Single(assets, static a => a.Path == "boot.bin").Data;
     }
 }

@@ -10,10 +10,10 @@ public sealed class GbcLevel2DSource : ILevel2DSource
 {
     public const string EntrySuffix = ".lvl.gbc";
 
-    private static readonly IReadOnlyList<Level2dLayer> AvailableLayers =
-        Array.AsReadOnly(new[] { Level2dLayer.Art, Level2dLayer.CollisionDiagnostic });
+    private static readonly IReadOnlyList<Level2DLayer> AvailableLayers =
+        Array.AsReadOnly<Level2DLayer>([Level2DLayer.Art, Level2DLayer.CollisionDiagnostic]);
 
-    private static readonly IReadOnlyList<Level2dLayer> ArtOnly = Array.AsReadOnly(new[] { Level2dLayer.Art });
+    private static readonly IReadOnlyList<Level2DLayer> ArtOnly = Array.AsReadOnly<Level2DLayer>([Level2DLayer.Art]);
     private readonly Func<CancellationToken, Image<Rgba32>> _renderBackground;
     private readonly Func<CancellationToken, Image<Rgba32>>? _renderDiagnostic;
 
@@ -42,9 +42,9 @@ public sealed class GbcLevel2DSource : ILevel2DSource
     public string TitleLabel { get; }
     public string RomSha256 { get; }
     public string DisplayName { get; }
-    public IReadOnlyList<Level2dLayer> Layers => _renderDiagnostic == null ? ArtOnly : AvailableLayers;
+    public IReadOnlyList<Level2DLayer> Layers => _renderDiagnostic == null ? ArtOnly : AvailableLayers;
 
-    public Level2DRender? Render(Level2dLayer layer)
+    public Level2DRender? Render(Level2DLayer layer)
     {
         using var image = RenderImage(layer, CancellationToken.None);
         if (image == null)
@@ -98,7 +98,7 @@ public sealed class GbcLevel2DSource : ILevel2DSource
     }
 
     /// <summary>Publish one native-resolution layer after protecting the cartridge or enclosing archive.</summary>
-    public void WritePng(Level2dLayer layer, string target, IEnumerable<string?> protectedSources,
+    public void WritePng(Level2DLayer layer, string target, IEnumerable<string?> protectedSources,
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -119,12 +119,12 @@ public sealed class GbcLevel2DSource : ILevel2DSource
             temporary => File.WriteAllBytes(temporary, encoded), token);
     }
 
-    private Image<Rgba32>? RenderImage(Level2dLayer layer, CancellationToken token)
+    private Image<Rgba32>? RenderImage(Level2DLayer layer, CancellationToken token)
     {
         return layer switch
         {
-            Level2dLayer.Art => _renderBackground(token),
-            Level2dLayer.CollisionDiagnostic => _renderDiagnostic?.Invoke(token),
+            Level2DLayer.Art => _renderBackground(token),
+            Level2DLayer.CollisionDiagnostic => _renderDiagnostic?.Invoke(token),
             _ => null
         };
     }

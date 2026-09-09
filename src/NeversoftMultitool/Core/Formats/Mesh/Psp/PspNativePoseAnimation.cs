@@ -96,9 +96,12 @@ internal sealed class PspNativePoseAnimation
 
         var json = new JsonObject
         {
-            ["version"] = 1, ["clock"] = "remix_segment_float32",
-            ["startTime"] = StartTime, ["endTime"] = EndTime,
-            ["nodes"] = Integers(nodes), ["parents"] = Integers(_parents),
+            ["version"] = 1,
+            ["clock"] = "remix_segment_float32",
+            ["startTime"] = StartTime,
+            ["endTime"] = EndTime,
+            ["nodes"] = Integers(nodes),
+            ["parents"] = Integers(_parents),
             ["bones"] = new JsonArray(_bones.Select(track => (JsonNode)track.ToJson()).ToArray()),
             ["world"] = _world.ToJson()
         };
@@ -229,63 +232,6 @@ internal sealed class PspNativePoseAnimation
         return matrices;
     }
 
-    private static (int A, int B, float U) Bracket(int[] ticks, float time, bool firstBefore)
-    {
-        if (time < ticks[0])
-        {
-            var index = firstBefore ? 0 : ticks.Length - 1;
-            return (index, index, 0);
-        }
-
-        if (ticks.Length == 1 || time > ticks[^1])
-        {
-            return (ticks.Length - 1, ticks.Length - 1, 0);
-        }
-
-        var low = 1;
-        var high = ticks.Length - 1;
-        while (low < high)
-        {
-            var middle = low + (high - low) / 2;
-            if (ticks[middle] < time)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
-
-        return (low - 1, low, Div(Sub(time, ticks[low - 1]), Sub(ticks[low], ticks[low - 1])));
-    }
-
-    private static Quaternion Nlerp(Quaternion a, Quaternion b, float u)
-    {
-        var dot = Add(Add(Add(Mul(a.X, b.X), Mul(a.Y, b.Y)), Mul(a.Z, b.Z)), Mul(a.W, b.W));
-        if (dot < 0)
-        {
-            b = Quaternion.Negate(b);
-        }
-
-        var q = new Quaternion(Lerp(a.X, b.X, u), Lerp(a.Y, b.Y, u), Lerp(a.Z, b.Z, u), Lerp(a.W, b.W, u));
-        var squared = Add(Add(Add(Mul(q.X, q.X), Mul(q.Y, q.Y)), Mul(q.Z, q.Z)), Mul(q.W, q.W));
-        var inverse = Div(1, MathF.Sqrt(squared));
-        return new Quaternion(Mul(q.X, inverse), Mul(q.Y, inverse), Mul(q.Z, inverse), Mul(q.W, inverse));
-    }
-
-    // Keep the native scalar sub/mul/add boundaries, including on FMA-capable CPUs.
-    private static float Lerp(float a, float b, float u)
-    {
-        return Add(a, Mul(Sub(b, a), u));
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static float Add(float a, float b)
-    {
-        return a + b;
-    }
-
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static float Sub(float left, float right)
     {
@@ -296,12 +242,6 @@ internal sealed class PspNativePoseAnimation
     private static float Mul(float a, float b)
     {
         return a * b;
-    }
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static float Div(float a, float b)
-    {
-        return a / b;
     }
 
     private static Track[] ReadTracks(JsonNode? node, int min, int max, ref int budget)
@@ -422,7 +362,7 @@ internal sealed class PspNativePoseAnimation
 
     private sealed record Head(Track[] Chain, Matrix4x4 InverseNeck, Matrix4x4? InverseDummy);
 
-    private sealed record Track(bool FloatComponents, int[] QTicks, Quaternion[] Q, int[] TTicks, Vector3[] T)
+    private sealed record Track(bool FloatComponents, int[] QTicks, Quaternion[] Q, int[] TranslationTicks, Vector3[] T)
     {
         internal static Track FromSource(SkaBoneTrack source, bool floats)
         {
@@ -461,10 +401,74 @@ internal sealed class PspNativePoseAnimation
             return new JsonObject
             {
                 ["profile"] = FloatComponents ? "float_components" : "compressed",
-                ["qTicks"] = Integers(QTicks), ["tTicks"] = Integers(TTicks),
+                ["qTicks"] = Integers(QTicks),
+                ["tTicks"] = Integers(TranslationTicks),
                 ["q"] = Floats(Q.SelectMany(q => new[] { q.X, q.Y, q.Z, q.W })),
                 ["t"] = Floats(T.SelectMany(t => new[] { t.X, t.Y, t.Z }))
             };
+        }
+
+        // Keep the native scalar sub/mul/add boundaries, including on FMA-capable CPUs.
+        private static float Lerp(float a, float b, float u)
+        {
+            return Add(a, Mul(Sub(b, a), u));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float Add(float a, float b)
+        {
+            return a + b;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float Div(float a, float b)
+        {
+            return a / b;
+        }
+
+        private static (int A, int B, float U) Bracket(int[] ticks, float time, bool firstBefore)
+        {
+            if (time < ticks[0])
+            {
+                var index = firstBefore ? 0 : ticks.Length - 1;
+                return (index, index, 0);
+            }
+
+            if (ticks.Length == 1 || time > ticks[^1])
+            {
+                return (ticks.Length - 1, ticks.Length - 1, 0);
+            }
+
+            var low = 1;
+            var high = ticks.Length - 1;
+            while (low < high)
+            {
+                var middle = low + (high - low) / 2;
+                if (ticks[middle] < time)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return (low - 1, low, Div(Sub(time, ticks[low - 1]), Sub(ticks[low], ticks[low - 1])));
+        }
+
+        private static Quaternion Nlerp(Quaternion a, Quaternion b, float u)
+        {
+            var dot = Add(Add(Add(Mul(a.X, b.X), Mul(a.Y, b.Y)), Mul(a.Z, b.Z)), Mul(a.W, b.W));
+            if (dot < 0)
+            {
+                b = Quaternion.Negate(b);
+            }
+
+            var q = new Quaternion(Lerp(a.X, b.X, u), Lerp(a.Y, b.Y, u), Lerp(a.Z, b.Z, u), Lerp(a.W, b.W, u));
+            var squared = Add(Add(Add(Mul(q.X, q.X), Mul(q.Y, q.Y)), Mul(q.Z, q.Z)), Mul(q.W, q.W));
+            var inverse = Div(1, MathF.Sqrt(squared));
+            return new Quaternion(Mul(q.X, inverse), Mul(q.Y, inverse), Mul(q.Z, inverse), Mul(q.W, inverse));
         }
 
         internal Matrix4x4 Matrix(float tick)
@@ -473,13 +477,22 @@ internal sealed class PspNativePoseAnimation
             if (Q.Length > 0)
             {
                 var (a, b, u) = Bracket(QTicks, tick, false);
-                q = u.Equals(0f) ? Q[a] : u.Equals(1f) ? Q[b] : Nlerp(Q[a], Q[b], u);
+                q = u switch
+                {
+                    0f => Q[a],
+                    1f => Q[b],
+                    _ => Nlerp(Q[a], Q[b], u)
+                };
             }
 
-            var (ta, tb, tu) = Bracket(TTicks, tick, !FloatComponents);
-            var t = tu.Equals(0f) ? T[ta] :
-                tu.Equals(1f) ? T[tb] : new Vector3(
-                    Lerp(T[ta].X, T[tb].X, tu), Lerp(T[ta].Y, T[tb].Y, tu), Lerp(T[ta].Z, T[tb].Z, tu));
+            var (ta, tb, tu) = Bracket(TranslationTicks, tick, !FloatComponents);
+            var t = tu switch
+            {
+                0f => T[ta],
+                1f => T[tb],
+                _ => new Vector3(
+                    Lerp(T[ta].X, T[tb].X, tu), Lerp(T[ta].Y, T[tb].Y, tu), Lerp(T[ta].Z, T[tb].Z, tu))
+            };
             var matrix = Matrix4x4.CreateFromQuaternion(q); // Intentionally not normalized.
             matrix.Translation = t;
             return matrix;

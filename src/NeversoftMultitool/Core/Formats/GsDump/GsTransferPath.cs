@@ -1,5 +1,9 @@
+using JetBrains.Annotations;
+
 namespace NeversoftMultitool.Core.Formats.GsDump;
 
+// Raw packet paths are validated with Enum.IsDefined and cast from their stored values.
+[UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
 internal enum GsTransferPath
 {
     Path1Old = 0,

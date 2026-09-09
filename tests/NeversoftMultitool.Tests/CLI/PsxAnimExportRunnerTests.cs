@@ -102,7 +102,10 @@ public sealed class PsxAnimExportRunnerTests
             0, 0, 4096
         ];
         for (var i = 0; i < matrix.Length; i++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(0x58 + i * 2), matrix[i]);
+        }
+
         BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(0x6A), 36);
 
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x70), uint.MaxValue);
@@ -123,7 +126,9 @@ public sealed class PsxAnimExportRunnerTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

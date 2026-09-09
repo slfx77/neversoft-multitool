@@ -16,6 +16,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 /// </summary>
 public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
 {
+    private static readonly float[] ZeroTime = [0f];
+    private static readonly float[] IdentityRotation = [0f, 0f, 0f, 1f];
+    private static readonly float[] ZeroTranslation = [0f, 0f, 0f];
+
     private const uint SkinKey = 0x10203040;
     private const uint RigKey = 0x50607080;
     private const uint CifExtension = 0x508AE2F2;
@@ -34,10 +38,10 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         (members[3], members[4]) = (members[4], members[3]);
         using var fixture = Open(members);
         var map = ReadMap(fixture);
-        Assert.Equal(new[] { 0, 1 }, map.Segments.Select(segment => segment.Index));
-        Assert.Equal(new[] { 0f, 2f }, map.Segments.Select(segment => segment.StartTime));
-        Assert.Equal(new[] { 1f, 3f }, map.Segments.Select(segment => segment.EndTime));
-        Assert.Equal(new[] { SkinKey, SkinKey + 10 }, map.Clips.Select(clip => clip.Entry.Crc));
+        Assert.Equal([0, 1], map.Segments.Select(segment => segment.Index));
+        Assert.Equal([0f, 2f], map.Segments.Select(segment => segment.StartTime));
+        Assert.Equal([1f, 3f], map.Segments.Select(segment => segment.EndTime));
+        Assert.Equal([SkinKey, SkinKey + 10], map.Clips.Select(clip => clip.Entry.Crc));
         var prepared = PspCutAnimationImport.Prepare(Request(fixture), fixture.Mesh);
         Assert.Single(prepared.Skeleton.Bones);
         Assert.Empty(prepared.Animations);
@@ -170,7 +174,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     public void DuplicatePhysicalSka_OmitsOnlyTheAmbiguousSlotAndPreservesLaterOwnership()
     {
         var members = Members();
-        members.Add(members.Single(member => member.Extension == SkaExtension && member.Key == SkinKey));
+        members.Add(members.Single(member => member is { Extension: SkaExtension, Key: SkinKey }));
         using var fixture = Open(members);
         var clip = Assert.Single(ReadMap(fixture).Clips);
         Assert.Equal(1, clip.Segment.Index);
@@ -181,7 +185,7 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     public void MissingFirstSka_StillFindsTheLaterSlotWithoutUsingAnotherSameCountClip()
     {
         var members = Members();
-        members.RemoveAll(member => member.Extension == SkaExtension && member.Key == SkinKey);
+        members.RemoveAll(member => member is { Extension: SkaExtension, Key: SkinKey });
         members.Add(new Member(0xFFEEDDCC, SkaExtension, BuildCamera([0, 60], [0, 60], 1)));
         using var fixture = Open(members);
         var clip = Assert.Single(ReadMap(fixture).Clips);
@@ -210,8 +214,11 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         var entry = fixture.Source.Entry;
         var forged = new ArchiveEntry
         {
-            Name = entry.Name, Directory = entry.Directory, Crc = entry.Crc,
-            Offset = entry.Offset, Size = entry.Size
+            Name = entry.Name,
+            Directory = entry.Directory,
+            Crc = entry.Crc,
+            Offset = entry.Offset,
+            Size = entry.Size
         };
         Assert.Equal(entry.Offset, other.Source.Entry.Offset);
         Assert.Equal(entry.Size, other.Source.Entry.Size);
@@ -262,8 +269,10 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() => PspCutAnimationImport.Prepare(
             Request(fixture, rig: changedRig, rigName: rigName), fixture.Mesh));
         foreach (var indices in new[] { new[] { -1 }, new[] { 2 }, new[] { 0, int.MaxValue } })
+        {
             Assert.Throws<InvalidDataException>(() => PspCutAnimationImport.Prepare(
                 Request(fixture, indices: indices), fixture.Mesh));
+        }
     }
 
     [Theory]
@@ -308,10 +317,10 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         Assert.Equal(2, channels.Count);
         var q = Assert.Single(channels, channel => channel.Property == ModelAnimationProperty.Rotation);
         var t = Assert.Single(channels, channel => channel.Property == ModelAnimationProperty.Translation);
-        Assert.Equal(new[] { 0f }, q.Times);
-        Assert.Equal(new[] { 0f, 0f, 0f, 1f }, q.Values);
-        Assert.Equal(new[] { 0f }, t.Times);
-        Assert.Equal(new[] { 0f, 0f, 0f }, t.Values);
+        Assert.Equal(ZeroTime, q.Times);
+        Assert.Equal(IdentityRotation, q.Values);
+        Assert.Equal(ZeroTime, t.Times);
+        Assert.Equal(ZeroTranslation, t.Values);
         Assert.Equal(bind, skeleton.Bones[0].LocalTransform);
     }
 
@@ -319,7 +328,9 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     {
         return new SkaAnimation
         {
-            Version = 1, Flags = 0x06919000, Duration = 10,
+            Version = 1,
+            Flags = 0x06919000,
+            Duration = 10,
             BoneTracks = [new SkaBoneTrack { BoneIndex = 0, RotationKeys = q, TranslationKeys = t }]
         };
     }
@@ -329,9 +340,13 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
     {
         return new MeshImportRequest
         {
-            Source = source ?? fixture.Source, FileName = fixture.Source.EntryName,
-            OutputStem = "synthetic_owner", SourceKind = ModelSourceKind.XbxScene,
-            PspCutAnimationIndices = indices ?? [], PreparedSkeleton = rig, PreparedSkeletonSourceName = rigName,
+            Source = source ?? fixture.Source,
+            FileName = fixture.Source.EntryName,
+            OutputStem = "synthetic_owner",
+            SourceKind = ModelSourceKind.XbxScene,
+            PspCutAnimationIndices = indices ?? [],
+            PreparedSkeleton = rig,
+            PreparedSkeletonSourceName = rigName,
             CancellationToken = TestContext.Current.CancellationToken
         };
     }
@@ -372,8 +387,15 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         WriteFieldHeader(writer, floatVersion ? (byte)2 : (byte)1, "Version");
-        if (floatVersion) writer.Write((float)version);
-        else writer.Write(version);
+        if (floatVersion)
+        {
+            writer.Write((float)version);
+        }
+        else
+        {
+            writer.Write(version);
+        }
+
         if (duplicateVersion)
         {
             WriteFieldHeader(writer, 1, "Version");
@@ -389,11 +411,19 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         writer.Write(checked((ushort)objects.Length));
         foreach (var declaration in objects)
         {
-            if (declaration.Key is { } key) WriteName(writer, "ObjectName", key);
+            if (declaration.Key is { } key)
+            {
+                WriteName(writer, "ObjectName", key);
+            }
+
             WriteName(writer, "Type", QbChecksum.HashLower(declaration.Rig.HasValue
                 ? "InternalSkinnedModel"
                 : "ExternalSkinnedModel"));
-            if (declaration.Rig is { } rig) WriteName(writer, "SkeletonName", rig);
+            if (declaration.Rig is { } rig)
+            {
+                WriteName(writer, "SkeletonName", rig);
+            }
+
             writer.Write((byte)0);
         }
 
@@ -431,7 +461,9 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
         }
 
         foreach (var times in new[] { qTimes, tTimes })
+        {
             for (var bone = 0; bone < bones; bone++)
+            {
                 foreach (var time in times)
                 {
                     writer.Write(time);
@@ -440,6 +472,8 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
                     writer.Write(0f);
                     writer.Write(0f);
                 }
+            }
+        }
 
         return stream.ToArray();
     }
@@ -504,7 +538,11 @@ public sealed class PspCutAnimationOwnershipValidationTests(TestPaths paths)
             offset = checked(offset + member.Payload.Length);
         }
 
-        foreach (var member in members) writer.Write(member.Payload);
+        foreach (var member in members)
+        {
+            writer.Write(member.Payload);
+        }
+
         File.WriteAllBytes(path, stream.ToArray());
         ArchiveAssetBackend? backend = null;
         try

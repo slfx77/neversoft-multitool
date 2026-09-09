@@ -26,11 +26,11 @@ public sealed class P8PoseEvaluatorTests
     public void AllSelectorsPreserveNativePolarCartesianEaseHoldAndAngleWrap(int selector, int x, int y)
     {
         var data = Fixture(selector);
-        var evaluated = P8PoseEvaluator.Evaluate(data, 3, 32768);
+        var evaluated = P8PoseEvaluator.Evaluate(data, 3, 32768, token: TestContext.Current.CancellationToken);
         Assert.Equal(128, evaluated.Fraction256);
         Assert.Equal(new P8JointPosition(0, x, y), evaluated.PositionsQ8[0]);
         Assert.Equal((0, 1), (evaluated.FirstKeyIndex, evaluated.NextKeyIndex));
-        var reflected = P8PoseEvaluator.Evaluate(data, 3, 32768, true);
+        var reflected = P8PoseEvaluator.Evaluate(data, 3, 32768, true, TestContext.Current.CancellationToken);
         for (var index = 0; index < 25; index++)
         {
             Assert.Equal(-evaluated.PositionsQ8[index].X, reflected.PositionsQ8[index].X);
@@ -42,7 +42,7 @@ public sealed class P8PoseEvaluatorTests
     public void CartesianSignedDifferenceShiftsBeforePhaseMultiply()
     {
         var data = Fixture(5, 1, 2, 3, 4);
-        var pose = P8PoseEvaluator.Evaluate(data, 3, 32768);
+        var pose = P8PoseEvaluator.Evaluate(data, 3, 32768, token: TestContext.Current.CancellationToken);
         Assert.Equal(new P8JointPosition(0, 19, 1328), pose.PositionsQ8[0]);
     }
 
@@ -50,8 +50,8 @@ public sealed class P8PoseEvaluatorTests
     public void ModeZeroWrapAndModeTwoClampPreserveExactKeysAndUndefinedIntervals()
     {
         var data = Fixture(0);
-        Assert.Equal(0, P8PoseEvaluator.Evaluate(data, 3, int.MinValue).Phase);
-        Assert.Equal(65535, P8PoseEvaluator.Evaluate(data, 3, int.MaxValue).Phase);
+        Assert.Equal(0, P8PoseEvaluator.Evaluate(data, 3, int.MinValue, token: TestContext.Current.CancellationToken).Phase);
+        Assert.Equal(65535, P8PoseEvaluator.Evaluate(data, 3, int.MaxValue, token: TestContext.Current.CancellationToken).Phase);
         var looping = data with
         {
             Clips =
@@ -67,24 +67,24 @@ public sealed class P8PoseEvaluatorTests
                 }
             ]
         };
-        var wrapped = P8PoseEvaluator.Evaluate(looping, 3, -1);
+        var wrapped = P8PoseEvaluator.Evaluate(looping, 3, -1, token: TestContext.Current.CancellationToken);
         Assert.Equal((65535, 1, 0, 256),
             (wrapped.Phase, wrapped.FirstKeyIndex, wrapped.NextKeyIndex, wrapped.Fraction256));
-        var authored = P8PoseFile.Parse(P8PoseFileTests.Fixture(), 57, 5, 28).Data;
-        Assert.Equal(2, P8PoseEvaluator.Evaluate(authored, 3, 32767).NextKeyIndex);
-        var error = Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(authored, 3, 65535));
+        var authored = P8PoseFile.Parse(P8PoseFileTests.Fixture(), 57, 5, 28, TestContext.Current.CancellationToken).Data;
+        Assert.Equal(2, P8PoseEvaluator.Evaluate(authored, 3, 32767, token: TestContext.Current.CancellationToken).NextKeyIndex);
+        var error = Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(authored, 3, 65535, token: TestContext.Current.CancellationToken));
         Assert.Contains("zero denominator", error.Message);
-        Assert.Equal(new[] { 0, 32767, 65535, 29125, 29125 }, authored.Clips[0].Keys.Select(key => key.Phase));
+        Assert.Equal([0, 32767, 65535, 29125, 29125], authored.Clips[0].Keys.Select(key => key.Phase));
         Assert.Throws<InvalidDataException>(() =>
-            P8PoseEvaluator.Evaluate(data with { Clips = [data.Clips[0] with { Mode = 1 }] }, 3, 0));
+            P8PoseEvaluator.Evaluate(data with { Clips = [data.Clips[0] with { Mode = 1 }] }, 3, 0, token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void BadSelectedReferencesAndCancellationReject()
     {
         var data = Fixture(0);
-        Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(data, 255, 0));
-        Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(data with { Poses = [] }, 3, 0));
+        Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(data, 255, 0, token: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(data with { Poses = [] }, 3, 0, token: TestContext.Current.CancellationToken));
         var invalid = data with
         {
             Clips =
@@ -92,7 +92,7 @@ public sealed class P8PoseEvaluatorTests
                 data.Clips[0] with { Keys = [data.Clips[0].Keys[0] with { Selectors = [] }, data.Clips[0].Keys[1]] }
             ]
         };
-        Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(invalid, 3, 0));
+        Assert.Throws<InvalidDataException>(() => P8PoseEvaluator.Evaluate(invalid, 3, 0, token: TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() =>
             P8PoseEvaluator.Evaluate(data, 3, 0, token: new CancellationToken(true)));
     }
@@ -127,20 +127,33 @@ public sealed class P8PoseEvaluatorTests
                 ? joint
                 : joint with
                 {
-                    AngleDegrees = joint.Joint == 0 ? index == 0 ? firstAngle : secondAngle : 0,
-                    RadialNormalized256 = joint.Joint == 0 ? index == 0 ? firstRadius : secondRadius : 0
+                    AngleDegrees = (joint.Joint, index) switch
+                    {
+                        (0, 0) => firstAngle,
+                        (0, _) => secondAngle,
+                        _ => 0
+                    },
+                    RadialNormalized256 = (joint.Joint, index) switch
+                    {
+                        (0, 0) => firstRadius,
+                        (0, _) => secondRadius,
+                        _ => 0
+                    }
                 }).ToArray()
         }).ToArray();
         var selectors = data.JointDefinitions.Where(joint => joint.Mirror == -1)
             .Select(joint => new P8PoseSelector(joint.Index, selector, selector & 7, (selector & 8) != 0)).ToArray();
         var clip = data.Clips[0] with
         {
-            Mode = 2, KeyCount = 2,
+            Mode = 2,
+            KeyCount = 2,
             Keys = [new P8PoseKey(0, 5, 0, 0, "", selectors), new P8PoseKey(1, 21, 1, 65535, "", [])]
         };
         return data with
         {
-            Poses = poses, Clips = [clip], ClipReferences = [new P8PoseClipReference(3, 0, clip.Offset)]
+            Poses = poses,
+            Clips = [clip],
+            ClipReferences = [new P8PoseClipReference(3, 0, clip.Offset)]
         };
     }
 }

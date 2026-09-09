@@ -30,9 +30,8 @@ internal static partial class GbcThps12LevelsExport
             batch.Add(stem + "/attributes.bin", "expandedAttributes", index, null, () => catalog.ReadAttributes(index));
             batch.Add(stem + "/palette-rgb555.bin", "nativeDirectCopyPalette", index, null,
                 () => catalog.ReadPalette(index));
-            foreach (var chunk in level.Chunks)
+            foreach (var chunkIndex in level.Chunks.Select(chunk => chunk.Index))
             {
-                var chunkIndex = chunk.Index;
                 batch.Add($"{stem}/chunk_{chunkIndex:D2}.bin", "splitPlaneMetatileChunk", index, chunkIndex,
                     () => catalog.ReadChunk(index, chunkIndex));
             }
@@ -95,24 +94,17 @@ internal static partial class GbcThps12LevelsExport
         IReadOnlyList<GbcLevelsCommand.Raster> Rasters,
         IReadOnlyList<GbcLevelsCommand.Artifact> Artifacts);
 
-    private sealed class Batch
+    private sealed class Batch(string input, string? outputDirectory, CancellationToken token)
     {
         private readonly List<GbcLevelsCommand.Artifact> _artifacts = [];
         private readonly HashSet<string> _destinations = new(StringComparer.OrdinalIgnoreCase);
-        private readonly string _input;
+        private readonly string _input = input;
         private readonly List<(string Path, Func<byte[]> Content)> _planned = [];
         private readonly List<GbcLevelsCommand.Raster> _rasters = [];
-        private readonly string _root;
-        private readonly SourceSafeOutputFile.PreparedSources _sources;
-        private readonly CancellationToken _token;
-
-        public Batch(string input, string? outputDirectory, CancellationToken token)
-        {
-            _input = input;
-            _root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-levels"));
-            _token = token;
-            _sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
-        }
+        private readonly string _root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-levels"));
+        private readonly SourceSafeOutputFile.PreparedSources _sources =
+            SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
+        private readonly CancellationToken _token = token;
 
         public void Add(string relative, string kind, int? index, int? slot, Func<byte[]> content)
         {
@@ -147,7 +139,8 @@ internal static partial class GbcThps12LevelsExport
                 }
 
                 return bytes;
-            }));
+            }
+            ));
         }
 
         public void AddRaster(int index, string path, Func<Image<Rgba32>> render)

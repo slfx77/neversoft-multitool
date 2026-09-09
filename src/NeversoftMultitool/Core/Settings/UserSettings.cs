@@ -18,11 +18,20 @@ public static class UserSettings
     private const string MidiSoundFontPathValueName = "MidiSoundFontPath";
     private const string FluidSynthLibraryPathValueName = "FluidSynthLibraryPath";
 
-    private static readonly object Sync = new();
+    private static readonly Lock Sync = new();
     private static string _subKeyPath = DefaultSubKeyPath;
 
     /// <summary>Where the settings live, for user-facing messages.</summary>
-    public static string StorageDescription => $@"HKEY_CURRENT_USER\{_subKeyPath}";
+    public static string StorageDescription
+    {
+        get
+        {
+            lock (Sync)
+            {
+                return $@"HKEY_CURRENT_USER\{_subKeyPath}";
+            }
+        }
+    }
 
     /// <summary>
     ///     User-pinned Blender executable for .blend export, or null to
@@ -84,8 +93,7 @@ public static class UserSettings
             lock (Sync)
             {
                 using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
-                var raw = key?.GetValue(PlayerVolumeValueName) as string;
-                return raw != null
+                return key?.GetValue(PlayerVolumeValueName) is string raw
                        && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                     ? NormalizePlayerVolume(value)
                     : 1.0;

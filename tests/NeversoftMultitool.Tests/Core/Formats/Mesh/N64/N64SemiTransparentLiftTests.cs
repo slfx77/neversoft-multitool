@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -46,8 +47,8 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps1N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS1 N64 ROM sample not available");
-        fs = ArchiveFileSystem.TryOpen(romPath!)!;
-        var backend = ArchiveAssetBackend.TryOpen(romPath!)!;
+        fs = ArchiveFileSystem.TryOpen(romPath)!;
+        var backend = ArchiveAssetBackend.TryOpen(romPath)!;
         var entry = N64Bundles.FindBundle(backend, slot);
         var source = new ArchiveAssetSource(backend, entry);
 
@@ -72,7 +73,9 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         foreach (var node in document.Nodes)
         {
             if (node.MeshIndex is { } index)
+            {
                 placement.TryAdd(index, node.Transform.Translation);
+            }
         }
 
         var triangles = new List<ExportedTriangle>();
@@ -80,7 +83,9 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         {
             var offset = placement.TryGetValue(meshIndex, out var translation) ? translation : Vector3.Zero;
             foreach (var primitive in document.Meshes[meshIndex].Primitives)
+            {
                 AddPrimitiveTriangles(document, primitive, offset, triangles);
+            }
         }
 
         return triangles;
@@ -104,7 +109,9 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
             ];
             var normal = Vector3.Cross(points[1] - points[0], points[2] - points[0]);
             if (normal.Length() > 1e-6f)
+            {
                 triangles.Add(new ExportedTriangle(points, Vector3.Normalize(normal), semi));
+            }
         }
     }
 
@@ -134,7 +141,9 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         foreach (var bucket in buckets.Values)
         {
             if (bucket.Count < 2 || bucket.Count > MaximumBucketSize)
+            {
                 continue;
+            }
 
             var (bucketTotal, bucketSemi) = CountOverlaps(bucket);
             total += bucketTotal;
@@ -155,13 +164,20 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
                 // Only SAME-FACING pairs can fight; an opposed pair is a
                 // two-sided sheet that backface culling resolves.
                 if (Vector3.Dot(bucket[i].Normal, bucket[j].Normal) <= 0f)
+                {
                     continue;
+                }
+
                 if (!CoplanarOverlayGeometry.HasInteriorOverlap(bucket[i].Points, bucket[j].Points))
+                {
                     continue;
+                }
 
                 total++;
                 if (bucket[i].SemiTransparent || bucket[j].SemiTransparent)
+                {
                     semi++;
+                }
             }
         }
 
@@ -187,7 +203,10 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
     private static float DominantComponent(Vector3 value)
     {
         if (MathF.Abs(value.X) >= MathF.Abs(value.Y) && MathF.Abs(value.X) >= MathF.Abs(value.Z))
+        {
             return value.X;
+        }
+
         return MathF.Abs(value.Y) >= MathF.Abs(value.Z) ? value.Y : value.Z;
     }
 
@@ -245,7 +264,7 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
 
         Assert.NotNull(lift);
         var expected = Vector3.Normalize(Vector3.Cross(points[1] - points[0], points[2] - points[0])) * 0.25f;
-        Assert.Equal(expected.X, lift!.OffsetFor(points[0], Vector3.UnitX).X, 5);
+        Assert.Equal(expected.X, lift.OffsetFor(points[0], Vector3.UnitX).X, 5);
         Assert.Equal(expected.Y, lift.OffsetFor(points[0], Vector3.UnitX).Y, 5);
         Assert.Equal(expected.Z, lift.OffsetFor(points[0], Vector3.UnitX).Z, 5);
     }
@@ -275,7 +294,7 @@ public sealed class N64SemiTransparentLiftTests(TestPaths paths)
         var tiltedNormal = Vector3.Normalize(Vector3.Cross(tilted[1] - tilted[0], tilted[2] - tilted[0]));
         Assert.True(Vector3.Dot(flatNormal, tiltedNormal) < 0.99f, "fixture faces must differ in facing");
 
-        Assert.Equal(lift!.OffsetFor(shared, flatNormal), lift.OffsetFor(shared, tiltedNormal));
+        Assert.Equal(lift.OffsetFor(shared, flatNormal), lift.OffsetFor(shared, tiltedNormal));
         Assert.Equal(lift.OffsetFor(alsoShared, flatNormal), lift.OffsetFor(alsoShared, tiltedNormal));
     }
 

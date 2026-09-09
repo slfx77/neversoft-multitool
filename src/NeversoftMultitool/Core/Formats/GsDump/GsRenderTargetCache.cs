@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Core.Formats.GsDump;
 ///     into a logical surface keyed by the destination tuple. Three uses:
 ///     <list type="bullet">
 ///         <item>
-///             Texture samples whose TBP overlaps a surface can compose from the cache
+///             Texture samples whose TBP overlaps a surface can be composed from the cache
 ///             (<see cref="TryComposeSample" />) instead of going through the shared VRAM
 ///             swizzle path, sidestepping FBW-aliasing artifacts on multi-FBW writes to
 ///             the same FBP (the THAW bloom-pyramid pattern).
@@ -292,11 +292,6 @@ internal sealed class GsRenderTargetCache
         return anyHit ? output : null;
     }
 
-    public void Reset()
-    {
-        _surfaces.Clear();
-    }
-
     /// <summary>
     ///     Every PSM that <see cref="GsGifInterpreter.IsFramebufferPsmSupported" /> accepts
     ///     as a draw target. The surface stores post-write RGBA8888 regardless of source
@@ -352,6 +347,9 @@ internal sealed class GsRenderTargetCache
         return (value + divisor - 1) / divisor;
     }
 
+    // These fields distinguish render targets through the record's generated equality.
+    [JetBrains.Annotations.UsedImplicitly(JetBrains.Annotations.ImplicitUseKindFlags.Access,
+        JetBrains.Annotations.ImplicitUseTargetFlags.Members)]
     private readonly record struct RtKey(uint Fbp, uint Fbw, uint Psm);
 
     private sealed class RenderTargetSurface

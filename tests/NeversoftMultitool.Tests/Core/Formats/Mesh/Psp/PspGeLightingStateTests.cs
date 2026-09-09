@@ -6,6 +6,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public sealed class PspGeLightingStateTests(TestPaths paths)
 {
+    private static readonly string[] ModelExtensions = [".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl"];
+
     private static readonly string[] Builds =
     [
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)",
@@ -156,7 +158,10 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
                     var argument = word & 0xFFFFFF;
                     state[opcode] = argument;
                     if (opcode != 4 || (argument & 0xFFFF) == 0)
+                    {
                         continue;
+                    }
+
                     Assert.All(outsideAssetState, command => Assert.Null(state[command]));
                     Assert.NotNull(state[0x17]);
                     Assert.NotNull(state[0x1E]);
@@ -204,7 +209,7 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
 
     private static bool IsCandidate(string path)
     {
-        return new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
+        return ModelExtensions
             .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -229,14 +234,20 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
         WriteU32(bytes, 0x24, checked((uint)(beforeDraws.Length * 36)));
         WriteU32(bytes, 0x2C, dl);
         WriteU32(bytes, 0x30, checked((uint)(commands.Count * 4)));
-        for (var i = 0; i < commands.Count; i++) WriteU32(bytes, dl + i * 4, commands[i]);
-        for (var draw = 0; draw < beforeDraws.Length; draw++)
-        for (var vertex = 0; vertex < 3; vertex++)
+        for (var i = 0; i < commands.Count; i++)
         {
-            var offset = vb + draw * 36 + vertex * 12;
-            BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset + 4), 0xA864);
-            BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset + 6), vertex == 1 ? (short)16 : (short)0);
-            BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset + 10), vertex == 2 ? (short)16 : (short)0);
+            WriteU32(bytes, dl + i * 4, commands[i]);
+        }
+
+        for (var draw = 0; draw < beforeDraws.Length; draw++)
+        {
+            for (var vertex = 0; vertex < 3; vertex++)
+            {
+                var offset = vb + draw * 36 + vertex * 12;
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(offset + 4), 0xA864);
+                BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset + 6), vertex == 1 ? (short)16 : (short)0);
+                BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(offset + 10), vertex == 2 ? (short)16 : (short)0);
+            }
         }
 
         return bytes;

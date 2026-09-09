@@ -336,7 +336,7 @@ internal sealed class ScriptDecompilerDetailPresenter
     {
         if (cmd.Args is { Count: > 0 })
         {
-            var args = string.Join(", ", cmd.Args.Select(arg =>
+            var args = string.Join(", ", cmd.Args.Select((object? arg) =>
                 arg is string value ? $"\"{value}\"" : arg?.ToString() ?? string.Empty));
             return $"{cmd.Name}({args})";
         }

@@ -102,14 +102,14 @@ public sealed class ThugSpriteFileTests
                 break;
         }
 
-        Assert.Throws<InvalidDataException>(() => fixture.Parse());
+        Assert.Throws<InvalidDataException>(fixture.Parse);
     }
 
     [Fact]
     public void UnknownCommands_AreReportedInsteadOfSkipped()
     {
         var fixture = Create([85, 0, 0, 0]);
-        Assert.Throws<NotSupportedException>(() => fixture.Parse());
+        Assert.Throws<NotSupportedException>(fixture.Parse);
     }
 
     [Fact]
@@ -148,7 +148,10 @@ public sealed class ThugSpriteFileTests
         Write16(anm, 6, commandStart);
         new byte[] { 0, 0, 2, 1, 0, 0, 128, 0, 0, 2, 1, 0, 0, 1 }.CopyTo(anm, 8);
         for (var index = 0; index < starts.Length; index++)
+        {
             Write16(anm, 22 + index * 2, commandStart + starts[index] * 4);
+        }
+
         commands.CopyTo(anm, 8 + commandStart);
         var pal = new byte[514];
         Write16(pal, 0, 512);

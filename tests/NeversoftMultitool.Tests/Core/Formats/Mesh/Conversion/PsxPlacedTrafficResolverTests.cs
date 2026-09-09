@@ -35,9 +35,14 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
         };
         var nodes = new List<TrgNode>();
         for (var i = 0; i < subTypes.Length; i++)
+        {
             nodes.Add(Baddy(i, subTypes[i], subTypes.Length + i));
+        }
+
         for (var i = 0; i < subTypes.Length; i++)
+        {
             nodes.Add(Road(subTypes.Length + i, i * 10, 110, -i));
+        }
 
         var resolved = PsxPlacedTrafficResolver.Resolve(
             source, BuildTrg(nodes), 2.25f);
@@ -424,12 +429,12 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
         Assert.SkipWhen(levelPath == null || trgPath == null,
             $"{build} {levelFileName}/{trgFileName} fixtures are not available");
 
-        var level = PsxMeshFile.Parse(levelPath!);
+        var level = PsxMeshFile.Parse(levelPath);
         Assert.NotNull(level);
         return (
-            new FileSystemAssetSource(levelPath!),
-            TrgFile.Parse(trgPath!),
-            level!.TranslationDivisor);
+            new FileSystemAssetSource(levelPath),
+            TrgFile.Parse(trgPath),
+            level.TranslationDivisor);
     }
 
     /// <summary>
@@ -473,44 +478,6 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
         Assert.Equal(expected.M33, placement.RootTransform.M33, 5);
     }
 
-    private static void AssertRoot(
-        PsxPlacedTrafficPlacement placement,
-        Vector3 translation,
-        short angleX,
-        short angleY,
-        short angleZ)
-    {
-        Assert.Equal(translation.X, placement.RootTransform.Translation.X, 4);
-        Assert.Equal(translation.Y, placement.RootTransform.Translation.Y, 4);
-        Assert.Equal(translation.Z, placement.RootTransform.Translation.Z, 4);
-
-        var expectedNative = Quaternion.Normalize(
-            Quaternion.CreateFromAxisAngle(Vector3.UnitY, Radians(angleY))
-            * Quaternion.CreateFromAxisAngle(Vector3.UnitX, Radians(angleX))
-            * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Radians(angleZ)));
-        var expectedGltf = Quaternion.Normalize(new Quaternion(
-            expectedNative.X,
-            -expectedNative.Y,
-            -expectedNative.Z,
-            expectedNative.W));
-        var expected = Matrix4x4.CreateFromQuaternion(expectedGltf);
-
-        Assert.Equal(expected.M11, placement.RootTransform.M11, 5);
-        Assert.Equal(expected.M12, placement.RootTransform.M12, 5);
-        Assert.Equal(expected.M13, placement.RootTransform.M13, 5);
-        Assert.Equal(expected.M21, placement.RootTransform.M21, 5);
-        Assert.Equal(expected.M22, placement.RootTransform.M22, 5);
-        Assert.Equal(expected.M23, placement.RootTransform.M23, 5);
-        Assert.Equal(expected.M31, placement.RootTransform.M31, 5);
-        Assert.Equal(expected.M32, placement.RootTransform.M32, 5);
-        Assert.Equal(expected.M33, placement.RootTransform.M33, 5);
-    }
-
-    private static float Radians(short angle)
-    {
-        return (angle & 0x0fff) * (2f * MathF.PI / 4096f);
-    }
-
     private static int TriangleCount(PsxMeshFile file)
     {
         return file.Meshes.Sum(static mesh =>
@@ -520,8 +487,7 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
     private static TrgNode[] TrafficNodes(TrgFile trg)
     {
         return trg.Nodes.Where(static node =>
-                node.TypeId == TrgNodeMetadata.TypeBaddy
-                && node.SubType is >= 0xD5 and <= 0xDA)
+                node is { TypeId: TrgNodeMetadata.TypeBaddy, SubType: >= 0xD5 and <= 0xDA })
             .ToArray();
     }
 
@@ -642,8 +608,10 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
             0, 0, 0
         ];
         for (var i = 0; i < matrix.Length; i++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(
                 data.AsSpan(0x4C + i * 2), matrix[i]);
+        }
 
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x64), uint.MaxValue);
         // 0x68 mesh name hash and 0x6C texture-count remain zero.
@@ -682,7 +650,7 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
         public override byte[]? TryReadCompanion(string nameWithExtension)
         {
             _reads[nameWithExtension] = ReadCount(nameWithExtension) + 1;
-            return companions.TryGetValue(nameWithExtension, out var bytes) ? bytes : null;
+            return companions.GetValueOrDefault(nameWithExtension);
         }
 
         public override byte[]? TryReadCompanion(
@@ -693,7 +661,9 @@ public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
             foreach (var extension in extensions)
             {
                 if (TryReadCompanion(stem + extension) is { } bytes)
+                {
                     return bytes;
+                }
             }
 
             return null;

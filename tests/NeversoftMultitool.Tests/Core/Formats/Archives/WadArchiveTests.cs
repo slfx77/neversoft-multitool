@@ -15,7 +15,7 @@ public class WadArchiveTests(TestPaths paths)
         Assert.SkipWhen(!File.Exists(wadPath), "WAD test file not found");
         Assert.SkipWhen(!File.Exists(paths.GoldenWadManifest!), "Golden manifest not found");
 
-        var entries = WadArchive.GetFileList(wadPath);
+        var entries = WadArchive.GetFileList(wadPath, TestContext.Current.CancellationToken);
         var goldenJson = File.ReadAllText(paths.GoldenWadManifest!);
         var golden = JsonDocument.Parse(goldenJson);
 
@@ -44,10 +44,10 @@ public class WadArchiveTests(TestPaths paths)
         try
         {
             Directory.CreateDirectory(tempDir);
-            var expectedEntries = WadArchive.GetFileList(wadPath);
+            var expectedEntries = WadArchive.GetFileList(wadPath, TestContext.Current.CancellationToken);
 
             var extractedCount = 0;
-            WadArchive.ExtractFiles(wadPath, tempDir, (current, total) => { extractedCount = current; },
+            WadArchive.ExtractFiles(wadPath, tempDir, (current, _) => { extractedCount = current; },
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(expectedEntries.Count, extractedCount);
@@ -64,7 +64,9 @@ public class WadArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -78,12 +80,14 @@ public class WadArchiveTests(TestPaths paths)
             Directory.CreateDirectory(tempDir);
             File.WriteAllBytes(tempWad, [0x00]);
 
-            Assert.Throws<FileNotFoundException>(() => WadArchive.GetFileList(tempWad));
+            Assert.Throws<FileNotFoundException>(() => WadArchive.GetFileList(tempWad, TestContext.Current.CancellationToken));
         }
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -99,7 +103,7 @@ public class WadArchiveTests(TestPaths paths)
                 ("a", [0x2A]),
                 ("normal.bin", [0x10, 0x20]));
 
-            var entries = WadArchive.GetFileList(wadPath);
+            var entries = WadArchive.GetFileList(wadPath, TestContext.Current.CancellationToken);
 
             Assert.Collection(
                 entries,
@@ -142,7 +146,7 @@ public class WadArchiveTests(TestPaths paths)
                 writer.Write(0u);
             }
 
-            var entry = Assert.Single(WadArchive.GetFileList(wadPath));
+            var entry = Assert.Single(WadArchive.GetFileList(wadPath, cancellationToken: TestContext.Current.CancellationToken));
 
             Assert.Equal(0x00000061u, entry.Crc);
             Assert.Equal(0, entry.Offset);
@@ -218,7 +222,9 @@ public class WadArchiveTests(TestPaths paths)
         using (var wad = File.Create(wadPath))
         {
             foreach (var entry in entries)
+            {
                 wad.Write(entry.Data);
+            }
         }
 
         using var hed = File.Create(WadArchive.GetHedPath(wadPath));
@@ -229,7 +235,10 @@ public class WadArchiveTests(TestPaths paths)
             writer.Write(Encoding.ASCII.GetBytes(entry.Name));
             writer.Write((byte)0);
             while (writer.BaseStream.Position % 4 != 0)
+            {
                 writer.Write((byte)0);
+            }
+
             writer.Write(offset);
             writer.Write((uint)entry.Data.Length);
             offset += (uint)entry.Data.Length;

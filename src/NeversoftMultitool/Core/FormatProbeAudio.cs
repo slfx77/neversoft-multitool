@@ -189,11 +189,12 @@ internal static class FormatProbeAudio
         var mp3Count = bank.Samples.Count(static sample =>
             sample.Codec == Fsb3AudioCodec.MpegLayer3);
         var xmaCount = bank.Samples.Count - mp3Count;
-        var codecName = xmaCount == 0
-            ? "MP3"
-            : mp3Count == 0
-                ? "XMA1"
-                : "MP3/XMA1";
+        var codecName = (xmaCount, mp3Count) switch
+        {
+            (0, _) => "MP3",
+            (_, 0) => "XMA1",
+            _ => "MP3/XMA1"
+        };
         return new FormatProbe.FormatProbeResult(
             FormatProbe.FormatSupport.Supported,
             $"FSB3 {codecName} Sound Bank");

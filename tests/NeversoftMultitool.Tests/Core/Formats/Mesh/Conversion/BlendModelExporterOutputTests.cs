@@ -142,9 +142,8 @@ public sealed class BlendModelExporterOutputTests
         Assert.EndsWith(suffix, leaf, StringComparison.Ordinal);
         Assert.True(Guid.TryParseExact(leaf[1..^suffix.Length], "N", out _));
         Assert.False(File.Exists(stagedPath));
-        Assert.Empty(
-            Directory.EnumerateFileSystemEntries(outputDirectory)
-                .Where(path => Path.GetFileName(path).EndsWith(".tmp.blend", StringComparison.Ordinal)));
+        Assert.DoesNotContain(Directory.EnumerateFileSystemEntries(outputDirectory)
+, path => Path.GetFileName(path).EndsWith(".tmp.blend", StringComparison.Ordinal));
     }
 
     private sealed record ExportFixture(
@@ -170,7 +169,9 @@ public sealed class BlendModelExporterOutputTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

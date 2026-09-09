@@ -169,7 +169,11 @@ public static class P8PoseAssemblyRenderer
                 var y = checked(centerY + rotation.OffsetY);
                 selection = selection with
                 {
-                    Orientation = orientation, Cell = cellIndex, Rotation = rotation, X = x, Y = y
+                    Orientation = orientation,
+                    Cell = cellIndex,
+                    Rotation = rotation,
+                    X = x,
+                    Y = y
                 };
                 draws.Add(new P8PoseDraw(x, y, rotation.Width, height, cell, turn, selected.PaletteZeroColor,
                     selected.PaletteZeroTransparent));
@@ -269,8 +273,10 @@ public static class P8PoseAssemblyRenderer
 
                     var (sx, sy) = draw.Turn switch
                     {
-                        0 => (tx, ty), 1 => (ty, cell.Height - 1 - tx),
-                        2 => (cell.Width - 1 - tx, cell.Height - 1 - ty), _ => (cell.Width - 1 - ty, tx)
+                        0 => (tx, ty),
+                        1 => (ty, cell.Height - 1 - tx),
+                        2 => (cell.Width - 1 - tx, cell.Height - 1 - ty),
+                        _ => (cell.Width - 1 - ty, tx)
                     };
                     var source = (sy * cell.Width + sx) * 4;
                     var alpha = cell.Pixels[source + 3];

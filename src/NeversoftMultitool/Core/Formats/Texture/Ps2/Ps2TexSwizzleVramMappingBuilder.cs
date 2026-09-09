@@ -2,7 +2,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 
 internal static class Ps2TexSwizzleVramMappingBuilder
 {
-    private static readonly bool[,] CanConv4to16Table =
+    private static readonly bool[,] CanConv4To16Table =
     {
         { false, false, false, false, false, false, false, false, false, false },
         { false, false, false, false, false, false, false, false, false, false },
@@ -17,7 +17,7 @@ internal static class Ps2TexSwizzleVramMappingBuilder
     };
 
     private static readonly int[] Block4 =
-    {
+    [
         0, 2, 8, 10,
         1, 3, 9, 11,
         4, 6, 12, 14,
@@ -26,7 +26,7 @@ internal static class Ps2TexSwizzleVramMappingBuilder
         17, 19, 25, 27,
         20, 22, 28, 30,
         21, 23, 29, 31
-    };
+    ];
 
     private static readonly int[,] ColumnWord4 =
     {
@@ -53,15 +53,15 @@ internal static class Ps2TexSwizzleVramMappingBuilder
     };
 
     private static readonly int[] ColumnByte4 =
-    {
+    [
         0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6,
         0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 6, 6,
         1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 5, 5, 5, 5, 5, 5, 5, 5, 7, 7, 7, 7, 7, 7, 7, 7,
         1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 3, 3, 3, 3, 3, 3, 5, 5, 5, 5, 5, 5, 5, 5, 7, 7, 7, 7, 7, 7, 7, 7
-    };
+    ];
 
     private static readonly int[] Block16 =
-    {
+    [
         0, 2, 8, 10,
         1, 3, 9, 11,
         4, 6, 12, 14,
@@ -70,39 +70,28 @@ internal static class Ps2TexSwizzleVramMappingBuilder
         17, 19, 25, 27,
         20, 22, 28, 30,
         21, 23, 29, 31
-    };
+    ];
 
     private static readonly int[] ColumnWord16 =
-    {
+    [
         0, 1, 4, 5, 8, 9, 12, 13, 0, 1, 4, 5, 8, 9, 12, 13,
         2, 3, 6, 7, 10, 11, 14, 15, 2, 3, 6, 7, 10, 11, 14, 15
-    };
+    ];
 
     private static readonly int[] ColumnHalf16 =
-    {
+    [
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1
-    };
+    ];
 
-    internal static bool CanConv4to16(int width, int height)
+    internal static bool CanConv4To16(int width, int height)
     {
         var tw = NumBits(width) - 1;
         var th = NumBits(height) - 1;
-        return tw >= 0 && tw < 10 && th >= 0 && th < 10 && CanConv4to16Table[th, tw];
+        return tw is >= 0 and < 10 && th is >= 0 and < 10 && CanConv4To16Table[th, tw];
     }
 
-    internal static byte[] TransformPsmt4ViaPsmct16Staging(ReadOnlySpan<byte> swizzled, int width, int height)
-    {
-        var writePageWidth = Math.Max((width + 0x7F) >> 7, 1) << 1;
-        var readPageWidth = Math.Max((width + 0xFF) >> 8, 1) << 1;
-        var pageRows = Math.Max((height + 0x7F) >> 7, 1);
-        var stage = new byte[readPageWidth * pageRows * 0x2000];
-
-        WritePsmt4ToPsmct16Stage(stage, writePageWidth, width, height, swizzled);
-        return ReadPsmct16StageAsPsmt4(stage, readPageWidth, width, height);
-    }
-
-    internal static int[] BuildConv4to16Mapping(int width, int height)
+    internal static int[] BuildConv4To16Mapping(int width, int height)
     {
         var totalNibbles = width * height;
 
@@ -203,102 +192,6 @@ internal static class Ps2TexSwizzleVramMappingBuilder
         }
 
         return mapping;
-    }
-
-    private static void WritePsmt4ToPsmct16Stage(
-        byte[] stage,
-        int pageWidthTwice,
-        int width,
-        int height,
-        ReadOnlySpan<byte> source)
-    {
-        var sourceNibbleIndex = 0;
-        for (var y = 0; y < height; y++)
-        {
-            var pageY = y >> 7;
-            var localY = y & 0x7F;
-            var blockY = localY >> 4;
-            var rowInBlock = localY & 0x0F;
-            var column = rowInBlock >> 2;
-            var cy = rowInBlock & 0x03;
-
-            for (var x = 0; x < width; x++)
-            {
-                var pageX = x >> 7;
-                var page = pageX + pageY * (pageWidthTwice >> 1);
-                var localX = x & 0x7F;
-                var blockX = localX >> 5;
-                var block = Block4[blockX + blockY * 4];
-                var bx = localX & 0x1F;
-                var tableIndex = bx + cy * 32;
-                var cw = ColumnWord4[column & 1, tableIndex];
-                var cb = ColumnByte4[tableIndex];
-                var stageByteIndex = (page * 0x800 + block * 0x40 + column * 0x10 + cw) * 4 + (cb >> 1);
-                if ((uint)stageByteIndex >= (uint)stage.Length)
-                {
-                    continue;
-                }
-
-                var sourceByteIndex = sourceNibbleIndex >> 1;
-                if ((uint)sourceByteIndex >= (uint)source.Length)
-                {
-                    break;
-                }
-
-                var sourceNibble = (source[sourceByteIndex] >> ((sourceNibbleIndex & 1) * 4)) & 0x0F;
-                if ((cb & 1) == 0)
-                {
-                    stage[stageByteIndex] = (byte)((stage[stageByteIndex] & 0xF0) | sourceNibble);
-                }
-                else
-                {
-                    stage[stageByteIndex] = (byte)((stage[stageByteIndex] & 0x0F) | (sourceNibble << 4));
-                }
-
-                sourceNibbleIndex++;
-            }
-        }
-    }
-
-    private static byte[] ReadPsmct16StageAsPsmt4(byte[] stage, int pageWidthTwice, int width, int height)
-    {
-        var readWidth = width >> 1;
-        var readHeight = height >> 1;
-        var output = new byte[width * height / 2];
-        var outputIndex = 0;
-
-        for (var y = 0; y < readHeight; y++)
-        {
-            var pageY = y >> 6;
-            var localY = y & 0x3F;
-            var blockY = localY >> 3;
-            var rowInBlock = localY & 0x07;
-            var column = rowInBlock >> 1;
-            var cy = rowInBlock & 0x01;
-
-            for (var x = 0; x < readWidth && outputIndex + 1 < output.Length; x++)
-            {
-                var pageX = x >> 6;
-                var page = pageX + pageY * pageWidthTwice;
-                var localX = x & 0x3F;
-                var blockX = localX >> 4;
-                var block = Block16[blockX + blockY * 4];
-                var bx = localX & 0x0F;
-                var tableIndex = bx + cy * 16;
-                var cw = ColumnWord16[tableIndex];
-                var ch = ColumnHalf16[tableIndex];
-                var stageByteIndex = (page * 0x800 + block * 0x40 + column * 0x10 + cw) * 4 + ch * 2;
-                if ((uint)(stageByteIndex + 1) >= (uint)stage.Length)
-                {
-                    continue;
-                }
-
-                output[outputIndex++] = stage[stageByteIndex];
-                output[outputIndex++] = stage[stageByteIndex + 1];
-            }
-        }
-
-        return output;
     }
 
     private static int NumBits(int size)

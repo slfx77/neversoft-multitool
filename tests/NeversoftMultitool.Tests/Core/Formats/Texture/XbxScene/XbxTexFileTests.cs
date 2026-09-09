@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Texture.XbxScene;
 
 public sealed class XbxTexFileTests(TestPaths paths)
 {
@@ -29,7 +29,7 @@ public sealed class XbxTexFileTests(TestPaths paths)
     [Fact]
     public void IsTexFile_WrongVersion_ReturnsFalse()
     {
-        Assert.False(XbxTexFile.IsTexFile(new byte[] { 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }));
+        Assert.False(XbxTexFile.IsTexFile([0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]));
     }
 
     [Theory]
@@ -85,8 +85,8 @@ public sealed class XbxTexFileTests(TestPaths paths)
 
         foreach (var tex in result.Textures)
         {
-            Assert.True(tex.Width > 0 && tex.Width <= 2048, $"Width {tex.Width} out of range");
-            Assert.True(tex.Height > 0 && tex.Height <= 2048, $"Height {tex.Height} out of range");
+            Assert.True(tex.Width is > 0 and <= 2048, $"Width {tex.Width} out of range");
+            Assert.True(tex.Height is > 0 and <= 2048, $"Height {tex.Height} out of range");
             Assert.NotNull(tex.Pixels);
             Assert.Equal(tex.Width * tex.Height * 4, tex.Pixels!.Length);
         }
@@ -134,7 +134,9 @@ public sealed class XbxTexFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -222,7 +224,9 @@ public sealed class XbxTexFileTests(TestPaths paths)
         {
             var result = XbxImgFile.Parse(file);
             if (!result.Success)
+            {
                 failures.Add($"{Path.GetFileName(file)}: {result.ErrorMessage}");
+            }
         }
 
         Assert.True(failures.Count == 0,

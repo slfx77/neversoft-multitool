@@ -46,9 +46,12 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
 
             var colours = new HashSet<int>();
             for (var i = 0; i < render.Value.Rgba.Length && colours.Count < 64; i += 4)
+            {
                 colours.Add(render.Value.Rgba[i]
                             | (render.Value.Rgba[i + 1] << 8)
                             | (render.Value.Rgba[i + 2] << 16));
+            }
+
             Assert.True(colours.Count >= 32, $"level {level.Index} has only {colours.Count} colours");
         }
     }
@@ -88,10 +91,13 @@ public sealed class GbaThps3LevelArtTests(TestPaths paths)
             Assert.Equal(GbaThps3LevelArt.LevelRecordStride, data.Length);
             var source = GbaLevel2DSource.TryCreate(data, rom, Path.GetFileName(path));
             Assert.NotNull(source);
-            Assert.Equal([Level2dLayer.Art, Level2dLayer.CollisionHeightfield], source.Layers);
-            if (source.Render(Level2dLayer.Art) != null)
+            Assert.Equal([Level2DLayer.Art, Level2DLayer.CollisionHeightfield], source.Layers);
+            if (source.Render(Level2DLayer.Art) != null)
+            {
                 rendered++;
-            Assert.NotNull(source.Render(Level2dLayer.CollisionHeightfield));
+            }
+
+            Assert.NotNull(source.Render(Level2DLayer.CollisionHeightfield));
         }
 
         Assert.Equal(9, rendered);

@@ -44,8 +44,7 @@ public static class NdsTextureBankResolver
     {
         var constraints = groups
             .Where(group => group.Indices.Count > 0
-                            && group.Material.HasTexture
-                            && group.Material.TextureIndex >= 0)
+                            && group.Material is { HasTexture: true, TextureIndex: >= 0 })
             .Select(group => (group.Material.TextureIndex, group.Material.TexImageParam))
             .Distinct()
             .ToArray();

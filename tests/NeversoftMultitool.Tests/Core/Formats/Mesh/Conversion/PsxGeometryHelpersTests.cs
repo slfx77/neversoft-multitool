@@ -392,7 +392,10 @@ public sealed class PsxGeometryHelpersTests
             (SemiTransparent: true, DoubleSided: false, BlendRate: 3)
         };
         if (additiveFirst)
+        {
             Array.Reverse(states);
+        }
+
         foreach (var state in states)
         {
             PsxGeometryHelpers.GetOrCreatePsxMaterial(

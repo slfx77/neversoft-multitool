@@ -20,11 +20,11 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var input = new WiiDspObservedInput(encoded, maximumRead);
         using var output = new MemoryStream();
 
-        var probe = WiiDspAudio.WriteWave(output, input);
+        var probe = WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken);
 
         Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expectedPcm), output.ToArray());
-        Assert.Equal(expectedPcm, WiiDspAudio.Decode(encoded));
-        Assert.Equal(WiiDspAudio.Probe(encoded), probe);
+        Assert.Equal(expectedPcm, WiiDspAudio.Decode(encoded, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(WiiDspAudio.Probe(encoded, cancellationToken: TestContext.Current.CancellationToken), probe);
         Assert.Equal(31, probe.SampleCount);
         Assert.Equal(32000, probe.SampleRate);
         Assert.True(probe.IsLooping); // Metadata only: the one-pass WAV has no invented smpl chunk.
@@ -45,7 +45,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var output = new MemoryStream();
         output.Write([0x12, 0x34]);
 
-        WiiDspAudio.WriteWave(output, input);
+        WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken);
 
         Assert.Equal(new byte[] { 0x12, 0x34 }.Concat(WiiDspStreamingFixture.ExpectedWave(expectedPcm)),
             output.ToArray());
@@ -69,11 +69,11 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var input = new WiiDspObservedInput(encoded, 1);
         using var output = new MemoryStream();
 
-        WiiDspAudio.WriteWave(output, input);
+        WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken);
 
         short[] expected = [first, second, third];
         Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expected), output.ToArray());
-        Assert.Equal(expected, WiiDspAudio.Decode(encoded));
+        Assert.Equal(expected, WiiDspAudio.Decode(encoded, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -85,7 +85,9 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         BinaryPrimitives.WriteInt16BigEndian(encoded.AsSpan(0x20), 2048);
         BinaryPrimitives.WriteInt16BigEndian(encoded.AsSpan(0x40), -1234);
         for (var offset = WiiDspAudio.HeaderSize; offset < encoded.Length; offset += 8)
+        {
             encoded[offset] = 0x10;
+        }
         // Q11 c1=1, nibble=1, scale=1: sample[n] = -1234 + n + 1.
         // This unsaturated closed-form ramp crosses both 7168 and 14336 samples.
         var expected = Enumerable.Range(-1233, sampleCount).Select(static value => (short)value).ToArray();
@@ -93,10 +95,10 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var input = new WiiDspObservedInput(encoded, 777);
         using var output = new MemoryStream();
 
-        WiiDspAudio.WriteWave(output, input);
+        WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken);
 
         Assert.Equal(WiiDspStreamingFixture.ExpectedWave(expected), output.ToArray());
-        Assert.Equal(expected, WiiDspAudio.Decode(encoded));
+        Assert.Equal(expected, WiiDspAudio.Decode(encoded, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(original, encoded);
     }
 
@@ -108,14 +110,14 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         {
             using var input = new WiiDspObservedInput(encoded[..length], 3);
             using var output = new MemoryStream();
-            AssertMalformed(Record.Exception(() => WiiDspAudio.WriteWave(output, input)));
+            AssertMalformed(Record.Exception(() => WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken)));
             Assert.False(input.IsDisposed);
             Assert.True(output.CanWrite);
         }
 
         using var extendedInput = new WiiDspObservedInput([.. encoded, 0], 7);
         using var extendedOutput = new MemoryStream();
-        AssertMalformed(Record.Exception(() => WiiDspAudio.WriteWave(extendedOutput, extendedInput)));
+        AssertMalformed(Record.Exception(() => WiiDspAudio.WriteWave(extendedOutput, extendedInput, TestContext.Current.CancellationToken)));
         Assert.False(extendedInput.IsDisposed);
         Assert.True(extendedOutput.CanWrite);
     }
@@ -141,9 +143,9 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var input = new WiiDspObservedInput(encoded, 3);
         using var output = new MemoryStream();
 
-        AssertMalformed(Record.Exception(() => WiiDspAudio.WriteWave(output, input)));
+        AssertMalformed(Record.Exception(() => WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken)));
 
-        Assert.Null(WiiDspAudio.Probe(encoded));
+        Assert.Null(WiiDspAudio.Probe(encoded, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -181,7 +183,10 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
             () =>
             {
                 cancellation.Cancel();
-                if (throwIo) throw new IOException("read canceled while device failed");
+                if (throwIo)
+                {
+                    throw new IOException("read canceled while device failed");
+                }
             });
         using var output = new WiiDspObservedOutput();
 
@@ -204,11 +209,18 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var input = new WiiDspObservedInput(WiiDspStreamingFixture.BuildRepeated(10000), 8,
             () =>
             {
-                // Twelve short reads complete the96-byte header; read20 is
+                // Twelve short reads complete the96-byte header, read20 is
                 // inside the first encoded block, not header validation or EOF.
-                if (++reads != 20) return;
+                if (++reads != 20)
+                {
+                    return;
+                }
+
                 cancellation.Cancel();
-                if (throwIo) throw new IOException("payload read canceled while device failed");
+                if (throwIo)
+                {
+                    throw new IOException("payload read canceled while device failed");
+                }
             });
         using var output = new WiiDspObservedOutput();
 
@@ -235,7 +247,10 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var output = new WiiDspObservedOutput(afterPcmWrite: () =>
         {
             cancellation.Cancel();
-            if (throwIo) throw new IOException("write canceled while device failed");
+            if (throwIo)
+            {
+                throw new IOException("write canceled while device failed");
+            }
         });
 
         var error = Assert.ThrowsAny<OperationCanceledException>(() =>
@@ -254,14 +269,16 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         // 4M-sample operation, not a duration-sized allocation or corpus sweep.
         using (var warmInput = new WiiDspObservedInput(WiiDspStreamingFixture.BuildRepeated(14)))
         using (var warmOutput = new WiiDspObservedOutput())
-            WiiDspAudio.WriteWave(warmOutput, warmInput);
+        {
+            WiiDspAudio.WriteWave(warmOutput, warmInput, TestContext.Current.CancellationToken);
+        }
 
         const int sampleCount = 4_000_003;
         using var input = new WiiDspVirtualInput(sampleCount, 7777);
         using var output = new WiiDspObservedOutput(assertUnitPcm: true);
         var allocationStart = GC.GetAllocatedBytesForCurrentThread();
 
-        var probe = WiiDspAudio.WriteWave(output, input);
+        var probe = WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken);
 
         var allocation = GC.GetAllocatedBytesForCurrentThread() - allocationStart;
         outputLog.WriteLine($"DSP virtual streaming: samples={sampleCount}, allocatedBytes={allocation}, " +
@@ -285,7 +302,7 @@ public sealed class WiiDspStreamingTests(ITestOutputHelper outputLog)
         using var output = new WiiDspObservedOutput();
         var allocationStart = GC.GetAllocatedBytesForCurrentThread();
 
-        var error = Record.Exception(() => WiiDspAudio.WriteWave(output, input));
+        var error = Record.Exception(() => WiiDspAudio.WriteWave(output, input, TestContext.Current.CancellationToken));
         var allocation = GC.GetAllocatedBytesForCurrentThread() - allocationStart;
         outputLog.WriteLine($"DSP RIFF overflow: samples={sampleCount}, allocatedBytes={allocation}, " +
                             $"inputBytesRead={input.BytesRead}, outputBytesWritten={output.BytesWritten}");
@@ -321,7 +338,10 @@ internal static class WiiDspStreamingFixture
         var data = new byte[checked(WiiDspAudio.HeaderSize + (sampleCount + 13) / 14 * 8)];
         Header(sampleCount).CopyTo(data, 0);
         for (var offset = WiiDspAudio.HeaderSize; offset < data.Length; offset += 8)
+        {
             data.AsSpan(offset + 1, 7).Fill(0x11);
+        }
+
         return data;
     }
 
@@ -332,7 +352,7 @@ internal static class WiiDspStreamingFixture
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x40), 10);
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x42), 20);
         BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(0x3E), 0x10);
-        // Predictor 1: h2 + nibble; predictor 2: h1 + nibble*2;
+        // Predictor 1: h2 + nibble, predictor 2: h1 + nibble*2,
         // predictor 3: h2 + nibble. These closed-form runs are the oracle,
         // independently pinned below, not a second copy of the decoder loop.
         BinaryPrimitives.WriteInt16BigEndian(data.AsSpan(0x22), 2048);
@@ -368,7 +388,10 @@ internal static class WiiDspStreamingFixture
         "data"u8.CopyTo(wave.AsSpan(36));
         BinaryPrimitives.WriteUInt32LittleEndian(wave.AsSpan(40), (uint)pcm.Length * 2);
         for (var index = 0; index < pcm.Length; index++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(44 + index * 2), pcm[index]);
+        }
+
         return wave;
     }
 }
@@ -402,7 +425,11 @@ internal sealed class WiiDspObservedInput(byte[] bytes, int maximumRead = int.Ma
         var count = Math.Min(buffer.Length, Math.Min(maximumRead, bytes.Length - BytesRead));
         bytes.AsSpan(BytesRead, count).CopyTo(buffer);
         BytesRead += count;
-        if (count == 0 && buffer.Length > 0) EndOfStreamReads++;
+        if (count == 0 && buffer.Length > 0)
+        {
+            EndOfStreamReads++;
+        }
+
         afterRead?.Invoke();
         return count;
     }
@@ -466,17 +493,31 @@ internal sealed class WiiDspVirtualInput(
         var count = (int)Math.Min(buffer.Length, Math.Min(maximumRead, remaining));
         if (count == 0)
         {
-            if (buffer.Length > 0) EndOfStreamReads++;
+            if (buffer.Length > 0)
+            {
+                EndOfStreamReads++;
+            }
+
             return 0;
         }
 
-        if (BytesRead < _header.Length) _header.AsSpan((int)BytesRead, count).CopyTo(buffer);
+        if (BytesRead < _header.Length)
+        {
+            _header.AsSpan((int)BytesRead, count).CopyTo(buffer);
+        }
         else
         {
-            if (forbidPayloadReads) throw new InvalidOperationException("RIFF overflow must precede payload reads");
+            if (forbidPayloadReads)
+            {
+                throw new InvalidOperationException("RIFF overflow must precede payload reads");
+            }
+
             buffer[..count].Fill(0x11);
             var firstHeader = (int)((8 - (BytesRead - _header.Length) % 8) % 8);
-            for (var index = firstHeader; index < count; index += 8) buffer[index] = 0;
+            for (var index = firstHeader; index < count; index += 8)
+            {
+                buffer[index] = 0;
+            }
         }
 
         BytesRead += count;
@@ -542,7 +583,9 @@ internal sealed class WiiDspObservedOutput(
                 var logicalOffset = BytesWritten + pcmOffset + index - 44;
                 var expected = (logicalOffset & 1) == 0 ? (byte)1 : (byte)0;
                 if (pcm[index] != expected)
+                {
                     throw new InvalidDataException($"Unexpected synthetic PCM byte at {logicalOffset}");
+                }
             }
         }
 

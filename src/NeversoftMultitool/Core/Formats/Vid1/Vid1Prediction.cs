@@ -11,17 +11,6 @@ internal static class Vid1Prediction
     private const short DefaultDcPredictor = 1024;
 
     /// <summary>
-    ///     Marks an MB as A878 (intra a878 stage) so neighbors can use it
-    ///     for prediction. Also stores the macroblock quantizer.
-    /// </summary>
-    public static void MarkIntraMacroblock(Vid1FrameContext ctx, int mbX, int mbY, int quantizer)
-    {
-        var mbBase = MbStateOffset(ctx, mbX, mbY);
-        ctx.MbState[mbBase + 0] = 3; // mark as a878 (decomp checks for value 3 or 4)
-        ctx.MbState[mbBase + 1] = (byte)(quantizer & 0xFF);
-    }
-
-    /// <summary>
     ///     Computes DC + 7 AC predictions for a given block, mirroring
     ///     FUN_802A044C. Output buffer must hold at least 8 shorts (DC + 7 AC).
     ///     Returns the prediction direction (1 = top, 2 = left) which becomes
@@ -262,12 +251,6 @@ internal static class Vid1Prediction
     {
         var mbBase = MbStateOffset(ctx, mbX, mbY);
         ctx.MbState[mbBase + 2 + blockIndex] = 0;
-    }
-
-    public static int GetScanTableIndex(Vid1FrameContext ctx, int mbX, int mbY, int blockIndex)
-    {
-        var mbBase = MbStateOffset(ctx, mbX, mbY);
-        return ctx.MbState[mbBase + 2 + blockIndex];
     }
 
     private static int MbStateOffset(Vid1FrameContext ctx, int mbX, int mbY)

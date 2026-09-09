@@ -112,13 +112,6 @@ public static class WavWriter
         const int singleLoopSamplerChunkSize = 60;
         const int singleLoopSamplerChunkTotalSize = 8 + singleLoopSamplerChunkSize;
         var riffSize = 36L + dataSize + (loop == null ? 0 : singleLoopSamplerChunkTotalSize);
-        if (dataSize > uint.MaxValue || riffSize > uint.MaxValue)
-        {
-            throw new ArgumentException(
-                $"PCM16 payload size {dataSize} cannot be represented in a WAV RIFF header.",
-                nameof(samples));
-        }
-
         var directory = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(directory))
         {

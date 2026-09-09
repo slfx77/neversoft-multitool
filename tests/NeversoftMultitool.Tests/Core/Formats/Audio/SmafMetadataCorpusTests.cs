@@ -41,11 +41,18 @@ public sealed class SmafMetadataCorpusTests(TestPaths paths)
                 Assert.Equal(expected.EnumerateObject().Select(p => p.Name).Order(),
                     actual.EnumerateObject().Select(p => p.Name).Order());
                 foreach (var p in expected.EnumerateObject())
+                {
                     SameJson(p.Value, actual.GetProperty(p.Name), path + "." + p.Name);
+                }
+
                 break;
             case JsonValueKind.Array:
                 Assert.True(expected.GetArrayLength() == actual.GetArrayLength(), $"{path}: array length mismatch.");
-                for (var i = 0; i < expected.GetArrayLength(); i++) SameJson(expected[i], actual[i], $"{path}[{i}]");
+                for (var i = 0; i < expected.GetArrayLength(); i++)
+                {
+                    SameJson(expected[i], actual[i], $"{path}[{i}]");
+                }
+
                 break;
             case JsonValueKind.String:
                 Assert.True(expected.GetString() == actual.GetString(), $"{path}: string mismatch.");

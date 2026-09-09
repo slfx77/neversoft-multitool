@@ -16,7 +16,7 @@ public sealed class GbaDhjLevelCommandTests(TestPaths paths)
         try
         {
             Assert.Equal(0, GbaDhjLevelCommand.Create()
-                .Parse([romPath!, "--output", output, "--index", "0"])
+                .Parse([romPath, "--output", output, "--index", "0"])
                 .Invoke());
             var visual = Path.Combine(output, "course_00.glb");
             var collision = Path.Combine(output, "course_00_collision.glb");
@@ -26,13 +26,13 @@ public sealed class GbaDhjLevelCommandTests(TestPaths paths)
             Assert.True(new FileInfo(collision).Length > 100_000);
 
             Assert.Equal(1, GbaDhjLevelCommand.Create()
-                .Parse([romPath!, "--output", output, "--index", "11"])
+                .Parse([romPath, "--output", output, "--index", "11"])
                 .Invoke());
 
             // The established cross-game entry point must detect the BXS
             // engine and emit the full DHJ corpus through the same exporter.
             Assert.Equal(0, GbaLevelCommand.Create()
-                .Parse([romPath!, "--output", output])
+                .Parse([romPath, "--output", output])
                 .Invoke());
             var glbs = Directory.GetFiles(output, "*.glb");
             Assert.Equal(11, glbs.Count(static path =>
@@ -45,7 +45,9 @@ public sealed class GbaDhjLevelCommandTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 }

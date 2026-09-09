@@ -64,7 +64,7 @@ public sealed class ExecutablePathLocatorTests
         scratch.CreateTool(directory, "locator-tool.exe.CMD");
 
         Assert.Equal(expected, ExecutablePathLocator.Find(
-            "locator-tool.exe", directory, ".CMD;.EXE", scratch.Path));
+            "locator-tool.exe", directory, ".CMD;.EXE", scratch.Path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class ExecutablePathLocatorTests
         var expected = scratch.CreateTool(directory, "locator-tool.EXE");
 
         Assert.Equal(expected, ExecutablePathLocator.Find(
-            "locator-tool", "  \"" + directory + "\"  ", ".EXE", scratch.Path));
+            "locator-tool", "  \"" + directory + "\"  ", ".EXE", scratch.Path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -91,7 +91,7 @@ public sealed class ExecutablePathLocatorTests
         scratch.CreateTool(directory, "locator-tool.EXE");
 
         Assert.Equal(Path.Combine(directory, "locator-tool" + chosen),
-            ExecutablePathLocator.Find("locator-tool", directory, extensions, scratch.Path));
+            ExecutablePathLocator.Find("locator-tool", directory, extensions, scratch.Path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class ExecutablePathLocatorTests
         scratch.CreateTool(pathDirectory, "locator-tool.EXE");
 
         Assert.Equal(expected, ExecutablePathLocator.Find(
-            "locator-tool", pathDirectory, ".EXE;.CMD", current));
+            "locator-tool", pathDirectory, ".EXE;.CMD", current, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class ExecutablePathLocatorTests
         scratch.CreateTool(second, "locator-tool.EXE");
 
         Assert.Equal(expected, ExecutablePathLocator.Find(
-            "locator-tool", JoinPath(first, second), ".EXE;.CMD", scratch.Path));
+            "locator-tool", JoinPath(first, second), ".EXE;.CMD", scratch.Path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -133,7 +133,7 @@ public sealed class ExecutablePathLocatorTests
         var expected = scratch.CreateTool(directory, "locator-tool.COM");
         scratch.CreateTool(directory, "locator-tool.EXE");
 
-        Assert.Equal(expected, ExecutablePathLocator.Find("locator-tool", directory, extensions, scratch.Path));
+        Assert.Equal(expected, ExecutablePathLocator.Find("locator-tool", directory, extensions, scratch.Path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -242,7 +242,11 @@ public sealed class ExecutablePathLocatorTests
                  directory != null;
                  directory = directory.Parent)
             {
-                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                {
+                    continue;
+                }
+
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, "executable-locator-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
@@ -259,7 +263,10 @@ public sealed class ExecutablePathLocatorTests
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("executable-locator-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, true);
+            }
         }
 
         public string CreateDirectory(string relative)
@@ -277,7 +284,10 @@ public sealed class ExecutablePathLocatorTests
             // Locator-only fixture, deliberately not a program. Nothing launches it.
             File.WriteAllBytes(file, "synthetic executable locator fixture"u8.ToArray());
             if (!OperatingSystem.IsWindows())
+            {
                 File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
             return file;
         }
     }

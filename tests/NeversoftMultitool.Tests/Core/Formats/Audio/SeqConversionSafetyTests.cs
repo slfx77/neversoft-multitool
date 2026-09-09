@@ -68,16 +68,16 @@ public sealed class SeqConversionSafetyTests
         var seq = MalformedSong(variant);
         var original = seq.ToArray();
         Assert.True(SeqFile.IsSeq(seq));
-        Assert.Null(SeqFile.Parse(seq));
+        Assert.Null(SeqFile.Parse(seq, cancellationToken: TestContext.Current.CancellationToken));
         var input = scratch.Write("Song.SEQ", seq); // Deliberately no companion on disk.
         var outputDirectory = Path.Combine(scratch.Path, "out");
         var output = WriteExistingWave(outputDirectory);
         var originalWave = File.ReadAllBytes(output);
         var source = new ObservedSource(BuildBank()) { ForbidCompanions = true };
 
-        var sourceResult = SeqExtractor.ConvertToWav(source, seq, "protected", outputDirectory);
-        var pathResult = SeqExtractor.ConvertToWav(input, outputDirectory, "protected");
-        var bytesResult = SeqExtractor.ConvertToWav(seq, [], "protected", outputDirectory);
+        var sourceResult = SeqExtractor.ConvertToWav(source, seq, "protected", outputDirectory, TestContext.Current.CancellationToken);
+        var pathResult = SeqExtractor.ConvertToWav(input, outputDirectory, "protected", TestContext.Current.CancellationToken);
+        var bytesResult = SeqExtractor.ConvertToWav(seq, [], "protected", outputDirectory, TestContext.Current.CancellationToken);
 
         foreach (var result in new[] { sourceResult, pathResult, bytesResult })
         {
@@ -122,7 +122,7 @@ public sealed class SeqConversionSafetyTests
         var originalVab = vab.ToArray();
         var outputDirectory = Path.Combine(scratch.Path, "not-created");
 
-        var result = SeqExtractor.ConvertToWav(seq, vab, stem, outputDirectory);
+        var result = SeqExtractor.ConvertToWav(seq, vab, stem, outputDirectory, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains("safe filename", result.ErrorMessage!, StringComparison.Ordinal);
@@ -144,11 +144,15 @@ public sealed class SeqConversionSafetyTests
         var vab = BuildBank();
         var originalSeq = seq.ToArray();
         var originalVab = vab.ToArray();
-        if (oversize) Assert.NotNull(SeqFile.Parse(seq));
+        if (oversize)
+        {
+            Assert.NotNull(SeqFile.Parse(seq, cancellationToken: TestContext.Current.CancellationToken));
+        }
+
         var output = WriteExistingWave(scratch.Path);
         var originalWave = File.ReadAllBytes(output);
 
-        var result = SeqExtractor.ConvertToWav(seq, vab, "protected", scratch.Path);
+        var result = SeqExtractor.ConvertToWav(seq, vab, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains(oversize ? "RIFF size limit" : "Malformed PSY-Q SEQ", result.ErrorMessage!,
@@ -194,7 +198,7 @@ public sealed class SeqConversionSafetyTests
         var originalWave = File.ReadAllBytes(output);
         var source = new ObservedSource(BuildBank(), () => throw new IOException("synthetic companion read failure"));
 
-        var result = SeqExtractor.ConvertToWav(source, BuildSong(), "protected", scratch.Path);
+        var result = SeqExtractor.ConvertToWav(source, BuildSong(), "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains("synthetic companion read failure", result.ErrorMessage!, StringComparison.Ordinal);
@@ -215,7 +219,7 @@ public sealed class SeqConversionSafetyTests
         var protectedBytes = bankCopy ? vab : seq;
         var output = scratch.Write("protected.wav", protectedBytes);
 
-        var result = SeqExtractor.ConvertToWav(seq, vab, "protected", scratch.Path);
+        var result = SeqExtractor.ConvertToWav(seq, vab, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains("input song or companion bank byte copy", result.ErrorMessage!, StringComparison.Ordinal);
@@ -238,8 +242,7 @@ public sealed class SeqConversionSafetyTests
         var bank = scratch.Write("protected.vab", vab);
 
         var result = assetAdapter
-            ? SeqExtractor.ConvertToWav(new FileSystemAssetSource(input), seq, "protected", scratch.Path)
-            : SeqExtractor.ConvertToWav(input, scratch.Path, "protected");
+            ? SeqExtractor.ConvertToWav(new FileSystemAssetSource(input), seq, "protected", scratch.Path, TestContext.Current.CancellationToken) : SeqExtractor.ConvertToWav(input, scratch.Path, "protected", TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains("aliases", result.ErrorMessage!, StringComparison.Ordinal);
@@ -262,8 +265,7 @@ public sealed class SeqConversionSafetyTests
         var output = scratch.Write("protected.wav", vab);
 
         var result = assetAdapter
-            ? SeqExtractor.ConvertToWav(new FileSystemAssetSource(input), seq, "protected", scratch.Path)
-            : SeqExtractor.ConvertToWav(input, scratch.Path, "protected");
+            ? SeqExtractor.ConvertToWav(new FileSystemAssetSource(input), seq, "protected", scratch.Path, TestContext.Current.CancellationToken) : SeqExtractor.ConvertToWav(input, scratch.Path, "protected", TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Equal(seq, File.ReadAllBytes(input));
@@ -282,7 +284,7 @@ public sealed class SeqConversionSafetyTests
         var seq = BuildSong();
         var vab = BuildBank();
         var songPackage = JarArchiveTests.Package(
-            ("other/Song.vab", new byte[] { 0x41 }),
+            ("other/Song.vab", [0x41]),
             ("audio/Song.SEQ", seq),
             ("audio/Song.VAB", vab));
         var outerBytes = nested ? JarArchiveTests.Package(("nested/inner.jar", songPackage)) : songPackage;
@@ -294,7 +296,11 @@ public sealed class SeqConversionSafetyTests
         Assert.NotNull(backend);
         using var outerFileSystem = backend.FileSystem;
         var inner = nested ? backend.TryOpenNested(backend.FindByPath("nested/inner.jar")!) : null;
-        if (nested) Assert.NotNull(inner);
+        if (nested)
+        {
+            Assert.NotNull(inner);
+        }
+
         using var innerFileSystem = inner?.FileSystem;
         var selectedBackend = inner ?? backend;
         Assert.Equal(carrier, selectedBackend.ArchivePath);
@@ -305,7 +311,7 @@ public sealed class SeqConversionSafetyTests
         Assert.Equal(seq, source.ReadBytes());
         Assert.Equal(vab, source.TryReadCompanion("Song.vab"));
 
-        var result = SeqExtractor.ConvertToWav(source, seq, "protected", scratch.Path);
+        var result = SeqExtractor.ConvertToWav(source, seq, "protected", scratch.Path, TestContext.Current.CancellationToken);
 
         AssertFailure(result);
         Assert.Contains("protected source file", result.ErrorMessage!, StringComparison.Ordinal);
@@ -409,29 +415,37 @@ public sealed class SeqConversionSafetyTests
         public override string? TryResolveCompanionPath(string nameWithExtension)
         {
             CompanionResolutions++;
-            if (ForbidCompanions) throw new InvalidOperationException("Unexpected companion path lookup");
+            if (ForbidCompanions)
+            {
+                throw new InvalidOperationException("Unexpected companion path lookup");
+            }
+
             Assert.Equal("Song.vab", nameWithExtension);
             return null;
         }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension)
+        public override byte[] TryReadCompanion(string nameWithExtension)
         {
             CompanionReads++;
-            if (ForbidCompanions) throw new InvalidOperationException("Unexpected companion read");
+            if (ForbidCompanions)
+            {
+                throw new InvalidOperationException("Unexpected companion read");
+            }
+
             Assert.Equal("Song.vab", nameWithExtension);
             afterRead?.Invoke();
             return bank;
         }
 
-        public override bool CompanionExists(string nameWithExtension)
-        {
-            throw new InvalidOperationException("Unexpected separate companion existence probe");
-        }
-
-        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+        public override byte[] TryReadCompanion(string stem, IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)
         {
             throw new InvalidOperationException("Unexpected broader companion lookup");
+        }
+
+        public override bool CompanionExists(string nameWithExtension)
+        {
+            throw new InvalidOperationException("Unexpected separate companion existence probe");
         }
     }
 
@@ -445,7 +459,11 @@ public sealed class SeqConversionSafetyTests
                  directory != null;
                  directory = directory.Parent)
             {
-                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                {
+                    continue;
+                }
+
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, "seq-conversion-safety-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
@@ -462,7 +480,10 @@ public sealed class SeqConversionSafetyTests
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("seq-conversion-safety-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, true);
+            }
         }
 
         public string Write(string name, byte[] bytes)

@@ -961,7 +961,7 @@ public sealed class GsDumpAuditTests
         Assert.Null(audit.SourceKey);
         Assert.Contains("texture_from_rt_cache", result.Render.Approximations);
         Assert.Contains(result.Render.FramebufferTargets.Values, target =>
-            target.Fbp == 0 && target.Fbw == 1 && target.Psm == 0 && target.Fbmsk == 0);
+            target is { Fbp: 0, Fbw: 1, Psm: 0, Fbmsk: 0 });
     }
 
     [Fact]
@@ -998,7 +998,9 @@ public sealed class GsDumpAuditTests
                     PackedXyz(8, 8)));
             File.WriteAllBytes(gsPath, BuildRawDump(new TransferPacket(3, gif)));
             using (var image = new Image<Rgba32>(16, 16, new Rgba32(0, 0, 0, 255)))
+            {
                 image.SaveAsPng(pngPath);
+            }
 
             var report = GsDumpAuditRunner.Run(gsPath, outDir, new GsDumpAuditOptions());
 
@@ -1017,7 +1019,9 @@ public sealed class GsDumpAuditTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -1051,7 +1055,9 @@ public sealed class GsDumpAuditTests
         {
             File.Delete(probePath);
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -1080,9 +1086,14 @@ public sealed class GsDumpAuditTests
         var rgba = vram.ReadRectPSMCT16(4480, 10, 16, 4);
         Assert.Equal(16 * 4 * 2, rgba.Length);
         var nonZeroBytes = 0;
-        for (var i = 0; i < rgba.Length; i++)
-            if (rgba[i] != 0)
+        foreach (var sampleByte in rgba)
+        {
+            if (sampleByte != 0)
+            {
                 nonZeroBytes++;
+            }
+        }
+
         var pixelsHex = string.Join(
             " ",
             rgba.Take(64).Select(b => b.ToString("X2", CultureInfo.InvariantCulture)));
@@ -1170,10 +1181,16 @@ public sealed class GsDumpAuditTests
         stream.Write([1, 2, 3, 4]);
         var regsBlock = new byte[8192];
         if (registers != null)
+        {
             Array.Copy(registers, regsBlock, Math.Min(registers.Length, regsBlock.Length));
+        }
+
         stream.Write(regsBlock);
         foreach (var packet in packets)
+        {
             packet.Write(stream);
+        }
+
         return stream.ToArray();
     }
 
@@ -1192,7 +1209,10 @@ public sealed class GsDumpAuditTests
         using var stream = new MemoryStream();
         stream.Write(GifTag(nloop, 0, nreg, regs, prim, true));
         foreach (var qword in qwords)
+        {
             stream.Write(qword);
+        }
+
         return stream.ToArray();
     }
 
@@ -1201,9 +1221,15 @@ public sealed class GsDumpAuditTests
         using var stream = new MemoryStream();
         stream.Write(GifTag(1, 1, values.Length, regs));
         foreach (var value in values)
+        {
             WriteU64(stream, value);
+        }
+
         if ((values.Length & 1) != 0)
+        {
             WriteU64(stream, 0);
+        }
+
         return stream.ToArray();
     }
 
@@ -1237,7 +1263,10 @@ public sealed class GsDumpAuditTests
     {
         ulong value = 0;
         for (var i = 0; i < regs.Length; i++)
+        {
             value |= ((ulong)regs[i] & 0xF) << (i * 4);
+        }
+
         return value;
     }
 
@@ -1421,7 +1450,10 @@ public sealed class GsDumpAuditTests
     {
         using var stream = new MemoryStream();
         foreach (var chunk in chunks)
+        {
             stream.Write(chunk);
+        }
+
         return stream.ToArray();
     }
 

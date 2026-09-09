@@ -9,6 +9,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>Independent synthetic controls for explicit joint-local, identity-IBM skins.</summary>
 public sealed class BlendJointLocalPoseTests(TestPaths paths)
 {
+    private static readonly int[] JointIndices = [0, 1, 2];
+
     private const string BlenderInspection = """
                                              import bpy, json, math, os, sys
                                              from mathutils import Matrix
@@ -83,7 +85,7 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         var document = CreateDocument();
         foreach (var frame in new[] { -1, 0, 1, 2 })
         {
-            var positions = new[] { 0, 1, 2 }.Select(bone => Vector3.Transform(Vector3.Zero, Pose(bone, frame)))
+            var positions = JointIndices.Select(bone => Vector3.Transform(Vector3.Zero, Pose(bone, frame)))
                 .ToArray();
             Assert.True(Vector3.Cross(positions[1] - positions[0], positions[2] - positions[0]).Length() > 1,
                 "Coincident raw coordinates must separate into a genuinely drawable triangle.");
@@ -113,9 +115,9 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
             Assert.Equal(MatrixValues(document.Skeletons[0].Bones[i].LocalTransform),
                 ReadFloats(bone.GetProperty("LocalTransform")));
             Assert.Equal(MatrixValues(Matrix4x4.Identity), ReadFloats(bone.GetProperty("InverseBindMatrix")));
-            Assert.Equal(BindScales[i].X == 0, s[0] == 0);
-            Assert.Equal(BindScales[i].Y == 0, s[1] == 0);
-            Assert.Equal(BindScales[i].Z == 0, s[2] == 0);
+            Assert.Equal(BindScales[i].X.Equals(0f), s[0].Equals(0f));
+            Assert.Equal(BindScales[i].Y.Equals(0f), s[1].Equals(0f));
+            Assert.Equal(BindScales[i].Z.Equals(0f), s[2].Equals(0f));
         }
     }
 
@@ -147,8 +149,11 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         var animation = new ModelAnimation { Name = "ordinary_motion" };
         animation.Channels.Add(new ModelAnimationChannel
         {
-            SkeletonIndex = 1, BoneIndex = 0, Property = ModelAnimationProperty.Translation,
-            Times = [0, 1], Values = [0, 0, 0, 1, 2, 3]
+            SkeletonIndex = 1,
+            BoneIndex = 0,
+            Property = ModelAnimationProperty.Translation,
+            Times = [0, 1],
+            Values = [0, 0, 0, 1, 2, 3]
         });
         document.Animations.Add(animation);
         using var package = new MemoryStream();
@@ -224,7 +229,9 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
             case "node":
                 document.Nodes[0] = new ModelNode
                 {
-                    Name = "moved", MeshIndex = 0, Transform = Matrix4x4.CreateTranslation(1, 0, 0)
+                    Name = "moved",
+                    MeshIndex = 0,
+                    Transform = Matrix4x4.CreateTranslation(1, 0, 0)
                 };
                 break;
             case "ancestor":
@@ -264,7 +271,9 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
             case "skeleton_index":
                 document.Meshes[0].Primitives[0] = new ModelPrimitive
                 {
-                    Name = primitive.Name, Vertices = primitive.Vertices, Indices = primitive.Indices,
+                    Name = primitive.Name,
+                    Vertices = primitive.Vertices,
+                    Indices = primitive.Indices,
                     Skin = new ModelSkinBinding { SkeletonIndex = 999, Influences = primitive.Skin!.Influences }
                 };
                 break;
@@ -292,8 +301,11 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
                 AddOrdinarySibling(document);
                 document.Animations[0].Channels.Add(new ModelAnimationChannel
                 {
-                    SkeletonIndex = 1, BoneIndex = 0, Property = ModelAnimationProperty.Translation,
-                    Times = [0], Values = [0, 0, 0]
+                    SkeletonIndex = 1,
+                    BoneIndex = 0,
+                    Property = ModelAnimationProperty.Translation,
+                    Times = [0],
+                    Values = [0, 0, 0]
                 });
                 break;
             case "channel_skeleton":
@@ -303,7 +315,9 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
                 {
                     SkeletonIndex = defect == "channel_skeleton" ? 999 : 0,
                     BoneIndex = defect == "channel_bone" ? 999 : 0,
-                    Property = ModelAnimationProperty.Translation, Times = [0], Values = [0, 0, 0],
+                    Property = ModelAnimationProperty.Translation,
+                    Times = [0],
+                    Values = [0, 0, 0],
                     Interpolation = defect == "channel_cubic"
                         ? ModelAnimationInterpolation.CubicSpline
                         : ModelAnimationInterpolation.Linear
@@ -337,8 +351,10 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
             var document = CreateDocument(animated: animated);
             var result = new BlendModelExporter().Export(document, new MeshExportRequest
             {
-                OutputDirectory = output, OutputStem = animated ? "animated" : "default",
-                BlenderHelperPath = blender, CancellationToken = deadline.Token
+                OutputDirectory = output,
+                OutputStem = animated ? "animated" : "default",
+                BlenderHelperPath = blender,
+                CancellationToken = deadline.Token
             });
             Assert.Single(result.OutputPaths);
         }
@@ -352,20 +368,23 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         };
         await File.WriteAllTextAsync(Path.Combine(output, "expected.json"),
             JsonSerializer.Serialize(expected), deadline.Token);
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(blender!)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(blender)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            }
-        };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1",
                      "--python", scriptPath, "--", output
                  })
+        {
             process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start());
         var stdout = process.StandardOutput.ReadToEndAsync(deadline.Token);
         var stderr = process.StandardError.ReadToEndAsync(deadline.Token);
@@ -375,7 +394,11 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         }
         catch
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             throw;
         }
 
@@ -399,7 +422,10 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
             BindMode = marked ? ModelSkeletonBindMode.FlatJointLocalIdentityInverseBind : ModelSkeletonBindMode.Standard
         };
         for (var bone = 0; bone < 4; bone++)
+        {
             skeleton.Bones.Add(new ModelBone { Name = $"joint_{bone}", LocalTransform = Pose(bone, -1) });
+        }
+
         document.Skeletons.Add(skeleton);
         document.Materials.Add(new RenderMaterial { Name = "unlit", BaseColor = Vector4.One, Unlit = true });
         var vertices = Enumerable.Range(0, 12).Select(i => new ModelVertex(LocalPosition(i),
@@ -407,7 +433,9 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         var mesh = new ModelMesh { Name = "mesh" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "primitive", MaterialIndex = 0, Vertices = vertices,
+            Name = "primitive",
+            MaterialIndex = 0,
+            Vertices = vertices,
             // Final triangle has three equal raw coordinates and different joints.
             Indices = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 3, 6],
             Skin = new ModelSkinBinding
@@ -418,7 +446,11 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         });
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode { Name = "node", MeshIndex = 0 });
-        if (!animated) return document;
+        if (!animated)
+        {
+            return document;
+        }
+
         var animation = new ModelAnimation { Name = "motion" };
         for (var bone = 0; bone < 4; bone++)
         {
@@ -439,7 +471,10 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
     {
         return new ModelPrimitive
         {
-            Name = p.Name, MaterialIndex = p.MaterialIndex, Vertices = p.Vertices, Indices = p.Indices,
+            Name = p.Name,
+            MaterialIndex = p.MaterialIndex,
+            Vertices = p.Vertices,
+            Indices = p.Indices,
             Skin = new ModelSkinBinding { SkeletonIndex = p.Skin!.SkeletonIndex, Influences = influences }
         };
     }
@@ -452,15 +487,18 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         var mesh = new ModelMesh { Name = "ordinary" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "ordinary", Vertices = document.Meshes[0].Primitives[0].Vertices[..3], Indices = [0, 1, 2],
+            Name = "ordinary",
+            Vertices = document.Meshes[0].Primitives[0].Vertices[..3],
+            Indices = [0, 1, 2],
             Skin = new ModelSkinBinding
             {
-                SkeletonIndex = 1, Influences = Enumerable.Repeat(ModelBoneInfluences.Single(0), 3).ToArray()
+                SkeletonIndex = 1,
+                Influences = Enumerable.Repeat(ModelBoneInfluences.Single(0), 3).ToArray()
             }
         });
         document.Meshes.Add(mesh);
         document.Nodes.Add(new ModelNode
-            { Name = "placed_ordinary", MeshIndex = 1, Transform = Matrix4x4.CreateScale(2) });
+        { Name = "placed_ordinary", MeshIndex = 1, Transform = Matrix4x4.CreateScale(2) });
     }
 
     private static ModelBone ReplaceBone(ModelBone bone, int? parent = null,
@@ -468,8 +506,10 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
     {
         return new ModelBone
         {
-            Name = bone.Name, ParentIndex = parent ?? bone.ParentIndex,
-            InverseBindMatrix = inverse ?? bone.InverseBindMatrix, LocalTransform = local ?? bone.LocalTransform
+            Name = bone.Name,
+            ParentIndex = parent ?? bone.ParentIndex,
+            InverseBindMatrix = inverse ?? bone.InverseBindMatrix,
+            LocalTransform = local ?? bone.LocalTransform
         };
     }
 
@@ -478,7 +518,11 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
     {
         return new ModelAnimationChannel
         {
-            SkeletonIndex = 0, BoneIndex = bone, Property = property, Times = times, Values = values
+            SkeletonIndex = 0,
+            BoneIndex = bone,
+            Property = property,
+            Times = times,
+            Values = values
         };
     }
 
@@ -486,7 +530,9 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
     {
         return (vertex % 3) switch
         {
-            0 => Vector3.Zero, 1 => new Vector3(1, 0, 1), _ => new Vector3(0, 1, 1)
+            0 => Vector3.Zero,
+            1 => new Vector3(1, 0, 1),
+            _ => new Vector3(0, 1, 1)
         };
     }
 
@@ -496,7 +542,11 @@ public sealed class BlendJointLocalPoseTests(TestPaths paths)
         var scale = BindScales[bone];
         // An entirely collapsed bind becomes drawable; exact authored zeros in
         // the three planar bones remain zero at every key.
-        if (bone == 3 && frame >= 0) scale = new Vector3(.5f + delta * .1f, .8f, 1);
+        if (bone == 3 && frame >= 0)
+        {
+            scale = new Vector3(.5f + delta * .1f, .8f, 1);
+        }
+
         var rotation = Quaternion.Normalize(Quaternion.CreateFromYawPitchRoll(
             .17f * (bone + 1) + delta * .13f, -.23f + delta * .07f, .11f * bone - delta * .1f));
         return (scale, rotation, new Vector3(bone * 1.7f, bone * bone - 1, .5f * bone) +

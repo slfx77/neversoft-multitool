@@ -28,7 +28,7 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
         var selected = new DhjAnimationCommand.Options(Model, "rider", [0, 1, 2, 13, 14], 31, 60, Texture: Texture);
         Assert.Equal(0,
             DhjAnimationCommand.Execute(scratch.Input, scratch.Output, selected,
-                TestContext.Current.CancellationToken));
+                token: TestContext.Current.CancellationToken));
         Assert.Equal(6, Directory.GetFiles(scratch.Output).Length);
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(scratch.Output, "animation.json")));
         var root = json.RootElement;
@@ -41,7 +41,7 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
             root.GetProperty("originalTexture").GetBytesFromBase64());
         var timeline = root.GetProperty("timeline");
         Assert.Equal(32, timeline.GetProperty("sourceFrameDivisor").GetInt32());
-        Assert.Equal(new[] { 31, 33, 36, 31, 33 },
+        Assert.Equal([31, 33, 36, 31, 33],
             timeline.GetProperty("updates").EnumerateArray().Select(u => u.GetProperty("frame").GetInt32()));
         Assert.Equal(7, root.GetProperty("sourceClassSha256").EnumerateObject().Count());
         var table = MascotCapsuleActionTable.Parse(root.GetProperty("originalAction").GetBytesFromBase64());
@@ -54,7 +54,9 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
         }
 
         foreach (var source in Sources)
+        {
             Assert.Equal(before[source], Hash(File.ReadAllBytes(Path.Combine(scratch.Input, source))));
+        }
     }
 
     [CorpusTheory]
@@ -72,9 +74,14 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
         {
             "work" => new DhjAnimationCommand.Limits(1),
             "pixels" => new DhjAnimationCommand.Limits(MaximumTexturePixels: 1),
-            "output" => new DhjAnimationCommand.Limits(MaximumOutputBytes: 1), _ => null
+            "output" => new DhjAnimationCommand.Limits(MaximumOutputBytes: 1),
+            _ => null
         };
-        if (failure == "source") File.AppendAllText(Path.Combine(scratch.Input, "bf.class"), "changed");
+        if (failure == "source")
+        {
+            File.AppendAllText(Path.Combine(scratch.Input, "bf.class"), "changed");
+        }
+
         if (failure == "last-alias")
         {
             Directory.CreateDirectory(scratch.Output);
@@ -85,8 +92,10 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
         Assert.Equal(failure == "last-alias" ? 1 : 0,
             Directory.Exists(scratch.Output) ? Directory.GetFiles(scratch.Output).Length : 0);
         if (failure == "last-alias")
+        {
             Assert.Equal(File.ReadAllBytes(Path.Combine(scratch.Input, Model)),
                 File.ReadAllBytes(Path.Combine(scratch.Output, "animation.json")));
+        }
     }
 
     [Theory]
@@ -129,15 +138,15 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
 
     private sealed class Scratch : IDisposable
     {
-        private readonly string name = "nmt-dhj-animation-" + Guid.NewGuid().ToString("N");
-        private readonly string parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
-        private readonly string root;
+        private readonly string _name = "nmt-dhj-animation-" + Guid.NewGuid().ToString("N");
+        private readonly string _parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+        private readonly string _root;
 
         public Scratch()
         {
-            root = Path.Combine(parent, name);
-            Input = Path.Combine(root, "input");
-            Output = Path.Combine(root, "out");
+            _root = Path.Combine(_parent, _name);
+            Input = Path.Combine(_root, "input");
+            Output = Path.Combine(_root, "out");
             Directory.CreateDirectory(Input);
         }
 
@@ -146,9 +155,17 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
 
         public void Dispose()
         {
-            var full = Path.GetFullPath(root);
-            if (Path.GetDirectoryName(full) != parent || Path.GetFileName(full) != name)
+            DeleteOwnedDirectory();
+        }
+
+        private void DeleteOwnedDirectory()
+        {
+            var full = Path.GetFullPath(_root);
+            if (Path.GetDirectoryName(full) != _parent || Path.GetFileName(full) != _name)
+            {
                 throw new InvalidOperationException("Scratch escaped its verified parent");
+            }
+
             Directory.Delete(full, true);
         }
     }

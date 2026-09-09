@@ -6,35 +6,22 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 ///     file itself or an external shared animation file such as THPS2's
 ///     <c>sk2anim.psx</c>.
 /// </summary>
-internal sealed class PsxAnimationSource : AssetSource
+internal sealed class PsxAnimationSource(
+    AssetSource bankSource,
+    int animIndex,
+    int targetBoneCount,
+    string? displayName = null,
+    PsxAnimationBoneRemap? boneRemap = null) : AssetSource
 {
-    public PsxAnimationSource(
-        AssetSource bankSource,
-        int animIndex,
-        int frameCount,
-        int targetBoneCount,
-        string? displayName = null,
-        PsxAnimationBoneRemap? boneRemap = null)
-    {
-        BankSource = bankSource;
-        AnimIndex = animIndex;
-        FrameCount = frameCount;
-        TargetBoneCount = targetBoneCount;
-        BoneRemap = boneRemap;
-        DisplayName = displayName ?? $"{Path.GetFileName(bankSource.EntryName)}::anim_{animIndex}";
-    }
+    public AssetSource BankSource { get; } = bankSource;
 
-    public AssetSource BankSource { get; }
+    public int AnimIndex { get; } = animIndex;
 
-    public int AnimIndex { get; }
+    public int TargetBoneCount { get; } = targetBoneCount;
 
-    public int FrameCount { get; }
+    public PsxAnimationBoneRemap? BoneRemap { get; } = boneRemap;
 
-    public int TargetBoneCount { get; }
-
-    public PsxAnimationBoneRemap? BoneRemap { get; }
-
-    public override string DisplayName { get; }
+    public override string DisplayName { get; } = displayName ?? $"{Path.GetFileName(bankSource.EntryName)}::anim_{animIndex}";
 
     public override string EntryName => $"anim_{AnimIndex}";
 

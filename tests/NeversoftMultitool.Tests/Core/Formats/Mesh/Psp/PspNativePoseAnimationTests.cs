@@ -8,6 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public sealed class PspNativePoseAnimationTests
 {
+    private static readonly int[] ExpectedNodeIndices = [3, 7];
+
     [Theory]
     [InlineData(0f)]
     [InlineData(.000001f)]
@@ -17,15 +19,21 @@ public sealed class PspNativePoseAnimationTests
         {
             return new SkaBoneTrack
             {
-                BoneIndex = 0, RotationKeys = [new SkaRotationKey(0, Quaternion.Identity)],
-                TranslationKeys = [new SkaTranslationKey(0, Vector3.Zero)], SourceRotationTicks = [0],
-                SourceTranslationTicks = [0], SourceRotationWNegative = [true], SourceRotationComponents = [raw]
+                BoneIndex = 0,
+                RotationKeys = [new SkaRotationKey(0, Quaternion.Identity)],
+                TranslationKeys = [new SkaTranslationKey(0, Vector3.Zero)],
+                SourceRotationTicks = [0],
+                SourceTranslationTicks = [0],
+                SourceRotationWNegative = [true],
+                SourceRotationComponents = [raw]
             };
         }
 
         var rig = new Ps2Skeleton
         {
-            Version = 2, Flags = 0, Bones =
+            Version = 2,
+            Flags = 0,
+            Bones =
             [
                 new Ps2Bone
                 {
@@ -37,7 +45,10 @@ public sealed class PspNativePoseAnimationTests
         };
         var animation = new SkaAnimation
         {
-            Version = 1, Flags = 0x06919000, Duration = 1, BoneTracks = [Track(Vector3.Zero)]
+            Version = 1,
+            Flags = 0x06919000,
+            Duration = 1,
+            BoneTracks = [Track(Vector3.Zero)]
         };
         var pose = PspNativePoseAnimation.Create(animation, rig, Track(new Vector3(x, 0, 0)),
             new PspCutAnimationCatalog.Segment(0, 0, 1), null, null);
@@ -64,7 +75,7 @@ public sealed class PspNativePoseAnimationTests
     public void ExactAndHeldEndpointsAreAffineButInteriorsAreNormalized()
     {
         var pose = PspNativePoseAnimation.FromJson(Descriptor(), 8, out var nodes);
-        Assert.Equal(new[] { 3, 7 }, nodes);
+        Assert.Equal(ExpectedNodeIndices, nodes);
         var a = new Quaternion(0, 0, .8f, -.8f);
         var b = new Quaternion(.3f, 0, 0, .2f);
         Near(Matrix(a, new Vector3(1, 2, 3)), pose.Evaluate(0)[0]);
@@ -164,7 +175,9 @@ public sealed class PspNativePoseAnimationTests
     private static void Near(Matrix4x4 expected, Matrix4x4 actual)
     {
         foreach (var point in new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
+        {
             Assert.InRange(Vector3.Distance(Vector3.Transform(point, expected), Vector3.Transform(point, actual)), 0,
                 2e-6f);
+        }
     }
 }

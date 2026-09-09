@@ -45,9 +45,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private string _filesFilterText = "";
 
     /// <summary>The 2D source for the selected level, or null when it has no picture.</summary>
-    private ILevel2DSource? _level2d;
+    private ILevel2DSource? _level2D;
 
-    private Level2dLayer _level2dLayer = Level2dLayer.Art;
+    private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private MeshConverterTabPreview? _preview;
 
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
@@ -79,7 +79,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         // mid-InitializeComponent against not-yet-created elements.
         PanelSelector.SelectedItem = ExportPanelItem;
         _applyingViewMode = true;
-        ViewModeSelector.SelectedItem = View3dItem;
+        ViewModeSelector.SelectedItem = View3DItem;
         _applyingViewMode = false;
         InitialiseProjectionPickers();
 
@@ -101,7 +101,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private MeshConverterTabPreview Preview => _preview ??= new MeshConverterTabPreview(ModelViewer);
 
     private bool ShowingTwoDimensional =>
-        ReferenceEquals(ViewModeSelector.SelectedItem, View2dItem);
+        ReferenceEquals(ViewModeSelector.SelectedItem, View2DItem);
 
     private LevelExportProjection SelectedProjection =>
         (ProjectionCombo.SelectedItem as ComboBoxItem)?.Tag is LevelExportProjection p
@@ -339,7 +339,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             GoToModelsButton.Visibility = Visibility.Collapsed;
         }
 
-        ConvertButton.IsEnabled = _items.Any(i => i.IsChecked && !i.IsGbcLevel) && SelectedOutputFormat() != null;
+        ConvertButton.IsEnabled = _items.Any(i => i is { IsChecked: true, IsGbcLevel: false }) && SelectedOutputFormat() != null;
         ExportGlbCheckbox.IsEnabled = _items.Any(i => !i.IsGbcLevel);
         ExportBlendCheckbox.IsEnabled = ExportGlbCheckbox.IsEnabled;
         UpdateWorldzoneExportSettingsVisibility();
@@ -367,14 +367,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     {
         if (ShowingTwoDimensional)
         {
-            RenderPngButton.IsEnabled = _level2d != null;
+            RenderPngButton.IsEnabled = _level2D != null;
             RenderPngButton.Content = "Export image as PNG...";
             RenderSettingsPanel.Visibility = Visibility.Collapsed;
             return;
         }
 
         var hasGlb = ModelViewer.LastGlbBytes is { Length: > 0 };
-        var checkedCount = _items.Count(i => i.IsChecked && !i.IsGbcLevel);
+        var checkedCount = _items.Count(i => i is { IsChecked: true, IsGbcLevel: false });
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
         RenderPngButton.Content = "Export render as PNG...";
         RenderSettingsPanel.Visibility = Visibility.Visible;
@@ -395,7 +395,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         WorldzoneExportSettingsSection.Visibility = _items.Any(static entry =>
-            entry.IsChecked && entry.IsPakWorldzone)
+            entry is { IsChecked: true, IsPakWorldzone: true })
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -408,7 +408,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         ExportIncludeLevelObjectsCheckbox.Visibility = _items.Any(static entry =>
-            entry.IsChecked && entry.HasSupportedLevelObjectCompanion)
+            entry is { IsChecked: true, HasSupportedLevelObjectCompanion: true })
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -421,7 +421,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
 
         ExportIncludeCollisionOverlayCheckbox.Visibility = _items.Any(static entry =>
-            entry.IsChecked && entry.HasSupportedCollisionOverlayCompanion)
+            entry is { IsChecked: true, HasSupportedCollisionOverlayCompanion: true })
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -598,13 +598,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </remarks>
     private void BindTwoDimensionalSource(MeshFileEntry? entry)
     {
-        _level2d = TryCreateLevel2dSource(entry);
+        _level2D = TryCreateLevel2DSource(entry);
 
         _applyingViewMode = true;
         LayerCombo.Items.Clear();
-        if (_level2d != null)
+        if (_level2D != null)
         {
-            foreach (var layer in _level2d.Layers)
+            foreach (var layer in _level2D.Layers)
             {
                 LayerCombo.Items.Add(new ComboBoxItem
                 {
@@ -613,25 +613,25 @@ public sealed partial class LevelsTab : UserControl, IDisposable
                 });
             }
 
-            var index = _level2d.Layers.ToList().IndexOf(_level2dLayer);
+            var index = _level2D.Layers.ToList().IndexOf(_level2DLayer);
             LayerCombo.SelectedIndex = index >= 0 ? index : 0;
-            _level2dLayer = SelectedLayer();
+            _level2DLayer = SelectedLayer();
         }
 
         var imageOnly = entry?.IsGbcLevel == true;
-        var wantTwoD = _level2d != null
+        var wantTwoD = _level2D != null
                        && (imageOnly || (_userChoseTwoDimensional
                                          ?? (entry != null &&
                                              Level2DViewPolicy.DefaultsToTwoDimensional(entry.FileName))));
-        ViewModeSelector.SelectedItem = wantTwoD ? View2dItem : View3dItem;
-        View2dItem.IsEnabled = _level2d != null;
-        View3dItem.IsEnabled = !imageOnly;
+        ViewModeSelector.SelectedItem = wantTwoD ? View2DItem : View3DItem;
+        View2DItem.IsEnabled = _level2D != null;
+        View3DItem.IsEnabled = !imageOnly;
         _applyingViewMode = false;
 
         ApplyViewMode();
     }
 
-    private static ILevel2DSource? TryCreateLevel2dSource(MeshFileEntry? entry)
+    private static ILevel2DSource? TryCreateLevel2DSource(MeshFileEntry? entry)
     {
         if (entry?.GbcLevelSource is { } gbc)
         {
@@ -657,42 +657,42 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         }
     }
 
-    private Level2dLayer SelectedLayer() =>
-        (LayerCombo.SelectedItem as ComboBoxItem)?.Tag is Level2dLayer layer ? layer : Level2dLayer.Art;
+    private Level2DLayer SelectedLayer() =>
+        (LayerCombo.SelectedItem as ComboBoxItem)?.Tag is Level2DLayer layer ? layer : Level2DLayer.Art;
 
     private void LayerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_applyingViewMode || _level2d == null)
+        if (_applyingViewMode || _level2D == null)
         {
             return;
         }
 
-        _level2dLayer = SelectedLayer();
+        _level2DLayer = SelectedLayer();
         RenderTwoDimensional();
         UpdateRenderButtons();
     }
 
     private void RenderTwoDimensional()
     {
-        if (_level2d == null)
+        if (_level2D == null)
         {
             ImageViewer.Clear();
             return;
         }
 
-        var render = _level2d.Render(_level2dLayer);
+        var render = _level2D.Render(_level2DLayer);
         if (render == null)
         {
             ImageViewer.Clear();
             MainWindow.Instance?.SetStatus(
-                $"{_level2d.DisplayName}: no {Level2DViewPolicy.LayerLabel(_level2dLayer)} to show.");
+                $"{_level2D.DisplayName}: no {Level2DViewPolicy.LayerLabel(_level2DLayer)} to show.");
             return;
         }
 
         ImageViewer.SetSource(
             BitmapHelper.CreateFromRgba(render.Value.Width, render.Value.Height, render.Value.Rgba));
         MainWindow.Instance?.SetStatus(
-            $"{_level2d.DisplayName} - {Level2DViewPolicy.LayerLabel(_level2dLayer)} "
+            $"{_level2D.DisplayName} - {Level2DViewPolicy.LayerLabel(_level2DLayer)} "
             + $"{render.Value.Width} x {render.Value.Height} px");
     }
 
@@ -803,12 +803,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void FilesSelectAll_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var item in _items)
+        foreach (var item in _items.Where(MatchesCurrentFilter))
         {
-            if (MatchesCurrentFilter(item))
-            {
-                item.IsChecked = true;
-            }
+            item.IsChecked = true;
         }
 
         UpdateUiState();
@@ -816,12 +813,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void FilesSelectNone_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var item in _items)
+        foreach (var item in _items.Where(MatchesCurrentFilter))
         {
-            if (MatchesCurrentFilter(item))
-            {
-                item.IsChecked = false;
-            }
+            item.IsChecked = false;
         }
 
         UpdateUiState();
@@ -975,7 +969,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private async void Convert_Click(object sender, RoutedEventArgs e)
     {
-        var entries = _items.Where(i => i.IsChecked && !i.IsGbcLevel).ToList();
+        var entries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
         if (entries.Count == 0)
         {
             return;
@@ -1024,7 +1018,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var size = (int)Math.Clamp(RenderSizeBox.Value, 64, LevelExportProjections.MaxLongEdge);
         var azimuth = view.Azimuth;
         var elevation = view.Elevation;
-        var checkedEntries = _items.Where(i => i.IsChecked && !i.IsGbcLevel).ToList();
+        var checkedEntries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
         var selected = FilesListView.SelectedItem as MeshFileEntry;
         var overrides = _visibilityOverrides.Count == 0 ? null : _visibilityOverrides;
         var includeLevelObjects = ShouldIncludeLevelObjectsInExport();
@@ -1104,14 +1098,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </remarks>
     private async Task ExportTwoDimensionalAsync()
     {
-        if (_level2d == null)
+        if (_level2D == null)
         {
             return;
         }
 
         if (FilesListView.SelectedItem is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
         {
-            var layer = _level2dLayer;
+            var layer = _level2DLayer;
             var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
                           + Level2DViewPolicy.LayerStemSuffix(layer);
             var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
@@ -1133,7 +1127,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             return;
         }
 
-        var render = _level2d.Render(_level2dLayer);
+        var render = _level2D.Render(_level2DLayer);
         if (render == null)
         {
             MainWindow.Instance?.SetStatus("Nothing to export in this view.");
@@ -1143,8 +1137,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(
                        FilesListView.SelectedItem is MeshFileEntry entry
                            ? entry.FileName
-                           : _level2d.DisplayName)
-                   + Level2DViewPolicy.LayerStemSuffix(_level2dLayer);
+                           : _level2D.DisplayName)
+                   + Level2DViewPolicy.LayerStemSuffix(_level2DLayer);
 
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
         if (target == null)

@@ -253,28 +253,29 @@ public static class ThawSkeletonFile
 
         // Parent entries need not be serialized before their children, but the
         // graph must terminate at a root and never cycle.
-        var visitState = new byte[numBones];
+        var visiting = new bool[numBones];
+        var visited = new bool[numBones];
 
         bool Visit(int index)
         {
-            if (visitState[index] == 2)
+            if (visited[index])
             {
                 return true;
             }
 
-            if (visitState[index] == 1)
+            if (visiting[index])
             {
                 return false;
             }
 
-            visitState[index] = 1;
+            visiting[index] = true;
             var parent = parents[index];
             if (parent >= 0 && !Visit(parent))
             {
                 return false;
             }
 
-            visitState[index] = 2;
+            visited[index] = true;
             return true;
         }
 
@@ -337,11 +338,6 @@ public static class ThawSkeletonFile
                && IsFinite(value.M21, value.M22, value.M23, value.M24)
                && IsFinite(value.M31, value.M32, value.M33, value.M34)
                && IsFinite(value.M41, value.M42, value.M43, value.M44);
-    }
-
-    public static Ps2Skeleton Parse(string filePath)
-    {
-        return Parse(File.ReadAllBytes(filePath));
     }
 
     public static Ps2Skeleton Parse(byte[] data)

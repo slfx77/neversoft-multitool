@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
 
@@ -136,7 +137,7 @@ internal static class PsxPlacedCoplanarOverlayResolver
             foreach (var placementIndex in bankInstance.PlacementIndices)
             {
                 detectedPairs.Add(new PsxCrossFileCoplanarDetection(
-                    new PsxFaceInstanceKey(levelInstance.SourceObjectIndex, levelKey.FaceIndex),
+                    levelKey with { ObjectIndex = levelInstance.SourceObjectIndex },
                     new PsxPlacedFaceInstanceKey(
                         bankInstance.SourceObjectIndex,
                         placementIndex,
@@ -159,7 +160,7 @@ internal static class PsxPlacedCoplanarOverlayResolver
             foreach (var placementIndex in overlayInstance.PlacementIndices)
             {
                 pairs.Add(new PsxCrossFileCoplanarPair(
-                    new PsxFaceInstanceKey(levelInstance.SourceObjectIndex, levelKey.FaceIndex),
+                    levelKey with { ObjectIndex = levelInstance.SourceObjectIndex },
                     new PsxPlacedFaceInstanceKey(
                         overlayInstance.SourceObjectIndex,
                         placementIndex,
@@ -250,7 +251,7 @@ internal static class PsxPlacedCoplanarOverlayResolver
     ///     Builds a regular-vertex mesh for each assembled object instance.
     ///     Sprite corners are resolved BEFORE the instance transform, matching
     ///     <see cref="PsxGeometryWriter" />; transformed points are then encoded
-    ///     back into the detector's (X,-Y,-Z) basis. Consequently rotations
+    ///     back into the detector's (X,-Y,-Z) basis. Consequently, rotations
     ///     preserve the emitted triangle winding and its admitting primary or
     ///     secondary plane rather than approximating a placement as translation.
     /// </summary>
@@ -350,9 +351,9 @@ internal static class PsxPlacedCoplanarOverlayResolver
                 colors.C2,
                 colors.C3,
                 // For a Gouraud quad Mode is the fourth palette index and its
-                // resolved C3 already captures it. Otherwise it is a packet
+                // resolved C3 already captures it. Otherwise, it is a packet
                 // mode byte, retained as a non-colour appearance discriminator.
-                sourceFace.IsGouraud && sourceFace.IsQuad
+                sourceFace is { IsGouraud: true, IsQuad: true }
                     ? (byte)0
                     : sourceFace.Mode,
                 GetPulseIdentity(sourceFile, sourceFace, sourceFace.R),
@@ -418,7 +419,7 @@ internal static class PsxPlacedCoplanarOverlayResolver
             byte paletteIndex)
         {
             if (!sourceFace.IsGouraud
-                || !sourceFile.ColourPulses.Any(pulse => pulse.ColourIndex == paletteIndex))
+                || sourceFile.ColourPulses.All(pulse => pulse.ColourIndex != paletteIndex))
             {
                 return default;
             }
@@ -462,6 +463,8 @@ internal static class PsxPlacedCoplanarOverlayResolver
             };
         }
 
+        // Generated equality and hashing read every component of this dictionary key.
+        [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
         private readonly record struct RenderedAppearance(
             Vector4 C0,
             Vector4 C1,
@@ -473,11 +476,13 @@ internal static class PsxPlacedCoplanarOverlayResolver
             PulseIdentity Pulse2,
             PulseIdentity Pulse3,
             uint TextureWibbleIdentity,
-            PsxTextureCoordinate UV0,
-            PsxTextureCoordinate UV1,
-            PsxTextureCoordinate UV2,
-            PsxTextureCoordinate UV3);
+            PsxTextureCoordinate Uv0,
+            PsxTextureCoordinate Uv1,
+            PsxTextureCoordinate Uv2,
+            PsxTextureCoordinate Uv3);
 
+        // Generated equality and hashing read every component of this dictionary key.
+        [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
         private readonly record struct PulseIdentity(uint SourceFileId, byte PaletteIndex);
 
         private sealed class TextureWibbleComparer : IEqualityComparer<PsxTextureWibble>

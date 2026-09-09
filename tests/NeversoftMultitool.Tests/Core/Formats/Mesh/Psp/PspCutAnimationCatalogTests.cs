@@ -19,7 +19,7 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
         Assert.Equal(11, map.Segments.Count);
         Assert.Equal(88, map.Clips.Count);
         var body = fixture.Backend.Entries.Single(entry =>
-            entry.Crc == 0xB2B6F5AE && entry.Name.EndsWith(".skin.psp"));
+            entry.Crc == 0xB2B6F5AE && entry.Name.EndsWith(".skin.psp", StringComparison.Ordinal));
         var probes = PspCutAnimationCatalog.FindForCharacter(
             new ArchiveAssetSource(fixture.Backend, body), 50, TestContext.Current.CancellationToken);
         Assert.Equal(11, probes.Count);
@@ -54,8 +54,8 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
         var result = PspCutAnimationCatalog.Rebase(animation, new PspCutAnimationCatalog.Segment(1, 1, 3));
         Assert.Equal(2, result.Duration);
         var track = Assert.Single(result.BoneTracks);
-        Assert.Equal(new[] { 0f, 2f }, track.RotationKeys.Select(key => key.Time));
-        Assert.Equal(new[] { 0f, 2f }, track.TranslationKeys.Select(key => key.Time));
+        Assert.Equal([0f, 2f], track.RotationKeys.Select(key => key.Time));
+        Assert.Equal([0f, 2f], track.TranslationKeys.Select(key => key.Time));
         Assert.Equal(new Vector3(2, 1, 0), track.TranslationKeys[0].Translation);
         Assert.Equal(new Vector3(6, 3, 0), track.TranslationKeys[1].Translation);
         Assert.InRange(Math.Abs(Quaternion.Dot(track.RotationKeys[0].Rotation,
@@ -100,7 +100,11 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
         {
             using var fixture = OpenPath(file);
             Assert.True(PspCutSkinRigResolver.TryRead(fixture.Backend, out var rigs));
-            if (rigs!.Bindings.Count == 0) continue;
+            if (rigs!.Bindings.Count == 0)
+            {
+                continue;
+            }
+
             if (!PspCutAnimationCatalog.TryRead(fixture.Backend, out var map) || map == null)
             {
                 failures.Add($"{Path.GetFileName(file)}: catalog rejected");
@@ -146,7 +150,9 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
     {
         return new SkaAnimation
         {
-            Version = 1, Flags = 0x06919000, Duration = 10,
+            Version = 1,
+            Flags = 0x06919000,
+            Duration = 10,
             BoneTracks = [new SkaBoneTrack { BoneIndex = 0, RotationKeys = q, TranslationKeys = t }]
         };
     }
@@ -155,7 +161,7 @@ public class PspCutAnimationCatalogTests(TestPaths paths, ITestOutputHelper outp
     {
         var path = paths.FindSampleFile(Build, name);
         Assert.SkipWhen(path == null, "Remix fixture unavailable");
-        return OpenPath(path!);
+        return OpenPath(path);
     }
 
     private static Fixture OpenPath(string path)

@@ -98,7 +98,6 @@ public static class StrConverter
             (outputStem ?? Path.GetFileNameWithoutExtension(inputPath)) + ".mp4");
 
         string? tempAudioDirectory = null;
-        string? tempWavPath = null;
 
         try
         {
@@ -130,7 +129,7 @@ public static class StrConverter
                 "NeversoftMultitool",
                 "StrConvert",
                 Guid.NewGuid().ToString("N"));
-            tempWavPath = PrepareAudio(data, inputPath, tempAudioDirectory);
+            var tempWavPath = PrepareAudio(data, inputPath, tempAudioDirectory);
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -229,17 +228,20 @@ public static class StrConverter
         };
 
         // Register cancellation to kill the process if it's still running
-        using var processKillRegistration = cancellationToken.Register(() =>
+        using var processKillRegistration = cancellationToken.Register(static state =>
         {
             try
             {
-                process.Kill();
+                if (state is Process child)
+                {
+                    child.Kill();
+                }
             }
             catch
             {
                 /* process may have already exited */
             }
-        });
+        }, process);
 
         process.Start();
         process.BeginErrorReadLine();

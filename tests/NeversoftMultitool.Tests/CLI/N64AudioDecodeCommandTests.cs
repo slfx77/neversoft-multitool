@@ -30,7 +30,9 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
             [pointerPath, "--wave", wavePath, "--index", "0", "--sample-rate", "32000"]
         ];
         foreach (var arguments in missingRequiredCases)
+        {
             Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse(arguments).Invoke());
+        }
 
         Assert.NotEqual(0, N64AudioDecodeCommand.Create().Parse([
             pointerPath, "--wave", wavePath,
@@ -399,8 +401,12 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         string existingFileName,
         IntPtr securityAttributes);
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Globalization", "CA2101",
+        Justification = "POSIX link requires UTF-8 paths; both arguments explicitly marshal as lossless LPUTF8Str.")]
     [DllImport("libc", EntryPoint = "link", SetLastError = true)]
-    private static extern int CreateHardLinkUnix(string existingPath, string newPath);
+    private static extern int CreateHardLinkUnix(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string existingPath,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string newPath);
 
     [CorpusFact]
     public void Command_Thps3RomAndExplicitPair_AreByteIdenticalRuntimeGolden()
@@ -409,7 +415,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         const string romName = "Tony Hawk's Pro Skater 3 (USA).z64";
         var romPath = paths.FindSampleFile(build, romName);
         Assert.SkipWhen(romPath == null, "THPS3 N64 ROM sample not available");
-        var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
+        var sources = N64AudioInspectCommand.ResolveSources(romPath, null);
 
         using var temp = new TempDirectory();
         var pointerPath = Path.Combine(temp.Path, sources.PointerSource);
@@ -420,7 +426,7 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         File.WriteAllBytes(wavePath, sources.WaveData);
 
         Assert.Equal(0, N64AudioDecodeCommand.Execute(
-            romPath!, null, 221, 32_000, romOutput, TestContext.Current.CancellationToken));
+            romPath, null, 221, 32_000, romOutput, TestContext.Current.CancellationToken));
         Assert.Equal(0, N64AudioDecodeCommand.Execute(
             pointerPath, wavePath, 221, 32_000, pairOutput, TestContext.Current.CancellationToken));
 
@@ -447,7 +453,9 @@ public sealed class N64AudioDecodeCommandTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

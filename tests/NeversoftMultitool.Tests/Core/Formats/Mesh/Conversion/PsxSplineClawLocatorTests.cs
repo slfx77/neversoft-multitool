@@ -14,10 +14,10 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
         var docockPath = paths.FindSampleFile(FinalBuild, "docock.psx");
         Assert.SkipWhen(docockPath == null, "Spider-Man final docock.psx not available");
 
-        var claw = PsxSplineClawLocator.Locate(new FileSystemAssetSource(docockPath!));
+        var claw = PsxSplineClawLocator.Locate(new FileSystemAssetSource(docockPath));
 
         Assert.NotNull(claw);
-        Assert.Single(claw!.File.Objects);
+        Assert.Single(claw.File.Objects);
         var mesh = Assert.Single(claw.File.Meshes);
         Assert.Equal(0, claw.ObjectIndex);
         Assert.Equal(0, claw.MeshIndex);
@@ -30,17 +30,17 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
     {
         var archivePath = paths.FindSampleFile(PrototypeBuild, "CD.WAD");
         Assert.SkipWhen(archivePath == null, "Spider-Man 2/18 CD.WAD not available");
-        var backend = ArchiveAssetBackend.TryOpen(archivePath!);
+        var backend = ArchiveAssetBackend.TryOpen(archivePath);
         Assert.NotNull(backend);
         try
         {
-            var entry = backend!.FindEntry("docock.psx");
+            var entry = backend.FindEntry("docock.psx");
             Assert.NotNull(entry);
             var claw = PsxSplineClawLocator.Locate(
-                new ArchiveAssetSource(backend, entry!));
+                new ArchiveAssetSource(backend, entry));
 
             Assert.NotNull(claw);
-            Assert.True(claw!.File.Objects.Count > 1);
+            Assert.True(claw.File.Objects.Count > 1);
             Assert.True(claw.File.Meshes.Count > 1);
             Assert.Equal(1, claw.MeshIndex);
             Assert.InRange(claw.ObjectIndex, 0, claw.File.Objects.Count - 1);
@@ -51,7 +51,7 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
         }
         finally
         {
-            backend?.FileSystem.Dispose();
+            backend.FileSystem.Dispose();
         }
     }
 
@@ -66,8 +66,8 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
 
         using var directory = new TempDirectory("nmt-appendage-");
         var characterPath = Path.Combine(directory.Path, "renamed_character.psx");
-        File.Copy(docockPath!, characterPath);
-        File.Copy(clawPath!, Path.Combine(directory.Path, "runtime_payload.psx"));
+        File.Copy(docockPath, characterPath);
+        File.Copy(clawPath, Path.Combine(directory.Path, "runtime_payload.psx"));
         var source = new FileSystemAssetSource(characterPath);
 
         var first = PsxSplineClawLocator.Locate(source);
@@ -88,15 +88,15 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
 
         using var directory = new TempDirectory("nmt-appendage-mutation-");
         var characterPath = Path.Combine(directory.Path, "character.psx");
-        File.Copy(docockPath!, characterPath);
+        File.Copy(docockPath, characterPath);
         var source = new FileSystemAssetSource(characterPath);
 
         Assert.Null(PsxSplineClawLocator.Locate(source));
 
-        File.Copy(clawPath!, Path.Combine(directory.Path, "payload_a.psx"));
+        File.Copy(clawPath, Path.Combine(directory.Path, "payload_a.psx"));
         Assert.NotNull(PsxSplineClawLocator.Locate(source));
 
-        File.Copy(clawPath!, Path.Combine(directory.Path, "payload_b.psx"));
+        File.Copy(clawPath, Path.Combine(directory.Path, "payload_b.psx"));
         Assert.Null(PsxSplineClawLocator.Locate(source));
     }
 
@@ -111,9 +111,9 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
 
         using var directory = new TempDirectory("nmt-appendage-ambiguous-");
         var characterPath = Path.Combine(directory.Path, "character.psx");
-        File.Copy(docockPath!, characterPath);
-        File.Copy(clawPath!, Path.Combine(directory.Path, "payload_a.psx"));
-        File.Copy(clawPath!, Path.Combine(directory.Path, "payload_b.psx"));
+        File.Copy(docockPath, characterPath);
+        File.Copy(clawPath, Path.Combine(directory.Path, "payload_a.psx"));
+        File.Copy(clawPath, Path.Combine(directory.Path, "payload_b.psx"));
 
         Assert.Null(PsxSplineClawLocator.Locate(
             new FileSystemAssetSource(characterPath)));
@@ -131,7 +131,9 @@ public sealed class PsxSplineClawLocatorTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

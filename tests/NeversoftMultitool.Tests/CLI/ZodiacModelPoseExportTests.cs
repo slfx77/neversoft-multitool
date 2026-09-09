@@ -34,7 +34,10 @@ public sealed class ZodiacModelPoseExportTests(TestPaths paths)
                 Assert.Equal(old.Primitives[part].Vertices.Select(v => v.TexCoord),
                     primitive.Vertices.Select(v => v.TexCoord));
                 foreach (var vertex in primitive.Vertices)
+                {
                     Assert.Contains(vertex.Position, vertices);
+                }
+
                 for (var i = 0; i < primitive.Indices.Length; i += 3)
                 {
                     var a = primitive.Vertices[primitive.Indices[i]];
@@ -68,7 +71,7 @@ public sealed class ZodiacModelPoseExportTests(TestPaths paths)
                 for (var i = 0; i < primitive.Vertices.Length; i++)
                 {
                     var actual = primitive.Vertices[i].Position + target.PositionDeltas[i];
-                    Assert.True(expected.Any(point => Vector3.Distance(point, actual) < 0.00002f));
+                    Assert.Contains(expected, point => Vector3.Distance(point, actual) < 0.00002f);
                 }
 
                 targetCount++;
@@ -81,10 +84,12 @@ public sealed class ZodiacModelPoseExportTests(TestPaths paths)
         using var json =
             JsonDocument.Parse(bytes.AsMemory(20, BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(12, 4))));
         foreach (var primitive in json.RootElement.GetProperty("meshes")[0].GetProperty("primitives").EnumerateArray())
-        foreach (var target in primitive.GetProperty("targets").EnumerateArray())
         {
-            Assert.True(target.TryGetProperty("POSITION", out _));
-            Assert.False(target.TryGetProperty("NORMAL", out _)); // Explicit existing morph-lighting limitation.
+            foreach (var target in primitive.GetProperty("targets").EnumerateArray())
+            {
+                Assert.True(target.TryGetProperty("POSITION", out _));
+                Assert.False(target.TryGetProperty("NORMAL", out _)); // Explicit existing morph-lighting limitation.
+            }
         }
     }
 
@@ -115,8 +120,10 @@ public sealed class ZodiacModelPoseExportTests(TestPaths paths)
                 var headers = row.GetProperty("rawFrameHeaders").GetBytesFromBase64();
                 Assert.Equal(model.FrameCount * 4, headers.Length);
                 for (var frame = 0; frame < model.FrameCount; frame++)
+                {
                     Assert.Equal(model.Data.AsSpan(model.PoseOffset + frame * model.FrameStride, 4).ToArray(),
                         headers.AsSpan(frame * 4, 4).ToArray());
+                }
             }
 
             Assert.Equal(6, Directory.GetFiles(output, "*.glb").Length);

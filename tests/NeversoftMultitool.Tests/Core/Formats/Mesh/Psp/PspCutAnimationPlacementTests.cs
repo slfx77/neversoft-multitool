@@ -29,9 +29,9 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
             ]);
         var rig = Rig((1u, -1, Matrix4x4.Identity));
         var result =
-            PspCutAnimationPlacement.Compose(source, rig, world, new PspCutAnimationCatalog.Segment(3, 10, 12));
+            PspCutAnimationPlacement.Compose(source, rig, world, new PspCutAnimationCatalog.Segment(3, 10, 12), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(2, result.Duration);
-        Assert.Contains(result.BoneTracks[0].RotationKeys, key => key.Time == 1);
+        Assert.Contains(result.BoneTracks[0].RotationKeys, key => key.Time.Equals(1f));
         Assert.Equal(Matrix4x4.Identity, rig.Bones[0].InverseBindMatrix);
         for (var step = 0; step <= 200; step++)
         {
@@ -49,7 +49,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
             [new SkaRotationKey(10, Quaternion.Identity), new SkaRotationKey(12, end)]));
         var rig = Rig((1u, -1, Matrix4x4.Identity), (2u, 0, Matrix4x4.Identity));
         var result =
-            PspCutAnimationPlacement.Compose(source, rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12));
+            PspCutAnimationPlacement.Compose(source, rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(result.BoneTracks[1].RotationKeys.Length > 2);
         for (var step = 0; step <= 1000; step++)
         {
@@ -80,8 +80,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
                 [new SkaTranslationKey(10, new Vector3(0, 20, 2))]));
         var world = Track(9, [new SkaRotationKey(10, Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1.1f))],
             [new SkaTranslationKey(10, new Vector3(100, 200, 300))]);
-        var result = PspCutAnimationPlacement.Compose(head, headRig, world,
-            new PspCutAnimationCatalog.Segment(0, 10, 12), parentRig, parent);
+        var result = PspCutAnimationPlacement.Compose(head, headRig, world, new PspCutAnimationCatalog.Segment(0, 10, 12), parentRig, parent, cancellationToken: TestContext.Current.CancellationToken);
         for (var step = 0; step <= 100; step++)
         {
             var time = step / 50f;
@@ -106,8 +105,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
         var source = Animation(Track(0, []));
         var rig = Rig((1u, -1, Matrix4x4.CreateRotationZ(1)));
         var worldQ = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -MathF.PI / 2);
-        var result = PspCutAnimationPlacement.Compose(source, rig,
-            Track(0, [new SkaRotationKey(10, worldQ)]), new PspCutAnimationCatalog.Segment(0, 10, 12));
+        var result = PspCutAnimationPlacement.Compose(source, rig, Track(0, [new SkaRotationKey(10, worldQ)]), new PspCutAnimationCatalog.Segment(0, 10, 12), cancellationToken: TestContext.Current.CancellationToken);
         var keys = result.BoneTracks[0].RotationKeys;
         Assert.Equal(2, keys.Length);
         Assert.InRange(Vector3.Distance(Vector3.UnitY, Vector3.Transform(Vector3.UnitZ, keys[0].Rotation)), 0, 1e-6f);
@@ -124,8 +122,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
         // Runtime InvertUniform transposes the 3x3 basis. The neck attachment
         // is therefore diag(4,9,16), not identity. Our Q/T-only actor bake must
         // refuse that substantive affine transform, not silently remove it.
-        var error = Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(
-            head, headRig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), parentRig, parent));
+        var error = Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(head, headRig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), parentRig, parent, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("rigid transform", error.Message);
     }
 
@@ -134,12 +131,9 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
     {
         var source = Animation(Track(0));
         var rig = Rig((1u, -1, Matrix4x4.Identity));
-        Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(
-            source, rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), rig, source));
-        Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(
-            source, rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), rig));
-        Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(
-            source, Rig((1u, 0, Matrix4x4.Identity)), Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12)));
+        Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(source, rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), rig, source, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(source, rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), rig, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(source, Rig((1u, 0, Matrix4x4.Identity)), Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -160,8 +154,9 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
         var nan = Matrix4x4.Identity;
         nan.M41 = float.NaN;
         foreach (var inverse in new[] { singular, nan })
-            Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(
-                Animation(Track(0)), Rig((1u, -1, inverse)), Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12)));
+        {
+            Assert.Throws<InvalidDataException>(() => PspCutAnimationPlacement.Compose(Animation(Track(0)), Rig((1u, -1, inverse)), Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), cancellationToken: TestContext.Current.CancellationToken));
+        }
     }
 
     [Fact]
@@ -169,8 +164,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
     {
         var inverse = Matrix4x4.CreateScale(2, 3, 4);
         var rig = Rig((1u, -1, inverse));
-        var result = PspCutAnimationPlacement.Compose(Animation(Track(0)), rig, Track(0),
-            new PspCutAnimationCatalog.Segment(0, 10, 12));
+        var result = PspCutAnimationPlacement.Compose(Animation(Track(0)), rig, Track(0), new PspCutAnimationCatalog.Segment(0, 10, 12), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(inverse, rig.Bones[0].InverseBindMatrix);
         Assert.Equal(Quaternion.Identity, result.BoneTracks[0].RotationKeys[0].Rotation);
     }
@@ -183,8 +177,7 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
         var source = Animation(Track(0, [], [new SkaTranslationKey(start, Vector3.Zero)]));
         var world = Track(0, [new SkaRotationKey(start, Quaternion.Identity)],
             [new SkaTranslationKey(start, Vector3.Zero), new SkaTranslationKey(end, new Vector3(100, 200, 300))]);
-        var result = PspCutAnimationPlacement.Compose(source, Rig((1u, -1, Matrix4x4.Identity)),
-            world, new PspCutAnimationCatalog.Segment(0, start, end));
+        var result = PspCutAnimationPlacement.Compose(source, Rig((1u, -1, Matrix4x4.Identity)), world, new PspCutAnimationCatalog.Segment(0, start, end), cancellationToken: TestContext.Current.CancellationToken);
         // There is only one representable global time inside this interval.
         // An ideal quarter-time rounds onto an endpoint; it must not force
         // impossible subdivision against a value evaluated at another time.
@@ -210,7 +203,10 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
             if (!PspCutObjectMotionCatalog.TryRead(backend.Value, out var motion) || motion == null)
             {
                 if (PspCutAnimationCatalog.TryRead(backend.Value, out var known) && known?.Clips.Count > 0)
+                {
                     noDomain.Add(Path.GetFileName(file));
+                }
+
                 continue;
             }
 
@@ -256,7 +252,10 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
                                  0f, MathF.BitIncrement(0), result.Duration / 2,
                                  MathF.BitDecrement(result.Duration), result.Duration
                              })
+                    {
                         Assert.Equal(rig.Bones.Length, native.Evaluate(time).Length);
+                    }
+
                     foreach (var track in result.BoneTracks)
                     {
                         Assert.Equal(0, track.RotationKeys[0].Time);
@@ -267,7 +266,10 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
                     }
 
                     composed++;
-                    if (parentClip != null) heads++;
+                    if (parentClip != null)
+                    {
+                        heads++;
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -290,7 +292,10 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
     {
         return new SkaAnimation
         {
-            Version = 1, Flags = 0x06919000, Duration = 12, BoneTracks = tracks
+            Version = 1,
+            Flags = 0x06919000,
+            Duration = 12,
+            BoneTracks = tracks
         };
     }
 
@@ -298,7 +303,8 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
     {
         return new SkaBoneTrack
         {
-            BoneIndex = index, RotationKeys = q ?? [new SkaRotationKey(10, Quaternion.Identity)],
+            BoneIndex = index,
+            RotationKeys = q ?? [new SkaRotationKey(10, Quaternion.Identity)],
             TranslationKeys = t ?? [new SkaTranslationKey(10, Vector3.Zero)]
         };
     }
@@ -307,11 +313,17 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
     {
         return new Ps2Skeleton
         {
-            Version = 2, Flags = 0, Bones = bones.Select(bone => new Ps2Bone
+            Version = 2,
+            Flags = 0,
+            Bones = bones.Select(bone => new Ps2Bone
             {
-                NameChecksum = bone.Name, ParentIndex = bone.Parent,
-                ParentChecksum = bone.Parent < 0 ? 0 : bones[bone.Parent].Name, FlipChecksum = 0,
-                LocalRotation = Quaternion.Identity, LocalTranslation = Vector3.Zero, InverseBindMatrix = bone.Inverse
+                NameChecksum = bone.Name,
+                ParentIndex = bone.Parent,
+                ParentChecksum = bone.Parent < 0 ? 0 : bones[bone.Parent].Name,
+                FlipChecksum = 0,
+                LocalRotation = Quaternion.Identity,
+                LocalTranslation = Vector3.Zero,
+                InverseBindMatrix = bone.Inverse
             }).ToArray()
         };
     }
@@ -332,8 +344,14 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
         if (track.RotationKeys.Length > 0)
         {
             var end = Array.FindIndex(track.RotationKeys, key => key.Time >= time);
-            if (end < 0) q = Quaternion.Normalize(track.RotationKeys[^1].Rotation);
-            else if (end == 0) q = Quaternion.Normalize(track.RotationKeys[0].Rotation);
+            if (end < 0)
+            {
+                q = Quaternion.Normalize(track.RotationKeys[^1].Rotation);
+            }
+            else if (end == 0)
+            {
+                q = Quaternion.Normalize(track.RotationKeys[0].Rotation);
+            }
             else
             {
                 var a = track.RotationKeys[end - 1];
@@ -361,9 +379,11 @@ public sealed class PspCutAnimationPlacementTests(TestPaths paths, ITestOutputHe
     {
         Assert.InRange(Vector3.Distance(expected.Translation, actual.Translation), 0, 0.003f);
         foreach (var axis in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
+        {
             Assert.InRange(
                 Vector3.Distance(Vector3.TransformNormal(axis, expected), Vector3.TransformNormal(axis, actual)), 0,
                 0.0003f);
+        }
     }
 
     private sealed class BackendLifetime(ArchiveAssetBackend value) : IDisposable

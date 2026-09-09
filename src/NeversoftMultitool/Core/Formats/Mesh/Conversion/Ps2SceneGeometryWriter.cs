@@ -358,9 +358,8 @@ internal static class Ps2SceneGeometryWriter
         // (no Z-up→Y-up swap needed). The IR's LocalTransform mirrors what SharpGLTF
         // would flatten an AffineTransform to: row-vector M = R * T.
         var result = new ModelSkeleton { Name = "skeleton" };
-        for (var i = 0; i < skeleton.Bones.Length; i++)
+        foreach (var bone in skeleton.Bones)
         {
-            var bone = skeleton.Bones[i];
             var local = Matrix4x4.CreateFromQuaternion(bone.LocalRotation)
                         * Matrix4x4.CreateTranslation(bone.LocalTranslation);
             result.Bones.Add(new ModelBone

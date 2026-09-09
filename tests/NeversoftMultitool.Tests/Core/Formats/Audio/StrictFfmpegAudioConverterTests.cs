@@ -39,7 +39,7 @@ public sealed class StrictFfmpegAudioConverterTests
                 case "pcm-validation":
                     XmaRiffAudio.IsPcm16WaveFile(missing, 8000, 1, cancellation.Token);
                     break;
-                default: throw new ArgumentOutOfRangeException(nameof(route));
+                default: throw new InvalidOperationException($"Unexpected conversion route: {route}");
             }
         });
         Assert.Equal(cancellation.Token, error.CancellationToken);
@@ -88,9 +88,21 @@ public sealed class StrictFfmpegAudioConverterTests
             stagedOutput = output;
             WavWriter.WritePcm16(output, 8000, 1, [1234, -5678, 9012]);
             error = "decoder refused";
-            if (outcome.StartsWith("cancel-", StringComparison.Ordinal)) cancellation.Cancel();
-            if (outcome is "throw" or "cancel-throw") throw new IOException("decoder IO failure");
-            if (outcome == "invalid") File.WriteAllBytes(output, [0, 1, 2]);
+            if (outcome.StartsWith("cancel-", StringComparison.Ordinal))
+            {
+                cancellation.Cancel();
+            }
+
+            if (outcome is "throw" or "cancel-throw")
+            {
+                throw new IOException("decoder IO failure");
+            }
+
+            if (outcome == "invalid")
+            {
+                File.WriteAllBytes(output, [0, 1, 2]);
+            }
+
             return outcome is not ("false" or "cancel-false");
         }
 
@@ -105,7 +117,7 @@ public sealed class StrictFfmpegAudioConverterTests
 
         if (outcome.StartsWith("cancel-", StringComparison.Ordinal))
         {
-            var canceled = Assert.ThrowsAny<OperationCanceledException>(() => Convert());
+            var canceled = Assert.ThrowsAny<OperationCanceledException>(Convert);
             Assert.Equal(cancellation.Token, canceled.CancellationToken);
         }
         else
@@ -123,10 +135,13 @@ public sealed class StrictFfmpegAudioConverterTests
         Assert.Equal(!bytes, File.Exists(stagedInput));
         if (outcome == "success")
         {
-            Assert.True(XmaRiffAudio.IsPcm16WaveFile(destination, 8000, 1));
+            Assert.True(XmaRiffAudio.IsPcm16WaveFile(destination, 8000, 1, cancellationToken: TestContext.Current.CancellationToken));
             Assert.NotEqual(original, File.ReadAllBytes(destination));
         }
-        else Assert.Equal(original, File.ReadAllBytes(destination));
+        else
+        {
+            Assert.Equal(original, File.ReadAllBytes(destination));
+        }
 
         Assert.Equal(new[] { destination, source }.Order(StringComparer.Ordinal),
             Directory.GetFiles(directory.Path).Order(StringComparer.Ordinal));
@@ -155,10 +170,7 @@ public sealed class StrictFfmpegAudioConverterTests
         }
 
         var result = route == "bytes-copy"
-            ? StrictFfmpegAudioConverter.ConvertBytes(encoded, ".bin", "converted", directory.Path,
-                8000, 1, "test", Transcode)
-            : StrictFfmpegAudioConverter.ConvertPath(source, "converted", directory.Path,
-                8000, 1, "test", Transcode);
+            ? StrictFfmpegAudioConverter.ConvertBytes(encoded, ".bin", "converted", directory.Path, 8000, 1, "test", Transcode, TestContext.Current.CancellationToken) : StrictFfmpegAudioConverter.ConvertPath(source, "converted", directory.Path, 8000, 1, "test", Transcode, TestContext.Current.CancellationToken);
         Assert.False(result.Success);
         Assert.Equal(0, calls);
         Assert.Equal(encoded, File.ReadAllBytes(source));
@@ -179,7 +191,11 @@ public sealed class StrictFfmpegAudioConverterTests
             "-y", "-nostdin", "-loglevel", "error", "-i", input,
             "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", "-f", "wav", output
         };
-        if (xerror) expected.Insert(1, "-xerror");
+        if (xerror)
+        {
+            expected.Insert(1, "-xerror");
+        }
+
         Assert.Equal(expected, info.ArgumentList);
         Assert.Equal("", info.Arguments);
         Assert.False(info.UseShellExecute);

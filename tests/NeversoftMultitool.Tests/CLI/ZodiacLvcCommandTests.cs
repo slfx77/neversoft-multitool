@@ -100,11 +100,14 @@ public sealed class ZodiacLvcCommandTests
         }
 
         foreach (var entry in entries)
+        {
             writer.Write(entry.Data);
+        }
+
         return stream.ToArray();
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-lvc-cli-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

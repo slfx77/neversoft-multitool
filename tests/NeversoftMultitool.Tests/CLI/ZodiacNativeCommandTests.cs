@@ -10,7 +10,7 @@ public sealed class ZodiacNativeCommandTests
     public void Manifest_PreservesNativeOffsetsSignedCoordinatesAliasesAndLimits()
     {
         var image = ZodiacNativeFixture.Image();
-        var level = ZodiacNativeData.ReadLevel(image, 0, 0x40);
+        var level = ZodiacNativeData.ReadLevel(image, 0, 0x40, token: TestContext.Current.CancellationToken);
         var source = new ZodiacNativeData.Source(image, 90, 100, [level]);
         using var json = JsonDocument.Parse(ZodiacNativeCommand.BuildManifest("source.prc", [1, 2, 3], source));
         var root = json.RootElement;
@@ -35,7 +35,7 @@ public sealed class ZodiacNativeCommandTests
             var bytes = ZodiacNativeFixture.Prc(ZodiacNativeFixture.Image());
             File.WriteAllBytes(input, bytes);
             var output = Path.Combine(root, "decoded");
-            Assert.Equal(1, ZodiacNativeCommand.Execute(input, output));
+            Assert.Equal(1, ZodiacNativeCommand.Execute(input, output, token: TestContext.Current.CancellationToken));
             Assert.False(Directory.Exists(output));
             Assert.Equal(bytes, File.ReadAllBytes(input));
         }
@@ -49,6 +49,6 @@ public sealed class ZodiacNativeCommandTests
     public void Execute_PreCancelledDoesNotReadOrWrite()
     {
         Assert.Throws<OperationCanceledException>(() =>
-            ZodiacNativeCommand.Execute("missing", null, new CancellationToken(true)));
+            ZodiacNativeCommand.Execute("missing", null, token: new CancellationToken(true)));
     }
 }

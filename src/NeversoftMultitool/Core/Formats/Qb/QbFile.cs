@@ -452,12 +452,9 @@ public sealed class QbFile
     private static Dictionary<uint, string> CollectChecksumNames(List<QbToken> tokens)
     {
         var names = new Dictionary<uint, string>();
-        foreach (var t in tokens)
+        foreach (var t in tokens.Where(static token => token is { Type: QbTokenType.ChecksumName, StringValue: not null }))
         {
-            if (t.Type == QbTokenType.ChecksumName && t.StringValue != null)
-            {
-                names.TryAdd(t.NameChecksum, t.StringValue);
-            }
+            names.TryAdd(t.NameChecksum, t.StringValue!);
         }
 
         return names;

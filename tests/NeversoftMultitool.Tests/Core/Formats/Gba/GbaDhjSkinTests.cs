@@ -19,7 +19,10 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
     {
         var path = RomPath;
         if (path == null)
+        {
             return null;
+        }
+
         var rom = File.ReadAllBytes(path);
         return (rom, GbaDhjModel.FindModels(rom));
     }
@@ -34,7 +37,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
     {
         var loaded = Load();
         Assert.SkipWhen(loaded == null, "Downhill Jam GBA ROM sample not available");
-        var (rom, models) = loaded!.Value;
+        var (rom, models) = loaded.Value;
         Assert.Equal(24, models.Count);
 
         var skins = models.Select(model => GbaDhjSkin.TryRead(rom, model)).ToList();
@@ -68,7 +71,9 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
             }
 
             if (GbaDhjSkin.TryDecodePayload(payload, out _, out _, out _))
+            {
                 closed++;
+            }
         }
 
         Assert.Equal(0, closed);
@@ -84,11 +89,11 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
     {
         var loaded = Load();
         Assert.SkipWhen(loaded == null, "Downhill Jam GBA ROM sample not available");
-        var (rom, models) = loaded!.Value;
+        var (rom, models) = loaded.Value;
 
         var skin = GbaDhjSkin.TryRead(rom, models[19]);
         Assert.NotNull(skin);
-        Assert.Equal(0x10F + 2 * 19, skin!.ResourceIndex);
+        Assert.Equal(0x10F + 2 * 19, skin.ResourceIndex);
         Assert.Equal(
             "bed761859de96fbcee59defaaeb4d3ccded38cf70b84d2ef0cd76cd6b444c0ac", Sha(skin.Page));
 
@@ -111,7 +116,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
     {
         var loaded = Load();
         Assert.SkipWhen(loaded == null, "Downhill Jam GBA ROM sample not available");
-        var (rom, models) = loaded!.Value;
+        var (rom, models) = loaded.Value;
         var skins = models.Select(model => GbaDhjSkin.TryRead(rom, model)!).ToList();
 
         var tails = skins
@@ -154,7 +159,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
     {
         var loaded = Load();
         Assert.SkipWhen(loaded == null, "Downhill Jam GBA ROM sample not available");
-        var (rom, models) = loaded!.Value;
+        var (rom, models) = loaded.Value;
 
         var textured = 0;
         var flat = 0;
@@ -174,7 +179,10 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
                     case 2:
                         flat++;
                         if (value >= GbaDhjSkin.ColoursUsed)
+                        {
                             unbound++;
+                        }
+
                         break;
                     default:
                         Assert.Fail($"a skinned model has no diagnostic faces, got kind {kind}");
@@ -183,7 +191,9 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
             }
 
             if (unbound > before)
+            {
                 unboundModels.Add(model.Index);
+            }
         }
 
         Assert.Equal(151, textured);
@@ -207,7 +217,7 @@ public sealed class GbaDhjSkinTests(TestPaths paths)
     {
         var loaded = Load();
         Assert.SkipWhen(loaded == null, "Downhill Jam GBA ROM sample not available");
-        var (rom, models) = loaded!.Value;
+        var (rom, models) = loaded.Value;
 
         var resources = GbaDhjResources.Read(rom);
         Assert.Equal(341, resources.Count);

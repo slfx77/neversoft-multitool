@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.BinaryIO;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Ngc;
@@ -615,31 +615,6 @@ public static class NgcTexFile
             dataSize,
             dataOffset,
             alphaOffset);
-        error = string.Empty;
-        return true;
-    }
-
-    internal static bool HasSupportedFormatsOnly(ReadOnlySpan<byte> data, out string error)
-    {
-        if (!TryReadHeader(data, out var header, out error))
-        {
-            return false;
-        }
-
-        for (var index = 0; index < header.TextureCount; index++)
-        {
-            if (!TryReadEntry(data, header, index, out var entry, out error))
-            {
-                return false;
-            }
-
-            if (!IsSupportedFormat(entry.FormatA, entry.FormatB))
-            {
-                error = $"Unsupported NGC texture format ({entry.FormatA},{entry.FormatB}) in entry {index}.";
-                return false;
-            }
-        }
-
         error = string.Empty;
         return true;
     }

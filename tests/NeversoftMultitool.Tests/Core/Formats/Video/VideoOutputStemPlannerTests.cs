@@ -36,7 +36,9 @@ public sealed class VideoOutputStemPlannerTests
         Assert.All(first, static stem => Assert.Matches("^intro_[0-9a-f]{8}$", stem.ToLowerInvariant()));
         Assert.Equal(2, new HashSet<string>(first, StringComparer.OrdinalIgnoreCase).Count);
         for (var i = 0; i < forward.Length; i++)
+        {
             Assert.Equal(first[i], reverseByIdentity[forward[i].RelativePath]);
+        }
     }
 
     [Fact]

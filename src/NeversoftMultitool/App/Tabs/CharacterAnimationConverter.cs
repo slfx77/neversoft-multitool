@@ -144,7 +144,7 @@ internal static class CharacterAnimationConverter
                 animationSourceRig);
         }
 
-        if (character.IsN64Model && character.N64HasEmbeddedAnimations)
+        if (character is { IsN64Model: true, N64HasEmbeddedAnimations: true })
         {
             return BuildN64(character, animations, oneShot);
         }
@@ -159,7 +159,7 @@ internal static class CharacterAnimationConverter
             return BuildNds(character, animations);
         }
 
-        if (character.IsPsx && character.PsxIsSuperModel)
+        if (character is { IsPsx: true, PsxIsSuperModel: true })
         {
             return BuildPsx(character, animations, visibilityOverrides, oneShot);
         }
@@ -199,14 +199,14 @@ internal static class CharacterAnimationConverter
                 return skel?.Bones.Length;
             }
 
-            if (character.IsPsx && character.PsxIsSuperModel)
+            if (character is { IsPsx: true, PsxIsSuperModel: true })
             {
                 // PSX supers use Objects as bones. Apocalypse / THPS1 flat
                 // supers have all-root joints rather than a HIER table.
                 return character.ObjectCount;
             }
 
-            if (character.IsN64Model && character.N64HasEmbeddedAnimations)
+            if (character is { IsN64Model: true, N64HasEmbeddedAnimations: true })
             {
                 return character.ObjectCount;
             }

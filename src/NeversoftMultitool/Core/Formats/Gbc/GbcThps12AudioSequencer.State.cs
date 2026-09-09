@@ -199,7 +199,7 @@ public sealed partial class GbcThps12AudioSequencer
                 var octave = (pitch / 192) & 255;
                 var period = RomWord(0x4A40 + _delta + pitch % 192 * 2);
                 var frequency = (2048 - (octave >= 16 ? 0 : period >> octave)) & 2047;
-                var register = index == 0 ? 0xFF13 : index == 1 ? 0xFF18 : 0xFF1D;
+                var register = index switch { 0 => 0xFF13, 1 => 0xFF18, _ => 0xFF1D };
                 Emit(register, frequency, 0x465A);
                 Emit(register + 1, frequency >> 8, 0x465A);
                 Put(at + 0x1B, frequency >> 8);
@@ -227,7 +227,7 @@ public sealed partial class GbcThps12AudioSequencer
             var value = (flags & 0x24) == 0x24
                 ? Math.Max(((_state[at + 0x1C] & 15) << 4) - _state[7], 0) | _state[at + 0x1E]
                 : Math.Max((_state[at + 0x1C] & 0xF0) - _state[7], 0) | 8;
-            var register = index == 0 ? 0xFF12 : index == 1 ? 0xFF17 : 0xFF21;
+            var register = index switch { 0 => 0xFF12, 1 => 0xFF17, _ => 0xFF21 };
             Emit(register, value, 0x46B3);
             Emit(register + 2, _state[at + 0x1B] | 0x80, 0x46B3);
         }

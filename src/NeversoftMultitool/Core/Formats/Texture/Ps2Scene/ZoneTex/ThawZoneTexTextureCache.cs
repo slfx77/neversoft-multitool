@@ -6,49 +6,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 internal static class ThawZoneTexTextureCache
 {
     internal static List<TextureDecodeRequest> BuildDecodeRequests(
-        IReadOnlyList<VramUpload> uploads, IEnumerable<ulong> tex0Values,
-        IReadOnlyDictionary<(uint Tbp, uint Cbp), uint>? checksumMap)
-    {
-        var exactBases = uploads.Select(static upload => upload.Dbp).ToHashSet();
-        var requests = new List<TextureDecodeRequest>();
-        var decoded = new HashSet<uint>();
-
-        foreach (var tex0 in tex0Values)
-        {
-            var tbp = (uint)(tex0 & 0x3FFF);
-            var cbp = (uint)((tex0 >> 37) & 0x3FFF);
-            var psm = (uint)((tex0 >> 20) & 0x3F);
-            var tw = 1 << (int)((tex0 >> 26) & 0xF);
-            var th = 1 << (int)((tex0 >> 30) & 0xF);
-            var cpsm = (uint)((tex0 >> 51) & 0xF);
-
-            var checksum = checksumMap != null && checksumMap.TryGetValue((tbp, cbp), out var headerChecksum)
-                ? headerChecksum
-                : (tbp << 16) | cbp;
-            if (checksum == 0 || !decoded.Add(checksum))
-            {
-                continue;
-            }
-
-            requests.Add(new TextureDecodeRequest(
-                tex0,
-                checksum,
-                tbp,
-                cbp,
-                tw,
-                th,
-                psm,
-                cpsm,
-                Ps2TexPixelDecoder.GetPaletteSize(psm) > 0,
-                exactBases.Contains(tbp),
-                exactBases.Contains(cbp),
-                null));
-        }
-
-        return requests;
-    }
-
-    internal static List<TextureDecodeRequest> BuildDecodeRequests(
         IReadOnlyList<VramUpload> uploads, IEnumerable<ZoneTexHeaderEntry> headerEntries)
     {
         var exactBases = uploads.Select(static upload => upload.Dbp).ToHashSet();

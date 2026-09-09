@@ -85,9 +85,13 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         foreach (var material in document.Materials)
         {
             if (native)
+            {
                 material.NativeMetadata.Add(new TestNativeMetadata());
+            }
             else
+            {
                 material.Unlit = false;
+            }
         }
 
         using var stream = new MemoryStream();
@@ -116,7 +120,9 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         {
             var result = new BlendModelExporter().Export(CreateDocument(marked, nearest), new MeshExportRequest
             {
-                OutputDirectory = output, OutputStem = name, BlenderHelperPath = blender,
+                OutputDirectory = output,
+                OutputStem = name,
+                BlenderHelperPath = blender,
                 CancellationToken = deadline.Token
             });
             Assert.Single(result.OutputPaths);
@@ -124,19 +130,24 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
 
         var script = Path.Combine(output, "inspect.py");
         await File.WriteAllTextAsync(script, Inspection, deadline.Token);
-        var start = new ProcessStartInfo(blender!)
+        var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python", script, "--", output
                  })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         var cancelled = false;
         try
         {
@@ -145,7 +156,10 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         catch (OperationCanceledException)
         {
             if (!process.HasExited)
+            {
                 process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
@@ -155,21 +169,25 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
             $"PID {process.Id}; exit {process.ExitCode}; cancelled {cancelled}\n{log}", CancellationToken.None);
         Assert.False(cancelled, log);
         Assert.True(process.ExitCode == 0, log);
-        using var report = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, "report.json")));
+        using var report = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(output, "report.json"), TestContext.Current.CancellationToken));
         Assert.Equal(6, report.RootElement.GetProperty("checks").GetInt32());
 
         // Decode the actual packed PNG using a different library, not Blender's
         // interpreted float pixel buffer. Transparent RGB is source data too.
         foreach (var name in new[] { "nearest", "linear", "ordinary" })
-        foreach (var reopened in new[] { 0, 1 })
         {
-            using var image = Image.Load<Rgba32>(Path.Combine(output, $"{name}-{reopened}.png"));
-            Assert.Equal(2, image.Width);
-            Assert.Equal(2, image.Height);
-            var pixels = new byte[SourcePixels.Length];
-            image.CopyPixelDataTo(pixels);
-            for (var i = 0; i < pixels.Length; i++)
-                Assert.InRange(Math.Abs(pixels[i] - SourcePixels[i]), 0, 1);
+            foreach (var reopened in new[] { 0, 1 })
+            {
+                using var image = await Image.LoadAsync<Rgba32>(Path.Combine(output, $"{name}-{reopened}.png"), TestContext.Current.CancellationToken);
+                Assert.Equal(2, image.Width);
+                Assert.Equal(2, image.Height);
+                var pixels = new byte[SourcePixels.Length];
+                image.CopyPixelDataTo(pixels);
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    Assert.InRange(Math.Abs(pixels[i] - SourcePixels[i]), 0, 1);
+                }
+            }
         }
     }
 
@@ -185,7 +203,8 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         document.Skeletons.Add(skeleton);
         document.Textures.Add(new ModelTexture
         {
-            Name = "source_rgba", PngBytes = ImageWriter.WritePngToMemory(2, 2, SourcePixels),
+            Name = "source_rgba",
+            PngBytes = ImageWriter.WritePngToMemory(2, 2, SourcePixels),
             NearestFilter = nearest
         });
         var mesh = new ModelMesh { Name = "mesh" };
@@ -193,12 +212,16 @@ public sealed class BlendJointLocalMaterialTests(TestPaths paths, ITestOutputHel
         {
             document.Materials.Add(new RenderMaterial
             {
-                Name = i == 0 ? "single" : "double", TextureIndex = 0, DoubleSided = i != 0,
-                AlphaMode = ModelAlphaMode.Mask, AlphaCutoff = .5f
+                Name = i == 0 ? "single" : "double",
+                TextureIndex = 0,
+                DoubleSided = i != 0,
+                AlphaMode = ModelAlphaMode.Mask,
+                AlphaCutoff = .5f
             });
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = $"triangle_{i}", MaterialIndex = i,
+                Name = $"triangle_{i}",
+                MaterialIndex = i,
                 Vertices = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY }
                     .Select(position => new ModelVertex(position, Vector3.UnitZ,
                         new Vector4(.31f, .53f, .77f, .4f), new Vector2(.25f))).ToArray(),

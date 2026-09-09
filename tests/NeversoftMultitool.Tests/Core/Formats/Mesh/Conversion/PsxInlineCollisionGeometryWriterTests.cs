@@ -67,7 +67,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         "int_1.psx", "int_2.psx", "int_3.psx"
     ];
 
-    private static readonly IReadOnlyDictionary<string, BuildCoverage> ExpectedCoverage =
+    private static readonly Dictionary<string, BuildCoverage> ExpectedCoverage =
         new Dictionary<string, BuildCoverage>(StringComparer.Ordinal)
         {
             [CorpusBuilds[0]] = new(69, 11, 121_333, 6_309, 231_604, 195_710, 97, 15),
@@ -213,8 +213,8 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         Assert.DoesNotContain(
             new Vector3(-PsxSpriteVertexResolver.VerticalAxisWidthFactor * 2f, 0f, 0f),
             primitive.Vertices.Select(static vertex => vertex.Position));
-        Assert.DoesNotContain(document.Meshes.SelectMany(static mesh => mesh.Primitives), primitive =>
-            primitive.NativeMetadata.OfType<PsxCollisionFlagsRenderMetadata>()
+        Assert.DoesNotContain(document.Meshes.SelectMany(static mesh => mesh.Primitives), candidate =>
+            candidate.NativeMetadata.OfType<PsxCollisionFlagsRenderMetadata>()
                 .Any(static metadata => metadata.CollisionFlags == 0x0101));
     }
 
@@ -275,11 +275,11 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
     public void ArchiveCollisionIdentity_RequiresBankAndTriggerInSelectedDirectory()
     {
         var (wadPath, tempDirectory) = BuildWadOnDisk(
-            ("levels/a/city_1.psx", new byte[] { 0x01 }),
-            ("levels/b/city_obj.psx", new byte[] { 0x02 }),
+            ("levels/a/city_1.psx", [0x01]),
+            ("levels/b/city_obj.psx", [0x02]),
             ("levels/b/city_t.trg", BuildV2SpoolEnvironmentTrg("city_1")),
-            ("levels/a/roof_1.psx", new byte[] { 0x03 }),
-            ("levels/a/roof_obj.psx", new byte[] { 0x04 }),
+            ("levels/a/roof_1.psx", [0x03]),
+            ("levels/a/roof_obj.psx", [0x04]),
             ("levels/a/roof_t.trg", BuildV2SpoolEnvironmentTrg("roof_1")));
         ArchiveAssetBackend? backend = null;
 
@@ -288,9 +288,9 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var remoteOnlyEntry = backend!.FindByPath("levels/a/city_1.psx");
+            var remoteOnlyEntry = backend.FindByPath("levels/a/city_1.psx");
             Assert.NotNull(remoteOnlyEntry);
-            var remoteOnlySource = new ArchiveAssetSource(backend, remoteOnlyEntry!);
+            var remoteOnlySource = new ArchiveAssetSource(backend, remoteOnlyEntry);
 
             // Preserve the general/object attachment contract: its unique
             // archive-wide fallback still sees the remote bank and TRG.
@@ -301,7 +301,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
 
             var localEntry = backend.FindByPath("levels/a/roof_1.psx");
             Assert.NotNull(localEntry);
-            var localSource = new ArchiveAssetSource(backend, localEntry!);
+            var localSource = new ArchiveAssetSource(backend, localEntry);
             Assert.True(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
                 localSource, "roof_1.psx", out var levelStem));
             Assert.Equal("roof", levelStem);
@@ -336,7 +336,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
 
         var city2 = paths.FindSampleFile(ApocalypseBuild, "city_2.psx");
         Assert.NotNull(city2);
-        var citySource = new FileSystemAssetSource(city2!);
+        var citySource = new FileSystemAssetSource(city2);
         Assert.True(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
             citySource, "city_2.psx", out var cityStem));
         Assert.Equal("city", cityStem);
@@ -348,7 +348,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         var roof8 = paths.FindSampleFile(ApocalypseBuild, "roof_8.psx");
         Assert.NotNull(roof8);
         Assert.False(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
-            new FileSystemAssetSource(roof8!), "roof_8.psx", out _));
+            new FileSystemAssetSource(roof8), "roof_8.psx", out _));
     }
 
     [CorpusFact]
@@ -360,7 +360,7 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         {
             var path = paths.FindSampleFile(ApocalypseBuild, fileName);
             Assert.NotNull(path);
-            var source = new FileSystemAssetSource(path!);
+            var source = new FileSystemAssetSource(path);
 
             // These names still own the shared object-layer attachment under
             // the existing contract, but the TRG registers them as SpoolIn
@@ -370,12 +370,14 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             Assert.False(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
                 source, fileName, out _));
 
-            var actor = PsxMeshFile.Parse(path!);
+            var actor = PsxMeshFile.Parse(path);
             Assert.NotNull(actor);
-            var usesCombinedAssembly = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(actor!);
+            var usesCombinedAssembly = PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(actor);
             Assert.Equal(fileName == "war.psx", usesCombinedAssembly);
             if (!usesCombinedAssembly)
+            {
                 continue;
+            }
 
             Assert.False(PsxInlineCollisionGeometryWriter.CanPopulate(actor));
 
@@ -399,14 +401,14 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         Assert.NotNull(subAll);
         Assert.NotNull(subObjectBank);
 
-        var source = new FileSystemAssetSource(subAll!);
+        var source = new FileSystemAssetSource(subAll);
         Assert.True(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
             source, "sub_all.psx", out var levelStem));
         Assert.Equal("sub", levelStem);
         Assert.False(MeshCompanionResolver.TryResolvePsxLevelCompanions(
             source, "sub_all.psx", out _));
         Assert.False(MeshCompanionResolver.TryResolvePsxInlineCollisionLevel(
-            new FileSystemAssetSource(subObjectBank!), "sub_obj.psx", out _));
+            new FileSystemAssetSource(subObjectBank), "sub_obj.psx", out _));
     }
 
     [Theory]
@@ -674,22 +676,26 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             {
                 var level = PsxMeshFile.Parse(file);
                 Assert.NotNull(level);
-                Assert.All(level!.Meshes, mesh => Assert.Equal(
+                Assert.All(level.Meshes, mesh => Assert.Equal(
                     mesh.FaceReadInfos.Count,
                     mesh.Faces.Count + mesh.InvisibleFaces.Count));
                 Assert.All(level.Objects, obj => Assert.True(
                     obj.MeshIndex < level.Meshes.Count,
                     $"{file}: object mesh index {obj.MeshIndex} >= {level.Meshes.Count}"));
-                Assert.False(PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(level!), file);
-                if (level!.IsSuperModel)
+                Assert.False(PsxGeometryHelpers.UsesCombinedPsxCharacterAssembly(level), file);
+                if (level.IsSuperModel)
+                {
                     superModels.Add(Path.GetFileName(file));
+                }
 
                 declaredRejects += level.Meshes.Sum(static mesh =>
                     mesh.FaceReadInfos.Count - mesh.Faces.Count - mesh.InvisibleFaces.Count);
                 foreach (var obj in level.Objects)
                 {
                     if (obj.MeshIndex >= level.Meshes.Count)
+                    {
                         continue;
+                    }
 
                     var mesh = level.Meshes[obj.MeshIndex];
                     visibleFaces += mesh.Faces.Count;
@@ -697,9 +703,15 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
                     foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
                     {
                         if (face.CollisionFlags != 0)
+                        {
                             nonzeroCollisionFaces++;
+                        }
+
                         if (face.CollisionFlags != face.Flags)
+                        {
                             distinctFromRenderFaces++;
+                        }
+
                         allAuthoredCollisionFlags.Add(face.CollisionFlags);
                         if (PsxInlineCollisionGeometryWriter.ParticipatesInRuntimeCollision(face))
                         {
@@ -717,7 +729,9 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
                 runtimeSkippedTriangles += triangleAudit.RuntimeSkipped;
 
                 if (!PsxInlineCollisionGeometryWriter.CanPopulate(level))
+                {
                     continue;
+                }
 
                 var document = new ModelDocument
                 {
@@ -787,7 +801,10 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             $"nonzeroCollisionFaces={totalNonzeroCollisionFaces}, " +
             $"distinctFromRender={totalDistinctFromRenderFaces}, supers={totalSuperModels}");
         foreach (var row in rows)
+        {
             output.WriteLine(row);
+        }
+
         Assert.True(
             coverageMismatches.Count == 0,
             string.Join(Environment.NewLine, coverageMismatches));
@@ -821,7 +838,9 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         foreach (var obj in level.Objects)
         {
             if (obj.MeshIndex >= level.Meshes.Count)
+            {
                 continue;
+            }
 
             var mesh = level.Meshes[obj.MeshIndex];
             var offset = PsxMeshSemantics.ToGltfPosition(
@@ -830,14 +849,19 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             {
                 Audit(face, face.Index0, face.Index2, face.Index1);
                 if (face.IsQuad)
+                {
                     Audit(face, face.Index1, face.Index2, face.Index3);
+                }
             }
 
             void Audit(PsxFace face, uint i0, uint i1, uint i2)
             {
                 raw++;
                 if (IsSprite(i0) || IsSprite(i1) || IsSprite(i2))
+                {
                     sprite++;
+                }
+
                 if (!PsxInlineCollisionGeometryWriter.ParticipatesInRuntimeCollision(face))
                 {
                     runtimeSkipped++;
@@ -867,7 +891,9 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             {
                 position = default;
                 if (index >= mesh.Vertices.Count)
+                {
                     return false;
+                }
 
                 var vertex = mesh.Vertices[(int)index];
                 position = PsxMeshSemantics.ToGltfPosition(
@@ -994,7 +1020,10 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
         writer.Write(Encoding.ASCII.GetBytes(environmentStem));
         writer.Write((byte)0);
         if ((stream.Position & 1) != 0)
+        {
             writer.Write((byte)0);
+        }
+
         writer.Write(ushort.MaxValue);
         return stream.ToArray();
     }
@@ -1106,7 +1135,9 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
             {
                 var bytes = TryReadCompanion(stem + extension);
                 if (bytes != null)
+                {
                     return bytes;
+                }
             }
 
             return null;

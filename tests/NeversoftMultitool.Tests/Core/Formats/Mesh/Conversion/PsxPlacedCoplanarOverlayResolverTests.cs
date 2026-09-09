@@ -23,26 +23,26 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
             levelPath == null || bankPath == null,
             "THPS1 School level/object-bank fixtures not available");
 
-        var level = PsxMeshFile.Parse(levelPath!);
-        var bank = PsxMeshFile.Parse(bankPath!);
+        var level = PsxMeshFile.Parse(levelPath);
+        var bank = PsxMeshFile.Parse(bankPath);
         Assert.NotNull(level);
         Assert.NotNull(bank);
 
-        var levelObjectIndex = FindObjectByMeshHash(level!, SchoolOuterWall05);
-        var bankObjectIndex = FindObjectByMeshHash(bank!, ObjGymDoor);
+        var levelObjectIndex = FindObjectByMeshHash(level, SchoolOuterWall05);
+        var bankObjectIndex = FindObjectByMeshHash(bank, ObjGymDoor);
         Assert.Equal(200, levelObjectIndex);
         Assert.Equal(4, bankObjectIndex);
 
-        var source = new FileSystemAssetSource(levelPath!);
+        var source = new FileSystemAssetSource(levelPath);
         var trg = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, "skschl");
-        var placements = PsxLevelObjectPlacementResolver.Resolve(trg, bank!);
+        var placements = PsxLevelObjectPlacementResolver.Resolve(trg, bank);
         var doorPlacement = Assert.Single(placements[bankObjectIndex]);
         // PLATFORM node 215 coincides with and replaces the bank home slot;
         // there is exactly one emitted gym-door instance in this level.
         Assert.Equal(215, doorPlacement.TriggerNodeIndex);
 
         var result = PsxPlacedCoplanarOverlayResolver.FindBankOverlays(
-            level!, bank!, placements);
+            level, bank, placements);
 
         var pair = Assert.Single(result.AcceptedPairs);
         Assert.Equal(new PsxFaceInstanceKey(200, 0), pair.LevelFace);
@@ -57,7 +57,7 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
         // must split only its one placed instance and publish draw-order metadata.
         Assert.DoesNotContain(
             new PsxFaceInstanceKey(4, 1),
-            PsxCoplanarOverlayDetector.Find(bank!));
+            PsxCoplanarOverlayDetector.Find(bank));
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source,
@@ -238,22 +238,22 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
             levelPath == null || bankPath == null,
             "THPS1 Downhill level/object-bank fixtures not available");
 
-        var level = PsxMeshFile.Parse(levelPath!);
-        var bank = PsxMeshFile.Parse(bankPath!);
+        var level = PsxMeshFile.Parse(levelPath);
+        var bank = PsxMeshFile.Parse(bankPath);
         Assert.NotNull(level);
         Assert.NotNull(bank);
         // The final School/Downhill-scale level is deliberately representative
         // of the large THPS object tables (the final Downhill fixture has 936).
-        Assert.Equal(936, level!.Objects.Count);
+        Assert.Equal(936, level.Objects.Count);
 
-        var source = new FileSystemAssetSource(levelPath!);
+        var source = new FileSystemAssetSource(levelPath);
         var trg = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, "skdown");
-        var placements = PsxLevelObjectPlacementResolver.Resolve(trg, bank!);
+        var placements = PsxLevelObjectPlacementResolver.Resolve(trg, bank);
         var emittedPlacementCount = placements.Values.Sum(static list => list.Count);
 
         var stopwatch = Stopwatch.StartNew();
         var result = PsxPlacedCoplanarOverlayResolver.FindBankOverlays(
-            level, bank!, placements);
+            level, bank, placements);
         stopwatch.Stop();
 
         output.WriteLine(

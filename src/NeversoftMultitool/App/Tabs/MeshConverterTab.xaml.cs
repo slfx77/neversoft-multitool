@@ -397,12 +397,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         // Visible rows only: with a filter active, "all"/"none" mean the rows
         // the user can see. Hidden rows keep their checked state (and hidden
         // checked rows still convert — the Convert label counts them).
-        foreach (var item in _items)
+        foreach (var item in _items.Where(MatchesCurrentFilter))
         {
-            if (MatchesCurrentFilter(item))
-            {
-                item.IsChecked = true;
-            }
+            item.IsChecked = true;
         }
 
         UpdateUiState();
@@ -410,12 +407,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
     private void FilesSelectNone_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var item in _items)
+        foreach (var item in _items.Where(MatchesCurrentFilter))
         {
-            if (MatchesCurrentFilter(item))
-            {
-                item.IsChecked = false;
-            }
+            item.IsChecked = false;
         }
 
         UpdateUiState();
@@ -455,7 +449,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         var (cts, generation) = BeginXbxSkeletonOperation();
         XbxSkeletonSelection? installed = null;
         string? failure = null;
-        var completedAsOwner = false;
+        bool completedAsOwner;
         try
         {
             var isNativeXenSkin = entry.IsThawXenSkin || entry.IsLaterXenSkin;
@@ -620,7 +614,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         var (cts, generation) = BeginXbxSkeletonOperation();
         XbxSkeletonSelection? installed = null;
         string? failure = null;
-        var completedAsOwner = false;
+        bool completedAsOwner;
         try
         {
             var isNativeXenSkin = entry.IsThawXenSkin || entry.IsLaterXenSkin;
@@ -636,12 +630,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
             using var catalog = await Task.Run(
                 () => ArchiveSourceRigCatalog.Open(
                     path,
-                    name => entry.IsLaterPs3Skin
-                        ? SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(name)
-                        : isPspSkin
-                            ? SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(name)
-                            : SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(
-                                name, isNativeXenSkin),
+                    name => (entry.IsLaterPs3Skin, isPspSkin) switch
+                    {
+                        (true, _) => SkeletonAssetLoader.IsExplicitLaterPs3MeshSkeletonFileName(name),
+                        (_, true) => SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(name),
+                        _ => SkeletonAssetLoader.IsExplicitMeshSkeletonFileName(name, isNativeXenSkin)
+                    },
                     cts.Token),
                 cts.Token);
             if (!IsCurrentXbxSkeletonOperation(entry, cts, generation))
@@ -651,13 +645,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
             if (catalog.Candidates.Count == 0)
             {
-                failure = entry.IsLaterPs3Skin
-                    ? "The archive contains no candidate .ske.ps3 entries."
-                    : isNativeXenSkin
-                        ? "The archive contains no candidate .ske.xen entries."
-                        : isPspSkin
-                            ? "The archive contains no plain .ske entries for this PSP skin."
-                            : "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries.";
+                failure = (entry.IsLaterPs3Skin, isNativeXenSkin, isPspSkin) switch
+                {
+                    (true, _, _) => "The archive contains no candidate .ske.ps3 entries.",
+                    (_, true, _) => "The archive contains no candidate .ske.xen entries.",
+                    (_, _, true) => "The archive contains no plain .ske entries for this PSP skin.",
+                    _ => "The archive contains no .ske, .ske.ps2, .ske.ngc, or .ske.xbx entries."
+                };
                 return;
             }
 
@@ -806,7 +800,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private void InvalidateAnimationStateForXbxSkeletonChange(MeshFileEntry entry)
     {
         var isPsp = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
-        if (!entry.IsThawXenSkin && !entry.IsLaterXenSkin && !entry.IsLaterPs3Skin && !isPsp)
+        if (entry is { IsThawXenSkin: false, IsLaterXenSkin: false, IsLaterPs3Skin: false } && !isPsp)
         {
             return;
         }
@@ -817,13 +811,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         try
         {
             AnimationListView.SelectedItem = null;
-            _animPanel.Reset(isPsp
-                ? entry.HasAuthoredPspCutAnimationRig
-                    ? "Authored CUT mesh rig selected — reloading owned animation segments…"
-                    : "PSP animations require the authored CUT rig — reopen the CUT to restore it."
-                : entry.HasExactXbxAnimationRig
-                    ? "Exact native mesh rig selected — reloading animations…"
-                    : "Install an exact platform-matching mesh rig to browse animations.");
+            _animPanel.Reset((isPsp, entry.HasAuthoredPspCutAnimationRig, entry.HasExactXbxAnimationRig) switch
+            {
+                (true, true, _) => "Authored CUT mesh rig selected — reloading owned animation segments…",
+                (true, _, _) => "PSP animations require the authored CUT rig — reopen the CUT to restore it.",
+                (_, _, true) => "Exact native mesh rig selected — reloading animations…",
+                _ => "Install an exact platform-matching mesh rig to browse animations."
+            });
         }
         finally
         {

@@ -264,7 +264,6 @@
 
       <!-- Detail panel -->
       <Border
-        x:Name="DetailPanel"
         Grid.Column="4"
         VerticalAlignment="Stretch"
         Style="{StaticResource CardBorderStyle}">

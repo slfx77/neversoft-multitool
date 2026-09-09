@@ -77,6 +77,7 @@ internal static class PsxAnimationBank
         }
     }
 
+    /// <summary>Creates animation probes for the slots in a compatible PSX animation bank.</summary>
     /// <param name="displayNameFactory">
     ///     Builds the probe's display name from the slot index and the slot's
     ///     resolved label — a trick name where <c>tricks.bin</c> names the slot,
@@ -111,7 +112,7 @@ internal static class PsxAnimationBank
             var displayName = displayNameFactory?.Invoke(i, label)
                               ?? $"{Path.GetFileName(source.EntryName)}::{label}";
             var animSource = new PsxAnimationSource(
-                source, i, entry.FrameCount, decodeBoneCount, displayName, boneRemap);
+                source, i, decodeBoneCount, displayName, boneRemap);
             results.Add(new AnimationProbe(
                 animSource,
                 displayName,
@@ -124,6 +125,7 @@ internal static class PsxAnimationBank
         return results;
     }
 
+    /// <summary>Resolves the requested animation slots and their export names.</summary>
     /// <param name="slotNames">
     ///     Trick names for the slots a sibling <c>tricks.bin</c> uniquely owns.
     ///     Slots it does not name keep their synthetic <c>anim_N</c> label.

@@ -427,7 +427,7 @@ public static class N64CompiledSfxAliasMapResolver
                 "317C1000D2947411AF6F525270210342FB1BD5AE2FBAEDC11184DDCB7C9270F7")
         ];
 
-    private static IReadOnlyDictionary<uint, N64CompiledSfxDynamicTargetRule>
+    private static FrozenDictionary<uint, N64CompiledSfxDynamicTargetRule>
         BuildDynamicTargetRules(
             string selectorBasis,
             IReadOnlyList<(uint CompiledTargetRaw, uint AlternateTargetRaw)> mappings)

@@ -17,23 +17,27 @@ public sealed class ThawGraphResolutionTests
         }), 7, []);
         var graph = Parse(ThawGraphFixture.Graph(5, 1, stream =>
         {
-            foreach (var tag in new short[] { 2, 3, 4 }) ThawGraphFixture.Compact(stream, tag);
+            foreach (var tag in new short[] { 2, 3, 4 })
+            {
+                ThawGraphFixture.Compact(stream, tag);
+            }
+
             ThawGraphFixture.Node(stream, 13);
             ThawGraphFixture.I32(stream, 202);
             ThawGraphFixture.Compact(stream, 5); // Three external roots, then local node 0.
         }, [0]), 12, [new ThawGraphExternalTable(7, dependency.RootObjects)]);
         Assert.True(graph.Complete);
-        Assert.Equal(new int?[] { 0, null, 1, 0, 0 }, graph.Roots);
-        Assert.Equal(new int?[] { 7, null, 7, null, null }, graph.RootMemberIndices);
-        Assert.Equal(new[] { "external", "external", "external", "new", "local" },
+        Assert.Equal([0, null, 1, 0, 0], graph.Roots);
+        Assert.Equal([7, null, 7, null, null], graph.RootMemberIndices);
+        Assert.Equal(["external", "external", "external", "new", "local"],
             graph.References.Select(item => item.Scope));
-        Assert.Equal(new int?[] { 7, 7, 7, null, null }, graph.References.Select(item => item.MemberIndex));
+        Assert.Equal([7, 7, 7, null, null], graph.References.Select(item => item.MemberIndex));
         Assert.Equal(202, Assert.Single(graph.Nodes).ScalarValue);
         var table = Assert.Single(graph.ExternalTables);
         Assert.Equal(7, table.MemberIndex);
         Assert.Equal(0, table.FlatRootStart);
-        Assert.Equal(new ThawGraphNodeBinding?[] { new(7, 0), null, new(7, 1) }, table.Roots);
-        Assert.Equal(new int?[] { 101, null, 102, 202, 202 }, graph.RootObjects.Select(root => root.Node?.ScalarValue));
+        Assert.Equal([new(7, 0), null, new(7, 1)], table.Roots);
+        Assert.Equal([101, null, 102, 202, 202], graph.RootObjects.Select(root => root.Node?.ScalarValue));
     }
 
     [Fact]
@@ -66,7 +70,10 @@ public sealed class ThawGraphResolutionTests
         {
             ThawGraphFixture.Node(stream, 11);
             ThawGraphFixture.Compact(stream, 1);
-            for (short index = 0; index < 8; index++) ThawGraphFixture.Compact(stream, index);
+            for (short index = 0; index < 8; index++)
+            {
+                ThawGraphFixture.Compact(stream, index);
+            }
         }), 3, []);
         var graph = Parse(ThawGraphFixture.Graph(1, 1, stream =>
         {
@@ -103,7 +110,7 @@ public sealed class ThawGraphResolutionTests
     public void UnknownLoaderClass_DoesNotGuessAResourceMap()
     {
         Assert.Throws<NotSupportedException>(() =>
-            ThawGraphBundleFile.Parse(ThawGraphFixture.Bundle(ThawGraphFixture.Images()), [0, 1, 2]));
+            ThawGraphBundleFile.Parse(ThawGraphFixture.Bundle(ThawGraphFixture.Images()), [0, 1, 2], token: TestContext.Current.CancellationToken));
     }
 
     private static ThawGraphFile Parse(byte[] bytes, int member, IReadOnlyList<ThawGraphExternalTable> tables)

@@ -116,7 +116,9 @@ public class ColumnUnshifterTests
             var row = Activator.CreateInstance(rowListType)!;
             var addPixel = rowListType.GetMethod("Add")!;
             foreach (var color in sourceRow)
+            {
                 addPixel.Invoke(row, [MakeColor(color.r, color.g, color.b)]);
+            }
 
             addRow.Invoke(canvas, [row]);
         }
@@ -139,9 +141,13 @@ public class ColumnUnshifterTests
             for (var x = 0; x < width; x++)
             {
                 if (y == 0 && x == width - 1)
+                {
                     addPixel.Invoke(row, [MakeColor(mr, mg, mb)]);
+                }
                 else
+                {
                     addPixel.Invoke(row, [MakeColor(128, 128, 128)]);
+                }
             }
 
             addRow.Invoke(canvas, [row]);

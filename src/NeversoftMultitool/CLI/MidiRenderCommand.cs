@@ -16,11 +16,11 @@ public static class MidiRenderCommand
             Description = "WAV and full MIDI/provenance manifest directory"
         };
         var library = new Option<string>("--library")
-            { Required = true, Description = "FluidSynth 2.x native library beside its dependencies" };
+        { Required = true, Description = "FluidSynth 2.x native library beside its dependencies" };
         var font = new Option<string>("--soundfont")
-            { Required = true, Description = "SoundFont bank defining the audition instruments" };
+        { Required = true, Description = "SoundFont bank defining the audition instruments" };
         var sequence = new Option<int?>("--sequence-index")
-            { Description = "Independent sequence selection for format-2 MIDI" };
+        { Description = "Independent sequence selection for format-2 MIDI" };
         var command = new Command("midi-render",
             "Render MIDI events and complete instrument releases to WAV using a selected SoundFont");
         command.Arguments.Add(input);

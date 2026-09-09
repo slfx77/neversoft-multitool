@@ -87,7 +87,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor);
 
         Assert.NotNull(placements);
-        Assert.Equal(2, placements!.Count);
+        Assert.Equal(2, placements.Count);
         var sPlacement = Assert.Single(placements[0]);
         Assert.Equal(new Vector3(900f / Divisor, 0f, 0f), sPlacement.Transform.Translation);
     }
@@ -107,7 +107,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor, terrain);
 
         Assert.NotNull(placements);
-        var placement = Assert.Single(Assert.Single(placements!).Value);
+        var placement = Assert.Single(Assert.Single(placements).Value);
         Assert.Equal(0f, placement.Transform.Translation.Y, 3); // authored Y, no snap
     }
 
@@ -124,7 +124,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor, terrain);
 
         Assert.NotNull(placements);
-        var placement = Assert.Single(Assert.Single(placements!).Value);
+        var placement = Assert.Single(Assert.Single(placements).Value);
         // Native (+Y down): origin snaps to groundY − 128/divisor; glTF flips Y.
         Assert.Equal(-(500f - 128f / Divisor), placement.Transform.Translation.Y, 2);
     }
@@ -150,7 +150,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor);
 
         Assert.NotNull(placements);
-        Assert.Equal(2, placements!.Count); // types 4 and 5 placed; 17 skipped
+        Assert.Equal(2, placements.Count); // types 4 and 5 placed; 17 skipped
     }
 
     [Fact]
@@ -201,14 +201,14 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var trg = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, "l1a1");
         Assert.NotNull(trg);
 
-        var placements = PsxPowerupPlacementResolver.Resolve(trg, items!.File, Divisor);
+        var placements = PsxPowerupPlacementResolver.Resolve(trg, items.File, Divisor);
         Assert.NotNull(placements);
 
         // Placement count == count of POWERUP nodes whose pickupType resolves to
         // a mesh present in this build's items.psx.
         var placed = placements.Values.Sum(list => list.Count);
-        var expected = trg!.Nodes.Count(node =>
-            node.TypeId == TrgNodeMetadata.TypePowerup && node.PickupType is { } t
+        var expected = trg.Nodes.Count(node =>
+            node is { TypeId: TrgNodeMetadata.TypePowerup, PickupType: { } t }
                                                        && PsxPowerupPlacementResolver.Resolve(
                                                            BuildTrg(true, Powerup(0, t, 0, 0, 0)), items.File,
                                                            Divisor) != null);
@@ -239,7 +239,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor);
 
         Assert.NotNull(placements);
-        var entry = Assert.Single(placements!);
+        var entry = Assert.Single(placements);
         Assert.Equal(1, entry.Key); // Itm_Tape01's items object index
         Assert.Equal(3, Assert.Single(entry.Value).TriggerNodeIndex);
     }
@@ -255,7 +255,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor);
 
         Assert.NotNull(placements);
-        Assert.Equal(2, Assert.Single(placements!).Key); // Videotape_01's index
+        Assert.Equal(2, Assert.Single(placements).Key); // Videotape_01's index
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor);
 
         Assert.NotNull(placements);
-        Assert.Equal(1, Assert.Single(placements!).Key); // placeholder's index
+        Assert.Equal(1, Assert.Single(placements).Key); // placeholder's index
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
         var placements = PsxPowerupPlacementResolver.Resolve(trg, items, Divisor);
 
         Assert.NotNull(placements);
-        var entry = Assert.Single(placements!);
+        var entry = Assert.Single(placements);
         Assert.Equal(1, entry.Key);
         Assert.Equal(2, entry.Value.Count); // both types collapse onto it
     }

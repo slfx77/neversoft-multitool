@@ -49,7 +49,7 @@ public sealed class PsxTrgBootScriptBankTests(TestPaths paths)
         var path = paths.FindSampleFile(build, fileName);
         Assert.SkipWhen(path == null, $"{build} {fileName} sample not available");
 
-        var source = new FileSystemAssetSource(path!);
+        var source = new FileSystemAssetSource(path);
         Assert.True(
             MeshCompanionResolver.TryResolvePsxLevelCompanions(source, fileName, out var companions),
             "the region should still resolve as a level even when it has no bank");
@@ -68,7 +68,7 @@ public sealed class PsxTrgBootScriptBankTests(TestPaths paths)
         Assert.SkipWhen(path == null, "THPS2 skdown_2.psx sample not available");
 
         Assert.True(MeshCompanionResolver.HasSupportedLevelObjectCompanion(
-            new FileSystemAssetSource(path!), "skdown_2.psx"));
+            new FileSystemAssetSource(path), "skdown_2.psx"));
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ public sealed class PsxTrgBootScriptBankTests(TestPaths paths)
         Assert.SkipWhen(path == null, "Apocalypse city_2.psx sample not available");
 
         var resolved = MeshCompanionResolver.TryResolvePsxLevelCompanions(
-            new FileSystemAssetSource(path!), "city_2.psx", out var companions);
+            new FileSystemAssetSource(path), "city_2.psx", out var companions);
         Assert.False(
             resolved && companions.BankCompanionName.Length > 0,
             "a chunk must not pick up the level's shared object bank");

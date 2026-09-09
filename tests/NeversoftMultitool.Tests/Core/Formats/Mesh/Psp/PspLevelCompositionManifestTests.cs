@@ -32,7 +32,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         Assert.False(PspLevelCompositionManifest.TryParse(
             duplicate,
             PspLevelCompositionManifest.Game.Thug2Remix,
-            out _));
+            out _, cancellationToken: TestContext.Current.CancellationToken));
 
         var wrongOrder = SyntheticManifest(
             PspLevelCompositionManifest.Game.Thug2Remix,
@@ -40,7 +40,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         Assert.False(PspLevelCompositionManifest.TryParse(
             wrongOrder,
             PspLevelCompositionManifest.Game.Thug2Remix,
-            out _));
+            out _, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -54,14 +54,14 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         Assert.False(PspLevelCompositionManifest.TryParse(
             mismatch,
             PspLevelCompositionManifest.Game.Project8,
-            out _));
+            out _, cancellationToken: TestContext.Current.CancellationToken));
 
         var truncated = SyntheticManifest(PspLevelCompositionManifest.Game.Project8);
         truncated.Tokens.RemoveAt(truncated.Tokens.Count - 1);
         Assert.False(PspLevelCompositionManifest.TryParse(
             truncated,
             PspLevelCompositionManifest.Game.Project8,
-            out _));
+            out _, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         foreach (var game in Enum.GetValues<PspLevelCompositionManifest.Game>())
         {
             var manifest = SyntheticManifest(game, includeSky: false);
-            Assert.True(PspLevelCompositionManifest.TryParse(manifest, game, out var entries));
+            Assert.True(PspLevelCompositionManifest.TryParse(manifest, game, out var entries, cancellationToken: TestContext.Current.CancellationToken));
             var entry = Assert.Single(entries);
             Assert.Equal("level_test", entry.StructureName, true);
             Assert.Equal("test", entry.LevelName);
@@ -289,11 +289,13 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temporaryRoot))
+            {
                 Directory.Delete(temporaryRoot, true);
+            }
         }
     }
 
-    private ModelDocument Parse(string path)
+    private static ModelDocument Parse(string path)
     {
         var source = new FileSystemAssetSource(path);
         return new MeshModelParser().Parse(new MeshImportRequest
@@ -356,21 +358,33 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
             tokens.Add(Integer(0));
             tokens.Add(Token(QbTokenType.EndOfLine));
             if (putSkyAfterMain)
+            {
                 AddCall(tokens, "level", "is_net");
+            }
+
             AddCall(tokens, "sky");
             if (!putSkyAfterMain)
+            {
                 AddCall(tokens, "level", "is_net");
+            }
+
             AddCall(tokens, "level");
         }
         else
         {
             if (putSkyAfterMain)
+            {
                 AddCall(tokens, "level", "is_dictionary");
+            }
+
             AddCall(tokens, "sky");
             tokens.Add(Name("park_editor"));
             tokens.Add(Token(QbTokenType.EndOfLine));
             if (!putSkyAfterMain)
+            {
                 AddCall(tokens, "level", "is_dictionary");
+            }
+
             AddCall(tokens, "outer_shell", "no_supersectors");
             AddCall(tokens, "level", "is_net");
             AddCall(tokens, "level");
@@ -400,9 +414,15 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         AddMember(tokens, "load_script", Name("Load_Test"));
         AddMember(tokens, "level", String("test"));
         if (includeSky)
+        {
             AddMember(tokens, "sky", String("test_sky"));
+        }
+
         if (game == PspLevelCompositionManifest.Game.Project8)
+        {
             AddMember(tokens, "is_streaming_level", Integer(1));
+        }
+
         tokens.Add(Token(QbTokenType.EndStruct));
         tokens.Add(Token(QbTokenType.EndOfLine));
         tokens.Add(Token(QbTokenType.EndOfFile));
@@ -424,7 +444,10 @@ public sealed class PspLevelCompositionManifestTests(TestPaths paths)
         tokens.Add(Token(QbTokenType.Arg));
         tokens.Add(Name(value));
         foreach (var flag in flags)
+        {
             tokens.Add(Name(flag));
+        }
+
         tokens.Add(Token(QbTokenType.EndOfLine));
     }
 

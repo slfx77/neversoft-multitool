@@ -184,29 +184,4 @@ public static class Ps2SkeletonFile
                                          && float.IsFinite(value.M43) && float.IsFinite(value.M44);
     }
 
-    /// <summary>
-    ///     Check if data looks like a valid PS2 skeleton file.
-    /// </summary>
-    public static bool IsPs2Skeleton(byte[] data)
-    {
-        if (data.Length < 12)
-        {
-            return false;
-        }
-
-        var version = BitConverter.ToInt32(data, 0);
-        if (version < 2 || version > 10)
-        {
-            return false;
-        }
-
-        var numBones = BitConverter.ToInt32(data, 8);
-        if (numBones <= 0 || numBones > 256)
-        {
-            return false;
-        }
-        // Minimum size: 12 header + 3 name tables + poses
-        var minSize = 12 + numBones * 12 + numBones * 32;
-        return data.Length >= minSize;
-    }
 }

@@ -11,8 +11,8 @@ public sealed class GbcThps1SpriteProgramCatalog
     public const int CommandCount = 872;
     public const int ProgramRegionBytes = 1709;
 
-    public const string Scope =
-        "All source-owned general object programs. Structural control paths assume external consumers are ready; actor selection, applied artwork, physics, sound and call timing are separate boundaries";
+    // Scope: All source-owned general object programs. Structural control paths assume external consumers are
+    // ready; actor selection, applied artwork, physics, sound and call timing are separate boundaries
 
     private static readonly (string Name, int Operands)[] CommandTypes =
     [
@@ -136,7 +136,7 @@ public sealed class GbcThps1SpriteProgramCatalog
             var pointer = Register(2, 0x5479 + index * 2, 2);
             if (address == 0)
             {
-                return new Program(index, pointer, address, "null", Array.Empty<ushort>(), Array.Empty<LoopEdge>());
+                return new Program(index, pointer, address, "null", [], []);
             }
 
             var pc = address;

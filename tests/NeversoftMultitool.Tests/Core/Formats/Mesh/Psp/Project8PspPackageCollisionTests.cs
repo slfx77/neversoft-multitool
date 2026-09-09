@@ -51,7 +51,7 @@ public sealed class Project8PspPackageCollisionTests
             out var collision));
 
         Assert.NotNull(collision);
-        Assert.Equal(10, collision!.Version);
+        Assert.Equal(10, collision.Version);
         Assert.Equal(3, collision.TotalVertices);
         Assert.Equal(1, collision.TotalTriangles);
         Assert.StartsWith("z_test.pak.psp::", companionName, StringComparison.Ordinal);
@@ -238,7 +238,7 @@ public sealed class Project8PspPackageCollisionTests
         return data;
     }
 
-    private static byte[] BuildV10Collision(IReadOnlyList<Vector3> positions)
+    private static byte[] BuildV10Collision(Vector3[] positions)
     {
         const int objectOffset = 32;
         const int vertexOffset = 96;
@@ -261,8 +261,11 @@ public sealed class Project8PspPackageCollisionTests
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(objectOffset + 48), 0);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(objectOffset + 56), 0);
 
-        for (var index = 0; index < positions.Count; index++)
+        for (var index = 0; index < positions.Length; index++)
+        {
             WriteVector3(data, vertexOffset + index * 12, positions[index]);
+        }
+
         data[intensityOffset] = 0xFF;
         data[intensityOffset + 1] = 0xFF;
         data[intensityOffset + 2] = 0xFF;

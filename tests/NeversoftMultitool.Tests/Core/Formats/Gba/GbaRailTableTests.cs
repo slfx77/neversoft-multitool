@@ -28,7 +28,7 @@ public sealed class GbaRailTableTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
-        var table = GbaRailTable.Read(rom!);
+        var table = GbaRailTable.Read(rom);
         Assert.Equal(83, table.Sets.Count);
         Assert.Equal(82, table.Sets.Count(s => s.Count > 0));
         Assert.Equal(67, table.Profiles.Count);
@@ -54,7 +54,10 @@ public sealed class GbaRailTableTests(TestPaths paths)
         foreach (var placement in table.Sets.SelectMany(s => s))
         {
             if (placement.ParameterRange() is not var (t0, t1))
+            {
                 continue;
+            }
+
             foreach (var t in new[] { t0, t1 })
             {
                 var product = (long)placement.Profile.C1 * t;
@@ -63,8 +66,10 @@ public sealed class GbaRailTableTests(TestPaths paths)
                 var floor = (int)Math.Floor(x / (double)GbaRailTable.CellSpan);
                 var divided = GbaRailTable.Profile.DivideByCell(x);
                 Assert.InRange(divided - floor, -1, 1);
-                if ((x >= 0 && x < 0x20000FFF) || (x < 0 && x % GbaRailTable.CellSpan != 0))
+                if ((x is >= 0 and < 0x20000FFF) || (x < 0 && x % GbaRailTable.CellSpan != 0))
+                {
                     Assert.Equal(floor, divided);
+                }
             }
         }
 
@@ -72,14 +77,14 @@ public sealed class GbaRailTableTests(TestPaths paths)
         Assert.Equal(
             [25, 26, 27, 28, 29, 32, 33, 34],
             Enumerable.Range(0, GbaCollisionSurface.MaterialTableCount)
-                .Where(m => GbaRailTable.IsRailMaterial(rom!, m)));
+                .Where(m => GbaRailTable.IsRailMaterial(rom, m)));
     }
 
     /// <summary>
     ///     The control that decides whether the decode is real: grind-gap records
     ///     come in start/end pairs and the rail runs between them, so a grind gap's
-    ///     record should sit ON a rail line far more often than chance — and than
-    ///     the same cells drawn from randomly chosen other sets.
+    ///     record should sit ON a rail line far more often than would be expected by
+    ///     chance, or for the same cells drawn from other randomly chosen sets.
     /// </summary>
     [CorpusFact]
     public void GrindGapsSitOnTheDecodedRailLinesAndNotOnShuffledOnes()
@@ -87,8 +92,8 @@ public sealed class GbaRailTableTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
-        var table = GbaRailTable.Read(rom!);
-        var categories = GbaGapTable.CategoriesOf(GbaGapTable.Find(rom!));
+        var table = GbaRailTable.Read(rom);
+        var categories = GbaGapTable.CategoriesOf(GbaGapTable.Find(rom));
         var rng = new Random(12345);
 
         var railCells = 0;
@@ -98,9 +103,9 @@ public sealed class GbaRailTableTests(TestPaths paths)
         var randomNear = 0;
         var randomTotal = 0;
         var perLevel = new List<int>();
-        foreach (var offset in GbaLevelEntityTable.FindLevelRecordOffsets(rom!))
+        foreach (var offset in GbaLevelEntityTable.FindLevelRecordOffsets(rom))
         {
-            var grid = GbaCollisionSurface.TryLoad(rom!, offset)!;
+            var grid = GbaCollisionSurface.TryLoad(rom, offset)!;
             var lines = new List<(double, double, double, double)>();
             var control = new List<(double, double, double, double)>();
             var levelRail = 0;
@@ -109,9 +114,12 @@ public sealed class GbaRailTableTests(TestPaths paths)
                 for (var x = 0; x < grid.Width; x++)
                 {
                     cells++;
-                    var placements = GbaRailTable.PlacementsInCell(rom!, table, grid, x, y);
+                    var placements = GbaRailTable.PlacementsInCell(rom, table, grid, x, y);
                     if (placements.Count == 0)
+                    {
                         continue;
+                    }
+
                     levelRail++;
                     var shape = grid.CellAt(x, y).Shape;
                     lines.AddRange(placements.Select(p => WorldLine(p, shape, x, y)));
@@ -124,7 +132,7 @@ public sealed class GbaRailTableTests(TestPaths paths)
             railCells += levelRail;
             perLevel.Add(levelRail);
 
-            foreach (var e in GbaLevelEntityTable.TryRead(rom!, offset) ?? [])
+            foreach (var e in GbaLevelEntityTable.TryRead(rom, offset) ?? [])
             {
                 var category = e.IsGap ? categories.GetValueOrDefault(e.GapId) ?? "OTHER GAPS" : "COLLECTIBLES";
                 var (wx, wy) = (e.WorldX / 16.0, e.WorldY / 16.0);
@@ -139,7 +147,9 @@ public sealed class GbaRailTableTests(TestPaths paths)
                 randomTotal++;
                 if (lines.Any(l =>
                         Distance(rng.NextDouble() * grid.Width * 3, rng.NextDouble() * grid.Height * 3, l) <= NearRail))
+                {
                     randomNear++;
+                }
             }
         }
 
@@ -162,11 +172,11 @@ public sealed class GbaRailTableTests(TestPaths paths)
     {
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
-        var carve = GbaLevelCarver.Carve(rom!);
+        var carve = GbaLevelCarver.Carve(rom);
         var record = carve[0].Data;
-        var offset = GbaLevelCarver.FindRecordOffset(rom!, record);
+        var offset = GbaLevelCarver.FindRecordOffset(rom, record);
 
-        var hangar = Convert(rom!, record, offset, null);
+        var hangar = Convert(rom, record, offset, null);
         Assert.Equal(14739, GbaLevels.SurfaceTriangles(hangar));
 
         var group = GbaLevels.Group(hangar, GbaRailGeometryWriter.GroupId);
@@ -175,19 +185,21 @@ public sealed class GbaRailTableTests(TestPaths paths)
         Assert.Equal("Rails (66 cells)", group.Label);
 
         // Twelve triangles per bar, four bars per placement.
-        var table = GbaRailTable.Read(rom!);
-        var grid = GbaCollisionSurface.TryLoad(rom!, offset)!;
+        var table = GbaRailTable.Read(rom);
+        var grid = GbaCollisionSurface.TryLoad(rom, offset)!;
         var placements = 0;
         for (var y = 0; y < grid.Height; y++)
         {
             for (var x = 0; x < grid.Width; x++)
-                placements += GbaRailTable.PlacementsInCell(rom!, table, grid, x, y).Count;
+            {
+                placements += GbaRailTable.PlacementsInCell(rom, table, grid, x, y).Count;
+            }
         }
 
         Assert.Equal(placements * 4 * 12, GbaLevels.RailTriangles(hangar));
 
         // The override turns the group off without removing the geometry.
-        var off = Convert(rom!, record, offset,
+        var off = Convert(rom, record, offset,
             new Dictionary<string, bool> { [GbaRailGeometryWriter.GroupId] = false });
         Assert.False(GbaLevels.Group(off, GbaRailGeometryWriter.GroupId).IsEnabled);
         Assert.Equal(GbaLevels.RailTriangles(hangar), GbaLevels.RailTriangles(off));
@@ -198,14 +210,14 @@ public sealed class GbaRailTableTests(TestPaths paths)
                      .Select(i => (i % grid.Width, i / grid.Width)))
         {
             var shape = grid.CellAt(x, y).Shape;
-            foreach (var p in GbaRailTable.PlacementsInCell(rom!, table, grid, x, y))
+            foreach (var p in GbaRailTable.PlacementsInCell(rom, table, grid, x, y))
             {
                 var (t0, t1) = p.ParameterRange()!.Value;
                 foreach (var t in new[] { t0, t1 })
                 {
                     var (a, b, h) = p.PointAt(t);
                     var (u, v) = GbaCollisionSurface.InverseShapeTransform(shape, a, b);
-                    var ground = grid.HeightAt(rom!, x, y, u, v);
+                    var ground = grid.HeightAt(rom, x, y, u, v);
                     Assert.InRange((h - ground) / 4096.0, -0.5, 10.0);
                 }
             }

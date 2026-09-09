@@ -184,7 +184,6 @@ public static class XbxImgFile
     private static int MortonIndex(int x, int y, int width, int height)
     {
         // Build bit masks for x and y based on the smaller dimension
-        var index = 0;
         var bit = 1;
         int maskX = 0, maskY = 0;
         int w = width, h = height;
@@ -209,9 +208,7 @@ public static class XbxImgFile
         // Spread x bits into maskX positions
         var spreadX = SpreadBits(x, maskX);
         var spreadY = SpreadBits(y, maskY);
-        index = spreadX | spreadY;
-
-        return index;
+        return spreadX | spreadY;
     }
 
     /// <summary>

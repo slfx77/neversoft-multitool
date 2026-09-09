@@ -25,6 +25,11 @@ public static class J2MeResourceArchive
         return TryReadIndex(stream, out _);
     }
 
+    public static bool IsArchive(ReadOnlySpan<byte> data)
+    {
+        return TryValidateIndex(data, data.Length);
+    }
+
     /// <summary>The generic .raw suffix alone is not evidence of a mobile resource bundle.</summary>
     public static bool IsResourceFileName(string path)
     {
@@ -44,11 +49,6 @@ public static class J2MeResourceArchive
         return number.Length > 0 && number[0] != '0' &&
                int.TryParse(number, NumberStyles.None,
                    CultureInfo.InvariantCulture, out var index) && index is >= 2 and <= 255;
-    }
-
-    public static bool IsArchive(ReadOnlySpan<byte> data)
-    {
-        return TryValidateIndex(data, data.Length, out _);
     }
 
     public static List<ArchiveEntry> GetFileList(string filePath)
@@ -169,19 +169,18 @@ public static class J2MeResourceArchive
         index = new byte[indexLength];
         header.CopyTo(index);
         stream.ReadExactly(index.AsSpan(HeaderSize));
-        return TryValidateIndex(index, stream.Length, out _);
+        return TryValidateIndex(index, stream.Length);
     }
 
-    private static bool TryValidateIndex(ReadOnlySpan<byte> index, long fileLength, out int indexLength)
+    private static bool TryValidateIndex(ReadOnlySpan<byte> index, long fileLength)
     {
-        indexLength = 0;
         if (index.Length < HeaderSize || index[4] == 0 ||
             BinaryPrimitives.ReadUInt32BigEndian(index) != fileLength - 4)
         {
             return false;
         }
 
-        indexLength = HeaderSize + index[4] * RecordSize;
+        var indexLength = HeaderSize + index[4] * RecordSize;
         if (index.Length < indexLength)
         {
             return false;
@@ -217,7 +216,7 @@ public static class J2MeResourceArchive
 
     private static string GetExtension(ReadOnlySpan<byte> prefix, long length)
     {
-        if (prefix.Length >= 33 && prefix[0] == 0x89 && prefix.Slice(1, 7).SequenceEqual("PNG\r\n\x1a\n"u8) &&
+        if (prefix.Length >= 33 && prefix[0] == 0x89 && prefix.Slice(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8) &&
             BinaryPrimitives.ReadUInt32BigEndian(prefix[8..]) == 13 &&
             prefix.Slice(12, 4).SequenceEqual("IHDR"u8))
         {

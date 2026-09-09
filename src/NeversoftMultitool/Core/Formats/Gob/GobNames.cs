@@ -39,7 +39,7 @@ public static class GobNames
     /// </summary>
     public static string? TryResolve(uint nameCrc)
     {
-        return Names.TryGetValue(nameCrc, out var name) ? name : null;
+        return Names.GetValueOrDefault(nameCrc);
     }
 
     /// <summary>The container's key for a name: CRC-32 of its lowercased spelling.</summary>

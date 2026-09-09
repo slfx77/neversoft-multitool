@@ -43,7 +43,9 @@ public sealed class Ps2GeomCommandEntryCancellationTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -48,7 +48,7 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///         <b>Whose page.</b> A pro skater's page is exactly one slot-8 option
 ///         plus one deck entry: the roster keeps pro <i>k</i>'s outfit byte at
 ///         <c>2k</c> (its alternate outfit is <c>2k + 1</c>), so
-///         <see cref="ProOption" /> names the faithful default and
+///         <c>2k</c> is the faithful default and
 ///         <see cref="TryBuildRider" /> builds it; the deck index is a stated choice
 ///         (its initialiser was not traced). Slots 0-7 are read only for the custom
 ///         skater. The decal parts 8-10 index OBJ entries 4-7, which every level
@@ -95,7 +95,7 @@ public static class GbaThps4RiderTexturePage
     /// </summary>
     public const int LevelPaletteTable = 0x080B0D98;
 
-    public const int LevelPaletteRecordBytes = 60;
+    // Each native level palette record occupies 60 bytes.
     public const int LevelPalettePointerField = 0x30;
     public const int DecalPaletteEntries = 4;
 
@@ -111,12 +111,6 @@ public static class GbaThps4RiderTexturePage
     private const int PageBytes = PageSize * PageSize;
     private const int MaxListLength = 32;
     private const int MaxOptions = 128;
-
-    /// <summary>The slot-8 option a pro wears by default: outfit byte <c>2k</c>.</summary>
-    public static int ProOption(int pro)
-    {
-        return pro * 2;
-    }
 
     /// <summary>The seven palette sizes, in part order.</summary>
     public static IReadOnlyList<int> PaletteSizes(ReadOnlySpan<byte> rom)

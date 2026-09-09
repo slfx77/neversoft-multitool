@@ -148,9 +148,13 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
             {
                 Assert.NotNull(binding);
                 if (binding.PoolKind == NgcCollisionPositionPoolKind.StaticScene)
+                {
                     acceptedStatic++;
+                }
                 else
+                {
                     acceptedSkin++;
+                }
             }
             else if (collision.TotalFaces == 0)
             {
@@ -256,8 +260,7 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         Assert.Equal(45, overlay.TriangleCount);
         Assert.Equal(baseline.TriangleCount + 45, overlaid.TriangleCount);
         Assert.Contains(overlaid.Materials,
-            static material => material.Name == "collision_overlay"
-                               && material.AlphaMode == ModelAlphaMode.Blend);
+            static material => material is { Name: "collision_overlay", AlphaMode: ModelAlphaMode.Blend });
         var (overlayGlb, overlayTriangles) = ModelExportService.BuildGlbBytes(overlaid);
         Assert.NotNull(overlayGlb);
         Assert.Equal(overlaid.TriangleCount, overlayTriangles);
@@ -322,7 +325,9 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temp))
+            {
                 Directory.Delete(temp, true);
+            }
         }
     }
 
@@ -362,7 +367,9 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temp))
+            {
                 Directory.Delete(temp, true);
+            }
         }
     }
 
@@ -434,7 +441,10 @@ public sealed class NgcCollisionBindingTests(TestPaths paths)
     private string? FindCanonicalFile(string fileName)
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var root = Path.Combine(paths.SampleBuildsDir, BuildName);
         return paths.FindSampleFiles(BuildName, fileName)
             .FirstOrDefault(file =>

@@ -27,7 +27,7 @@ namespace NeversoftMultitool.Core.Formats.Gba;
 ///     <para>
 ///         <b>Located by content.</b> The table is not addressed by any literal a
 ///         scan could anchor on, so it is found by its own shape: a 12-byte-strided run
-///         that starts on a category header, whose every name pointer resolves to a
+///         that starts on a category header, where each name pointer resolves to a
 ///         printable NUL-terminated string inside the ROM, ending on the terminator.
 ///         THPS2 yields one such run — 215 entries, 41 categories, 174 named gaps, ids
 ///         0 to 7400 — and all 388 gap entities across its 14 level records resolve in

@@ -9,6 +9,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Rle;
 
 public class BitmapFileTests(TestPaths paths)
 {
+    private static readonly string[] ImagePatterns = ["*.png", "*.jpg", "*.jpeg", "*.gif"];
+
     private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)";
     private const string Thug2Ps2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
@@ -19,11 +21,11 @@ public class BitmapFileTests(TestPaths paths)
         var bmpPath = paths.FindSampleFile(Thps2Dc, "ABUTTON.BMP");
         Assert.SkipWhen(bmpPath == null, "ABUTTON.BMP not available");
 
-        var result = BitmapFile.Convert(File.ReadAllBytes(bmpPath!), bmpPath!);
+        var result = BitmapFile.Convert(File.ReadAllBytes(bmpPath), bmpPath);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.NotNull(result.RgbaPixels);
-        Assert.True(result.Width > 0 && result.Height > 0);
+        Assert.True(result is { Width: > 0, Height: > 0 });
         Assert.Equal(result.Width * result.Height * 4, result.RgbaPixels!.Length);
     }
 
@@ -37,18 +39,22 @@ public class BitmapFileTests(TestPaths paths)
         var tgaPath = paths.FindSampleFile(Thug2Ps2, "thps3_bannericon_01.tga");
         Assert.SkipWhen(tgaPath == null, "thps3_bannericon_01.tga not available");
 
-        var result = BitmapFile.Convert(File.ReadAllBytes(tgaPath!), tgaPath!);
+        var result = BitmapFile.Convert(File.ReadAllBytes(tgaPath), tgaPath);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.NotNull(result.RgbaPixels);
         Assert.Equal(96, result.Width);
         Assert.Equal(32, result.Height);
 
-        // Alpha must survive the decode: a banner icon has transparent pixels.
+        // Alpha must survive decoding: a banner icon has transparent pixels.
         var hasTransparency = false;
         for (var i = 3; i < result.RgbaPixels!.Length; i += 4)
         {
-            if (result.RgbaPixels[i] == 255) continue;
+            if (result.RgbaPixels[i] == 255)
+            {
+                continue;
+            }
+
             hasTransparency = true;
             break;
         }
@@ -66,7 +72,7 @@ public class BitmapFileTests(TestPaths paths)
         var bmpPath = paths.FindSampleFile(Thps2Dc, "LOADBAR.BMP");
         Assert.SkipWhen(bmpPath == null, "LOADBAR.BMP not available");
 
-        var result = BitmapFile.Convert(File.ReadAllBytes(bmpPath!), bmpPath!);
+        var result = BitmapFile.Convert(File.ReadAllBytes(bmpPath), bmpPath);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(416, result.Width);
@@ -132,7 +138,7 @@ public class BitmapFileTests(TestPaths paths)
 
         var files = Directory.EnumerateDirectories(paths.SampleBuildsDir!)
             .Where(static build => !Path.GetFileName(build).Contains(", GBA -", StringComparison.OrdinalIgnoreCase))
-            .SelectMany(static build => new[] { "*.png", "*.jpg", "*.jpeg", "*.gif" }
+            .SelectMany(static build => ImagePatterns
                 .SelectMany(pattern => Directory.EnumerateFiles(build, pattern, SearchOption.AllDirectories)))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
@@ -148,9 +154,14 @@ public class BitmapFileTests(TestPaths paths)
             if (data.Length == 0)
             {
                 if (!result.Success && BitmapFile.DetectWidth(data, file) == 0)
+                {
                     emptyRejected++;
+                }
                 else
+                {
                     failures.Add($"{Path.GetRelativePath(paths.SampleBuildsDir!, file)}: empty file was accepted");
+                }
+
                 continue;
             }
 
@@ -233,11 +244,18 @@ public class BitmapFileTests(TestPaths paths)
         using var image = new Image<Rgba32>(2, 1, new Rgba32(20, 40, 60, 128));
         using var stream = new MemoryStream();
         if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
             image.SaveAsPng(stream);
+        }
         else if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+        {
             image.Save(stream, new GifEncoder());
+        }
         else
+        {
             image.Save(stream, new JpegEncoder());
+        }
+
         return stream.ToArray();
     }
 }

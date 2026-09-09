@@ -9,8 +9,8 @@ public static class FluidSynthMidiRenderer
     public const int SampleRate = 22050;
     public const int MaximumSongSeconds = 600;
     public const int MaximumReleaseSeconds = 120;
-    public const double Gain = 0.2;
-    public const int Polyphony = 1024;
+    public const double RenderGain = 0.2;
+    public const int RenderPolyphony = 1024;
 
     /// <summary>Writes interleaved little-endian stereo PCM16. The caller owns output staging and its WAV header.</summary>
     public static Result Render(StandardMidiFile midi, Stream pcm, string libraryPath, string soundFontPath,
@@ -103,7 +103,7 @@ public static class FluidSynthMidiRenderer
             } while (synth.ActiveVoices != 0);
 
             return new Result(synth.Version, sequence, endFrame, releaseFrames, endFrame + releaseFrames,
-                events, SampleRate, Gain, Polyphony, presets);
+                events, SampleRate, RenderGain, RenderPolyphony, presets);
 
             void Write(int frames)
             {
@@ -264,11 +264,11 @@ public static class FluidSynthMidiRenderer
                 var num = Bind<SettingNumber>("fluid_settings_setnum");
                 var integer = Bind<SettingInteger>("fluid_settings_setint");
                 Check(num(_settings, "synth.sample-rate", SampleRate));
-                Check(num(_settings, "synth.gain", Gain));
+                Check(num(_settings, "synth.gain", RenderGain));
                 Check(integer(_settings, "synth.reverb.active", 0));
                 Check(integer(_settings, "synth.chorus.active", 0));
                 Check(integer(_settings, "synth.cpu-cores", 1));
-                Check(integer(_settings, "synth.polyphony", Polyphony));
+                Check(integer(_settings, "synth.polyphony", RenderPolyphony));
                 _synth = Bind<CreateSynth>("new_fluid_synth")(_settings);
                 if (_synth == 0)
                 {
@@ -311,7 +311,7 @@ public static class FluidSynthMidiRenderer
             }
         }
 
-        public void Event(StandardMidiFile.Event item)
+        public void Event(StandardMidiFile.MidiEvent item)
         {
             var channel = item.Channel;
             var data = item.Payload;
@@ -345,7 +345,7 @@ public static class FluidSynthMidiRenderer
             }
         }
 
-        public PresetSelection Preset(int channel, StandardMidiFile.Event? item = null)
+        public PresetSelection Preset(int channel, StandardMidiFile.MidiEvent? item = null)
         {
             Check(_getProgram(_synth, channel, out _, out var bank, out var program));
             // get_program retains the requested program after fallback. Query

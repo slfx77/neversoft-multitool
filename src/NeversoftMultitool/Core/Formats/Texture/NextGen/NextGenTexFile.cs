@@ -714,7 +714,12 @@ public static class NextGenTexFile
             }
 
             auxStride = (dataStart - auxOffset) / count;
-            var expectedAuxStride = platform == 2 ? 24 : recordSize == 32 ? 40 : 52;
+            var expectedAuxStride = (platform, recordSize) switch
+            {
+                (2, _) => 24,
+                (_, 32) => 40,
+                _ => 52
+            };
             if (auxStride != expectedAuxStride)
             {
                 error = $"Unexpected auxiliary descriptor stride {auxStride}";

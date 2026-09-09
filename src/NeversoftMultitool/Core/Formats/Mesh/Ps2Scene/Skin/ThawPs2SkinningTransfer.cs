@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
@@ -97,17 +98,6 @@ internal static class ThawPs2SkinningTransfer
             },
             skinnedVertexCount,
             totalVertexCount);
-    }
-
-    public static Result? TryApplyFromCompanion(Scene.Ps2Scene ps2Scene, string ps2SkinPath, Ps2Skeleton skeleton)
-    {
-        var companionPath = TryFindPcSkinCompanion(ps2SkinPath);
-        if (companionPath is null)
-        {
-            return null;
-        }
-
-        return Apply(ps2Scene, ThawSceneFile.Parse(companionPath), skeleton);
     }
 
     /// <summary>
@@ -258,55 +248,10 @@ internal static class ThawPs2SkinningTransfer
         return length > 0.0001f ? value / length : Vector3.UnitY;
     }
 
-    private static string? TryFindPcSkinCompanion(string ps2SkinPath)
-    {
-        var dir = Path.GetDirectoryName(ps2SkinPath);
-        if (dir is null)
-        {
-            return null;
-        }
-
-        var stem = Path.GetFileName(ps2SkinPath);
-        if (stem.EndsWith(".skin.ps2", StringComparison.OrdinalIgnoreCase))
-        {
-            stem = stem[..^".skin.ps2".Length];
-        }
-        else
-        {
-            stem = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(stem));
-        }
-
-        var directMatch = CompanionSearch.FindCompanion(dir, stem, [".skin.wpc", ".skin.xbx"], ["SKIN", "Models"]);
-        if (directMatch != null)
-        {
-            return directMatch;
-        }
-
-        var ancestor = dir;
-        for (var depth = 0; depth < 4 && ancestor != null; depth++)
-        {
-            var wpcMatch = Directory.EnumerateFiles(ancestor, stem + ".skin.wpc", SearchOption.AllDirectories)
-                .FirstOrDefault(path => !path.Equals(ps2SkinPath, StringComparison.OrdinalIgnoreCase));
-            if (wpcMatch != null)
-            {
-                return wpcMatch;
-            }
-
-            var xbxMatch = Directory.EnumerateFiles(ancestor, stem + ".skin.xbx", SearchOption.AllDirectories)
-                .FirstOrDefault(path => !path.Equals(ps2SkinPath, StringComparison.OrdinalIgnoreCase));
-            if (xbxMatch != null)
-            {
-                return xbxMatch;
-            }
-
-            ancestor = Path.GetDirectoryName(ancestor);
-        }
-
-        return null;
-    }
-
     internal sealed record Result(Scene.Ps2Scene Scene, int SkinnedVertexCount, int TotalVertexCount);
 
+    // Generated equality and hashing read every component of this dictionary key.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private readonly record struct QuantizedPositionKey(int X, int Y, int Z)
     {
         private const float Scale = 1024f;

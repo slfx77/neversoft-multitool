@@ -50,6 +50,8 @@ public sealed class N64RenderBankFileBoundaryTests
     {
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), (uint)childOffsets.Length - 1);
         for (var i = 0; i < childOffsets.Length; i++)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset + 4 + i * 4), childOffsets[i]);
+        }
     }
 }

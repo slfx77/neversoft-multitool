@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -84,6 +85,7 @@ public sealed class PgScenePointChainCacheTests(TestPaths paths)
             var modified = Path.Combine(root, "modified.jar");
             using (var original = ZipFile.OpenRead(input))
             using (var output = ZipFile.Open(modified, ZipArchiveMode.Create))
+            {
                 foreach (var entry in original.Entries)
                 {
                     using var from = entry.Open();
@@ -102,6 +104,7 @@ public sealed class PgScenePointChainCacheTests(TestPaths paths)
                     using var to = output.CreateEntry(entry.FullName).Open();
                     to.Write(bytes);
                 }
+            }
 
             var changed = PgSceneSource.Read(modified);
             Assert.False(changed.IsKnownOriginalPackage);
@@ -111,11 +114,7 @@ public sealed class PgScenePointChainCacheTests(TestPaths paths)
         }
         finally
         {
-            if (Path.GetDirectoryName(root) !=
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) ||
-                !Path.GetFileName(root).StartsWith("pg-cache-test-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected temporary directory.");
-            Directory.Delete(root, true);
+            TestDirectoryCleanup.Delete(root, Path.GetTempPath(), "pg-cache-test-");
         }
     }
 

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -8,6 +9,13 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
 {
+    private static readonly string[] GeometryFields =
+    [
+        "width", "height", "pixelOriginOffsetX", "pixelOriginOffsetY", "objectAnchorX", "objectAnchorY"
+    ];
+    private static readonly string[] SummaryFields = ["decodedFrames", "packedPalettes", "sourceTables", "evidence"];
+    private static readonly string[] SourceFields = ["path", "sha256"];
+
     [Theory]
     [InlineData(null, null, 3392, 2610608)]
     [InlineData(3, 12, 1, 512)]
@@ -40,8 +48,11 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
             Assert.Contains("default source group palette", S(catalog, "selectionPolicy"));
             Assert.Empty(doc.GetProperty("composedPalettes").EnumerateArray());
             EqualJson(expected.GetProperty("rawSources"), doc.GetProperty("rawSources"));
-            foreach (var key in new[] { "decodedFrames", "packedPalettes", "sourceTables", "evidence" })
+            foreach (var key in SummaryFields)
+            {
                 EqualJson(expected.GetProperty(key), catalog.GetProperty(key));
+            }
+
             var wantedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "gbc-sprites-manifest.json" };
             Assert.Equal(10391, doc.GetProperty("rawSources").GetArrayLength());
             foreach (var row in expected.GetProperty("rawSources").EnumerateArray())
@@ -60,17 +71,28 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
                 var wanted = expected.GetProperty("decodedFrames")[index];
                 var actual = decoded[index];
                 Assert.Equal(I(wanted, "templateOffset"), I(actual, "descriptorOffset"));
-                foreach (var key in new[] { "path", "sha256" }) Assert.Equal(S(wanted, key), S(actual, key));
+                foreach (var key in SourceFields)
+                {
+                    Assert.Equal(S(wanted, key), S(actual, key));
+                }
+
                 Assert.Equal(I(wanted, "bytes"), I(actual, "bytes"));
                 CheckBinary(wanted);
             }
 
             Assert.Equal(141, catalog.GetProperty("packedPalettes").GetArrayLength());
-            foreach (var row in expected.GetProperty("packedPalettes").EnumerateArray()) CheckBinary(row);
+            foreach (var row in expected.GetProperty("packedPalettes").EnumerateArray())
+            {
+                CheckBinary(row);
+            }
+
             CheckBinary(expected.GetProperty("sharedBalanceUpload"));
             var shared = catalog.GetProperty("balanceUpload");
-            foreach (var key in new[] { "path", "sha256" })
+            foreach (var key in SourceFields)
+            {
                 Assert.Equal(S(expected.GetProperty("sharedBalanceUpload"), key), S(shared, key));
+            }
+
             Assert.Equal(160, I(shared, "bytes"));
             Assert.Equal("thps3-0e2a", S(shared.GetProperty("source"), "codec"));
             long actualPixels = 0;
@@ -78,8 +100,16 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
             {
                 var ci = I(raster, "contextIndex");
                 var fi = I(raster, "frameIndex");
-                if (context.HasValue) Assert.Equal(context.Value, ci);
-                if (frame.HasValue) Assert.Equal(frame.Value, fi);
+                if (context.HasValue)
+                {
+                    Assert.Equal(context.Value, ci);
+                }
+
+                if (frame.HasValue)
+                {
+                    Assert.Equal(frame.Value, fi);
+                }
+
                 Assert.Equal(fi, I(raster, "sourceFrameIndex"));
                 Assert.Equal(0, I(raster, "clothingIndex"));
                 var path = $"frames/group_{ci:D2}/default_palette/frame_{fi:D4}.png";
@@ -96,12 +126,11 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
                 Assert.Equal(S(wanted, "rgbaSha256"), Hash(rgba));
                 Assert.Equal(Hash(rgba), S(raster, "rgbaSha256"));
                 Assert.Equal(Hash(png), S(raster, "pngSha256"));
-                foreach (var key in new[]
-                         {
-                             "width", "height", "pixelOriginOffsetX", "pixelOriginOffsetY", "objectAnchorX",
-                             "objectAnchorY"
-                         })
+                foreach (var key in GeometryFields)
+                {
                     Assert.Equal(I(wanted, key), I(raster, key));
+                }
+
                 actualPixels += (long)image.Width * image.Height;
             }
 
@@ -140,8 +169,11 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
                          (null, 0, 0), (5, 3, 0), (6, 0, 0), (0, 1681, 0), (3, 13, 0), (4, 8, 0), (3, 12, 1),
                          (-1, null, 0), (0, -1, 0)
                      })
+            {
                 Assert.Equal(1,
                     GbcSpritesCommand.Execute(input, output, selection.Context, selection.Frame, selection.Clothing));
+            }
+
             Assert.False(Directory.Exists(output));
             rom[^1] ^= 1;
             File.WriteAllBytes(input, rom);
@@ -187,14 +219,22 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
         {
             Assert.Equal(expected.EnumerateObject().Count(), actual.EnumerateObject().Count());
             foreach (var property in expected.EnumerateObject())
+            {
                 EqualJson(property.Value, actual.GetProperty(property.Name));
+            }
         }
         else if (expected.ValueKind == JsonValueKind.Array)
         {
             Assert.Equal(expected.GetArrayLength(), actual.GetArrayLength());
-            for (var index = 0; index < expected.GetArrayLength(); index++) EqualJson(expected[index], actual[index]);
+            for (var index = 0; index < expected.GetArrayLength(); index++)
+            {
+                EqualJson(expected[index], actual[index]);
+            }
         }
-        else Assert.Equal(expected.ToString(), actual.ToString());
+        else
+        {
+            Assert.Equal(expected.ToString(), actual.ToString());
+        }
     }
 
     private JsonDocument Golden(string name)
@@ -202,11 +242,11 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
         return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, name)));
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var sample = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(sample == null, "THPS3 GBC cartridge not available");
-        var rom = File.ReadAllBytes(sample!);
+        var rom = File.ReadAllBytes(sample);
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
         var root = Path.Combine(parent, "gbc-thps3-sprites-cli-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -218,14 +258,7 @@ public sealed class GbcSpritesThps3CommandTests(TestPaths paths)
         }
         finally
         {
-            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)), parent,
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(root).StartsWith("gbc-thps3-sprites-cli-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).Any(directory =>
-                    (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected THPS3 sprite test cleanup path");
-            Directory.Delete(root, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-thps3-sprites-cli-test-");
         }
     }
 

@@ -98,22 +98,26 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
         var fonts = root.GetProperty("fonts").EnumerateArray().ToArray();
         var count = 0;
         for (var f = 0; f < fonts.Length; f++)
-        for (var p = 0; p < 5; p++)
         {
-            var atlas = bank.RenderFontAtlas(f, p, TestContext.Current.CancellationToken);
-            foreach (var row in fonts[f].GetProperty("glyphs").EnumerateArray())
+            for (var p = 0; p < 5; p++)
             {
-                var index = Int(row, "index");
-                var cell = bank.RenderGlyph(f, index, p);
-                Assert.Equal(row.GetProperty("paletteRgbaSha256")[p].GetString(), Hash(cell.Rgba));
-                Assert.Equal(cell.Rgba, Crop(atlas, atlas.Rectangles[index]));
-                count++;
-            }
+                var atlas = bank.RenderFontAtlas(f, p, TestContext.Current.CancellationToken);
+                foreach (var row in fonts[f].GetProperty("glyphs").EnumerateArray())
+                {
+                    var index = Int(row, "index");
+                    var cell = bank.RenderGlyph(f, index, p);
+                    Assert.Equal(row.GetProperty("paletteRgbaSha256")[p].GetString(), Hash(cell.Rgba));
+                    Assert.Equal(cell.Rgba, Crop(atlas, atlas.Rectangles[index]));
+                    count++;
+                }
 
-            // Every unassigned atlas cell must stay transparent.
-            for (var i = bank.Fonts[f].GlyphCount; i < atlas.Width / 16 * (atlas.Height / 16); i++)
-                Assert.All(Crop(atlas, new ZodiacFontBank.Rectangle(i, i % 16 * 16, i / 16 * 16, 16, 16)),
+                // Every unassigned atlas cell must stay transparent.
+                for (var i = bank.Fonts[f].GlyphCount; i < atlas.Width / 16 * (atlas.Height / 16); i++)
+                {
+                    Assert.All(Crop(atlas, new ZodiacFontBank.Rectangle(i, i % 16 * 16, i / 16 * 16, 16, 16)),
                     value => Assert.Equal(0, value));
+                }
+            }
         }
 
         Assert.Equal(1785, count);
@@ -133,16 +137,19 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
     [Fact]
     public void NativeRepeatLiteralZeroRunAndClippedFinalConsumptionHaveExactBounds()
     {
-        Assert.Equal(new byte[] { 7, 7, 7 }, ZodiacFontBank.DecodeRle40([0x40, 3, 0, 0, 255, 7], 3));
-        Assert.Equal(new byte[] { 3, 5 }, ZodiacFontBank.DecodeRle40([0x40, 2, 0, 0, 127, 3, 5], 2));
-        Assert.Equal(new byte[] { 17 }, ZodiacFontBank.DecodeRle40([0x40, 1, 0, 0, 128, 99, 0, 17], 1));
+        Assert.Equal(new byte[] { 7, 7, 7 }, ZodiacFontBank.DecodeRle40([0x40, 3, 0, 0, 255, 7], 3, token: TestContext.Current.CancellationToken));
+        Assert.Equal(new byte[] { 3, 5 }, ZodiacFontBank.DecodeRle40([0x40, 2, 0, 0, 127, 3, 5], 2, token: TestContext.Current.CancellationToken));
+        Assert.Equal(new byte[] { 17 }, ZodiacFontBank.DecodeRle40([0x40, 1, 0, 0, 128, 99, 0, 17], 1, token: TestContext.Current.CancellationToken));
         foreach (var bytes in new byte[][]
                  {
                      [], [0x40, 0, 0, 0], [0x41, 1, 0, 0, 129, 7], [0x40, 1, 0, 0],
                      [0x40, 1, 0, 0, 129], [0x40, 2, 0, 0, 1, 7], [0x40, 1, 0, 0, 129, 7, 9]
                  })
-            Assert.Throws<InvalidDataException>(() => ZodiacFontBank.DecodeRle40(bytes, 10));
-        Assert.Throws<InvalidDataException>(() => ZodiacFontBank.DecodeRle40([0x40, 3, 0, 0, 255, 7], 2));
+        {
+            Assert.Throws<InvalidDataException>(() => ZodiacFontBank.DecodeRle40(bytes, 10, TestContext.Current.CancellationToken));
+        }
+
+        Assert.Throws<InvalidDataException>(() => ZodiacFontBank.DecodeRle40([0x40, 3, 0, 0, 255, 7], 2, TestContext.Current.CancellationToken));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.Throws<OperationCanceledException>(() => ZodiacFontBank.DecodeRle40([], 10, cancelled.Token));
@@ -162,7 +169,7 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
         var pixels = new byte[128];
         pixels[0] = 0x21;
         var bytes = FontFixture(metadata, pixels);
-        var font = ZodiacFontBank.ParseFont("synthetic", bytes);
+        var font = ZodiacFontBank.ParseFont("synthetic", bytes, TestContext.Current.CancellationToken);
         Assert.Equal(opaque, font.OpaqueHeaderTail.Data);
         Assert.Equal(3, font.NativeSpaceAdvance);
         Assert.Equal(7, font.Codes[32].NativeAdvance);
@@ -173,14 +180,14 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
         Assert.Equal(metadata, font.MetadataStream.Decoded.Data);
         metadata[8] = 1;
         Assert.Throws<InvalidDataException>(() =>
-            ZodiacFontBank.ParseFont("bad-reference", FontFixture(metadata, pixels)));
+            ZodiacFontBank.ParseFont("bad-reference", FontFixture(metadata, pixels), TestContext.Current.CancellationToken));
         metadata[8] = 0;
         metadata[2] = 8;
         Assert.Throws<InvalidDataException>(() =>
-            ZodiacFontBank.ParseFont("bad-dimensions", FontFixture(metadata, pixels)));
+            ZodiacFontBank.ParseFont("bad-dimensions", FontFixture(metadata, pixels), TestContext.Current.CancellationToken));
         metadata[2] = 16;
         Assert.Throws<InvalidDataException>(() =>
-            ZodiacFontBank.ParseFont("bad-extent", FontFixture(metadata, new byte[127])));
+            ZodiacFontBank.ParseFont("bad-extent", FontFixture(metadata, new byte[127]), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -194,12 +201,12 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
         palette[1] = 31;
         palette[2] = 992;
         palette[3] = 31744;
-        var rgba = ZodiacFontBank.RenderIndexed(pixels, palette);
+        var rgba = ZodiacFontBank.RenderIndexed(pixels, palette, TestContext.Current.CancellationToken);
         Assert.Equal(new byte[] { 255, 0, 0, 255, 0, 251, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0 }, rgba[..16]);
         var direct = new byte[512];
         BinaryPrimitives.WriteUInt16LittleEndian(direct, 0xF81F);
         BinaryPrimitives.WriteUInt16LittleEndian(direct.AsSpan(4), 0x07E0);
-        rgba = ZodiacFontBank.RenderDirect(direct);
+        rgba = ZodiacFontBank.RenderDirect(direct, TestContext.Current.CancellationToken);
         Assert.Equal(new byte[] { 0, 0, 0, 0, 0, 0, 0, 255, 0, 255, 0, 255 }, rgba[..12]);
     }
 
@@ -212,7 +219,11 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
         var expected = bank.RenderFontAtlas(0, 0).Rgba;
         var icon = bank.RenderIcon(0).Rgba;
         Array.Clear(prc);
-        foreach (var bytes in members.Values) Array.Clear(bytes);
+        foreach (var bytes in members.Values)
+        {
+            Array.Clear(bytes);
+        }
+
         Array.Clear(bank.Fonts[0].Source.Data);
         Array.Clear(bank.Fonts[0].MetadataStream.Decoded.Data);
         Array.Clear(bank.Palettes[0].Source.Data);
@@ -266,7 +277,10 @@ public sealed class ZodiacFontBankTests(TestPaths paths)
     {
         var bytes = new byte[1024];
         for (var row = 0; row < 16; row++)
+        {
             atlas.Rgba.AsSpan(((rectangle.Y + row) * atlas.Width + rectangle.X) * 4, 64).CopyTo(bytes.AsSpan(row * 64));
+        }
+
         return bytes;
     }
 

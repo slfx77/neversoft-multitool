@@ -10,20 +10,19 @@ public static class N64SoundToolsEffectControlTimelineResolver
     public const string ResolutionBasis =
         "soundTools314NtscPlayerAndNMicroControlTimelineAtNormalizedStartPhase";
 
-    public const string SoundTools314IsoSha256 =
-        "FC75FCBABC5EA146CAE6AC05286E2C1F2E27F8417035F923B16BE3FA058B0190";
-
-    public const string PlayerSourceSha256 =
-        "F3E3416B265E10D5ED178F3BAD2C4ECF7A59AA775D1F33288FA22F2D90C5F371";
-
-    public const string PlayerCommandsSourceSha256 =
-        "D9D694D288749ECC1E361FAE46226FA6A5B8A964CBFD153B638E61EE84B855AA";
-
-    public const string NaudioEnvelopeSourceSha256 =
-        "6BB1CF80247C5F963EDA2EB1F9A12ED6E4503016FA9E979814247491EBB74D6C";
-
-    public const string NaudioMakefileSha256 =
-        "CEF5B9E98F3A120EB8360A985A53E12E78EBE5F57A24CCB1181F7D30BC8C482D";
+    // Audited Sound Tools 3.14 source provenance; these hashes document the
+    // independent source kit, not the ROM hash gates used during decoding.
+    // The same ledger is pinned independently in N64SoundToolsFxBankTests.
+    // WIN95 v3.14 ISO, 12,310,528 bytes:
+    // SHA-256 FC75FCBABC5EA146CAE6AC05286E2C1F2E27F8417035F923B16BE3FA058B0190
+    // ST314.TGZ:usr/src/PR/libsrc/libsoundtoolssc/player.c, 40,887 bytes:
+    // SHA-256 F3E3416B265E10D5ED178F3BAD2C4ECF7A59AA775D1F33288FA22F2D90C5F371
+    // ST314.TGZ:usr/src/PR/libsrc/libsoundtoolssc/player_commands.c, 17,078 bytes:
+    // SHA-256 D9D694D288749ECC1E361FAE46226FA6A5B8A964CBFD153B638E61EE84B855AA
+    // ST314.TGZ:usr/src/PR/libsrc/libnaudiosc/src/n_env.c, 15,952 bytes:
+    // SHA-256 6BB1CF80247C5F963EDA2EB1F9A12ED6E4503016FA9E979814247491EBB74D6C
+    // ST314.TGZ:usr/src/PR/libsrc/libnaudiosc/src/Makefile, 1,272 bytes:
+    // SHA-256 CEF5B9E98F3A120EB8360A985A53E12E78EBE5F57A24CCB1181F7D30BC8C482D
 
     public const int VideoRefreshHz = 60;
     public const int PlayerClockUnitsPerTick = 256;
@@ -409,39 +408,39 @@ public static class N64SoundToolsEffectControlTimelineResolver
             switch (Phase)
             {
                 case EnvelopePhase.Attack:
-                {
-                    var count = checked(((channelFrame >> 8) * _speedCalculation) >> 10);
-                    if (count < envelope.AttackSpeedRaw)
                     {
-                        CurrentVolume = envelope.InitialVolumeRaw +
-                                        (int)(_attackCalculation * count);
-                    }
-                    else
-                    {
-                        Phase = EnvelopePhase.Decay;
-                        CurrentVolume = envelope.PeakVolumeRaw;
-                    }
+                        var count = checked(((channelFrame >> 8) * _speedCalculation) >> 10);
+                        if (count < envelope.AttackSpeedRaw)
+                        {
+                            CurrentVolume = envelope.InitialVolumeRaw +
+                                            (int)(_attackCalculation * count);
+                        }
+                        else
+                        {
+                            Phase = EnvelopePhase.Decay;
+                            CurrentVolume = envelope.PeakVolumeRaw;
+                        }
 
-                    break;
-                }
+                        break;
+                    }
                 case EnvelopePhase.Decay:
-                {
-                    var count = checked((
-                        ((channelFrame >> 8) - envelope.AttackSpeedRaw) *
-                        _speedCalculation) >> 10);
-                    if (count < envelope.DecaySpeedRaw)
                     {
-                        CurrentVolume = envelope.PeakVolumeRaw +
-                                        (int)(_decayCalculation * count);
-                    }
-                    else
-                    {
-                        Phase = EnvelopePhase.Sustain;
-                        CurrentVolume = envelope.SustainVolumeRaw;
-                    }
+                        var count = checked((
+                            ((channelFrame >> 8) - envelope.AttackSpeedRaw) *
+                            _speedCalculation) >> 10);
+                        if (count < envelope.DecaySpeedRaw)
+                        {
+                            CurrentVolume = envelope.PeakVolumeRaw +
+                                            (int)(_decayCalculation * count);
+                        }
+                        else
+                        {
+                            Phase = EnvelopePhase.Sustain;
+                            CurrentVolume = envelope.SustainVolumeRaw;
+                        }
 
-                    break;
-                }
+                        break;
+                    }
                 case EnvelopePhase.Sustain:
                     break;
                 default:

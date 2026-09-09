@@ -54,7 +54,7 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
     {
         var levelsQb = paths.FindSampleFile(Build, "Levels.qb");
         Assert.SkipWhen(levelsQb == null, "THPS4 PC Levels.qb is not available");
-        var dataDirectory = Directory.GetParent(Path.GetDirectoryName(levelsQb!)!)!.FullName;
+        var dataDirectory = Directory.GetParent(Path.GetDirectoryName(levelsQb)!)!.FullName;
         var levelsDirectory = Path.Combine(dataDirectory, "levels");
         var mainScenes = Directory.EnumerateFiles(levelsDirectory, "*scn.dat", SearchOption.AllDirectories)
             .Where(path => Thps4PcLevelManifest.TryResolve(path, out _))
@@ -131,7 +131,7 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
     {
         var motox = paths.FindSampleFile(Build, "Motoxscn.dat");
         Assert.SkipWhen(motox == null, "THPS4 PC Motox scene is not available");
-        var source = new FileSystemAssetSource(motox!);
+        var source = new FileSystemAssetSource(motox);
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source,
@@ -157,7 +157,7 @@ public sealed class Thps4PcLevelCompositionTests(TestPaths paths)
     {
         var motox = paths.FindSampleFile(Build, "Motoxscn.dat");
         Assert.SkipWhen(motox == null, "THPS4 PC Motox scene is not available");
-        var source = new FileSystemAssetSource(motox!);
+        var source = new FileSystemAssetSource(motox);
 
         // A rejected provenance must be filtered before the writer touches the
         // prepared object. The null bone sentinel makes a call-site bypass fail.

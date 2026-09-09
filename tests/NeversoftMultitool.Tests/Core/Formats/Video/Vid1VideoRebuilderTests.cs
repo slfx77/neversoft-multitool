@@ -13,7 +13,7 @@ public sealed class Vid1VideoRebuilderTests
         var plan = Vid1VideoRebuilder.GetDeterministicFramePlan(Vid1VideoVariant.ThawLongForm, frame);
 
         Assert.NotNull(plan);
-        Assert.Equal(56, plan!.Value.PayloadOffsetBytes);
+        Assert.Equal(56, plan.Value.PayloadOffsetBytes);
         Assert.Equal(0, plan.Value.VopType);
     }
 
@@ -28,7 +28,7 @@ public sealed class Vid1VideoRebuilderTests
         var plan = Vid1VideoRebuilder.GetDeterministicFramePlan(Vid1VideoVariant.ThawLongForm, frame);
 
         Assert.NotNull(plan);
-        Assert.Equal(580, plan!.Value.PayloadOffsetBytes);
+        Assert.Equal(580, plan.Value.PayloadOffsetBytes);
         Assert.Equal(1, plan.Value.VopType);
     }
 
@@ -41,7 +41,7 @@ public sealed class Vid1VideoRebuilderTests
         var plan = Vid1VideoRebuilder.GetDeterministicFramePlan(Vid1VideoVariant.ThawAtvi, frame);
 
         Assert.NotNull(plan);
-        Assert.Equal(500, plan!.Value.PayloadOffsetBytes);
+        Assert.Equal(500, plan.Value.PayloadOffsetBytes);
         Assert.Equal(0, plan.Value.VopType);
     }
 
@@ -58,7 +58,7 @@ public sealed class Vid1VideoRebuilderTests
         var plan = Vid1VideoRebuilder.GetDeterministicFramePlan(Vid1VideoVariant.Unknown, frame);
 
         Assert.NotNull(plan);
-        Assert.Equal(0, plan!.Value.PayloadOffsetBytes);
+        Assert.Equal(0, plan.Value.PayloadOffsetBytes);
         Assert.Equal(expectedVopType, plan.Value.VopType);
     }
 
@@ -134,12 +134,16 @@ public sealed class Vid1VideoRebuilderTests
     private static bool ContainsSubsequence(byte[] haystack, byte[] needle)
     {
         if (needle.Length == 0 || haystack.Length < needle.Length)
+        {
             return false;
+        }
 
         for (var i = 0; i <= haystack.Length - needle.Length; i++)
         {
             if (haystack.AsSpan(i, needle.Length).SequenceEqual(needle))
+            {
                 return true;
+            }
         }
 
         return false;

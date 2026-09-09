@@ -15,11 +15,11 @@ public static class ZodiacSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "THSL.dat, one scene .lvc, or its decoded .bin bank" };
+        { Description = "THSL.dat, one scene .lvc, or its decoded .bin bank" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory for scene PNGs and manifest" };
+        { Description = "Output directory for scene PNGs and manifest" };
         var planes = new Option<bool>("--planes")
-            { Description = "Also export each source map plane as a separate PNG" };
+        { Description = "Also export each source map plane as a separate PNG" };
         var command = new Command("zodiac-scene", "Render Zodiac THPS4 baked scene art to PNG with source metadata");
         command.Arguments.Add(input);
         command.Options.Add(output);
@@ -67,9 +67,9 @@ public static class ZodiacSceneCommand
                 AddOutput(stem + ".png", scene, null);
                 if (separatePlanes)
                 {
-                    foreach (var plane in scene.Planes)
+                    foreach (var planeIndex in scene.Planes.Select(plane => plane.Index))
                     {
-                        AddOutput(stem + $"-plane-{plane.Index:D2}.png", scene, plane.Index);
+                        AddOutput(stem + $"-plane-{planeIndex:D2}.png", scene, planeIndex);
                     }
                 }
             }

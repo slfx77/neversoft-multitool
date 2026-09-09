@@ -51,7 +51,7 @@ public static class BlenderLocator
     }
 
     /// <summary>
-    ///     Accepts an executable path or an install directory (including a macOS
+    ///     Accepts an executable path or an installation directory (including a macOS
     ///     .app bundle) and returns the executable inside it, or null.
     /// </summary>
     public static string? NormalizeExecutable(string path)
@@ -173,8 +173,8 @@ public static class BlenderLocator
     }
 
     /// <summary>
-    ///     Versioned install dirs ("Blender 4.2", "Blender 3.6"), newest first
-    ///     by parsed version so a fresh side-by-side install wins.
+    ///     Versioned installation directories ("Blender 4.2", "Blender 3.6"), newest first
+    ///     by parsed version so a fresh side-by-side installation wins.
     /// </summary>
     private static IEnumerable<string> EnumerateVersionedInstallDirs(string foundationDir)
     {

@@ -46,14 +46,19 @@ public sealed class MascotCapsulePoseCorpusTests(TestPaths paths)
                 {
                     var name = $"pattern_{group.Key.PatternIndex:D2}_flags_{group.Key.Material:X4}";
                     var primitive =
-                        Assert.Single(Assert.Single(document.Meshes.Where(mesh => mesh.Name == name)).Primitives);
+                        Assert.Single(Assert.Single(document.Meshes, mesh => mesh.Name == name).Primitives);
                     var corner = 0;
                     foreach (var polygon in group)
-                    foreach (var index in polygon.Indices)
                     {
-                        var actual = primitive.Vertices[corner++];
-                        Compare(actual.Position, positions, index, 0.01, false);
-                        if (normals.Length != 0) Compare(actual.Normal, normals, index, 0.002, true);
+                        foreach (var index in polygon.Indices)
+                        {
+                            var actual = primitive.Vertices[corner++];
+                            Compare(actual.Position, positions, index, 0.01, false);
+                            if (normals.Length != 0)
+                            {
+                                Compare(actual.Normal, normals, index, 0.002, true);
+                            }
+                        }
                     }
 
                     Assert.Equal(corner, primitive.Vertices.Length);
@@ -86,7 +91,7 @@ public sealed class MascotCapsulePoseCorpusTests(TestPaths paths)
         if (normalize)
         {
             var magnitude = Math.Sqrt(expected.Sum(value => value * value));
-            expected = magnitude == 0 ? [0, 0, 1] : expected.Select(value => value / magnitude).ToArray();
+            expected = magnitude.Equals(0d) ? [0, 0, 1] : expected.Select(value => value / magnitude).ToArray();
         }
 
         Assert.InRange(Math.Abs(actual.X - expected[0]), 0, tolerance);

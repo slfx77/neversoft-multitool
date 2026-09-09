@@ -5,6 +5,4 @@ namespace NeversoftMultitool.CLI;
 [JsonSourceGenerationOptions(WriteIndented = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(ThugAnimationManifest))]
 [JsonSerializable(typeof(ThugSpriteManifest))]
-internal sealed partial class ThugSpriteJsonContext : JsonSerializerContext
-{
-}
+internal sealed partial class ThugSpriteJsonContext : JsonSerializerContext;

@@ -68,12 +68,12 @@ public sealed class ThawGraphCommandTests
             ThawGraphFixture.WriteBundle(source, ThawGraphFixture.Images(), ThawGraphFixture.Images()[..^1]);
             Assert.Equal(1, ThawGraphCommand.Execute(Path.Combine(source, "game.0"), output));
             Assert.False(Directory.Exists(output));
-            Assert.Equal(1, ThawGraphCommand.Execute("missing", output, new CancellationToken(true)));
+            Assert.Equal(1, ThawGraphCommand.Execute("missing", output, token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
         });
     }
 
-    private static void InDirectory(Action<string> action)
+    private static void InDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var directory = Path.Combine(Path.GetTempPath(), "nmt-thaw-graph-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

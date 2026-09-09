@@ -23,13 +23,13 @@ public sealed class NdsModelNames(
     /// </summary>
     public uint AnimationIdFor(uint idA, uint idB)
     {
-        return clips.TryGetValue((idA, idB), out var id) ? id : 0;
+        return clips.GetValueOrDefault((idA, idB));
     }
 
     /// <summary>The artist's own name for one piece of a set, when the cart carries it.</summary>
     public string? PieceName(uint idA, uint idB)
     {
-        return pieces.TryGetValue((idA, idB), out var name) ? name : null;
+        return pieces.GetValueOrDefault((idA, idB));
     }
 
     /// <summary>

@@ -156,17 +156,6 @@ public static class GbaCollisionSurface
         return BinaryPrimitives.ReadUInt32LittleEndian(rom.Slice(offset, 4));
     }
 
-    // Slot 0 of the material's vtable is its height accessor; the low bit is the THUMB flag.
-    private static uint ReadAccessor(ReadOnlySpan<byte> rom, int material)
-    {
-        if (material >= MaterialCount)
-        {
-            throw new InvalidDataException($"collision material {material} is out of range");
-        }
-
-        return MaterialSlot(rom, material, 0) & ~1u;
-    }
-
     private static bool IsRomPointer(ReadOnlySpan<byte> rom, uint address)
     {
         return address >= RomBase && address < RomBase + (uint)rom.Length;
@@ -186,6 +175,17 @@ public static class GbaCollisionSurface
         private readonly int[] _cellRecordIndex; // per cell -> record index
         private readonly GbaThumbCpu _cpu = new();
         private readonly byte[][] _records; // indexed by cell-record index
+
+        // Slot 0 of the material's vtable is its height accessor; the low bit is the THUMB flag.
+        private static uint ReadAccessor(ReadOnlySpan<byte> rom, int material)
+        {
+            if (material >= MaterialCount)
+            {
+                throw new InvalidDataException($"collision material {material} is out of range");
+            }
+
+            return MaterialSlot(rom, material, 0) & ~1u;
+        }
 
         internal Grid(int width, int height, int[] cellRecordIndex, byte[][] records)
         {

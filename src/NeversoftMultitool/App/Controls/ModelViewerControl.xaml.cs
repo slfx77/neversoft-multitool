@@ -166,7 +166,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                 TaskCreationOptions.RunContinuationsAsynchronously);
             ModelWebView.CoreWebView2.Navigate(
                 new UriBuilder(Uri.UriSchemeHttps, "model-viewer-assets")
-                    { Path = "mesh-viewer.html" }.Uri.ToString());
+                { Path = "mesh-viewer.html" }.Uri.ToString());
             await _pageReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
             _webViewInitialized = true;
             await ApplySurfaceAnimationSettingsAsync();

@@ -14,9 +14,9 @@ public static class PsxMeshDumpCommand
         };
         var jsonOption = new Option<string>("--json")
         {
-            Description = "Output JSON file path"
+            Description = "Output JSON file path",
+            Required = true
         };
-        jsonOption.Required = true;
 
         var command = new Command("psx-mesh-dump", "Dump PSX mesh parse diagnostics to JSON");
         command.Arguments.Add(inputArgument);

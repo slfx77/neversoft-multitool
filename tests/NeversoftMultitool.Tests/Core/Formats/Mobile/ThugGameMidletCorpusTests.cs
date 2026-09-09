@@ -6,6 +6,11 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ThugGameMidletCorpusTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedMetadataLengths = [4367, 4424, 5875, 4870, 4965, 4088, 3323];
+    private static readonly int[] ExpectedDescriptorEnds = [437, 448, 472, 515, 601, 403, 95];
+    private static readonly int[] ExpectedResourceCounts = [36, 37, 36, 36, 42, 29, 12];
+    private static readonly int[] ExpectedImageCounts = [19, 20, 18, 16, 23, 16, 7];
+
     private static readonly string[] ImageHashes =
     [
         "7be35cee3fd3a8c30238d28a1bd90276490caa58adb299793e67f838ace006b2",
@@ -26,11 +31,11 @@ public sealed class ThugGameMidletCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported GameMIDlet corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var directories = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("platform").GetString() == "J2ME")
-            .SelectMany(item => Directory.GetFiles(Path.Combine(root!, item.GetProperty("outputPath").GetString()!),
+            .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!),
                 "s.box", SearchOption.AllDirectories))
             .Select(path => Path.GetDirectoryName(path)!).ToArray();
         Assert.Equal(2, directories.Length);
@@ -42,11 +47,11 @@ public sealed class ThugGameMidletCorpusTests(TestPaths paths)
             {
                 var data = File.ReadAllBytes(Path.Combine(directory, $"l{level}.bin"));
                 var file = ThugGameMidletFile.Parse(data);
-                Assert.Equal(new[] { 4367, 4424, 5875, 4870, 4965, 4088, 3323 }[level], file.MetadataLength);
-                Assert.Equal(new[] { 437, 448, 472, 515, 601, 403, 95 }[level], file.DescriptorTableEnd);
-                Assert.Equal(new[] { 36, 37, 36, 36, 42, 29, 12 }[level], file.Resources.Count);
+                Assert.Equal(ExpectedMetadataLengths[level], file.MetadataLength);
+                Assert.Equal(ExpectedDescriptorEnds[level], file.DescriptorTableEnd);
+                Assert.Equal(ExpectedResourceCounts[level], file.Resources.Count);
                 var images = file.Resources.Where(resource => resource.Pixels != null).ToArray();
-                Assert.Equal(new[] { 19, 20, 18, 16, 23, 16, 7 }[level], images.Length);
+                Assert.Equal(ExpectedImageCounts[level], images.Length);
                 Assert.Equal(ImageHashes[level], Hash(images.Select(resource => resource.Pixels!)));
                 foreach (var image in images)
                 {
@@ -96,7 +101,11 @@ public sealed class ThugGameMidletCorpusTests(TestPaths paths)
     private static string Hash(IEnumerable<byte[]> buffers)
     {
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var buffer in buffers) digest.AppendData(buffer);
+        foreach (var buffer in buffers)
+        {
+            digest.AppendData(buffer);
+        }
+
         return Convert.ToHexStringLower(digest.GetHashAndReset());
     }
 }

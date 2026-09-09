@@ -86,11 +86,11 @@ public sealed class ArchiveEntryDecoderTests
     {
         using var output = new MemoryStream();
         using (Stream compressor = type switch
-               {
-                   ArchiveAssetType.Pkr => new ZLibStream(output, CompressionLevel.SmallestSize, true),
-                   ArchiveAssetType.Zip => new DeflateStream(output, CompressionLevel.SmallestSize, true),
-                   _ => throw new ArgumentOutOfRangeException(nameof(type))
-               })
+        {
+            ArchiveAssetType.Pkr => new ZLibStream(output, CompressionLevel.SmallestSize, true),
+            ArchiveAssetType.Zip => new DeflateStream(output, CompressionLevel.SmallestSize, true),
+            _ => throw new ArgumentOutOfRangeException(nameof(type))
+        })
         {
             compressor.Write(payload);
         }

@@ -6,7 +6,7 @@ public sealed partial class ZodiacRiderAppearance
 {
     private static readonly Outfit[] OutfitTable =
     [
-        new(0, 0xA23A0, 0xC5, null, [0x110u, 0xA1044u, 0x0u, 0xC5u, 0xFFFFFFFFu, 0x0u, 0x0u, 0x0u, 0x0u],
+        new(0, OutfitDirectoryOffset, 0xC5, null, [0x110u, 0xA1044u, 0x0u, 0xC5u, 0xFFFFFFFFu, 0x0u, 0x0u, 0x0u, 0x0u],
         [
             new PartBinding(0, "hawk_body", 0xA1044, 0x9DC80, 1, 0x9654, 0x9DD60, 0, 0x9620),
             new PartBinding(3, "hawk_shirt01", 0xA1050, 0xA0100, 183, 0x29CD4, 0xA0110, 182, 0x29CB0),
@@ -236,7 +236,7 @@ public sealed partial class ZodiacRiderAppearance
 
     private static readonly Board[] BoardTable =
     [
-        new(0, 0, 0, new PartBinding(5, "hawk_board01", 0xA28D4, 0x9F7C0, 331, 0x36D20, 0x9F7D0, 330, 0x36CEC)),
+        new(0, 0, 0, new PartBinding(5, "hawk_board01", BoardDirectoryOffset, 0x9F7C0, 331, 0x36D20, 0x9F7D0, 330, 0x36CEC)),
         new(1, 0, 1, new PartBinding(5, "hawk_board02", 0xA28E0, 0x9F7A0, 333, 0x370D0, 0x9F7B0, 332, 0x3709C)),
         new(2, 0, 2, new PartBinding(5, "hawk_board03", 0xA28EC, 0x9F780, 335, 0x37494, 0x9F790, 334, 0x37460)),
         new(3, 0, 3, new PartBinding(5, "hawk_board04", 0xA28F8, 0x9F760, 337, 0x37844, 0x9F770, 336, 0x37810)),

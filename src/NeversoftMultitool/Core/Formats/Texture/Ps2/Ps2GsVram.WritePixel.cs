@@ -12,9 +12,9 @@ internal sealed partial class Ps2GsVram
         switch (dpsm)
         {
             case PSMCT32:
-            {
-                var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
-                if (addr < VramWords)
+                {
+                    var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
+                    if (addr < VramWords)
                     {
                         _vram[addr] = ApplyMask(
                         _vram[addr],
@@ -23,11 +23,11 @@ internal sealed partial class Ps2GsVram
                     }
 
                     break;
-            }
+                }
             case PSMZ32:
-            {
-                var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
-                if (addr < VramWords)
+                {
+                    var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
+                    if (addr < VramWords)
                     {
                         _vram[addr] = ApplyMask(
                         _vram[addr],
@@ -36,11 +36,11 @@ internal sealed partial class Ps2GsVram
                     }
 
                     break;
-            }
+                }
             case 0x01: // PSMCT24 uses PSMCT32 addressing with ignored alpha bits.
-            {
-                var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
-                if (addr < VramWords)
+                {
+                    var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
+                    if (addr < VramWords)
                     {
                         _vram[addr] = ApplyMask(
                         _vram[addr],
@@ -49,11 +49,11 @@ internal sealed partial class Ps2GsVram
                     }
 
                     break;
-            }
+                }
             case PSMZ24:
-            {
-                var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
-                if (addr < VramWords)
+                {
+                    var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
+                    if (addr < VramWords)
                     {
                         _vram[addr] = ApplyMask(
                         _vram[addr],
@@ -62,31 +62,31 @@ internal sealed partial class Ps2GsVram
                     }
 
                     break;
-            }
+                }
             case PSMCT16:
-            {
-                var (wordAddr, half) = GetWordAddressPSMCT16(dbp, dbw, x, y, false);
-                WritePsmct16Word(wordAddr, half, r, g, b, a, fbmsk);
-                break;
-            }
+                {
+                    var (wordAddr, half) = GetWordAddressPSMCT16(dbp, dbw, x, y, false);
+                    WritePsmct16Word(wordAddr, half, r, g, b, a, fbmsk);
+                    break;
+                }
             case PSMCT16S:
-            {
-                var (wordAddr, half) = GetWordAddressPSMCT16(dbp, dbw, x, y, true);
-                WritePsmct16Word(wordAddr, half, r, g, b, a, fbmsk);
-                break;
-            }
+                {
+                    var (wordAddr, half) = GetWordAddressPSMCT16(dbp, dbw, x, y, true);
+                    WritePsmct16Word(wordAddr, half, r, g, b, a, fbmsk);
+                    break;
+                }
             case PSMZ16:
-            {
-                var (wordAddr, half) = GetWordAddressPSMZ16(dbp, dbw, x, y, false);
-                WriteRawHalfword(wordAddr, half, (uint)(r | (g << 8)), fbmsk);
-                break;
-            }
+                {
+                    var (wordAddr, half) = GetWordAddressPSMZ16(dbp, dbw, x, y, false);
+                    WriteRawHalfword(wordAddr, half, (uint)(r | (g << 8)), fbmsk);
+                    break;
+                }
             case PSMZ16S:
-            {
-                var (wordAddr, half) = GetWordAddressPSMZ16(dbp, dbw, x, y, true);
-                WriteRawHalfword(wordAddr, half, (uint)(r | (g << 8)), fbmsk);
-                break;
-            }
+                {
+                    var (wordAddr, half) = GetWordAddressPSMZ16(dbp, dbw, x, y, true);
+                    WriteRawHalfword(wordAddr, half, (uint)(r | (g << 8)), fbmsk);
+                    break;
+                }
         }
     }
 
@@ -140,38 +140,38 @@ internal sealed partial class Ps2GsVram
         {
             case PSMCT32:
             case 0x01:
-            {
-                var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
-                var word = addr < VramWords ? _vram[addr] : 0u;
-                // PSMCT24 writes mask out alpha (fbmsk | 0xFF000000u), preserving whatever
-                // byte a prior PSMCT32 write left there. Cd reads during ABE blending must
-                // see that real byte — bloom feedback aliases the same FBP between PSMCT32
-                // and PSMCT24 (e.g. THAW FBP=13632), so returning a constant 128 here
-                // destroys mid-tone alpha and bimodalises the cascade to 0/128.
-                return ((byte)word, (byte)(word >> 8), (byte)(word >> 16), (byte)(word >> 24));
-            }
+                {
+                    var addr = GetWordAddressPSMCT32(dbp, dbw, x, y);
+                    var word = addr < VramWords ? _vram[addr] : 0u;
+                    // PSMCT24 writes mask out alpha (fbmsk | 0xFF000000u), preserving whatever
+                    // byte a prior PSMCT32 write left there. Cd reads during ABE blending must
+                    // see that real byte — bloom feedback aliases the same FBP between PSMCT32
+                    // and PSMCT24 (e.g. THAW FBP=13632), so returning a constant 128 here
+                    // destroys mid-tone alpha and bimodalises the cascade to 0/128.
+                    return ((byte)word, (byte)(word >> 8), (byte)(word >> 16), (byte)(word >> 24));
+                }
             case PSMZ32:
             case PSMZ24:
-            {
-                var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
-                var word = addr < VramWords ? _vram[addr] : 0u;
-                // PSMZ24 stays at 128 because depth-as-color overlaps unrelated colour
-                // FBPs (see Z-to-VRAM memory note about rollback).
-                var alpha = dpsm == PSMZ24 ? 128 : (int)(word >> 24);
-                return ((byte)word, (byte)(word >> 8), (byte)(word >> 16), (byte)alpha);
-            }
+                {
+                    var addr = GetWordAddressPSMZ32(dbp, dbw, x, y);
+                    var word = addr < VramWords ? _vram[addr] : 0u;
+                    // PSMZ24 stays at 128 because depth-as-color overlaps unrelated colour
+                    // FBPs (see Z-to-VRAM memory note about rollback).
+                    var alpha = dpsm == PSMZ24 ? 128 : (int)(word >> 24);
+                    return ((byte)word, (byte)(word >> 8), (byte)(word >> 16), (byte)alpha);
+                }
             case PSMCT16:
             case PSMCT16S:
-            {
-                var (wordAddr, half) = GetWordAddressPSMCT16(dbp, dbw, x, y, dpsm == PSMCT16S);
-                return DecodePsmct16Pixel(wordAddr, half, texa);
-            }
+                {
+                    var (wordAddr, half) = GetWordAddressPSMCT16(dbp, dbw, x, y, dpsm == PSMCT16S);
+                    return DecodePsmct16Pixel(wordAddr, half, texa);
+                }
             case PSMZ16:
             case PSMZ16S:
-            {
-                var (wordAddr, half) = GetWordAddressPSMZ16(dbp, dbw, x, y, dpsm == PSMZ16S);
-                return DecodePsmct16Pixel(wordAddr, half, texa);
-            }
+                {
+                    var (wordAddr, half) = GetWordAddressPSMZ16(dbp, dbw, x, y, dpsm == PSMZ16S);
+                    return DecodePsmct16Pixel(wordAddr, half, texa);
+                }
             default:
                 return (0, 0, 0, 0);
         }

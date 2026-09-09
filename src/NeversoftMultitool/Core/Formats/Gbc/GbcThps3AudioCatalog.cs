@@ -32,12 +32,11 @@ public sealed class GbcThps3AudioCatalog
         GameSelectors = Array.AsReadOnly(selectors);
         Drivers = Array.AsReadOnly(drivers);
         Streams = Array.AsReadOnly(streams);
-        GameSelectorTable = Source(rom, 0, 0x2140, GameSelectorCount * 2);
-        StreamDescriptorTable = Source(rom, 0x3D, 0x54BE, StreamCount * 6);
+        GameSelectorTable = CreateSourceRange(rom, 0, 0x2140, GameSelectorCount * 2);
+        StreamDescriptorTable = CreateSourceRange(rom, 0x3D, 0x54BE, StreamCount * 6);
     }
 
     public string RomSha256 => SupportedSha256;
-    public int RomBytes => SupportedRomBytes;
     public string TitleId => "thps3-gbc";
     public IReadOnlyList<GameSelector> GameSelectors { get; }
     public IReadOnlyList<Driver> Drivers { get; }
@@ -71,7 +70,7 @@ public sealed class GbcThps3AudioCatalog
                 throw new InvalidDataException("Unknown THPS3 audio selector flags");
             }
 
-            selectors[index] = new GameSelector(index, Source(bytes, 0, at, 2), flags, bytes[at + 1],
+            selectors[index] = new GameSelector(index, CreateSourceRange(bytes, 0, at, 2), flags, bytes[at + 1],
                 (flags & 1) != 0 ? 0xC974 : 0xC975, true, (flags & 1) == 0,
                 (flags & 0x80) != 0 ? 0x3D : 0x3F, (byte)((flags & 0x80) | ((flags >> 1) & 1)),
                 (flags & 2) != 0 ? 0x4003 : 0x4000);
@@ -82,7 +81,7 @@ public sealed class GbcThps3AudioCatalog
         for (var index = 0; index < streams.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            var descriptor = Source(bytes, 0x3D, 0x54BE + index * 6, 6);
+            var descriptor = CreateSourceRange(bytes, 0x3D, 0x54BE + index * 6, 6);
             var raw = bytes.AsSpan(descriptor.RomOffset, descriptor.Bytes);
             var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[1..]);
             var blocks = BinaryPrimitives.ReadUInt16LittleEndian(raw[3..]);
@@ -92,8 +91,8 @@ public sealed class GbcThps3AudioCatalog
             }
 
             streams[index] = new WaveStream(index, descriptor, raw[0],
-                Source(bytes, raw[5], pointer, blocks * WaveBlockBytes),
-                blocks, blocks * 32, Array.Empty<Overlap>(), StreamExtentPolicy);
+                CreateSourceRange(bytes, raw[5], pointer, blocks * WaveBlockBytes),
+                blocks, blocks * 32, [], StreamExtentPolicy);
         }
 
         if (streams.Where(stream => stream.Source.Bank == 0x3D).Min(stream => stream.Source.Address) != 0x54EE)
@@ -177,7 +176,7 @@ public sealed class GbcThps3AudioCatalog
             throw new ArgumentOutOfRangeException(nameof(blockIndex));
         }
 
-        return new SourceBlock(streamIndex, blockIndex, Source(_rom, stream.Source.Bank,
+        return new SourceBlock(streamIndex, blockIndex, CreateSourceRange(_rom, stream.Source.Bank,
             stream.Source.Address + blockIndex * WaveBlockBytes, WaveBlockBytes));
     }
 
@@ -235,7 +234,7 @@ public sealed class GbcThps3AudioCatalog
         for (var index = 0; index < sequences.Length; index++)
         {
             token.ThrowIfCancellationRequested();
-            var range = Source(rom, bank, first + index * 14, 14);
+            var range = CreateSourceRange(rom, bank, first + index * 14, 14);
             var raw = rom.AsSpan(range.RomOffset, range.Bytes);
             var mask = raw[1];
             if ((mask & 0xF0) != 0)
@@ -254,9 +253,9 @@ public sealed class GbcThps3AudioCatalog
                 else
                 {
                     var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[cursor..]);
-                    Source(rom, bank, pointer, 1);
+                    CreateSourceRange(rom, bank, pointer, 1);
                     channels[channel] =
-                        new Channel(channel, true, pointer, Source(rom, bank, range.Address + cursor, 2));
+                        new Channel(channel, true, pointer, CreateSourceRange(rom, bank, range.Address + cursor, 2));
                     cursor += 2;
                 }
             }
@@ -266,24 +265,24 @@ public sealed class GbcThps3AudioCatalog
             {
                 var envelope = BinaryPrimitives.ReadUInt16LittleEndian(raw[cursor..]);
                 var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[(cursor + 2)..]);
-                Source(rom, bank, envelope, 1);
-                wave = new WaveInitialization(envelope, Source(rom, bank, range.Address + cursor, 2),
-                    Source(rom, bank, range.Address + cursor + 2, 2), Source(rom, bank, pointer, 16));
+                CreateSourceRange(rom, bank, envelope, 1);
+                wave = new WaveInitialization(envelope, CreateSourceRange(rom, bank, range.Address + cursor, 2),
+                    CreateSourceRange(rom, bank, range.Address + cursor + 2, 2), CreateSourceRange(rom, bank, pointer, 16));
                 cursor += 4;
             }
 
             sequences[index] = new Sequence(index, range, raw[0], mask, Array.AsReadOnly(channels), wave,
-                cursor, Source(rom, bank, range.Address + cursor, 14 - cursor), SequenceExtentPolicy);
+                cursor, CreateSourceRange(rom, bank, range.Address + cursor, 14 - cursor), SequenceExtentPolicy);
         }
 
         var secondaryBase = bank == 0x3D ? 0x4850 : 0x4987;
         var secondary = new SecondaryEffect[bank == 0x3D ? 1 : 32];
         for (var index = 0; index < secondary.Length; index++)
         {
-            var range = Source(rom, bank, secondaryBase + index * 4, 4);
+            var range = CreateSourceRange(rom, bank, secondaryBase + index * 4, 4);
             var raw = rom.AsSpan(range.RomOffset, range.Bytes);
             var pointer = BinaryPrimitives.ReadUInt16LittleEndian(raw[1..]);
-            Source(rom, bank, pointer, 1);
+            CreateSourceRange(rom, bank, pointer, 1);
             if (raw[3] is not (2 or 3))
             {
                 throw new InvalidDataException("Unknown THPS3 secondary effect channel");
@@ -293,12 +292,12 @@ public sealed class GbcThps3AudioCatalog
                 raw[3] == 2 ? "pulse2" : "noise", SecondaryExtentPolicy);
         }
 
-        return new Driver(bank, Source(rom, bank, 0x4000, 0x4000), Source(rom, bank, first, end - first),
-            Source(rom, bank, secondaryBase, secondary.Length * 4), bank == 0x3D ? Source(rom, bank, 0x4854, 6) : null,
+        return new Driver(bank, CreateSourceRange(rom, bank, 0x4000, 0x4000), CreateSourceRange(rom, bank, first, end - first),
+            CreateSourceRange(rom, bank, secondaryBase, secondary.Length * 4), bank == 0x3D ? CreateSourceRange(rom, bank, 0x4854, 6) : null,
             Array.AsReadOnly(sequences), Array.AsReadOnly(secondary));
     }
 
-    private static SourceRange Source(byte[] rom, int bank, int address, int bytes)
+    private static SourceRange CreateSourceRange(byte[] rom, int bank, int address, int bytes)
     {
         var limit = bank == 0 ? 0x4000 : 0x8000;
         if (bank is < 0 or >= 64 || address < (bank == 0 ? 0 : 0x4000)

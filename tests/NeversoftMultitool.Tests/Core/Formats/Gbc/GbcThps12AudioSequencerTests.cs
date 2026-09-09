@@ -12,7 +12,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         var catalog = Catalog(sequel);
         var seed = Enumerable.Repeat((byte)0x5A, 288).ToArray();
         var sequencer = GbcThps12AudioSequencer.Restore(catalog, 1, seed);
-        var result = sequencer.InvokeNativeInitialize();
+        var result = sequencer.InvokeNativeInitialize(cancellationToken: TestContext.Current.CancellationToken);
         var state = result.State.NativeBytes;
         Assert.Equal(cleared, state.Skip(4).Count(value => value == 0));
         Assert.Equal(sequel ? (byte)0 : (byte)0x5A, state[5]);
@@ -28,8 +28,8 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         var sequencer = GbcThps12AudioSequencer.CreateCold(Catalog(false));
         sequencer.SelectMusic(2);
         sequencer.EnqueueVBlank();
-        Assert.Contains(sequencer.DrainPendingWork().Writes, write => write.IsMusic);
-        var initialized = sequencer.InvokeNativeInitialize();
+        Assert.Contains(sequencer.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken).Writes, write => write.IsMusic);
+        var initialized = sequencer.InvokeNativeInitialize(cancellationToken: TestContext.Current.CancellationToken);
         Assert.NotEmpty(initialized.Writes);
         Assert.All(initialized.Writes, write =>
         {
@@ -79,7 +79,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         var sequencer = GbcThps12AudioSequencer.Restore(catalog, 1, seed);
         sequencer.SelectMusic(2);
         sequencer.EnqueueVBlank();
-        var result = sequencer.StepPendingPhase();
+        var result = sequencer.StepPendingPhase(cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(result.Drained);
         Assert.Equal(GbcThps12AudioSequencer.PendingPhase.RateCheck, result.State.NextPhase);
         for (var channel = 0; channel < 4; channel++)
@@ -98,13 +98,13 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         sequencer.EnqueueVBlank();
         foreach (var expected in new[] { (1, 6), (1, 5), (0, 5), (0, 4), (0, 3), (0, 2), (0, 1), (0, 0) })
         {
-            var result = sequencer.StepPendingPhase();
+            var result = sequencer.StepPendingPhase(cancellationToken: TestContext.Current.CancellationToken);
             Assert.False(result.Drained);
             Assert.Equal(expected.Item1, result.State.NativeBytes[0x12]);
             Assert.Equal(expected.Item2, result.State.NativeBytes[0x13]);
         }
 
-        Assert.True(sequencer.StepPendingPhase().Drained);
+        Assert.True(sequencer.StepPendingPhase(cancellationToken: TestContext.Current.CancellationToken).Drained);
         var bytes = sequencer.CaptureState().NativeBytes.ToArray();
         bytes[0x12] = 0xFF;
         bytes[0x13] = 0xFE;
@@ -112,7 +112,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         sequencer.EnqueueVBlank();
         Assert.Equal(0, sequencer.CaptureState().NativeBytes[0x12]);
         Assert.Equal(1, sequencer.CaptureState().NativeBytes[0x13]);
-        Assert.Empty(sequencer.DrainPendingWork().Writes); // Only a rate pass remains.
+        Assert.Empty(sequencer.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken).Writes); // Only a rate pass remains.
     }
 
     [Fact]
@@ -125,10 +125,10 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         sequencer.EnqueueVBlank();
         var before = sequencer.CaptureState();
         Assert.Throws<InvalidDataException>(() =>
-            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(MaxRegisterWrites: 1)));
+            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(MaxRegisterWrites: 1), TestContext.Current.CancellationToken));
         EqualState(before, sequencer.CaptureState());
         Assert.Throws<InvalidDataException>(() =>
-            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(MaxPhases: 1)));
+            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(MaxPhases: 1), TestContext.Current.CancellationToken));
         EqualState(before, sequencer.CaptureState());
         Assert.Throws<OperationCanceledException>(() =>
             sequencer.DrainPendingWork(cancellationToken: new CancellationToken(true)));
@@ -140,7 +140,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         malformed[0x13] = 3;
         var invalid = GbcThps12AudioSequencer.Restore(catalog, 1, malformed);
         var invalidBefore = invalid.CaptureState();
-        Assert.Throws<InvalidDataException>(() => invalid.DrainPendingWork());
+        Assert.Throws<InvalidDataException>(() => invalid.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken));
         EqualState(invalidBefore, invalid.CaptureState());
     }
 
@@ -155,11 +155,11 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         EqualState(saved, sequencer.CaptureState());
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)saved.NativeBytes)[0] = 0);
         sequencer.EnqueueVBlank();
-        var writes = sequencer.DrainPendingWork().Writes;
+        var writes = sequencer.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken).Writes;
         Assert.Throws<NotSupportedException>(() => ((IList<GbcThps12AudioSequencer.RegisterWrite>)writes).Clear());
         var retained = writes.ToArray();
         sequencer.EnqueueVBlank();
-        sequencer.DrainPendingWork();
+        sequencer.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(retained, writes);
         Assert.Equal(0, saved.NativeBytes[0x12]);
     }
@@ -180,7 +180,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
         Assert.Throws<InvalidDataException>(() =>
             GbcThps12AudioSequencer.Restore(catalog, sequencer.CaptureState() with { RomSha256 = "wrong" }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(0)));
+            sequencer.DrainPendingWork(new GbcThps12AudioSequencer.ExecutionBounds(0), TestContext.Current.CancellationToken));
     }
 
     private GbcThps12AudioCatalog Catalog(bool sequel)
@@ -189,7 +189,7 @@ public sealed class GbcThps12AudioSequencerTests(TestPaths paths)
             sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
             "game.gbc");
         Assert.SkipWhen(path == null, "GBC cartridge not available");
-        return GbcThps12AudioCatalog.Load(File.ReadAllBytes(path!));
+        return GbcThps12AudioCatalog.Load(File.ReadAllBytes(path));
     }
 
     private static void EqualState(GbcThps12AudioSequencer.Snapshot expected, GbcThps12AudioSequencer.Snapshot actual)

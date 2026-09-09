@@ -47,7 +47,9 @@ public sealed class Vid1VideoConverterCancellationTests
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 }

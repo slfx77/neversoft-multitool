@@ -8,6 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 public sealed class ArchiveAnimationCatalogLeaseTests
 {
     [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+        Justification = "Repeated owner and lease disposal verifies delayed shutdown and idempotency; scoped disposal still cleans up on assertion failure.")]
     public void ActiveLease_DefersCatalogShutdownAndBothDisposalsAreIdempotent()
     {
         var clipBytes = BuildUncompressedPlatformClip();
@@ -28,6 +30,8 @@ public sealed class ArchiveAnimationCatalogLeaseTests
     }
 
     [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+        Justification = "Early owner disposal verifies acquisition rejection while an existing lease keeps the probe readable.")]
     public void AcquireLease_AfterDisposeIsRejectedEvenWhileExistingLeaseKeepsProbeAlive()
     {
         var clipBytes = BuildUncompressedPlatformClip();
@@ -46,6 +50,8 @@ public sealed class ArchiveAnimationCatalogLeaseTests
     }
 
     [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+        Justification = "Owner disposal, repeated first-lease release, and final release verify reference counting and idempotent cleanup.")]
     public void MultipleLeases_KeepEveryProbeReadableUntilFinalLeaseEnds()
     {
         var firstBytes = BuildUncompressedPlatformClip(1f);
@@ -75,6 +81,8 @@ public sealed class ArchiveAnimationCatalogLeaseTests
     }
 
     [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+        Justification = "Early owner and lease disposal verify exactly when the nested archive probe becomes unreadable.")]
     public void NestedPreProbe_LeaseKeepsRootAndWeakBufferedChildAliveUntilRelease()
     {
         var clipBytes = BuildUncompressedPlatformClip();
@@ -109,6 +117,8 @@ public sealed class ArchiveAnimationCatalogLeaseTests
         Assert.ThrowsAny<Exception>(() => probe.Source.ReadBytes());
     }
 
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S1215",
+        Justification = "Forced collection verifies that releasing a catalog lease releases its weakly held archive buffers.")]
     private static void CollectWeakArchiveBuffers()
     {
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
@@ -170,7 +180,9 @@ public sealed class ArchiveAnimationCatalogLeaseTests
         public void Dispose()
         {
             if (File.Exists(Path))
+            {
                 File.Delete(Path);
+            }
         }
     }
 }

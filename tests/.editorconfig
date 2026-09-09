@@ -4,11 +4,17 @@
 # the tests were being analysed with no configuration at all. That is why the test
 # project reported several thousand more warnings than the code it exercises.
 #
-# This file deliberately carries only diagnostic severities: formatting is left to
-# the defaults so adding it cannot reformat the suite. `root` is not set, so a
-# future repository-level .editorconfig will still apply here.
+# This file carries test diagnostic severities and the application's brace style.
+# `root` is not set, so a future repository-level .editorconfig still applies here.
 
 [*.cs]
+
+# Match the application's brace style and make conditional scope explicit.
+csharp_prefer_braces = true:warning
+
+# Assertion callbacks intentionally consume their parameters only through assertions;
+# those checks are the test contract, rather than redundant preconditions.
+resharper_parameter_only_used_for_precondition_check_local_highlighting = none
 
 # Suppress CA1305: tests parse and format with invariant semantics on purpose,
 # for the same reason src/.editorconfig suppresses it.
@@ -51,4 +57,3 @@ dotnet_diagnostic.S101.severity = warning
 
 # S2325 is Sonar's duplicate of CA1822 and offers no api_surface control, so it
 # would re-report exactly the public members CA1822 is deliberately not flagging.
-

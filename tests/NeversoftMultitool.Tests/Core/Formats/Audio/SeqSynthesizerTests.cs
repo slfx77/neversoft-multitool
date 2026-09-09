@@ -24,10 +24,10 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
             0x00, 0xFF, 0x51, 0x03, 0x09, 0x27, 0xC0,
             // delta 0x40: end of track
             0x40, 0xFF, 0x2F, 0x00
-        ]));
+        ]), TestContext.Current.CancellationToken);
 
         Assert.NotNull(seq);
-        Assert.Equal(480, seq!.Resolution);
+        Assert.Equal(480, seq.Resolution);
         Assert.Equal(500_000, seq.InitialTempoMicroseconds);
         Assert.Equal(
             [
@@ -46,10 +46,10 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
     [Fact]
     public void Parse_RejectsNonSeqAndTruncatedStreams()
     {
-        Assert.Null(SeqFile.Parse("not a seq"u8));
+        Assert.Null(SeqFile.Parse("not a seq"u8, cancellationToken: TestContext.Current.CancellationToken));
         // Valid header, event stream cut mid-note.
         var truncated = BuildSeq([0x00, 0x90, 0x3C]);
-        Assert.Null(SeqFile.Parse(truncated));
+        Assert.Null(SeqFile.Parse(truncated, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     // ------------------------------------------------------- VabProgramSet
@@ -65,7 +65,7 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         var vab = VabProgramSet.Parse(BuildVab(60));
 
         Assert.NotNull(vab);
-        Assert.Equal(1, vab!.ProgramCount);
+        Assert.Equal(1, vab.ProgramCount);
         Assert.Empty(vab.Programs[0].Tones);
         var tone = Assert.Single(vab.Programs[60].Tones);
         Assert.Equal(60, tone.Centre);
@@ -73,9 +73,9 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         Assert.Equal(127, tone.MaxNote);
         Assert.Equal(1, tone.VagIndex);
 
-        var pcm = vab.GetPcm(1);
+        var pcm = vab.GetPcm(1, TestContext.Current.CancellationToken);
         Assert.NotNull(pcm);
-        Assert.True(pcm!.Loops);
+        Assert.True(pcm.Loops);
         Assert.Equal(0, pcm.LoopStart);
         Assert.Equal(pcm.Samples.Length, pcm.LoopEnd);
     }
@@ -94,13 +94,13 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
             0x83, 0x60, 0x3C, 0x00, // delta 480 (one beat), running-status off
             0x00, 0x90, 72, 0x00, // duplicate off is harmless
             0x00, 0xFF, 0x2F, 0x00
-        ]))!;
+        ]), TestContext.Current.CancellationToken)!;
 
-        var pcm = SeqSynthesizer.Render(seq, vab);
+        var pcm = SeqSynthesizer.Render(seq, vab, TestContext.Current.CancellationToken);
 
         Assert.NotNull(pcm);
         // 480 ticks at 500000 us/q = 0.5 s + the release tail.
-        var seconds = pcm!.Length / 2.0 / SeqSynthesizer.OutputSampleRate;
+        var seconds = pcm.Length / 2.0 / SeqSynthesizer.OutputSampleRate;
         Assert.InRange(seconds, 2.4, 2.7);
 
         // Pitch check: the looped sample is a 56-sample square wave. Played
@@ -112,7 +112,9 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         for (var i = start + 2; i < end; i += 2)
         {
             if (pcm[i] != 0 && pcm[i - 2] != 0 && pcm[i] > 0 != pcm[i - 2] > 0)
+            {
                 flips++;
+            }
         }
 
         var measuredPeriod = 0.3 * SeqSynthesizer.OutputSampleRate / (flips / 2.0);
@@ -121,7 +123,10 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         // And it must actually be audible.
         long energy = 0;
         for (var i = start; i < end; i += 2)
+        {
             energy += Math.Abs((int)pcm[i]);
+        }
+
         Assert.True(energy / ((end - start) / 2) > 500,
             "sustained region is near-silent");
     }
@@ -136,12 +141,12 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
             0x00, 0x90, 60, 0x7F,
             0x83, 0x60, 0x3C, 0x00,
             0x00, 0xFF, 0x2F, 0x00
-        ]))!;
+        ]), TestContext.Current.CancellationToken)!;
 
-        var pcm = SeqSynthesizer.Render(seq, vab);
+        var pcm = SeqSynthesizer.Render(seq, vab, TestContext.Current.CancellationToken);
 
         Assert.NotNull(pcm);
-        Assert.All(pcm!, static sample => Assert.Equal(0, sample));
+        Assert.All(pcm, static sample => Assert.Equal(0, sample));
     }
 
     // ------------------------------------------------------------- Corpus
@@ -151,7 +156,7 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
     {
         var directory = paths.FindSampleFile(ApocalypseBuild, "backwall.seq");
         Assert.SkipWhen(directory == null, "Apocalypse fixtures not available");
-        var cd = Path.GetDirectoryName(directory!)!;
+        var cd = Path.GetDirectoryName(directory)!;
 
         var rendered = 0;
         foreach (var seqPath in Directory.EnumerateFiles(cd, "*.seq"))
@@ -162,15 +167,18 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
                 File.ReadAllBytes(Path.ChangeExtension(seqPath, ".vab")));
             Assert.NotNull(vab);
 
-            var pcm = SeqSynthesizer.Render(seq!, vab!);
+            var pcm = SeqSynthesizer.Render(seq, vab);
             Assert.NotNull(pcm);
 
             // Sample energy over the first 20 seconds — every song opens
             // with audible material.
             long energy = 0;
-            var window = Math.Min(pcm!.Length, 20 * SeqSynthesizer.OutputSampleRate * 2);
+            var window = Math.Min(pcm.Length, 20 * SeqSynthesizer.OutputSampleRate * 2);
             for (var i = 0; i < window; i++)
+            {
                 energy += Math.Abs((int)pcm[i]);
+            }
+
             Assert.True(energy / window > 100,
                 $"{Path.GetFileName(seqPath)} rendered near-silent");
             rendered++;
@@ -190,7 +198,7 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         var input = Path.Combine(temp.Path, "COST99.SEQ");
         File.WriteAllBytes(input, [.. "\0\0\0Sequencer File V1.0\0"u8, .. new byte[64]]);
 
-        var result = SeqExtractor.ConvertToWav(input, Path.Combine(temp.Path, "out"));
+        var result = SeqExtractor.ConvertToWav(input, Path.Combine(temp.Path, "out"), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Skipped);
         Assert.False(result.Success);
@@ -214,9 +222,13 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
                          .Equals(".seq", StringComparison.OrdinalIgnoreCase)))
         {
             if (SeqFile.IsSeq(File.ReadAllBytes(file)))
+            {
                 psyQ++;
+            }
             else
+            {
                 other++;
+            }
         }
 
         // 13 Apocalypse songs plus THPS2 DC's SKATE.SEQ family; the other 22 are the Dreamcast
@@ -289,11 +301,17 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         data[0] = 0x00;
         data[1] = SpuAdpcm.FlagLoopStart;
         for (var i = 2; i < 16; i++)
+        {
             data[i] = 0x77; // +7 nibbles
+        }
+
         data[16] = 0x00;
         data[17] = SpuAdpcm.FlagEnd | SpuAdpcm.FlagLoop;
         for (var i = 18; i < 32; i++)
+        {
             data[i] = 0x99; // -7 nibbles
+        }
+
         return data;
     }
 
@@ -311,7 +329,9 @@ public sealed class SeqSynthesizerTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -122,14 +122,16 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
         timeout.CancelAfter(TimeSpan.FromMinutes(4));
         var result = ModelExportService.Export(document, new MeshExportRequest
         {
-            OutputDirectory = output, Format = MeshOutputFormat.Blend,
-            BlenderHelperPath = helper, CancellationToken = timeout.Token
+            OutputDirectory = output,
+            Format = MeshOutputFormat.Blend,
+            BlenderHelperPath = helper,
+            CancellationToken = timeout.Token
         });
         var blend = Assert.Single(result.OutputPaths);
         var script = Path.Combine(output, "inspect_and_render_alpha.py");
         var report = Path.Combine(output, "alpha.json");
         await File.WriteAllTextAsync(script, InspectAndRenderScript, timeout.Token);
-        await RunBlender(helper!, blend, script, report, output, timeout.Token);
+        await RunBlender(helper, blend, script, report, output, timeout.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, timeout.Token));
         Assert.StartsWith("5.1", json.RootElement.GetProperty("version").GetString());
         Assert.Equal("BLENDER_EEVEE", json.RootElement.GetProperty("engine").GetString());
@@ -142,9 +144,13 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
             AssertWiring(row, item);
             Assert.Equal(index % 2 == 0, row.GetProperty("cull").GetBoolean());
             Assert.Equal("material_texture_vertex_product", row.GetProperty("projection").GetString());
-            Assert.Equal(item.BlendTestCutoff != null ? "gequal_float_before_blend"
-                : item.Mode == ModelAlphaMode.Mask ? "normalized_mask" : "none",
-                row.GetProperty("alphaTestProjection").GetString());
+            var alphaTestProjection = item switch
+            {
+                { BlendTestCutoff: not null } => "gequal_float_before_blend",
+                { Mode: ModelAlphaMode.Mask } => "normalized_mask",
+                _ => "none"
+            };
+            Assert.Equal(alphaTestProjection, row.GetProperty("alphaTestProjection").GetString());
             var native = Assert.Single(row.GetProperty("metadata").EnumerateArray());
             Assert.Equal("psp_ge_material", native.GetProperty("kind").GetString());
             Assert.Equal(0x5000u + (uint)index, native.GetProperty("checksum").GetUInt32());
@@ -152,12 +158,22 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
             Assert.Equal(item.NativeAlphaTest, native.GetProperty("alphaTest").GetUInt32());
             Assert.Equal(0x100u, native.GetProperty("textureFunction").GetUInt32());
             if (item.TextureAlpha is { } textureAlpha)
+            {
                 Assert.InRange(MathF.Abs(row.GetProperty("imageAlpha").GetSingle() - textureAlpha / 255f), 0, 0.00001f);
-            else Assert.Equal(JsonValueKind.Null, row.GetProperty("imageAlpha").ValueKind);
+            }
+            else
+            {
+                Assert.Equal(JsonValueKind.Null, row.GetProperty("imageAlpha").ValueKind);
+            }
+
             Assert.InRange(MathF.Abs(row.GetProperty("vertexColor")[3].GetSingle() - item.VertexAlpha / 255f),
                 0, 0.00001f);
 
-            if (item.ColoredTexture) continue; // independently checked against its identical-texture control below
+            if (item.ColoredTexture)
+            {
+                continue; // independently checked against its identical-texture control below
+            }
+
             var rgb = item.VertexRgb * item.BaseRgb;
             var alpha = item.VertexAlpha / 255f * item.BaseAlpha * (item.TextureAlpha / 255f ?? 1f);
             var coverage = item.Mode switch
@@ -235,8 +251,8 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
     {
         var types = row.GetProperty("nodeTypes");
         Assert.Equal("ShaderNodeEmission", types.GetProperty("PSP_EMISSION").GetString());
-        Assert.False(types.EnumerateObject()
-            .Any(node => node.Value.GetString() is "ShaderNodeRGBToBW" or "ShaderNodeBsdfPrincipled"));
+        Assert.DoesNotContain(types.EnumerateObject()
+, node => node.Value.GetString() is "ShaderNodeRGBToBW" or "ShaderNodeBsdfPrincipled");
         AssertLink(row, "PSP_VERTEX_COLOR", "Color", "PSP_BASE_COLOR", 1);
         if (item.TextureAlpha != null)
         {
@@ -280,7 +296,10 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
                 AssertLink(row, "PSP_COVERAGE", "Value", "PSP_BLEND_TEST_ALPHA", 1);
                 factor = "PSP_BLEND_TEST_ALPHA";
             }
-            else factor = "PSP_COVERAGE";
+            else
+            {
+                factor = "PSP_COVERAGE";
+            }
         }
         else
         {
@@ -327,14 +346,17 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
             var item = cases[index];
             var material = new RenderMaterial
             {
-                Name = item.Name, AlphaMode = item.Mode, AlphaCutoff = item.Cutoff,
-                BaseColor = new Vector4(item.BaseRgb, item.BaseAlpha), DoubleSided = index % 2 != 0
+                Name = item.Name,
+                AlphaMode = item.Mode,
+                AlphaCutoff = item.Cutoff,
+                BaseColor = new Vector4(item.BaseRgb, item.BaseAlpha),
+                DoubleSided = index % 2 != 0
             };
             if (item.TextureAlpha is { } alpha)
             {
                 material.TextureIndex = document.Textures.Count;
                 document.Textures.Add(new ModelTexture
-                    { Name = item.Name + "_texture", PngBytes = Png(alpha, item.ColoredTexture) });
+                { Name = item.Name + "_texture", PngBytes = Png(alpha, item.ColoredTexture) });
             }
 
             var state = new PspGeMaterialInfo(index % 2 == 0 ? 1u : 0u,
@@ -344,16 +366,19 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
                 0, CullMode: 0, TextureMode: 0, LightingEnable: 0);
             material.NativeMetadata.Add(new PspGeMaterialRenderMetadata(0x5000u + (uint)index, null, state)
             {
-                BaseTextureDecoded = item.TextureAlpha != null, BaseTextureBound = item.TextureAlpha != null
+                BaseTextureDecoded = item.TextureAlpha != null,
+                BaseTextureBound = item.TextureAlpha != null
             });
             document.Materials.Add(material);
             var x = index % 6 + 0.5f;
-            var y = index / 6 + 0.5f;
+            var row = index / 6;
+            var y = row + 0.5f;
             var color = new Vector4(item.VertexRgb, item.VertexAlpha / 255f);
             var mesh = new ModelMesh { Name = item.Name };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = item.Name, MaterialIndex = index,
+                Name = item.Name,
+                MaterialIndex = index,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(x - 0.42f, y - 0.42f, 0), Vector3.UnitZ, color, Vector2.Zero),
@@ -386,37 +411,50 @@ public sealed class PspGeBlendAlphaTests(TestPaths paths)
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
+        }
+
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 
     private static async Task RunBlender(string helper, string blend, string script, string report, string output,
         CancellationToken cancellationToken)
     {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(helper)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(helper)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            }
-        };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", blend, report, output
-                 }) process.StartInfo.ArgumentList.Add(argument);
+                 })
+        {
+            process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
             await process.WaitForExitAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await process.WaitForExitAsync(cleanup.Token);
             await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);

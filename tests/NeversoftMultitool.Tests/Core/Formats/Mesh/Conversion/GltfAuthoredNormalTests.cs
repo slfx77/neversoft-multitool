@@ -18,7 +18,8 @@ public sealed class GltfAuthoredNormalTests
         var mesh = new ModelMesh { Name = "two_faces" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "two_faces", MaterialIndex = 0,
+            Name = "two_faces",
+            MaterialIndex = 0,
             Vertices =
             [
                 Vertex(Vector3.Zero, Vector3.UnitZ), Vertex(Vector3.UnitX, Vector3.UnitZ),
@@ -67,7 +68,10 @@ public sealed class GltfAuthoredNormalTests
         }
         finally
         {
-            if (Directory.Exists(output)) Directory.Delete(output, true);
+            if (Directory.Exists(output))
+            {
+                Directory.Delete(output, true);
+            }
         }
     }
 

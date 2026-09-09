@@ -10,7 +10,7 @@ public sealed class BinaryReaderExtensionsTests
     public void ReadFixedString_TruncatedField_ThrowsExactEndOfStream(
         bool containsEarlyNull)
     {
-        byte[] bytes = containsEarlyNull ? [(byte)'A', 0] : [(byte)'A', (byte)'B'];
+        byte[] bytes = containsEarlyNull ? "A\0"u8.ToArray() : "AB"u8.ToArray();
         using var stream = new MemoryStream(bytes, false);
         using var reader = new BinaryReader(stream);
 

@@ -1,12 +1,12 @@
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 
 public sealed class XbxSceneFileTests(TestPaths paths)
 {
     private const string BuildName = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
 
-    // ── IsXbxScene ──
+    // â”€â”€ IsXbxScene â”€â”€
 
     [CorpusFact]
     public void IsXbxScene_ValidFile_ReturnsTrue()
@@ -35,7 +35,7 @@ public sealed class XbxSceneFileTests(TestPaths paths)
         Assert.False(XbxSceneFile.IsXbxScene(data));
     }
 
-    // ── Parse known file ──
+    // â”€â”€ Parse known file â”€â”€
 
     [CorpusFact]
     public void Parse_KnownFile_ReturnsValidScene()
@@ -88,7 +88,7 @@ public sealed class XbxSceneFileTests(TestPaths paths)
         });
     }
 
-    // ── Batch parse all SKIN files ──
+    // â”€â”€ Batch parse all SKIN files â”€â”€
 
     [CorpusFact]
     public void BatchParse_AllSkinFiles_ZeroFailures()
@@ -100,7 +100,6 @@ public sealed class XbxSceneFileTests(TestPaths paths)
 
         var failures = new List<string>();
         var totalTris = 0;
-        var totalVerts = 0;
 
         foreach (var f in files)
         {
@@ -108,7 +107,6 @@ public sealed class XbxSceneFileTests(TestPaths paths)
             {
                 var scene = XbxSceneFile.Parse(f);
                 totalTris += scene.TotalTriangles;
-                totalVerts += scene.TotalVertices;
             }
             catch (Exception ex)
             {
@@ -122,7 +120,7 @@ public sealed class XbxSceneFileTests(TestPaths paths)
         Assert.True(totalTris > 0, "Expected total triangles > 0");
     }
 
-    // ── Batch parse all MDL files ──
+    // â”€â”€ Batch parse all MDL files â”€â”€
 
     [CorpusFact]
     public void BatchParse_AllMdlFiles_ZeroFailures()
@@ -133,14 +131,12 @@ public sealed class XbxSceneFileTests(TestPaths paths)
         Assert.SkipWhen(files.Length == 0, "No .mdl.xbx files found");
 
         var failures = new List<string>();
-        var totalTris = 0;
 
         foreach (var f in files)
         {
             try
             {
-                var scene = XbxSceneFile.Parse(f);
-                totalTris += scene.TotalTriangles;
+                Assert.NotNull(XbxSceneFile.Parse(f));
             }
             catch (Exception ex)
             {
