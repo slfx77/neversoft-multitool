@@ -167,8 +167,10 @@ public static class ZodiacArchive
             var separator = name.LastIndexOf('/');
             entries.Add(new ArchiveEntry
             {
-                Name = name[(separator + 1)..], Directory = separator >= 0 ? name[..separator] : "",
-                Offset = offset, Size = size
+                Name = name[(separator + 1)..],
+                Directory = separator >= 0 ? name[..separator] : "",
+                Offset = offset,
+                Size = size
             });
             nextOffset += size;
         }

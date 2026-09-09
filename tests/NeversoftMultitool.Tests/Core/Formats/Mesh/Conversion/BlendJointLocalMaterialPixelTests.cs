@@ -126,14 +126,17 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
         testOutput.WriteLine($"Retained joint-local pixel evidence: {output}");
         var cases = Cases();
         var package = Path.Combine(output, "fixture.zip");
-        using (var stream = File.Create(package))
+        await using (var stream = File.Create(package))
+        {
             BlendPackageWriter.Write(CreateDocument(cases), stream, Path.Combine(output, "fixture.blend"));
+        }
+
         var script = Path.Combine(output, "render.py");
         var report = Path.Combine(output, "pixels.json");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(4));
         await File.WriteAllTextAsync(script, RenderScript, timeout.Token);
-        await RunBlender(blender!, importer, package, script, report, output, timeout.Token);
+        await RunBlender(blender, importer, package, script, report, output, timeout.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, timeout.Token));
         var result = json.RootElement;
         Assert.Equal("BLENDER_EEVEE", result.GetProperty("engine").GetString());
@@ -151,7 +154,11 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
             Assert.Equal(item.VertexRgb.Y, row.GetProperty("vertexColor")[1].GetSingle());
             Assert.Equal(item.VertexRgb.Z, row.GetProperty("vertexColor")[2].GetSingle());
             Assert.Equal(item.VertexAlpha, row.GetProperty("vertexColor")[3].GetSingle());
-            if (item.ColoredTexture) continue; // independent identical-texture control below
+            if (item.ColoredTexture)
+            {
+                continue; // independent identical-texture control below
+            }
+
             var rgb = item.VertexRgb * item.BaseRgb;
             var alpha = item.VertexAlpha * item.BaseAlpha * (item.TextureAlpha / 255f ?? 1f);
             var coverage = item.Mode switch
@@ -161,8 +168,10 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
                 _ => alpha
             };
             foreach (var (name, background) in new[] { ("black", 0f), ("gray", .25f) })
+            {
                 AssertPixel(row.GetProperty(name), rgb * coverage + new Vector3(background * (1f - coverage)),
                     item.Name + " on " + name);
+            }
         }
 
         // Use an identical colored texture as the independent control: this
@@ -205,7 +214,8 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
         };
         skeleton.Bones.Add(new ModelBone
         {
-            Name = "singular_planar_joint", LocalTransform = Matrix4x4.CreateScale(1f, 1f, 0f),
+            Name = "singular_planar_joint",
+            LocalTransform = Matrix4x4.CreateScale(1f, 1f, 0f),
             InverseBindMatrix = Matrix4x4.Identity
         });
         document.Skeletons.Add(skeleton);
@@ -214,8 +224,12 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
             var item = cases[index];
             var material = new RenderMaterial
             {
-                Name = item.Name, Unlit = true, AlphaMode = item.Mode, AlphaCutoff = item.Cutoff,
-                BaseColor = new Vector4(item.BaseRgb, item.BaseAlpha), DoubleSided = true
+                Name = item.Name,
+                Unlit = true,
+                AlphaMode = item.Mode,
+                AlphaCutoff = item.Cutoff,
+                BaseColor = new Vector4(item.BaseRgb, item.BaseAlpha),
+                DoubleSided = true
             };
             if (item.TextureAlpha is { } alpha)
             {
@@ -230,12 +244,14 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
 
             document.Materials.Add(material);
             var x = index % 6 + .5f;
-            var y = index / 6 + .5f;
+            var row = index / 6;
+            var y = row + .5f;
             var color = new Vector4(item.VertexRgb, item.VertexAlpha);
             var mesh = new ModelMesh { Name = item.Name };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = item.Name, MaterialIndex = index,
+                Name = item.Name,
+                MaterialIndex = index,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, color, Vector2.Zero),
@@ -281,8 +297,13 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
+        }
+
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 
@@ -291,17 +312,23 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
     {
         var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", importer, package, report, output
-                 }) start.ArgumentList.Add(argument);
+                 })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
         var cancelled = false;
         try
         {
@@ -309,7 +336,11 @@ public sealed class BlendJointLocalMaterialPixelTests(TestPaths paths, ITestOutp
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }

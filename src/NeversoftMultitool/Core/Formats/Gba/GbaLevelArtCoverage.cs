@@ -1,4 +1,4 @@
-﻿namespace NeversoftMultitool.Core.Formats.Gba;
+namespace NeversoftMultitool.Core.Formats.Gba;
 
 /// <summary>
 ///     Which pixels of a composited level's art the game actually draws.

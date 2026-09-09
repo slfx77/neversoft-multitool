@@ -19,7 +19,7 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         using var goldens =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "ThawAnimation.json")));
         var golden = Assert.Single(goldens.RootElement.EnumerateArray()
-            .Where(item => item.GetProperty("profile").GetString() == profile));
+, item => item.GetProperty("profile").GetString() == profile);
         var directory = FindDirectory(golden.GetProperty("loaderSha256").GetString()!);
         var originalHashes = Directory.GetFiles(directory)
             .ToDictionary(item => Path.GetFileName(item), item => Hash(File.ReadAllBytes(item)));
@@ -37,25 +37,34 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         var callerHashes = ThawAnimationCommand.ReadAuditedSources(directory, profile);
         Assert.Equal(4, callerHashes.Count);
         foreach (var item in golden.GetProperty("callerSha256").EnumerateObject())
+        {
             Assert.Equal(item.Value.GetString(), callerHashes[item.Name]);
+        }
 
         // Authored key boundaries, signed times and loops are checked independently
-        // from the parser: all corpus channels use integer step selection.
+        // of the parser: all corpus channels use integer step selection.
         foreach (var table in animations.Tables)
         {
             Assert.Equal(0, table.Interpolation);
             Assert.Equal(0, table.FractionalBits);
             var times = table.KeyMilliseconds.SelectMany(time => new[] { time - 1, time, time + 1 })
-                .Concat(new[] { int.MinValue, int.MaxValue, -1, table.PeriodMilliseconds }).Distinct();
+                .Concat([int.MinValue, int.MaxValue, -1, table.PeriodMilliseconds]).Distinct();
             foreach (var time in times)
             {
                 var position = time;
                 if (table.PeriodMilliseconds != 0)
+                {
                     position = (int)(((long)time % table.PeriodMilliseconds + table.PeriodMilliseconds) %
                                      table.PeriodMilliseconds);
+                }
+
                 var key = Enumerable.Range(0, table.KeyMilliseconds.Count)
                     .LastOrDefault(index => table.KeyMilliseconds[index] <= position, -1);
-                if (key < 0) key = table.PeriodMilliseconds == 0 ? 0 : table.KeyMilliseconds.Count - 1;
+                if (key < 0)
+                {
+                    key = table.PeriodMilliseconds == 0 ? 0 : table.KeyMilliseconds.Count - 1;
+                }
+
                 foreach (var channel in table.Channels)
                 {
                     var sample = table.Sample(channel.Index, time);
@@ -80,7 +89,9 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         }
 
         foreach (var item in Directory.GetFiles(directory))
+        {
             Assert.Equal(originalHashes[Path.GetFileName(item)], Hash(File.ReadAllBytes(item)));
+        }
     }
 
     [CorpusTheory]
@@ -99,15 +110,24 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
             var source = Path.Combine(root, "source");
             Directory.CreateDirectory(source);
             foreach (var item in Directory.GetFiles(original))
+            {
                 File.Copy(item, Path.Combine(source, Path.GetFileName(item)));
+            }
+
             var changed = Path.Combine(source, caller);
-            if (change == "missing") File.Delete(changed);
+            if (change == "missing")
+            {
+                File.Delete(changed);
+            }
             else if (change == "oversized")
             {
                 using var stream = File.Create(changed);
                 stream.SetLength(1024 * 1024 + 1);
             }
-            else File.WriteAllBytes(changed, [0, 1, 2]);
+            else
+            {
+                File.WriteAllBytes(changed, [0, 1, 2]);
+            }
 
             var before = Directory.GetFiles(source)
                 .ToDictionary(item => Path.GetFileName(item), item => Hash(File.ReadAllBytes(item)));
@@ -117,11 +137,16 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
             Assert.Equal(1, ThawSceneCommand.Execute(Path.Combine(source, "game.0"), output, milliseconds: 0));
             Assert.False(Directory.Exists(output));
             foreach (var item in Directory.GetFiles(source))
+            {
                 Assert.Equal(before[Path.GetFileName(item)], Hash(File.ReadAllBytes(item)));
+            }
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 
@@ -131,7 +156,7 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var packages = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me").ToArray();
@@ -139,7 +164,7 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         var mains = new HashSet<string>();
         foreach (var package in packages)
         {
-            var directory = Path.Combine(root!, package.GetProperty("outputPath").GetString()!, "Contents");
+            var directory = Path.Combine(root, package.GetProperty("outputPath").GetString()!, "Contents");
             var loader = Hash(File.ReadAllBytes(Path.Combine(directory, "i.class")));
             var profile = loader == "01bde93501fb395c1a2278bcbc06240e409703350754be6bbd12b5d4550b632b"
                 ? "1.2.67"
@@ -212,11 +237,11 @@ public sealed class ThawAnimationCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         return catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me")
-            .Select(item => Path.Combine(root!, item.GetProperty("outputPath").GetString()!, "Contents"))
+            .Select(item => Path.Combine(root, item.GetProperty("outputPath").GetString()!, "Contents"))
             .First(item => Hash(File.ReadAllBytes(Path.Combine(item, "i.class"))) == loaderHash);
     }
 

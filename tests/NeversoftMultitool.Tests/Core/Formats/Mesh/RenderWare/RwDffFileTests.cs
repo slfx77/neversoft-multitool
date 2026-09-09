@@ -29,7 +29,7 @@ public sealed class RwDffFileTests(TestPaths paths)
     [Fact]
     public void IsDffFile_GarbageData_ReturnsFalse()
     {
-        Assert.False(RwDffFile.IsDffFile(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0 }));
+        Assert.False(RwDffFile.IsDffFile([0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0]));
     }
 
     // ── Parse known files ──
@@ -219,7 +219,10 @@ public sealed class RwDffFileTests(TestPaths paths)
             try
             {
                 var data = File.ReadAllBytes(file);
-                if (!RwDffFile.IsDffFile(data)) continue;
+                if (!RwDffFile.IsDffFile(data))
+                {
+                    continue;
+                }
 
                 var clump = RwDffFile.Parse(data);
                 Assert.NotNull(clump);
@@ -258,7 +261,9 @@ public sealed class RwDffFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -295,7 +300,9 @@ public sealed class RwDffFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 }

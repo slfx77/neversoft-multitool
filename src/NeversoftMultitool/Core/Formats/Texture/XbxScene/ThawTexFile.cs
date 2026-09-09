@@ -88,11 +88,10 @@ public static class ThawTexFile
                 return Ps2TexResult.Fail("File too small");
             }
 
-            var offset = 0;
             var allowPartial = false;
             if (!IsThawTex(data))
             {
-                if (!TryFindEmbeddedDictionaryOffset(data, out offset))
+                if (!TryFindEmbeddedDictionaryOffset(data, out var offset))
                 {
                     var magic = BitConverter.ToUInt32(data);
                     return Ps2TexResult.Fail($"Bad magic 0x{magic:X8} (expected 0xABADD00D)");

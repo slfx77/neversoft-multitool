@@ -32,7 +32,11 @@ public sealed class P8AnimationTimelineCorpusTests(TestPaths paths)
             var package = variant.GetProperty("packageSha256").GetString()!;
             Assert.Equal(package, Hash(File.ReadAllBytes(packages[package])));
             var file = P8PoseFile.Read(packages[package], TestContext.Current.CancellationToken);
-            if (referencePackages.Contains(package)) parsed.Add(package, file);
+            if (referencePackages.Contains(package))
+            {
+                parsed.Add(package, file);
+            }
+
             Assert.Equal(variant.GetProperty("classSha256").GetString(), file.Profile!.ClassSha256);
             foreach (var binding in variant.GetProperty("bindings").EnumerateArray())
             {
@@ -52,7 +56,8 @@ public sealed class P8AnimationTimelineCorpusTests(TestPaths paths)
                     var reference = file.Data.ClipReferences.Single(reference => reference.Id == kind);
                     return new
                     {
-                        reference, clip = file.Data.Clips.Single(clip => clip.Offset == reference.ClipOffset)
+                        reference,
+                        clip = file.Data.Clips.Single(clip => clip.Offset == reference.ClipOffset)
                     };
                 }).ToArray();
                 Assert.True(JsonNode.DeepEquals(JsonNode.Parse(path.GetProperty("resolvedClips").GetRawText()),
@@ -103,7 +108,10 @@ public sealed class P8AnimationTimelineCorpusTests(TestPaths paths)
                             sample.NormalizedPhase, sample.PlayerX, sample.PlayerY, sample.Mirror ? 1 : 0
                         ];
                         for (var i = 0; i < values.Length; i++)
+                        {
                             BinaryPrimitives.WriteInt32LittleEndian(encoded.AsSpan(i * 4), values[i]);
+                        }
+
                         digest.AppendData(encoded);
                         count++;
                     }
@@ -117,8 +125,11 @@ public sealed class P8AnimationTimelineCorpusTests(TestPaths paths)
             }
 
             foreach (var excluded in path.GetProperty("runtimeSegments").EnumerateArray())
+            {
                 Assert.Throws<InvalidDataException>(() => P8AnimationTimeline.Create(file.Data, level,
                     excluded.GetProperty("strip").GetInt32(), excluded.GetProperty("segmentIndex").GetInt32(), [0]));
+            }
+
             pathsChecked++;
         }
 

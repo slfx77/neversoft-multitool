@@ -183,7 +183,7 @@ public static class RwDffGltfWriter
             var frame = frames[i];
             var name = $"frame_{i}";
 
-            if (frame.ParentIndex >= 0 && frame.ParentIndex < i && nodes[frame.ParentIndex] != null)
+            if (frame.ParentIndex >= 0 && frame.ParentIndex < i)
             {
                 nodes[i] = nodes[frame.ParentIndex].CreateNode(name);
             }
@@ -247,12 +247,14 @@ public static class RwDffGltfWriter
         // Parenting bones under this node makes all joint matrices = R instead of Identity,
         // rotating the entire skinned mesh from Z-up to Y-up without modifying vertex data.
         // Row-vector: (x,y,z) * R = (x, z, -y)
-        var rotationRoot = new NodeBuilder("skeleton_root");
-        rotationRoot.LocalMatrix = new Matrix4x4(
-            1, 0, 0, 0,
-            0, 0, -1, 0,
-            0, 1, 0, 0,
-            0, 0, 0, 1);
+        var rotationRoot = new NodeBuilder("skeleton_root")
+        {
+            LocalMatrix = new Matrix4x4(
+                1, 0, 0, 0,
+                0, 0, -1, 0,
+                0, 1, 0, 0,
+                0, 0, 0, 1)
+        };
 
         // Step 4: Build NodeBuilder tree with correct local transforms
         var nodes = new NodeBuilder[skin.NumBones];
@@ -261,19 +263,14 @@ public static class RwDffGltfWriter
             var name = $"bone_{i}";
             var parent = parentIndex[i];
 
-            if (parent >= 0 && parent < i && nodes[parent] != null)
+            if (parent >= 0 && parent < i)
             {
                 nodes[i] = nodes[parent].CreateNode(name);
                 // Row-vector convention: global = local * parentGlobal
                 // So: local = global * inverse(parentGlobal)
-                if (Matrix4x4.Invert(globalTransform[parent], out var invParent))
-                {
-                    nodes[i].LocalMatrix = SanitizeAffine(globalTransform[i] * invParent);
-                }
-                else
-                {
-                    nodes[i].LocalMatrix = SanitizeAffine(globalTransform[i]);
-                }
+                nodes[i].LocalMatrix = Matrix4x4.Invert(globalTransform[parent], out var invParent)
+                    ? SanitizeAffine(globalTransform[i] * invParent)
+                    : SanitizeAffine(globalTransform[i]);
             }
             else
             {
@@ -498,12 +495,9 @@ public static class RwDffGltfWriter
     {
         // Build name → texture lookup (RW TXD textures have Name set during parsing)
         var lookup = new Dictionary<string, Ps2Texture>(StringComparer.OrdinalIgnoreCase);
-        foreach (var tex in txdResult.Textures)
+        foreach (var tex in txdResult.Textures.Where(static tex => tex is { Pixels: not null, Name: not null }))
         {
-            if (tex.Pixels != null && tex.Name != null)
-            {
-                lookup.TryAdd(tex.Name, tex);
-            }
+            lookup.TryAdd(tex.Name!, tex);
         }
 
         return textureName =>

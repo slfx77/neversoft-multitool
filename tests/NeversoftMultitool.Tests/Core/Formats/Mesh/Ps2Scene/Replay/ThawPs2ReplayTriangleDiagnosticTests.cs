@@ -49,7 +49,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
                     sectorVerts.Add(p2);
 
                     if (p0 == p1 || p1 == p2 || p0 == p2)
+                    {
                         continue;
+                    }
 
                     pcTriangles.Add(SortedTriKey(p0, p1, p2));
                     sectorTris++;
@@ -64,14 +66,10 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
         var kicks = ThawPs2SkinFile.ReplayExtractKicks(ps2Data);
 
         var ps2Triangles = new HashSet<(Vector3, Vector3, Vector3)>();
-        var ps2TriByKick = new Dictionary<int, List<(Vector3, Vector3, Vector3)>>();
         var ps2Positions = new HashSet<Vector3>();
 
         foreach (var kick in kicks)
         {
-            var kickTris = new List<(Vector3, Vector3, Vector3)>();
-            ps2TriByKick[kick.KickIndex] = kickTris;
-
             foreach (var mesh in kick.Meshes)
             {
                 var verts = mesh.Vertices;
@@ -82,7 +80,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
                 {
                     ps2Positions.Add(verts[i].Position);
                     if (verts[i].IsStripRestart || i - stripStart < 2)
+                    {
                         continue;
+                    }
 
                     Vector3 a;
                     Vector3 b;
@@ -101,11 +101,12 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
                     }
 
                     if (a == b || b == c || a == c)
+                    {
                         continue;
+                    }
 
                     var key = SortedTriKey(a, b, c);
                     ps2Triangles.Add(key);
-                    kickTris.Add(key);
                 }
             }
         }
@@ -124,7 +125,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
                     }
 
                     if (!kickList.Contains(kick.KickIndex))
+                    {
                         kickList.Add(kick.KickIndex);
+                    }
                 }
             }
         }
@@ -148,8 +151,7 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
             .ToList();
         var unmatchedClusters = ClusterTriangleMatches(heuristicallyUnmatched);
 
-        var lines = new List<string>
-        {
+        List<string> lines = [
             $"=== PS2 vs PC Triangle Diagnostic: {stem} ===",
             $"PC triangles (non-degenerate): {pcTriangles.Count}",
             $"PS2 triangles (non-degenerate): {ps2Triangles.Count}",
@@ -158,10 +160,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
             $"PS2-only (phantom): {ps2Only.Count}",
             $"PC unique positions: {pcPositions.Count}",
             $"PS2 unique positions: {ps2Positions.Count}",
-            ""
-        };
-
-        lines.Add("=== Missing PC Triangles Analysis ===");
+            "",
+            "=== Missing PC Triangles Analysis ==="
+        ];
         var allVertsInPs2 = 0;
         var twoVertsInPs2 = 0;
         var oneVertInPs2 = 0;
@@ -184,14 +185,18 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
             }
 
             if (count != 3)
+            {
                 continue;
+            }
 
             var k0 = posToKicks.GetValueOrDefault(p0, []);
             var k1 = posToKicks.GetValueOrDefault(p1, []);
             var k2 = posToKicks.GetValueOrDefault(p2, []);
             var sharedKicks = k0.Intersect(k1).Intersect(k2).ToList();
             foreach (var kickIndex in sharedKicks)
+            {
                 kickGapCounts[kickIndex] = kickGapCounts.GetValueOrDefault(kickIndex) + 1;
+            }
         }
 
         lines.Add($"Missing triangles with 3/3 verts in PS2: {allVertsInPs2} (topology diff)");
@@ -209,7 +214,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
             var missingTrisInKick = kickGapCounts.GetValueOrDefault(kick.KickIndex);
 
             if (gaps == 0 && missingTrisInKick == 0)
+            {
                 continue;
+            }
 
             lines.Add(
                 $"Kick {kick.KickIndex}: setup={kick.SetupIndex} addr={kick.KickPacket.Address} nloop={kick.KickPacket.Nloop}");
@@ -229,9 +236,13 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
                 for (var index = 0; index < gapAddrs.Count; index++)
                 {
                     if (index == 0 || gapAddrs[index] - gapAddrs[index - 1] != 3)
+                    {
                         gapRuns.Add((gapAddrs[index], 1));
+                    }
                     else
+                    {
                         gapRuns[^1] = (gapRuns[^1].Start, gapRuns[^1].Length + 1);
+                    }
                 }
 
                 lines.Add(
@@ -247,16 +258,22 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
         foreach (var (p0, p1, p2) in pcOnly)
         {
             if (!ps2Positions.Contains(p0) || !ps2Positions.Contains(p1) || !ps2Positions.Contains(p2))
+            {
                 continue;
+            }
 
             var k0 = posToKicks.GetValueOrDefault(p0, []);
             var k1 = posToKicks.GetValueOrDefault(p1, []);
             var k2 = posToKicks.GetValueOrDefault(p2, []);
             var sharedKicks = k0.Intersect(k1).Intersect(k2).ToList();
             if (sharedKicks.Count > 0)
+            {
                 sameKickCount++;
+            }
             else
+            {
                 crossKickCount++;
+            }
         }
 
         lines.Add($"All 3 verts in same kick(s): {sameKickCount}");
@@ -296,7 +313,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
         {
             totalBatchVerts += batch.VertexCount;
             foreach (var vertexSource in batch.VertexSources)
+            {
                 allBatchPositions.Add(vertexSource.Position);
+            }
         }
 
         lines.Add("=== VIF Batch Vertex Analysis ===");
@@ -318,7 +337,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
             foreach (var mesh in sector.Meshes)
             {
                 foreach (var vertex in mesh.Vertices)
+                {
                     sectorPositions.Add(vertex.Position);
+                }
             }
 
             var inPs2 = sectorPositions.Intersect(allBatchPositions).Count();
@@ -331,7 +352,9 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
                 var mesh = sector.Meshes[meshIndex];
                 var meshPositions = new HashSet<Vector3>();
                 foreach (var vertex in mesh.Vertices)
+                {
                     meshPositions.Add(vertex.Position);
+                }
 
                 var meshInPs2 = meshPositions.Intersect(allBatchPositions).Count();
                 var meshTris = mesh.IsPreTriangulated ? mesh.FaceIndices.Length / 3 : mesh.TriangleCount;
@@ -359,12 +382,16 @@ public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
             foreach (var mesh in sector.Meshes)
             {
                 foreach (var vertex in mesh.Vertices)
+                {
                     sectorPositions.Add(vertex.Position);
+                }
             }
 
             var sectorMissing = sectorPositions.Intersect(missingPcPositions.ToHashSet()).Count();
             if (sectorMissing > 0)
+            {
                 lines.Add($"  Sector {sectorIndex} contributes {sectorMissing} missing positions");
+            }
         }
 
         lines.Add("");

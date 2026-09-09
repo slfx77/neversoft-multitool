@@ -13,10 +13,10 @@ using static RwChunkReader;
 public static class RwBspFile
 {
     // World format flags
-    private const int WF_TEXTURED = 0x04;
-    private const int WF_PRELIT = 0x08;
-    private const int WF_NORMALS = 0x10;
-    private const int WF_TEXTURED2 = 0x80;
+    private const int WorldTextured = 0x04;
+    private const int WorldPrelit = 0x08;
+    private const int WorldNormals = 0x10;
+    private const int WorldTextured2 = 0x80;
 
     public static RwBspWorld Parse(string filePath)
     {
@@ -227,22 +227,22 @@ public static class RwBspFile
         }
 
         var bytesPerVertex = 12L;
-        if ((formatFlags & WF_NORMALS) != 0)
+        if ((formatFlags & WorldNormals) != 0)
         {
             bytesPerVertex += 4;
         }
 
-        if ((formatFlags & WF_PRELIT) != 0)
+        if ((formatFlags & WorldPrelit) != 0)
         {
             bytesPerVertex += 4;
         }
 
-        if ((formatFlags & (WF_TEXTURED | WF_TEXTURED2)) != 0)
+        if ((formatFlags & (WorldTextured | WorldTextured2)) != 0)
         {
             bytesPerVertex += 8;
         }
 
-        if ((formatFlags & WF_TEXTURED2) != 0)
+        if ((formatFlags & WorldTextured2) != 0)
         {
             bytesPerVertex += 8;
         }
@@ -285,7 +285,7 @@ public static class RwBspFile
 
         // Normals: N × 4 bytes (packed: nx:i8, ny:i8, nz:i8, flags:u8)
         Vector3[]? normals = null;
-        if ((formatFlags & WF_NORMALS) != 0)
+        if ((formatFlags & WorldNormals) != 0)
         {
             normals = new Vector3[numVertices];
             for (var i = 0; i < numVertices; i++)
@@ -308,7 +308,7 @@ public static class RwBspFile
 
         // Prelit vertex colors: N × 4 bytes (RGBA)
         RwVertexColor[]? colors = null;
-        if ((formatFlags & WF_PRELIT) != 0)
+        if ((formatFlags & WorldPrelit) != 0)
         {
             colors = new RwVertexColor[numVertices];
             for (var i = 0; i < numVertices; i++)
@@ -324,9 +324,9 @@ public static class RwBspFile
         }
 
         // UV coordinates: N × 8 bytes per set (2 floats)
-        var hasUV = (formatFlags & WF_TEXTURED) != 0 || (formatFlags & WF_TEXTURED2) != 0;
+        var hasUv = (formatFlags & WorldTextured) != 0 || (formatFlags & WorldTextured2) != 0;
         Vector2[]? uvs = null;
-        if (hasUV)
+        if (hasUv)
         {
             uvs = new Vector2[numVertices];
             for (var i = 0; i < numVertices; i++)
@@ -343,7 +343,7 @@ public static class RwBspFile
             }
 
             // Skip second UV set (TEXTURED2 = lightmap UVs, not needed for glTF)
-            if ((formatFlags & WF_TEXTURED2) != 0)
+            if ((formatFlags & WorldTextured2) != 0)
             {
                 pos += numVertices * 8;
             }
@@ -606,7 +606,10 @@ public static class RwBspFile
 
         return new RwMaterial
         {
-            R = r, G = g, B = b, A = a,
+            R = r,
+            G = g,
+            B = b,
+            A = a,
             TextureName = textureName,
             MaskName = maskName,
             Ambient = ambient,
@@ -652,8 +655,12 @@ public static class RwBspFile
     {
         return new RwMaterial
         {
-            R = 255, G = 255, B = 255, A = 255,
-            TextureName = null, MaskName = null
+            R = 255,
+            G = 255,
+            B = 255,
+            A = 255,
+            TextureName = null,
+            MaskName = null
         };
     }
 }

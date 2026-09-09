@@ -132,7 +132,10 @@ public class PsxTextureReviewLookupTests
         writer.Write(1u); // 4-bit palette count
         writer.Write(0x11111111u);
         for (var i = 0; i < 16; i++)
+        {
             writer.Write(color);
+        }
+
         writer.Write(0u); // 8-bit palette count
         writer.Write(1u); // physical texture count
         writer.Write(80u); // texture record pointer

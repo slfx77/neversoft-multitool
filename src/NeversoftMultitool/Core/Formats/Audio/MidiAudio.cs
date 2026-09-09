@@ -103,7 +103,7 @@ internal static class MidiAudio
 
             var library = Path.GetFullPath(options.LibraryPath);
             var font = Path.GetFullPath(options.SoundFontPath);
-            if (source is ArchiveAssetSource archive && archive.Entry.Size > StandardMidiFile.MaximumBytes)
+            if (source is ArchiveAssetSource { Entry.Size: > StandardMidiFile.MaximumBytes })
             {
                 throw new InvalidDataException("MIDI input exceeds four MiB.");
             }
@@ -162,7 +162,8 @@ internal static class MidiAudio
             var substitutions = rendered.PresetSelections.Count(preset => preset.Substituted);
             return new AudioConvertResult
             {
-                Success = true, SamplesWritten = 1,
+                Success = true,
+                SamplesWritten = 1,
                 Notice = AuditionNotice + (substitutions == 0
                     ? ""
                     : $" {substitutions} preset substitution(s) recorded in the JSON manifest.")

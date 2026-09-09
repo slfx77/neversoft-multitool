@@ -57,7 +57,7 @@ internal static class SkaNextGenParser
         }
 
         var qSizes = ReadTrackSizes(data, layout.QSizesOffset, layout.NumBones);
-        var tSizes = ReadTrackSizes(data, layout.TSizesOffset, layout.NumBones);
+        var tSizes = ReadTrackSizes(data, layout.TranslationSizesOffset, layout.NumBones);
 
         var tracks = (layout.Flags & SkaFile.FlagUseCompressTable) != 0
             ? ParseCompressedTracks(data, layout, qSizes, tSizes, compressTable)
@@ -84,7 +84,7 @@ internal static class SkaNextGenParser
     {
         var tracks = new SkaBoneTrack[layout.NumBones];
         var qOffset = layout.QDataOffset;
-        var tOffset = layout.TDataOffset;
+        var tOffset = layout.TranslationDataOffset;
         var qCount = 0;
         var tCount = 0;
 
@@ -436,7 +436,7 @@ internal static class SkaNextGenParser
 
         var tracks = new SkaBoneTrack[layout.NumBones];
         var qOffset = layout.QDataOffset;
-        var tOffset = layout.TDataOffset;
+        var tOffset = layout.TranslationDataOffset;
         var qCount = 0;
         var tCount = 0;
 
@@ -521,7 +521,7 @@ internal static class SkaNextGenParser
 
         var tracks = new SkaBoneTrack[layout.NumBones];
         var qOffset = layout.QDataOffset;
-        var tOffset = layout.TDataOffset;
+        var tOffset = layout.TranslationDataOffset;
         for (var bone = 0; bone < tracks.Length; bone++, qOffset += 16, tOffset += 16)
         {
             if (qSizes[bone] != 16 || tSizes[bone] != 16)
@@ -571,7 +571,7 @@ internal static class SkaNextGenParser
         Layout layout,
         SkaBoneTrack[] tracks)
     {
-        var offset = checked(layout.TSizesOffset + 2 * layout.NumBones);
+        var offset = checked(layout.TranslationSizesOffset + 2 * layout.NumBones);
         offset = AlignAndRequireZero(data, offset, 4, "T size-table alignment");
 
         if ((layout.Flags & SkaFile.FlagObjectAnimData) != 0)
@@ -930,7 +930,7 @@ internal static class SkaNextGenParser
         int NumCustomKeys,
         int CustomDataOffset,
         int QDataOffset,
-        int TDataOffset,
+        int TranslationDataOffset,
         int QSizesOffset,
-        int TSizesOffset);
+        int TranslationSizesOffset);
 }

@@ -142,18 +142,12 @@ internal static class PshScanner
         var lowerDefine = entry.DefineName.ToLowerInvariant();
 
         // Only add define-derived names if no parent name already covers this key
-        if (!candidates.ContainsKey(lowerDefine))
-        {
-            // Try lowercased form (THPS convention: hawk_pelvis)
-            candidates[lowerDefine] = lowerDefine;
-        }
+        // Try lowercased form (THPS convention: hawk_pelvis)
+        candidates.TryAdd(lowerDefine, lowerDefine);
 
         // Also try the uppercase form as a separate candidate
         // (in case some PSX files hash uppercase names)
-        if (!candidates.ContainsKey(entry.DefineName))
-        {
-            candidates.TryAdd(entry.DefineName, entry.DefineName);
-        }
+        candidates.TryAdd(entry.DefineName, entry.DefineName);
     }
 
     private sealed record PshEntry(string DefineName, string? ParentName);

@@ -4,7 +4,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 
 public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
 {
@@ -304,7 +304,9 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
         var sectorCount = withHierarchy ? 2 : 1;
         writer.Write(sectorCount);
         for (var sector = 0; sector < sectorCount; sector++)
+        {
             WriteSector(writer, 0xA0000000u + (uint)sector, withHierarchy ? sector : -1, indices, nonFiniteUv);
+        }
 
         writer.Write(withHierarchy ? 2u : 0u);
         if (withHierarchy)
@@ -337,7 +339,11 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
         writer.Write(0u); // U repeat
         writer.Write(0u); // V repeat
         writer.Write(0x00010004u); // filtering
-        for (var i = 0; i < 9; i++) writer.Write(i == 0 ? 1f : 0f);
+        for (var i = 0; i < 9; i++)
+        {
+            writer.Write(i == 0 ? 1f : 0f);
+        }
+
         writer.Write(0u); // MMAG
         writer.Write(0u); // MMIN
         writer.Write(0f); // K
@@ -348,7 +354,7 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
         BinaryWriter writer,
         uint checksum,
         int boneIndex,
-        IReadOnlyList<ushort> indices,
+        ushort[] indices,
         bool nonFiniteUv)
     {
         writer.Write(checksum);
@@ -365,7 +371,11 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
         WriteVector3(writer, Vector3.Zero);
         WriteVector3(writer, Vector3.UnitX);
         WriteVector3(writer, Vector3.UnitY);
-        for (var i = 0; i < 3; i++) WriteVector3(writer, Vector3.UnitZ);
+        for (var i = 0; i < 3; i++)
+        {
+            WriteVector3(writer, Vector3.UnitZ);
+        }
+
         writer.Write(1u); // UV sets
         writer.Write(nonFiniteUv ? float.NaN : 0f);
         writer.Write(nonFiniteUv ? float.PositiveInfinity : 0f);
@@ -383,8 +393,11 @@ public sealed class Thps4PcDatSceneFileTests(TestPaths paths)
 
         writer.Write(0u); // mesh flags
         writer.Write(MaterialChecksum);
-        writer.Write((uint)indices.Count);
-        foreach (var index in indices) writer.Write(index);
+        writer.Write((uint)indices.Length);
+        foreach (var index in indices)
+        {
+            writer.Write(index);
+        }
     }
 
     private static void WriteHierarchyObject(

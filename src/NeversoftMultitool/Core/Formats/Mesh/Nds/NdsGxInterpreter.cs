@@ -150,23 +150,23 @@ public sealed class NdsGxInterpreter
                 Mutated(parameterOffset);
                 break;
             case NdsGxCommand.MatrixLoad4x4:
-                Current = Read4x4(p);
+                Current = Read4X4(p);
                 Mutated(parameterOffset);
                 break;
             case NdsGxCommand.MatrixLoad4x3:
-                Current = Read4x3(p);
+                Current = Read4X3(p);
                 Mutated(parameterOffset);
                 break;
             case NdsGxCommand.MatrixMultiply4x4:
-                Current = Read4x4(p) * Current;
+                Current = Read4X4(p) * Current;
                 Mutated(parameterOffset);
                 break;
             case NdsGxCommand.MatrixMultiply4x3:
-                Current = Read4x3(p) * Current;
+                Current = Read4X3(p) * Current;
                 Mutated(parameterOffset);
                 break;
             case NdsGxCommand.MatrixMultiply3x3:
-                Current = Read3x3(p) * Current;
+                Current = Read3X3(p) * Current;
                 Mutated(parameterOffset);
                 break;
             case NdsGxCommand.MatrixScale:
@@ -226,9 +226,7 @@ public sealed class NdsGxInterpreter
                 SetMaterial(_material with
                 {
                     TexImageParam = p[0],
-                    TextureIndex = _siteTextures.TryGetValue(parameterOffset, out var index)
-                        ? index
-                        : -1
+                    TextureIndex = _siteTextures.GetValueOrDefault(parameterOffset, -1)
                 });
                 break;
             case NdsGxCommand.PaletteBase:
@@ -389,7 +387,7 @@ public sealed class NdsGxInterpreter
     ///     translation, which is <see cref="Matrix4x4" />'s own convention, so the
     ///     words load in order.
     /// </summary>
-    private static Matrix4x4 Read4x4(ReadOnlySpan<uint> p)
+    private static Matrix4x4 Read4X4(ReadOnlySpan<uint> p)
     {
         return new Matrix4x4(
             Fixed(p[0]), Fixed(p[1]), Fixed(p[2]), Fixed(p[3]),
@@ -398,7 +396,7 @@ public sealed class NdsGxInterpreter
             Fixed(p[12]), Fixed(p[13]), Fixed(p[14]), Fixed(p[15]));
     }
 
-    private static Matrix4x4 Read4x3(ReadOnlySpan<uint> p)
+    private static Matrix4x4 Read4X3(ReadOnlySpan<uint> p)
     {
         return new Matrix4x4(
             Fixed(p[0]), Fixed(p[1]), Fixed(p[2]), 0f,
@@ -407,7 +405,7 @@ public sealed class NdsGxInterpreter
             Fixed(p[9]), Fixed(p[10]), Fixed(p[11]), 1f);
     }
 
-    private static Matrix4x4 Read3x3(ReadOnlySpan<uint> p)
+    private static Matrix4x4 Read3X3(ReadOnlySpan<uint> p)
     {
         return new Matrix4x4(
             Fixed(p[0]), Fixed(p[1]), Fixed(p[2]), 0f,

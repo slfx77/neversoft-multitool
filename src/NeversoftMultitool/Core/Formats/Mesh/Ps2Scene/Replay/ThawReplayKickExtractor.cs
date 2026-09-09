@@ -260,10 +260,7 @@ internal static class ThawReplayKickExtractor
 
     private static bool IsValidKick(GifKickPacket kickPacket)
     {
-        return kickPacket.IsPresent &&
-               kickPacket.Nloop > 0 &&
-               kickPacket.Nloop <= 256 &&
-               kickPacket.Address is 280 or 652;
+        return kickPacket is { IsPresent: true, Nloop: > 0 and <= 256, Address: 280 or 652 };
     }
 
     private static int[] BuildOutputWindow(GifKickPacket kickPacket)
@@ -389,7 +386,7 @@ internal static class ThawReplayKickExtractor
         // The destination word's bit 15 is the ADC/NoKick flag for this output position,
         // set by the CPU to mark strip restarts at buffer boundaries and body-part transitions.
         var destinationNoKick = (destinationWord & 0x8000) != 0;
-        slotMap[destinationAddr] = new ReplayOutputSlot(source.Source, destinationNoKick);
+        slotMap[destinationAddr] = source with { IsNoKick = destinationNoKick };
     }
 
     private static Dictionary<int, ReplayOutputSlot> MergeSlotBuffer(

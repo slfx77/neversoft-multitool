@@ -6,11 +6,11 @@ namespace NeversoftMultitool;
 
 public partial class App : Application
 {
-    private const int ATTACH_PARENT_PROCESS = -1;
+    private const int AttachParentProcess = -1;
 
     public App()
     {
-        AttachConsole(ATTACH_PARENT_PROCESS);
+        AttachConsole(AttachParentProcess);
         Console.WriteLine("[NeversoftMultitool] Application starting...");
 
         UnhandledException += App_UnhandledException;

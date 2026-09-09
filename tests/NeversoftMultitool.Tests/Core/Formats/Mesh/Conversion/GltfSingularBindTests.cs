@@ -34,9 +34,9 @@ public sealed class GltfSingularBindTests
         AssertMatrixClose(transform, joint.LocalMatrix);
         Assert.Equal(AuthoredInverseBind, inverseBind);
         var scale = joint.LocalTransform.Scale;
-        Assert.Equal(x == 0f, scale.X == 0f);
-        Assert.Equal(y == 0f, scale.Y == 0f);
-        Assert.Equal(z == 0f, scale.Z == 0f);
+        Assert.Equal(x.Equals(0f), scale.X.Equals(0f));
+        Assert.Equal(y.Equals(0f), scale.Y.Equals(0f));
+        Assert.Equal(z.Equals(0f), scale.Z.Equals(0f));
         Assert.Equal(transform, document.Skeletons[0].Bones[0].LocalTransform);
         Assert.Equal(AuthoredInverseBind, document.Skeletons[0].Bones[0].InverseBindMatrix);
     }
@@ -169,7 +169,8 @@ public sealed class GltfSingularBindTests
         var mesh = new ModelMesh { Name = "triangle" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = 0,
+            Name = "triangle",
+            MaterialIndex = 0,
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -207,6 +208,8 @@ public sealed class GltfSingularBindTests
             actual.M41, actual.M42, actual.M43, actual.M44
         ];
         for (var i = 0; i < left.Length; i++)
+        {
             Assert.InRange(MathF.Abs(left[i] - right[i]), 0f, 2e-6f);
+        }
     }
 }

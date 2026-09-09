@@ -244,11 +244,11 @@ internal static class XbxGeometryWriter
         // A GE alpha-test reference does nothing while command 0x22 disables
         // the test. Do not let an image histogram or Xbox pass defaults turn
         // these authored opaque draws into MASK/BLEND materials.
-        if (state.AlphaBlendEnable == 1 && state.Blend == 0x32)
+        if (state is { AlphaBlendEnable: 1, Blend: 0x32 })
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Blend;
         }
-        else if (state.AlphaBlendEnable == 0 && state.AlphaTestEnable == 1
+        else if (state is { AlphaBlendEnable: 0, AlphaTestEnable: 1 }
                                              && PspGeMaterialRenderMetadata.IsPortableAlphaTest(state.AlphaTest))
         {
             renderMaterial.AlphaMode = ModelAlphaMode.Mask;
@@ -275,7 +275,7 @@ internal static class XbxGeometryWriter
                 true,
                 distinguishChecksumVariantsByName: textureNamePrefix != null);
             metadata = metadata with { BaseTextureDecoded = true };
-            if (state.TextureEnable == 1 && state.MapMode is { } mapMode && (mapMode & 3) == 0
+            if (state is { TextureEnable: 1, MapMode: { } mapMode } && (mapMode & 3) == 0
                 && !metadata.TextureFunctionUnapplied)
             {
                 renderMaterial.TextureIndex = textureIndex;
@@ -475,24 +475,19 @@ internal static class XbxGeometryWriter
             return false;
         }
 
-        if (scene.NativeSkinProfile is XbxNativeSkinProfile.LaterXen
-            or XbxNativeSkinProfile.LaterPs3
-            or XbxNativeSkinProfile.Psp)
+        // Later Xen/PS3 and PSP palettes are raw rig indices. Validate the
+        // complete decoded source before publishing a single skin binding:
+        // one positive out-of-range influence makes the whole document fall
+        // back to the established rigid output.
+        if ((scene.NativeSkinProfile is XbxNativeSkinProfile.LaterXen
+                or XbxNativeSkinProfile.LaterPs3
+                or XbxNativeSkinProfile.Psp)
+            && scene.Sectors.Where(static sector => sector.IsSkinned)
+                .SelectMany(static sector => sector.Meshes)
+                .SelectMany(static mesh => mesh.Vertices)
+                .Any(vertex => !HasValidInfluences(vertex, skeleton.Bones.Length)))
         {
-            // Later Xen/PS3 and PSP palettes are raw rig indices. Validate the
-            // complete decoded source before publishing a single skin binding:
-            // one positive out-of-range influence makes the whole document fall
-            // back to the established rigid output.
-            foreach (var vertex in scene.Sectors
-                         .Where(static sector => sector.IsSkinned)
-                         .SelectMany(static sector => sector.Meshes)
-                         .SelectMany(static mesh => mesh.Vertices))
-            {
-                if (!HasValidInfluences(vertex, skeleton.Bones.Length))
-                {
-                    return false;
-                }
-            }
+            return false;
         }
 
         var hasSkinnedTriangle = false;
@@ -542,16 +537,16 @@ internal static class XbxGeometryWriter
             return true;
         }
 
-        Span<int> joints = stackalloc int[]
-        {
+        Span<int> joints =
+        [
             vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3,
             vertex.BoneIndex4, vertex.BoneIndex5, vertex.BoneIndex6, vertex.BoneIndex7
-        };
-        Span<float> weights = stackalloc float[]
-        {
+        ];
+        Span<float> weights =
+        [
             vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3,
             vertex.BoneWeight4, vertex.BoneWeight5, vertex.BoneWeight6, vertex.BoneWeight7
-        };
+        ];
         var totalWeight = 0d;
         var positiveCount = 0;
         for (var i = 0; i < weights.Length; i++)
@@ -583,16 +578,16 @@ internal static class XbxGeometryWriter
             return ModelBoneInfluences.Single(0);
         }
 
-        Span<float> sourceWeights = stackalloc float[]
-        {
+        Span<float> sourceWeights =
+        [
             vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3,
             vertex.BoneWeight4, vertex.BoneWeight5, vertex.BoneWeight6, vertex.BoneWeight7
-        };
-        Span<int> sourceJoints = stackalloc int[]
-        {
+        ];
+        Span<int> sourceJoints =
+        [
             vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3,
             vertex.BoneIndex4, vertex.BoneIndex5, vertex.BoneIndex6, vertex.BoneIndex7
-        };
+        ];
         Span<float> weights = stackalloc float[4];
         Span<int> joints = stackalloc int[4];
         weights.Clear();

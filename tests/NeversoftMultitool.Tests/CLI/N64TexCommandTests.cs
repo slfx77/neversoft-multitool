@@ -283,7 +283,9 @@ public sealed class N64TexCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

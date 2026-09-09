@@ -66,63 +66,10 @@ public static class ZodiacActorScene
         return new Assets(native, scenes, rider, textures);
     }
 
-    public static byte[] InitializerGates()
+    public static byte[] CreateInitializerGates()
     {
         return Enumerable.Range(0, 32)
             .Select(index => (byte)(index == 0 || index >= 3 && (index & 1) != 0 ? 1 : 0)).ToArray();
-    }
-
-    private static StartTable CopyStarts(StartTable table)
-    {
-        return table with
-        {
-            Data = table.Data.ToArray(),
-            Records = table.Records.Select(record => record with { Data = record.Data.ToArray() }).ToArray()
-        };
-    }
-
-    private static StartTable ReadStarts(byte[] image, ZodiacNativeData.Level level)
-    {
-        var offset = I32(image, level.HeaderOffset + 44);
-        var limit = image.Length;
-        for (var field = 8; field < 48; field += 4)
-        {
-            var other = I32(image, level.HeaderOffset + field);
-            if (other > offset)
-            {
-                limit = Math.Min(limit, other);
-            }
-        }
-
-        var records = new List<Start>();
-        var at = offset;
-        while (true)
-        {
-            if (at < 0 || at > limit - 4 || records.Count >= 65536)
-            {
-                throw new InvalidDataException("Unterminated Zodiac start table");
-            }
-
-            var flags = unchecked((uint)I32(image, at));
-            if (flags == 0)
-            {
-                break;
-            }
-
-            if (at > limit - 16)
-            {
-                throw new InvalidDataException("Zodiac start record enters another native pool");
-            }
-
-            var stored = new ZodiacNativeData.Point(I16(image, at + 8), I16(image, at + 10), I16(image, at + 12));
-            records.Add(new Start(records.Count, at, flags, image[at + 4], stored,
-                new ZodiacNativeData.Point(stored.X << 8, stored.Y << 8, stored.Z << 8),
-                image.AsSpan(at, 16).ToArray()));
-            at += 16;
-        }
-
-        return new StartTable(level.Index, level.HeaderOffset, offset, at, records.ToArray(),
-            image.AsSpan(offset, at - offset + 4).ToArray());
     }
 
     internal static int[] HeadingMatrix(int[] table, byte heading)
@@ -134,7 +81,7 @@ public static class ZodiacActorScene
         return [cos, sin, 0, -sin, cos, 0, 0, 0, (int)Q];
     }
 
-    internal static ZodiacNativeData.Point VisualPosition(ZodiacNativeData.Point point, int[] orientation, byte state)
+    internal static ZodiacNativeData.Point ComputeVisualPosition(ZodiacNativeData.Point point, int[] orientation, byte state)
     {
         var column = state == 4 ? 0 : 2;
         var sign = state == 4 && orientation[6 + column] < 0 ? -1 : 1;
@@ -187,7 +134,15 @@ public static class ZodiacActorScene
         {
             token.ThrowIfCancellationRequested();
             var alternate = appearance.SelectedOutfit.AlternatePart == part.Index;
-            var source = alternate ? 0xD60 : part.IsStatic ? part.StaticOffset : frameOffset + part.FrameOffset;
+            int source;
+            if (alternate)
+            {
+                source = 0xD60;
+            }
+            else
+            {
+                source = part.IsStatic ? part.StaticOffset : frameOffset + part.FrameOffset;
+            }
             var partMatrix = matrix;
             var partOrigin = origin;
             Rigid? rigid = null;
@@ -302,7 +257,14 @@ public static class ZodiacActorScene
             if (gates[gate] != 0)
             {
                 (available, passes, lookahead) = EvaluateProfile(profile, mask.DepthTable, u, depth);
-                predicate = !available ? "unavailable-final-lookahead" : passes ? "true" : "false";
+                if (!available)
+                {
+                    predicate = "unavailable-final-lookahead";
+                }
+                else
+                {
+                    predicate = passes ? "true" : "false";
+                }
             }
 
             visited.Add(new Decision(index, rec, gate, gates[gate] != 0, relative, profile.Offset,
@@ -559,14 +521,14 @@ public static class ZodiacActorScene
         Rigid? RigidPose,
         int[] RasterMatrix,
         int[] RasterOrigin,
-        int[][] Vertices);
+        IReadOnlyList<int[]> Vertices);
 
     public sealed record Face(
         int PartIndex,
         int PartFaceIndex,
         int SourceOffset,
         byte[] Data,
-        int[][] Corners,
+        IReadOnlyList<int[]> Corners,
         int Area,
         int Depth,
         bool Culled);
@@ -644,41 +606,94 @@ public static class ZodiacActorScene
 
     public sealed class Assets
     {
-        private readonly GbaThps4RiderModel.ModelInfo model;
-        private readonly ZodiacNativeData.Source native;
-        private readonly int[] quarterWave;
-        private readonly ZodiacProjection.SceneBinding[] scenes;
-        private readonly StartTable[] starts;
-        private readonly byte[] textures;
+
+        private static StartTable ReadStartTable(byte[] image, ZodiacNativeData.Level level)
+        {
+            var offset = I32(image, level.HeaderOffset + 44);
+            var limit = image.Length;
+            for (var field = 8; field < 48; field += 4)
+            {
+                var other = I32(image, level.HeaderOffset + field);
+                if (other > offset)
+                {
+                    limit = Math.Min(limit, other);
+                }
+            }
+
+            var records = new List<Start>();
+            var at = offset;
+            while (true)
+            {
+                if (at < 0 || at > limit - 4 || records.Count >= 65536)
+                {
+                    throw new InvalidDataException("Unterminated Zodiac start table");
+                }
+
+                var flags = unchecked((uint)I32(image, at));
+                if (flags == 0)
+                {
+                    break;
+                }
+
+                if (at > limit - 16)
+                {
+                    throw new InvalidDataException("Zodiac start record enters another native pool");
+                }
+
+                var stored = new ZodiacNativeData.Point(I16(image, at + 8), I16(image, at + 10), I16(image, at + 12));
+                records.Add(new Start(records.Count, at, flags, image[at + 4], stored,
+                    new ZodiacNativeData.Point(stored.X << 8, stored.Y << 8, stored.Z << 8),
+                    image.AsSpan(at, 16).ToArray()));
+                at += 16;
+            }
+
+            return new StartTable(level.Index, level.HeaderOffset, offset, at, records.ToArray(),
+                image.AsSpan(offset, at - offset + 4).ToArray());
+        }
+
+        private static StartTable CopyStarts(StartTable table)
+        {
+            return table with
+            {
+                Data = table.Data.ToArray(),
+                Records = table.Records.Select(record => record with { Data = record.Data.ToArray() }).ToArray()
+            };
+        }
+        private readonly GbaThps4RiderModel.ModelInfo _model;
+        private readonly ZodiacNativeData.Source _native;
+        private readonly int[] _quarterWave;
+        private readonly ZodiacProjection.SceneBinding[] _scenes;
+        private readonly StartTable[] _starts;
+        private readonly byte[] _textures;
 
         internal Assets(ZodiacNativeData.Source native, ZodiacProjection.SceneBinding[] scenes,
             GbaThps4RiderModel.ModelInfo model, byte[] textures)
         {
-            this.native = native;
-            this.scenes = scenes;
-            this.model = model;
-            this.textures = textures;
-            starts = native.Levels.Select(level => ZodiacActorScene.ReadStarts(native.ArmImage, level)).ToArray();
-            quarterWave = Enumerable.Range(0, 1025).Select(index => I32(native.ArmImage, 0x91194 + index * 4))
+            _native = native;
+            _scenes = scenes;
+            _model = model;
+            _textures = textures;
+            _starts = native.Levels.Select(level => ReadStartTable(native.ArmImage, level)).ToArray();
+            _quarterWave = Enumerable.Range(0, 1025).Select(index => I32(native.ArmImage, 0x91194 + index * 4))
                 .ToArray();
         }
 
-        public string TextureBankSha256 => Hash(textures);
-        public string ModelSha256 => Hash(model.Data);
+        public string TextureBankSha256 => Hash(_textures);
+        public string ModelSha256 => Hash(_model.Data);
 
         public byte[] ReadModelPayload()
         {
-            return model.Data.ToArray();
+            return _model.Data.ToArray();
         }
 
         public StartTable ReadStarts(int level)
         {
-            return CopyStarts(starts[(uint)level < 9 ? level : throw new ArgumentOutOfRangeException(nameof(level))]);
+            return CopyStarts(_starts[(uint)level < 9 ? level : throw new ArgumentOutOfRangeException(nameof(level))]);
         }
 
         internal ZodiacProjection.SceneBinding Scene(int level)
         {
-            return scenes[(uint)level < 9 ? level : throw new ArgumentOutOfRangeException(nameof(level))];
+            return _scenes[(uint)level < 9 ? level : throw new ArgumentOutOfRangeException(nameof(level))];
         }
 
         public RenderResult Render(Options options, CancellationToken token = default)
@@ -691,43 +706,44 @@ public static class ZodiacActorScene
                     "Choose a gameplay level 0..6 or 8; the shop image is an unmatched atlas");
             }
 
-            if (options.StartMask == 0 || (uint)options.Frame >= model.FrameCount)
+            if (options.StartMask == 0 || (uint)options.Frame >= _model.FrameCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(options),
                     "Start mask must be nonzero and frame must address the rider payload");
             }
 
-            if (options.RawPosition != null && options.StartIndex != null)
+            if (options is { RawPosition: not null, StartIndex: not null })
             {
                 throw new ArgumentException("Explicit raw position and authored start index are mutually exclusive");
             }
 
-            if (options.RawPosition != null && options.Heading == null)
+            if (options is { RawPosition: not null, Heading: null })
             {
                 throw new ArgumentException("An explicit raw position requires an explicit source heading byte");
             }
 
-            var table = starts[options.Level];
+            var table = _starts[options.Level];
             Start? start = null;
             if (options.RawPosition == null)
             {
-                start = options.StartIndex is { } index
-                    ? (uint)index < table.Records.Length
-                        ? table.Records[index]
-                        : throw new ArgumentOutOfRangeException(nameof(options), "Start index exceeds its source table")
-                    : table.Records.FirstOrDefault(record => (record.Flags & options.StartMask) != 0)
-                      ?? throw new InvalidDataException("No authored start matches the requested mask");
+                start = options.StartIndex switch
+                {
+                    { } index when (uint)index < table.Records.Length => table.Records[index],
+                    not null => throw new ArgumentOutOfRangeException(nameof(options), "Start index exceeds its source table"),
+                    null => table.Records.FirstOrDefault(record => (record.Flags & options.StartMask) != 0)
+                            ?? throw new InvalidDataException("No authored start matches the requested mask")
+                };
             }
 
             var position = options.RawPosition ?? start!.RawPosition;
             var heading = options.Heading ?? start!.Heading;
-            var appearance = ZodiacRiderAppearance.TryCreate(model.Data, options.Outfit, options.Board)
+            var appearance = ZodiacRiderAppearance.TryCreate(_model.Data, options.Outfit, options.Board)
                              ?? throw new NotSupportedException("Actor scene requires the verified playable rider");
-            var texture = appearance.BuildPage(textures).ToRgba();
-            var orientation = HeadingMatrix(quarterWave, heading);
-            var pose = ReadPose(model, appearance, options.Frame, orientation, token);
-            var visual = VisualPosition(position, orientation, options.ActorState);
-            var scene = scenes[options.Level];
+            var texture = appearance.BuildPage(_textures).ToRgba();
+            var orientation = HeadingMatrix(_quarterWave, heading);
+            var pose = ReadPose(_model, appearance, options.Frame, orientation, token);
+            var visual = ComputeVisualPosition(position, orientation, options.ActorState);
+            var scene = _scenes[options.Level];
             var projected = scene.Projection.ProjectRaw(visual);
             var left = projected.ImageX - pose.RasterOrigin[0];
             var top = projected.ImageY - pose.RasterOrigin[1];
@@ -739,7 +755,7 @@ public static class ZodiacActorScene
                 throw new NotSupportedException("Explicit actor position exceeds the signed native rectangle domain");
             }
 
-            var gates = InitializerGates();
+            var gates = CreateInitializerGates();
             foreach (var pair in options.GateOverrides ?? new Dictionary<int, byte>())
             {
                 if ((uint)pair.Key >= 32 || pair.Value > 1)
@@ -750,7 +766,7 @@ public static class ZodiacActorScene
                 gates[pair.Key] = pair.Value;
             }
 
-            var (mask, coverage) = SelectMask(native.Levels[options.Level].Mask, left, top,
+            var (mask, coverage) = SelectMask(_native.Levels[options.Level].Mask, left, top,
                 projected.ImageX, projected.RiderOcclusionDepth(options.ActorState), gates, token);
             var actor = RasterPreview(pose, texture, token);
             var visible = actor.ToArray();
@@ -775,7 +791,7 @@ public static class ZodiacActorScene
                     scene.Projection, CopyStarts(table),
                     start == null ? null : start with { Data = start.Data.ToArray() },
                     options.RawPosition == null ? "authored-start" : "explicit-raw-position",
-                    options.StartMask, position, heading, options.ActorState, visual, projected, InitializerGates(),
+                    options.StartMask, position, heading, options.ActorState, visual, projected, CreateInitializerGates(),
                     gates,
                     "Source constructor initializer, then literal explicit byte overrides; later paired runtime gate transitions are not simulated",
                     appearance.SelectedOutfit, appearance.SelectedBoard, pose, mask, Hash(actor), Hash(coverage),

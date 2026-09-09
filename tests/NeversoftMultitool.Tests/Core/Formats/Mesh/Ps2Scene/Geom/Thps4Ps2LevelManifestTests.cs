@@ -42,11 +42,11 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
         var first = Path.Combine("build", "Levels", "Hof_Sky");
         var duplicate = Path.Combine("build", "Levels", "hof_sky");
 
-        Assert.Null(Thps4Ps2LevelManifest.SelectUniqueOwnedPath([], "Hof_Sky"));
+        Assert.Null(Thps4Ps2LevelManifest.SelectUniqueOwnedPath([], "Hof_Sky", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(first,
-            Thps4Ps2LevelManifest.SelectUniqueOwnedPath([first], "hof_sky"));
+            Thps4Ps2LevelManifest.SelectUniqueOwnedPath([first], "hof_sky", cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(Thps4Ps2LevelManifest.SelectUniqueOwnedPath(
-            [first, duplicate], "Hof_Sky"));
+            [first, duplicate], "Hof_Sky", cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [CorpusFact]
@@ -58,9 +58,9 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
             "THPS4 PS2 and PC shipping Levels.qb files are not both available");
 
         Assert.True(Thps4Ps2LevelManifest.TryParse(
-            QbFile.Parse(ps2Manifest!), out var ps2Entries));
+            QbFile.Parse(ps2Manifest), out var ps2Entries));
         Assert.True(Thps4PcLevelManifest.TryParse(
-            QbFile.Parse(pcManifest!), out var pcEntries));
+            QbFile.Parse(pcManifest), out var pcEntries));
         Assert.Equal(13, ps2Entries.Count);
         Assert.Equal(13, pcEntries.Count);
 
@@ -88,7 +88,7 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
     {
         var manifest = FindShippingManifest(Ps2Build, "/SKATE4/Scripts/Levels.qb");
         Assert.SkipWhen(manifest == null, "THPS4 PS2 shipping Levels.qb is not available");
-        var skate4Root = Directory.GetParent(Path.GetDirectoryName(manifest!)!)!.FullName;
+        var skate4Root = Directory.GetParent(Path.GetDirectoryName(manifest)!)!.FullName;
         var levelsRoot = Path.Combine(skate4Root, "Levels");
         var scenes = Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
             .Where(static path => path.EndsWith(".geom.ps2", StringComparison.OrdinalIgnoreCase))
@@ -150,9 +150,15 @@ public sealed class Thps4Ps2LevelManifestTests(TestPaths paths)
             tokens.Add(Token(QbTokenType.StartStruct));
             tokens.AddRange(Field("level", entry.Level));
             if (entry.Sky != null)
+            {
                 tokens.AddRange(Field("sky", entry.Sky));
+            }
+
             if (entry.Shell != null)
+            {
                 tokens.AddRange(Field("outer_shell", entry.Shell));
+            }
+
             tokens.Add(Token(QbTokenType.EndStruct));
             tokens.Add(Token(QbTokenType.EndOfLine));
             items.Add(new QbItem

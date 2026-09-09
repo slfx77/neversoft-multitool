@@ -240,7 +240,9 @@ public static class QbSectionParser
             case ItemKind.ArrayFloat:
                 tokens.Add(new QbToken
                 {
-                    Type = QbTokenType.Float, Offset = pos, FloatValue = BitConverter.Int32BitsToSingle((int)value)
+                    Type = QbTokenType.Float,
+                    Offset = pos,
+                    FloatValue = BitConverter.Int32BitsToSingle((int)value)
                 });
                 break;
 
@@ -531,16 +533,16 @@ public static class QbSectionParser
                     end = pos + 12;
                     break;
                 default:
-                {
-                    VerifyPointer(ctx.Pointer(pos + 8), pos + 12, pos);
-                    for (long i = 0; i < count; i++)
+                    {
+                        VerifyPointer(ctx.Pointer(pos + 8), pos + 12, pos);
+                        for (long i = 0; i < count; i++)
                         {
                             EmitSimpleValue(ctx, elemKind, pos + 12 + 4 * i, tokens);
                         }
 
                         end = pos + 12 + 4L * count;
-                    break;
-                }
+                        break;
+                    }
             }
         }
         else
@@ -751,7 +753,7 @@ public static class QbSectionParser
         public long Limit { get; } = limit;
 
         /// <summary>Added to stored pointers (inline script structs use relative pointers).</summary>
-        public long PointerBase { get; } = pointerBase;
+        private long PointerBase { get; } = pointerBase;
 
         public void RequireRange(long pos, long length)
         {
@@ -768,7 +770,7 @@ public static class QbSectionParser
             return Data.AsSpan((int)pos, (int)length);
         }
 
-        public void RequirePosition(long pos)
+        private void RequirePosition(long pos)
         {
             if (pos < 0 || pos > Limit)
             {

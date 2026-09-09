@@ -28,7 +28,7 @@ public sealed class LegacyGltfParityTests
 
         var oldStats = ExportLegacy("collision", temp, path => ColGltfWriter.Write(scene, path));
         var document = new ModelDocument { Name = "collision", SourceKind = ModelSourceKind.Collision };
-        CollisionGeometryWriter.PopulateCollision(document, scene);
+        CollisionGeometryWriter.PopulateCollision(document, scene, cancellationToken: TestContext.Current.CancellationToken);
         var genericStats = ExportGeneric("collision", temp, document);
 
         AssertStructuralParity("collision", oldStats, genericStats);
@@ -196,7 +196,9 @@ public sealed class LegacyGltfParityTests
         Assert.Equal(legacy.HasBounds, generic.HasBounds);
 
         if (!legacy.HasBounds || !generic.HasBounds)
+        {
             return;
+        }
 
         Assert.True(
             Vector3.Distance(legacy.MinBounds, generic.MinBounds) <= 0.0001f,
@@ -208,7 +210,7 @@ public sealed class LegacyGltfParityTests
 
     private static GlbStats ReadGlbStats(string glbPath)
     {
-        var (jsonBytes, _) = ReadGlbChunks(glbPath);
+        var jsonBytes = ReadGlbJson(glbPath);
         var json = Encoding.UTF8.GetString(jsonBytes).TrimEnd('\0', ' ', '\r', '\n', '\t');
         using var gltf = JsonDocument.Parse(json);
         var root = gltf.RootElement;
@@ -237,7 +239,9 @@ public sealed class LegacyGltfParityTests
         foreach (var mesh in meshes.EnumerateArray())
         {
             if (!mesh.TryGetProperty("primitives", out var primitives))
+            {
                 continue;
+            }
 
             foreach (var primitive in primitives.EnumerateArray())
             {
@@ -245,7 +249,9 @@ public sealed class LegacyGltfParityTests
                     ? modeElement.GetInt32()
                     : 4;
                 if (mode != 4)
+                {
                     continue;
+                }
 
                 if (primitive.TryGetProperty("indices", out var indices))
                 {
@@ -267,7 +273,9 @@ public sealed class LegacyGltfParityTests
     private static int ReadAccessorCount(JsonElement accessors, int accessorIndex)
     {
         if (accessorIndex < 0 || accessorIndex >= accessors.GetArrayLength())
+        {
             return 0;
+        }
 
         var accessor = accessors[accessorIndex];
         return accessor.TryGetProperty("count", out var count) ? count.GetInt32() : 0;
@@ -288,7 +296,9 @@ public sealed class LegacyGltfParityTests
         foreach (var mesh in meshes.EnumerateArray())
         {
             if (!mesh.TryGetProperty("primitives", out var primitives))
+            {
                 continue;
+            }
 
             foreach (var primitive in primitives.EnumerateArray())
             {
@@ -300,7 +310,9 @@ public sealed class LegacyGltfParityTests
 
                 var accessorIndex = position.GetInt32();
                 if (accessorIndex < 0 || accessorIndex >= accessors.GetArrayLength())
+                {
                     continue;
+                }
 
                 var accessor = accessors[accessorIndex];
                 if (!accessor.TryGetProperty("min", out var accessorMin) ||
@@ -341,7 +353,7 @@ public sealed class LegacyGltfParityTests
             : 0;
     }
 
-    private static (byte[] Json, byte[] Bin) ReadGlbChunks(string glbPath)
+    private static byte[] ReadGlbJson(string glbPath)
     {
         using var stream = File.OpenRead(glbPath);
         using var reader = new BinaryReader(stream);
@@ -355,8 +367,8 @@ public sealed class LegacyGltfParityTests
 
         var binLength = reader.ReadUInt32();
         Assert.Equal(0x004E4942u, reader.ReadUInt32());
-        var binBytes = reader.ReadBytes(checked((int)binLength));
-        return (jsonBytes, binBytes);
+        _ = reader.ReadBytes(checked((int)binLength));
+        return jsonBytes;
     }
 
     private static ColScene CreateCollisionScene()
@@ -754,7 +766,9 @@ public sealed class LegacyGltfParityTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

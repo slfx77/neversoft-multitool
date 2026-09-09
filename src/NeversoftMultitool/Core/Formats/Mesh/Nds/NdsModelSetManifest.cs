@@ -52,9 +52,6 @@ public sealed class NdsModelSetManifest
 
     public IReadOnlyList<NdsManifestPiece> Pieces { get; }
 
-    /// <summary>True when every piece names its texture bank.</summary>
-    public bool DeclaresTextureBanks => Pieces.All(p => p.TextureBankId != 0);
-
     /// <summary>
     ///     Finds every manifest table across the supplied code regions.
     /// </summary>

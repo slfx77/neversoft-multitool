@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -43,8 +44,8 @@ public sealed class N64ModelAlphaModeTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        fs = ArchiveFileSystem.TryOpen(romPath!)!;
-        var backend = ArchiveAssetBackend.TryOpen(romPath!)!;
+        fs = ArchiveFileSystem.TryOpen(romPath)!;
+        var backend = ArchiveAssetBackend.TryOpen(romPath)!;
         var entry = N64Bundles.FindBundle(backend, slot);
         var source = new ArchiveAssetSource(backend, entry);
 

@@ -68,7 +68,9 @@ public sealed class VagDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 

@@ -125,8 +125,11 @@ public sealed class MascotCapsuleActionTable
 
         return new MascotCapsuleActionTable
         {
-            BoneCount = boneCount, DeclaredDataSize = declaredSize,
-            TransformCounts = counts, Actions = actions, FooterOffset = reader.Position,
+            BoneCount = boneCount,
+            DeclaredDataSize = declaredSize,
+            TransformCounts = counts,
+            Actions = actions,
+            FooterOffset = reader.Position,
             Footer = data[reader.Position..].ToArray()
         };
     }
@@ -204,8 +207,12 @@ public sealed class MascotCapsuleActionTable
             rotation = Matrix4x4.CreateScale(Interpolate(bone.Scale, frame) / 4096) * rotation;
         }
 
-        var translation = bone.Translation != null ? Interpolate(bone.Translation, frame) :
-            bone.TranslationConstant is { } c ? new Vector3(c[0], c[1], c[2]) : Vector3.Zero;
+        var translation = bone switch
+        {
+            { Translation: { } keys } => Interpolate(keys, frame),
+            { TranslationConstant: { } constant } => new Vector3(constant[0], constant[1], constant[2]),
+            _ => Vector3.Zero
+        };
         rotation.Translation = translation;
         return rotation;
     }
@@ -268,13 +275,12 @@ public sealed class MascotCapsuleActionTable
     private ref struct Reader(ReadOnlySpan<byte> data, CancellationToken token)
     {
         private readonly ReadOnlySpan<byte> _data = data;
-        private readonly CancellationToken _token = token;
         private int _keys;
         public int Position { get; private set; }
 
         public void Require(int count)
         {
-            _token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             // All typed fields must end before the retained footer.
             if (count < 0 || count > _data.Length - 20 - Position)
             {

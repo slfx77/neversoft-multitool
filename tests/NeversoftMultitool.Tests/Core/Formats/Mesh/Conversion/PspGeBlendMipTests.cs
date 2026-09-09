@@ -172,17 +172,22 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
         timeout.CancelAfter(TimeSpan.FromMinutes(4));
         var result = ModelExportService.Export(document, new MeshExportRequest
         {
-            OutputDirectory = output, Format = MeshOutputFormat.Blend,
-            BlenderHelperPath = helper, CancellationToken = timeout.Token
+            OutputDirectory = output,
+            Format = MeshOutputFormat.Blend,
+            BlenderHelperPath = helper,
+            CancellationToken = timeout.Token
         });
         var blend = Assert.Single(result.OutputPaths);
         var script = Path.Combine(output, "inspect_authored_mips.py");
         var report = Path.Combine(output, "mips.json");
         var packagePath = Path.Combine(output, "mips.zip");
         using (var package = Package(document))
+        {
             await File.WriteAllBytesAsync(packagePath, package.ToArray(), timeout.Token);
+        }
+
         await File.WriteAllTextAsync(script, InspectScript, timeout.Token);
-        await RunBlender(helper!, script, blend, report, packagePath, output, timeout.Token);
+        await RunBlender(helper, script, blend, report, packagePath, output, timeout.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, timeout.Token));
         var root = json.RootElement;
         Assert.StartsWith("5.1", root.GetProperty("version").GetString());
@@ -195,7 +200,7 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
             var level = image.GetProperty("level").GetInt32();
             var expected = document.Textures[textureIndex].NativePspMipLevels![level];
             Assert.Equal($"psp_texture_{textureIndex:D4}_mip_{level}", image.GetProperty("name").GetString());
-            Assert.Equal(new[] { expected.Width, expected.Height },
+            Assert.Equal([expected.Width, expected.Height],
                 image.GetProperty("size").EnumerateArray().Select(v => v.GetInt32()));
             Assert.Equal("CHANNEL_PACKED", image.GetProperty("alphaMode").GetString());
             Assert.Equal("data_only", image.GetProperty("retention").GetString());
@@ -211,9 +216,14 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
             var pixels = image.GetProperty("pixels").EnumerateArray().Select(v => v.GetSingle()).ToArray();
             Assert.Equal(expected.Rgba.Length, pixels.Length);
             for (var y = 0; y < expected.Height; y++)
-            for (var x = 0; x < expected.Width * 4; x++)
-                Assert.InRange(MathF.Abs(pixels[(expected.Height - 1 - y) * expected.Width * 4 + x] -
+            {
+                for (var x = 0; x < expected.Width * 4; x++)
+                {
+                    Assert.InRange(MathF.Abs(pixels[(expected.Height - 1 - y) * expected.Width * 4 + x] -
                                          expected.Rgba[y * expected.Width * 4 + x] / 255f), 0, 0.00001f);
+                }
+            }
+
             if (level == 0)
             {
                 var mapping = image.GetProperty("mapping");
@@ -229,7 +239,7 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
             Assert.Equal(4, material.GetProperty("retainedCount").GetInt32());
             AssertMapping(material.GetProperty("mapping"), 0, document);
             Assert.Equal("base_level_bilinear", material.GetProperty("samplerProjection").GetString());
-            Assert.Equal(new[] { "psp_texture_0000_mip_0" },
+            Assert.Equal(["psp_texture_0000_mip_0"],
                 material.GetProperty("shaderImages").EnumerateArray().Select(v => v.GetString()));
             var native = Assert.Single(material.GetProperty("metadata").EnumerateArray());
             Assert.True(native.GetProperty("nativeMipChainUnapplied").GetBoolean());
@@ -270,8 +280,11 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
             ];
             document.Textures.Add(new ModelTexture
             {
-                Name = "shared_name", PngBytes = levels[0].GetPngBytes(), NativePspMipLevels = levels,
-                WrapU = ModelTextureWrap.Repeat, WrapV = ModelTextureWrap.ClampToEdge
+                Name = "shared_name",
+                PngBytes = levels[0].GetPngBytes(),
+                NativePspMipLevels = levels,
+                WrapU = ModelTextureWrap.Repeat,
+                WrapV = ModelTextureWrap.ClampToEdge
             });
         }
 
@@ -288,8 +301,10 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
         {
             var material = new RenderMaterial
             {
-                Name = index < 2 ? $"psp_{index}" : "legacy", TextureIndex = index < 2 ? 0 : 2,
-                AlphaMode = ModelAlphaMode.Opaque, DoubleSided = true
+                Name = index < 2 ? $"psp_{index}" : "legacy",
+                TextureIndex = index < 2 ? 0 : 2,
+                AlphaMode = ModelAlphaMode.Opaque,
+                DoubleSided = true
             };
             if (index < 2)
             {
@@ -297,7 +312,8 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
                     0, CullMode: 0, TextureMode: 3u << 16, LightingEnable: 0);
                 material.NativeMetadata.Add(new PspGeMaterialRenderMetadata(0x5000u + (uint)index, null, state)
                 {
-                    BaseTextureDecoded = true, BaseTextureBound = true
+                    BaseTextureDecoded = true,
+                    BaseTextureBound = true
                 });
             }
 
@@ -305,7 +321,8 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
             var mesh = new ModelMesh { Name = material.Name };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = material.Name, MaterialIndex = index,
+                Name = material.Name,
+                MaterialIndex = index,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(index, 0, 0), Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -331,7 +348,12 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
             pixels[index * 4] = (byte)((seed * 3 + index * 37) & 255);
             pixels[index * 4 + 1] = (byte)((seed * 5 + index * 53) & 255);
             pixels[index * 4 + 2] = (byte)((seed * 7 + index * 71) & 255);
-            pixels[index * 4 + 3] = (byte)(index % 3 == 0 ? 0 : index % 3 == 1 ? 255 : 128);
+            pixels[index * 4 + 3] = (index % 3) switch
+            {
+                0 => 0,
+                1 => 255,
+                _ => 128
+            };
         }
 
         return pixels;
@@ -358,38 +380,51 @@ public sealed class PspGeBlendMipTests(TestPaths paths)
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
+        }
+
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 
     private static async Task RunBlender(string helper, string script, string blend, string report, string package,
         string output, CancellationToken token)
     {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(helper)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(helper)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            }
-        };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
         var importer = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", blend, report, package, importer
-                 }) process.StartInfo.ArgumentList.Add(argument);
+                 })
+        {
+            process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
             await process.WaitForExitAsync(token);
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await process.WaitForExitAsync(cleanup.Token);
             await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);

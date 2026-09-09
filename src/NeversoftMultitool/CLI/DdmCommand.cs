@@ -105,7 +105,7 @@ public static class DdmCommand
         var levelDirs = Directory.GetDirectories(parentDir)
             .Where(d => Directory.GetFiles(d, "*.ddm",
                 new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive }).Length > 0)
-            .OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)
+            .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
             .ToList();
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -435,7 +435,7 @@ public static class DdmCommand
     {
         return paths
             .GroupBy(
-                static path => Path.GetFileNameWithoutExtension(path) ?? string.Empty,
+                static path => Path.GetFileNameWithoutExtension(path),
                 StringComparer.Ordinal)
             .Where(static group => group.Count() > 1)
             .Select(static group => group.Key)

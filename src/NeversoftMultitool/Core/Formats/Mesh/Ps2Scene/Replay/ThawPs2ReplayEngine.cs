@@ -150,28 +150,28 @@ internal static class ThawPs2ReplayEngine
 
                 if (inInterleaved && unpack.Num > 1)
                 {
-                    if (unpack.Vn == 2 && unpack.Vl == 1)
+                    if (unpack is { Vn: 2, Vl: 1 })
                     {
                         builder.PositionOffset = unpack.DataOffset;
                         builder.PositionUnpack = unpack;
                         builder.VertexCount = unpack.Num;
                     }
-                    else if (unpack.Vn == 2 && unpack.Vl == 2)
+                    else if (unpack is { Vn: 2, Vl: 2 })
                     {
                         builder.NormalOffset = unpack.DataOffset;
                         builder.NormalUnpack = unpack;
                     }
-                    else if (unpack.Vn == 3 && unpack.Vl == 1)
+                    else if (unpack is { Vn: 3, Vl: 1 })
                     {
                         builder.UvAdcOffset = unpack.DataOffset;
                         builder.UvAdcUnpack = unpack;
                     }
                 }
-                else if (!collectingPostBatch && unpack.Usn && unpack.Num > 0)
+                else if (!collectingPostBatch && unpack is { Usn: true, Num: > 0 })
                 {
                     builder.ContextWrites.Add(CreateContextWrite(memory, unpack));
                 }
-                else if (collectingPostBatch && unpack.Vn == 3 && unpack.Vl == 1 && unpack.Num > 0)
+                else if (collectingPostBatch && unpack is { Vn: 3, Vl: 1, Num: > 0 })
                 {
                     for (var i = 0; i < unpack.Num; i++)
                     {

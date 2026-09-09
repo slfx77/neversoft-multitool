@@ -43,11 +43,11 @@ public static class ModelExportService
         var blend = new BlendModelExporter().Export(document, request);
         return new MeshExportResult
         {
-            OutputPaths = glb.OutputPaths.Concat(blend.OutputPaths).ToArray(),
+            OutputPaths = [.. glb.OutputPaths, .. blend.OutputPaths],
             Triangles = Math.Max(glb.Triangles, blend.Triangles),
             MaterialCount = Math.Max(glb.MaterialCount, blend.MaterialCount),
             TextureCount = Math.Max(glb.TextureCount, blend.TextureCount),
-            Warnings = glb.Warnings.Concat(blend.Warnings).ToArray()
+            Warnings = [.. glb.Warnings, .. blend.Warnings]
         };
     }
 }

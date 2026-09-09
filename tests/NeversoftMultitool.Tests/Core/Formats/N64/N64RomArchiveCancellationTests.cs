@@ -24,7 +24,9 @@ public sealed class N64RomArchiveCancellationTests
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 }

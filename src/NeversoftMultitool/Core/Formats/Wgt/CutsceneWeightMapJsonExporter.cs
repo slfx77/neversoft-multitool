@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -84,7 +85,7 @@ public static class CutsceneWeightMapJsonExporter
             {
                 Weights = vertex.Weights,
                 BoneIndices = vertex.BoneIndices,
-                Version2UnknownLeadingRawWord = vertex.Version2UnknownLeadingRawWord is uint rawWord
+                Version2UnknownLeadingRawWord = vertex.Version2UnknownLeadingRawWord is { } rawWord
                     ? ToHex(rawWord)
                     : null
             };
@@ -113,6 +114,8 @@ public static class CutsceneWeightMapJsonExporter
         return $"0x{value:X8}";
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -128,6 +131,8 @@ public static class CutsceneWeightMapJsonExporter
         public required VertexManifest[] Vertices { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class VertexManifest
     {
         public required float[] Weights { get; init; }

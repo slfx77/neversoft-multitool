@@ -33,9 +33,9 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         var document = CreateLevelDocument();
 
         Assert.True(CollisionOverlayResolver.HasSupportedNdsLevelCompanion(
-            container, container.GeometryEntry, LevelId, Names()));
+            container, container.GeometryEntry, LevelId, Names(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.True(CollisionOverlayResolver.TryPopulateNdsLevel(
-            document, container, container.GeometryEntry, LevelId, Names()));
+            document, container, container.GeometryEntry, LevelId, Names(), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(2, document.TriangleCount);
         var material = Assert.Single(document.Materials,
@@ -58,7 +58,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
 
         var populated = Fingerprint(document);
         Assert.False(CollisionOverlayResolver.TryPopulateNdsLevel(
-            document, container, container.GeometryEntry, LevelId, Names()));
+            document, container, container.GeometryEntry, LevelId, Names(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(populated, Fingerprint(document));
     }
 
@@ -73,7 +73,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
             Name = "collision",
             SourceKind = ModelSourceKind.NdsCollision
         };
-        NdsCollisionWriter.Populate(standalone, collision!);
+        NdsCollisionWriter.Populate(standalone, collision);
         Assert.Equal(2, standalone.TriangleCount);
         var standaloneMaterial = Assert.Single(standalone.Materials);
         Assert.Equal("surface_0005", standaloneMaterial.Name);
@@ -84,7 +84,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
             Name = "level",
             SourceKind = ModelSourceKind.NdsLevel
         };
-        Assert.Equal(1, NdsCollisionWriter.PopulateOverlay(overlay, collision));
+        Assert.Equal(1, NdsCollisionWriter.PopulateOverlay(overlay, collision, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, overlay.TriangleCount);
         Assert.All(overlay.Materials, static material =>
         {
@@ -102,7 +102,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         document.TriangleCount = 10_000;
 
         Assert.True(CollisionOverlayResolver.TryPopulateNdsLevel(
-            document, container, container.GeometryEntry, LevelId, Names()));
+            document, container, container.GeometryEntry, LevelId, Names(), cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(2, document.TriangleCount);
         Assert.Equal(
@@ -136,16 +136,18 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                 var before = Fingerprint(document);
 
                 Assert.False(CollisionOverlayResolver.HasSupportedNdsLevelCompanion(
-                    container, container.GeometryEntry, LevelId, naming));
+                    container, container.GeometryEntry, LevelId, naming, cancellationToken: TestContext.Current.CancellationToken));
                 Assert.False(CollisionOverlayResolver.TryPopulateNdsLevel(
-                    document, container, container.GeometryEntry, LevelId, naming));
+                    document, container, container.GeometryEntry, LevelId, naming, cancellationToken: TestContext.Current.CancellationToken));
                 Assert.Equal(before, Fingerprint(document));
             }
         }
         finally
         {
             foreach (var (container, _) in cases)
+            {
                 container.Dispose();
+            }
         }
     }
 
@@ -157,7 +159,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         var before = Fingerprint(document);
 
         Assert.False(CollisionOverlayResolver.TryPopulateNdsLevel(
-            document, container, container.GeometryEntry, LevelId, Names()));
+            document, container, container.GeometryEntry, LevelId, Names(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(before, Fingerprint(document));
     }
 
@@ -170,7 +172,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         var before = Fingerprint(document);
 
         Assert.False(CollisionOverlayResolver.TryPopulateNdsLevel(
-            document, container, container.GeometryEntry, LevelId, Names()));
+            document, container, container.GeometryEntry, LevelId, Names(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(before, Fingerprint(document));
     }
 
@@ -218,17 +220,17 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
             var romPath = paths.FindSampleFile(build, rom);
             Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-            var root = ArchiveAssetBackend.TryOpen(romPath!);
+            var root = ArchiveAssetBackend.TryOpen(romPath);
             Assert.NotNull(root);
             ArchiveAssetBackend? gob = null;
             try
             {
-                var gobEntry = root!.FindByPath(gobPath);
+                var gobEntry = root.FindByPath(gobPath);
                 Assert.NotNull(gobEntry);
-                gob = root.TryOpenNested(gobEntry!);
+                gob = root.TryOpenNested(gobEntry);
                 Assert.NotNull(gob);
 
-                var container = gob!.FileSystem;
+                var container = gob.FileSystem;
                 var naming = NdsModelNaming.For(container);
                 var cancellationToken = TestContext.Current.CancellationToken;
                 var sets = NdsLevelComposer.GroupSets(container, cancellationToken);
@@ -238,7 +240,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                              .OrderBy(static pair => pair.Value, StringComparer.Ordinal))
                 {
                     Assert.True(sets.TryGetValue(idA, out var members), levelName);
-                    var selected = members!.OrderBy(static member => member.IdB).First().Entry;
+                    var selected = members.OrderBy(static member => member.IdB).First().Entry;
                     var source = new ArchiveAssetSource(gob, selected);
                     var expectedCompanion = NdsSetNames.CollisionNameFor(levelName);
                     Assert.NotNull(expectedCompanion);
@@ -251,11 +253,11 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                             cancellationToken: cancellationToken),
                         levelName);
 
-                    var collisionEntry = container.FindByPath(expectedCompanion!);
+                    var collisionEntry = container.FindByPath(expectedCompanion);
                     Assert.NotNull(collisionEntry);
                     Assert.Equal(
                         @".\" + expectedCompanion,
-                        GobNames.TryResolve(collisionEntry!.Crc));
+                        GobNames.TryResolve(collisionEntry.Crc));
                     Assert.True(NdsCollisionFile.TryParse(
                         container.ReadEntry(collisionEntry), out var collision));
 
@@ -268,14 +270,14 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                         false,
                         cancellationToken);
                     Assert.NotNull(composed);
-                    var document = composed!.Document;
+                    var document = composed.Document;
                     Assert.Equal(
                         idA,
                         Assert.Single(document.NativeMetadata
                             .OfType<NdsLevelCompositionMetadata>()).SetId);
                     Assert.Empty(document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
 
-                    AssertCoordinateOverlap(document, collision!, levelName);
+                    AssertCoordinateOverlap(document, collision, levelName);
 
                     var beforeMaterials = document.Materials.Count;
                     Assert.True(CollisionOverlayResolver.TryPopulate(
@@ -297,14 +299,17 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
                     });
 
                     levels++;
-                    faces += collision!.Faces.Count;
+                    faces += collision.Faces.Count;
                     edges += collision.Edges.Count;
                     volumeFaces += collision.Faces.Count(static face => face.IsVolume);
                     versions.Add(collision.Version);
                     foreach (var face in collision.Faces)
                     {
                         if (face.V0 == face.V1 || face.V1 == face.V2 || face.V0 == face.V2)
+                        {
                             repeatedIndexFaces++;
+                        }
+
                         if (ModelDocumentGeometryAdapter.IsDegenerate(
                                 ToGltf(collision.Vertices[face.V0]),
                                 ToGltf(collision.Vertices[face.V1]),
@@ -320,7 +325,7 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
             finally
             {
                 gob?.FileSystem.Dispose();
-                root?.FileSystem.Dispose();
+                root.FileSystem.Dispose();
             }
         }
 
@@ -452,7 +457,10 @@ public sealed class NdsLevelCollisionOverlayTests(TestPaths paths)
         WriteVertex(data, vertexOffset + 12, 0, (short)(degenerate ? 0 : 32), 0);
         WriteFace(data, faceOffset, 0, 1, (ushort)(degenerate ? 1 : 2));
         if (includeDegenerateFace)
+        {
             WriteFace(data, faceOffset + 10, 0, 1, 1);
+        }
+
         return data;
 
         static void WriteVertex(byte[] bytes, int offset, short x, short y, short z)

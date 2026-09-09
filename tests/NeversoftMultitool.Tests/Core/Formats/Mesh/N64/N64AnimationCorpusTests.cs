@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats;
@@ -37,7 +38,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         {
             var romPath = paths.FindSampleFile(build, rom);
             Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-            var backend = ArchiveAssetBackend.TryOpen(romPath!);
+            var backend = ArchiveAssetBackend.TryOpen(romPath);
             Assert.NotNull(backend);
             using var fileSystem = backend.FileSystem;
 
@@ -51,7 +52,9 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                 var renderData = N64ModelCompanions.TryReadRenderBank(source);
                 var renderBankId = N64ModelCompanions.TryReadRenderBankId(source);
                 if (shell == null || renderData == null)
+                {
                     continue;
+                }
 
                 var meshes = N64RenderBankFile.Parse(renderData);
                 if (!meshes.Any(static mesh => mesh.Triangles.Count > 0)
@@ -66,10 +69,10 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                     actual.Direct++;
                     var rawEntries = ReadRawDirectEntries(shellData);
                     Assert.NotNull(rawEntries);
-                    actual.DirectClips += rawEntries!.Length;
+                    actual.DirectClips += rawEntries.Length;
                     var directBank = N64CompressedAnimationBank.TryParse(shellData);
                     Assert.NotNull(directBank);
-                    Assert.Equal(PsxMeshFile.HierChunkV1Tag, directBank!.ChunkTag);
+                    Assert.Equal(PsxMeshFile.HierChunkV1Tag, directBank.ChunkTag);
                     Assert.Equal(rawEntries.Length, directBank.Entries.Count);
                     for (var index = 0; index < rawEntries.Length; index++)
                     {
@@ -87,7 +90,9 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                             storedFrames * shell.Objects.Count * PsxAnimDecoder.DirectMatrixStrideBytes);
                         var slack = rawEntry.OwnedPayloadLength - required;
                         if (slack == 0)
+                        {
                             exactDirectPayloads++;
+                        }
                         else
                         {
                             Assert.Equal(
@@ -104,11 +109,15 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                     }
                 }
                 else
+                {
                     actual.Compressed++;
+                }
 
                 if (!N64AnimatedModelGate.IsGeometryEligible(
                         shellData, shell, renderData, renderBankId, meshes))
+                {
                     continue;
+                }
 
                 actual.GeometryGated++;
                 if (tag == PsxMeshFile.HierChunkV1Tag)
@@ -116,7 +125,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                     actual.DirectGated++;
                     var eligibleDirectBank = N64CompressedAnimationBank.TryParse(shellData);
                     Assert.NotNull(eligibleDirectBank);
-                    actual.DirectEligibleClips += eligibleDirectBank!.Entries.Count;
+                    actual.DirectEligibleClips += eligibleDirectBank.Entries.Count;
                     continue;
                 }
 
@@ -177,9 +186,9 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         Assert.SkipWhen(romPath == null || psxPath == null,
             "Spider-Man N64 ROM and PSX docock sibling are required");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "007");
         Assert.Contains("_docock", entry.Name, StringComparison.OrdinalIgnoreCase);
         var source = new ArchiveAssetSource(backend, entry);
@@ -187,14 +196,14 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         var n64Shell = PsxN64ShellFile.Parse(n64Bytes);
         Assert.NotNull(n64Shell);
 
-        var psxBytes = File.ReadAllBytes(psxPath!);
+        var psxBytes = File.ReadAllBytes(psxPath);
         var psxShell = PsxMeshFile.Parse(psxBytes);
         Assert.NotNull(psxShell);
-        Assert.True(PsxMeshSemantics.UsesCharacterObjectOrder(psxShell!));
-        Assert.True(n64Shell!.HasHierarchy);
+        Assert.True(PsxMeshSemantics.UsesCharacterObjectOrder(psxShell));
+        Assert.True(n64Shell.HasHierarchy);
         Assert.True(n64Shell.IsSuperModel);
         Assert.Equal(46, n64Shell.Objects.Count);
-        Assert.Equal(psxShell!.Objects.Count, n64Shell.Objects.Count);
+        Assert.Equal(psxShell.Objects.Count, n64Shell.Objects.Count);
         Assert.Equal(psxShell.MeshNameHashes, n64Shell.MeshNameHashes);
         for (var index = 0; index < n64Shell.Objects.Count; index++)
         {
@@ -210,7 +219,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
 
         var renderData = N64ModelCompanions.TryReadRenderBank(source);
         Assert.NotNull(renderData);
-        var renderMesh = Assert.Single(N64RenderBankFile.Parse(renderData!));
+        var renderMesh = Assert.Single(N64RenderBankFile.Parse(renderData));
         Assert.Equal(0, renderMesh.NodeIndex);
         Assert.Equal(504, renderMesh.Triangles.Count);
         var placement = Assert.Single(
@@ -266,7 +275,10 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                 var position = ((int)vertex.X, (int)vertex.Y, (int)vertex.Z);
                 Assert.Contains(position, psxPositions);
                 if (relativePositions.Contains(position))
+                {
                     placementRelativeMatches++;
+                }
+
                 referencedCorners++;
             }
 
@@ -290,9 +302,9 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         var psxBank = PsxAnimFile.Parse(psxBytes, psxShell.Objects.Count);
         Assert.NotNull(n64Bank);
         Assert.NotNull(psxBank);
-        Assert.Equal(PsxMeshFile.HierChunkV2Tag, n64Bank!.ChunkTag);
+        Assert.Equal(PsxMeshFile.HierChunkV2Tag, n64Bank.ChunkTag);
         Assert.Equal(43, n64Bank.Entries.Count);
-        Assert.Equal(psxBank!.Entries.Count, n64Bank.Entries.Count);
+        Assert.Equal(psxBank.Entries.Count, n64Bank.Entries.Count);
         long comparedSamples = 0;
         for (var index = 0; index < n64Bank.Entries.Count; index++)
         {
@@ -323,21 +335,21 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         Assert.SkipWhen(romPath == null || pcPath == null,
             "Spider-Man N64 ROM and PC map sibling are required");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "108");
         Assert.Contains("_map", entry.Name, StringComparison.OrdinalIgnoreCase);
         var source = new ArchiveAssetSource(backend, entry);
         var n64Bytes = source.ReadBytes();
         var n64Shell = PsxN64ShellFile.Parse(n64Bytes);
-        var pcBytes = File.ReadAllBytes(pcPath!);
+        var pcBytes = File.ReadAllBytes(pcPath);
         var pcShell = PsxMeshFile.Parse(pcBytes);
         Assert.NotNull(n64Shell);
         Assert.NotNull(pcShell);
-        Assert.False(n64Shell!.HasHierarchy);
+        Assert.False(n64Shell.HasHierarchy);
         Assert.True(n64Shell.IsSuperModel);
-        Assert.False(pcShell!.HasHierarchy);
+        Assert.False(pcShell.HasHierarchy);
         Assert.Equal(1_776, n64Bytes.Length);
         Assert.Equal(
             N64ModelPayloadProfile.SpiderMapShellSha256,
@@ -364,14 +376,14 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         Assert.NotNull(renderData);
         var renderBankId = N64ModelCompanions.TryReadRenderBankId(source);
         Assert.Equal(N64ModelPayloadProfile.SpiderMapRenderBankId, renderBankId);
-        Assert.Equal(N64ModelPayloadProfile.SpiderMapRenderBankLength, renderData!.Length);
+        Assert.Equal(N64ModelPayloadProfile.SpiderMapRenderBankLength, renderData.Length);
         Assert.Equal(
             N64ModelPayloadProfile.SpiderMapRenderBankSha256,
             Convert.ToHexString(SHA256.HashData(renderData)));
         var profile = N64ModelPayloadProfile.TryResolve(
             n64Bytes, renderData, renderBankId);
         Assert.NotNull(profile);
-        Assert.Equal(N64GeometryBindingMode.AnimatedRelative, profile!.AnimatedBindingMode);
+        Assert.Equal(N64GeometryBindingMode.AnimatedRelative, profile.AnimatedBindingMode);
         Assert.Equal(1f, profile.VertexScaleFactor);
 
         var mutatedShell = (byte[])n64Bytes.Clone();
@@ -385,7 +397,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         Assert.Null(N64ModelPayloadProfile.TryResolve(
             n64Bytes, renderData, renderBankId!.Value + 1u));
 
-        var renderMeshes = N64RenderBankFile.Parse(renderData!)
+        var renderMeshes = N64RenderBankFile.Parse(renderData)
             .OrderBy(static mesh => mesh.NodeIndex)
             .ToArray();
         Assert.Equal(12, renderMeshes.Length);
@@ -430,7 +442,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         var plan = N64AnimatedModelGate.TryOpen(
             n64Bytes, n64Shell, renderData, renderBankId, renderMeshes);
         Assert.NotNull(plan);
-        Assert.Equal(N64GeometryBindingMode.AnimatedRelative, plan!.Geometry.Mode);
+        Assert.Equal(N64GeometryBindingMode.AnimatedRelative, plan.Geometry.Mode);
         Assert.Equal(1f, plan.Geometry.VertexScaleFactor);
         var exactStatic = N64AnimatedModelGate.CreateStaticBindingPlan(
             n64Bytes, n64Shell, renderData, renderBankId, renderMeshes);
@@ -473,9 +485,9 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         var pcBank = PsxAnimFile.Parse(pcBytes, pcShell.Objects.Count);
         Assert.NotNull(n64Bank);
         Assert.NotNull(pcBank);
-        Assert.Equal(PsxMeshFile.HierChunkV1Tag, n64Bank!.ChunkTag);
+        Assert.Equal(PsxMeshFile.HierChunkV1Tag, n64Bank.ChunkTag);
         var n64Animation = n64Bank.DecodeSlot(0, n64Shell.Objects.Count);
-        var pcEntry = Assert.Single(pcBank!.Entries);
+        var pcEntry = Assert.Single(pcBank.Entries);
         var pcAnimation = PsxAnimDecoder.DecodeDirectMatrix(
             pcBank.Pool.Span[pcEntry.PoolOffset..],
             pcShell.Objects.Count,
@@ -514,19 +526,19 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                 {
                     var romPath = paths.FindSampleFile(pair.N64Build, pair.Rom);
                     Assert.SkipWhen(romPath == null, $"{pair.N64Build} ROM sample not available");
-                    backend = ArchiveAssetBackend.TryOpen(romPath!)!;
+                    backend = ArchiveAssetBackend.TryOpen(romPath)!;
                     Assert.NotNull(backend);
                     backends.Add(pair.N64Build, backend);
                 }
 
                 var psxPath = paths.FindSampleFile(pair.PsxBuild, pair.Stem + ".psx");
                 Assert.SkipWhen(psxPath == null, $"{pair.Stem}.psx sample not available");
-                var psxBytes = File.ReadAllBytes(psxPath!);
+                var psxBytes = File.ReadAllBytes(psxPath);
                 var psxShell = PsxMeshFile.ParseHeaderOnly(psxBytes);
                 Assert.NotNull(psxShell);
-                var psxBank = PsxAnimFile.Parse(psxBytes, psxShell!.Objects.Count);
+                var psxBank = PsxAnimFile.Parse(psxBytes, psxShell.Objects.Count);
                 Assert.NotNull(psxBank);
-                Assert.True(psxBank!.IsDirectMatrix);
+                Assert.True(psxBank.IsDirectMatrix);
 
                 // Slot identity is pinned independently of the payload oracle:
                 // THPS2 has duplicate character payloads and two entries named
@@ -538,16 +550,16 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
                 Assert.NotNull(n64Shell);
                 var n64Bank = N64CompressedAnimationBank.TryParse(n64Bytes);
                 Assert.NotNull(n64Bank);
-                Assert.Equal(PsxMeshFile.HierChunkV1Tag, n64Bank!.ChunkTag);
+                Assert.Equal(PsxMeshFile.HierChunkV1Tag, n64Bank.ChunkTag);
 
-                Assert.Equal(psxShell!.Objects.Count, n64Shell!.Objects.Count);
+                Assert.Equal(psxShell.Objects.Count, n64Shell.Objects.Count);
                 Assert.Equal(psxBank.Entries.Count, n64Bank.Entries.Count);
                 Assert.True(TryGetLastAnimationChunk(
                     n64Bytes, out var n64Tag, out var n64Chunk));
                 Assert.Equal(PsxMeshFile.HierChunkV1Tag, n64Tag);
                 var rawEntries = ReadRawDirectEntries(n64Bytes);
                 Assert.NotNull(rawEntries);
-                Assert.Equal(n64Bank.Entries.Count, rawEntries!.Length);
+                Assert.Equal(n64Bank.Entries.Count, rawEntries.Length);
 
                 for (var index = 0; index < rawEntries.Length; index++)
                 {
@@ -591,7 +603,9 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         finally
         {
             foreach (var backend in backends.Values)
+            {
                 backend.FileSystem.Dispose();
+            }
         }
     }
 
@@ -606,11 +620,16 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
 
         var countValue = BinaryPrimitives.ReadUInt32BigEndian(chunk);
         if (countValue is 0 or > 4096)
+        {
             return null;
+        }
+
         var count = (int)countValue;
         var tableLength = checked(4 + count * 8);
         if (tableLength > chunk.Length)
+        {
             return null;
+        }
 
         var offsets = new int[count];
         var frames = new int[count];
@@ -621,7 +640,10 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
             var entry = chunk.Slice(4 + index * 8, 8);
             var offsetValue = BinaryPrimitives.ReadUInt32BigEndian(entry);
             if (offsetValue > int.MaxValue)
+            {
                 return null;
+            }
+
             offsets[index] = (int)offsetValue;
             frames[index] = BinaryPrimitives.ReadUInt16BigEndian(entry[4..]);
             tweens[index] = BinaryPrimitives.ReadUInt16BigEndian(entry[6..]);
@@ -657,28 +679,44 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
         chunkTag = 0;
         chunk = default;
         if (data.Length < 12)
+        {
             return false;
+        }
 
         var cursorValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4));
         if (cursorValue > int.MaxValue)
+        {
             return false;
+        }
+
         var cursor = (int)cursorValue;
         var found = false;
         for (var chunks = 0; chunks < 64 && cursor + 4 <= data.Length; chunks++)
         {
             var tag = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor));
             if (tag == uint.MaxValue)
+            {
                 return found;
+            }
+
             if (cursor + 8 > data.Length)
+            {
                 return false;
+            }
 
             var lengthValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor + 4));
             if (lengthValue > int.MaxValue)
+            {
                 return false;
+            }
+
             var length = (int)lengthValue;
             var start = cursor + 8;
             if ((long)start + length > data.Length)
+            {
                 return false;
+            }
+
             if (tag is PsxMeshFile.HierChunkV1Tag or PsxMeshFile.HierChunkV2Tag)
             {
                 chunkTag = tag;
@@ -696,25 +734,38 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
     {
         lastTag = 0;
         if (data.Length < 12)
+        {
             return false;
+        }
 
         var cursorValue = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4));
         if (cursorValue > int.MaxValue)
+        {
             return false;
+        }
+
         var cursor = (int)cursorValue;
         var found = false;
         for (var chunk = 0; chunk < 64 && cursor + 4 <= data.Length; chunk++)
         {
             var tag = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor));
             if (tag == uint.MaxValue)
+            {
                 return found;
+            }
+
             if (cursor + 8 > data.Length)
+            {
                 return false;
+            }
 
             var length = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(cursor + 4));
             var next = (long)cursor + 8 + length;
             if (next > data.Length)
+            {
                 return false;
+            }
+
             if (tag is PsxMeshFile.HierChunkV1Tag or PsxMeshFile.HierChunkV2Tag)
             {
                 lastTag = tag;

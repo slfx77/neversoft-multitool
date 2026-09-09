@@ -56,14 +56,14 @@ internal static class SkaArchiveCompressionTableResolver
         return separator < 0 ? string.Empty : normalized[..separator].Trim('/');
     }
 
-    private static string GetBasename(string name)
-    {
-        var separator = name.LastIndexOfAny(['/', '\\']);
-        return separator < 0 ? name : name[(separator + 1)..];
-    }
-
     private sealed class ArchiveTableCatalog
     {
+        private static string GetBasename(string name)
+        {
+            var separator = name.LastIndexOfAny(['/', '\\']);
+            return separator < 0 ? name : name[(separator + 1)..];
+        }
+
         private readonly ArchiveAssetBackend _backend;
 
         private readonly Dictionary<string, Dictionary<string, List<ArchiveEntry>>> _entriesByDirectory =

@@ -40,15 +40,17 @@ public sealed class GbaGaxAudioTests(TestPaths paths)
         Assert.Equal(101, samples.Count);
         Assert.True(tableOffset > 0);
 
-        // The bank is packed back-to-back — the anchor's defining invariant.
+        // The bank is packed back-to-back â€” the anchor's defining invariant.
         for (var i = 0; i < samples.Count - 1; i++)
+        {
             Assert.Equal(samples[i].Address + (uint)samples[i].Size, samples[i + 1].Address);
+        }
 
         // Every record points inside the ROM at a plausible sample size.
         foreach (var s in samples)
         {
             Assert.InRange(s.Size, 1, 0x20000);
-            Assert.True(s.Address >= 0x08000000 && s.Address + s.Size <= 0x08000000 + (uint)rom!.Length);
+            Assert.True(s.Address >= 0x08000000 && s.Address + s.Size <= 0x08000000 + (uint)rom.Length);
         }
 
         // A representative sample decodes to real audio: not silence, and the
@@ -62,7 +64,10 @@ public sealed class GbaGaxAudioTests(TestPaths paths)
 
         long deltaSum = 0;
         for (var i = 1; i < raw.Length; i++)
+        {
             deltaSum += Math.Abs((sbyte)raw[i] - (sbyte)raw[i - 1]);
+        }
+
         var avgDelta = (double)deltaSum / Math.Max(1, raw.Length - 1);
         Assert.True(avgDelta < 60, $"sample looks like noise (avg delta {avgDelta:F1})");
     }
@@ -81,7 +86,7 @@ public sealed class GbaGaxAudioTests(TestPaths paths)
     }
 
     // Each cart has two sparse sample tables. The old longest-run heuristic only
-    // returned part of one table (and even selected the smaller bank in DHJ);
+    // returned part of one table (and even selected the smaller bank in DHJ),
     // complete discovery preserves empty slot indices used by instruments.
     [CorpusTheory]
     [InlineData("Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)", "v1.99d", 1,
@@ -110,7 +115,7 @@ public sealed class GbaGaxAudioTests(TestPaths paths)
     {
         var path = paths.FindSampleFiles(build, "*.gba").FirstOrDefault();
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        var rom = File.ReadAllBytes(path!);
+        var rom = File.ReadAllBytes(path);
 
         Assert.True(GbaGaxAudio.IsGaxRom(rom));
         Assert.Contains(versionToken, GbaGaxAudio.GetVersionBanner(rom));

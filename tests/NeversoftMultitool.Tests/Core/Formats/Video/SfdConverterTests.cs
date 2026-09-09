@@ -30,9 +30,14 @@ public sealed class SfdConverterTests
                     $"-c:a aac -b:a 192k \"{outputPath}\"",
                     arguments);
                 if (byteInput)
+                {
                     Assert.Equal(File.ReadAllBytes(fixture.InputPath), stdinData);
+                }
                 else
+                {
                     Assert.Null(stdinData);
+                }
+
                 File.WriteAllBytes(outputPath, BuildMp4());
                 return new SfdConvertResult { Success = true, OutputPath = outputPath };
             };
@@ -67,9 +72,13 @@ public sealed class SfdConverterTests
                     Assert.Contains("-shortest", arguments, StringComparison.Ordinal);
                     Assert.Equal(byteInput, stdinData != null);
                     if (byteInput)
+                    {
                         Assert.Contains("-i - -i", arguments, StringComparison.Ordinal);
+                    }
                     else
+                    {
                         Assert.Contains($"-i \"{inputPath}\" -i", arguments, StringComparison.Ordinal);
+                    }
 
                     var match = Regex.Match(
                         arguments,
@@ -107,7 +116,9 @@ public sealed class SfdConverterTests
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -157,7 +168,9 @@ public sealed class SfdConverterTests
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -453,7 +466,9 @@ public sealed class SfdConverterTests
         public void Dispose()
         {
             if (Directory.Exists(_root))
+            {
                 Directory.Delete(_root, true);
+            }
         }
 
         public SfdConvertResult Convert(

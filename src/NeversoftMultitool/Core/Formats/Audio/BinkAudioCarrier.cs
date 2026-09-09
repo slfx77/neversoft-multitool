@@ -61,7 +61,7 @@ internal static class BinkAudioCarrier
         }
 
         var frameIndexEnd = FrameIndexOffset + ((long)frameCount + 1) * sizeof(uint);
-        if (frameIndexEnd >= data.Length || frameIndexEnd > int.MaxValue)
+        if (frameIndexEnd >= data.Length)
         {
             return null;
         }

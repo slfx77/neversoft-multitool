@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -189,11 +190,11 @@ public sealed class GbcSpritesCommandTests(TestPaths paths)
             GbcSpritesCommand.Execute("absent.gbc", null, token: new CancellationToken(true)));
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var source = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(source == null, "THPS2 GBC cartridge not available");
-        var bytes = File.ReadAllBytes(source!);
+        var bytes = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-sprites-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -205,14 +206,7 @@ public sealed class GbcSpritesCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-sprites-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC sprite test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-sprites-test-");
         }
     }
 

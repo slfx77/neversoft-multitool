@@ -142,7 +142,7 @@ public static class GlbRenderCommand
 
             return Task.FromResult(Execute(
                 input, output, size, azimuth, elevation, preset, animIndex, time, verbose,
-                cancellationToken, pose, probe));
+                cancellationToken: cancellationToken, pose: pose, probe: probe));
         });
 
         return command;
@@ -210,9 +210,9 @@ public static class GlbRenderCommand
         int? animIndex,
         float? time,
         bool verbose,
-        CancellationToken cancellationToken = default,
         ViewPose? pose = null,
-        ProbeRequest? probe = null)
+        ProbeRequest? probe = null,
+        CancellationToken cancellationToken = default)
     {
         List<string> files;
 
@@ -373,7 +373,7 @@ public static class GlbRenderCommand
         return paths
             .Select(static path => Path.GetFullPath(Path.Combine(
                 Path.GetDirectoryName(path) ?? ".",
-                Path.GetFileNameWithoutExtension(path) ?? string.Empty)))
+                Path.GetFileNameWithoutExtension(path))))
             .GroupBy(static output => output, StringComparer.Ordinal)
             .Where(static group => group.Count() > 1)
             .Select(static group => group.Key)

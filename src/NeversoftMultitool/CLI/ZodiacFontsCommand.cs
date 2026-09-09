@@ -11,7 +11,7 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Physical Zodiac font glyphs and icons with exact source mapping metadata.</summary>
 public static class ZodiacFontsCommand
 {
-    public const string AtlasPolicy =
+    public const string ExportAtlasPolicy =
         "Physical 16x16 source glyphs in 16-column atlases, one per explicit text palette 0..4; icons in a six-column atlas. Unused cells are transparent. Packing is an export convention; raw byte character maps, native logical advances and source selectors are retained separately.";
 
     public static Command Create()
@@ -99,7 +99,7 @@ public static class ZodiacFontsCommand
             {
                 var manifest = new Manifest(1, new Carrier(Path.GetFileName(input), Hash(prcBytes), prcBytes.Length),
                     new Carrier(Path.GetFileName(archive), Hash(archiveBytes), archiveBytes.Length), memberSources,
-                    AtlasPolicy, ZodiacFontBank.RasterPolicy, bank, atlases);
+                    ExportAtlasPolicy, ZodiacFontBank.RasterPolicy, bank, atlases);
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest, ZodiacFontsJsonContext.Default.Manifest);
                 if (bytes.Length > 8 * 1024 * 1024)
                 {
@@ -158,15 +158,15 @@ public static class ZodiacFontsCommand
                      .Distinct(StringComparer.OrdinalIgnoreCase))
         {
             foreach (var file in Directory.EnumerateFiles(directory))
-        {
-            token.ThrowIfCancellationRequested();
-            if (!files.Add(file))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!files.Add(file))
                 {
                     continue;
                 }
 
                 bytes += new FileInfo(file).Length;
-            if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
+                if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
                 {
                     throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
                 }

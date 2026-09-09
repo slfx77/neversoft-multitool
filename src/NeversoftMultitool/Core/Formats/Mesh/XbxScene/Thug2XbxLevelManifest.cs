@@ -116,7 +116,7 @@ internal static class Thug2XbxLevelManifest
             }
 
             // Every ancestor participating in ownership must itself be unique
-            // under ordinal-ignore-case lookup. Otherwise two case-distinct
+            // under ordinal-ignore-case lookup. Otherwise, two case-distinct
             // trees can each appear self-consistent on a case-sensitive host.
             var dataParent = Path.GetDirectoryName(location.DataDirectory);
             var ownedDataDirectory = dataParent == null
@@ -203,11 +203,12 @@ internal static class Thug2XbxLevelManifest
                 return false;
             }
 
+            var collisionName = levelName + (isNetworkVariant ? "_net" : string.Empty) + CollisionSuffix;
             var collisionPath = location.IsExtractedPre
                 ? FindExtractedCollision(location, levelName, cancellationToken)
                 : FindUniqueChildFile(
                     location.OwnerDirectory,
-                    levelName + (isNetworkVariant ? "_net" : string.Empty) + CollisionSuffix,
+                    collisionName,
                     cancellationToken);
 
             resolved = new Resolved(
@@ -338,24 +339,12 @@ internal static class Thug2XbxLevelManifest
         SceneLocation location,
         CancellationToken cancellationToken)
     {
-        var roots = location.IsExtractedPre
+        IEnumerable<string> roots = location.IsExtractedPre
             ? EnumerateNamedDirectories(
                 location.PreDirectory!, "qb_scripts", cancellationToken)
-            : new[] { location.DataDirectory };
-        foreach (var root in roots)
-        {
-            foreach (var scripts in EnumerateNamedDirectories(
-                         root, "scripts", cancellationToken))
-            {
-                if (EnumerateNamedDirectories(
-                        scripts, "game", cancellationToken).Any())
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+            : [location.DataDirectory];
+        return roots.Any(root => EnumerateNamedDirectories(root, "scripts", cancellationToken)
+            .Any(scripts => EnumerateNamedDirectories(scripts, "game", cancellationToken).Any()));
     }
 
     private static IEnumerable<string> EnumerateNamedDirectories(

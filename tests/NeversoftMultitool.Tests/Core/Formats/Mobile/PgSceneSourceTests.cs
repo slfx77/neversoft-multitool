@@ -71,9 +71,20 @@ public sealed class PgSceneSourceTests(TestPaths paths)
 
             revisions.Add(profile.RevisionSha256);
             packages++;
-            if (profile.CachePointChains) cached++;
-            if (profile.ReleaseUnrequestedImages) release++;
-            if (profile.PreloadAllImages) preload++;
+            if (profile.CachePointChains)
+            {
+                cached++;
+            }
+
+            if (profile.ReleaseUnrequestedImages)
+            {
+                release++;
+            }
+
+            if (profile.PreloadAllImages)
+            {
+                preload++;
+            }
         }
 
         Assert.Equal((76, 62, 21, 61, 1), (packages, revisions.Count, cached, release, preload));
@@ -116,7 +127,7 @@ public sealed class PgSceneSourceTests(TestPaths paths)
         {
             var control = Repack(input, directory, "control.jar", entries => entries["META-INF/MANIFEST.MF"] =
             [
-                .. entries["META-INF/MANIFEST.MF"], .. Encoding.ASCII.GetBytes("\r\nX-Research-Identity: control\r\n")
+                .. entries["META-INF/MANIFEST.MF"], .. "\r\nX-Research-Identity: control\r\n"u8.ToArray()
             ]);
             var actual = PgSceneSource.Read(control);
             Assert.False(actual.IsKnownOriginalPackage);
@@ -149,8 +160,12 @@ public sealed class PgSceneSourceTests(TestPaths paths)
         WithTemporaryDirectory(directory =>
         {
             var input = Path.Combine(directory, "oversized.jar");
-            using (var file = File.Create(input)) file.SetLength(16 * 1024 * 1024 + 1);
-            Assert.Contains("16 MiB", Assert.Throws<InvalidDataException>(() => PgSceneSource.Read(input)).Message);
+            using (var file = File.Create(input))
+            {
+                file.SetLength(16 * 1024 * 1024 + 1);
+            }
+
+            Assert.Contains("16 MiB", Assert.Throws<InvalidDataException>(() => PgSceneSource.Read(input, TestContext.Current.CancellationToken)).Message);
         });
     }
 
@@ -179,28 +194,36 @@ public sealed class PgSceneSourceTests(TestPaths paths)
     {
         var entries = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         using (var archive = ZipFile.OpenRead(input))
+        {
             foreach (var entry in archive.Entries)
             {
-                if (entry.FullName.EndsWith('/')) continue;
+                if (entry.FullName.EndsWith('/'))
+                {
+                    continue;
+                }
+
                 using var stream = entry.Open();
                 using var buffer = new MemoryStream();
                 stream.CopyTo(buffer);
                 entries.Add(entry.FullName, buffer.ToArray());
             }
+        }
 
         change(entries);
         var output = Path.Combine(directory, name);
         using (var archive = ZipFile.Open(output, ZipArchiveMode.Create))
+        {
             foreach (var (path, bytes) in entries)
             {
                 using var stream = archive.CreateEntry(path).Open();
                 stream.Write(bytes);
             }
+        }
 
         return output;
     }
 
-    private static void WithTemporaryDirectory(Action<string> action)
+    private static void WithTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var directory = Path.Combine(Path.GetTempPath(), "pg-source-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

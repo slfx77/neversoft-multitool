@@ -10,7 +10,7 @@ public class DtrzArchiveTests
     [Fact]
     public void GetFileList_ExposesRawDeflateRangesAndFolders()
     {
-        var fixture = Build(("First.BMP", new byte[] { 1, 2, 3 }), ("second.bmp", new byte[] { 4, 5 }));
+        var fixture = Build(("First.BMP", [1, 2, 3]), ("second.bmp", [4, 5]));
         Assert.True(DtrzArchive.IsArchive(fixture.Data.AsSpan()));
         var entries = DtrzArchive.GetFileList(fixture.Data);
         Assert.Equal(2, entries.Count);
@@ -32,7 +32,7 @@ public class DtrzArchiveTests
     [InlineData(20)]
     public void IsArchive_RejectsTruncatedHeadersAndTables(int length)
     {
-        var fixture = Build(("one.bmp", new byte[] { 1 }));
+        var fixture = Build(("one.bmp", [1]));
         AssertRejected(fixture.Data[..length]);
     }
 
@@ -41,7 +41,7 @@ public class DtrzArchiveTests
     {
         foreach (var offset in new[] { 0, 4, 6, 8 })
         {
-            var data = Build(("one.bmp", new byte[] { 1 })).Data;
+            var data = Build(("one.bmp", [1])).Data;
             data[offset] = offset == 8 ? (byte)1 : (byte)0;
             AssertRejected(data);
         }
@@ -53,7 +53,7 @@ public class DtrzArchiveTests
     [InlineData(4, 0)]
     public void IsArchive_RejectsInvalidAttributes(int fieldOffset, ushort value)
     {
-        var fixture = Build(("one.bmp", new byte[] { 1 }));
+        var fixture = Build(("one.bmp", [1]));
         BinaryPrimitives.WriteUInt16LittleEndian(fixture.Data.AsSpan(fixture.AttributesOffset + fieldOffset), value);
         AssertRejected(fixture.Data);
     }
@@ -63,7 +63,7 @@ public class DtrzArchiveTests
     {
         foreach (var relativeOffset in new[] { -4, -2, 0, 4, 8, 12 })
         {
-            var fixture = Build(("one.bmp", new byte[] { 1 }));
+            var fixture = Build(("one.bmp", [1]));
             fixture.Data[fixture.LocationsOffset + relativeOffset] ^= 0x20;
             AssertRejected(fixture.Data);
         }
@@ -72,7 +72,7 @@ public class DtrzArchiveTests
     [Fact]
     public void IsArchive_RejectsOverlappingOrOutOfRangePayloads()
     {
-        var fixture = Build(("one.bmp", new byte[] { 1 }), ("two.bmp", new byte[] { 2 }));
+        var fixture = Build(("one.bmp", [1]), ("two.bmp", [2]));
         BinaryPrimitives.WriteUInt32LittleEndian(fixture.Data.AsSpan(fixture.LocationsOffset + 16),
             (uint)fixture.PayloadOffset);
         AssertRejected(fixture.Data);
@@ -87,7 +87,7 @@ public class DtrzArchiveTests
     [InlineData(9)]
     public void IsArchive_RejectsUnsupportedGzipMemberHeader(int headerOffset)
     {
-        var fixture = Build(("one.bmp", new byte[] { 1 }));
+        var fixture = Build(("one.bmp", [1]));
         fixture.Data[fixture.PayloadOffset + headerOffset] ^= 1;
         AssertRejected(fixture.Data);
     }
@@ -95,10 +95,10 @@ public class DtrzArchiveTests
     [Fact]
     public void IsArchive_RejectsDuplicateOrUnsafeNames()
     {
-        AssertRejected(Build(("one.bmp", new byte[] { 1 }), ("ONE.BMP", new byte[] { 2 })).Data);
-        AssertRejected(Build(("../escape.bmp", new byte[] { 1 })).Data);
-        AssertRejected(Build(("/absolute.bmp", new byte[] { 1 })).Data);
-        AssertRejected(Build(("C:escape.bmp", new byte[] { 1 })).Data);
+        AssertRejected(Build(("one.bmp", [1]), ("ONE.BMP", [2])).Data);
+        AssertRejected(Build(("../escape.bmp", [1])).Data);
+        AssertRejected(Build(("/absolute.bmp", [1])).Data);
+        AssertRejected(Build(("C:escape.bmp", [1])).Data);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class DtrzArchiveTests
         WithTempRoot(root =>
         {
             var path = Path.Combine(root, "game_data.dz");
-            var fixture = Build(("First.BMP", new byte[] { 1, 2, 3 }), ("second.bmp", new byte[] { 4, 5 }));
+            var fixture = Build(("First.BMP", [1, 2, 3]), ("second.bmp", [4, 5]));
             File.WriteAllBytes(path, fixture.Data);
             Assert.True(DtrzArchive.IsArchive(path));
             Assert.Equal(2, DtrzArchive.GetFileList(path).Count);
@@ -130,7 +130,7 @@ public class DtrzArchiveTests
     {
         WithTempRoot(root =>
         {
-            var fixture = Build(("one.bmp", new byte[] { 1, 2, 3 }));
+            var fixture = Build(("one.bmp", [1, 2, 3]));
             BinaryPrimitives.WriteUInt32LittleEndian(fixture.Data.AsSpan(fixture.LocationsOffset + 4), declaredSize);
             BinaryPrimitives.WriteUInt32LittleEndian(fixture.Data.AsSpan(fixture.LocationsOffset + 8), declaredSize);
             var path = Path.Combine(root, "game_data.dz");
@@ -148,7 +148,7 @@ public class DtrzArchiveTests
         WithTempRoot(root =>
         {
             var path = Path.Combine(root, "game_data.dz");
-            File.WriteAllBytes(path, Build(("one.bmp", new byte[] { 1 }), ("../../escape.bmp", new byte[] { 2 })).Data);
+            File.WriteAllBytes(path, Build(("one.bmp", [1]), ("../../escape.bmp", [2])).Data);
             var output = Path.Combine(root, "output");
             var callbacks = 0;
             Assert.Throws<InvalidDataException>(() => DtrzArchive.ExtractFiles(path, output,
@@ -168,7 +168,7 @@ public class DtrzArchiveTests
             Assert.Throws<OperationCanceledException>(() => DtrzArchive.ExtractFiles(path, output,
                 token: new CancellationToken(true)));
             Assert.False(Directory.Exists(output));
-            File.WriteAllBytes(path, Build(("one.bmp", new byte[] { 1 }), ("two.bmp", new byte[] { 2 })).Data);
+            File.WriteAllBytes(path, Build(("one.bmp", [1]), ("two.bmp", [2])).Data);
             using var cancellation = new CancellationTokenSource();
             Assert.Throws<OperationCanceledException>(() => DtrzArchive.ExtractFiles(path, output,
                 (_, _) => cancellation.Cancel(), cancellation.Token));
@@ -200,9 +200,12 @@ public class DtrzArchiveTests
         var compressed = entries.Select(entry =>
         {
             using var stream = new MemoryStream();
-            stream.Write(new byte[] { 0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0x0b });
+            stream.Write([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0x0b]);
             using (var encoder = new DeflateStream(stream, CompressionLevel.SmallestSize, true))
+            {
                 encoder.Write(entry.Data);
+            }
+
             return stream.ToArray();
         }).ToArray();
         using var output = new MemoryStream();
@@ -241,11 +244,14 @@ public class DtrzArchiveTests
         }
 
         foreach (var data in compressed)
+        {
             writer.Write(data);
+        }
+
         return new Fixture(output.ToArray(), attributesOffset, locationsOffset, payloadOffset);
     }
 
-    private static void WithTempRoot(Action<string> action)
+    private static void WithTempRoot([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-dtrz-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -21,7 +22,7 @@ public sealed class ZodiacFontsCommandTests(TestPaths paths)
             using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "zodiac-fonts-manifest.json")));
             var manifest = json.RootElement;
             var assets = manifest.GetProperty("assets");
-            Assert.Equal(ZodiacFontsCommand.AtlasPolicy, manifest.GetProperty("atlasPolicy").GetString());
+            Assert.Equal(ZodiacFontsCommand.ExportAtlasPolicy, manifest.GetProperty("atlasPolicy").GetString());
             var members = manifest.GetProperty("members").EnumerateArray().ToArray();
             Assert.Equal(6, members.Length);
             foreach (var member in members)
@@ -145,7 +146,7 @@ public sealed class ZodiacFontsCommandTests(TestPaths paths)
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "zodiac-fonts-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -155,13 +156,7 @@ public sealed class ZodiacFontsCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("zodiac-fonts-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected font test cleanup directory");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, Path.GetTempPath(), "zodiac-fonts-");
         }
     }
 }

@@ -28,7 +28,7 @@ public sealed class JarArchiveTests
         var backend = ArchiveAssetBackend.TryOpen(path);
         Assert.NotNull(backend);
         using var backendFileSystem = backend.FileSystem;
-        JarArchive.ExtractFiles(path, fixture.Root);
+        JarArchive.ExtractFiles(path, fixture.Root, token: TestContext.Current.CancellationToken);
         Assert.Equal("payload", File.ReadAllText(Path.Combine(fixture.Root, "mobile", "folder", "data.bin")));
     }
 
@@ -45,11 +45,11 @@ public sealed class JarArchiveTests
         var path = fixture.Write("mobile.jar", Package(("res.raw", raw)));
         using var fs = ArchiveFileSystem.TryOpen(path);
         Assert.NotNull(fs);
-        using var nested = fs.TryOpenNested(Assert.Single(fs.Entries.Where(entry => entry.Name == "res.raw")));
+        using var nested = fs.TryOpenNested(Assert.Single(fs.Entries, entry => entry.Name == "res.raw"));
         Assert.NotNull(nested);
         Assert.Equal(ArchiveAssetType.J2meResource, nested.Type);
         Assert.Equal("data"u8.ToArray(), nested.ReadEntry(Assert.Single(nested.Entries)));
-        var result = RecursiveUnpacker.ExtractAll(fixture.Root);
+        var result = RecursiveUnpacker.ExtractAll(fixture.Root, ct: TestContext.Current.CancellationToken);
         Assert.Equal(2, result.Count);
         Assert.All(result, archive => Assert.True(archive.Extracted, archive.Error));
         Assert.Equal("data", File.ReadAllText(Path.Combine(fixture.Root, "mobile", "res", "resource_007_type_00.bin")));
@@ -63,9 +63,9 @@ public sealed class JarArchiveTests
     public void UnsafePath_IsRejectedBeforeAnyExtraction(string name)
     {
         using var fixture = new Fixture();
-        var path = fixture.Write("bad.jar", Package(("safe.bin", new byte[] { 1 }), (name, new byte[] { 2 })));
+        var path = fixture.Write("bad.jar", Package(("safe.bin", [1]), (name, [2])));
         Assert.False(JarArchive.IsJar(path));
-        Assert.Throws<InvalidDataException>(() => JarArchive.ExtractFiles(path, fixture.Root));
+        Assert.Throws<InvalidDataException>(() => JarArchive.ExtractFiles(path, fixture.Root, token: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(Path.Combine(fixture.Root, "bad")));
     }
 
@@ -74,7 +74,7 @@ public sealed class JarArchiveTests
     [InlineData("file.bin", "file.bin/child")]
     public void CollidingNames_AreRejected(string first, string second)
     {
-        Assert.False(JarArchive.IsJar(Package((first, new byte[] { 1 }), (second, new byte[] { 2 }))));
+        Assert.False(JarArchive.IsJar(Package((first, [1]), (second, [2]))));
     }
 
     [Fact]
@@ -84,7 +84,11 @@ public sealed class JarArchiveTests
         var bytes = Package(("game.bin", "payload"u8.ToArray()));
         for (var offset = 0; offset < bytes.Length - 46; offset++)
         {
-            if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset)) != 0x02014B50) continue;
+            if (BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset)) != 0x02014B50)
+            {
+                continue;
+            }
+
             var length = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset + 28));
             if (Encoding.UTF8.GetString(bytes, offset + 46, length) == "game.bin")
             {
@@ -97,17 +101,20 @@ public sealed class JarArchiveTests
         using var fs = ArchiveFileSystem.TryOpen(path);
         Assert.NotNull(fs);
         Assert.Throws<InvalidDataException>(() => fs.ReadEntry(fs.FindByPath("game.bin")!));
-        Assert.Throws<InvalidDataException>(() => JarArchive.ExtractFiles(path, fixture.Root));
+        Assert.Throws<InvalidDataException>(() => JarArchive.ExtractFiles(path, fixture.Root, token: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(Path.Combine(fixture.Root, "bad")));
     }
 
     [Fact]
     public void MissingManifestOrTruncatedZip_IsNotAJar()
     {
-        Assert.False(JarArchive.IsJar(new byte[] { 0x50, 0x4B, 3, 4 }));
+        Assert.False(JarArchive.IsJar([0x50, 0x4B, 3, 4]));
         using var stream = new MemoryStream();
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, true))
+        {
             zip.CreateEntry("plain.txt");
+        }
+
         Assert.False(JarArchive.IsJar(stream.ToArray()));
     }
 
@@ -131,7 +138,10 @@ public sealed class JarArchiveTests
         using (var archive = new ZipArchive(nonseekable, ZipArchiveMode.Create, true))
         {
             using (var manifest = archive.CreateEntry("META-INF/MANIFEST.MF").Open())
+            {
                 manifest.Write("Manifest-Version: 1.0\r\nMIDlet-Name: Synthetic\r\n"u8);
+            }
+
             foreach (var file in files)
             {
                 using var output = archive.CreateEntry(file.Name).Open();

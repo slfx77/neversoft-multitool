@@ -164,7 +164,7 @@ public static class InfospaceImageBank
         }
         else
         {
-            var bits = colors <= 2 ? 1 : colors <= 4 ? 2 : colors <= 16 ? 4 : 8;
+            var bits = colors switch { <= 2 => 1, <= 4 => 2, <= 16 => 4, _ => 8 };
             if (ReadByte(data, ref position) == 0)
             {
                 encoding = $"indexed-rle-{bits}";
@@ -230,7 +230,8 @@ public static class InfospaceImageBank
     {
         if (index >= colors || length > indices.Length - position)
         {
-            throw new InvalidDataException("Packed image palette index or pixel run is out of range.");
+            throw new InvalidDataException(
+                $"Packed image palette index {index} or pixel run {length} is out of range for {colors} colors.");
         }
 
         indices.Slice(position, length).Fill((byte)index);

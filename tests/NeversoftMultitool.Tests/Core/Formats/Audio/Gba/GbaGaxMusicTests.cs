@@ -25,9 +25,16 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
     {
         var notes = new List<int>();
         for (var ch = 0; ch < header.ChannelCount; ch++)
+        {
             foreach (var e in GbaGaxMusic.DecodeChannel(rom, header, ch, out _))
+            {
                 if (e.Note >= 2)
+                {
                     notes.Add(e.Note);
+                }
+            }
+        }
+
         var distinctPc = notes.Select(n => (n - 2) % 12).Distinct().Count();
         var top = notes.GroupBy(n => n).OrderByDescending(g => g.Count()).First().Key;
         return (notes.Count, distinctPc, top);
@@ -70,7 +77,7 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
         Assert.Equal(62, song0.TopNote); // D4
 
         // Song 1 (34 patterns) is the sharpest stride regression guard: pats×4
-        // decodes 1356 played notes; the old fixed-0x38 stride mis-read channels
+        // decodes 1356 played notes; the old fixed-0x38 stride misread channels
         // 1-4 and gave 1198. Seven pitch classes = a diatonic scale.
         var song1 = Analyze(rom, headers[1]);
         Assert.Equal(1356, song1.Played);
@@ -127,7 +134,7 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
     {
         var path = paths.FindSampleFiles(build, "*.gba").FirstOrDefault();
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        var rom = File.ReadAllBytes(path!);
+        var rom = File.ReadAllBytes(path);
         var headers = GbaGaxMusic.FindSongHeaders(rom);
 
         Assert.Equal(expectedSongCount, headers.Count);
@@ -137,9 +144,13 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
             Assert.Equal(header.ChannelCount, header.ChannelOrderAddresses.Count);
             Assert.True(header.SampleAddress >= 0x08000000);
             if (expectedLayout == GbaGaxMusic.GaxSongLayout.Version1)
+            {
                 Assert.Equal(0, header.MixingRate);
+            }
             else
+            {
                 Assert.InRange(header.MixingRate, 5735, 42049);
+            }
         });
         Assert.Equal(expectedFirstSongNotes, Analyze(rom, headers[0]).Played);
     }
@@ -156,7 +167,7 @@ public sealed class GbaGaxMusicTests(TestPaths paths)
     {
         var path = paths.FindSampleFiles(build, "*.gba").FirstOrDefault();
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        var rom = File.ReadAllBytes(path!);
+        var rom = File.ReadAllBytes(path);
         var header = Assert.Single(GbaGaxMusic.FindSongHeaders(rom).Take(1));
         var requestedRate = header.MixingRate > 0 ? header.MixingRate : GaxRenderer.TitleRateHz;
 

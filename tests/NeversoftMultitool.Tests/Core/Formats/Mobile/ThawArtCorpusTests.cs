@@ -17,15 +17,15 @@ public sealed class ThawArtCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         using var goldens = JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "ThawArt.json")));
         var golden = Assert.Single(goldens.RootElement.EnumerateArray()
-            .Where(item => item.GetProperty("profile").GetString() == profile));
+, item => item.GetProperty("profile").GetString() == profile);
         var expectedLoader = golden.GetProperty("loaderSha256").GetString();
         var directory = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me")
-            .Select(item => Path.Combine(root!, item.GetProperty("outputPath").GetString()!, "Contents"))
+            .Select(item => Path.Combine(root, item.GetProperty("outputPath").GetString()!, "Contents"))
             .First(item => Hash(File.ReadAllBytes(Path.Combine(item, "i.class"))) == expectedLoader);
         var joined = JamdatArchive.ReadData(Path.Combine(directory, "game.0"));
         Assert.Equal(golden.GetProperty("joinedSha256").GetString(), Hash(joined));
@@ -51,11 +51,10 @@ public sealed class ThawArtCorpusTests(TestPaths paths)
                 var expectedFrame = expectedFrames[frameIndex];
                 Assert.Equal(expectedFrame.GetProperty("index").GetInt32(), frame.Index);
                 Assert.Equal(expectedFrame.GetProperty("values").EnumerateArray().Select(item => item.GetInt32()),
-                    new[]
-                    {
+                    [
                         frame.SourceX, frame.SourceY, frame.Width, frame.Height, frame.OffsetX, frame.OffsetY,
                         frame.LogicalWidth, frame.LogicalHeight
-                    });
+                   ]);
                 Assert.Equal(expectedFrame.GetProperty("rgbaSha256").GetString(),
                     Hash(sprites.RenderFrame(bank.Binding, frameIndex)));
             }
@@ -65,7 +64,7 @@ public sealed class ThawArtCorpusTests(TestPaths paths)
         {
             var view = ThawSceneRenderer.Render(bundle, expected.GetProperty("memberIndex").GetInt32());
             Assert.Equal(expected.GetProperty("viewport").EnumerateArray().Select(item => item.GetInt32()),
-                new[] { view.Viewport.X, view.Viewport.Y, view.Viewport.Width, view.Viewport.Height });
+                [view.Viewport.X, view.Viewport.Y, view.Viewport.Width, view.Viewport.Height]);
             Assert.Equal(expected.GetProperty("placements").GetInt32(), view.Placements.Count);
             Assert.Equal(expected.GetProperty("draws").GetInt32(), view.Draws.Count);
             Assert.Equal(expected.GetProperty("metadataSha256").GetString(), MetadataDigest(view));
@@ -103,7 +102,10 @@ public sealed class ThawArtCorpusTests(TestPaths paths)
             Rectangle(draw.Destination);
             Reference(draw.Source);
             Rectangle(draw.SourceRectangle);
-            for (var index = 0; index < 3; index++) Integer(draw.Color?[index] ?? -1);
+            for (var index = 0; index < 3; index++)
+            {
+                Integer(draw.Color?[index] ?? -1);
+            }
         }
 
         return Hash(stream.ToArray());

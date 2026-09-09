@@ -55,7 +55,7 @@ public sealed class ZodiacSceneCommandTests
             ZodiacSceneCommand.Execute("missing", null, token: new CancellationToken(true)));
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-scene-cli-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

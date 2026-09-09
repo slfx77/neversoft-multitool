@@ -20,7 +20,6 @@
          The projection ComboBox gets its initial selection in the constructor
          (a XAML SelectedIndex would fire SelectionChanged mid-InitializeComponent). -->
     <controls:WrapPanel
-      x:Name="CameraToolbar"
       Grid.Row="0"
       Padding="12,8,12,4"
       HorizontalSpacing="8"
@@ -145,7 +144,6 @@
       </Grid.ColumnDefinitions>
 
       <Button
-        x:Name="PlayPauseButton"
         Grid.Column="0"
         Width="36"
         Height="36"

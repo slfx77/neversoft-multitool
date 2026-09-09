@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -160,7 +161,7 @@ public static class FntJsonExporter
         return new ManifestGlyph
         {
             Index = glyph.Index,
-            Character = characters is null ? null : characters[glyph.Index],
+            Character = characters?[glyph.Index],
             Width = glyph.Width,
             Height = glyph.Height,
             Baseline = glyph.Baseline,
@@ -173,6 +174,8 @@ public static class FntJsonExporter
         };
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -196,6 +199,8 @@ public static class FntJsonExporter
         public required ManifestGlyph[] Glyphs { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestCharacterMapCandidate
     {
         public required int Mode { get; init; }
@@ -205,6 +210,8 @@ public static class FntJsonExporter
         public required int UnmappedGlyphCount { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestAtlas
     {
         public required string File { get; init; }
@@ -213,6 +220,8 @@ public static class FntJsonExporter
         public required int Padding { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestPaletteEntry
     {
         public required int Index { get; init; }
@@ -224,6 +233,8 @@ public static class FntJsonExporter
         public required bool SemiTransparentFlag { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestFallbackGlyph
     {
         public required int Index { get; init; }
@@ -235,6 +246,8 @@ public static class FntJsonExporter
         public required string Derivation { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestGlyph
     {
         public required int Index { get; init; }

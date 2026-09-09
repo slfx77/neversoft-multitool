@@ -12,7 +12,7 @@ public sealed class TrgCommandListStringBoundaryTests
     [InlineData(0x0002)]
     public void ParseCommandList_StringTerminatorOutsideSlice_ThrowsWithoutBorrowing(int opcode)
     {
-        var bytes = BuildStringOperation(opcode, false, [(byte)'A', 0]);
+        var bytes = BuildStringOperation(opcode, false, "A\0"u8.ToArray());
         using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, false);
 
@@ -27,7 +27,7 @@ public sealed class TrgCommandListStringBoundaryTests
     [InlineData(0x42B0)]
     public void ParseScript_StringTerminatorOutsideSlice_ThrowsWithoutBorrowing(int opcode)
     {
-        var bytes = BuildStringOperation(opcode, false, [(byte)'A', 0]);
+        var bytes = BuildStringOperation(opcode, false, "A\0"u8.ToArray());
         using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, false);
 
@@ -72,7 +72,7 @@ public sealed class TrgCommandListStringBoundaryTests
     [InlineData(0x007E, true)]
     public void ParseCommandList_OwnedTerminator_ParsesStringInEitherByteOrder(int opcode, bool bigEndian)
     {
-        var bytes = BuildStringOperation(opcode, bigEndian, [(byte)'A', 0]);
+        var bytes = BuildStringOperation(opcode, bigEndian, "A\0"u8.ToArray());
         using var stream = new MemoryStream(bytes, false);
         using var reader = new EndianBinaryReader(stream, bigEndian);
 
@@ -102,9 +102,14 @@ public sealed class TrgCommandListStringBoundaryTests
     {
         var bytes = new byte[2 + stringBytes.Length];
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(bytes, checked((ushort)opcode));
+        }
         else
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(bytes, checked((ushort)opcode));
+        }
+
         stringBytes.CopyTo(bytes.AsSpan(2));
         return bytes;
     }

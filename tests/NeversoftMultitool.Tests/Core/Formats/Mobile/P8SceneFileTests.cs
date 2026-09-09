@@ -82,9 +82,13 @@ public sealed class P8SceneFileTests(TestPaths paths)
         Assert.Equal(2, view.Scale);
         var overview = P8SceneRenderer.Render(file, level, view);
         for (var y = 0; y < view.Height; y++)
-        for (var x = 0; x < view.Width; x++)
-            Assert.Equal(Pixel(native.Composite, bounds.Right - bounds.Left, x * view.Scale, y * view.Scale),
+        {
+            for (var x = 0; x < view.Width; x++)
+            {
+                Assert.Equal(Pixel(native.Composite, bounds.Right - bounds.Left, x * view.Scale, y * view.Scale),
                 Pixel(overview.Composite, view.Width, x, y));
+            }
+        }
     }
 
     [Fact]
@@ -173,7 +177,7 @@ public sealed class P8SceneFileTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var supported = 0;
         var unsupported = 0;
         var levels = 0;
@@ -190,8 +194,12 @@ public sealed class P8SceneFileTests(TestPaths paths)
         foreach (var variant in catalog.RootElement.GetProperty("variants").EnumerateArray())
         {
             if (variant.GetProperty("status").GetString() != "imported" ||
-                variant.GetProperty("title").GetProperty("id").GetString() != "thp8-j2me") continue;
-            var path = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "original.jar");
+                variant.GetProperty("title").GetProperty("id").GetString() != "thp8-j2me")
+            {
+                continue;
+            }
+
+            var path = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "original.jar");
             P8SceneFile file;
             try
             {
@@ -210,8 +218,15 @@ public sealed class P8SceneFileTests(TestPaths paths)
             pixels += file.Images.Sum(image => image.Width * image.Height);
             var projections = new Dictionary<int, int>
             {
-                [96] = 24000, [128] = 12000, [130] = 12000, [132] = 12000, [176] = 8727, [208] = 8727, [240] = 6400,
-                [320] = 6400, [352] = 4363
+                [96] = 24000,
+                [128] = 12000,
+                [130] = 12000,
+                [132] = 12000,
+                [176] = 8727,
+                [208] = 8727,
+                [240] = 6400,
+                [320] = 6400,
+                [352] = 4363
             };
             Assert.Equal(projections[file.ViewportWidth], file.Projection);
             hashes.Add(Path.GetFileName(Path.GetDirectoryName(path))!, TypedHash(file));
@@ -229,8 +244,13 @@ public sealed class P8SceneFileTests(TestPaths paths)
             }
 
             foreach (var image in file.Images)
+            {
                 for (var pixel = 3; pixel < image.Pixels.Length; pixel += 4)
+                {
                     Assert.True(image.Pixels[pixel] is 0 or 255);
+                }
+            }
+
             foreach (var level in file.Levels)
             {
                 strips += level.Strips.Count;
@@ -273,7 +293,11 @@ public sealed class P8SceneFileTests(TestPaths paths)
             var resources = Enumerable.Range(76, 5).ToDictionary(id => id, id => original[id]);
             resources[73] = original[73];
             resources[74] = original[74];
-            for (var level = 0; level < 5; level++) resources[81 + level] = original[86];
+            for (var level = 0; level < 5; level++)
+            {
+                resources[81 + level] = original[86];
+            }
+
             resources[86] =
                 Ints(Enumerable.Range(0, 25).Select(index => index % 5 == 2 ? 81 + index / 5 : -1).ToArray());
             resources[87] = original[92];
@@ -345,10 +369,17 @@ public sealed class P8SceneFileTests(TestPaths paths)
                 else if (value.ValueKind == JsonValueKind.Array)
                 {
                     writer.WriteStartArray();
-                    foreach (var item in value.EnumerateArray()) Write(item);
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        Write(item);
+                    }
+
                     writer.WriteEndArray();
                 }
-                else value.WriteTo(writer);
+                else
+                {
+                    value.WriteTo(writer);
+                }
             }
 
             writer.WriteStartObject();
@@ -362,17 +393,26 @@ public sealed class P8SceneFileTests(TestPaths paths)
                 {
                     writer.WriteStartArray();
                     foreach (var environment in file.Environments)
+                    {
                         Write(Manifest(file.Levels[0], environment).GetProperty("environment"));
+                    }
+
                     writer.WriteEndArray();
                 }
                 else if (key == "levels")
                 {
                     writer.WriteStartArray();
                     foreach (var level in file.Levels)
+                    {
                         Write(Manifest(level, file.Environments[level.Environment]).GetProperty("level"));
+                    }
+
                     writer.WriteEndArray();
                 }
-                else Write(first.GetProperty(key));
+                else
+                {
+                    Write(first.GetProperty(key));
+                }
             }
 
             writer.WriteEndObject();
@@ -390,7 +430,10 @@ public sealed class P8SceneFileTests(TestPaths paths)
     {
         var result = new Dictionary<int, byte[]>();
         for (var level = 0; level < 5; level++)
+        {
             result[76 + level] = [0, 1, 1, 0, 0, 12, 0, 20, 0, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0];
+        }
+
         result[73] = [];
         result[74] = [];
         result[81] = [0, 0, 0, 0, 0];
@@ -420,7 +463,10 @@ public sealed class P8SceneFileTests(TestPaths paths)
     {
         using var jar = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var manifest = jar.CreateEntry("META-INF/MANIFEST.MF").Open())
+        {
             manifest.Write("Manifest-Version: 1.0\r\nMIDlet-Name: Synthetic P8\r\n"u8);
+        }
+
         for (var index = 0; index < (duplicateCanvas ? 2 : 1); index++)
         {
             using var stream = jar.CreateEntry("a.class").Open();
@@ -450,7 +496,11 @@ public sealed class P8SceneFileTests(TestPaths paths)
     private static byte[] Ints(params int[] values)
     {
         var result = new byte[values.Length * 4];
-        for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(i * 4), values[i]);
+        for (var i = 0; i < values.Length; i++)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(i * 4), values[i]);
+        }
+
         return result;
     }
 
@@ -458,7 +508,10 @@ public sealed class P8SceneFileTests(TestPaths paths)
     {
         var result = new byte[values.Length * 2];
         for (var i = 0; i < values.Length; i++)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(i * 2), (ushort)values[i]);
+        }
+
         return result;
     }
 

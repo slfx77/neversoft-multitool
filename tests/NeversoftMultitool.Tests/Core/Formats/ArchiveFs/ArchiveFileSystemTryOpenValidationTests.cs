@@ -45,7 +45,7 @@ public sealed class ArchiveFileSystemTryOpenValidationTests
 
     private static byte[] BuildCompressedPre()
     {
-        var name = Encoding.ASCII.GetBytes("payload.bin\0");
+        var name = "payload.bin\0"u8.ToArray();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
         writer.Write(0); // total size placeholder
@@ -59,7 +59,9 @@ public sealed class ArchiveFileSystemTryOpenValidationTests
         writer.Write(name);
         writer.Write((byte)0x5A);
         while (stream.Length % 4 != 0)
+        {
             writer.Write((byte)0);
+        }
 
         var data = stream.ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(data, data.Length);

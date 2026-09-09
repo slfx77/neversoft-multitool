@@ -159,7 +159,9 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
         {
             var data = File.ReadAllBytes(file);
             if (data.Length < 8 || BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) != 0x80000000u)
+            {
                 continue;
+            }
 
             runtimeFiles++;
             payloads.Add(Sha256(data));
@@ -174,7 +176,10 @@ public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
                 Assert.False(track.TranslationKeys.Length == 1
                              && track.TranslationKeys[0].Translation == Vector3.Zero);
                 if (track.BoneIndex > 0)
+                {
                     Assert.NotEmpty(track.RotationKeys);
+                }
+
                 Assert.NotEmpty(track.TranslationKeys);
             }
         }

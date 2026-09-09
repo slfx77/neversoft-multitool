@@ -305,7 +305,7 @@ public static class Ps2SceneCommand
             blenderHelperPath,
             verbose,
             cancellationToken,
-            file => MeshExportCliOptions.StripKnownExtension(file),
+            MeshExportCliOptions.StripKnownExtension,
             MeshExportCliOptions.DetectPs2SceneSubFormat,
             texturePath: texPath,
             skeletonPath: skePath,
@@ -316,6 +316,6 @@ public static class Ps2SceneCommand
     {
         var route = MeshTypeDetector.DetectByName(Path.GetFileName(path));
         return route.Kind == MeshFileKind.Ps2Scene
-               || (route.Kind == MeshFileKind.None && route.RequiresContentProbe);
+               || route is { Kind: MeshFileKind.None, RequiresContentProbe: true };
     }
 }

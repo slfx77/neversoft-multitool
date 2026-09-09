@@ -247,7 +247,10 @@ public sealed class DdmCommandTests
         writer.Write(0u);
         WriteFixedAscii(writer, "triangle", 64);
         for (var i = 0; i < 7; i++)
+        {
             writer.Write(0f);
+        }
+
         writer.Write(1u);
         writer.Write(3u);
         writer.Write(3u);
@@ -331,7 +334,9 @@ public sealed class DdmCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

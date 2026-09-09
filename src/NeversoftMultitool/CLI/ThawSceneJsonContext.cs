@@ -7,6 +7,4 @@ namespace NeversoftMultitool.CLI;
 [JsonSerializable(typeof(ThawSceneManifest))]
 [JsonSerializable(typeof(ThawGraphFile))]
 [JsonSerializable(typeof(ThawSceneAnimationFile))]
-internal sealed partial class ThawSceneJsonContext : JsonSerializerContext
-{
-}
+internal sealed partial class ThawSceneJsonContext : JsonSerializerContext;

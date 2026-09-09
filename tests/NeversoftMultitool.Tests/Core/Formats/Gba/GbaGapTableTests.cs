@@ -24,7 +24,7 @@ public sealed class GbaGapTableTests(TestPaths paths)
         var rom = Load(Thps2Build, Thps2Rom);
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
-        var table = GbaGapTable.Find(rom!);
+        var table = GbaGapTable.Find(rom);
         Assert.Equal(215, table.Count);
         Assert.Equal(0x0075105C, table[0].Offset);
 
@@ -56,10 +56,10 @@ public sealed class GbaGapTableTests(TestPaths paths)
         var rom = Load(Thps2Build, Thps2Rom);
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
-        var byId = GbaGapTable.ByIdOf(GbaGapTable.Find(rom!));
-        var categories = GbaGapTable.CategoriesOf(GbaGapTable.Find(rom!));
-        var all = GbaLevelEntityTable.FindLevelRecordOffsets(rom!)
-            .Select(offset => GbaLevelEntityTable.TryRead(rom!, offset))
+        var byId = GbaGapTable.ByIdOf(GbaGapTable.Find(rom));
+        var categories = GbaGapTable.CategoriesOf(GbaGapTable.Find(rom));
+        var all = GbaLevelEntityTable.FindLevelRecordOffsets(rom)
+            .Select(offset => GbaLevelEntityTable.TryRead(rom, offset))
             .Where(list => list != null)
             .SelectMany(list => list!)
             .ToList();
@@ -89,7 +89,7 @@ public sealed class GbaGapTableTests(TestPaths paths)
             }.OrderBy(kv => kv.Key),
             recordCensus.OrderBy(kv => kv.Key));
 
-        var nameCensus = GbaGapTable.Find(rom!)
+        var nameCensus = GbaGapTable.Find(rom)
             .Where(g => !g.IsCategory)
             .GroupBy(g => categories[g.Id])
             .ToDictionary(g => g.Key, g => g.Count());
@@ -118,8 +118,8 @@ public sealed class GbaGapTableTests(TestPaths paths)
         var rom = Load(Thps2Build, Thps2Rom);
         Assert.SkipWhen(rom == null, "THPS2 GBA ROM sample not available");
 
-        var all = GbaLevelEntityTable.FindLevelRecordOffsets(rom!)
-            .Select(offset => GbaLevelEntityTable.TryRead(rom!, offset))
+        var all = GbaLevelEntityTable.FindLevelRecordOffsets(rom)
+            .Select(offset => GbaLevelEntityTable.TryRead(rom, offset))
             .Where(list => list != null)
             .SelectMany(list => list!)
             .ToList();
@@ -152,6 +152,6 @@ public sealed class GbaGapTableTests(TestPaths paths)
     {
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
-        Assert.Empty(GbaGapTable.Find(rom!));
+        Assert.Empty(GbaGapTable.Find(rom));
     }
 }

@@ -34,7 +34,7 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         var bank = ZodiacSoundBank.Parse(data);
         Assert.Equal(unusedBytes, bank.UnplayedTailBytes);
         Assert.Equal(new short[] { 1, 3, 5, 10, 13, 24 }, KvagAudio.Decode(bank.ReadPlaybackCarrier(0)));
-        Assert.Null(ZodiacSoundBank.Probe(data[..228]));
+        Assert.Null(ZodiacSoundBank.Probe(data.AsSpan(..228)));
     }
 
     [Theory]
@@ -95,7 +95,7 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         var source = Bank();
         File.WriteAllBytes(Path.Combine(input, "sndefx.bin"), source);
         File.WriteAllBytes(Path.Combine(input, "generic.bin"), source);
-        Assert.Equal(0, AudioCommand.Execute(input, output, false, 0, TestContext.Current.CancellationToken));
+        Assert.Equal(0, AudioCommand.Execute(input, output, false, 0, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(53, Directory.GetFiles(output, "*.wav").Length);
         Assert.Equal(File.ReadAllBytes(Path.Combine(output, "sndefx_000.wav")),
             File.ReadAllBytes(Path.Combine(output, "sndefx_052.wav")));
@@ -115,15 +115,17 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         Assert.Equal(52, bank.DistinctStreamCount);
         Assert.Equal(7855, bank.UnplayedTailBytes);
         foreach (var reference in golden.RootElement.GetProperty("entries").EnumerateArray())
-        foreach (var slot in reference.GetProperty("slots").EnumerateArray())
         {
-            var index = slot.GetInt32();
-            var entry = bank.Entries[index];
-            Assert.Equal(reference.GetProperty("offset").GetInt32(), entry.Offset);
-            Assert.Equal(reference.GetProperty("runtimeEncodedBytes").GetInt32(), entry.EncodedBytes);
-            var pcm = KvagAudio.Decode(bank.ReadPlaybackCarrier(index));
-            Assert.Equal(reference.GetProperty("pcmBytes").GetInt32(), pcm.Length * 2);
-            Assert.Equal(reference.GetProperty("pcmSha256").GetString(), Hash(MemoryMarshal.AsBytes(pcm.AsSpan())));
+            foreach (var slot in reference.GetProperty("slots").EnumerateArray())
+            {
+                var index = slot.GetInt32();
+                var entry = bank.Entries[index];
+                Assert.Equal(reference.GetProperty("offset").GetInt32(), entry.Offset);
+                Assert.Equal(reference.GetProperty("runtimeEncodedBytes").GetInt32(), entry.EncodedBytes);
+                var pcm = KvagAudio.Decode(bank.ReadPlaybackCarrier(index));
+                Assert.Equal(reference.GetProperty("pcmBytes").GetInt32(), pcm.Length * 2);
+                Assert.Equal(reference.GetProperty("pcmSha256").GetString(), Hash(MemoryMarshal.AsBytes(pcm.AsSpan())));
+            }
         }
     }
 
@@ -134,7 +136,11 @@ public sealed class ZodiacSoundBankTests(TestPaths paths)
         payload.AsSpan(3).Fill(0x77);
         var carrier = MobileAudioTests.Kvag(payload, 2);
         var data = new byte[212 + carrier.Length];
-        for (var i = 0; i < 53; i++) BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(i * 4), 212);
+        for (var i = 0; i < 53; i++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(i * 4), 212);
+        }
+
         carrier.CopyTo(data, 212);
         return data;
     }

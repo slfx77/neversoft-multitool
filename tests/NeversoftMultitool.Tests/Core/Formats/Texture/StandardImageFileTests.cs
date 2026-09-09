@@ -101,11 +101,11 @@ public sealed class StandardImageFileTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().Single(item =>
             item.GetProperty("status").GetString() == "imported" &&
             item.GetProperty("title").GetProperty("platform").GetString() == "N-Gage");
-        var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
+        var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
         var package = Directory.GetFiles(directory, "game_data.dz", SearchOption.AllDirectories).Single();
         using var archive = ArchiveFileSystem.TryOpen(package);
         Assert.NotNull(archive);
@@ -141,15 +141,19 @@ public sealed class StandardImageFileTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var imageCount = 0;
         var pngCount = 0;
         var bmpCount = 0;
         foreach (var variant in catalog.RootElement.GetProperty("variants").EnumerateArray())
         {
             if (variant.GetProperty("status").GetString() != "imported" ||
-                variant.GetProperty("title").GetProperty("platform").GetString() != "J2ME") continue;
-            var jarPath = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "original.jar");
+                variant.GetProperty("title").GetProperty("platform").GetString() != "J2ME")
+            {
+                continue;
+            }
+
+            var jarPath = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "original.jar");
             using var archive = ArchiveFileSystem.TryOpen(jarPath);
             Assert.NotNull(archive);
             Visit(archive);
@@ -170,13 +174,23 @@ public sealed class StandardImageFileTests(TestPaths paths)
                     var texture = Assert.Single(result.Textures);
                     Assert.Equal(texture.Width * texture.Height * 4, texture.Pixels!.Length);
                     imageCount++;
-                    if (texture.Name == "PNG") pngCount++;
-                    if (texture.Name == "BMP") bmpCount++;
+                    if (texture.Name == "PNG")
+                    {
+                        pngCount++;
+                    }
+
+                    if (texture.Name == "BMP")
+                    {
+                        bmpCount++;
+                    }
                 }
                 else
                 {
                     using var nested = archive.TryOpenNested(entry);
-                    if (nested != null) Visit(nested);
+                    if (nested != null)
+                    {
+                        Visit(nested);
+                    }
                 }
             }
         }
@@ -185,13 +199,16 @@ public sealed class StandardImageFileTests(TestPaths paths)
     internal static byte[] CreateIndexedPng()
     {
         using var output = new MemoryStream();
-        output.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
-        Chunk("IHDR"u8, new byte[] { 0, 0, 0, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0 });
-        Chunk("PLTE"u8, new byte[] { 255, 0, 0, 0, 255, 0 });
-        Chunk("tRNS"u8, new byte[] { 0, 128 });
+        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        Chunk("IHDR"u8, [0, 0, 0, 2, 0, 0, 0, 1, 1, 3, 0, 0, 0]);
+        Chunk("PLTE"u8, [255, 0, 0, 0, 255, 0]);
+        Chunk("tRNS"u8, [0, 128]);
         using var compressed = new MemoryStream();
         using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize, true))
-            zlib.Write(new byte[] { 0, 0x40 });
+        {
+            zlib.Write([0, 0x40]);
+        }
+
         Chunk("IDAT"u8, compressed.ToArray());
         Chunk("IEND"u8, []);
         return output.ToArray();

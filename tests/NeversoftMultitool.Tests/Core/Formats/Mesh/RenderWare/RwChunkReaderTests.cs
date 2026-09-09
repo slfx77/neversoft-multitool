@@ -187,7 +187,7 @@ public sealed class RwChunkReaderTests
     [Fact]
     public void ReadNullTerminatedString_HandlesEmptyString()
     {
-        var data = new byte[] { 0, 0x41, 0x42 };
+        var data = "\0AB"u8.ToArray();
         var result = RwChunkReader.ReadNullTerminatedString(data, 0, 3);
         Assert.Equal("", result);
     }

@@ -47,7 +47,9 @@ public sealed class XbxSceneCommandEntryCancellationTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

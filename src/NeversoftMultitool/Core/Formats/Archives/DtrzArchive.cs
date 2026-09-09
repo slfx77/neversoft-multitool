@@ -214,9 +214,12 @@ public static class DtrzArchive
                 var separator = names[i].LastIndexOf('/');
                 entries.Add(new ArchiveEntry
                 {
-                    Name = names[i][(separator + 1)..], Directory = separator >= 0 ? names[i][..separator] : "",
+                    Name = names[i][(separator + 1)..],
+                    Directory = separator >= 0 ? names[i][..separator] : "",
                     Offset = offsets[i] + MemberHeader.Length,
-                    Size = sizes[i], CompressedSize = encodedSize - MemberHeader.Length, IsCompressed = true
+                    Size = sizes[i],
+                    CompressedSize = encodedSize - MemberHeader.Length,
+                    IsCompressed = true
                 });
             }
 

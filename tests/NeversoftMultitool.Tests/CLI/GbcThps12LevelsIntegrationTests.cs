@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -47,9 +48,9 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
                 Assert.Equal("initialBackground", raster.GetProperty("kind").GetString());
                 var source = sources[index];
                 Assert.Equal($"THPS{title}", source.TitleLabel);
-                Assert.Equal([Level2dLayer.Art], source.Layers);
-                Assert.Null(source.Render(Level2dLayer.CollisionDiagnostic));
-                Assert.Equal(expectedHash, Hash(source.Render(Level2dLayer.Art)!.Value.Rgba));
+                Assert.Equal([Level2DLayer.Art], source.Layers);
+                Assert.Null(source.Render(Level2DLayer.CollisionDiagnostic));
+                Assert.Equal(expectedHash, Hash(source.Render(Level2DLayer.Art)!.Value.Rgba));
             }
 
             var artifacts = manifest.RootElement.GetProperty("artifacts");
@@ -86,12 +87,12 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
         });
     }
 
-    private void WithSource(int title, Action<string, string, byte[]> action)
+    private void WithSource(int title, [JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var sample = paths.FindSampleFile($"Tony Hawk's Pro Skater{(title == 1 ? "" : " 2")} (GBC - Variants)",
             "game.gbc");
         Assert.SkipWhen(sample == null, $"THPS{title} GBC cartridge not available");
-        var rom = File.ReadAllBytes(sample!);
+        var rom = File.ReadAllBytes(sample);
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
         var root = Path.Combine(parent, "gbc-scrolling-cli-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -103,14 +104,7 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
         }
         finally
         {
-            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)), parent,
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(root).StartsWith("gbc-scrolling-cli-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC scrolling test cleanup path");
-            Directory.Delete(root, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-scrolling-cli-test-");
         }
     }
 

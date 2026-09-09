@@ -17,7 +17,9 @@ public sealed class Vid1StartupPolicyTests
         var index = new Vid1SeekAnchorIndex();
 
         for (var ordinal = 1; ordinal < Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal; ordinal++)
+        {
             Assert.False(index.ShouldCapture(ordinal), $"unexpected capture at ordinal {ordinal}");
+        }
 
         Assert.True(index.ShouldCapture(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal));
     }
@@ -29,9 +31,11 @@ public sealed class Vid1StartupPolicyTests
         index.Add(CreateAnchor(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal));
 
         for (var offset = 1; offset < 30; offset++)
+        {
             Assert.False(
                 index.ShouldCapture(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal + offset),
                 $"unexpected capture {offset} emissions after the first anchor");
+        }
 
         Assert.True(index.ShouldCapture(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal + 30));
     }

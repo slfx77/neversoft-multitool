@@ -50,7 +50,7 @@ public sealed class CompressedAudioCancellationTests
                 "pmf-path" => PsmfAudioExtractor.ConvertToWav(missing, output, token),
                 "pmf-path-stem" => PsmfAudioExtractor.ConvertToWav(missing, "converted", output, token),
                 "pmf-bytes" => PsmfAudioExtractor.ConvertToWav([], "converted", output, token),
-                _ => throw new ArgumentOutOfRangeException(nameof(route))
+                _ => throw new InvalidOperationException($"Unexpected conversion route: {route}")
             };
         });
 
@@ -66,30 +66,40 @@ public sealed class CompressedAudioCancellationTests
         using var temp = new CompressedAudioCancellationDirectory();
         var output = Path.Combine(temp.Path, "authored.oma");
         byte[] original = [1, 2, 3, 4];
-        if (existingOutput) File.WriteAllBytes(output, original);
+        if (existingOutput)
+        {
+            File.WriteAllBytes(output, original);
+        }
+
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         var source = PsmfTestBuilder.Create(3, 568, true);
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
             PsmfAudioExtractor.TryWriteOma(source, output, out _, out _, cancellation.Token));
-        if (existingOutput) Assert.Equal(original, File.ReadAllBytes(output));
-        else Assert.False(File.Exists(output));
+        if (existingOutput)
+        {
+            Assert.Equal(original, File.ReadAllBytes(output));
+        }
+        else
+        {
+            Assert.False(File.Exists(output));
+        }
     }
 
     internal static void AssertTranscoderCancellation(
         string directory, string outcome,
-        Func<AudioPcmTranscoder, CancellationToken, AudioConvertResult> convert)
+        [JetBrains.Annotations.InstantHandle] Func<AudioPcmTranscoder, CancellationToken, AudioConvertResult> convert)
     {
         using var cancellation = new CancellationTokenSource();
         var destination = Path.Combine(directory, "converted.wav");
-        WavWriter.WritePcm16(destination, 8000, 1, new short[] { 900, -1100, 1000, -800 });
+        WavWriter.WritePcm16(destination, 8000, 1, [900, -1100, 1000, -800]);
         var original = File.ReadAllBytes(destination);
         var initialFiles = Directory.GetFiles(directory).Order(StringComparer.Ordinal).ToArray();
         var calls = 0;
         string? stagedInput = null;
         string? stagedOutput = null;
-        CancellationToken received = default;
+        CancellationToken received = CancellationToken.None;
 
         bool Transcode(string input, string output, out string error, CancellationToken token)
         {
@@ -100,7 +110,11 @@ public sealed class CompressedAudioCancellationTests
             File.WriteAllBytes(output, "partial decoder output"u8.ToArray());
             error = "ordinary decoder failure must not hide cancellation";
             cancellation.Cancel();
-            if (outcome == "throw") throw new OperationCanceledException(token);
+            if (outcome == "throw")
+            {
+                throw new OperationCanceledException(token);
+            }
+
             return outcome == "return-true";
         }
 
@@ -119,7 +133,7 @@ public sealed class CompressedAudioCancellationTests
     }
 }
 
-/// <summary>Every new cancellation artifact is an exact owned child of repository TestOutput.</summary>
+/// <summary>Every new cancellation artifact is a direct child of repository TestOutput owned by the test.</summary>
 internal sealed class CompressedAudioCancellationDirectory : IDisposable
 {
     private readonly string _directoryId;
@@ -139,6 +153,11 @@ internal sealed class CompressedAudioCancellationDirectory : IDisposable
 
     public void Dispose()
     {
+        DeleteOwnedDirectory();
+    }
+
+    private void DeleteOwnedDirectory()
+    {
         var resolved = System.IO.Path.GetFullPath(Path);
         var comparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase
@@ -152,9 +171,16 @@ internal sealed class CompressedAudioCancellationDirectory : IDisposable
                 "Refusing to clean a path outside the exact owned TestOutput GUID child.");
         }
 
-        if (!Directory.Exists(resolved)) return;
+        if (!Directory.Exists(resolved))
+        {
+            return;
+        }
+
         if ((File.GetAttributes(resolved) & FileAttributes.ReparsePoint) != 0)
+        {
             throw new InvalidOperationException("Refusing recursive cleanup of a redirected test directory.");
+        }
+
         Directory.Delete(resolved, true);
     }
 
@@ -163,8 +189,13 @@ internal sealed class CompressedAudioCancellationDirectory : IDisposable
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return directory.FullName;
+            }
+        }
+
         throw new DirectoryNotFoundException("The source checkout root was not found.");
     }
 }

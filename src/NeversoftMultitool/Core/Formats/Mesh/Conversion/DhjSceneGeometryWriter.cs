@@ -11,6 +11,7 @@ public static class DhjSceneGeometryWriter
     public const int MaximumVertices = 2_000_000;
     public const int MaximumSourceWork = 2_000_000;
 
+    /// <summary>Builds the authored track placements with their bound model and texture assets.</summary>
     /// <param name="load">Returns original member bytes, or null for a missing optional same-stem MTRA.</param>
     public static Result Build(DhjTrackFile track, string name, Func<string, byte[]?> load,
         CancellationToken token = default)
@@ -46,60 +47,61 @@ public static class DhjSceneGeometryWriter
         foreach (var cell in track.Cells)
         {
             foreach (var placement in cell.Models)
-        {
-            token.ThrowIfCancellationRequested();
-            var binding = track.Models[placement.Index];
-            var asset = Local(binding, true);
-            ChargeSourceWork(asset.Source);
-            var world = DhjTrackTransforms.Build(cell.Xy, placement, track.StartCell);
-            var index = instances.Count;
-            var label = $"placement_{index:D4}_{Path.GetFileNameWithoutExtension(binding.Model)}";
-            var mesh = new ModelMesh { Name = label };
-            foreach (var sourceMesh in asset.Document.Meshes)
+            {
+                token.ThrowIfCancellationRequested();
+                var binding = track.Models[placement.Index];
+                var asset = Local(binding, true);
+                ChargeSourceWork(asset.Source);
+                var world = DhjTrackTransforms.Build(cell.Xy, placement, track.StartCell);
+                var index = instances.Count;
+                var label = $"placement_{index:D4}_{Path.GetFileNameWithoutExtension(binding.Model)}";
+                var mesh = new ModelMesh { Name = label };
+                foreach (var sourceMesh in asset.Document.Meshes)
                 {
                     foreach (var primitive in sourceMesh.Primitives)
-            {
-                vertexBudget += primitive.Vertices.Length;
-                if (vertexBudget > MaximumVertices)
+                    {
+                        vertexBudget += primitive.Vertices.Length;
+                        if (vertexBudget > MaximumVertices)
                         {
                             throw new InvalidDataException("DHJ scene exceeds two million expanded vertices");
                         }
 
                         var transformed = new ModelVertex[primitive.Vertices.Length];
-                for (var vertex = 0; vertex < transformed.Length; vertex++)
-                {
-                    if ((vertex & 1023) == 0)
+                        for (var vertex = 0; vertex < transformed.Length; vertex++)
+                        {
+                            if ((vertex & 1023) == 0)
                             {
                                 token.ThrowIfCancellationRequested();
                             }
 
                             var source = primitive.Vertices[vertex];
-                    var position = Vector3.Transform(source.Position, world);
-                    var normal = Vector3.TransformNormal(source.Normal, world);
-                    if (!Finite(position) || !Finite(normal))
+                            var position = Vector3.Transform(source.Position, world);
+                            var normal = Vector3.TransformNormal(source.Normal, world);
+                            if (!Finite(position) || !Finite(normal))
                             {
                                 throw new InvalidDataException("Nonfinite DHJ world geometry");
                             }
 
                             normal = normal.LengthSquared() > 0 ? Vector3.Normalize(normal) : Vector3.UnitZ;
-                    transformed[vertex] = source with { Position = position, Normal = normal };
-                }
+                            transformed[vertex] = source with { Position = position, Normal = normal };
+                        }
 
-                mesh.Primitives.Add(new ModelPrimitive
-                {
-                    Name = primitive.Name, Vertices = transformed,
-                    Indices = primitive.Indices,
-                    MaterialIndex = Material(binding.Texture, asset.Document, primitive.MaterialIndex)
-                });
-            }
+                        mesh.Primitives.Add(new ModelPrimitive
+                        {
+                            Name = primitive.Name,
+                            Vertices = transformed,
+                            Indices = primitive.Indices,
+                            MaterialIndex = Material(binding.Texture, asset.Document, primitive.MaterialIndex)
+                        });
+                    }
                 }
 
                 ModelDocumentGeometryAdapter.AddMeshNode(scene, label, mesh);
-            scene.TriangleCount += asset.Document.TriangleCount;
-            instances.Add(new Instance(index, label, cell.Xy, placement, binding, asset.Mask,
-                asset.Source.Action != null,
-                Matrix(world), asset.Document.TriangleCount, FindOmitted(asset.Source, asset.Mask, world, token)));
-        }
+                scene.TriangleCount += asset.Document.TriangleCount;
+                instances.Add(new Instance(index, label, cell.Xy, placement, binding, asset.Mask,
+                    asset.Source.Action != null,
+                    Matrix(world), asset.Document.TriangleCount, FindOmitted(asset.Source, asset.Mask, world, token)));
+            }
         }
 
         // f.class constructs Figure directly, without an ActionTable. The
@@ -238,7 +240,9 @@ public static class DhjSceneGeometryWriter
                     scene.Textures.Add(new ModelTexture
                     {
                         Name = textureMember + "__" + image.Name,
-                        PngBytes = image.PngBytes, WrapU = image.WrapU, WrapV = image.WrapV,
+                        PngBytes = image.PngBytes,
+                        WrapU = image.WrapU,
+                        WrapV = image.WrapV,
                         NearestFilter = image.NearestFilter
                     });
                     textureSlots.Add(imageKey, imageSlot);
@@ -251,8 +255,12 @@ public static class DhjSceneGeometryWriter
             scene.Materials.Add(new RenderMaterial
             {
                 Name = textureMember + "__" + source.Name,
-                TextureIndex = texture, BaseColor = source.BaseColor, AlphaMode = source.AlphaMode,
-                AlphaCutoff = source.AlphaCutoff, DoubleSided = source.DoubleSided, Unlit = source.Unlit
+                TextureIndex = texture,
+                BaseColor = source.BaseColor,
+                AlphaMode = source.AlphaMode,
+                AlphaCutoff = source.AlphaCutoff,
+                DoubleSided = source.DoubleSided,
+                Unlit = source.Unlit
             });
             materialSlots.Add(key, slot);
             return slot;

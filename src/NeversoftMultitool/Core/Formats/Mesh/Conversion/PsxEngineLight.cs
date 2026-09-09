@@ -150,7 +150,7 @@ internal sealed record PsxEngineLight(
             return null;
         }
 
-        return Presets.TryGetValue(name.Trim(), out var light) ? light : null;
+        return Presets.GetValueOrDefault(name.Trim());
     }
 
     /// <summary>

@@ -47,7 +47,9 @@ public class NextGenSceneFileTests(TestPaths paths)
     private string? SampleFile(string buildName, string relativePath)
     {
         if (paths.SampleBuildsDir is null)
+        {
             return null;
+        }
 
         var path = Path.Combine(paths.SampleBuildsDir, buildName, relativePath);
         return File.Exists(path) ? path : null;
@@ -78,9 +80,13 @@ public class NextGenSceneFileTests(TestPaths paths)
         {
             var span = data.AsSpan(offset);
             if (bigEndian)
+            {
                 BinaryPrimitives.WriteUInt32BigEndian(span, value);
+            }
             else
+            {
                 BinaryPrimitives.WriteUInt32LittleEndian(span, value);
+            }
         }
     }
 
@@ -88,7 +94,9 @@ public class NextGenSceneFileTests(TestPaths paths)
     {
         var data = new byte[SyntheticScene + 0x700];
         for (var o = 4; o < 32; o += 4)
+        {
             WriteUInt32(data, o, 0xFAAABACA);
+        }
 
         // Exact THAW Xen material header: v3, 0x10-byte pre-header, one
         // fixed 0x1DC-byte record, then BABEFACE and a zero-byte pad.
@@ -172,7 +180,10 @@ public class NextGenSceneFileTests(TestPaths paths)
         WriteUInt16(data, index + 6, 3);
 
         for (var o = 0; o < 16; o += 4)
+        {
             WriteUInt32(data, SyntheticPositionDescriptor + o, 0xCAFEBAB4);
+        }
+
         WriteUInt32(data, SyntheticPositionDescriptor + 0x14, 2);
 
         var cursor = SyntheticPositionDescriptor + 0x20;
@@ -384,20 +395,20 @@ public class NextGenSceneFileTests(TestPaths paths)
                 WriteUInt32(data, 0x20C, 4);
                 break;
             case "duplicate material":
-            {
-                const int recordSize = 0x1DC;
-                const int oldSentinel = 0x20C;
-                const int newSentinel = oldSentinel + recordSize;
-                var expanded = new byte[data.Length + recordSize];
-                Array.Copy(data, 0, expanded, 0, oldSentinel);
-                Array.Copy(data, SyntheticMaterial, expanded, oldSentinel, recordSize);
-                Array.Copy(data, oldSentinel, expanded, newSentinel,
-                    data.Length - oldSentinel);
-                data = expanded;
-                WriteUInt16(data, 0x22, 2);
-                WriteUInt32(data, 0x24, 0x3C8);
-                break;
-            }
+                {
+                    const int recordSize = 0x1DC;
+                    const int oldSentinel = 0x20C;
+                    const int newSentinel = oldSentinel + recordSize;
+                    var expanded = new byte[data.Length + recordSize];
+                    Array.Copy(data, 0, expanded, 0, oldSentinel);
+                    Array.Copy(data, SyntheticMaterial, expanded, oldSentinel, recordSize);
+                    Array.Copy(data, oldSentinel, expanded, newSentinel,
+                        data.Length - oldSentinel);
+                    data = expanded;
+                    WriteUInt16(data, 0x22, 2);
+                    WriteUInt32(data, 0x24, 0x3C8);
+                    break;
+                }
             case "zero pass count":
                 WriteUInt32(data, SyntheticMaterial + 0x08, 0);
                 break;
@@ -562,8 +573,8 @@ public class NextGenSceneFileTests(TestPaths paths)
             "THAW Xen/GameCube skin proofs are unavailable");
 
         var xenScene = NextGenSceneFile.ParseThawXenSkin(
-            Path.GetFileName(pigeonXen!), File.ReadAllBytes(pigeonXen!));
-        var cubeScene = NgcSceneFile.Parse(File.ReadAllBytes(pigeonGc!));
+            Path.GetFileName(pigeonXen), File.ReadAllBytes(pigeonXen));
+        var cubeScene = NgcSceneFile.Parse(File.ReadAllBytes(pigeonGc));
         Assert.Equal(cubeScene.TotalVertices, xenScene.TotalVertices);
         Assert.Equal(cubeScene.TotalTriangles, xenScene.TotalTriangles);
 
@@ -584,13 +595,11 @@ public class NextGenSceneFileTests(TestPaths paths)
         Assert.Equal(Positions(cubeScene), Positions(xenScene));
 
         var baller = NextGenSceneFile.ParseThawXenSkin(
-                Path.GetFileName(ballerXen!), File.ReadAllBytes(ballerXen!))
+                Path.GetFileName(ballerXen), File.ReadAllBytes(ballerXen))
             .Sectors.SelectMany(static sector => sector.Meshes)
             .SelectMany(static mesh => mesh.Vertices)
             .Where(vertex => vertex.Position == new Vector3(7.125f, 60.3125f, -2.0625f)
-                             && vertex.BoneIndex0 == 4
-                             && vertex.BoneIndex1 == 5
-                             && vertex.BoneIndex2 == 16)
+                             && vertex is { BoneIndex0: 4, BoneIndex1: 5, BoneIndex2: 16 })
             .ToArray();
         Assert.NotEmpty(baller);
         Assert.All(baller, static vertex =>
@@ -664,7 +673,7 @@ public class NextGenSceneFileTests(TestPaths paths)
         var path = paths.FindSampleFile(ThawX360, "baseball_bat.mdl.mdl.xen");
         Assert.SkipWhen(path == null, "THAW X360 cutscene models not present");
 
-        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path!));
+        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path));
         Assert.Equal(107, scene.TotalVertices);
         Assert.Equal(152, scene.TotalTriangles);
 
@@ -691,8 +700,8 @@ public class NextGenSceneFileTests(TestPaths paths)
         var ngc = paths.FindSampleFile(ThawGc, "baseball_bat.mdl.mdl.ngc");
         Assert.SkipWhen(xen == null || ngc == null, "Cross-platform baseball_bat pair not present");
 
-        var fromXenon = NextGenSceneFile.Parse(File.ReadAllBytes(xen!));
-        var fromCube = NgcSceneFile.Parse(File.ReadAllBytes(ngc!));
+        var fromXenon = NextGenSceneFile.Parse(File.ReadAllBytes(xen));
+        var fromCube = NgcSceneFile.Parse(File.ReadAllBytes(ngc));
 
         Assert.Equal(fromCube.TotalVertices, fromXenon.TotalVertices);
         Assert.Equal(fromCube.TotalTriangles, fromXenon.TotalTriangles);
@@ -724,7 +733,7 @@ public class NextGenSceneFileTests(TestPaths paths)
         var path = SampleFile(P8X360, SharedCutscene);
         Assert.SkipWhen(path == null, "Project 8 cutscene scene not present");
 
-        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path!));
+        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path));
         var meshes = scene.Sectors.SelectMany(s => s.Meshes).ToArray();
         Assert.Equal(6, meshes.Length);
 
@@ -761,7 +770,7 @@ public class NextGenSceneFileTests(TestPaths paths)
         var path = SampleFile(ProvingGroundX360, SharedCutscene);
         Assert.SkipWhen(path == null, "Proving Ground cutscene scene not present");
 
-        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path!));
+        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path));
         var meshes = scene.Sectors.SelectMany(s => s.Meshes).ToArray();
         Assert.Equal(6, meshes.Length);
 
@@ -797,7 +806,7 @@ public class NextGenSceneFileTests(TestPaths paths)
         var path = SampleFile(ProvingGroundX360, SharedCutscene);
         Assert.SkipWhen(path == null, "Proving Ground cutscene scene not present");
 
-        var meshes = NextGenSceneFile.Parse(File.ReadAllBytes(path!))
+        var meshes = NextGenSceneFile.Parse(File.ReadAllBytes(path))
             .Sectors.SelectMany(s => s.Meshes).ToArray();
 
         var dots = new List<float>();
@@ -816,7 +825,9 @@ public class NextGenSceneFileTests(TestPaths paths)
                 var c = mesh.Vertices[mesh.FaceIndices[i + 2]];
                 var facet = Vector3.Cross(b.Position - a.Position, c.Position - a.Position);
                 if (facet.LengthSquared() <= 0)
+                {
                     continue;
+                }
 
                 dots.Add(Vector3.Dot(a.Normal, Vector3.Normalize(facet)));
             }
@@ -844,7 +855,7 @@ public class NextGenSceneFileTests(TestPaths paths)
             @"DATA\COMPRESSED\ZONES\z_bw_bridge.pak\19CD9F68_009F6000.scn.xen");
         Assert.SkipWhen(path == null, "Proving Ground bridge zone not present");
 
-        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path!));
+        var scene = NextGenSceneFile.Parse(File.ReadAllBytes(path));
         var meshes = scene.Sectors.SelectMany(s => s.Meshes).ToArray();
 
         // The scene states 698 meshes, every one descriptor-less, at strides from
@@ -862,7 +873,7 @@ public class NextGenSceneFileTests(TestPaths paths)
     ///     PlayStation 3 keeps the attribute stream and the index buffer in a sibling
     ///     VRAM file, addressed by the SAME record pointers as raw offsets from byte
     ///     zero — no scene base, no block header. The same cutscene ships on Xbox 360,
-    ///     so the decode is checked against that twin rather than against itself.
+    ///     so the decoded output is checked against that twin rather than against itself.
     /// </summary>
     [CorpusFact]
     public void ProjectEightPs3_DecodesThroughItsVramCompanion()
@@ -881,12 +892,12 @@ public class NextGenSceneFileTests(TestPaths paths)
 
         // The companion name is derived, not hard-coded, so the rule is exercised.
         Assert.Equal(Path.GetFileName(vramPath),
-            NextGenSceneFile.GetVramCompanionName(Path.GetFileName(scenePath!)));
+            NextGenSceneFile.GetVramCompanionName(Path.GetFileName(scenePath)));
 
         var ps3 = NextGenSceneFile.Parse(
-                File.ReadAllBytes(scenePath!), File.ReadAllBytes(vramPath!))
+                File.ReadAllBytes(scenePath), File.ReadAllBytes(vramPath))
             .Sectors.SelectMany(s => s.Meshes).ToArray();
-        var xenon = NextGenSceneFile.Parse(File.ReadAllBytes(xenonPath!))
+        var xenon = NextGenSceneFile.Parse(File.ReadAllBytes(xenonPath))
             .Sectors.SelectMany(s => s.Meshes).ToArray();
 
         Assert.Equal(xenon.Length, ps3.Length);
@@ -930,7 +941,9 @@ public class NextGenSceneFileTests(TestPaths paths)
             Assert.NotNull(companionName);
             var companionPath = Path.Combine(Path.GetDirectoryName(scenePath)!, companionName);
             if (!File.Exists(companionPath))
+            {
                 continue;
+            }
 
             var data = File.ReadAllBytes(scenePath);
             Assert.True(NextGenSceneFile.IsNextGenScene(data), scenePath);
@@ -946,7 +959,9 @@ public class NextGenSceneFileTests(TestPaths paths)
                 var hasColor = mesh.Vertices[0].HasColor;
                 Assert.All(mesh.Vertices, vertex => Assert.Equal(hasColor, vertex.HasColor));
                 if (!hasColor)
+                {
                     continue;
+                }
 
                 colorMeshes++;
                 colorVertices += mesh.Vertices.Length;
@@ -982,7 +997,7 @@ public class NextGenSceneFileTests(TestPaths paths)
             "Proving Ground PS3 cutscene pair not present");
 
         var ex = Assert.Throws<InvalidDataException>(() => NextGenSceneFile.Parse(
-            File.ReadAllBytes(scenePath!), File.ReadAllBytes(vramPath!)));
+            File.ReadAllBytes(scenePath), File.ReadAllBytes(vramPath)));
         Assert.Contains("Proving Ground", ex.Message);
     }
 
@@ -1001,9 +1016,9 @@ public class NextGenSceneFileTests(TestPaths paths)
         var fromGround = SampleFile(ProvingGroundX360, SharedCutscene);
         Assert.SkipWhen(fromEight == null || fromGround == null, "Cross-build cutscene pair not present");
 
-        var eight = NextGenSceneFile.Parse(File.ReadAllBytes(fromEight!))
+        var eight = NextGenSceneFile.Parse(File.ReadAllBytes(fromEight))
             .Sectors.SelectMany(s => s.Meshes).ToArray();
-        var ground = NextGenSceneFile.Parse(File.ReadAllBytes(fromGround!))
+        var ground = NextGenSceneFile.Parse(File.ReadAllBytes(fromGround))
             .Sectors.SelectMany(s => s.Meshes).ToArray();
 
         Assert.Equal(eight.Length, ground.Length);

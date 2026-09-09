@@ -1096,12 +1096,12 @@ internal static class Vid1MacroblockDecoder
 
         if (b > c)
         {
-            (b, c) = (c, b);
+            b = c;
         }
 
         if (a > b)
         {
-            (a, b) = (b, a);
+            b = a;
         }
 
         return b;

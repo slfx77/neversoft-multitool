@@ -37,7 +37,7 @@ public static class N64ModelWriter
     /// <summary>
     ///     Half a texel in the S10.5 fixed point the pool stores ST in.
     /// </summary>
-    private const float HalfTexelS10_5 = 16f;
+    private const float HalfTexelFixedPoint = 16f;
 
     /// <summary>
     ///     The N64 build stores vertices as <c>trunc(PS1raw / k)</c>, so world
@@ -610,8 +610,8 @@ public static class N64ModelWriter
     internal static Vector2 ComputeN64TextureUv(short s, short t, int width, int height)
     {
         return new Vector2(
-            (s + HalfTexelS10_5) / (32f * Math.Max(1, width)),
-            (t + HalfTexelS10_5) / (32f * Math.Max(1, height)));
+            (s + HalfTexelFixedPoint) / (32f * Math.Max(1, width)),
+            (t + HalfTexelFixedPoint) / (32f * Math.Max(1, height)));
     }
 
     /// <summary>

@@ -54,7 +54,7 @@ public sealed class PsxEngineLightTests
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
+            Source = new FileSystemAssetSource(path),
             FileName = "hamhead.psx",
             OutputStem = "hamhead",
             SourceKind = ModelSourceKind.Psx,
@@ -77,7 +77,9 @@ public sealed class PsxEngineLightTests
                     if (byNormal.TryGetValue(key, out var seen))
                     {
                         if (Vector4.Distance(seen, vertex.Color) > 1f / 255f)
+                        {
                             conflicts++;
+                        }
                     }
                     else
                     {

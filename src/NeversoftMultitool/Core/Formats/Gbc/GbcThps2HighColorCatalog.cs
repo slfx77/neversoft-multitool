@@ -94,7 +94,7 @@ public sealed class GbcThps2HighColorCatalog
             }
         }
 
-        var transfers = new[] { 90, 91, 92 }.Select(index => ReadTransfer(snapshot, index)).ToArray();
+        Transfer[] transfers = [ReadTransfer(snapshot, 90), ReadTransfer(snapshot, 91), ReadTransfer(snapshot, 92)];
         var vram = new byte[16384];
         var owners = new int[16384];
         Array.Fill(owners, -1);
@@ -157,7 +157,7 @@ public sealed class GbcThps2HighColorCatalog
 
         var prompt = new PromptSource(Region(snapshot, 0x3637, 1 + promptCount * 4, "count plus authored OBJ records"),
             promptCount, 8, 16, 0x90, 0x34, paletteIndex, pointer,
-            Region(snapshot, RomOffset(4, paletteAddress, 64), 64, "OBJ palette18"), ReadTransfer(snapshot, 45),
+            Region(snapshot, ResolveRomOffset(4, paletteAddress, 64), 64, "OBJ palette18"), ReadTransfer(snapshot, 45),
             0x35F7, "sourceMetadataOnly; blinking OAM state and general sprite/animation support excluded");
         (string Role, int Offset, int Bytes)[] ranges =
         [
@@ -282,12 +282,12 @@ public sealed class GbcThps2HighColorCatalog
             throw new InvalidDataException("THPS2 title upload is outside native tile VRAM");
         }
 
-        var start = RomOffset(bank, address, size);
+        var start = ResolveRomOffset(bank, address, size);
         return new Transfer(index, offset, Convert.ToHexStringLower(descriptor), bank, address, start, size,
             descriptor[1] >> 7, destination, Hash(rom.AsSpan(start, size)), 0);
     }
 
-    private static int RomOffset(byte bank, int address, int bytes)
+    private static int ResolveRomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 128 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
         {

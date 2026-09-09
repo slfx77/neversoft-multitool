@@ -40,7 +40,7 @@ internal static class ArchiveSourceRigDialog
             dialog.IsPrimaryButtonEnabled = list.SelectedItem is ArchiveSourceRigCandidate;
 
         var dispatcher = dialog.DispatcherQueue;
-        using var registration = cancellationToken.Register(() =>
+        await using var registration = cancellationToken.Register(() =>
             dispatcher.TryEnqueue(dialog.Hide));
 
         try

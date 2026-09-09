@@ -4,13 +4,13 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 
 /// <summary>
-///     Re-derives the viewer's own work from an exported GLB — bucket vertices by
+///     Re-derives the viewer's own work from an exported GLB â€” bucket vertices by
 ///     normalized <c>COLOR_1.W</c> lane, look the channel up in the scene-level
-///     table, evaluate it at frame 0 — and checks the result against the colour
+///     table, evaluate it at frame 0 â€” and checks the result against the colour
 ///     actually stored on the vertex.
 ///     <para>
 ///         This deliberately reads the GLB rather than the in-memory document, so
-///         it exercises the encode, the scene extras and the lane packing the way
+///         it exercises the encoding, the scene extras and the lane packing the way
 ///         a consumer would.
 ///     </para>
 /// </summary>
@@ -26,7 +26,10 @@ internal static class PsxColourPulseGlbInspector
 
         var sceneIndex = root.TryGetProperty("scene", out var s) ? s.GetInt32() : 0;
         if (!root.TryGetProperty("scenes", out var scenes) || scenes.GetArrayLength() <= sceneIndex)
+        {
             return 0;
+        }
+
         if (!scenes[sceneIndex].TryGetProperty("extras", out var extras)
             || !extras.TryGetProperty("neversoftColourPulseChannels", out var channelsJson))
         {
@@ -53,7 +56,9 @@ internal static class PsxColourPulseGlbInspector
             {
                 var channel = PsxColourPulseLane.DecodeIndex(flags[i][3]);
                 if (channel < 0)
+                {
                     continue;
+                }
 
                 if (channel >= channels.Length)
                 {
@@ -65,12 +70,14 @@ internal static class PsxColourPulseGlbInspector
                 var actual = colors[i];
                 for (var c = 0; c < 4; c++)
                 {
-                    // The bake lerps in the 0..255 byte domain and then divides;
+                    // The bake lerps in the 0..255 byte domain and then divides,
                     // a consumer lerps the already-normalized keys. Same maths,
                     // different float rounding, so allow ~1e-3. A genuinely
                     // mis-bound channel is out by 0.1-0.7, far above this.
                     if (Math.Abs(expected[c] - actual[c]) <= 1e-3f)
+                    {
                         continue;
+                    }
 
                     mismatches.Add(
                         $"channel {channel} vertex {i}: stored [{string.Join(", ", actual.Select(v => v.ToString("F4")))}] " +
@@ -96,13 +103,19 @@ internal static class PsxColourPulseGlbInspector
 
         var keyIndex = (int)channel.GetProperty("keyIndex").GetSingle();
         if (keyIndex >= keys.Length)
+        {
             keyIndex = 0;
+        }
+
         var time = (int)channel.GetProperty("accumulator").GetSingle();
 
         for (var guard = 0; guard < 256; guard++)
         {
             if (intervals[keyIndex] == 0 || time < intervals[keyIndex])
+            {
                 break;
+            }
+
             time -= intervals[keyIndex];
             keyIndex = (keyIndex + 1) % keys.Length;
         }
@@ -115,7 +128,10 @@ internal static class PsxColourPulseGlbInspector
 
         var result = new float[4];
         for (var c = 0; c < 4; c++)
+        {
             result[c] = current[c] + (next[c] - current[c]) * amount;
+        }
+
         return result;
     }
 
@@ -129,9 +145,14 @@ internal static class PsxColourPulseGlbInspector
             var length = BitConverter.ToInt32(glb, offset);
             var type = BitConverter.ToUInt32(glb, offset + 4);
             if (type == 0x4E4F534A)
+            {
                 json = JsonDocument.Parse(glb.AsMemory(offset + 8, length));
+            }
             else
+            {
                 binary = glb.AsSpan(offset + 8, length).ToArray();
+            }
+
             offset += 8 + length;
         }
 

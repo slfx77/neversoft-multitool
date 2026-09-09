@@ -180,9 +180,8 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         Ps2DestinationAlphaMaskCandidate? bestBlend = null;
         uint bestBlendOrder = 0;
 
-        for (var i = 0; i < candidates.Count; i++)
+        foreach (var candidate in candidates)
         {
-            var candidate = candidates[i];
             if (candidate.TextureChecksum == 0 || candidate.TextureChecksum == sourceChecksum)
             {
                 continue;
@@ -397,7 +396,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
 
         Span<double> u = stackalloc double[3];
         Span<double> v = stackalloc double[3];
-        if (!TrySolve3x3(normal, rhsU, u) || !TrySolve3x3(normal, rhsV, v))
+        if (!TrySolve3X3(normal, rhsU, u) || !TrySolve3X3(normal, rhsV, v))
         {
             return false;
         }
@@ -412,7 +411,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
         return true;
     }
 
-    private static bool TrySolve3x3(ReadOnlySpan<double> matrix, ReadOnlySpan<double> rhs, Span<double> solution)
+    private static bool TrySolve3X3(ReadOnlySpan<double> matrix, ReadOnlySpan<double> rhs, Span<double> solution)
     {
         var a00 = matrix[0];
         var a01 = matrix[1];
@@ -462,7 +461,9 @@ internal static class Ps2GeomDestinationAlphaSynthesis
     {
         using var source = Image.Load<Rgba32>(sourcePng);
         using var mask = Image.Load<Rgba32>(maskPng);
-        var maskAlpha = new byte[mask.Width * mask.Height];
+        var maskWidth = mask.Width;
+        var maskHeight = mask.Height;
+        var maskAlpha = new byte[maskWidth * maskHeight];
         var clampS = (maskClamp1 & 0x03) != 0;
         var clampT = ((maskClamp1 >> 2) & 0x03) != 0;
 
@@ -473,7 +474,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
                 var row = accessor.GetRowSpan(y);
                 for (var x = 0; x < row.Length; x++)
                 {
-                    maskAlpha[y * mask.Width + x] = row[x].A;
+                    maskAlpha[y * maskWidth + x] = row[x].A;
                 }
             }
         });
@@ -492,13 +493,13 @@ internal static class Ps2GeomDestinationAlphaSynthesis
                         var sourceU = (x + 0.5f) / row.Length;
                         var sourceV = (y + 0.5f) / accessor.Height;
                         var (maskU, maskV) = transform.Transform(sourceU, sourceV);
-                        maskA = SampleAlpha(maskAlpha, mask.Width, mask.Height, maskU, maskV, clampS, clampT);
+                        maskA = SampleAlpha(maskAlpha, maskWidth, maskHeight, maskU, maskV, clampS, clampT);
                     }
                     else
                     {
-                        var maskX = x * mask.Width / row.Length;
-                        var maskY = y * mask.Height / accessor.Height;
-                        maskA = maskAlpha[maskY * mask.Width + maskX];
+                        var maskX = x * maskWidth / row.Length;
+                        var maskY = y * maskHeight / accessor.Height;
+                        maskA = maskAlpha[maskY * maskWidth + maskX];
                     }
 
                     if (invertMask)
@@ -703,14 +704,7 @@ internal static class Ps2GeomDestinationAlphaSynthesis
             return false;
         }
 
-        var tilingMajor = maxAxis / texW;
-        var tilingMinor = midAxis / texH;
-        if (tilingMajor < tilingMinor)
-        {
-            (tilingMajor, tilingMinor) = (tilingMinor, tilingMajor);
-        }
-
-        return tilingMajor > maxTilingFactor;
+        return MathF.Max(maxAxis / texW, midAxis / texH) > maxTilingFactor;
     }
 
     private static byte[] CreateUniformOpaqueMask()

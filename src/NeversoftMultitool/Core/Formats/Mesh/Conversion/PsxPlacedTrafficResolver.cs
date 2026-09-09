@@ -28,7 +28,7 @@ internal static class PsxPlacedTrafficResolver
     private const byte KeepOnActiveListFlag = 2;
 
     private static IReadOnlyList<PsxPlacedTrafficPlacement> Empty { get; } =
-        Array.Empty<PsxPlacedTrafficPlacement>();
+        [];
 
     /// <summary>
     ///     Returns one placement per usable traffic BADDY. Missing or malformed
@@ -164,8 +164,7 @@ internal static class PsxPlacedTrafficResolver
             {
                 // The runtime honors only the first setup after creating the
                 // command point; later 0x86 commands cannot correct it.
-                sendsOnePulse ??= command.Args is [ushort pulseCount]
-                                  && pulseCount == 1;
+                sendsOnePulse ??= command.Args is [ushort and 1];
             }
             else if (sendsOnePulse == true && command.Opcode == 3)
             {

@@ -218,7 +218,7 @@ public sealed class DdmSkyCompositionTests(TestPaths paths)
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
+            Source = new FileSystemAssetSource(path),
             FileName = Path.GetFileName(path),
             OutputStem = "skhvn",
             SourceKind = ModelSourceKind.Ddm,
@@ -243,7 +243,7 @@ public sealed class DdmSkyCompositionTests(TestPaths paths)
             node.Name.StartsWith("sky__", StringComparison.Ordinal)));
         Assert.Single(document.NativeMetadata.OfType<PsxSkyBackdropMetadata>());
 
-        var trg = TrgFile.Parse(Path.Combine(Path.GetDirectoryName(path!)!, "skhvn_t.trg"));
+        var trg = TrgFile.Parse(Path.Combine(Path.GetDirectoryName(path)!, "skhvn_t.trg"));
         var anchor = trg.Nodes.First(static node =>
             node.Commands?.Any(static command => command.Opcode == 0xAB) == true).Position!;
         var expectedAnchor = new Vector3(-anchor.RawX, -anchor.RawY, anchor.RawZ);

@@ -5,6 +5,11 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Psx;
 /// </summary>
 public sealed class PsxMeshObject
 {
+    /// <summary>
+    ///     Item flag bit 1 (0x02) = character ("Super"). The game uses this to select
+    ///     M3dAsm_TransformAndOutcodeSuperVertices (which divides vertices by 16)
+    ///     vs M3dAsm_TransformAndOutcodeItemVertices (no division).
+    /// </summary>
     public uint Flags { get; init; }
     public int RawX { get; init; }
     public int RawY { get; init; }
@@ -14,13 +19,6 @@ public sealed class PsxMeshObject
     public ushort MeshIndex { get; init; }
 
     public int ParentIndex { get; set; } = -1;
-
-    /// <summary>
-    ///     Item flag bit 1 (0x02) = character ("Super"). The game uses this to select
-    ///     M3dAsm_TransformAndOutcodeSuperVertices (which divides vertices by 16)
-    ///     vs M3dAsm_TransformAndOutcodeItemVertices (no division).
-    /// </summary>
-    public bool IsCharacter => (Flags & 0x02) != 0;
 
     public float X(float translationDivisor)
     {

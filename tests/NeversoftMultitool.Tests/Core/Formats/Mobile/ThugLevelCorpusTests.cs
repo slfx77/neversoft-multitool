@@ -8,8 +8,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ThugLevelCorpusTests(TestPaths paths)
 {
-    // Independent Pillow rendering and direct Java-derived table inspection;
-    // these hash RGBA buffers, not an encoder's PNG serialization.
+    private static readonly int[] ExpectedLevelPackImageCounts = [40, 66, 66, 72, 76];
+
+    // Expected hashes come from independent Pillow rendering and direct inspection
+    // of tables derived from Java. They identify the rendered RGBA buffers.
     private static readonly string[][] TileHashes =
     [
         [
@@ -70,11 +72,11 @@ public sealed class ThugLevelCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported THUG Screen corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var packages = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("platform").GetString() == "J2ME")
-            .SelectMany(item => Directory.GetFiles(Path.Combine(root!, item.GetProperty("outputPath").GetString()!),
+            .SelectMany(item => Directory.GetFiles(Path.Combine(root, item.GetProperty("outputPath").GetString()!),
                 "anim.anm", SearchOption.AllDirectories))
             .Select(path => Path.Combine(Path.GetDirectoryName(path)!, "levels.lvl")).ToArray();
         Assert.Equal(6, packages.Length);
@@ -85,15 +87,20 @@ public sealed class ThugLevelCorpusTests(TestPaths paths)
             Assert.Equal(path.Contains("Underground Level Pack", StringComparison.Ordinal), file.IsLevelPack);
             Assert.Equal(5, file.Levels.Count);
             Assert.Equal(36, file.ObjectTypes.Count);
-            Assert.Equal(file.IsLevelPack ? new[] { 40, 66, 66, 72, 76 } : [55, 75, 96, 92, 95],
+            Assert.Equal(file.IsLevelPack ? ExpectedLevelPackImageCounts : [55, 75, 96, 92, 95],
                 file.Levels.Select(level => level.Objects.Count));
             foreach (var level in file.Levels)
             {
-                Assert.Equal(
-                    file.IsLevelPack ? level.Index % 2 == 0 ? "garden" : "frisco" :
-                    level.Index % 2 == 0 ? "beach" : "street", level.TileSet.Name);
+                var expectedTileSet = (file.IsLevelPack, level.Index % 2) switch
+                {
+                    (true, 0) => "garden",
+                    (true, _) => "frisco",
+                    (false, 0) => "beach",
+                    (false, _) => "street"
+                };
+                Assert.Equal(expectedTileSet, level.TileSet.Name);
                 Assert.Equal(!file.IsLevelPack, level.Backdrop != null);
-                Assert.Single(level.Objects.Where(item => item.Type == 0));
+                Assert.Single(level.Objects, item => item.Type == 0);
                 var view = new ThugSceneView(0, 0, level.PixelWidth, level.PixelHeight);
                 var scene = ThugLevelRenderer.Render(file, level, view);
                 Assert.Equal(TileHashes[family][level.Index], Hash(scene.Tiles));
@@ -109,14 +116,16 @@ public sealed class ThugLevelCorpusTests(TestPaths paths)
                 using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 var bytes = new byte[4];
                 foreach (var pose in scene.Poses)
-                foreach (var value in new[]
+                {
+                    foreach (var value in new[]
                          {
                              pose.SpriteIndex!.Value, pose.X, pose.Y, pose.Depth, pose.ScreenX, pose.ScreenY,
                              pose.Flags, pose.EventFlags
                          })
-                {
-                    BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
-                    digest.AppendData(bytes);
+                    {
+                        BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+                        digest.AppendData(bytes);
+                    }
                 }
 
                 Assert.Equal(PoseHashes[family][level.Index], Convert.ToHexStringLower(digest.GetHashAndReset()));

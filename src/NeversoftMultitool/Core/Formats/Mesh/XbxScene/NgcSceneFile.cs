@@ -30,8 +30,6 @@ public static class NgcSceneFile
     private const int HeaderSize = 64;
     private const int ObjectHeaderSize = 64;
     private const int DlHeaderSize = 64;
-    public static readonly string[] SupportedExtensions = [".skin.ngc", ".mdl.ngc", ".scn.ngc"];
-
     public static bool IsNgcScene(byte[] data)
     {
         return data.Length >= HeaderSize
@@ -172,8 +170,7 @@ public static class NgcSceneFile
         var consumedPoolBytes = checked(offset - poolStart + fixedPoolBytes);
         var residualPoolBytes = numPoolBytesRaw - consumedPoolBytes;
         var hasSingleWrappedNormalBlock = numNrm > 0
-                                          && residualPoolBytes >= wrappedNormalBlockBytes
-                                          && residualPoolBytes < wrappedNormalBlockBytes * 2;
+                                          && residualPoolBytes is >= wrappedNormalBlockBytes and < (wrappedNormalBlockBytes * 2);
         var effectiveNumNrm = hasSingleWrappedNormalBlock ? 65_536 : numNrm;
 
         var numPos = checked((int)numPosRaw);

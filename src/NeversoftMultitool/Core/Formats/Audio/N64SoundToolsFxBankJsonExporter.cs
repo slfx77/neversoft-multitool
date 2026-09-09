@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -162,6 +163,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         return Convert.ToHexString(SHA256.HashData(bytes.ToArray()));
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -199,6 +202,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         public required LocalWaveBindingManifest[] LocalWaveMap { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ComponentManifest
     {
         public required int Index { get; init; }
@@ -212,6 +217,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         public required ContinuationManifest? Continuation { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class InitialWaveBindingManifest
     {
         public required string Basis { get; init; }
@@ -221,6 +228,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         public required int PointerDescriptorOffset { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class InitialEventManifest
     {
         public required string Basis { get; init; }
@@ -238,6 +247,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         public required string LengthMode { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class EnvelopeManifest
     {
         public required byte SpeedRaw { get; init; }
@@ -249,6 +260,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         public required byte ReleaseSpeedRaw { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ContinuationManifest
     {
         public required string Classification { get; init; }
@@ -257,6 +270,8 @@ internal static class N64SoundToolsFxBankJsonExporter
         public required string? UninterpretedAfterStopRawHex { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class LocalWaveBindingManifest
     {
         public required int LocalWaveIndex { get; init; }

@@ -71,7 +71,10 @@ public sealed class GsGifInterpreterAlphaFailTests
         using var stream = new MemoryStream();
         stream.Write(GifTag(nloop, nreg, regs, primitive));
         foreach (var qword in qwords)
+        {
             stream.Write(qword);
+        }
+
         return stream.ToArray();
     }
 
@@ -88,7 +91,10 @@ public sealed class GsGifInterpreterAlphaFailTests
     {
         ulong value = 0;
         for (var index = 0; index < registers.Length; index++)
+        {
             value |= ((ulong)registers[index] & 0xF) << (index * 4);
+        }
+
         return value;
     }
 

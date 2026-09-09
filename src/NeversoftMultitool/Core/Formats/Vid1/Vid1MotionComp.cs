@@ -91,24 +91,6 @@ internal static class Vid1MotionComp
     }
 
     /// <summary>
-    ///     Write an intra block after MPEG-4 DC/AC prediction has already
-    ///     restored the coefficient-domain 128 DC bias.
-    /// </summary>
-    public static void WritePredictedIntraBlock(
-        ReadOnlySpan<short> samples,
-        byte[] outPlane, int outStride,
-        int dstX, int dstY)
-    {
-        for (var y = 0; y < 8; y++)
-        {
-            for (var x = 0; x < 8; x++)
-            {
-                outPlane[(dstY + y) * outStride + dstX + x] = ClampByte(samples[y * 8 + x]);
-            }
-        }
-    }
-
-    /// <summary>
     ///     Skipped-MB copy: just lift the reference block at the same position
     ///     into the output (no residual, no motion vector).
     /// </summary>

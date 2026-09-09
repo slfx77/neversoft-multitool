@@ -19,8 +19,9 @@ public sealed class GbcThps3BitmapCatalog
     public const int WidthTiles = 20;
     public const int HeightTiles = 18;
 
-    public const string RasterPolicy =
-        "Native 20x18 CGB background; signed tile addressing, two VRAM banks, authored flips and palette selectors; original RGB555 palette scaled to nearest 8-bit values before live fades, overlays or LCD color correction";
+    // Raster policy: Native 20x18 CGB background; signed tile addressing, two VRAM banks, authored flips and
+    // palette selectors; original RGB555 palette scaled to nearest 8-bit values before live fades, overlays or
+    // LCD color correction
 
     private const int RomBytes = 1048576;
     private const int DescriptorBase = 0x500;

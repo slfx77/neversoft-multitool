@@ -7,6 +7,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
 public sealed class SkaRemixCorpusTests(TestPaths paths, ITestOutputHelper output)
 {
+    private static readonly uint[] SupportedAnimationFlags = [0x06919000u, 0x06919100u];
+
     private const string RemixBuild = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
 
     [Fact]
@@ -19,8 +21,8 @@ public sealed class SkaRemixCorpusTests(TestPaths paths, ITestOutputHelper outpu
         var backend = ArchiveAssetBackend.TryOpenIncludingCut(file);
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
-        var entry = Assert.Single(backend.Entries.Where(static entry =>
-            entry.Crc == 0xB2B6F627 && entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase)));
+        var entry = Assert.Single(backend.Entries, static entry =>
+            entry.Crc == 0xB2B6F627 && entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(51028, entry.Offset);
         Assert.Equal(388, entry.Size);
         var source = new ArchiveAssetSource(backend, entry);
@@ -67,7 +69,10 @@ public sealed class SkaRemixCorpusTests(TestPaths paths, ITestOutputHelper outpu
             var entries = backend.Entries.Where(static entry =>
                 entry.Name.EndsWith(".ska", StringComparison.OrdinalIgnoreCase)).ToArray();
             if (entries.Length != 0)
+            {
                 nonemptyCuts++;
+            }
+
             SkaCompressTable? firstTable = null;
             foreach (var entry in entries)
             {
@@ -81,7 +86,7 @@ public sealed class SkaRemixCorpusTests(TestPaths paths, ITestOutputHelper outpu
                 var probe = SkaFile.TryProbe(data);
                 Assert.NotNull(probe);
                 Assert.Equal(1u, animation.Version);
-                Assert.Contains(animation.Flags, new[] { 0x06919000u, 0x06919100u });
+                Assert.Contains(animation.Flags, SupportedAnimationFlags);
                 Assert.Equal(BitConverter.ToUInt32(data, 12), (uint)animation.BoneTracks.Length);
                 Assert.Equal(probe.BoneCount, animation.BoneTracks.Length);
                 Assert.Equal(probe.Duration, animation.Duration);

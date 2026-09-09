@@ -19,8 +19,6 @@ internal sealed class Vid1PresentationFrameProvider
         _decoder = new Vid1Decoder(file);
     }
 
-    public Vid1FrameDecodeStats LastFrameStats => _decoder.LastFrameStats;
-
     public Vid1DecodedFrame? DecodeNextFrame()
     {
         while (true)
@@ -130,14 +128,6 @@ internal sealed class Vid1PresentationFrameProvider
             _heldReferenceFrameIndex = frame.Index;
             return true;
         }
-    }
-
-    public void Reset()
-    {
-        _decoder.Reset();
-        _heldReferenceFrameIndex = -1;
-        _emittedInitialReference = false;
-        _decodeIndex = 0;
     }
 
     private void EnsureHeldReferenceBuffer()

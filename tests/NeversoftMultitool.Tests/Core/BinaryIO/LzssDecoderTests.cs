@@ -17,8 +17,8 @@ public class LzssDecoderTests
     public void Decode_BackReferenceToSpaceBuffer_ProducesSpaces()
     {
         // Flag 0xFE: bit 0=0 (back-ref), bits 1-7=1 (7 literals)
-        // Back-ref: offset=0, raw_j=0 → length=(0+2)=2, copies 3 bytes from ring buffer
-        // Ring buffer is initialized with spaces, so offset 0 → 3 spaces
+        // Back-ref: offset=0, raw_j=0 → length=(0+2)=2, copies 3 bytes from the ring buffer
+        // The ring buffer is initialized with spaces, so offset 0 → 3 spaces
         // Then 7 literal bytes follow
         byte[] compressed = [0xFE, 0x00, 0x00, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47];
         var result = LzssDecoder.Decode(compressed, 10);

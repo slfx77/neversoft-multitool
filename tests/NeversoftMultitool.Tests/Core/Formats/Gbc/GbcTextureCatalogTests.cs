@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
@@ -17,7 +18,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         int spriteCount, long pixelCount)
     {
         var rom = Rom(title);
-        var catalog = GbcTextureCatalog.Load(rom);
+        var catalog = GbcTextureCatalog.Load(rom, TestContext.Current.CancellationToken);
         using var golden = Golden(title);
         Assert.Equal(bitmapCount, catalog.BitmapCount);
         Assert.Equal(spriteCount, catalog.SpriteFrameCount);
@@ -63,7 +64,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
                 Assert.Contains("atlas grid", entry.CoordinatePolicy);
             }
 
-            using var image = catalog.Render(entry.Index);
+            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
             var rgba = new byte[image.Width * image.Height * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(entry.Width, image.Width);
@@ -82,8 +83,8 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
 
         Assert.Equal(pixelCount, pixels);
         Assert.Throws<NotSupportedException>(() => ((IList<GbcTextureCatalog.Entry>)catalog.Entries).Clear());
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(-1, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -96,22 +97,26 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         Assert.Equal(1, source.Reads);
         Assert.All(results, result => Assert.Same(results[0], result));
         source.Bytes = new byte[1048576];
-        Assert.Same(results[0], GbcTextureSourceCache.Get(source));
+        Assert.Same(results[0], GbcTextureSourceCache.Get(source, token: TestContext.Current.CancellationToken));
         Assert.Equal(1, source.Reads);
-        using (var image = results[0].Render(52)) Assert.Equal(16, image.Height);
+        using (var image = results[0].Render(52, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(16, image.Height);
+        }
+
         var rescanned = new CountingSource(rom);
-        Assert.NotSame(results[0], GbcTextureSourceCache.Get(rescanned));
+        Assert.NotSame(results[0], GbcTextureSourceCache.Get(rescanned, token: TestContext.Current.CancellationToken));
         Assert.Equal(1, rescanned.Reads);
         var retry = new CountingSource(rom) { Failures = 1 };
-        Assert.Throws<IOException>(() => GbcTextureSourceCache.Get(retry));
-        Assert.Equal(438, GbcTextureSourceCache.Get(retry).Entries.Count);
+        Assert.Throws<IOException>(() => GbcTextureSourceCache.Get(retry, TestContext.Current.CancellationToken));
+        Assert.Equal(438, GbcTextureSourceCache.Get(retry, TestContext.Current.CancellationToken).Entries.Count);
         Assert.Equal(2, retry.Reads);
         var cancelledSource = new CountingSource(rom);
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.Throws<OperationCanceledException>(() => GbcTextureSourceCache.Get(cancelledSource, cancelled.Token));
         Assert.Equal(0, cancelledSource.Reads);
-        Assert.Equal(438, GbcTextureSourceCache.Get(cancelledSource).Entries.Count);
+        Assert.Equal(438, GbcTextureSourceCache.Get(cancelledSource, TestContext.Current.CancellationToken).Entries.Count);
         Assert.Equal(1, cancelledSource.Reads);
     }
 
@@ -119,12 +124,12 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
     public void UnknownIdentityAndCancellationCannotCreateCatalogOrImage()
     {
         Assert.False(GbcTextureCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcTextureCatalog.Load([]));
+        Assert.Throws<InvalidDataException>(() => GbcTextureCatalog.Load([], TestContext.Current.CancellationToken));
         var rom = Rom(1);
-        var catalog = GbcTextureCatalog.Load(rom);
+        var catalog = GbcTextureCatalog.Load(rom, TestContext.Current.CancellationToken);
         rom[^1] ^= 1;
         Assert.False(GbcTextureCatalog.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcTextureCatalog.Load(rom));
+        Assert.Throws<InvalidDataException>(() => GbcTextureCatalog.Load(rom, TestContext.Current.CancellationToken));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.Throws<OperationCanceledException>(() => GbcTextureCatalog.Load([], cancelled.Token));
@@ -161,14 +166,14 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
             var catalog = GbcTextureCatalog.Load(rom);
             var output = Path.Combine(root, "conflict");
             Directory.CreateDirectory(Path.Combine(output, catalog.Entries[^1].RelativePngPath));
-            Assert.Throws<InvalidDataException>(() => GbcTextureOutput.WritePngs(catalog, output, [input]));
+            Assert.Throws<InvalidDataException>(() => GbcTextureOutput.WritePngs(catalog, output, [input], TestContext.Current.CancellationToken));
             Assert.Empty(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
             var aliasRoot = Path.Combine(root, "alias");
             var protectedPath = Path.Combine(aliasRoot, catalog.Entries[0].RelativePngPath);
             Directory.CreateDirectory(Path.GetDirectoryName(protectedPath)!);
             File.WriteAllBytes(protectedPath, rom);
             Assert.Throws<InvalidDataException>(() =>
-                GbcTextureOutput.WritePngs(catalog, aliasRoot, [input, protectedPath]));
+                GbcTextureOutput.WritePngs(catalog, aliasRoot, [input, protectedPath], TestContext.Current.CancellationToken));
             Assert.Single(Directory.GetFiles(aliasRoot, "*", SearchOption.AllDirectories));
             Assert.Equal(rom, File.ReadAllBytes(protectedPath));
             var cancelledRoot = Path.Combine(root, "cancelled");
@@ -192,17 +197,17 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
     [Fact]
     public void DifferentTitlesWithTheSameFlattenedBasenameHaveDisjointEveryImagePaths()
     {
-        var first = GbcTextureCatalog.Load(Rom(1));
-        var second = GbcTextureCatalog.Load(Rom(2));
+        var first = GbcTextureCatalog.Load(Rom(1), TestContext.Current.CancellationToken);
+        var second = GbcTextureCatalog.Load(Rom(2), TestContext.Current.CancellationToken);
         var root = Path.Combine(Path.GetTempPath(), "gbc-title-output-paths");
         var firstRoot = GbcTextureOutput.GetOutputDirectory(root, "thps1/game.gbc", false, first);
         var secondRoot = GbcTextureOutput.GetOutputDirectory(root, "thps2/game.gbc", false, second);
         Assert.Equal(Path.Combine(root, "game.gbc-images", "thps-gbc"), firstRoot);
         Assert.Equal(Path.Combine(root, "game.gbc-images", "thps2-gbc"), secondRoot);
-        var paths = first.Entries.Select(entry => Path.Combine(firstRoot, entry.RelativePngPath))
+        var firstPaths = first.Entries.Select(entry => Path.Combine(firstRoot, entry.RelativePngPath))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         Assert.All(second.Entries,
-            entry => Assert.DoesNotContain(Path.Combine(secondRoot, entry.RelativePngPath), paths));
+            entry => Assert.DoesNotContain(Path.Combine(secondRoot, entry.RelativePngPath), firstPaths));
         Assert.NotEqual(Path.Combine(firstRoot, "bitmaps", "screen_00.png"),
             Path.Combine(secondRoot, "bitmaps", "screen_00.png"));
     }
@@ -218,10 +223,10 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         var path = paths.FindSampleFile($"Tony Hawk's Pro Skater{(title == 1 ? "" : $" {title}")} (GBC - Variants)",
             "game.gbc");
         Assert.SkipWhen(path == null, $"THPS{title} GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
-    private void WithOutput(Action<string, string, byte[]> action)
+    private void WithOutput([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
         var root = Path.Combine(parent, "gbc-texture-output-test-" + Guid.NewGuid().ToString("N"));
@@ -235,14 +240,7 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         }
         finally
         {
-            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)), parent,
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(root).StartsWith("gbc-texture-output-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).Any(directory =>
-                    (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC texture test cleanup path");
-            Directory.Delete(root, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-texture-output-test-");
         }
     }
 
@@ -277,7 +275,11 @@ public sealed class GbcTextureCatalogTests(TestPaths paths)
         public override byte[] ReadBytes()
         {
             Interlocked.Increment(ref Reads);
-            if (Failures-- > 0) throw new IOException("one failed read");
+            if (Failures-- > 0)
+            {
+                throw new IOException("one failed read");
+            }
+
             return (byte[])Bytes.Clone();
         }
 

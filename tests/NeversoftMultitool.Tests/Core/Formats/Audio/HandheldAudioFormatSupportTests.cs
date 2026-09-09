@@ -26,8 +26,7 @@ public sealed class HandheldAudioFormatSupportTests
     {
         using var temp = new TempDirectory();
 
-        var result = HandheldAudioFormatSupport.ConvertToWav(
-            audioFormat, BuildSwav(), "converted", temp.Path);
+        var result = HandheldAudioFormatSupport.ConvertToWav(audioFormat, BuildSwav(), "converted", temp.Path, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.True(result.Success, result.ErrorMessage);
@@ -40,8 +39,7 @@ public sealed class HandheldAudioFormatSupportTests
     {
         using var temp = new TempDirectory();
 
-        var result = HandheldAudioFormatSupport.ConvertToWav(
-            "SWAV", BuildSwav(), "preview", temp.Path);
+        var result = HandheldAudioFormatSupport.ConvertToWav("SWAV", BuildSwav(), "preview", temp.Path, TestContext.Current.CancellationToken);
         var output = Path.Combine(temp.Path, "preview.wav");
 
         Assert.NotNull(result);
@@ -55,8 +53,7 @@ public sealed class HandheldAudioFormatSupportTests
     {
         using var temp = new TempDirectory();
 
-        var result = HandheldAudioFormatSupport.ConvertToWav(
-            "AT3", new byte[64], "converted", temp.Path);
+        var result = HandheldAudioFormatSupport.ConvertToWav("AT3", new byte[64], "converted", temp.Path, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
         Assert.True(result.Skipped);
@@ -67,7 +64,7 @@ public sealed class HandheldAudioFormatSupportTests
     public void ConvertToWav_OtherFormat_IsNotClaimed()
     {
         Assert.Null(HandheldAudioFormatSupport.ConvertToWav(
-            "ADX", new byte[64], "converted", Path.GetTempPath()));
+            "ADX", new byte[64], "converted", Path.GetTempPath(), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]

@@ -10,7 +10,7 @@ namespace NeversoftMultitool;
 
 internal sealed class ScriptDecompilerTabExporter : IDisposable
 {
-    private readonly object _operationGate = new();
+    private readonly Lock _operationGate = new();
     private CancellationTokenSource? _cts;
     private bool _disposed;
 

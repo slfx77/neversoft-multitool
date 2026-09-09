@@ -293,7 +293,9 @@ public static class ThugGameMidletSceneRenderer
                         DrawIsolated(
                             shadow with
                             {
-                                X = item.X, Elevation = Short(item.Elevation - item.StateBits), Depth = item.Depth
+                                X = item.X,
+                                Elevation = Short(item.Elevation - item.StateBits),
+                                Depth = item.Depth
                             },
                             _currentLayer, "shadow");
                     }
@@ -463,11 +465,11 @@ public static class ThugGameMidletSceneRenderer
             for (var y = top; y < end; y++)
             {
                 for (var x = left; x < right; x++)
-            {
-                var source = ((y - imageY) * image.Width + x - imageX) * 4;
-                var target = ((y - 40) * _width + x) * 4;
-                var alpha = image.Pixels[source + 3];
-                for (var channel = 0; channel < 3; channel++)
+                {
+                    var source = ((y - imageY) * image.Width + x - imageX) * 4;
+                    var target = ((y - 40) * _width + x) * 4;
+                    var alpha = image.Pixels[source + 3];
+                    for (var channel = 0; channel < 3; channel++)
                     {
                         _pixels[target + channel] = (byte)((image.Pixels[source + channel] * alpha +
                                                         _pixels[target + channel] * (255 - alpha) + 127) / 255);

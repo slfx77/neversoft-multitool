@@ -10,8 +10,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Psp;
 ///     (legible sticker sheets and floor decals; every PSP-native linear/GE
 ///     candidate scrambled), with 470 of 697 shared cutscene members
 ///     byte-identical to their .tex.ps2 twins. The builds also ship deliberate
-///     4-byte all-zero placeholder files (4,210 of Remix's 5,450; every PRE-
-///     contained .tex.psp is one), which parse as an empty success.
+///     4-byte all-zero placeholder files (4,210 of Remix's 5,450; every .tex.psp
+///     file contained in a PRE is one), which parse as an empty success.
 /// </summary>
 public class PspTexDictionaryTests(TestPaths paths)
 {
@@ -96,7 +96,11 @@ public class PspTexDictionaryTests(TestPaths paths)
             else
             {
                 parsed++;
-                if (result.Textures.Count == 0) emptyDictionaries++;
+                if (result.Textures.Count == 0)
+                {
+                    emptyDictionaries++;
+                }
+
                 textures += result.Textures.Count;
             }
         }

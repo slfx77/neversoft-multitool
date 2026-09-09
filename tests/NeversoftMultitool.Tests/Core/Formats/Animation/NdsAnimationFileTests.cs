@@ -28,7 +28,7 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
     {
         var clip = BuildSyntheticClip();
         Assert.True(NdsAnimationFile.TryParse(clip, out var file));
-        Assert.Equal(8, file!.Frames);
+        Assert.Equal(8, file.Frames);
         Assert.Single(file.Rotations);
         Assert.Single(file.Translations);
         Assert.Single(file.Scales);
@@ -59,7 +59,9 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
         using var gob = OpenGob();
         var byKey = new Dictionary<uint, ArchiveEntry>();
         foreach (var entry in gob.Entries)
+        {
             byKey[entry.Crc] = entry;
+        }
 
         var models = 0;
         var clips = 0;
@@ -74,23 +76,27 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
 
             var geometryData = gob.ReadEntry(entry);
             if (!NdsGeometryFile.TryParseValidated(geometryData, out var geometry))
+            {
                 continue;
+            }
 
             var modelClips = 0;
-            for (var n = 0;; n++)
+            for (var n = 0; byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var clipEntry); n++)
             {
-                if (!byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var clipEntry))
-                    break;
-
                 Assert.True(NdsAnimationFile.TryParse(gob.ReadEntry(clipEntry), out var clip),
                     $"clip {n} of {idA:x8}.{idB:x8} failed to parse");
                 modelClips++;
-                if (NdsPoseScatter.CanApply(geometry, clip!))
+                if (NdsPoseScatter.CanApply(geometry, clip))
+                {
                     applicable++;
+                }
             }
 
             if (modelClips == 0)
+            {
                 continue;
+            }
+
             models++;
             clips += modelClips;
         }
@@ -111,22 +117,27 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
         using var gob = OpenGob();
         var byKey = new Dictionary<uint, ArchiveEntry>();
         foreach (var entry in gob.Entries)
+        {
             byKey[entry.Crc] = entry;
+        }
 
         var geometryData = gob.ReadEntry(byKey[GobNames.Hash(".\\07b0aa3f.07b0aa3f.geometry.bin")]);
         Assert.True(NdsGeometryFile.TryParseValidated(geometryData, out var geometry));
         Assert.True(NdsAnimationFile.TryParse(
             gob.ReadEntry(byKey[NdsModelSet.ClipKey(0x07B0AA3F, 0x07B0AA3F, 0)]), out var clip));
-        Assert.True(NdsPoseScatter.CanApply(geometry!, clip!));
+        Assert.True(NdsPoseScatter.CanApply(geometry, clip));
 
-        var bind = Flatten(NdsGxInterpreter.Run(geometryData, geometry!));
-        var patched = NdsPoseScatter.Apply(geometryData, geometry!, clip!, 0f);
-        var posed = Flatten(NdsGxInterpreter.Run(patched, geometry!));
+        var bind = Flatten(NdsGxInterpreter.Run(geometryData, geometry));
+        var patched = NdsPoseScatter.Apply(geometryData, geometry, clip, 0f);
+        var posed = Flatten(NdsGxInterpreter.Run(patched, geometry));
 
         Assert.Equal(bind.Count, posed.Count);
         var sum = 0.0;
         for (var i = 0; i < bind.Count; i++)
+        {
             sum += (bind[i] - posed[i]).LengthSquared();
+        }
+
         var rms = Math.Sqrt(sum / bind.Count);
         Assert.True(rms < 0.01, $"frame-0 RMS {rms} should be ~0.001");
     }
@@ -135,8 +146,13 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
     {
         var result = new List<Vector3>();
         foreach (var group in groups)
-        foreach (var vertex in group.Vertices)
-            result.Add(vertex.Position);
+        {
+            foreach (var vertex in group.Vertices)
+            {
+                result.Add(vertex.Position);
+            }
+        }
+
         return result;
     }
 
@@ -144,10 +160,10 @@ public sealed class NdsAnimationFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Sk8landBuild, Sk8landRom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
-        var cart = ArchiveFileSystem.TryOpen(romPath!);
+        var cart = ArchiveFileSystem.TryOpen(romPath);
         var gob = cart!.TryOpenNested(cart.FindByPath(Sk8landGob)!);
         Assert.NotNull(gob);
-        return gob!;
+        return gob;
     }
 
     /// <summary>8 frames; one rotation, one translation, one scale channel, two keys each.</summary>

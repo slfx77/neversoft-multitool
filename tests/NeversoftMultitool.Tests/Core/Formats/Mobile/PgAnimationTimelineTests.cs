@@ -5,36 +5,38 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class PgAnimationTimelineTests
 {
+    private static readonly int[] ExpectedReadCounts = [1, 1];
+
     [Fact]
     public void SpeedAdjustsRunningMotionDurationSeparatelyFromStrictClipBoundaries()
     {
         var body = Body(20, -16384, 2);
         var graph = Graph(2);
-        var timeline = PgAnimationTimeline.Create(graph, body, 0, 0, 5, [0, 937, 938, 1874]);
+        var timeline = PgAnimationTimeline.Create(graph, body, 0, 0, 5, [0, 937, 938, 1874], TestContext.Current.CancellationToken);
         Assert.Equal((1815, 1874), (timeline.ActionDuration, timeline.FinalClipEnd));
         Assert.All(timeline.Clips,
             clip => Assert.Equal((1000, -4096, 937), (clip.BaseDuration, clip.AdjustmentFactor, clip.Duration)));
-        Assert.Equal(new[] { 0, 0, 1, 1 }, timeline.Samples.Select(s => s.ClipOrdinal));
-        Assert.Equal(new[] { 0, 0, 937, 937 }, timeline.Samples.Select(s => s.ClipStart));
-        Assert.Equal(new[] { 0, 65536, 0, 65536 }, timeline.Samples.Select(s => s.RequestedPhase));
-        Assert.Equal(new[] { 0, 65535, 0, 65535 }, timeline.Samples.Select(s => s.NormalizedPhase));
+        Assert.Equal([0, 0, 1, 1], timeline.Samples.Select(s => s.ClipOrdinal));
+        Assert.Equal([0, 0, 937, 937], timeline.Samples.Select(s => s.ClipStart));
+        Assert.Equal([0, 65536, 0, 65536], timeline.Samples.Select(s => s.RequestedPhase));
+        Assert.Equal([0, 65535, 0, 65535], timeline.Samples.Select(s => s.NormalizedPhase));
     }
 
     [Fact]
     public void RepeatedClockValuesStillRunExactlyOneNativeClipAdvancePerCall()
     {
-        var timeline = PgAnimationTimeline.Create(Graph(3), Body(2, 0, 0), 0, 0, 1, [0, 250, 250]);
-        Assert.Equal(new[] { 0, 1, 2 }, timeline.Samples.Select(s => s.ClipOrdinal));
-        Assert.Equal(new[] { 0, 100, 200 }, timeline.Samples.Select(s => s.ClipStart));
-        Assert.Equal(new[] { 0, 98304, 32768 }, timeline.Samples.Select(s => s.RequestedPhase));
-        Assert.Equal(new[] { 0, 32768, 32768 }, timeline.Samples.Select(s => s.NormalizedPhase));
+        var timeline = PgAnimationTimeline.Create(Graph(3), Body(2, 0, 0), 0, 0, 1, [0, 250, 250], TestContext.Current.CancellationToken);
+        Assert.Equal([0, 1, 2], timeline.Samples.Select(s => s.ClipOrdinal));
+        Assert.Equal([0, 100, 200], timeline.Samples.Select(s => s.ClipStart));
+        Assert.Equal([0, 98304, 32768], timeline.Samples.Select(s => s.RequestedPhase));
+        Assert.Equal([0, 32768, 32768], timeline.Samples.Select(s => s.NormalizedPhase));
     }
 
     [Fact]
     public void PairedMotionTracksBlendAtSelectedSpeedThenReflectAroundAuthoredNode()
     {
         PgAnimationMotionKey[] keys = [Key(0, 0, 0), Key(65535, 100, -100), Key(0, 0, 0), Key(65535, 300, 100)];
-        var timeline = PgAnimationTimeline.Create(Graph(1, 32, keys, true), Body(20, 0, 2), 0, 0, 3, [0, 500, 1000]);
+        var timeline = PgAnimationTimeline.Create(Graph(1, 32, keys, true), Body(20, 0, 2), 0, 0, 3, [0, 500, 1000], TestContext.Current.CancellationToken);
         Assert.Equal((32768, 1000, 0, -930, -80),
             (timeline.Samples[1].MotionPhase, timeline.Samples[1].MotionX, timeline.Samples[1].MotionY,
                 timeline.Samples[1].PlayerX, timeline.Samples[1].PlayerY));
@@ -46,7 +48,7 @@ public sealed class PgAnimationTimelineTests
     public void EqualMotionKeysUseRightCoordinateAndJavaWrappedClockDoesNotBecomeFloatingPhase()
     {
         var graph = Graph(127, 0, [Key(0, 2, 3), Key(0, 4, -5)]);
-        var timeline = PgAnimationTimeline.Create(graph, Body(127, 0, 0), 0, 0, 1, [0, 32768]);
+        var timeline = PgAnimationTimeline.Create(graph, Body(127, 0, 0), 0, 0, 1, [0, 32768], TestContext.Current.CancellationToken);
         Assert.True(timeline.Samples[1].MotionPhase < 0);
         Assert.All(timeline.Samples, sample => Assert.Equal((40, -50, 110, -130),
             (sample.MotionX, sample.MotionY, sample.PlayerX, sample.PlayerY)));
@@ -88,7 +90,7 @@ public sealed class PgAnimationTimelineTests
             case "duplicate-clip": body = body with { Clips = [body.Clips[0], body.Clips[0]] }; break;
         }
 
-        Assert.Throws<InvalidDataException>(() => PgAnimationTimeline.Create(graph, body, 0, node, speed, times));
+        Assert.Throws<InvalidDataException>(() => PgAnimationTimeline.Create(graph, body, 0, node, speed, times, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -104,10 +106,10 @@ public sealed class PgAnimationTimelineTests
     public void HistoryIsReadExactlyOnceThenValidatedAndSampledFromTheBoundedSnapshot()
     {
         var source = new ChangingHistory();
-        var timeline = PgAnimationTimeline.Create(Graph(1), Body(20, 0, 2), 0, 0, 1, source);
-        Assert.Equal(new[] { 0, 500 }, timeline.Samples.Select(sample => sample.ElapsedMilliseconds));
-        Assert.Equal(new[] { 0, 32768 }, timeline.Samples.Select(sample => sample.RequestedPhase));
-        Assert.Equal(new[] { 1, 1 }, source.ReadCounts);
+        var timeline = PgAnimationTimeline.Create(Graph(1), Body(20, 0, 2), 0, 0, 1, source, TestContext.Current.CancellationToken);
+        Assert.Equal([0, 500], timeline.Samples.Select(sample => sample.ElapsedMilliseconds));
+        Assert.Equal([0, 32768], timeline.Samples.Select(sample => sample.RequestedPhase));
+        Assert.Equal(ExpectedReadCounts, source.ReadCounts);
     }
 
     internal static PgBodyData Body(int units, int coefficient, int mode)

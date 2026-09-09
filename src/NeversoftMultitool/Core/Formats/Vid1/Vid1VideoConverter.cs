@@ -421,17 +421,20 @@ public static class Vid1VideoConverter
             }
         };
 
-        using var killOnCancel = cancellationToken.Register(() =>
+        using var killOnCancel = cancellationToken.Register(static state =>
         {
             try
             {
-                process.Kill();
+                if (state is Process child)
+                {
+                    child.Kill();
+                }
             }
             catch
             {
                 /* already dead */
             }
-        });
+        }, process);
 
         process.Start();
         process.BeginErrorReadLine();
@@ -563,17 +566,20 @@ public static class Vid1VideoConverter
             }
         };
 
-        using var killOnCancel = cancellationToken.Register(() =>
+        using var killOnCancel = cancellationToken.Register(static state =>
         {
             try
             {
-                process.Kill();
+                if (state is Process child)
+                {
+                    child.Kill();
+                }
             }
             catch
             {
                 /* already dead */
             }
-        });
+        }, process);
 
         process.Start();
         process.BeginErrorReadLine();

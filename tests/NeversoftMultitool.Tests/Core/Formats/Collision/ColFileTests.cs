@@ -532,7 +532,11 @@ public sealed class ColFileTests(TestPaths paths)
             try
             {
                 var data = File.ReadAllBytes(file);
-                if (!ColFile.IsColFile(data)) continue;
+                if (!ColFile.IsColFile(data))
+                {
+                    continue;
+                }
+
                 var scene = ColFile.Parse(data);
                 Assert.NotNull(scene);
                 totalTriangles += scene.TotalTriangles;
@@ -642,7 +646,9 @@ public sealed class ColFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -692,7 +698,9 @@ public sealed class ColFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -717,7 +725,10 @@ public sealed class ColFileTests(TestPaths paths)
                 try
                 {
                     var data = File.ReadAllBytes(file);
-                    if (!ColFile.IsColFile(data)) continue;
+                    if (!ColFile.IsColFile(data))
+                    {
+                        continue;
+                    }
 
                     var scene = ColFile.Parse(data);
                     var stem = Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(file));
@@ -739,7 +750,9 @@ public sealed class ColFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 

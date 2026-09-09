@@ -15,7 +15,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 ///     cross-platform target), so the risk this move carries is a silent
 ///     transcription slip, not a design error. The reference bodies below are the
 ///     pre-move originals character-for-character; the cross-product below is
-///     DERIVED rather than hand-written because two of the legs are easy to
+///     DERIVED rather than handwritten because two of the legs are easy to
 ///     "tidy" into something that reads identically and behaves differently:
 ///     the N64 leg is <c>IsWorldScale(radius)</c>, which — unlike
 ///     <c>Classify</c> — does not short-circuit on a zero object count, and
@@ -61,7 +61,7 @@ public sealed class MeshLevelPolicyTests
 
     /// <summary>
     ///     Every combination of the facts the rule reads must agree with the
-    ///     pre-move body. Hand-written cases miss the two legs named above.
+    ///     pre-move body. Handwritten cases miss the two legs named above.
     /// </summary>
     [Fact]
     public void MatchesThePreMoveRuleOverEveryFactCombination()
@@ -71,33 +71,62 @@ public sealed class MeshLevelPolicyTests
         var withEye = 0;
 
         foreach (var name in FileNames)
-        foreach (var path in Paths)
-        foreach (var subFormat in Enum.GetValues<Ps2SceneSubFormat>())
-        foreach (var revision in Enum.GetValues<PsxMeshFormatRevision>())
-        foreach (var isPsx in Bools)
-        foreach (var isN64 in Bools)
-        foreach (var isPs2Geom in Bools)
-        foreach (var isSuper in Bools)
-        foreach (var placedPsx in Bools)
-        foreach (var levelObjects in Bools)
-        foreach (var radius in Radii)
-        foreach (var objectCount in ObjectCounts)
         {
-            var facts = new MeshLevelFacts(
-                name, path, path, isPsx, isN64, isPs2Geom, isSuper, revision, subFormat,
-                placedPsx, levelObjects, radius, objectCount);
+            foreach (var path in Paths)
+            {
+                foreach (var subFormat in Enum.GetValues<Ps2SceneSubFormat>())
+                {
+                    foreach (var revision in Enum.GetValues<PsxMeshFormatRevision>())
+                    {
+                        foreach (var isPsx in Bools)
+                        {
+                            foreach (var isN64 in Bools)
+                            {
+                                foreach (var isPs2Geom in Bools)
+                                {
+                                    foreach (var isSuper in Bools)
+                                    {
+                                        foreach (var placedPsx in Bools)
+                                        {
+                                            foreach (var levelObjects in Bools)
+                                            {
+                                                foreach (var radius in Radii)
+                                                {
+                                                    foreach (var objectCount in ObjectCounts)
+                                                    {
+                                                        var facts = new MeshLevelFacts(
+                                                            name, path, path, isPsx, isN64, isPs2Geom, isSuper, revision, subFormat,
+                                                            placedPsx, levelObjects, radius, objectCount);
 
-            var expectedLevel = ReferenceIsLevelModel(facts);
-            var actualLevel = MeshLevelPolicy.IsLevelContent(facts);
-            Assert.Equal(expectedLevel, actualLevel);
+                                                        var expectedLevel = ReferenceIsLevelModel(facts);
+                                                        var actualLevel = MeshLevelPolicy.IsLevelContent(facts);
+                                                        Assert.Equal(expectedLevel, actualLevel);
 
-            var expectedEye = ReferenceResolveWalkEyeHeight(facts, expectedLevel);
-            var actualEye = MeshLevelPolicy.ResolveWalkEyeHeight(facts, actualLevel);
-            Assert.Equal(expectedEye, actualEye);
+                                                        var expectedEye = ReferenceResolveWalkEyeHeight(facts, expectedLevel);
+                                                        var actualEye = MeshLevelPolicy.ResolveWalkEyeHeight(facts, actualLevel);
+                                                        Assert.Equal(expectedEye, actualEye);
 
-            compared++;
-            if (actualLevel) levels++;
-            if (actualEye != null) withEye++;
+                                                        compared++;
+                                                        if (actualLevel)
+                                                        {
+                                                            levels++;
+                                                        }
+
+                                                        if (actualEye != null)
+                                                        {
+                                                            withEye++;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Guard the guard: a cross-product that never produced a level, or never
@@ -134,7 +163,9 @@ public sealed class MeshLevelPolicyTests
         // is still level-scale for camera purposes. Classify would call it Empty.
         var bundle = Facts("049_skdown.psx.n64") with
         {
-            IsN64Model = true, N64MaxBoundsRadius = 2040f, ObjectCount = 0
+            IsN64Model = true,
+            N64MaxBoundsRadius = 2040f,
+            ObjectCount = 0
         };
         Assert.True(MeshLevelPolicy.IsLevelContent(bundle));
         Assert.Equal(N64BundleClass.Empty, N64BundleClassifier.Classify(2040f, 0));
@@ -179,7 +210,8 @@ public sealed class MeshLevelPolicyTests
     {
         var bruce = Facts("bruce.psx") with
         {
-            IsPsx = true, PsxIsSuperModel = true,
+            IsPsx = true,
+            PsxIsSuperModel = true,
             PsxFormatRevision = PsxMeshFormatRevision.ApocalypseV3
         };
         Assert.False(MeshLevelPolicy.IsLevelContent(bruce));
@@ -224,17 +256,25 @@ public sealed class MeshLevelPolicyTests
     private static bool ReferenceIsLevelModel(in MeshLevelFacts entry)
     {
         if (entry.IsN64Model)
+        {
             return N64BundleClassifier.IsWorldScale(entry.N64MaxBoundsRadius);
+        }
 
         if (entry.Ps2SubFormat == Ps2SceneSubFormat.PakWorldzone)
+        {
             return true;
+        }
 
         if (entry.IsPsx && !entry.PsxIsSuperModel &&
             entry.PsxFormatRevision == PsxMeshFormatRevision.ApocalypseV3)
+        {
             return true;
+        }
 
         if (entry.IsPsx && entry.HasSupportedLevelObjectCompanion)
+        {
             return true;
+        }
 
         var name = entry.FileName;
         if (name.EndsWith(".bsp", StringComparison.OrdinalIgnoreCase) ||
@@ -250,10 +290,14 @@ public sealed class MeshLevelPolicyTests
         }
 
         if (name.EndsWith(".ddm", StringComparison.OrdinalIgnoreCase))
+        {
             return entry.HasPlacedPsxCompanion;
+        }
 
         if (entry.IsPs2Geom && ReferencePathContainsLevelsSegment(entry))
+        {
             return true;
+        }
 
         return name.EndsWith("_g.psx", StringComparison.OrdinalIgnoreCase);
     }
@@ -264,12 +308,18 @@ public sealed class MeshLevelPolicyTests
 
         static bool ContainsLevelsSegment(string path)
         {
-            if (string.IsNullOrEmpty(path)) return false;
+            if (string.IsNullOrEmpty(path))
+            {
+                return false;
+            }
+
             var parts = path.Split(['/', '\\'], StringSplitOptions.None);
             for (var i = 0; i < parts.Length - 1; i++)
             {
                 if (string.Equals(parts[i], "Levels", StringComparison.OrdinalIgnoreCase))
+                {
                     return true;
+                }
             }
 
             return false;
@@ -278,24 +328,42 @@ public sealed class MeshLevelPolicyTests
 
     private static double? ReferenceResolveWalkEyeHeight(in MeshLevelFacts entry, bool isLevel)
     {
-        if (!isLevel) return null;
-        if (entry.IsPakWorldzone) return 66d;
+        if (!isLevel)
+        {
+            return null;
+        }
+
+        if (entry.IsPakWorldzone)
+        {
+            return 66d;
+        }
+
         if (entry.FileName.EndsWith(MeshTypeDetector.GbaLevelSuffix, StringComparison.OrdinalIgnoreCase))
+        {
             return 22d;
+        }
 
         if (entry.IsN64Model)
         {
             if (!N64BundleClassifier.IsLevel(entry.N64MaxBoundsRadius, entry.ObjectCount))
+            {
                 return null;
+            }
 
             return entry.FileName.EndsWith("_g.psx.n64", StringComparison.OrdinalIgnoreCase)
                 ? 82d
                 : 100d;
         }
 
-        if (!entry.IsPsx) return null;
+        if (!entry.IsPsx)
+        {
+            return null;
+        }
+
         if (entry.PsxFormatRevision == PsxMeshFormatRevision.ApocalypseV3)
+        {
             return 56d;
+        }
 
         if (entry.HasSupportedLevelObjectCompanion &&
             !entry.FileName.EndsWith("_g.psx", StringComparison.OrdinalIgnoreCase))

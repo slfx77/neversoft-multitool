@@ -169,7 +169,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             var probe = FormatProbe.ProbeAudio(filePath);
             if (probe.Support == FormatProbe.FormatSupport.Unsupported)
             {
-                unsupported.Add(new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(filePath)!,
+                unsupported.Add(new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(filePath),
                     probe.UnsupportedReason ?? "Unknown format"));
             }
             else
@@ -197,7 +197,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                     var relativePath = MakeRelativePath(filePath, _inputDir);
                     return new AudioScanAsset(
                         relativePath,
-                        Path.GetFileName(filePath)!,
+                        Path.GetFileName(filePath),
                         relativePath,
                         new FileInfo(filePath).Length,
                         new FileSystemAssetSource(filePath));
@@ -266,6 +266,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             return;
         }
 
+        // The worker handles cancellation and owns unpublished-resource cleanup.
         await Task.Run(() =>
         {
             if (token.IsCancellationRequested)
@@ -439,7 +440,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                     }
                 }
             }
-        });
+        }, CancellationToken.None);
     }
 
     private static void DiscardUnpublishedAudioScan(
@@ -517,7 +518,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 {
                     byte[]? data = null;
                     double? duration;
-                    if (entry.AudioFormat == "DSP" && entry.Source.FileSystemPath is { } dspPath)
+                    if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
                     {
                         duration = WiiDspAudio.Probe(dspPath, token)?.DurationSeconds;
                     }
@@ -1070,11 +1071,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         ClearPreview(); // Cancel any child decode before showing a non-playing parent.
         PreviewPlaceholderText.Visibility = Visibility.Collapsed;
         PreviewFileNameText.Text = parent.FileName;
-        PreviewInfoText.Text = parent.AudioFormat == "N64 ROM"
-            ? (parent.Details ?? "Expand to validate the ROM and enumerate effect/fixed-cue references.")
-            : parent.AudioFormat == "XA"
-                ? "Multi-channel XA stream\nSelect a channel to preview"
-                : $"{parent.AudioFormat} soundbank\nSelect a sample to preview";
+        PreviewInfoText.Text = parent.AudioFormat switch
+        {
+            "N64 ROM" => parent.Details ?? "Expand to validate the ROM and enumerate effect/fixed-cue references.",
+            "XA" => "Multi-channel XA stream\nSelect a channel to preview",
+            _ => $"{parent.AudioFormat} soundbank\nSelect a sample to preview"
+        };
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
         PlayPauseButton.IsEnabled = false;
@@ -1127,16 +1129,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         if (item is AudioFileEntry parent)
         {
             cacheKey = new AudioPreviewCacheKey(parent, null, vabSampleRate,
-                parent.AudioFormat == "MIDI"
-                    ? midiOptions.CacheIdentity
-                    :
-                    parent.AudioFormat == "SMAF"
-                        ?
-                        SmafPortableFmRenderer.Model + ":" + SmafPortableFmRenderer.ExpectedTableSha256
-                        : null);
+                parent.AudioFormat switch
+                {
+                    "MIDI" => midiOptions.CacheIdentity,
+                    "SMAF" => SmafPortableFmRenderer.RenderModel + ":" + SmafPortableFmRenderer.ExpectedTableSha256,
+                    _ => null
+                });
             displayName = parent.FileName;
-            infoText = parent.AudioFormat == "MIDI" ? $"MIDI\n{MidiAudio.AuditionNotice}" :
-                parent.AudioFormat == "SMAF" ? $"SMAF\n{SmafPortableFmRenderer.Notice}" : parent.AudioFormat;
+            infoText = parent.AudioFormat switch
+            {
+                "MIDI" => $"MIDI\n{MidiAudio.AuditionNotice}",
+                "SMAF" => $"SMAF\n{SmafPortableFmRenderer.Notice}",
+                _ => parent.AudioFormat
+            };
         }
         else if (item is AudioSampleEntry sample)
         {
@@ -1164,7 +1169,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         PreviewInfoText.Text = infoText;
 
         // Check cache
-        string? wavPath = null;
+        string? wavPath;
         if (_previewCache.TryGetValue(cacheKey, out var cached) && File.Exists(cached))
         {
             wavPath = cached;

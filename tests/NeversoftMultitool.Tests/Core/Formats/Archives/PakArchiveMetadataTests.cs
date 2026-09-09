@@ -103,7 +103,9 @@ public sealed class PakArchiveMetadataTests
         var data = CreatePak(false, bigEndian, 0, FullNameChecksum);
         var entrySize = 0x20;
         for (var i = 0; i < 2; i++)
+        {
             WriteU32(data, i * entrySize + 0x0C, 0, bigEndian);
+        }
 
         var ordinary = PakArchive.GetFileList(data, sourceName: sourceName);
         var typed = PakArchive.GetTypedEntries(data, sourceName: sourceName);
@@ -162,8 +164,12 @@ public sealed class PakArchiveMetadataTests
     private static void WriteU32(byte[] data, int offset, uint value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset, 4), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset, 4), value);
+        }
     }
 }

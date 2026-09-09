@@ -13,16 +13,8 @@ public class TestPaths
 {
     private readonly ConcurrentDictionary<string, FrozenDictionary<string, string>> _buildIndex = new();
 
-    public TestPaths()
-    {
-        TestDataDir = FindDirectory("tests", "TestData");
-        GoldenFilesDir = FindDirectory("tests", "NeversoftMultitool.Tests", "GoldenFiles");
-        SampleBuildsDir = FindDirectory("Sample", "Builds");
-        TestOutputDir = FindDirectory("TestOutput");
-    }
-
-    public string? TestDataDir { get; }
-    public string? GoldenFilesDir { get; }
+    public string? TestDataDir { get; } = FindDirectory("tests", "TestData");
+    public string? GoldenFilesDir { get; } = FindDirectory("tests", "NeversoftMultitool.Tests", "GoldenFiles");
 
     // PSX test files
     public string? PsxXboxDir => TestDataDir != null ? Path.Combine(TestDataDir, "Psx", "Xbox") : null;
@@ -50,11 +42,11 @@ public class TestPaths
         GoldenFilesDir != null ? Path.Combine(GoldenFilesDir, "Archives", "Pkr", "manifest.json") : null;
 
     // Sample builds (for formats without dedicated TestData, e.g. TRG)
-    public string? SampleBuildsDir { get; }
+    public string? SampleBuildsDir { get; } = FindDirectory("Sample", "Builds");
     public bool HasSampleBuilds => SampleBuildsDir != null && Directory.Exists(SampleBuildsDir);
 
     // Test output directory for diagnostic reports
-    public string? TestOutputDir { get; }
+    public string? TestOutputDir { get; } = FindDirectory("TestOutput");
 
     public bool HasTestData => TestDataDir != null && Directory.Exists(TestDataDir);
     public bool HasGoldenFiles => GoldenFilesDir != null && Directory.Exists(GoldenFilesDir);
@@ -68,7 +60,7 @@ public class TestPaths
     public string? FindSampleFile(string buildName, string fileName)
     {
         var index = GetBuildIndex(buildName);
-        return index.TryGetValue(fileName, out var path) ? path : null;
+        return index.GetValueOrDefault(fileName);
     }
 
     /// <summary>
@@ -77,7 +69,11 @@ public class TestPaths
     /// </summary>
     public IEnumerable<string> FindSampleFiles(string buildName, string searchPattern)
     {
-        if (SampleBuildsDir is null) return [];
+        if (SampleBuildsDir is null)
+        {
+            return [];
+        }
+
         var buildDir = Path.Combine(SampleBuildsDir, buildName);
         return Directory.Exists(buildDir)
             ? Directory.EnumerateFiles(buildDir, searchPattern, SearchOption.AllDirectories)
@@ -91,13 +87,22 @@ public class TestPaths
 
     private FrozenDictionary<string, string> BuildIndex(string buildName)
     {
-        if (SampleBuildsDir is null) return FrozenDictionary<string, string>.Empty;
+        if (SampleBuildsDir is null)
+        {
+            return FrozenDictionary<string, string>.Empty;
+        }
+
         var buildDir = Path.Combine(SampleBuildsDir, buildName);
-        if (!Directory.Exists(buildDir)) return FrozenDictionary<string, string>.Empty;
+        if (!Directory.Exists(buildDir))
+        {
+            return FrozenDictionary<string, string>.Empty;
+        }
 
         var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var file in Directory.EnumerateFiles(buildDir, "*", SearchOption.AllDirectories))
+        {
             dict[Path.GetFileName(file)] = file;
+        }
 
         return dict.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }
@@ -109,7 +114,9 @@ public class TestPaths
         {
             var candidate = Path.Combine([dir, .. relativeParts]);
             if (Directory.Exists(candidate))
+            {
                 return candidate;
+            }
 
             dir = Path.GetDirectoryName(dir)!;
         }

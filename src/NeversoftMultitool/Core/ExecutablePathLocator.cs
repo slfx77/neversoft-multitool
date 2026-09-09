@@ -38,13 +38,14 @@ internal static class ExecutablePathLocator
         }
 
         var windows = OperatingSystem.IsWindows();
+        var configuredExtensions = string.IsNullOrWhiteSpace(pathExtensions) ? ".COM;.EXE;.BAT;.CMD" : pathExtensions;
         var extensions = windows && !Path.HasExtension(name)
-            ? new[] { "" }.Concat((string.IsNullOrWhiteSpace(pathExtensions) ? ".COM;.EXE;.BAT;.CMD" : pathExtensions)
-                    .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            ? configuredExtensions.Split(';', StringSplitOptions.RemoveEmptyEntries)
                     .Select(extension => extension.Trim())
                     .Where(extension => extension.StartsWith('.') && extension.Length > 1
                                                                   && extension.IndexOfAny(
-                                                                      Path.GetInvalidFileNameChars()) < 0))
+                                                                      Path.GetInvalidFileNameChars()) < 0)
+                .Prepend("")
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
             : [""];
         var pathDirectories = (searchPath ?? "").Split(Path.PathSeparator);

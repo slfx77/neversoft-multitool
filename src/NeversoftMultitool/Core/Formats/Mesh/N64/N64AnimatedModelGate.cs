@@ -159,14 +159,12 @@ internal static class N64AnimatedModelGate
 
         foreach (var (objectIndex, mesh) in placements)
         {
-            foreach (var triangle in mesh.Triangles)
-            {
-                if (!ValidateCorner(objectIndex, triangle.C0)
+            if (mesh.Triangles.Any(triangle =>
+                    !ValidateCorner(objectIndex, triangle.C0)
                     || !ValidateCorner(objectIndex, triangle.C1)
-                    || !ValidateCorner(objectIndex, triangle.C2))
-                {
-                    return false;
-                }
+                    || !ValidateCorner(objectIndex, triangle.C2)))
+            {
+                return false;
             }
         }
 
@@ -199,12 +197,9 @@ internal static class N64AnimatedModelGate
         }
 
         var byNode = new Dictionary<int, N64RenderBankFile.N64RenderMesh>();
-        foreach (var mesh in meshes)
+        if (meshes.Any(mesh => !byNode.TryAdd(mesh.NodeIndex, mesh)))
         {
-            if (!byNode.TryAdd(mesh.NodeIndex, mesh))
-            {
-                return false;
-            }
+            return false;
         }
 
         var placedNodes = new HashSet<int>();
@@ -237,7 +232,7 @@ internal static class N64AnimatedModelGate
     private static bool TryCreateProfileBindingPlan(
         PsxMeshFile shell,
         IReadOnlyList<N64RenderBankFile.N64RenderMesh> meshes,
-        IReadOnlyList<(int ObjectIndex, N64RenderBankFile.N64RenderMesh Mesh)> placements,
+        List<(int ObjectIndex, N64RenderBankFile.N64RenderMesh Mesh)> placements,
         N64ModelPayloadProfile profile,
         out N64GeometryBindingPlan bindingPlan)
     {

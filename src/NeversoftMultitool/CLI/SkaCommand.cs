@@ -128,11 +128,10 @@ public static class SkaCommand
                 Markup.Escape(Path.GetFileName(skePath)));
         }
 
-        Ps2Skeleton? animationSkeleton = null;
         SkaQbKeyBoneMap? qbKeyBoneMap = null;
         if (animationSkePath != null)
         {
-            animationSkeleton = LoadSkeleton(animationSkePath);
+            var animationSkeleton = LoadSkeleton(animationSkePath);
             qbKeyBoneMap = SkaQbKeyBoneMap.Create(animationSkeleton, skeleton!);
             AnsiConsole.MarkupLine(
                 $"Loaded animation skeleton: [green]{animationSkeleton.Bones.Length}[/] bones from " +
@@ -164,19 +163,17 @@ public static class SkaCommand
             }
 
             var isExactNextGenSkin = isThawXenSkin || isLaterXenSkin || isLaterPs3Skin;
-            var meshCount = 0;
+            int meshCount;
             if (isExactNextGenSkin)
             {
                 var skeletonName = Path.GetFileName(skePath!);
                 var skeletonData = File.ReadAllBytes(skePath!);
-                var targetRigMatches = isThawXenSkin
-                    ? SkeletonAssetLoader.IsExactThawXenMeshSkeleton(
-                        skeletonName, skeletonData)
-                    : isLaterXenSkin
-                        ? SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(
-                            skeletonName, skeletonData)
-                        : SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(
-                            skeletonName, skeletonData);
+                var targetRigMatches = (isThawXenSkin, isLaterXenSkin) switch
+                {
+                    (true, _) => SkeletonAssetLoader.IsExactThawXenMeshSkeleton(skeletonName, skeletonData),
+                    (_, true) => SkeletonAssetLoader.IsExactLaterXenMeshSkeleton(skeletonName, skeletonData),
+                    _ => SkeletonAssetLoader.IsExactLaterPs3MeshSkeleton(skeletonName, skeletonData)
+                };
                 if (!targetRigMatches)
                 {
                     throw new InvalidDataException(
@@ -512,7 +509,7 @@ public static class SkaCommand
                             $"({channelCount} channels)");
                     }
                 }
-                else if (skeleton == null && anim.IsThawFormat && anim.IsPlatformFormat && boneCount > 0)
+                else if (skeleton == null && anim is { IsThawFormat: true, IsPlatformFormat: true } && boneCount > 0)
                 {
                     // THAW cutscene camera/object master (hi-res keys): no
                     // skeleton file exists for these, so synthesize a flat rig.
@@ -558,7 +555,7 @@ public static class SkaCommand
 
     /// <summary>
     ///     Strip both the platform suffix and SKA extension when present, so
-    ///     foo.ska, foo.ska.ps2 and foo.ska.ngc all share the output stem foo.
+    ///     <c>foo.ska</c>, <c>foo.ska.ps2</c> and <c>foo.ska.ngc</c> all share the output stem foo.
     /// </summary>
     internal static string GetOutputStem(string file)
     {
@@ -917,7 +914,7 @@ public static class SkaCommand
 
     /// <summary>
     ///     Flat identity rig for THAW cutscene camera/object master anims, whose
-    ///     tracks target free-standing scene nodes rather than a skeleton. Node
+    ///     tracks target freestanding scene nodes rather than a skeleton. Node
     ///     names come from track QbKeys when bit24 supplies them (resolved via
     ///     the dbg dictionaries by the IR builder); unnamed camera tracks get a
     ///     deterministic index fallback.

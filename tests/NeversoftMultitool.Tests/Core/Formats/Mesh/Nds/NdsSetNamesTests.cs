@@ -61,7 +61,7 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         const uint id = 0x2A2A2A2A;
         var regions = new List<(string, uint, byte[])>
         {
-            ("arm9", 0u, Encoding.ASCII.GetBytes("\0alpha\0beta\0"))
+            ("arm9", 0u, "\0alpha\0beta\0"u8.ToArray())
         };
 
         var names = NdsSetNames.Harvest(regions, new HashSet<uint> { id });
@@ -75,7 +75,7 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         const uint skateS = 0xD8E3EBB1;
         var regions = new List<(string, uint, byte[])>
         {
-            ("arm9", 0u, Encoding.ASCII.GetBytes("\0padding\0skate_s\0more\0"))
+            ("arm9", 0u, "\0padding\0skate_s\0more\0"u8.ToArray())
         };
 
         var names = NdsSetNames.Harvest(regions, new HashSet<uint> { skateS });
@@ -95,12 +95,12 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
-        var names = NdsCartManifests.ReadSetNames(cart, gob!);
-        var sets = NdsCartManifests.Read(cart, gob!);
+        var names = NdsCartManifests.ReadSetNames(cart, gob);
+        var sets = NdsCartManifests.Read(cart, gob);
 
         // Every model set the container groups is named — not most of them.
         Assert.Equal(expectedSets, names.Count);
@@ -113,13 +113,15 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         foreach (var level in levels)
         {
             var stem = level[..^NdsSetNames.LevelSuffix.Length];
-            Assert.NotNull(gob!.FindByPath($"{stem}_Collision.prp"));
+            Assert.NotNull(gob.FindByPath($"{stem}_Collision.prp"));
         }
 
         // The manifests and the names describe the same sets, so a manifest never
         // turns up for a set the names do not cover.
         foreach (var idA in sets.Keys)
+        {
             Assert.Contains(idA, names);
+        }
     }
 
     [CorpusTheory]
@@ -143,7 +145,7 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         var names = NdsCartManifests.ReadSetNames(cart, gob!);
 
@@ -168,9 +170,15 @@ public sealed class NdsSetNamesTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 continue;
+            }
+
             if (!pieces.TryGetValue(idA, out var list))
+            {
                 pieces[idA] = list = [];
+            }
+
             list.Add(geometry);
         }
 
@@ -178,7 +186,10 @@ public sealed class NdsSetNamesTests(TestPaths paths)
         foreach (var (idA, list) in pieces)
         {
             if (list.Count < 2 || !names.TryGetValue(idA, out var name))
+            {
                 continue;
+            }
+
             var stated = NdsSetNames.IsLevel(name);
             var measured = NdsModelSetBounds.IsWorldScale(list);
             if (stated != measured)

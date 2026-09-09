@@ -76,7 +76,7 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
             "Tony Hawk's American Sk8land (USA).nds");
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        var cart = ArchiveAssetBackend.TryOpen(romPath!);
+        var cart = ArchiveAssetBackend.TryOpen(romPath);
         var backend = cart!.TryOpenNested(
             cart.FileSystem.FindByPath("vvobj/generated/gob/main.gob")!);
         var container = backend!.FileSystem;
@@ -89,7 +89,7 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
             NdsTextureLookup.Build(container),
             naming, true);
         Assert.NotNull(composed);
-        Assert.True(composed!.Entities > 0);
+        Assert.True(composed.Entities > 0);
 
         // What a tab row builds: any one piece of the set names it.
         var piece = container.Entries.First(e =>
@@ -121,13 +121,13 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
             "Tony Hawk's American Sk8land (USA).nds");
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        var cart = ArchiveAssetBackend.TryOpen(romPath!);
+        var cart = ArchiveAssetBackend.TryOpen(romPath);
         var backend = cart!.TryOpenNested(
             cart.FileSystem.FindByPath("vvobj/generated/gob/main.gob")!);
         // proMullen — the skater, whose set ships the 225-clip library.
         var entry = backend!.FileSystem.FindByPath("a4754788.8568a2d5.geometry.bin");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
 
         var clips = NdsModelCompanions.ReadClips(source);
         Assert.Equal(225, clips.Count);
@@ -142,7 +142,7 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
             return parser.Parse(new MeshImportRequest
             {
                 Source = source,
-                FileName = entry!.Name,
+                FileName = entry.Name,
                 SourceKind = ModelSourceKind.NdsModel,
                 OutputStem = "skater",
                 NdsAnimationIndices = indices
@@ -179,7 +179,7 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
             "Tony Hawk's American Sk8land (USA).nds");
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath("vvobj/generated/gob/main.gob")!);
         var names = NdsModelNaming.For(gob!);
 
@@ -212,13 +212,13 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        var root = ArchiveAssetBackend.TryOpen(romPath!);
+        var root = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(root);
 
         var geometry = 0;
         var collision = 0;
         var pending = new Queue<ArchiveAssetBackend>();
-        pending.Enqueue(root!);
+        pending.Enqueue(root);
         while (pending.Count > 0)
         {
             var backend = pending.Dequeue();
@@ -245,7 +245,9 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
 
                 var nested = backend.TryOpenNested(entry);
                 if (nested != null)
+                {
                     pending.Enqueue(nested);
+                }
             }
         }
 
@@ -266,9 +268,9 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        var cart = ArchiveAssetBackend.TryOpen(romPath!);
+        var cart = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(cart);
-        var backend = cart!.TryOpenNested(cart.FileSystem.FindByPath(gobPath)!);
+        var backend = cart.TryOpenNested(cart.FileSystem.FindByPath(gobPath)!);
         Assert.NotNull(backend);
 
         var parser = new MeshModelParser();
@@ -276,7 +278,7 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
         var triangles = 0;
         var textured = 0;
 
-        foreach (var entry in backend!.FileSystem.Entries)
+        foreach (var entry in backend.FileSystem.Entries)
         {
             if (!entry.Name.EndsWith(
                     MeshTypeDetector.NdsGeometrySuffix, StringComparison.OrdinalIgnoreCase))
@@ -304,11 +306,16 @@ public sealed class NdsModelRoutingTests(TestPaths paths)
             // The command counts a model only when it has geometry; the authored-empty
             // files convert successfully and contribute nothing.
             if (document.TriangleCount == 0)
+            {
                 continue;
+            }
+
             models++;
             triangles += document.TriangleCount;
             if (document.Textures.Count > 0)
+            {
                 textured++;
+            }
         }
 
         // The pinned corpus figures: 1,062 + 1,014 + 1,416 = 3,492 models,

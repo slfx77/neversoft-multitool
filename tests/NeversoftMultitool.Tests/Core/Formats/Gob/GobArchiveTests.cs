@@ -26,14 +26,14 @@ public sealed class GobArchiveTests(TestPaths paths)
     private const string PgBuild = "Tony Hawk's Proving Ground (2007-10-15, DS - Final)";
     private const string PgRom = "Tony Hawk's Proving Ground (USA).nds";
 
-    private static readonly byte[] StoredPayload = Encoding.ASCII.GetBytes("plain stored chunk payload");
+    private static readonly byte[] StoredPayload = "plain stored chunk payload"u8.ToArray();
 
     private static readonly byte[] CompressiblePayload =
         Encoding.ASCII.GetBytes(new string('a', 400) + "tail" + new string('b', 400));
 
-    private static readonly byte[] ChainPartA = Encoding.ASCII.GetBytes("first-chunk-");
+    private static readonly byte[] ChainPartA = "first-chunk-"u8.ToArray();
     private static readonly byte[] ChainPartB = Encoding.ASCII.GetBytes(new string('c', 300));
-    private static readonly byte[] ChainPartC = Encoding.ASCII.GetBytes("-last-chunk");
+    private static readonly byte[] ChainPartC = "-last-chunk"u8.ToArray();
 
     [Fact]
     public void Parse_SyntheticPair_RebuildsBothCodecsAndAChain()
@@ -163,7 +163,7 @@ public sealed class GobArchiveTests(TestPaths paths)
         // The whole container uses Adler-32 seeded 0. The difference from the standard
         // seed is exactly (length << 16) + 1 — which is why a stock zlib reader inflates
         // these streams correctly and then fails its trailing check.
-        var data = Encoding.ASCII.GetBytes("the quick brown fox");
+        var data = "the quick brown fox"u8.ToArray();
         var seeded0 = GobCodec.Adler0(data);
         uint s1 = 1, s2 = 0;
         foreach (var b in data)
@@ -190,7 +190,7 @@ public sealed class GobArchiveTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        var (gfc, gob) = ReadContainerFromCart(romPath!, containerStem);
+        var (gfc, gob) = ReadContainerFromCart(romPath, containerStem);
         var index = GobArchive.ReadIndex(gfc, gob.LongLength);
 
         Assert.Equal(chunkCount, index.Chunks.Count);
@@ -207,7 +207,9 @@ public sealed class GobArchiveTests(TestPaths paths)
         for (var i = 0; i < index.Files.Count; i++)
         {
             foreach (var chunk in index.ChunksOf(i))
+            {
                 Assert.True(owned.Add(chunk));
+            }
         }
 
         Assert.Equal(chunkCount, owned.Count);
@@ -223,13 +225,15 @@ public sealed class GobArchiveTests(TestPaths paths)
             Assert.Equal(entries[i].Size, data.Length);
             total += data.Length;
             if (entries[i].FullName == pinnedPath)
+            {
                 pinned = data;
+            }
         }
 
         Assert.Equal(totalBytes, total);
 
         Assert.NotNull(pinned);
-        Assert.Equal(pinnedSize, pinned!.Length);
+        Assert.Equal(pinnedSize, pinned.Length);
         Assert.Equal(pinnedSha, Convert.ToHexStringLower(SHA256.HashData(pinned)));
     }
 
@@ -238,11 +242,11 @@ public sealed class GobArchiveTests(TestPaths paths)
     {
         using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
-        var gfc = fs!.FindByPath(containerStem + ".gfc");
+        var gfc = fs.FindByPath(containerStem + ".gfc");
         var gob = fs.FindByPath(containerStem + ".gob");
         Assert.NotNull(gfc);
         Assert.NotNull(gob);
-        return (fs.ReadEntry(gfc!), fs.ReadEntry(gob!));
+        return (fs.ReadEntry(gfc), fs.ReadEntry(gob));
     }
 
     // ---- synthetic .gfc/.gob pair -------------------------------------------
@@ -271,7 +275,9 @@ public sealed class GobArchiveTests(TestPaths paths)
             offsets[i] = (uint)gob.Count;
             gob.AddRange(stored[i]);
             while (gob.Count % 4 != 0) // the real container aligns chunks to 4
+            {
                 gob.Add(0);
+            }
         }
 
         (uint Crc, uint Size, uint First)[] files =
@@ -317,7 +323,9 @@ public sealed class GobArchiveTests(TestPaths paths)
     {
         using var body = new MemoryStream();
         using (var deflate = new DeflateStream(body, CompressionLevel.Optimal, true))
+        {
             deflate.Write(payload, 0, payload.Length);
+        }
 
         var result = new byte[2 + body.Length + 4];
         result[0] = 0x78;

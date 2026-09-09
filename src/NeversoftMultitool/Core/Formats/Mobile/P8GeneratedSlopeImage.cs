@@ -50,17 +50,17 @@ public sealed record P8GeneratedSlopeImage(
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
-        {
-            var orientedX = definition.Angle > 0 ? x : width - 1 - x;
-            var orientedY = definition.Angle is > -90 and < 90 ? y : height - 1 - y;
-            var opaque = orientedX * height + orientedY * width + ((width + height) >> 1) >= width * height;
-            var offset = (y * width + x) * 4;
-            var rgb = opaque ? definition.Color : 0xff00ff;
-            pixels[offset] = (byte)(rgb >> 16);
-            pixels[offset + 1] = (byte)(rgb >> 8);
-            pixels[offset + 2] = (byte)rgb;
-            pixels[offset + 3] = opaque ? (byte)255 : (byte)0;
-        }
+            {
+                var orientedX = definition.Angle > 0 ? x : width - 1 - x;
+                var orientedY = definition.Angle is > -90 and < 90 ? y : height - 1 - y;
+                var opaque = orientedX * height + orientedY * width + ((width + height) >> 1) >= width * height;
+                var offset = (y * width + x) * 4;
+                var rgb = opaque ? definition.Color : 0xff00ff;
+                pixels[offset] = (byte)(rgb >> 16);
+                pixels[offset + 1] = (byte)(rgb >> 8);
+                pixels[offset + 2] = (byte)rgb;
+                pixels[offset + 3] = opaque ? (byte)255 : (byte)0;
+            }
         }
 
         return new P8GeneratedSlopeImage(definition.Layer, definition.Id, definitionResourceId, definition.Offset,

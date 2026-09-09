@@ -63,10 +63,14 @@ public class ThugPcSndSurveyTests
         foreach (var file in files)
         {
             if (!RiffWaveReader.TryRead(File.ReadAllBytes(file), out var info))
+            {
                 continue;
+            }
 
             if (info.FormatTag != 1 || info.BlockAlign != 2 || info.BitsPerSample != 16)
+            {
                 offenders.Add($"{Path.GetFileName(file)}: tag={info.FormatTag} align={info.BlockAlign}");
+            }
         }
 
         Assert.True(offenders.Count == 0, string.Join("\n", offenders.Take(20)));
@@ -90,12 +94,16 @@ public class ThugPcSndSurveyTests
             var data = File.ReadAllBytes(file);
             if (!RiffWaveReader.TryRead(data, out var info)
                 || info.AvgBytesPerSec != 4L * info.DataLength - 2)
+            {
                 continue;
+            }
 
             oddFiles++;
             var lastPayloadByte = data[info.DataOffset + info.DataLength - 1];
             if ((lastPayloadByte & 0xF0) != 0)
+            {
                 offenders.Add($"{Path.GetFileName(file)}: final byte 0x{lastPayloadByte:X2}");
+            }
         }
 
         Assert.Equal(253, oddFiles);

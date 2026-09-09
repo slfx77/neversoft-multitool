@@ -41,10 +41,10 @@ public class ThawSkaFileTests(TestPaths paths)
     private static string[] OrderedFiles(string pakPath, string extractDir, string suffix)
     {
         var byName = Directory.GetFiles(extractDir, "*" + suffix, SearchOption.AllDirectories)
-            .ToDictionary(static file => Path.GetFileName(file)!, static file => file);
+            .ToDictionary(static file => Path.GetFileName(file), static file => file);
         return PakArchive.GetFileList(pakPath)
             .Where(e => e.Name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            .Select(e => byName[Path.GetFileName(e.Name)!])
+            .Select(e => byName[Path.GetFileName(e.Name)])
             .ToArray();
     }
 
@@ -117,12 +117,12 @@ public class ThawSkaFileTests(TestPaths paths)
         var table = LoadCompressTable(ThawPs2Build);
         Assert.SkipWhen(table is null, "standardkey tables not found");
 
-        var ps2Dir = ExtractPak(ps2Pak!, "SkaPs2");
-        var gcDir = ExtractPak(gcPak!, "SkaGc");
+        var ps2Dir = ExtractPak(ps2Pak, "SkaPs2");
+        var gcDir = ExtractPak(gcPak, "SkaGc");
         try
         {
-            var ps2Files = OrderedFiles(ps2Pak!, ps2Dir, ".ska");
-            var gcFiles = OrderedFiles(gcPak!, gcDir, ".ska.ngc");
+            var ps2Files = OrderedFiles(ps2Pak, ps2Dir, ".ska");
+            var gcFiles = OrderedFiles(gcPak, gcDir, ".ska.ngc");
             Assert.Equal(ps2Files.Length, gcFiles.Length);
             Assert.True(ps2Files.Length >= 20, $"expected a full camera cut set, got {ps2Files.Length}");
 
@@ -132,7 +132,9 @@ public class ThawSkaFileTests(TestPaths paths)
                 var ps2Bytes = File.ReadAllBytes(ps2Files[i]);
                 var gcBytes = File.ReadAllBytes(gcFiles[i]);
                 if (ps2Bytes.Length != gcBytes.Length)
+                {
                     continue; // a handful of cuts differ across platforms
+                }
 
                 var ps2 = SkaFile.Parse(ps2Bytes, table);
                 var gc = SkaFile.Parse(gcBytes, table);
@@ -189,7 +191,9 @@ public class ThawSkaFileTests(TestPaths paths)
         {
             var buildDir = Path.Combine(paths.SampleBuildsDir!, build);
             if (!Directory.Exists(buildDir))
+            {
                 continue;
+            }
 
             var table = LoadCompressTable(build);
             Assert.True(table is not null, $"{build}: standardkey tables not found");
@@ -213,14 +217,18 @@ public class ThawSkaFileTests(TestPaths paths)
                         {
                             var t = track.RotationKeys[k].Time * 60f;
                             if (t > limit || (k > 0 && t < track.RotationKeys[k - 1].Time * 60f))
+                            {
                                 throw new InvalidDataException($"rot key {k} time {t} invalid (limit {limit})");
+                            }
                         }
 
                         for (var k = 0; k < track.TranslationKeys.Length; k++)
                         {
                             var t = track.TranslationKeys[k].Time * 60f;
                             if (t > limit || (k > 0 && t < track.TranslationKeys[k - 1].Time * 60f))
+                            {
                                 throw new InvalidDataException($"trans key {k} time {t} invalid (limit {limit})");
+                            }
                         }
                     }
 
@@ -252,8 +260,16 @@ public class ThawSkaFileTests(TestPaths paths)
 
                         customFileCount++;
                         customFilesByBuild[build]++;
-                        if (anim.CustomKeys[0].Type == 1) firstFovCount++;
-                        if (anim.CustomKeys[0].Type == 4) firstScriptCount++;
+                        if (anim.CustomKeys[0].Type == 1)
+                        {
+                            firstFovCount++;
+                        }
+
+                        if (anim.CustomKeys[0].Type == 4)
+                        {
+                            firstScriptCount++;
+                        }
+
                         minCustomCount = Math.Min(minCustomCount, anim.CustomKeys.Length);
                         maxCustomCount = Math.Max(maxCustomCount, anim.CustomKeys.Length);
                         customFlags.Add(anim.Flags);
@@ -336,7 +352,10 @@ public class ThawSkaFileTests(TestPaths paths)
         else
         {
             if ((flags & SkaFile.FlagObjectAnimData) != 0)
+            {
                 offset += 4 * numBones;
+            }
+
             if ((flags & SkaFile.FlagPartialAnim) != 0)
             {
                 var originalBones = checked((int)r.U32(offset));

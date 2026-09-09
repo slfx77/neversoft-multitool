@@ -229,24 +229,6 @@ internal static class ThawZoneTexCoreDecoder
     }
 
     /// <summary>
-    ///     Decode specific records from a zone .tex file by preferring prepared source slots and
-    ///     falling back to upload snapshots derived from the DMA chain.
-    /// </summary>
-    internal static List<Ps2Texture> DecodeRecords(ReadOnlySpan<byte> data,
-        IEnumerable<ZoneTexHeaderEntry> entries,
-        Ps2GifQwordWordOrder? gifQwordWordOrder = null)
-    {
-        var entryList = entries as IReadOnlyList<ZoneTexHeaderEntry> ?? entries.ToList();
-        if (entryList.Count == 0)
-        {
-            return [];
-        }
-
-        var uploads = ThawZoneTexVramSupport.ParseVramUploads(data);
-        return DecodeEntriesFromPreparedSourcesOrUploadSnapshots(data, uploads, entryList, gifQwordWordOrder);
-    }
-
-    /// <summary>
     ///     Decode header entries from the file-backed prepared source buffers first, then fall back
     ///     to upload-snapshot VRAM decode for any entries the source-buffer path cannot resolve.
     ///     Ghidra decompilation shows FUN_0019cd48 decoding through CPU-side pixel/clut pointers
@@ -355,39 +337,6 @@ internal static class ThawZoneTexCoreDecoder
             {
                 textures.Add(texture);
             }
-        }
-
-        return textures;
-    }
-
-    /// <summary>
-    ///     Decode header entries using a pre-built VRAM simulation.
-    ///     Used by DecodeFromTex0Values and other VRAM-only paths.
-    /// </summary>
-    internal static List<Ps2Texture> DecodeEntriesFromVram(Ps2GsVram vram,
-        IEnumerable<ZoneTexHeaderEntry> entries)
-    {
-        var textures = new List<Ps2Texture>();
-        var decodedChecksums = new HashSet<uint>();
-
-        foreach (var entry in entries)
-        {
-            if (!decodedChecksums.Add(entry.Checksum))
-            {
-                continue;
-            }
-
-            var decoded = ThawZoneTexVramSupport.DecodeFromTex0(vram, entry.Tex0);
-            if (decoded == null)
-            {
-                continue;
-            }
-
-            var psm = (uint)((entry.Tex0 >> 20) & 0x3F);
-            var cpsm = (uint)((entry.Tex0 >> 51) & 0xF);
-            var tw = 1 << (int)((entry.Tex0 >> 26) & 0xF);
-            var th = 1 << (int)((entry.Tex0 >> 30) & 0xF);
-            textures.Add(new Ps2Texture(entry.Checksum, tw, th, psm, cpsm, decoded));
         }
 
         return textures;

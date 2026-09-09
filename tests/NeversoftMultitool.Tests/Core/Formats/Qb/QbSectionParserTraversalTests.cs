@@ -23,7 +23,8 @@ public sealed class QbSectionParserTraversalTests
         for (var i = 0; i < itemCount; i++)
         {
             var offset = 56 + i * 16;
-            var next = i + 1 < itemCount ? offset + 16 : itemCount == 1 ? 56 : 72;
+            var cycleTarget = itemCount == 1 ? 56 : 72;
+            var next = i + 1 < itemCount ? offset + 16 : cycleTarget;
             WriteIntegerItem(data, offset, i + 1, next, bigEndian);
         }
 
@@ -58,7 +59,9 @@ public sealed class QbSectionParserTraversalTests
         var data = CreateQb(crossArray ? 88 : 68, true, bigEndian);
         WriteArrayOfContainers(data, 48, false, crossArray ? 68 : 48, bigEndian);
         if (crossArray)
+        {
             WriteArrayOfContainers(data, 68, false, 48, bigEndian);
+        }
 
         var exception = Assert.Throws<InvalidDataException>(() => QbSectionParser.ParseToTokens(data));
 
@@ -176,8 +179,13 @@ public sealed class QbSectionParserTraversalTests
             var leaf = i == depth - 1;
             if (arrays)
             {
-                WriteU32(data, position, leaf ? 0x00010100u : bigEndian ? 0x00010C00u : 0x000C0100u,
-                    bigEndian);
+                var itemKind = (leaf, bigEndian) switch
+                {
+                    (true, _) => 0x00010100u,
+                    (false, true) => 0x00010C00u,
+                    (false, false) => 0x000C0100u
+                };
+                WriteU32(data, position, itemKind, bigEndian);
                 WriteU32(data, position + 4, 1, bigEndian);
                 WriteU32(data, position + 8, leaf ? 7u : (uint)(position + 12), bigEndian);
             }
@@ -205,11 +213,13 @@ public sealed class QbSectionParserTraversalTests
         var data = new byte[length];
         WriteU32(data, 4, (uint)length, bigEndian);
         SectionedQbSignature.CopyTo(data, 8);
-        var section = isArray
-            ? bigEndian ? 0x00200C00u : 0x000C0400u
-            : bigEndian
-                ? 0x00200A00u
-                : 0x000A0400u;
+        var section = (isArray, bigEndian) switch
+        {
+            (true, true) => 0x00200C00u,
+            (true, false) => 0x000C0400u,
+            (false, true) => 0x00200A00u,
+            (false, false) => 0x000A0400u
+        };
         WriteU32(data, 28, section, bigEndian);
         WriteU32(data, 32, 0x11111111, bigEndian);
         WriteU32(data, 40, 48, bigEndian);
@@ -219,11 +229,13 @@ public sealed class QbSectionParserTraversalTests
     private static void WriteArrayOfContainers(
         byte[] data, int offset, bool isStruct, int target, bool bigEndian)
     {
-        var kind = isStruct
-            ? bigEndian ? 0x00010A00u : 0x000A0100u
-            : bigEndian
-                ? 0x00010C00u
-                : 0x000C0100u;
+        var kind = (isStruct, bigEndian) switch
+        {
+            (true, true) => 0x00010A00u,
+            (true, false) => 0x000A0100u,
+            (false, true) => 0x00010C00u,
+            (false, false) => 0x000C0100u
+        };
         WriteU32(data, offset, kind, bigEndian);
         WriteU32(data, offset + 4, 2, bigEndian);
         WriteU32(data, offset + 8, (uint)(offset + 12), bigEndian);
@@ -254,8 +266,12 @@ public sealed class QbSectionParserTraversalTests
     private static void WriteU32(byte[] data, int offset, uint value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+        }
     }
 }

@@ -81,7 +81,6 @@ public sealed class SkaCommandTests
             null,
             null,
             null,
-            null,
             cancellationToken: cancellationToken);
     }
 
@@ -120,7 +119,9 @@ public sealed class SkaCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

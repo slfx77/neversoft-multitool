@@ -8,18 +8,18 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 /// </summary>
 internal static class Ps2TexSwizzle
 {
-    private static readonly Dictionary<(int, int), int[]> Conv8to32Cache = [];
-    private static readonly Dictionary<(int, int), int[]> Conv4to32Cache = [];
-    private static readonly Dictionary<(int, int), int[]> Conv4to16Cache = [];
+    private static readonly Dictionary<(int, int), int[]> Conv8To32Cache = [];
+    private static readonly Dictionary<(int, int), int[]> Conv4To32Cache = [];
+    private static readonly Dictionary<(int, int), int[]> Conv4To16Cache = [];
     private static readonly Lock CacheLock = new();
 
     internal static byte[] UnswizzlePsmt8(ReadOnlySpan<byte> swizzled, int width, int height)
     {
         var mapping = GetOrBuildMapping(
-            Conv8to32Cache,
+            Conv8To32Cache,
             width,
             height,
-            Ps2TexSwizzlePageMappingBuilder.BuildConv8to32Mapping);
+            Ps2TexSwizzlePageMappingBuilder.BuildConv8To32Mapping);
         var output = new byte[width * height];
 
         for (var filePos = 0; filePos < mapping.Length && filePos < swizzled.Length; filePos++)
@@ -37,21 +37,21 @@ internal static class Ps2TexSwizzle
     internal static byte[] UnswizzlePsmt4(ReadOnlySpan<byte> swizzled, int width, int height)
     {
         int[] mapping;
-        if (CanConv4to32(width, height))
+        if (CanConv4To32(width, height))
         {
             mapping = GetOrBuildMapping(
-                Conv4to32Cache,
+                Conv4To32Cache,
                 width,
                 height,
-                Ps2TexSwizzlePageMappingBuilder.BuildConv4to32Mapping);
+                Ps2TexSwizzlePageMappingBuilder.BuildConv4To32Mapping);
         }
-        else if (CanConv4to16(width, height))
+        else if (CanConv4To16(width, height))
         {
             mapping = GetOrBuildMapping(
-                Conv4to16Cache,
+                Conv4To16Cache,
                 width,
                 height,
-                Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping);
+                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
         }
         else
         {
@@ -65,29 +65,29 @@ internal static class Ps2TexSwizzle
         uint uploadDpsm)
     {
         int[] mapping;
-        if (uploadDpsm == Ps2TexPixelDecoder.PSMCT16 && CanConv4to16(width, height))
+        if (uploadDpsm == Ps2TexPixelDecoder.PSMCT16 && CanConv4To16(width, height))
         {
             mapping = GetOrBuildMapping(
-                Conv4to16Cache,
+                Conv4To16Cache,
                 width,
                 height,
-                Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping);
+                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
         }
-        else if (CanConv4to32(width, height))
+        else if (CanConv4To32(width, height))
         {
             mapping = GetOrBuildMapping(
-                Conv4to32Cache,
+                Conv4To32Cache,
                 width,
                 height,
-                Ps2TexSwizzlePageMappingBuilder.BuildConv4to32Mapping);
+                Ps2TexSwizzlePageMappingBuilder.BuildConv4To32Mapping);
         }
-        else if (CanConv4to16(width, height))
+        else if (CanConv4To16(width, height))
         {
             mapping = GetOrBuildMapping(
-                Conv4to16Cache,
+                Conv4To16Cache,
                 width,
                 height,
-                Ps2TexSwizzleVramMappingBuilder.BuildConv4to16Mapping);
+                Ps2TexSwizzleVramMappingBuilder.BuildConv4To16Mapping);
         }
         else
         {
@@ -97,19 +97,19 @@ internal static class Ps2TexSwizzle
         return ApplyNibbleMapping(swizzled, mapping, width * height);
     }
 
-    internal static bool CanConv8to32(int width, int height)
+    internal static bool CanConv8To32(int width, int height)
     {
-        return Ps2TexSwizzlePageMappingBuilder.CanConv8to32(width, height);
+        return Ps2TexSwizzlePageMappingBuilder.CanConv8To32(width, height);
     }
 
-    internal static bool CanConv4to32(int width, int height)
+    internal static bool CanConv4To32(int width, int height)
     {
-        return Ps2TexSwizzlePageMappingBuilder.CanConv4to32(width, height);
+        return Ps2TexSwizzlePageMappingBuilder.CanConv4To32(width, height);
     }
 
-    private static bool CanConv4to16(int width, int height)
+    private static bool CanConv4To16(int width, int height)
     {
-        return Ps2TexSwizzleVramMappingBuilder.CanConv4to16(width, height);
+        return Ps2TexSwizzleVramMappingBuilder.CanConv4To16(width, height);
     }
 
     private static byte[] ApplyNibbleMapping(ReadOnlySpan<byte> swizzled, int[] mapping, int totalNibbles)

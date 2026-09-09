@@ -57,9 +57,7 @@ internal static class NdsGeometryWriter
                 {
                     if (skin!.UseLocalPositions)
                     {
-                        bool? drawable = skin.DrawableTrianglesByGroup != null
-                            ? skin.DrawableTrianglesByGroup[group][i / 3]
-                            : null;
+                        bool? drawable = skin.DrawableTrianglesByGroup?[group][i / 3];
                         AddLocalSkinnedTriangle(vertices, indices, influences, a, b, c, scale, skin, drawable);
                     }
                     else

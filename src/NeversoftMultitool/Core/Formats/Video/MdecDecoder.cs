@@ -311,9 +311,9 @@ public static class MdecDecoder
 
                 // PS1 YCbCr->RGB with fixed-point arithmetic
                 var yShift = lumaVal + 128;
-                var chromaRed = (int)ShrRound(MdecTables.Cr_R * crVal, 16);
-                var chromaGreen = (int)ShrRound(-MdecTables.Cb_G * cbVal - MdecTables.Cr_G * crVal, 16);
-                var chromaBlue = (int)ShrRound(MdecTables.Cb_B * cbVal, 16);
+                var chromaRed = (int)ShrRound(MdecTables.CrToR * crVal, 16);
+                var chromaGreen = (int)ShrRound(-MdecTables.CbToG * cbVal - MdecTables.CrToG * crVal, 16);
+                var chromaBlue = (int)ShrRound(MdecTables.CbToB * cbVal, 16);
 
                 var rgbIdx = (y * width + x) * 3;
                 rgb[rgbIdx] = Clamp(yShift + chromaRed);

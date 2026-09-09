@@ -82,7 +82,7 @@ public sealed class PsxGltfBlenderCarrierRegressionTests
         {
             var markerPath = Path.Combine(temp.Path, $"imported_{seed}.txt");
             using var process = StartBlender(
-                blenderPath!, scriptPath, glbPath, markerPath, seed);
+                blenderPath, scriptPath, glbPath, markerPath, seed);
             var cancellationToken = testCancellationToken;
             var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
             var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
@@ -192,7 +192,10 @@ public sealed class PsxGltfBlenderCarrierRegressionTests
             if (!Path.StartsWith(root.TrimEnd(System.IO.Path.DirectorySeparatorChar,
                         System.IO.Path.AltDirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase))
+            {
                 throw new InvalidOperationException("Carrier evidence path escapes TestOutput.");
+            }
+
             Directory.CreateDirectory(Path);
         }
 

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.CommandLine;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -200,11 +201,11 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
         }
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
-        var original = File.ReadAllBytes(path!);
+        var original = File.ReadAllBytes(path);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-thps3-audio-events-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -216,14 +217,7 @@ public sealed class GbcAudioEventsThps3Tests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-thps3-audio-events-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected THPS3 audio test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-thps3-audio-events-test-");
         }
     }
 

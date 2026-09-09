@@ -80,7 +80,7 @@ internal static class PsxMeshSemantics
         // (as do count-mismatched files, where positional cannot apply).
         // HIER counts only for supers: level files carry HIER chunks for
         // their placed animated objects and are not part-ordered characters.
-        return (psxFile.HasHierarchy && psxFile.IsSuperModel) ||
+        return psxFile is { HasHierarchy: true, IsSuperModel: true } ||
                (psxFile.HasStitchedReferences &&
                 psxFile.Objects.Count == psxFile.Meshes.Count);
     }

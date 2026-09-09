@@ -9,11 +9,11 @@ public sealed class ZodiacSceneTests(TestPaths paths)
     [Fact]
     public void Render_DecodesMixedDepthTilesAndBothStoredFlipBits()
     {
-        var scene = ZodiacScene.Parse(ZodiacCorpus.MinimalScene());
+        var scene = ZodiacScene.Parse(ZodiacCorpus.MinimalScene(), TestContext.Current.CancellationToken);
         Assert.Equal(8, scene.TileSize);
         Assert.Equal(3, scene.TileCount);
         Assert.Equal(2, scene.FourBppTileCount);
-        var image = ZodiacScene.Render(scene);
+        var image = ZodiacScene.Render(scene, token: TestContext.Current.CancellationToken);
         Assert.Equal(16, image.Width);
         Assert.Equal(16, image.Height);
         Assert.Equal(new byte[] { 255, 0, 0, 255 }, Pixel(image, 0, 0));
@@ -31,7 +31,7 @@ public sealed class ZodiacSceneTests(TestPaths paths)
     [InlineData(0xC001)]
     public void Parse_AllMapCommandKindsYieldTheSameCell(int opcode)
     {
-        var scene = ZodiacScene.Parse(ZodiacCorpus.MinimalScene((ushort)opcode));
+        var scene = ZodiacScene.Parse(ZodiacCorpus.MinimalScene((ushort)opcode), TestContext.Current.CancellationToken);
         Assert.Equal(new ushort[] { 1 }, Assert.Single(scene.Planes).Metatiles);
     }
 
@@ -43,13 +43,13 @@ public sealed class ZodiacSceneTests(TestPaths paths)
         {
             var malformed = source.ToArray();
             ZodiacCorpus.Word(malformed, offset, uint.MaxValue);
-            Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(malformed));
+            Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(malformed, TestContext.Current.CancellationToken));
         }
 
-        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(source[..^4]));
-        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(0x8000)));
-        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(0x8002)));
-        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(2)));
+        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(source.AsSpan(..^4), TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(0x8000), TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(0x8002), TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => ZodiacScene.Parse(ZodiacCorpus.MinimalScene(2), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -57,9 +57,9 @@ public sealed class ZodiacSceneTests(TestPaths paths)
     {
         var source = ZodiacCorpus.MinimalScene(0);
         ZodiacCorpus.Word(source, 192, 2); // backing data for semantic blank need not be blank
-        var scene = ZodiacScene.Parse(source);
-        Assert.All(ZodiacScene.Render(scene).Rgba, value => Assert.Equal((byte)0, value));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ZodiacScene.Render(scene, 1));
+        var scene = ZodiacScene.Parse(source, TestContext.Current.CancellationToken);
+        Assert.All(ZodiacScene.Render(scene, token: TestContext.Current.CancellationToken).Rgba, value => Assert.Equal((byte)0, value));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ZodiacScene.Render(scene, 1, TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => ZodiacScene.Parse([], new CancellationToken(true)));
         Assert.Throws<OperationCanceledException>(() => ZodiacScene.Render(scene, token: new CancellationToken(true)));
     }
@@ -79,12 +79,19 @@ public sealed class ZodiacSceneTests(TestPaths paths)
         {
             var scene = ZodiacScene.Parse(ZodiacCorpus.ReadMember(paths, name + ".lvc"),
                 TestContext.Current.CancellationToken);
-            if (scene.TileSize == 16) largeTiles++;
+            if (scene.TileSize == 16)
+            {
+                largeTiles++;
+            }
+
             foreach (var plane in scene.Planes)
             {
                 var decoded = new byte[plane.Metatiles.Length * 2];
                 for (var i = 0; i < plane.Metatiles.Length; i++)
+                {
                     BinaryPrimitives.WriteUInt16LittleEndian(decoded.AsSpan(i * 2, 2), plane.Metatiles[i]);
+                }
+
                 digest.AppendData(decoded);
                 cells += plane.Metatiles.Length;
             }
@@ -101,7 +108,7 @@ public sealed class ZodiacSceneTests(TestPaths paths)
     [InlineData("cal_coll", 3840, 2960, "06c06e2a3b667c2fe3f4830c2b8aa32bcd6c5f682b215983a713fc80a29fe199")]
     public void Corpus_RenderMatchesIndependentPythonPixels(string name, int width, int height, string hash)
     {
-        var scene = ZodiacScene.Parse(ZodiacCorpus.ReadMember(paths, name + ".lvc"));
+        var scene = ZodiacScene.Parse(ZodiacCorpus.ReadMember(paths, name + ".lvc"), TestContext.Current.CancellationToken);
         var image = ZodiacScene.Render(scene, token: TestContext.Current.CancellationToken);
         Assert.Equal(width, image.Width);
         Assert.Equal(height, image.Height);

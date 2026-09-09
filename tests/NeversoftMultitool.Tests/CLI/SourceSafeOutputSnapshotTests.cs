@@ -10,13 +10,12 @@ public sealed class SourceSafeOutputSnapshotTests
         using var fixture = new Fixture();
         var source = fixture.File("source.bin", "protected source");
         var independentCopy = fixture.File("copy.bin", "protected source");
-        var sources = SourceSafeOutputFile.PrepareSources([source]);
+        var sources = SourceSafeOutputFile.PrepareSources([source], TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => sources.RejectAliases(source));
         // Matching content is conservatively rejected by the existing helper,
         // even when this is a separate copy rather than a filesystem alias.
         Assert.Throws<InvalidDataException>(() => sources.RejectAliases(independentCopy));
-        Assert.Throws<InvalidDataException>(() => SourceSafeOutputFile.WriteTransactionally(
-            independentCopy, sources, temporary => File.WriteAllText(temporary, "replacement")));
+        Assert.Throws<InvalidDataException>(() => SourceSafeOutputFile.WriteTransactionally(independentCopy, sources, temporary => File.WriteAllText(temporary, "replacement"), TestContext.Current.CancellationToken));
         Assert.Equal("protected source", File.ReadAllText(source));
         Assert.Equal("protected source", File.ReadAllText(independentCopy));
     }
@@ -27,12 +26,11 @@ public sealed class SourceSafeOutputSnapshotTests
         using var fixture = new Fixture();
         var source = fixture.File("source.bin", "protected source");
         var enumerationCount = 0;
-        var sources = SourceSafeOutputFile.PrepareSources(EnumerateSources());
+        var sources = SourceSafeOutputFile.PrepareSources(EnumerateSources(), TestContext.Current.CancellationToken);
         for (var index = 0; index < 3; index++)
         {
             var output = Path.Combine(fixture.Root, $"output{index}.bin");
-            SourceSafeOutputFile.WriteTransactionally(output, sources,
-                temporary => File.WriteAllText(temporary, "exported content"));
+            SourceSafeOutputFile.WriteTransactionally(output, sources, temporary => File.WriteAllText(temporary, "exported content"), TestContext.Current.CancellationToken);
             Assert.Equal("exported content", File.ReadAllText(output));
         }
 
@@ -51,13 +49,12 @@ public sealed class SourceSafeOutputSnapshotTests
         using var fixture = new Fixture();
         var source = fixture.File("source.bin", "protected source");
         var output = Path.Combine(fixture.Root, "output.bin");
-        var sources = SourceSafeOutputFile.PrepareSources([source]);
-        Assert.Throws<InvalidDataException>(() => SourceSafeOutputFile.WriteTransactionally(output, sources,
-            temporary =>
+        var sources = SourceSafeOutputFile.PrepareSources([source], TestContext.Current.CancellationToken);
+        Assert.Throws<InvalidDataException>(() => SourceSafeOutputFile.WriteTransactionally(output, sources, temporary =>
             {
                 File.WriteAllText(temporary, "replacement");
                 File.Copy(source, output);
-            }));
+            }, TestContext.Current.CancellationToken));
         Assert.Equal("protected source", File.ReadAllText(source));
         Assert.Equal("protected source", File.ReadAllText(output));
         Assert.Empty(Directory.GetFiles(fixture.Root, ".*.tmp"));
@@ -83,7 +80,7 @@ public sealed class SourceSafeOutputSnapshotTests
                 Assert.Skip("Symbolic-link creation is unavailable: " + ex.Message);
             }
 
-            var sources = SourceSafeOutputFile.PrepareSources([source]);
+            var sources = SourceSafeOutputFile.PrepareSources([source], TestContext.Current.CancellationToken);
             Assert.Throws<InvalidDataException>(() =>
                 sources.RejectAliases(Path.Combine(directoryAlias, "source.bin")));
             Assert.Throws<InvalidDataException>(() => sources.RejectAliases(fileAlias));
@@ -91,8 +88,15 @@ public sealed class SourceSafeOutputSnapshotTests
         }
         finally
         {
-            if (File.Exists(fileAlias)) File.Delete(fileAlias);
-            if (Directory.Exists(directoryAlias)) Directory.Delete(directoryAlias);
+            if (File.Exists(fileAlias))
+            {
+                File.Delete(fileAlias);
+            }
+
+            if (Directory.Exists(directoryAlias))
+            {
+                Directory.Delete(directoryAlias);
+            }
         }
     }
 

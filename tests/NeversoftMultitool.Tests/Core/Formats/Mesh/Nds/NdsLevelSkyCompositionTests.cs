@@ -21,16 +21,10 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
     public void ExactRecoveredSkyComposesBeforeMainAndTagsEverySkyPrimitive()
     {
         using var container = CreateContainer(true, null);
-        var result = NdsLevelComposer.Compose(
-            container,
-            MainId,
-            "Level_Rio",
-            NdsTextureLookup.Build(container),
-            Names(true),
-            false);
+        var result = NdsLevelComposer.Compose(container, MainId, "Level_Rio", NdsTextureLookup.Build(container, cancellationToken: TestContext.Current.CancellationToken), Names(true), false, TestContext.Current.CancellationToken);
 
         Assert.NotNull(result);
-        Assert.Equal(2, result!.Pieces);
+        Assert.Equal(2, result.Pieces);
         Assert.Equal(3, result.SkyPieces);
         Assert.Equal(5, result.Document.TriangleCount);
         Assert.Equal(
@@ -70,7 +64,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() =>
             NdsTextureLookup.Build(container, cancelled.Token));
 
-        var textures = NdsTextureLookup.Build(container);
+        var textures = NdsTextureLookup.Build(container, TestContext.Current.CancellationToken);
         Assert.Throws<OperationCanceledException>(() => NdsLevelComposer.Compose(
             container,
             MainId,
@@ -101,32 +95,24 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
 
         using (var missingSet = CreateContainer(false, null))
         {
-            results.Add(NdsLevelComposer.Compose(
-                missingSet, MainId, "missing-set", NdsTextureLookup.Build(missingSet),
-                Names(true), false)!);
+            results.Add(NdsLevelComposer.Compose(missingSet, MainId, "missing-set", NdsTextureLookup.Build(missingSet, cancellationToken: TestContext.Current.CancellationToken), Names(true), false, TestContext.Current.CancellationToken)!);
         }
 
         using (var missingName = CreateContainer(true, null))
         {
-            results.Add(NdsLevelComposer.Compose(
-                missingName, MainId, "missing-name", NdsTextureLookup.Build(missingName),
-                Names(false), false)!);
+            results.Add(NdsLevelComposer.Compose(missingName, MainId, "missing-name", NdsTextureLookup.Build(missingName, cancellationToken: TestContext.Current.CancellationToken), Names(false), false, TestContext.Current.CancellationToken)!);
         }
 
         using (var ambiguousName = CreateContainer(true, null))
         {
-            results.Add(NdsLevelComposer.Compose(
-                ambiguousName, MainId, "ambiguous-name", NdsTextureLookup.Build(ambiguousName),
-                Names(true, true), false)!);
+            results.Add(NdsLevelComposer.Compose(ambiguousName, MainId, "ambiguous-name", NdsTextureLookup.Build(ambiguousName, cancellationToken: TestContext.Current.CancellationToken), Names(true, true), false, TestContext.Current.CancellationToken)!);
         }
 
         // The first sky piece validates, the second is malformed, and the third is
         // valid. The optional set must be all-or-nothing rather than partly drawn.
         using (var malformed = CreateContainer(true, 1))
         {
-            results.Add(NdsLevelComposer.Compose(
-                malformed, MainId, "malformed", NdsTextureLookup.Build(malformed),
-                Names(true), false)!);
+            results.Add(NdsLevelComposer.Compose(malformed, MainId, "malformed", NdsTextureLookup.Build(malformed, cancellationToken: TestContext.Current.CancellationToken), Names(true), false, TestContext.Current.CancellationToken)!);
         }
 
         // This one passes the strict file/display-list parse. Its middle piece is
@@ -135,10 +121,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         using (var nonRenderable = CreateContainer(
                    true, null, 1))
         {
-            results.Add(NdsLevelComposer.Compose(
-                nonRenderable, MainId, "non-renderable",
-                NdsTextureLookup.Build(nonRenderable),
-                Names(true), false)!);
+            results.Add(NdsLevelComposer.Compose(nonRenderable, MainId, "non-renderable", NdsTextureLookup.Build(nonRenderable, cancellationToken: TestContext.Current.CancellationToken), Names(true), false, TestContext.Current.CancellationToken)!);
         }
 
         Assert.All(results, static result =>
@@ -179,14 +162,14 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(cart);
-        using var container = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
+        using var container = cart.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(container);
 
-        var naming = NdsModelNaming.For(container!);
-        var sets = NdsLevelComposer.GroupSets(container!);
-        var textures = NdsTextureLookup.Build(container!);
+        var naming = NdsModelNaming.For(container);
+        var sets = NdsLevelComposer.GroupSets(container);
+        var textures = NdsTextureLookup.Build(container);
         var levels = naming.Sets
             .Where(static pair => NdsSetNames.IsLevel(pair.Value))
             .OrderBy(static pair => pair.Value, StringComparer.Ordinal)
@@ -204,7 +187,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         foreach (var (levelId, levelName) in levels)
         {
             var composed = NdsLevelComposer.Compose(
-                container!, levelId, NdsSetNames.DisplayName(levelName),
+                container, levelId, NdsSetNames.DisplayName(levelName),
                 textures, naming, false);
             Assert.NotNull(composed);
 
@@ -212,7 +195,7 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
             if (!skyId.HasValue)
             {
                 noSky.Add(levelName);
-                Assert.Equal(0, composed!.SkyPieces);
+                Assert.Equal(0, composed.SkyPieces);
                 Assert.DoesNotContain(composed.Document.Meshes, static mesh =>
                     mesh.Name.StartsWith("sky__", StringComparison.Ordinal));
                 continue;
@@ -220,14 +203,14 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
 
             skies++;
             var members = sets[skyId.Value];
-            Assert.Equal(members.Count, composed!.SkyPieces);
+            Assert.Equal(members.Count, composed.SkyPieces);
             skyPieces += composed.SkyPieces;
 
             foreach (var (_, entry) in members)
             {
-                var data = container!.ReadEntry(entry);
+                var data = container.ReadEntry(entry);
                 Assert.True(NdsGeometryFile.TryParseValidated(data, out var geometry));
-                var groups = NdsGxInterpreter.Run(data, geometry!);
+                var groups = NdsGxInterpreter.Run(data, geometry);
                 skyVertices += groups.Sum(static group => group.Vertices.Count);
                 sourceSkyTriangles += groups.Sum(static group => group.Indices.Count / 3);
             }
@@ -283,9 +266,15 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
             [MainId] = MainName
         };
         if (includeSky)
+        {
             sets[SkyId] = SkyName;
+        }
+
         if (ambiguousSkyName)
+        {
             sets[0x12345678] = SkyName;
+        }
+
         return new NdsModelNames(
             sets,
             new Dictionary<(uint, uint), string>(),
@@ -301,19 +290,21 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
         var geometry = BuildTriangleGeometry();
         var nonRenderableGeometry = BuildTriangleGeometry(true);
         foreach (var idB in MainPieceIds)
+        {
             container.AddGeometry(MainId, idB, geometry);
+        }
+
         if (includeSky)
         {
             for (var index = 0; index < SkyPieceIds.Length; index++)
             {
-                container.AddGeometry(
-                    SkyId,
-                    SkyPieceIds[index],
-                    index == malformedSkyIndex
-                        ? [0x04]
-                        : index == nonRenderableSkyIndex
-                            ? nonRenderableGeometry
-                            : geometry);
+                byte[] skyGeometry = index switch
+                {
+                    _ when index == malformedSkyIndex => [0x04],
+                    _ when index == nonRenderableSkyIndex => nonRenderableGeometry,
+                    _ => geometry
+                };
+                container.AddGeometry(SkyId, SkyPieceIds[index], skyGeometry);
             }
         }
 
@@ -380,7 +371,8 @@ public sealed class NdsLevelSkyCompositionTests(TestPaths paths)
 
         public ArchiveEntry? FindByName(string basename)
         {
-            return FindAllByName(basename).FirstOrDefault();
+            var matches = FindAllByName(basename);
+            return matches.Count == 0 ? null : matches[0];
         }
 
         public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)

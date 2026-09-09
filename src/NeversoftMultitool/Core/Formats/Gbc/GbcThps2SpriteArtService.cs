@@ -39,9 +39,9 @@ public sealed partial class GbcThps2SpriteArtService
     private readonly Binding[][] _contexts;
     private readonly Dictionary<(byte Bank, ushort Address), (Asset Asset, Ownership Owner)> _raw;
     private ulong _ordinal;
-    private State _state;
+    private MutableState _state;
 
-    private GbcThps2SpriteArtService(GbcThps2SpriteCatalog catalog, State state, ulong ordinal)
+    private GbcThps2SpriteArtService(GbcThps2SpriteCatalog catalog, MutableState state, ulong ordinal)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         _catalog = catalog;
@@ -225,7 +225,7 @@ public sealed partial class GbcThps2SpriteArtService
             result.Flags);
     }
 
-    private Binding Resolve(State state, byte frame, byte mode)
+    private Binding Resolve(MutableState state, byte frame, byte mode)
     {
         var character = state.Control[39];
         if (character >= 13 || mode >= 4 || frame >= _contexts[character * 4 + mode].Length)
@@ -236,7 +236,7 @@ public sealed partial class GbcThps2SpriteArtService
         return _contexts[character * 4 + mode][frame];
     }
 
-    private static State CopyState(ReadOnlySpan<byte> control, ReadOnlySpan<byte> output,
+    private static MutableState CopyState(ReadOnlySpan<byte> control, ReadOnlySpan<byte> output,
         ReadOnlySpan<byte> history, byte cgbMode)
     {
         if (control.Length != NativeControlBytes || output.Length != OutputBytes || history.Length != HistoryBytes)
@@ -249,7 +249,7 @@ public sealed partial class GbcThps2SpriteArtService
             throw new InvalidDataException("THPS2 art service requires CGB mode11 and explicit supported bank inputs");
         }
 
-        return new State { Control = control.ToArray(), Output = output.ToArray(), History = history.ToArray() };
+        return new MutableState { Control = control.ToArray(), Output = output.ToArray(), History = history.ToArray() };
     }
 
     private static int Q(int address)
@@ -276,7 +276,7 @@ public sealed partial class GbcThps2SpriteArtService
     {
         return new Ownership(
             "Source selected by this service; actual payload retains caller-supplied history semantics",
-            Array.AsReadOnly(new[] { binding.Identity }));
+            Array.AsReadOnly<SourceIdentity>([binding.Identity]));
     }
 
     public sealed record ExecutionBounds(
@@ -298,8 +298,6 @@ public sealed partial class GbcThps2SpriteArtService
 
     public sealed class Transfer
     {
-        private readonly byte[] _bytes;
-
         internal Transfer(ushort pc, ushort source, byte rom, byte wram, byte vram, byte[] bytes, Ownership owner)
         {
             InstructionAddress = pc;
@@ -307,9 +305,9 @@ public sealed partial class GbcThps2SpriteArtService
             RomBank = rom;
             WramBank = wram;
             VramBank = vram;
-            _bytes = (byte[])bytes.Clone();
-            Bytes = Array.AsReadOnly(_bytes);
-            Sha256 = Hash(_bytes);
+            var snapshotBytes = (byte[])bytes.Clone();
+            Bytes = Array.AsReadOnly(snapshotBytes);
+            Sha256 = Hash(snapshotBytes);
             SourceOwnership = owner;
         }
 
@@ -323,10 +321,6 @@ public sealed partial class GbcThps2SpriteArtService
         public string Sha256 { get; }
         public Ownership SourceOwnership { get; }
 
-        public byte[] CopyBytes()
-        {
-            return (byte[])_bytes.Clone();
-        }
     }
 
     public sealed record OperationResult(
@@ -343,9 +337,9 @@ public sealed partial class GbcThps2SpriteArtService
 
     public sealed class Snapshot
     {
-        private readonly State _state;
+        private readonly MutableState _state;
 
-        internal Snapshot(State state, ulong ordinal)
+        internal Snapshot(MutableState state, ulong ordinal)
         {
             _state = state.Clone();
             OperationOrdinal = ordinal;
@@ -355,9 +349,7 @@ public sealed partial class GbcThps2SpriteArtService
             QueuedOwnership = Array.AsReadOnly((Ownership[])_state.Queued.Clone());
         }
 
-        public string RomSha256 => GbcThps2SpriteCatalog.SupportedSha256;
         public ulong OperationOrdinal { get; }
-        public ulong ScriptCommandOrdinal => _state.ScriptCommandOrdinal;
         public IReadOnlyList<byte> NativeControl { get; }
         public IReadOnlyList<byte> Output { get; }
         public IReadOnlyList<byte> History { get; }
@@ -366,7 +358,6 @@ public sealed partial class GbcThps2SpriteArtService
         public Ownership PreparedOwnership => _state.Prepared;
         public Ownership SubmittedOwnership => _state.Submitted;
         public byte RequestedFrame => _state.Control[41];
-        public byte ArtMode => _state.Control[42];
         public byte AppliedFrame => _state.Control[4];
         public byte DecoderPhase => _state.Control[43];
 
@@ -394,13 +385,13 @@ public sealed partial class GbcThps2SpriteArtService
             return result;
         }
 
-        internal State CopyState()
+        internal MutableState CopyState()
         {
             return _state.Clone();
         }
     }
 
-    internal sealed class State
+    internal sealed class MutableState
     {
         internal byte[] Control = [];
         internal byte[] History = [];
@@ -411,12 +402,16 @@ public sealed partial class GbcThps2SpriteArtService
         internal ulong ScriptCommandOrdinal;
         internal Ownership Submitted = Unknown;
 
-        internal State Clone()
+        internal MutableState Clone()
         {
-            return new State
+            return new MutableState
             {
-                Control = (byte[])Control.Clone(), Output = (byte[])Output.Clone(), History = (byte[])History.Clone(),
-                OutputOwner = OutputOwner, Queued = (Ownership[])Queued.Clone(), Prepared = Prepared,
+                Control = (byte[])Control.Clone(),
+                Output = (byte[])Output.Clone(),
+                History = (byte[])History.Clone(),
+                OutputOwner = OutputOwner,
+                Queued = (Ownership[])Queued.Clone(),
+                Prepared = Prepared,
                 Submitted = Submitted,
                 ScriptCommandOrdinal = ScriptCommandOrdinal
             };
@@ -427,13 +422,13 @@ public sealed partial class GbcThps2SpriteArtService
 
     private sealed record Binding(SourceIdentity Identity, Asset Asset);
 
-    private sealed class Work(State state, ExecutionBounds bounds, CancellationToken token)
+    private sealed class Work(MutableState state, ExecutionBounds bounds, CancellationToken token)
     {
         internal readonly List<Transfer> Transfers = [];
         internal readonly List<RegisterWrite> Writes = [];
         internal int Decoded;
         internal int Reads;
-        internal State State { get; } = state;
+        internal MutableState State { get; } = state;
 
         internal void Check()
         {

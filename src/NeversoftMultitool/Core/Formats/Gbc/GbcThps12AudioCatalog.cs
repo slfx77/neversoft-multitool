@@ -43,12 +43,12 @@ public sealed class GbcThps12AudioCatalog
         _profile = profile;
         Banks = Array.AsReadOnly(banks);
         MusicSelections = Array.AsReadOnly(selections);
-        BankSelectionTableSource = Source(rom, 0, profile.BankSelector, MusicSlotCount);
-        UninterpretedBankSelectionTail = Source(rom, 0, profile.BankSelector + MusicSlotCount,
+        BankSelectionTableSource = CreateSourceRange(rom, 0, profile.BankSelector, MusicSlotCount);
+        UninterpretedBankSelectionTail = CreateSourceRange(rom, 0, profile.BankSelector + MusicSlotCount,
             profile.BankSelectorEnd - profile.BankSelector - MusicSlotCount);
-        EffectPriorityTableSource = Source(rom, 0, 0x3FD4, profile.EffectCount);
-        SelectorRoutineSource = Source(rom, 0, profile.SelectorRoutine, profile.BankSelector - profile.SelectorRoutine);
-        EffectRequestRoutineSource = Source(rom, 0, 0x3F9A, 0x3FD4 - 0x3F9A);
+        EffectPriorityTableSource = CreateSourceRange(rom, 0, 0x3FD4, profile.EffectCount);
+        SelectorRoutineSource = CreateSourceRange(rom, 0, profile.SelectorRoutine, profile.BankSelector - profile.SelectorRoutine);
+        EffectRequestRoutineSource = CreateSourceRange(rom, 0, 0x3F9A, 0x3FD4 - 0x3F9A);
     }
 
     public string TitleId => _profile.Id;
@@ -98,11 +98,11 @@ public sealed class GbcThps12AudioCatalog
                 throw new InvalidDataException("Unexpected source effect-table extent");
             }
 
-            banks[index] = new AudioBank(bank, Source(snapshot, bank, 0x4000, AudioBankBytes),
-                Source(snapshot, bank, 0x4000, profile.MusicTable - 9 - 0x4000),
-                Source(snapshot, bank, profile.MusicTable, MusicSlotCount * 2),
-                Source(snapshot, bank, profile.EffectTable, profile.EffectCount * 2),
-                Source(snapshot, bank, profile.EffectTable, profile.FirstMusicDescriptor - profile.EffectTable),
+            banks[index] = new AudioBank(bank, CreateSourceRange(snapshot, bank, 0x4000, AudioBankBytes),
+                CreateSourceRange(snapshot, bank, 0x4000, profile.MusicTable - 9 - 0x4000),
+                CreateSourceRange(snapshot, bank, profile.MusicTable, MusicSlotCount * 2),
+                CreateSourceRange(snapshot, bank, profile.EffectTable, profile.EffectCount * 2),
+                CreateSourceRange(snapshot, bank, profile.EffectTable, profile.FirstMusicDescriptor - profile.EffectTable),
                 Array.AsReadOnly(music), Array.AsReadOnly(effects));
         }
 
@@ -125,12 +125,12 @@ public sealed class GbcThps12AudioCatalog
             var descriptor = banks[configuredBank == 1 ? 0 : 1].Music[index];
             if (index == 0
                     ? descriptor.Channels.Any(channel => channel.Operation != ChannelOperation.Stop)
-                    : !descriptor.Channels.Any(channel => channel.Operation == ChannelOperation.StartSequence))
+                    : descriptor.Channels.All(channel => channel.Operation != ChannelOperation.StartSequence))
             {
                 throw new InvalidDataException("Unexpected music stop/sequence selection");
             }
 
-            selections[index] = new MusicSelection(index, Source(snapshot, 0, profile.BankSelector + index, 1),
+            selections[index] = new MusicSelection(index, CreateSourceRange(snapshot, 0, profile.BankSelector + index, 1),
                 configuredBank, index == 0 && profile.StopKeepsBank, index == 0 ? "stop" : "select-music");
         }
 
@@ -226,8 +226,14 @@ public sealed class GbcThps12AudioCatalog
 
     private AudioBank GetBank(int bank)
     {
-        return bank == 1 ? Banks[0]
-            : bank == _profile.AlternateBank ? Banks[1] : throw new ArgumentOutOfRangeException(nameof(bank));
+        if (bank == 1)
+        {
+            return Banks[0];
+        }
+
+        return bank == _profile.AlternateBank
+            ? Banks[1]
+            : throw new ArgumentOutOfRangeException(nameof(bank));
     }
 
     private byte[] Copy(SourceRange source)
@@ -237,11 +243,12 @@ public sealed class GbcThps12AudioCatalog
 
     private static Profile? FindProfile(int bytes, string hash)
     {
-        return bytes == Thps.RomBytes && hash == Thps.Sha256
-            ? Thps
-            : bytes == Thps2.RomBytes && hash == Thps2.Sha256
-                ? Thps2
-                : null;
+        if (bytes == Thps.RomBytes && hash == Thps.Sha256)
+        {
+            return Thps;
+        }
+
+        return bytes == Thps2.RomBytes && hash == Thps2.Sha256 ? Thps2 : null;
     }
 
     private static Descriptor[] ReadDescriptors(byte[] rom, int bank, int table, int count, CancellationToken token)
@@ -250,16 +257,20 @@ public sealed class GbcThps12AudioCatalog
         for (var index = 0; index < count; index++)
         {
             token.ThrowIfCancellationRequested();
-            var entry = Source(rom, bank, table + index * 2, 2);
+            var entry = CreateSourceRange(rom, bank, table + index * 2, 2);
             var address = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(entry.RomOffset, 2));
-            var source = Source(rom, bank, address, 9);
+            var source = CreateSourceRange(rom, bank, address, 9);
             var channels = new Channel[4];
             for (var channel = 0; channel < channels.Length; channel++)
             {
-                var pointerSource = Source(rom, bank, address + 1 + channel * 2, 2);
+                var pointerSource = CreateSourceRange(rom, bank, address + 1 + channel * 2, 2);
                 var word = BinaryPrimitives.ReadUInt16LittleEndian(rom.AsSpan(pointerSource.RomOffset, 2));
-                var operation = word >> 8 == 0xFF ? ChannelOperation.KeepExisting
-                    : word == 0 ? ChannelOperation.Stop : ChannelOperation.StartSequence;
+                var operation = word switch
+                {
+                    _ when word >> 8 == 0xFF => ChannelOperation.KeepExisting,
+                    0 => ChannelOperation.Stop,
+                    _ => ChannelOperation.StartSequence
+                };
                 int? sequenceOffset = operation == ChannelOperation.StartSequence
                     ? Offset(bank, word, 1, rom.Length)
                     : null;
@@ -274,7 +285,7 @@ public sealed class GbcThps12AudioCatalog
         return result;
     }
 
-    private static SourceRange Source(byte[] rom, int bank, int address, int bytes)
+    private static SourceRange CreateSourceRange(byte[] rom, int bank, int address, int bytes)
     {
         var offset = Offset(bank, address, bytes, rom.Length);
         return new SourceRange(bank, address, offset, bytes, Hash(rom.AsSpan(offset, bytes)));

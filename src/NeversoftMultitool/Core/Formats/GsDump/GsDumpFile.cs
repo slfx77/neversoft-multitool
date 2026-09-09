@@ -129,21 +129,21 @@ internal sealed class GsDumpFile
             switch (packetId)
             {
                 case 0:
-                {
-                    Require(raw, offset, 5);
-                    var path = raw[offset++];
-                    var length = ToSupportedInt32(
-                        BinaryPrimitives.ReadUInt32LittleEndian(raw[offset..]), "transfer packet length");
-                    offset += 4;
-                    var data = Bytes(raw, ref offset, length);
-                    packets.Add(new GsDumpPacket(
-                        GsDumpPacketKind.Transfer,
-                        Enum.IsDefined(typeof(GsTransferPath), (int)path)
-                            ? (GsTransferPath)path
-                            : null,
-                        data));
-                    break;
-                }
+                    {
+                        Require(raw, offset, 5);
+                        var path = raw[offset++];
+                        var length = ToSupportedInt32(
+                            BinaryPrimitives.ReadUInt32LittleEndian(raw[offset..]), "transfer packet length");
+                        offset += 4;
+                        var data = Bytes(raw, ref offset, length);
+                        packets.Add(new GsDumpPacket(
+                            GsDumpPacketKind.Transfer,
+                            Enum.IsDefined(typeof(GsTransferPath), (int)path)
+                                ? (GsTransferPath)path
+                                : null,
+                            data));
+                        break;
+                    }
                 case 1:
                     Require(raw, offset, 1);
                     packets.Add(new GsDumpPacket(GsDumpPacketKind.VSync, null, [raw[offset++]]));

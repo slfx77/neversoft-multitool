@@ -25,7 +25,7 @@ internal static class ScriptOutputPathPlanner
         // enumeration order must not affect output ownership, but the returned
         // filenames still line up with the caller's original entry order.
         var candidates = inputs
-            .Select((input, index) => CreateCandidate(input, index))
+            .Select(CreateCandidate)
             .OrderBy(static candidate => candidate.SourcePath, StringComparer.OrdinalIgnoreCase)
             .ThenBy(static candidate => candidate.SourcePath, StringComparer.Ordinal)
             .ThenBy(static candidate => candidate.Kind)

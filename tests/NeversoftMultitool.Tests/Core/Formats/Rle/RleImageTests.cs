@@ -34,7 +34,9 @@ public class RleImageTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempFile))
+            {
                 File.Delete(tempFile);
+            }
         }
     }
 
@@ -76,7 +78,9 @@ public class RleImageTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempFile))
+            {
                 File.Delete(tempFile);
+            }
         }
     }
 
@@ -93,7 +97,9 @@ public class RleImageTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempFile))
+            {
                 File.Delete(tempFile);
+            }
         }
     }
 

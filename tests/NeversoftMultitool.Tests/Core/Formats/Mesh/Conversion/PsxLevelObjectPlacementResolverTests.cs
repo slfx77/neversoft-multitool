@@ -103,7 +103,7 @@ public sealed class PsxLevelObjectPlacementResolverTests
     [Fact]
     public void Companions_ApocalypseFirstChunk_DefersToBarePrimary()
     {
-        // When the bare <base>.psx exists it owns the attach, so <base>_1.psx must
+        // When the bare <base>.psx exists it owns the attachment, so <base>_1.psx must
         // not double-place the bank.
         Assert.False(MeshCompanionResolver.TryResolvePsxLevelCompanions(
             new CompanionAvailabilitySource("deathobj.psx", "death_t.trg", "death.psx"),
@@ -356,12 +356,12 @@ public sealed class PsxLevelObjectPlacementResolverTests
             return true;
         }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension)
+        public override byte[] TryReadCompanion(string nameWithExtension)
         {
             throw new InvalidDataException("Synthetic trigger read failure");
         }
 
-        public override byte[]? TryReadCompanion(
+        public override byte[] TryReadCompanion(
             string stem,
             IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)

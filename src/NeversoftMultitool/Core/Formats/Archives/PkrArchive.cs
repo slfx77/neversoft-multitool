@@ -23,7 +23,7 @@ public static class PkrArchive
         using var stream = File.OpenRead(pkrPath);
         using var reader = new BinaryReader(stream);
 
-        var (dirs, _) = SetupDirectories(reader);
+        var dirs = SetupDirectories(reader);
         return ReadAllFileEntries(reader, dirs);
     }
 
@@ -35,7 +35,7 @@ public static class PkrArchive
         using var stream = new MemoryStream(data, false);
         using var reader = new BinaryReader(stream);
 
-        var (dirs, _) = SetupDirectories(reader);
+        var dirs = SetupDirectories(reader);
         return ReadAllFileEntries(reader, dirs);
     }
 
@@ -49,7 +49,7 @@ public static class PkrArchive
         using var stream = File.OpenRead(pkrPath);
         using var reader = new BinaryReader(stream);
 
-        var (dirs, _) = SetupDirectories(reader);
+        var dirs = SetupDirectories(reader);
         var allEntries = ReadAllFileEntries(reader, dirs);
         var outputRoot = Path.GetFullPath(outputDir);
         var directoryPaths = new string[dirs.Count];
@@ -75,7 +75,7 @@ public static class PkrArchive
 
         // Reset to after directory headers to read file entries again for extraction
         stream.Seek(0, SeekOrigin.Begin);
-        var (extractDirs, _) = SetupDirectories(reader);
+        var extractDirs = SetupDirectories(reader);
 
         for (var directoryIndex = 0; directoryIndex < extractDirs.Count; directoryIndex++)
         {
@@ -97,15 +97,9 @@ public static class PkrArchive
                 var data = new byte[fileSize];
                 stream.ReadExactly(data);
 
-                byte[] outputData;
-                if (fileEntry.IsCompressed)
-                {
-                    outputData = DecompressData(data, (int)fileEntry.Size);
-                }
-                else
-                {
-                    outputData = data;
-                }
+                var outputData = fileEntry.IsCompressed
+                    ? DecompressData(data, (int)fileEntry.Size)
+                    : data;
 
                 // Verify CRC
                 var crc = CalculateCrc32(outputData);
@@ -125,7 +119,7 @@ public static class PkrArchive
         }
     }
 
-    private static (List<PkrDir> dirs, PkrDirHeader header) SetupDirectories(BinaryReader reader)
+    private static List<PkrDir> SetupDirectories(BinaryReader reader)
     {
         var stream = reader.BaseStream;
         RequireRange(stream, 0, FileHeaderSize, "PKR3 file header");
@@ -149,10 +143,9 @@ public static class PkrArchive
         RequireRange(stream, dirOffset, DirectoryHeaderSize, "PKR3 directory header");
         stream.Seek(dirOffset, SeekOrigin.Begin);
 
-        var unk = reader.ReadUInt32();
+        reader.ReadUInt32(); // unknown directory-header word
         var numDirs = reader.ReadUInt32();
-        var numFiles = reader.ReadUInt32();
-        var header = new PkrDirHeader(unk, numDirs, numFiles);
+        reader.ReadUInt32(); // aggregate file count; per-directory counts locate the entries
 
         var directoryTableOffset = stream.Position;
         var directoryTableSize = (long)numDirs * DirectoryEntrySize;
@@ -176,7 +169,7 @@ public static class PkrArchive
                 .TrimEnd('\0')
                 .Replace('\\', '/')
                 .Trim('/');
-            var dirUnk = reader.ReadUInt32();
+            reader.ReadUInt32(); // unknown directory-entry word
             var dirNumFiles = reader.ReadUInt32();
             if (dirNumFiles > int.MaxValue)
             {
@@ -184,10 +177,10 @@ public static class PkrArchive
                     $"PKR3 directory {i} file count {dirNumFiles} exceeds the supported range");
             }
 
-            dirs.Add(new PkrDir(name, dirUnk, (int)dirNumFiles));
+            dirs.Add(new PkrDir(name, (int)dirNumFiles));
         }
 
-        return (dirs, header);
+        return dirs;
     }
 
     private static List<ArchiveEntry> ReadAllFileEntries(BinaryReader reader, List<PkrDir> dirs)
@@ -276,7 +269,5 @@ public static class PkrArchive
         }
     }
 
-    private sealed record PkrDirHeader(uint Unk, uint NumDirs, uint NumFiles);
-
-    private sealed record PkrDir(string Name, uint Unk, int NumFiles);
+    private sealed record PkrDir(string Name, int NumFiles);
 }

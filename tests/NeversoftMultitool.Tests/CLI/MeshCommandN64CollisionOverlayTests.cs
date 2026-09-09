@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.N64;
@@ -18,9 +19,9 @@ public sealed class MeshCommandN64CollisionOverlayTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps1N64Build, Thps1N64Rom);
         Assert.SkipWhen(romPath == null, "THPS1 N64 ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "004");
         var source = new ArchiveAssetSource(backend, entry);
 
@@ -92,7 +93,9 @@ public sealed class MeshCommandN64CollisionOverlayTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

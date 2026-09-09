@@ -60,7 +60,7 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         // cells; that identity validates the join back to the parent level record.
         foreach (var level in levels)
         {
-            Assert.True(level.MapWidth > 0 && level.MapHeight > 0);
+            Assert.True(level is { MapWidth: > 0, MapHeight: > 0 });
             Assert.Equal(level.MapWidth, (level.PixelWidth + 32) / 64);
             Assert.Equal(level.MapHeight, (level.PixelHeight + 32) / 64);
         }
@@ -80,7 +80,11 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         foreach (var level in levels)
         {
             var render = GbaLaterLevelArt.RenderColourSurface(rom, level);
-            if (render == null) continue;
+            if (render == null)
+            {
+                continue;
+            }
+
             rendered++;
             Assert.Equal(level.PixelWidth, render.Value.Width);
             Assert.Equal(level.PixelHeight, render.Value.Height);
@@ -96,9 +100,14 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
                              | (render.Value.Rgba[i + 1] << 8)
                              | (render.Value.Rgba[i + 2] << 16);
                 if (colour != 0x161212)
+                {
                     painted++;
+                }
+
                 if (colours.Count < 64)
+                {
                     colours.Add(colour);
+                }
             }
 
             var total = render.Value.Width * render.Value.Height;
@@ -145,9 +154,12 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         Assert.NotNull(mask);
         var colours = new HashSet<int>();
         for (var i = 0; i < mask.Value.Rgba.Length; i += 4)
+        {
             colours.Add(mask.Value.Rgba[i]
                         | (mask.Value.Rgba[i + 1] << 8)
                         | (mask.Value.Rgba[i + 2] << 16));
+        }
+
         Assert.InRange(colours.Count, 2, 3);
     }
 
@@ -210,10 +222,13 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         // record each plus their own ROM companion: THPS4's six-entry S3D v6
         // directory, and the v11 census of the three carts after it.
         var isThps4 = build.Contains("Pro Skater 4", StringComparison.Ordinal);
-        var expectedModels = isThps4 ? 6
-            : build.Contains("Underground 2", StringComparison.Ordinal) ? 4
-            : build.Contains("Underground", StringComparison.Ordinal) ? 9
-            : 4;
+        var expectedModels = build switch
+        {
+            _ when isThps4 => 6,
+            _ when build.Contains("Underground 2", StringComparison.Ordinal) => 4,
+            _ when build.Contains("Underground", StringComparison.Ordinal) => 9,
+            _ => 4
+        };
         var models = carve.Count(e => e.Path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal));
         Assert.Equal(expectedModels, models);
         Assert.Equal(expectedLevels + 1 + models + 1, carve.Count);
@@ -222,7 +237,10 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
         foreach (var (path, data) in carve)
         {
             if (path == GbaLevelCarver.RomEntryPath || path == "models/" + GbaLevelCarver.RomEntryName)
+            {
                 continue;
+            }
+
             if (path.EndsWith(MeshTypeDetector.GbaModelSuffix, StringComparison.Ordinal))
             {
                 // THPS4 carves its directory entry; the v11 carts have no
@@ -239,11 +257,13 @@ public sealed class GbaLaterLevelArtTests(TestPaths paths)
             var source = GbaLevel2DSource.TryCreate(data, rom, Path.GetFileName(path));
             Assert.NotNull(source);
             Assert.Equal(
-                [Level2dLayer.Art, Level2dLayer.CollisionHeightfield], source.Layers);
+                [Level2DLayer.Art, Level2DLayer.CollisionHeightfield], source.Layers);
             Assert.True(GbaLevelCarver.FindRecordOffset(rom, data) >= 0);
-            if (source.Render(Level2dLayer.Art) != null
-                && source.Render(Level2dLayer.CollisionHeightfield) != null)
+            if (source.Render(Level2DLayer.Art) != null
+                && source.Render(Level2DLayer.CollisionHeightfield) != null)
+            {
                 rendered++;
+            }
         }
 
         Assert.Equal(expectedLevels, rendered);

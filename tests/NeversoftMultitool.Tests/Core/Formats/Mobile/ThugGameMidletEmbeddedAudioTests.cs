@@ -7,8 +7,8 @@ public sealed class ThugGameMidletEmbeddedAudioTests
     [Fact]
     public void ConstantArray_ReconstructsSignedValuesAndAllConstantPushWidths()
     {
-        // iconst_2; newarray byte; dup/iconst_0/bipush -128/bastore;
-        // dup/sipush 1/sipush 127/bastore; putstatic #696.
+        // Allocate a two-byte JVM array, store -128 and 127 at indices zero and one,
+        // then publish it to static field 696.
         byte[] code = [5, 188, 8, 89, 3, 16, 128, 84, 89, 17, 0, 1, 17, 0, 127, 84, 179, 2, 184];
         var before = (byte[])code.Clone();
         Assert.Equal(new byte[] { 128, 127 }, ThugGameMidletEmbeddedAudio.ReconstructArray(code, 696));
@@ -20,8 +20,10 @@ public sealed class ThugGameMidletEmbeddedAudioTests
     {
         var complete = Initializer();
         for (var length = 0; length < complete.Length; length++)
+        {
             Assert.Throws<InvalidDataException>(() =>
                 ThugGameMidletEmbeddedAudio.ReconstructArray(complete.AsSpan(0, length), 696));
+        }
     }
 
     [Theory]

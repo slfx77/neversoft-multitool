@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Core;
 /// </summary>
 internal sealed class OperationCoordinator : IDisposable
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private OperationLease? _current;
     private bool _disposed;
     private long _latestGeneration;
@@ -141,7 +141,7 @@ internal sealed class OperationCoordinator : IDisposable
     {
         private readonly OperationCoordinator _owner;
         private readonly CancellationTokenSource _source = new();
-        private readonly object _sourceSync = new();
+        private readonly Lock _sourceSync = new();
         private int _cancellationRequested;
         private int _completionStarted;
         private bool _sourceDisposed;

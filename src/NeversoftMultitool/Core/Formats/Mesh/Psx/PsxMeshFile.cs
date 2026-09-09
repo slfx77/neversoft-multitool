@@ -58,7 +58,7 @@ public sealed class PsxMeshFile
     /// <summary>
     ///     True when any mesh contains type-2 stitched-reference vertices —
     ///     the marker of a character super on files without a HIER table.
-    ///     Always false for <see cref="ParseHeaderOnly(string)" /> results
+    ///     Always false for <see cref="ParseHeaderOnly(byte[])" /> results
     ///     (geometry is not read there).
     /// </summary>
     public bool HasStitchedReferences { get; init; }
@@ -132,9 +132,8 @@ public sealed class PsxMeshFile
 
         var meshes = new List<PsxMesh>(header.MeshTopPointers.Length);
         var streamLength = reader.BaseStream.Length;
-        for (var meshIndex = 0; meshIndex < header.MeshTopPointers.Length; meshIndex++)
+        foreach (var pointer in header.MeshTopPointers)
         {
-            var pointer = header.MeshTopPointers[meshIndex];
             PsxMesh? mesh = null;
             if (pointer < streamLength)
             {
@@ -457,20 +456,7 @@ public sealed class PsxMeshFile
     }
 
     /// <summary>
-    ///     Parses only the header data (objects, mesh name hashes, texture hashes) without
-    ///     reading mesh geometry. Use this when you need object positions and name hashes
-    ///     but don't need vertex/face data (e.g. DDM world placement).
-    ///     Returns null if the file is invalid or has no objects/meshes.
-    /// </summary>
-    public static PsxMeshFile? ParseHeaderOnly(string filePath)
-    {
-        using var stream = File.OpenRead(filePath);
-        return ParseHeaderOnly(stream, false);
-    }
-
-    /// <summary>
-    ///     <see cref="ParseHeaderOnly(string)" /> overload that consumes an
-    ///     in-memory byte buffer — useful when the bytes are already loaded
+    ///     Reads the header from an in-memory byte buffer — useful when the bytes are already loaded
     ///     for other purposes (e.g. <see cref="GetMeshBlockEnd" />).
     /// </summary>
     public static PsxMeshFile? ParseHeaderOnly(byte[] data)

@@ -14,7 +14,7 @@ namespace NeversoftMultitool.Tests.Core.Rendering.Level2d;
 ///     render is deliberately NOT a layer: it hashes coverage bytes rather than RGBA
 ///     and is a blueprint of a different asset than the one on screen.
 /// </remarks>
-public sealed class GbaLevel2dSourceTests(TestPaths paths)
+public sealed class GbaLevel2DSourceTests(TestPaths paths)
 {
     private const string ArtSha = "26d167f8";
     private const string CollisionSha = "61131d27";
@@ -28,7 +28,7 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var source = GbaLevel2DSource.TryCreate(carve[0].Data, rom, "0_hangar.lvl.gba");
@@ -37,23 +37,23 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
         // The ROM names its own level; the carved entry name is only the join key.
         Assert.Equal("Hangar", source.DisplayName);
         Assert.Equal(
-            [Level2dLayer.Art, Level2dLayer.CollisionHeightfield, Level2dLayer.CollisionOverArt],
+            [Level2DLayer.Art, Level2DLayer.CollisionHeightfield, Level2DLayer.CollisionOverArt],
             source.Layers);
 
-        var art = source.Render(Level2dLayer.Art);
+        var art = source.Render(Level2DLayer.Art);
         Assert.NotNull(art);
         Assert.Equal(2064, art.Value.Width);
         Assert.Equal(1344, art.Value.Height);
         Assert.StartsWith(ArtSha, Sha(art.Value.Rgba), StringComparison.Ordinal);
 
-        var collision = source.Render(Level2dLayer.CollisionHeightfield);
+        var collision = source.Render(Level2DLayer.CollisionHeightfield);
         Assert.NotNull(collision);
         Assert.Equal(1955, collision.Value.Width);
         Assert.Equal(1019, collision.Value.Height);
         Assert.StartsWith(CollisionSha, Sha(collision.Value.Rgba), StringComparison.Ordinal);
 
         // The overlay is drawn at the art's size, over a copy of it.
-        var overlay = source.Render(Level2dLayer.CollisionOverArt);
+        var overlay = source.Render(Level2DLayer.CollisionOverArt);
         Assert.NotNull(overlay);
         Assert.Equal(art.Value.Width, overlay.Value.Width);
         Assert.Equal(art.Value.Height, overlay.Value.Height);
@@ -66,7 +66,7 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
         var levels = GbaLevelCarver.ListLevels(rom);
 
@@ -96,10 +96,13 @@ public sealed class GbaLevel2dSourceTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var foreign = new byte[GbaLevelCarver.LevelRecordSize];
-        for (var i = 0; i < foreign.Length; i++) foreign[i] = (byte)(i * 7 + 3);
+        for (var i = 0; i < foreign.Length; i++)
+        {
+            foreign[i] = (byte)(i * 7 + 3);
+        }
 
         Assert.Null(GbaLevel2DSource.TryCreate(foreign, rom, "impostor.lvl.gba"));
     }

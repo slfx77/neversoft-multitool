@@ -306,7 +306,9 @@ public sealed class StandardAudioFormatSupportTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

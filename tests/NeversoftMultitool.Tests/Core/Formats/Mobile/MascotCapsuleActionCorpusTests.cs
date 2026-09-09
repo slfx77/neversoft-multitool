@@ -58,8 +58,11 @@ public sealed class MascotCapsuleActionCorpusTests(TestPaths paths)
             var dynamic = expectedAction.GetProperty("dynamic").EnumerateArray().ToArray();
             Assert.Equal(dynamic.Length, action.DynamicPatterns.Length);
             for (var i = 0; i < dynamic.Length; i++)
+            {
                 Assert.Equal((dynamic[i][0].GetInt32(), dynamic[i][1].GetUInt32()),
                     (action.DynamicPatterns[i].Frame, action.DynamicPatterns[i].Mask));
+            }
+
             var modelBytes = Read(expected.GetProperty("modelMember").GetString()!);
             Assert.Equal(expected.GetProperty("modelSha256").GetString(),
                 Convert.ToHexStringLower(SHA256.HashData(modelBytes)));
@@ -86,8 +89,10 @@ public sealed class MascotCapsuleActionCorpusTests(TestPaths paths)
                         Compare(Vector3.Transform(model.Vertices[v].ToVector3(), world[i]), expectedPositions, v,
                             0.01f);
                         if (model.Normals.Length != 0)
+                        {
                             Compare(Vector3.TransformNormal(model.Normals[v].ToVector3(), world[i]), expectedNormals, v,
                                 0.002f);
+                        }
                     }
                 }
 

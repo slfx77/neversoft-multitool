@@ -19,13 +19,13 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         Assert.True(GbaLevelCarver.IsVvLevelRom(rom));
         var carve = GbaLevelCarver.Carve(rom);
         Assert.Equal(26, carve.Count);
 
-        // Names come from the ROM's own strings (record +0x00, locations from +0x04;
+        // Names come from the ROM's own strings (record +0x00, locations from +0x04,
         // character names likewise from the roster records).
         string[] expected =
         [
@@ -59,7 +59,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
 
-        using var fs = ArchiveFileSystem.TryOpen(romPath!);
+        using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
         Assert.Equal(26, fs.Entries.Count);
         var record = fs.FindByName("0_hangar.lvl.gba");
@@ -79,7 +79,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
         Assert.Equal(ModelSourceKind.GbaLevel, MeshTypeDetector.ToSourceKind(route.Kind));
         Assert.Equal("0_hangar", MeshTypeDetector.GetStem("0_hangar.lvl.gba"));
 
-        // Both carved kinds must be mesh CANDIDATES — the GUI scanner buckets by
+        // Both carved kinds must be mesh CANDIDATES â€” the GUI scanner buckets by
         // this predicate, and a kind that routes but is not a candidate never
         // reaches the file list at all.
         Assert.True(MeshTypeDetector.IsMeshCandidate("0_hangar.lvl.gba"));
@@ -95,7 +95,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     ///     School II has a deep notch between its building wings. Cells the art
     ///     never draws used to emit as flat black slabs.
     ///     "Undrawn" is pure black REACHABLE FROM THE CANVAS EDGE, never merely
-    ///     pure black — the drawn art contains black pixels of its own, and
+    ///     pure black â€” the drawn art contains black pixels of its own, and
     ///     dropping cells over those would punch holes in real geometry.
     /// </summary>
     [CorpusFact]
@@ -103,7 +103,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         // Six of the nine levels fill their canvas: no surround, so no mask and
@@ -116,13 +116,17 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
             Assert.True(art.HasValue);
             var render = art.Value;
             if (GbaLevelArtCoverage.BuildUndrawnMask(render.Rgba, render.Width, render.Height) == null)
+            {
                 covered++;
+            }
             else
+            {
                 notched++;
+            }
         }
 
         // Four levels' art has no undrawn pixel at all, so no mask is built and
-        // their geometry cannot change; the rest are only tested against it.
+        // their geometry cannot change, the rest are only tested against it.
         Assert.Equal(4, covered);
         Assert.Equal(5, notched);
 
@@ -133,7 +137,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
         GbaLevelGeometryWriter.Populate(document, native);
         Assert.Equal(52753, GbaLevels.SurfaceTriangles(document));
 
-        // And a level whose art fills its canvas is untouched — the Hangar keeps
+        // And a level whose art fills its canvas is untouched â€” the Hangar keeps
         // exactly the geometry it had before any coverage test existed.
         var hangarRecord = GbaLevelCarver.FindRecordOffset(rom, carve[0].Data);
         var hangar = new GbaLevelNativeSource(carve[0].Data, rom, hangarRecord, "Hangar", "");
@@ -145,8 +149,8 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     /// <summary>
     ///     Whether a cell is out-of-bounds kill wall is decided by the surface its
     ///     material's own height function returns, never by the raw base-height
-    ///     word. Material 30 stores something else in that word — its cells read as
-    ///     absurd heights while standing on the playfield — and the raw reading
+    ///     word. Material 30 stores something else in that word â€” its cells read as
+    ///     absurd heights while standing on the playfield â€” and the raw reading
     ///     punched holes exactly where real objects are.
     /// </summary>
     [CorpusFact]
@@ -154,7 +158,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var gained = 0;
@@ -165,17 +169,26 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
                 rom, GbaLevelCarver.FindRecordOffset(rom, carve[level].Data));
             Assert.NotNull(grid);
             for (var gy = 0; gy < grid.Height; gy++)
-            for (var gx = 0; gx < grid.Width; gx++)
             {
-                var rawSaysWall = grid.CellAt(gx, gy).BaseHeight / 4096.0
-                                  > GbaCollisionRenderer.OutOfBoundsHeight;
-                var isWall = GbaCollisionRenderer.IsOutOfBounds(rom, grid, gx, gy);
-                if (rawSaysWall == isWall)
-                    continue;
-                if (rawSaysWall)
-                    gained++; // playfield the raw word hid: staircases, benches
-                else
-                    rejected++; // kill wall the raw word let through
+                for (var gx = 0; gx < grid.Width; gx++)
+                {
+                    var rawSaysWall = grid.CellAt(gx, gy).BaseHeight / 4096.0
+                                      > GbaCollisionRenderer.OutOfBoundsHeight;
+                    var isWall = GbaCollisionRenderer.IsOutOfBounds(rom, grid, gx, gy);
+                    if (rawSaysWall == isWall)
+                    {
+                        continue;
+                    }
+
+                    if (rawSaysWall)
+                    {
+                        gained++; // playfield the raw word hid: staircases, benches
+                    }
+                    else
+                    {
+                        rejected++; // kill wall the raw word let through
+                    }
+                }
             }
         }
 
@@ -194,7 +207,7 @@ public sealed class GbaLevelCarverTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var trueRecord = GbaLevelCarver.FindRecordOffset(rom, carve[0].Data);

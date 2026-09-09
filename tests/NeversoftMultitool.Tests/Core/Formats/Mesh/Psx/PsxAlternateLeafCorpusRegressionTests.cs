@@ -83,16 +83,16 @@ public sealed class PsxAlternateLeafCorpusRegressionTests(TestPaths paths)
         var pkrPath = paths.FindSampleFile(SpiderManPcBuild, "data.pkr");
         Assert.SkipWhen(pkrPath == null, "Spider-Man PC data.pkr sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(pkrPath!);
+        var backend = ArchiveAssetBackend.TryOpen(pkrPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("control.psx");
         Assert.NotNull(entry);
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         var file = PsxMeshFile.Parse(source.ReadBytes());
         Assert.NotNull(file);
 
-        Assert.Equal(0x06, file!.Version);
+        Assert.Equal(0x06, file.Version);
         Assert.Equal(16, file.Objects.Count);
         Assert.Empty(PsxMeshSemantics.FindAlternateLeafObjectGroups(file));
 
@@ -103,7 +103,7 @@ public sealed class PsxAlternateLeafCorpusRegressionTests(TestPaths paths)
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source,
-            FileName = entry!.Name,
+            FileName = entry.Name,
             OutputStem = "control",
             SourceKind = ModelSourceKind.Psx
         });
@@ -156,20 +156,20 @@ public sealed class PsxAlternateLeafCorpusRegressionTests(TestPaths paths)
         var archivePath = paths.FindSampleFile(buildName, archiveName);
         Assert.SkipWhen(archivePath == null, $"{archiveName} sample archive not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(archivePath!);
+        var backend = ArchiveAssetBackend.TryOpen(archivePath);
         Assert.NotNull(backend);
 
         try
         {
-            var entry = backend!.FindEntry(entryName);
+            var entry = backend.FindEntry(entryName);
             Assert.NotNull(entry);
-            var file = PsxMeshFile.Parse(new ArchiveAssetSource(backend, entry!).ReadBytes());
+            var file = PsxMeshFile.Parse(new ArchiveAssetSource(backend, entry).ReadBytes());
             Assert.NotNull(file);
-            return file!;
+            return file;
         }
         finally
         {
-            backend!.FileSystem.Dispose();
+            backend.FileSystem.Dispose();
         }
     }
 }

@@ -32,7 +32,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps3Build, "aajap.psx");
         Assert.SkipWhen(path == null, "THPS3 PS1 sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         // Pinned 2026-08-04: 8,713 authored level triangles + the 2-object
         // aajap_o bank (+64). Levels carry 86 textures.
@@ -51,7 +51,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps4Build, "a1col_g.psx");
         Assert.SkipWhen(path == null, "THPS4 PS1 sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         // Pinned 2026-08-04. The _g suffix routes through the Spider-Man-style
         // level companion path (a1col_o.psx bank + a1col_t.trg).
@@ -77,7 +77,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         Assert.SkipWhen(levelPath == null || bankPath == null, "THPS4 PS1 College samples not available");
 
         var bank = Assert.IsType<PsxMeshFile>(
-            PsxMeshFile.Parse(bankPath!, false));
+            PsxMeshFile.Parse(bankPath, false));
         var skyMeshIndex = Array.IndexOf(bank.MeshNameHashes, 0xAD50109Bu);
         Assert.Equal(5, skyMeshIndex);
         var skyMesh = bank.Meshes[skyMeshIndex];
@@ -108,7 +108,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
             nativeHorizon.Average(static corner => Luminance(corner.Color))
             > nativeTop.Average(static corner => Luminance(corner.Color)) + 0.3f);
 
-        var document = ParseDocument(levelPath!);
+        var document = ParseDocument(levelPath);
         var emittedSky = Assert.Single(document.Meshes,
             static mesh => mesh.Name == "sky__mesh_00000005");
         Assert.Equal(112, emittedSky.Primitives.Sum(static primitive => primitive.TriangleCount));
@@ -145,7 +145,7 @@ public sealed class ThpsLatePs1PortTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps4Build, "a1col_t.trg");
         Assert.SkipWhen(path == null, "THPS4 PS1 sample not available");
 
-        var trg = TrgFile.Parse(path!);
+        var trg = TrgFile.Parse(path);
 
         // v2.0, same node grammar as THPS1/THPS2 — RAILDEF-dominated with a
         // real POWERUP population (57), so the pickup layer has data to place.

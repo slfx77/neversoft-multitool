@@ -65,7 +65,7 @@ internal static class Ps2GeomMdlBatchScanner
     /// </summary>
     internal static List<(int Start, int End)> FindProvenCompactDmaChainBatchRanges(byte[] data, int vifStart)
     {
-        const int DmaPrefixSize = 12; // 8-byte DMA tag + inline OFFSET code
+        const int dmaPrefixSize = 12; // 8-byte DMA tag + inline OFFSET code
         if (vifStart != 0x2C || data.Length is not (1328 or 1696 or 1920 or 2192 or 2832 or 2944))
         {
             return [];
@@ -74,7 +74,7 @@ internal static class Ps2GeomMdlBatchScanner
         var ranges = new List<(int Start, int End)>();
         var dmaStarts = new List<int>();
         var triangleCounts = new List<int>();
-        var dmaStart = vifStart - DmaPrefixSize;
+        var dmaStart = vifStart - dmaPrefixSize;
 
         while (TryGetContiguousDmaChainEnd(data, dmaStart, out var dmaEnd))
         {
@@ -123,7 +123,7 @@ internal static class Ps2GeomMdlBatchScanner
 
     private static int CountRenderableTriangles(byte[] data, IReadOnlyList<(int Start, int End)> ranges)
     {
-        const float DegenerateEpsilon = 1e-8f;
+        const float degenerateEpsilon = 1e-8f;
         var triangleCount = 0;
 
         foreach (var (start, end) in ranges)
@@ -139,14 +139,14 @@ internal static class Ps2GeomMdlBatchScanner
                 var a = vertices[i - 2].Position;
                 var b = vertices[i - 1].Position;
                 var c = vertices[i].Position;
-                if (Vector3.DistanceSquared(a, b) <= DegenerateEpsilon ||
-                    Vector3.DistanceSquared(b, c) <= DegenerateEpsilon ||
-                    Vector3.DistanceSquared(a, c) <= DegenerateEpsilon)
+                if (Vector3.DistanceSquared(a, b) <= degenerateEpsilon ||
+                    Vector3.DistanceSquared(b, c) <= degenerateEpsilon ||
+                    Vector3.DistanceSquared(a, c) <= degenerateEpsilon)
                 {
                     continue;
                 }
 
-                if (Vector3.Cross(b - a, c - a).LengthSquared() > DegenerateEpsilon)
+                if (Vector3.Cross(b - a, c - a).LengthSquared() > degenerateEpsilon)
                 {
                     triangleCount++;
                 }

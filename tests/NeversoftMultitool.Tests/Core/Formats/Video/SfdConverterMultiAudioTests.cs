@@ -13,14 +13,14 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
     public async Task ConvertToMp4_RealSixAudioBinkFromStdinRetainsEveryStream()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds unavailable");
-        Assert.SkipWhen(SfdConverter.FindFfmpeg() == null, "ffmpeg is not installed");
-        var ffprobe = SfdConverter.FindFfprobe();
+        Assert.SkipWhen(SfdConverter.FindFfmpeg(TestContext.Current.CancellationToken) == null, "ffmpeg is not installed");
+        var ffprobe = SfdConverter.FindFfprobe(TestContext.Current.CancellationToken);
         Assert.SkipWhen(ffprobe == null, "ffprobe is not installed");
         var sourcePath = Path.Combine(paths.SampleBuildsDir!,
             "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)",
             "DATA", "MOVIES", "BIK", "cut_test_20_sec.bik.xen");
         Assert.SkipWhen(!File.Exists(sourcePath), "Bounded six-audio Bink fixture unavailable");
-        var source = File.ReadAllBytes(sourcePath);
+        var source = await File.ReadAllBytesAsync(sourcePath, TestContext.Current.CancellationToken);
         Assert.Equal(383464, source.Length);
         Assert.Equal("72D3724DDF668516460C44217BCE4E102D311F5227A0F4CF5BB4C7CAB153E8BA",
             Convert.ToHexString(SHA256.HashData(source)));
@@ -43,7 +43,7 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
         Directory.CreateDirectory(outputDirectory);
         try
         {
-            using var inputProbe = await ProbeStreams(ffprobe!, sourcePath);
+            using var inputProbe = await ProbeStreams(ffprobe, sourcePath);
             var inputAudio = AudioStreams(inputProbe);
             Assert.Equal(6, inputAudio.Length);
             // The conversion tolerates missing duration metadata, so a timed-out
@@ -71,7 +71,7 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
             Assert.True(result.Success, result.ErrorMessage);
             Assert.NotNull(result.OutputPath);
 
-            using var outputProbe = await ProbeStreams(ffprobe!, result.OutputPath);
+            using var outputProbe = await ProbeStreams(ffprobe, result.OutputPath);
             var outputAudio = AudioStreams(outputProbe);
             Assert.Equal(6, outputAudio.Length);
             for (var index = 0; index < inputAudio.Length; index++)
@@ -104,19 +104,20 @@ public sealed class SfdConverterMultiAudioTests(TestPaths paths)
 
     private static async Task<JsonDocument> ProbeStreams(string ffprobe, string path)
     {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo
             {
                 FileName = ffprobe,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 CreateNoWindow = true
-            }
-        };
+            };
         foreach (var argument in new[] { "-v", "error", "-show_streams", "-of", "json", path })
+        {
             process.StartInfo.ArgumentList.Add(argument);
+        }
+
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         process.Start();

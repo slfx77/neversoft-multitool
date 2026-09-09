@@ -28,7 +28,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
             ("other/standardkeyT.bin.xen", new byte[2048]));
         var clipEntry = fixture.Backend.FindByPath("anims/ped_walk.ska.xen");
         Assert.NotNull(clipEntry);
-        var source = new ArchiveAssetSource(fixture.Backend, clipEntry!);
+        var source = new ArchiveAssetSource(fixture.Backend, clipEntry);
 
         var table = SkaArchiveCompressionTableResolver.TryResolve(source);
         Assert.NotNull(table);
@@ -63,7 +63,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         fixture.WriteExternalTablePair(new byte[2048], new byte[2048]);
 
         Assert.Null(SkaArchiveCompressionTableResolver.TryResolve(
-            new ArchiveAssetSource(fixture.Backend, clipEntry!)));
+            new ArchiveAssetSource(fixture.Backend, clipEntry)));
         Assert.Empty(AnimationDiscovery.FindInArchive(
             fixture.Backend,
             1,
@@ -83,7 +83,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         fixture.WriteExternalTablePair(qTable, tTable);
         var clipEntry = fixture.Backend.FindByPath("anims/ped_walk.ska.xen");
         Assert.NotNull(clipEntry);
-        var source = new ArchiveAssetSource(fixture.Backend, clipEntry!);
+        var source = new ArchiveAssetSource(fixture.Backend, clipEntry);
 
         Assert.Equal(
             SkaCompressionTableResolutionKind.Absent,
@@ -113,7 +113,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
             ("anims/ped_walk.ska.xen", BuildCompressedThawXenClip()));
         var compressedEntry = fixture.Backend.FindByPath("anims/ped_walk.ska.xen");
         Assert.NotNull(compressedEntry);
-        var source = new ArchiveAssetSource(fixture.Backend, compressedEntry!);
+        var source = new ArchiveAssetSource(fixture.Backend, compressedEntry);
 
         Assert.Null(SkaArchiveCompressionTableResolver.TryResolve(source));
         fixture.WriteExternalTablePair(qTable, tTable);
@@ -139,7 +139,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         fixture.WriteExternalTablePair(new byte[2048], new byte[2048]);
         var clipEntry = fixture.Backend.FindByPath("anims/ped_walk.ska.xen");
         Assert.NotNull(clipEntry);
-        var source = new ArchiveAssetSource(fixture.Backend, clipEntry!);
+        var source = new ArchiveAssetSource(fixture.Backend, clipEntry);
 
         Assert.Equal(
             SkaCompressionTableResolutionKind.InvalidOrAmbiguous,
@@ -162,7 +162,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         Assert.NotNull(clipEntry);
 
         Assert.Null(SkaArchiveCompressionTableResolver.TryResolve(
-            new ArchiveAssetSource(fixture.Backend, clipEntry!)));
+            new ArchiveAssetSource(fixture.Backend, clipEntry)));
         Assert.Empty(AnimationDiscovery.FindInArchive(
             fixture.Backend,
             1,
@@ -217,13 +217,13 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
 
         Assert.Equal(
             "07C5975374246679DD72C8CD1162C00AB01EF93C20342DBB385F710F5ACDD876",
-            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(qPath!))));
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(qPath))));
         Assert.Equal(
             "504C8D229389C48841E2013DDDC586765652FE65191EE53A99908F9B07B33548",
-            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tPath!))));
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tPath))));
 
         using var catalog = ArchiveAnimationCatalog.Open(
-            pakPath!,
+            pakPath,
             null,
             cancellationToken: TestContext.Current.CancellationToken);
         var clips = catalog.Probes;
@@ -235,10 +235,10 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         // Discovery must consume the table selected for this exact backend, not
         // merely any length-valid 2 KiB pair. Pin both known table entries and a
         // stable decoded clip whose compressed keys depend on that identity.
-        var knownProbe = Assert.Single(clips.Where(static clip => string.Equals(
+        var knownProbe = Assert.Single(clips, static clip => string.Equals(
             clip.Source.EntryName,
             "12D80A0E.ska.xen",
-            StringComparison.OrdinalIgnoreCase)));
+            StringComparison.OrdinalIgnoreCase));
         var knownSource = Assert.IsType<ArchiveAssetSource>(knownProbe.Source);
         var table = SkaArchiveCompressionTableResolver.TryResolve(knownSource);
         Assert.NotNull(table);
@@ -349,7 +349,7 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         File.WriteAllBytes(Path.Combine(tempDir, "TEST.HED"), hed.ToArray());
         var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        return new WadFixture(backend!, tempDir, wadPath);
+        return new WadFixture(backend, tempDir, wadPath);
     }
 
     private sealed class WadFixture(

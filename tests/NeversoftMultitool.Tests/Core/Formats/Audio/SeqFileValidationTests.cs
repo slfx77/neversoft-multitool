@@ -26,9 +26,12 @@ public sealed class SeqFileValidationTests(TestPaths paths)
             0, 0xFF, 0x2F, 0
         ]);
         var original = data.ToArray();
-        Assert.NotNull(SeqFile.Parse(data));
+        Assert.NotNull(SeqFile.Parse(data, cancellationToken: TestContext.Current.CancellationToken));
         for (var length = 0; length < data.Length; length++)
-            Assert.Null(SeqFile.Parse(data.AsSpan(0, length)));
+        {
+            Assert.Null(SeqFile.Parse(data.AsSpan(0, length), cancellationToken: TestContext.Current.CancellationToken));
+        }
+
         Assert.Equal(original, data);
     }
 
@@ -38,7 +41,7 @@ public sealed class SeqFileValidationTests(TestPaths paths)
     public void Parse_AcceptsSilentEotOnlySongWithOptionalAuthoredDuplicate(bool duplicate)
     {
         var data = BuildSong(duplicate ? [0, 0xFF, 0x2F, 0, 0, 0xFF, 0x2F, 0] : [0, 0xFF, 0x2F, 0]);
-        var parsed = SeqFile.Parse(data);
+        var parsed = SeqFile.Parse(data, TestContext.Current.CancellationToken);
         Assert.NotNull(parsed);
         Assert.Equal(0, parsed.TotalTicks);
         Assert.Equal(SeqEventType.EndOfTrack, Assert.Single(parsed.Events).Type);
@@ -57,7 +60,7 @@ public sealed class SeqFileValidationTests(TestPaths paths)
     [InlineData("00FF2F0000FF2F0000FF2F00")]
     public void Parse_RejectsMissingMalformedOrNonterminalEot(string eventHex)
     {
-        Assert.Null(SeqFile.Parse(BuildSong(Convert.FromHexString(eventHex))));
+        Assert.Null(SeqFile.Parse(BuildSong(Convert.FromHexString(eventHex)), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -65,18 +68,25 @@ public sealed class SeqFileValidationTests(TestPaths paths)
     {
         var firstEnd = BuildSong([0, 0x90, 60, 100, 48, 0xFF, 0x2F, 0]);
         byte[] duplicate = [0, 0xFF, 0x2F, 0];
-        Assert.NotNull(SeqFile.Parse(firstEnd));
-        Assert.NotNull(SeqFile.Parse([.. firstEnd, .. duplicate]));
+        Assert.NotNull(SeqFile.Parse(firstEnd, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.NotNull(SeqFile.Parse([.. firstEnd, .. duplicate], cancellationToken: TestContext.Current.CancellationToken));
         for (var length = 1; length < duplicate.Length; length++)
-            Assert.Null(SeqFile.Parse([.. firstEnd, .. duplicate.AsSpan(0, length)]));
+        {
+            Assert.Null(SeqFile.Parse([.. firstEnd, .. duplicate.AsSpan(0, length)], cancellationToken: TestContext.Current.CancellationToken));
+        }
+
         for (var index = 0; index < duplicate.Length; index++)
         {
             for (var replacement = 0; replacement <= byte.MaxValue; replacement++)
             {
-                if (replacement == duplicate[index]) continue;
+                if (replacement == duplicate[index])
+                {
+                    continue;
+                }
+
                 var changed = duplicate.ToArray();
                 changed[index] = (byte)replacement;
-                Assert.Null(SeqFile.Parse([.. firstEnd, .. changed]));
+                Assert.Null(SeqFile.Parse([.. firstEnd, .. changed], cancellationToken: TestContext.Current.CancellationToken));
             }
         }
     }
@@ -90,20 +100,20 @@ public sealed class SeqFileValidationTests(TestPaths paths)
             var channelEvent = new byte[dataCount + 2];
             channelEvent[1] = (byte)status;
             Array.Fill(channelEvent, (byte)127, 2, dataCount);
-            Assert.NotNull(SeqFile.Parse(BuildSong([.. channelEvent, 0, 0xFF, 0x2F, 0])));
+            Assert.NotNull(SeqFile.Parse(BuildSong([.. channelEvent, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
             for (var index = 2; index < channelEvent.Length; index++)
             {
                 for (var value = 128; value <= byte.MaxValue; value++)
                 {
                     var changed = channelEvent.ToArray();
                     changed[index] = (byte)value;
-                    Assert.Null(SeqFile.Parse(BuildSong([.. changed, 0, 0xFF, 0x2F, 0])));
+                    Assert.Null(SeqFile.Parse(BuildSong([.. changed, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
                 }
             }
         }
 
         // The second byte also remains data when the channel status is implicit.
-        Assert.Null(SeqFile.Parse(BuildSong([0, 0x90, 60, 100, 0, 61, 0x80, 0, 0xFF, 0x2F, 0])));
+        Assert.Null(SeqFile.Parse(BuildSong([0, 0x90, 60, 100, 0, 61, 0x80, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -111,13 +121,17 @@ public sealed class SeqFileValidationTests(TestPaths paths)
     {
         for (var status = 0xF1; status <= 0xFE; status++)
         {
-            if (status == 0xF7) continue; // Length-framed continuation remains supported.
-            Assert.Null(SeqFile.Parse(BuildSong([0, (byte)status, 0, 0, 0, 0xFF, 0x2F, 0])));
+            if (status == 0xF7)
+            {
+                continue; // Length-framed continuation remains supported.
+            }
+
+            Assert.Null(SeqFile.Parse(BuildSong([0, (byte)status, 0, 0, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
         }
     }
 
     [Fact]
-    public void Parse_PreservesExistingRunningStatusAcrossMetadataAndSysEx()
+    public void Parse_PreservesExistingRunningStatusAcrossMetadataAndSystemExclusiveEvents()
     {
         var parsed = SeqFile.Parse(BuildSong(
         [
@@ -131,13 +145,13 @@ public sealed class SeqFileValidationTests(TestPaths paths)
             0, 0xFF, 0x51, 3, 0x07, 0xA1, 0x20,
             0, 64, 104,
             0, 0xFF, 0x2F, 0
-        ]));
+        ]), TestContext.Current.CancellationToken);
         Assert.NotNull(parsed);
         Assert.Equal(new byte[] { 60, 61, 62, 63, 64 },
             parsed.Events.Where(e => e.Type == SeqEventType.NoteOn).Select(e => e.Data));
-        Assert.Single(parsed.Events.Where(e => e.Type == SeqEventType.Tempo));
-        Assert.Null(SeqFile.Parse(BuildSong([0, 60, 100, 0, 0xFF, 0x2F, 0])));
-        Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 1, 0, 0, 60, 100, 0, 0xFF, 0x2F, 0])));
+        Assert.Single(parsed.Events, e => e.Type == SeqEventType.Tempo);
+        Assert.Null(SeqFile.Parse(BuildSong([0, 60, 100, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 1, 0, 0, 60, 100, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -146,16 +160,16 @@ public sealed class SeqFileValidationTests(TestPaths paths)
         foreach (var length in new byte[] { 0, 1, 2, 4, 127 })
         {
             var payload = Enumerable.Repeat((byte)1, length).ToArray();
-            Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 0x51, length, .. payload, 0, 0xFF, 0x2F, 0])));
+            Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 0x51, length, .. payload, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
         }
 
-        Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 0x51, 3, 0, 0, 0, 0, 0xFF, 0x2F, 0])));
+        Assert.Null(SeqFile.Parse(BuildSong([0, 0xFF, 0x51, 3, 0, 0, 0, 0, 0xFF, 0x2F, 0]), cancellationToken: TestContext.Current.CancellationToken));
         foreach (var tempo in new[] { 1, 500_000, 0xFFFFFF })
         {
             var parsed = SeqFile.Parse(BuildSong(
-                [0, 0xFF, 0x51, 3, (byte)(tempo >> 16), (byte)(tempo >> 8), (byte)tempo, 0, 0xFF, 0x2F, 0]));
+                [0, 0xFF, 0x51, 3, (byte)(tempo >> 16), (byte)(tempo >> 8), (byte)tempo, 0, 0xFF, 0x2F, 0]), TestContext.Current.CancellationToken);
             Assert.NotNull(parsed);
-            Assert.Equal(tempo, Assert.Single(parsed.Events.Where(e => e.Type == SeqEventType.Tempo)).Value);
+            Assert.Equal(tempo, Assert.Single(parsed.Events, e => e.Type == SeqEventType.Tempo).Value);
         }
     }
 
@@ -169,13 +183,13 @@ public sealed class SeqFileValidationTests(TestPaths paths)
     [InlineData("00FF0101")]
     public void Parse_RejectsOverlongVlqsAndTruncatedPayloads(string eventHex)
     {
-        Assert.Null(SeqFile.Parse(BuildSong(Convert.FromHexString(eventHex))));
+        Assert.Null(SeqFile.Parse(BuildSong(Convert.FromHexString(eventHex)), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void Parse_AcceptsMaximumFourByteDeltaWithoutAShortDurationLimit()
     {
-        var parsed = SeqFile.Parse(BuildSong([0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0x2F, 0]));
+        var parsed = SeqFile.Parse(BuildSong([0xFF, 0xFF, 0xFF, 0x7F, 0xFF, 0x2F, 0]), TestContext.Current.CancellationToken);
         Assert.NotNull(parsed);
         Assert.Equal(0x0FFFFFFF, parsed.TotalTicks);
         Assert.Single(parsed.Events);
@@ -188,7 +202,9 @@ public sealed class SeqFileValidationTests(TestPaths paths)
         cancellation.Cancel();
         byte[][] candidates = [[], "foreign"u8.ToArray(), BuildSong([0, 0xFF, 0x2F, 0])];
         foreach (var data in candidates)
+        {
             Assert.Throws<OperationCanceledException>(() => SeqFile.Parse(data, cancellation.Token));
+        }
     }
 
     [Theory]
@@ -208,15 +224,15 @@ public sealed class SeqFileValidationTests(TestPaths paths)
         Assert.Equal(sha256, Convert.ToHexString(SHA256.HashData(data)));
         Assert.True(data.AsSpan().EndsWith<byte>([0, 0xFF, 0x2F, 0, 0, 0xFF, 0x2F, 0]));
 
-        var parsed = SeqFile.Parse(data);
+        var parsed = SeqFile.Parse(data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(parsed);
         Assert.Equal(ticks, parsed.TotalTicks);
         Assert.Equal(SeqEventType.EndOfTrack, parsed.Events[^1].Type);
-        Assert.Single(parsed.Events.Where(e => e.Type == SeqEventType.EndOfTrack));
+        Assert.Single(parsed.Events, e => e.Type == SeqEventType.EndOfTrack);
         Assert.DoesNotContain(parsed.Events, e => e.Type == SeqEventType.Tempo);
         Assert.Equal(seconds, ticks * (parsed.InitialTempoMicroseconds / 1_000_000.0 / parsed.Resolution), 6);
-        Assert.Equal(parsed.Events, SeqFile.Parse(data.AsSpan(0, data.Length - 4))!.Events);
+        Assert.Equal(parsed.Events, SeqFile.Parse(data.AsSpan(0, data.Length - 4), TestContext.Current.CancellationToken)!.Events);
         Assert.Equal(original, data);
         Assert.Equal(original, File.ReadAllBytes(path));
     }
@@ -248,17 +264,33 @@ public sealed class SeqFileValidationTests(TestPaths paths)
         var header = new byte[15];
         foreach (var build in Directory.EnumerateDirectories(paths.SampleBuildsDir!))
         {
-            if (Path.GetFileName(build).Contains("GBA", StringComparison.OrdinalIgnoreCase)) continue;
+            if (Path.GetFileName(build).Contains("GBA", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
             foreach (var path in Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories))
             {
-                if (!Path.GetExtension(path).Equals(".seq", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!Path.GetExtension(path).Equals(".seq", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 using (var source = File.OpenRead(path))
                 {
-                    if (source.Length < header.Length) continue;
+                    if (source.Length < header.Length)
+                    {
+                        continue;
+                    }
+
                     source.ReadExactly(header);
                 }
 
-                if (!SeqFile.IsSeq(header)) continue;
+                if (!SeqFile.IsSeq(header))
+                {
+                    continue;
+                }
+
                 var relative = Path.GetRelativePath(paths.SampleBuildsDir!, path).Replace('\\', '/');
                 Assert.True(expected.TryGetValue(relative, out var expectedHash), $"Unpinned pQES source: {relative}");
                 Assert.True(found.Add(relative));
@@ -266,10 +298,13 @@ public sealed class SeqFileValidationTests(TestPaths paths)
                 Assert.Equal(expectedHash, Convert.ToHexString(SHA256.HashData(data)));
                 var parsed = SeqFile.Parse(data);
                 Assert.NotNull(parsed);
-                Assert.Single(parsed.Events.Where(e => e.Type == SeqEventType.EndOfTrack));
+                Assert.Single(parsed.Events, e => e.Type == SeqEventType.EndOfTrack);
                 var hasDuplicate = data.AsSpan().EndsWith<byte>([0, 0xFF, 0x2F, 0, 0, 0xFF, 0x2F, 0]);
                 Assert.Equal(!relative.EndsWith("/sewer.seq", StringComparison.Ordinal), hasDuplicate);
-                if (hasDuplicate) duplicates++;
+                if (hasDuplicate)
+                {
+                    duplicates++;
+                }
             }
         }
 

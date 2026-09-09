@@ -9,21 +9,23 @@ public sealed class PgAnimationGraphFileTests
     public void PackedGraphRetainsNativeSignedFieldsWordNarrowingAndDefaultRecords()
     {
         var fixture = Fixture();
-        var graph = PgAnimationGraphFile.Parse(fixture.Raw, PgAnimationTimelineTests.Body(20, 0, 2));
-        Assert.Equal(new[] { 0 }, graph.ClipIds);
+        var graph = PgAnimationGraphFile.Parse(fixture.Raw, PgAnimationTimelineTests.Body(20, 0, 2), TestContext.Current.CancellationToken);
+        Assert.Equal([0], graph.ClipIds);
         Assert.Equal((65535, 4, -5), (graph.MotionKeys[1].Phase, graph.MotionKeys[1].X, graph.MotionKeys[1].Y));
         var action = graph.Actions[0];
         Assert.Equal((5, 16, -2, 2), (action.Kind, action.Flags, action.NativeShorts[1], action.NativeBytes[4]));
-        Assert.Equal(new[] { -1, 0x11223344, 100, 40000 }, action.NativeIntegers);
-        Assert.Equal(new[] { 256, 256 }, graph.Actions[1].TargetWords);
-        Assert.Equal(new[] { 0, 0 }, graph.Actions[1].NativeBytes.Skip(5).Take(2));
+        Assert.Equal([-1, 0x11223344, 100, 40000], action.NativeIntegers);
+        Assert.Equal([256, 256], graph.Actions[1].TargetWords);
+        Assert.Equal([0, 0], graph.Actions[1].NativeBytes.Skip(5).Take(2));
         Assert.Equal((7, 1, "07"), (graph.Actions[2].Kind, graph.Actions[2].Length, graph.Actions[2].RawHex));
         Assert.Equal((2, 0, 3), (graph.Nodes[0].LinkCount, graph.Nodes[0].LinkStart, graph.Nodes[1].MirrorCode));
-        Assert.Equal(new[] { 0, 0 }, graph.Nodes[0].NativeShorts.Skip(6));
+        Assert.Equal([0, 0], graph.Nodes[0].NativeShorts.Skip(6));
         Assert.Equal(0, graph.Areas[0].NativeIntegers[3]);
         Assert.Equal(17, graph.Routes[0].RetainedSecondWord);
         foreach (var node in graph.Nodes)
+        {
             Assert.Equal(node.RawHex, Convert.ToHexStringLower(fixture.Raw.AsSpan(node.Offset, node.Length)));
+        }
     }
 
     [Theory]
@@ -50,7 +52,7 @@ public sealed class PgAnimationGraphFileTests
         switch (kind)
         {
             case "truncated": raw = raw[..^1]; break;
-            case "trailing": raw = [..raw, 0]; break;
+            case "trailing": raw = [.. raw, 0]; break;
             case "oversized": raw = new byte[PgAnimationGraphFile.MaximumBytes + 1]; break;
             case "count": Word(raw, 0, 8193); break;
             case "clip-id": raw[2] = 1; break;
@@ -70,7 +72,7 @@ public sealed class PgAnimationGraphFileTests
         }
 
         Assert.Throws<InvalidDataException>(() =>
-            PgAnimationGraphFile.Parse(raw, PgAnimationTimelineTests.Body(20, 0, 2)));
+            PgAnimationGraphFile.Parse(raw, PgAnimationTimelineTests.Body(20, 0, 2), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -95,7 +97,7 @@ public sealed class PgAnimationGraphFileTests
         W(0);
         W(0);
         var error = Assert.Throws<InvalidDataException>(() =>
-            PgAnimationGraphFile.Parse(stream.ToArray(), PgAnimationTimelineTests.Body(20, 0, 2)));
+            PgAnimationGraphFile.Parse(stream.ToArray(), PgAnimationTimelineTests.Body(20, 0, 2), TestContext.Current.CancellationToken));
         Assert.Contains("aggregate element budget", error.Message);
     }
 

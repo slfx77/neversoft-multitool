@@ -211,7 +211,10 @@ public sealed class MeshCommandPspCutTests
             WriteName(writer, FieldObjectName, objectName);
             WriteName(writer, FieldType, TypeInternalSkinnedModel);
             if (skeletonName is { } skeleton)
+            {
                 WriteName(writer, FieldSkeletonName, skeleton);
+            }
+
             writer.Write((byte)0); // object struct terminator
         }
 
@@ -324,7 +327,9 @@ public sealed class MeshCommandPspCutTests
             }
 
             foreach (var member in members)
+            {
                 writer.Write(member.Payload);
+            }
         }
 
         File.WriteAllBytes(path, stream.ToArray());
@@ -351,7 +356,9 @@ public sealed class MeshCommandPspCutTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

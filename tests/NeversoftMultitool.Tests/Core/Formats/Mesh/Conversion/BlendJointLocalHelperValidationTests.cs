@@ -227,27 +227,35 @@ public sealed class BlendJointLocalHelperValidationTests(TestPaths paths, ITestO
         Directory.CreateDirectory(outputDirectory);
         testOutput.WriteLine($"Retained joint-local helper evidence: {outputDirectory}");
         var packagePath = Path.Combine(outputDirectory, "valid.zip");
-        using (var stream = File.Create(packagePath))
+        await using (var stream = File.Create(packagePath))
+        {
             BlendPackageWriter.Write(CreateDocument(), stream, Path.Combine(outputDirectory, "unused.blend"));
+        }
+
         var scriptPath = Path.Combine(outputDirectory, "validate_helper.py");
         var reportPath = Path.Combine(outputDirectory, "validation.json");
         var cancellation = TestContext.Current.CancellationToken;
         await File.WriteAllTextAsync(scriptPath, InspectionScript, cancellation);
 
-        var start = new ProcessStartInfo(blender!)
+        var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python", scriptPath,
                      "--", importer, packagePath, reportPath
                  })
+        {
             start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         var cancelled = false;
@@ -258,7 +266,10 @@ public sealed class BlendJointLocalHelperValidationTests(TestPaths paths, ITestO
         catch (OperationCanceledException)
         {
             if (!process.HasExited)
+            {
                 process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }
@@ -305,7 +316,8 @@ public sealed class BlendJointLocalHelperValidationTests(TestPaths paths, ITestO
         var mesh = new ModelMesh { Name = "raw_local" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "triangle", MaterialIndex = -1,
+            Name = "triangle",
+            MaterialIndex = -1,
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitY, Vector4.One, Vector2.Zero),
@@ -324,19 +336,27 @@ public sealed class BlendJointLocalHelperValidationTests(TestPaths paths, ITestO
         var animation = new ModelAnimation { Name = "partial_basis_witness" };
         animation.Channels.Add(new ModelAnimationChannel
         {
-            SkeletonIndex = 0, BoneIndex = 0, Property = ModelAnimationProperty.Translation,
-            Times = [0f, .5f], Values = [3f, -2f, 5f, 6f, 7f, 8f]
+            SkeletonIndex = 0,
+            BoneIndex = 0,
+            Property = ModelAnimationProperty.Translation,
+            Times = [0f, .5f],
+            Values = [3f, -2f, 5f, 6f, 7f, 8f]
         });
         animation.Channels.Add(new ModelAnimationChannel
         {
-            SkeletonIndex = 0, BoneIndex = 0, Property = ModelAnimationProperty.Rotation,
+            SkeletonIndex = 0,
+            BoneIndex = 0,
+            Property = ModelAnimationProperty.Rotation,
             Times = [0f, .5f],
             Values = [rotation.X, rotation.Y, rotation.Z, rotation.W, rotation.X, rotation.Y, rotation.Z, rotation.W]
         });
         animation.Channels.Add(new ModelAnimationChannel
         {
-            SkeletonIndex = 0, BoneIndex = 0, Property = ModelAnimationProperty.Scale,
-            Times = [0f, .5f], Values = [2f, 3f, 0f, 4f, 5f, 0f]
+            SkeletonIndex = 0,
+            BoneIndex = 0,
+            Property = ModelAnimationProperty.Scale,
+            Times = [0f, .5f],
+            Values = [2f, 3f, 0f, 4f, 5f, 0f]
         });
         document.Animations.Add(animation);
         return document;
@@ -347,8 +367,13 @@ public sealed class BlendJointLocalHelperValidationTests(TestPaths paths, ITestO
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
+        }
+
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 }

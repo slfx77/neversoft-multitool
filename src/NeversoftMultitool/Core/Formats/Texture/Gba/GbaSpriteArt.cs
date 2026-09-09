@@ -67,14 +67,14 @@ public static class GbaSpriteArt
             for (var y = 0; y < GbaDeck.Height; y++)
             {
                 for (var x = 0; x < GbaDeck.Width; x++)
-            {
-                // Two stacked 32×64 halves of 32 tiles each, 1D order, 4 tiles/row.
-                var half = y / 64;
-                var tile = half * 32 + y % 64 / 8 * 4 + x / 8;
-                var b = art[tile * 32 + y % 8 * 4 + x % 8 / 2];
-                var index = (x & 1) == 0 ? b & 0xF : b >> 4;
-                WriteRgba(rgba, (y * GbaDeck.Width + x) * 4, palette, index);
-            }
+                {
+                    // Two stacked 32×64 halves of 32 tiles each, 1D order, 4 tiles/row.
+                    var half = y / 64;
+                    var tile = half * 32 + y % 64 / 8 * 4 + x / 8;
+                    var b = art[tile * 32 + y % 8 * 4 + x % 8 / 2];
+                    var index = (x & 1) == 0 ? b & 0xF : b >> 4;
+                    WriteRgba(rgba, (y * GbaDeck.Width + x) * 4, palette, index);
+                }
             }
 
             decks.Add(new GbaDeck(i, artAddress, rgba));
@@ -107,12 +107,12 @@ public static class GbaSpriteArt
             for (var y = 0; y < GbaPortrait.Size; y++)
             {
                 for (var x = 0; x < GbaPortrait.Size; x++)
-            {
-                // 16 8bpp tiles, 1D order, 4 tiles/row.
-                var tile = y / 8 * 4 + x / 8;
-                var index = art[tile * 64 + y % 8 * 8 + x % 8];
-                WriteRgba(rgba, (y * GbaPortrait.Size + x) * 4, palette, index);
-            }
+                {
+                    // 16 8bpp tiles, 1D order, 4 tiles/row.
+                    var tile = y / 8 * 4 + x / 8;
+                    var index = art[tile * 64 + y % 8 * 8 + x % 8];
+                    WriteRgba(rgba, (y * GbaPortrait.Size + x) * 4, palette, index);
+                }
             }
 
             portraits.Add(new GbaPortrait(i, rgba));
@@ -157,12 +157,12 @@ public static class GbaSpriteArt
                 for (var y = 0; y < GbaVenuePhoto.Size; y++)
                 {
                     for (var x = 0; x < GbaVenuePhoto.Size; x++)
-                {
-                    // 64 8bpp tiles, 1D order, 8 tiles/row.
-                    var tile = y / 8 * 8 + x / 8;
-                    var index = art[tile * 64 + y % 8 * 8 + x % 8];
-                    WriteRgba(rgba, (y * GbaVenuePhoto.Size + x) * 4, palette, index);
-                }
+                    {
+                        // 64 8bpp tiles, 1D order, 8 tiles/row.
+                        var tile = y / 8 * 8 + x / 8;
+                        var index = art[tile * 64 + y % 8 * 8 + x % 8];
+                        WriteRgba(rgba, (y * GbaVenuePhoto.Size + x) * 4, palette, index);
+                    }
                 }
 
                 photos.Add(new GbaVenuePhoto(levelIndex, slot, address, rgba));
@@ -329,18 +329,9 @@ public static class GbaSpriteArt
             i += 4;
         }
 
-        foreach (var full in fullCandidates)
-        {
-            foreach (var half in shortPalettes)
-        {
-            if (full.AsSpan(0, 200).SequenceEqual(half))
-                {
-                    return ToRgbaPalette(full);
-                }
-            }
-        }
-
-        return null;
+        var matchingPalette = fullCandidates.FirstOrDefault(
+            full => shortPalettes.Any(half => full.AsSpan(0, 200).SequenceEqual(half)));
+        return matchingPalette == null ? null : ToRgbaPalette(matchingPalette);
     }
 
     private static byte[] ToRgbaPalette(ReadOnlySpan<byte> bgr555)

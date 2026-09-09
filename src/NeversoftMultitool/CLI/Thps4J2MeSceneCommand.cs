@@ -12,7 +12,7 @@ public static class Thps4J2MeSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "Verified THPS4 J2ME Contents directory, including original classes" };
+        { Description = "Verified THPS4 J2ME Contents directory, including original classes" };
         var output = new Option<string>("-o", "--output")
         {
             DefaultValueFactory = _ => "TestOutput/thps4-j2me-scene",
@@ -20,9 +20,9 @@ public static class Thps4J2MeSceneCommand
         };
         var scene = new Option<int?>("--scene") { Description = "0=alc, 1=cal; default exports both backgrounds" };
         var facing = new Option<int>("--facing")
-            { DefaultValueFactory = _ => 1, Description = "Normal rider direction: 0=tl, 1=tr" };
+        { DefaultValueFactory = _ => 1, Description = "Normal rider direction: 0=tl, 1=tr" };
         var sequence = new Option<int>("--sequence")
-            { DefaultValueFactory = _ => 1, Description = "Authored normal-rider sequence index" };
+        { DefaultValueFactory = _ => 1, Description = "Authored normal-rider sequence index" };
         var step = new Option<int>("--step")
         {
             DefaultValueFactory = _ => 0,

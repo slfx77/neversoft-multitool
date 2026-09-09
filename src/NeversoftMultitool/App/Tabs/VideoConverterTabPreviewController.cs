@@ -172,7 +172,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         // Converted previews cache on disk keyed by source identity, so a file
         // previewed in an earlier session plays instantly.
         var cachePath = GetPreviewCachePath(entry);
-        string? mp4Path = null;
+        string? mp4Path;
         if (File.Exists(cachePath))
         {
             mp4Path = cachePath;

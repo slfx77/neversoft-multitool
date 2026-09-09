@@ -14,13 +14,13 @@ public static class P8PoseRenderCommand
         var input = new Argument<string>("input") { Description = "Original Project 8 J2ME JAR" };
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/p8-pose-render" };
         var clip = new Option<int>("--clip")
-            { DefaultValueFactory = _ => 3, Description = "Native clip ID from p8-poses" };
+        { DefaultValueFactory = _ => 3, Description = "Native clip ID from p8-poses" };
         var phase = new Option<int>("--phase")
-            { Description = "Native 16-bit clip phase (looping clips wrap; clamped clips clamp)" };
+        { Description = "Native 16-bit clip phase (looping clips wrap; clamped clips clamp)" };
         var mirror = new Option<bool>("--mirror")
-            { Description = "Reflect evaluated joints horizontally before component selection" };
+        { Description = "Reflect evaluated joints horizontally before component selection" };
         var viewport = new Option<bool>("--viewport")
-            { Description = "Clip to the authored handset canvas; default preserves full sprite bounds" };
+        { Description = "Clip to the authored handset canvas; default preserves full sprite bounds" };
         var playerX = new Option<int>("--player-x") { Description = "Source player/path X position" };
         var playerY = new Option<int>("--player-y") { Description = "Source player/path Y position" };
         var cameraX = new Option<int>("--camera-x") { Description = "Source camera X position" };

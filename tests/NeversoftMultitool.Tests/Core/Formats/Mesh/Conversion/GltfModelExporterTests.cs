@@ -100,7 +100,9 @@ public sealed class GltfModelExporterTests
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 
@@ -333,7 +335,9 @@ public sealed class GltfModelExporterTests
         Assert.All(attributes.Keys, static name =>
         {
             if (name.StartsWith('_'))
+            {
                 Assert.Equal(PsxAnimatedVertexColor1Texture1.ColorAttributeName, name);
+            }
         });
 
         using var json = ReadGlbJson(glbBytes);

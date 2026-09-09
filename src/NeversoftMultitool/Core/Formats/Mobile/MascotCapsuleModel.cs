@@ -125,9 +125,12 @@ public sealed class MascotCapsuleModel
                 var axis = reader.ReadBits(3);
                 normals[i] = axis switch
                 {
-                    0 => new IntVector(64, 0, 0), 1 => new IntVector(0, 64, 0),
-                    2 => new IntVector(0, 0, 64), 3 => new IntVector(-64, 0, 0),
-                    4 => new IntVector(0, -64, 0), 5 => new IntVector(0, 0, -64),
+                    0 => new IntVector(64, 0, 0),
+                    1 => new IntVector(0, 64, 0),
+                    2 => new IntVector(0, 0, 64),
+                    3 => new IntVector(-64, 0, 0),
+                    4 => new IntVector(0, -64, 0),
+                    5 => new IntVector(0, 0, -64),
                     _ => throw new InvalidDataException("Invalid MBAC axis normal")
                 };
             }
@@ -238,11 +241,23 @@ public sealed class MascotCapsuleModel
 
         return new MascotCapsuleModel
         {
-            Formats = formats, Patterns = patterns, Vertices = vertices, Normals = normals,
-            Polygons = polygons, Bones = bones, Footer = data[^20..].ToArray(), FooterOffset = data.Length - 20,
-            VertexOffset = vertexOffset, NormalOffset = normalOffset, PolygonOffset = polygonOffset,
-            BoneOffset = boneOffset, MaterialBits = materialBits, IndexBits = indexBits, UvBits = uvBits,
-            TriangleCount = triangles, QuadCount = quads,
+            Formats = formats,
+            Patterns = patterns,
+            Vertices = vertices,
+            Normals = normals,
+            Polygons = polygons,
+            Bones = bones,
+            Footer = data[^20..].ToArray(),
+            FooterOffset = data.Length - 20,
+            VertexOffset = vertexOffset,
+            NormalOffset = normalOffset,
+            PolygonOffset = polygonOffset,
+            BoneOffset = boneOffset,
+            MaterialBits = materialBits,
+            IndexBits = indexBits,
+            UvBits = uvBits,
+            TriangleCount = triangles,
+            QuadCount = quads,
             SectionPadding = [vertexPadding, normalPadding, polygonPadding]
         };
     }

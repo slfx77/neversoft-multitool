@@ -262,7 +262,10 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
             .ToArray();
         var builder = new SyntheticQbBuilder();
         for (var index = 0; index < templates.Length - 1; index++)
+        {
             builder.Global(templates[index], Struct(Flag(templates[index + 1])));
+        }
+
         var qb = builder
             .Global(templates[^1], ProfileTemplate(profile))
             .Global(Hash("Z_TEST_NodeArray"), Array(ProfileNode(templates[0], "plant")))
@@ -426,7 +429,10 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
     {
         var tokens = new List<QbToken> { Token(QbTokenType.StartStruct) };
         foreach (var member in members)
+        {
             tokens.AddRange(member);
+        }
+
         tokens.Add(Token(QbTokenType.EndStruct));
         return tokens;
     }
@@ -435,7 +441,10 @@ public sealed class Ps2WorldzoneQbObjectResolverTests
     {
         var tokens = new List<QbToken> { Token(QbTokenType.StartArray) };
         foreach (var value in values)
+        {
             tokens.AddRange(value);
+        }
+
         tokens.Add(Token(QbTokenType.EndArray));
         return tokens;
     }

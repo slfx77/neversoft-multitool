@@ -15,7 +15,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THUG2 PS2 shipping levels.qb is not available");
-        var levelsRoot = GetLevelsRoot(manifest!);
+        var levelsRoot = GetLevelsRoot(manifest);
         var allScenes = FindScenes(levelsRoot);
         var mains = allScenes
             .Select(path => (
@@ -89,7 +89,9 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                     var material = document.Materials[primitive.MaterialIndex];
                     Assert.StartsWith(expectedPrefix, material.Name, StringComparison.Ordinal);
                     if (material.TextureIndex is not { } textureIndex)
+                    {
                         continue;
+                    }
 
                     var texture = document.Textures[textureIndex];
                     Assert.StartsWith(expectedPrefix, texture.Name, StringComparison.Ordinal);
@@ -122,7 +124,10 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             Assert.True(documentLevelBoundMaterialCount > 0);
 
             if (ownership.IsNetworkVariant)
+            {
                 networkCount++;
+            }
+
             triangleCount += document.TriangleCount;
         }
 
@@ -139,7 +144,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         Assert.SkipWhen(buildRoot == null, "THUG2 PS2 final build is not available");
-        var wadPath = Path.Combine(buildRoot!, "DATAP.WAD");
+        var wadPath = Path.Combine(buildRoot, "DATAP.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG2 PS2 DATAP.WAD is not available");
 
         ArchiveAssetBackend? backend = null;
@@ -147,7 +152,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var candidates = backend!.Entries
+            var candidates = backend.Entries
                 .Where(static entry => IsDirectLevelScene(entry.FullName))
                 .Select(entry =>
                 {
@@ -210,13 +215,20 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
                     Assert.InRange(material.TextureIndex!.Value, 0, document.Textures.Count - 1);
                     boundMaterialCount++;
                     if (material.Name.StartsWith("sky__", StringComparison.Ordinal))
+                    {
                         skyBoundMaterialCount++;
+                    }
                     else
+                    {
                         levelBoundMaterialCount++;
+                    }
                 }
 
                 if (ownership.IsNetworkVariant)
+                {
                     networkCount++;
+                }
+
                 triangleCount += document.TriangleCount;
                 emittedTextureCount += document.Textures.Count;
             }
@@ -243,8 +255,8 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             "THUG2 PS2 training normal and network GEOMs are not both available");
 
         var parser = new MeshModelParser();
-        var normal = Parse(parser, normalPath!);
-        var network = Parse(parser, networkPath!);
+        var normal = Parse(parser, normalPath);
+        var network = Parse(parser, networkPath);
         var normalOwnership = Assert.Single(
             normal.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
         var networkOwnership = Assert.Single(
@@ -299,12 +311,12 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             temp.Path, "standalone", "tr.geom.ps2");
         var contextFreeTexture = Path.Combine(
             temp.Path, "standalone", "tr.tex.ps2");
-        CopyFile(manifest!, copiedManifest);
-        CopyFile(menuManifest!, copiedMenuManifest);
-        CopyFile(sourceMain!, canonicalMain);
-        CopyFile(sourceMainTexture!, canonicalMainTexture);
-        CopyFile(sourceMain!, contextFreeMain);
-        CopyFile(sourceMainTexture!, contextFreeTexture);
+        CopyFile(manifest, copiedManifest);
+        CopyFile(menuManifest, copiedMenuManifest);
+        CopyFile(sourceMain, canonicalMain);
+        CopyFile(sourceMainTexture, canonicalMainTexture);
+        CopyFile(sourceMain, contextFreeMain);
+        CopyFile(sourceMainTexture, contextFreeTexture);
 
         if (materializeMalformedSky)
         {
@@ -366,22 +378,22 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             temp.Path, "DATAP", "levels", "tr_sky", "tr_sky.geom.ps2");
         var canonicalSkyTexture = Path.Combine(
             temp.Path, "DATAP", "levels", "tr_sky", "tr_sky.tex.ps2");
-        CopyFile(manifest!, Path.Combine(
+        CopyFile(manifest, Path.Combine(
             temp.Path, "DATAP", "scripts", "game", "levels.qb"));
-        CopyFile(menuManifest!, Path.Combine(
+        CopyFile(menuManifest, Path.Combine(
             temp.Path,
             "DATAP",
             "scripts",
             "game",
             "menu",
             "gamemenu_levelselect.qb"));
-        CopyFile(sourceMain!, canonicalMain);
-        CopyFile(sourceSky!, canonicalSky);
-        CopyFile(sourceSkyTexture!, canonicalSkyTexture);
+        CopyFile(sourceMain, canonicalMain);
+        CopyFile(sourceSky, canonicalSky);
+        CopyFile(sourceSkyTexture, canonicalSkyTexture);
 
         // The ordinary standalone path can discover this PRE-shaped fallback.
         // The authored composition must use only the selected GEOM's directory.
-        CopyFile(sourceMainTexture!, Path.Combine(
+        CopyFile(sourceMainTexture, Path.Combine(
             temp.Path,
             "pre",
             "trScn",
@@ -406,13 +418,16 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
         cancelled.Cancel();
 
         Assert.Throws<OperationCanceledException>(() =>
-            Parse(new MeshModelParser(), main!, cancelled.Token));
+            Parse(new MeshModelParser(), main, cancelled.Token));
     }
 
     private string? FindBuildRoot()
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var root = Path.Combine(paths.SampleBuildsDir, Build);
         return Directory.Exists(root) ? root : null;
     }
@@ -518,7 +533,7 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             FileName = source.EntryName,
             OutputStem = Path.GetFileName(path)[..^SceneSuffix.Length],
             SourceKind = ModelSourceKind.Ps2Geom,
-            CancellationToken = cancellationToken == default
+            CancellationToken = cancellationToken == CancellationToken.None
                 ? TestContext.Current.CancellationToken
                 : cancellationToken
         });
@@ -561,7 +576,9 @@ public sealed class Thug2Ps2LevelCompositionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

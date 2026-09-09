@@ -129,7 +129,9 @@ public class Thug2PcSndDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -150,7 +152,9 @@ public class Thug2PcSndDecoderTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -181,7 +185,7 @@ public class Thug2PcSndDecoderTests
         var path = _paths.FindSampleFile(WindowsBuild, fileName);
         Assert.SkipWhen(path is null, $"{fileName} not present in Sample/Builds");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         Assert.True(RiffWaveReader.TryRead(data, out var info));
         Assert.Equal(sampleRate, info.SampleRate);
         Assert.Equal(sampleCount * sizeof(short), info.AvgBytesPerSec);
@@ -215,7 +219,9 @@ public class Thug2PcSndDecoderTests
                 var pcm = Thug2PcSndCodec.Decode(data.AsSpan(info.DataOffset, info.DataLength), sampleCount);
                 totalSamples += pcm.Length;
                 if (Thug2PcSndDecoder.Probe(data) == null)
+                {
                     errors.Add($"{Path.GetFileName(path)}: decoder probe rejected valid corpus file");
+                }
             }
             catch (Exception ex)
             {
@@ -258,7 +264,9 @@ public class Thug2PcSndDecoderTests
             writer.Write(payload.Length);
             writer.Write(payload);
             if ((payload.Length & 1) != 0)
+            {
                 writer.Write((byte)0);
+            }
         }
 
         using var file = new MemoryStream();

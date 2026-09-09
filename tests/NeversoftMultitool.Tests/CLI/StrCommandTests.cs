@@ -49,23 +49,19 @@ public sealed class StrCommandTests
         "AFS\0"u8.CopyTo(afsHeader);
         File.WriteAllBytes(Path.Combine(rejected, "[archive].STR"), afsHeader);
         var calls = 0;
+        Func<string, string, CancellationToken, SfdConvertResult> convert = (_, _, _) =>
+        {
+            calls++;
+            throw new InvalidOperationException("Converter must not run");
+        };
 
-        Assert.Equal(1, Execute(missing, missingOutput, Convert));
-        Assert.Equal(0, Execute(empty, emptyOutput, Convert));
-        Assert.Equal(0, Execute(rejected, rejectedOutput, Convert));
+        Assert.Equal(1, Execute(missing, missingOutput, convert));
+        Assert.Equal(0, Execute(empty, emptyOutput, convert));
+        Assert.Equal(0, Execute(rejected, rejectedOutput, convert));
         Assert.Equal(0, calls);
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
         Assert.False(Directory.Exists(rejectedOutput));
-
-        SfdConvertResult Convert(
-            string _file,
-            string _output,
-            CancellationToken _cancellationToken)
-        {
-            calls++;
-            throw new InvalidOperationException("Converter must not run");
-        }
     }
 
     [Fact]
@@ -146,7 +142,9 @@ public sealed class StrCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

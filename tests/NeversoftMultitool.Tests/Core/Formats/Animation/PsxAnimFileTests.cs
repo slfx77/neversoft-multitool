@@ -16,7 +16,7 @@ public class PsxAnimFileTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, "carnage.psx");
         Assert.SkipWhen(path == null, "carnage.psx not found in sample builds");
 
-        var (psxFile, animFile) = ParseAnimFile(path!);
+        var (psxFile, animFile) = ParseAnimFile(path);
 
         // Carnage ships a 0x2C (DecompressStream-compressed) hier/anim chunk
         // with 39 declared streams. The previous parser saw 44 only because it
@@ -47,7 +47,7 @@ public class PsxAnimFileTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, "blackcat.psx");
         Assert.SkipWhen(path == null, "blackcat.psx not found in sample builds");
 
-        var (_, animFile) = ParseAnimFile(path!);
+        var (_, animFile) = ParseAnimFile(path);
 
         // Blackcat: 14 declared streams (not 44 — see the carnage comment for
         // why the old number was an off-by-8 misread). All 14 validate cleanly
@@ -66,7 +66,7 @@ public class PsxAnimFileTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps2ProtoBuild, "hawk2.psx");
         Assert.SkipWhen(path == null, "hawk2.psx not found in sample builds");
 
-        var (psxFile, animFile) = ParseAnimFile(path!);
+        var (psxFile, animFile) = ParseAnimFile(path);
 
         // THPS2 prototype hawk2.psx ships its anim data in a v1 (0x2A) chunk:
         // 19 bones × 29 frames × 24 bytes per SMatrix = 13,224 bytes, exactly
@@ -94,7 +94,7 @@ public class PsxAnimFileTests(TestPaths paths)
         var path = paths.FindSampleFile(ApocalypseBuild, "croc.psx");
         Assert.SkipWhen(path == null, "croc.psx not found in sample builds");
 
-        var (_, animFile) = ParseAnimFile(path!);
+        var (_, animFile) = ParseAnimFile(path);
 
         // Apocalypse character files ship as v1 hier/anim (chunk tag 0x2A) —
         // uncompressed 24-byte SMatrix per bone per frame. Previously the
@@ -113,7 +113,7 @@ public class PsxAnimFileTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, "spidey.psx");
         Assert.SkipWhen(path == null, "spidey.psx not found in sample builds");
 
-        var (psxFile, animFile) = ParseAnimFile(path!);
+        var (psxFile, animFile) = ParseAnimFile(path);
 
         Assert.Equal(PsxAnimLayoutVariant.Monolithic, animFile.Layout);
         Assert.Equal(PsxAnimationFormatRevision.CompressedV2ExtendedSlots, animFile.FormatRevision);

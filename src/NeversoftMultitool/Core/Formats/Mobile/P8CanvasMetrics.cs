@@ -21,10 +21,11 @@ internal static class P8CanvasMetrics
 
         reader.Skip(4);
         var pool = new Constant[reader.U16()];
-        for (var index = 1; index < pool.Length; index++)
+        var poolIndex = 1;
+        while (poolIndex < pool.Length)
         {
             var tag = reader.U8();
-            pool[index] = tag switch
+            pool[poolIndex] = tag switch
             {
                 1 => new Constant(tag, Encoding.UTF8.GetString(reader.Bytes(reader.U16())), 0, 0),
                 3 or 4 => new Constant(tag, null, unchecked((int)reader.U32()), 0),
@@ -34,15 +35,12 @@ internal static class P8CanvasMetrics
                 15 => new Constant(tag, null, reader.U8(), reader.U16()),
                 _ => throw Invalid()
             };
-            if (tag is 5 or 6)
+            if (tag is 5 or 6 && poolIndex + 1 >= pool.Length)
             {
-                if (index + 1 >= pool.Length)
-                {
-                    throw Invalid();
-                }
-
-                index++;
+                throw Invalid();
             }
+
+            poolIndex += tag is 5 or 6 ? 2 : 1;
         }
 
         reader.Skip(6);
@@ -59,11 +57,11 @@ internal static class P8CanvasMetrics
         for (var index = 0; index < methods; index++)
         {
             reader.Skip(4);
-            var descriptor = Text(pool, reader.U16());
+            var descriptor = ReadText(pool, reader.U16());
             var attributes = reader.U16();
             for (var attribute = 0; attribute < attributes; attribute++)
             {
-                var name = Text(pool, reader.U16());
+                var name = ReadText(pool, reader.U16());
                 var bytes = reader.Bytes(reader.Length());
                 if (descriptor != "(Ljavax/microedition/lcdui/Graphics;IIII)V" || name != "Code")
                 {
@@ -111,11 +109,12 @@ internal static class P8CanvasMetrics
             }
 
             int? literal = null;
-            var operand = length == 2
-                ? code[position + 1]
-                : length >= 3
-                    ? BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..])
-                    : 0;
+            var operand = length switch
+            {
+                2 => code[position + 1],
+                >= 3 => BinaryPrimitives.ReadUInt16BigEndian(code[(position + 1)..]),
+                _ => 0
+            };
             if (opcode is >= 0x02 and <= 0x08)
             {
                 literal = opcode - 3;
@@ -230,7 +229,7 @@ internal static class P8CanvasMetrics
         }
 
         var signature = Get(pool, field.B);
-        return signature.Tag == 12 && Text(pool, signature.B) == descriptor;
+        return signature.Tag == 12 && ReadText(pool, signature.B) == descriptor;
     }
 
     private static bool IsFillRect(Constant[] pool, int index)
@@ -243,8 +242,8 @@ internal static class P8CanvasMetrics
 
         var type = Get(pool, method.A);
         var signature = Get(pool, method.B);
-        return type.Tag == 7 && signature.Tag == 12 && Text(pool, type.A) == "javax/microedition/lcdui/Graphics" &&
-               Text(pool, signature.A) == "fillRect" && Text(pool, signature.B) == "(IIII)V";
+        return type.Tag == 7 && signature.Tag == 12 && ReadText(pool, type.A) == "javax/microedition/lcdui/Graphics" &&
+               ReadText(pool, signature.A) == "fillRect" && ReadText(pool, signature.B) == "(IIII)V";
     }
 
     private static void SkipAttributes(ref Cursor reader)
@@ -262,7 +261,7 @@ internal static class P8CanvasMetrics
         return index > 0 && index < pool.Length && pool[index] is { } value ? value : throw Invalid();
     }
 
-    private static string Text(Constant[] pool, int index)
+    private static string ReadText(Constant[] pool, int index)
     {
         return Get(pool, index).Text ?? throw Invalid();
     }
@@ -276,7 +275,12 @@ internal static class P8CanvasMetrics
 
     private readonly record struct Instruction(byte Opcode, int Operand, int? Literal)
     {
-        public int IntegerLocal => Opcode == 0x15 ? Operand : Opcode is >= 0x1a and <= 0x1d ? Opcode - 0x1a : -1;
+        public int IntegerLocal => Opcode switch
+        {
+            0x15 => Operand,
+            >= 0x1a and <= 0x1d => Opcode - 0x1a,
+            _ => -1
+        };
     }
 
     private ref struct Cursor(ReadOnlySpan<byte> bytes)

@@ -24,6 +24,6 @@ public sealed class NdsSkinAssignment
     public ModelBoneInfluences InfluenceOf(in NdsVertex vertex)
     {
         return ModelBoneInfluences.Single(
-            BoneByProvenance.TryGetValue(vertex.Matrix, out var bone) ? bone : 0);
+            BoneByProvenance.GetValueOrDefault(vertex.Matrix));
     }
 }

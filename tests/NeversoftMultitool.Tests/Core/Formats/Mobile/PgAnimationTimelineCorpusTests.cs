@@ -43,7 +43,11 @@ public sealed class PgAnimationTimelineCorpusTests(TestPaths paths)
             Equal(selected.GetProperty("graph"), file.Graph, options);
             Equal(selected.GetProperty("clipOffsets"), file.Body.Data.ClipOffsets, options);
             Equal(selected.GetProperty("clips"), file.Body.Data.Clips, options);
-            if (referencePackages.Contains(package)) originals.Add(package, file);
+            if (referencePackages.Contains(package))
+            {
+                originals.Add(package, file);
+            }
+
             packages++;
         }
 
@@ -107,7 +111,10 @@ public sealed class PgAnimationTimelineCorpusTests(TestPaths paths)
                     {
                         var values = Values(sample);
                         for (var j = 0; j < values.Length; j++)
+                        {
                             BinaryPrimitives.WriteInt32LittleEndian(encoded.AsSpan(j * 4), values[j]);
+                        }
+
                         digest.AppendData(encoded);
                         states++;
                     }

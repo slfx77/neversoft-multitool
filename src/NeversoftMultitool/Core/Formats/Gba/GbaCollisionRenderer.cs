@@ -41,6 +41,8 @@ public static class GbaCollisionRenderer
         Material,
 
         /// <summary>Highlight cells whose surface is genuinely not flat.</summary>
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "UnusedMember.Global",
+            Justification = "Supported public rasterizer option; the non-material switch arms implement slope tinting even though current application callers use the default mode.")]
         Slope
     }
 
@@ -145,24 +147,24 @@ public static class GbaCollisionRenderer
         for (var y = 0; y < h; y++)
         {
             for (var x = 0; x < w; x++)
-        {
-            var index = y * w + x;
-            materials[index] = grid.SurfaceAt(x, y);
-            var samples = grid.SampleCell(rom, x, y, step);
-            var values = new double[samples.Length];
-            var min = double.MaxValue;
-            var max = double.MinValue;
-            for (var i = 0; i < samples.Length; i++)
             {
-                values[i] = samples[i] / Fixed;
-                min = Math.Min(min, values[i]);
-                max = Math.Max(max, values[i]);
-            }
+                var index = y * w + x;
+                materials[index] = grid.SurfaceAt(x, y);
+                var samples = grid.SampleCell(rom, x, y, step);
+                var values = new double[samples.Length];
+                var min = double.MaxValue;
+                var max = double.MinValue;
+                for (var i = 0; i < samples.Length; i++)
+                {
+                    values[i] = samples[i] / Fixed;
+                    min = Math.Min(min, values[i]);
+                    max = Math.Max(max, values[i]);
+                }
 
-            heights[index] = values;
-            sloped[index] = max - min > 1e-9;
-            // The material's own surface decides, not the raw base-height word.
-            if (max <= OutOfBoundsHeight)
+                heights[index] = values;
+                sloped[index] = max - min > 1e-9;
+                // The material's own surface decides, not the raw base-height word.
+                if (max <= OutOfBoundsHeight)
                 {
                     live[index] = true;
                 }
@@ -226,27 +228,28 @@ public static class GbaCollisionRenderer
         for (var diagonal = 0; diagonal <= w + h - 2; diagonal++)
         {
             for (var gy = 0; gy < h; gy++)
-        {
-            var gx = diagonal - gy;
-            if (gx < 0 || gx >= w)
+            {
+                var gx = diagonal - gy;
+                if (gx < 0 || gx >= w)
                 {
                     continue;
                 }
 
                 var index = gy * w + gx;
-            if (!live[index])
+                if (!live[index])
                 {
                     continue;
                 }
 
-                var baseColor = tint == TintMode.Material
-                ? MaterialColor(materials[index])
-                : sloped[index]
-                    ? new Vector3(214, 128, 60)
-                    : new Vector3(150, 152, 158);
-            DrawCellTop(raster, gx, gy, heights[index], step, baseColor);
-            DrawCellSkirts(raster, gx, gy, w, h, live, heights, step, baseColor);
-        }
+                var baseColor = (tint, sloped[index]) switch
+                {
+                    (TintMode.Material, _) => MaterialColor(materials[index]),
+                    (_, true) => new Vector3(214, 128, 60),
+                    _ => new Vector3(150, 152, 158)
+                };
+                DrawCellTop(raster, gx, gy, heights[index], step, baseColor);
+                DrawCellSkirts(raster, gx, gy, w, h, live, heights, step, baseColor);
+            }
         }
 
         return new GbaCollisionRender(width, height, raster.ToRgba(), omitted);
@@ -262,28 +265,21 @@ public static class GbaCollisionRenderer
         for (var j = 0; j < n; j++)
         {
             for (var i = 0; i < n; i++)
-        {
-            Span<(int I, int J)> quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
-            for (var k = 0; k < 4; k++)
             {
-                var (qi, qj) = quad[k];
-                var hv = values[qj * step + qi];
-                world[k] = new Vector3(
-                    (float)((gx + (double)qi / n) * 3.0), (float)((gy + (double)qj / n) * 3.0), (float)hv);
-                screen[k] = raster.Place(Project(gx, gy, qi, qj, hv));
-            }
+                Span<(int I, int J)> quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+                for (var k = 0; k < 4; k++)
+                {
+                    var (qi, qj) = quad[k];
+                    var hv = values[qj * step + qi];
+                    world[k] = new Vector3(
+                        (float)((gx + (double)qi / n) * 3.0), (float)((gy + (double)qj / n) * 3.0), (float)hv);
+                    screen[k] = raster.Place(Project(gx, gy, qi, qj, hv));
+                }
 
-            foreach (var (a, b, c) in (ReadOnlySpan<(int, int, int)>)[(0, 1, 2), (0, 2, 3)])
-            {
-                var normal = Vector3.Cross(world[b] - world[a], world[c] - world[a]);
-                if (normal.LengthSquared() < 1e-18f)
-                    {
-                        normal = Vector3.UnitZ;
-                    }
-                    else
-                    {
-                        normal = Vector3.Normalize(normal);
-                    }
+                foreach (var (a, b, c) in (ReadOnlySpan<(int, int, int)>)[(0, 1, 2), (0, 2, 3)])
+                {
+                    var normal = Vector3.Cross(world[b] - world[a], world[c] - world[a]);
+                    normal = normal.LengthSquared() < 1e-18f ? Vector3.UnitZ : Vector3.Normalize(normal);
 
                     if (normal.Z < 0)
                     {
@@ -291,9 +287,9 @@ public static class GbaCollisionRenderer
                     }
 
                     var shade = 0.28 + 0.72 * Math.Max(0.0, Vector3.Dot(normal, Light));
-                raster.Triangle(screen[a], screen[b], screen[c], baseColor * (float)shade);
+                    raster.Triangle(screen[a], screen[b], screen[c], baseColor * (float)shade);
+                }
             }
-        }
         }
     }
 
@@ -415,26 +411,26 @@ public static class GbaCollisionRenderer
         for (var gy = 0; gy < grid.Height; gy++)
         {
             for (var gx = 0; gx < grid.Width; gx++)
-        {
-            var cell = grid.CellAt(gx, gy);
-            if (IsOutOfBounds(rom, grid, gx, gy))
             {
-                omitted++;
-                continue;
-            }
+                var cell = grid.CellAt(gx, gy);
+                if (IsOutOfBounds(rom, grid, gx, gy))
+                {
+                    omitted++;
+                    continue;
+                }
 
-            var samples = grid.SampleCell(rom, gx, gy, step);
-            var tint = MaterialColor(cell.Material);
+                var samples = grid.SampleCell(rom, gx, gy, step);
+                var tint = MaterialColor(cell.Material);
 
-            (double X, double Y) At(int i, int j)
-            {
-                var (wx, wy) = GbaLevelArtProjection.CellSamplePosition(gx, gy, i, j, n);
-                return GbaLevelArtProjection.Project(
-                    origin.Value, wx, wy, samples[j * step + i] / Fixed);
-            }
+                (double X, double Y) At(int i, int j)
+                {
+                    var (wx, wy) = GbaLevelArtProjection.CellSamplePosition(gx, gy, i, j, n);
+                    return GbaLevelArtProjection.Project(
+                        origin.Value, wx, wy, samples[j * step + i] / Fixed);
+                }
 
-            // Tint the cell's curved footprint.
-            for (var j = 0; j < n; j++)
+                // Tint the cell's curved footprint.
+                for (var j = 0; j < n; j++)
                 {
                     for (var i = 0; i < n; i++)
                     {
@@ -446,10 +442,10 @@ public static class GbaCollisionRenderer
                 // Lattice: the two near edges of every cell (shared edges are then drawn
                 // exactly once), plus the far edges along the grid boundary.
                 for (var t = 0; t < n; t++)
-            {
-                BlendLine(rgba, artWidth, artHeight, At(t, 0), At(t + 1, 0), 0.45);
-                BlendLine(rgba, artWidth, artHeight, At(0, t), At(0, t + 1), 0.45);
-                if (gy == grid.Height - 1)
+                {
+                    BlendLine(rgba, artWidth, artHeight, At(t, 0), At(t + 1, 0), 0.45);
+                    BlendLine(rgba, artWidth, artHeight, At(0, t), At(0, t + 1), 0.45);
+                    if (gy == grid.Height - 1)
                     {
                         BlendLine(rgba, artWidth, artHeight, At(t, n), At(t + 1, n), 0.45);
                     }
@@ -459,7 +455,7 @@ public static class GbaCollisionRenderer
                         BlendLine(rgba, artWidth, artHeight, At(n, t), At(n, t + 1), 0.45);
                     }
                 }
-        }
+            }
         }
 
         return new GbaCollisionRender(artWidth, artHeight, rgba, omitted);
@@ -601,27 +597,27 @@ public static class GbaCollisionRenderer
             for (var y = minY; y < maxY; y++)
             {
                 for (var x = minX; x < maxX; x++)
-            {
-                var px = x + 0.5;
-                var py = y + 0.5;
-                var w0 = ((p1.X - p0.X) * (py - p0.Y) - (px - p0.X) * (p1.Y - p0.Y)) / area;
-                var w1 = ((px - p0.X) * (p2.Y - p0.Y) - (p2.X - p0.X) * (py - p0.Y)) / area;
-                var w2 = 1.0 - w0 - w1;
-                if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6)
+                {
+                    var px = x + 0.5;
+                    var py = y + 0.5;
+                    var w0 = ((p1.X - p0.X) * (py - p0.Y) - (px - p0.X) * (p1.Y - p0.Y)) / area;
+                    var w1 = ((px - p0.X) * (p2.Y - p0.Y) - (p2.X - p0.X) * (py - p0.Y)) / area;
+                    var w2 = 1.0 - w0 - w1;
+                    if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6)
                     {
                         continue;
                     }
 
                     var depth = (float)(w2 * p0.D + w1 * p1.D + w0 * p2.D);
-                var at = y * width + x;
-                if (depth <= _depth[at])
+                    var at = y * width + x;
+                    if (depth <= _depth[at])
                     {
                         continue;
                     }
 
                     _depth[at] = depth;
-                _color[at] = color;
-            }
+                    _color[at] = color;
+                }
             }
         }
 

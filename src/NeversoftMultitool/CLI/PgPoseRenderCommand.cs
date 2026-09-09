@@ -15,11 +15,11 @@ public static class PgPoseRenderCommand
         var output = new Option<string>("-o", "--output") { DefaultValueFactory = _ => "TestOutput/pg-pose-render" };
         var clip = new Option<int>("--clip") { Description = "Clip ID from pg-body" };
         var phase = new Option<int>("--phase")
-            { Description = "Native 16-bit clip phase; looping clips wrap and clamped clips clamp" };
+        { Description = "Native 16-bit clip phase; looping clips wrap and clamped clips clamp" };
         var mirror = new Option<bool>("--mirror")
-            { Description = "Reflect the evaluated joints before selecting body cells" };
+        { Description = "Reflect the evaluated joints before selecting body cells" };
         var viewport = new Option<bool>("--viewport")
-            { Description = "Use the authored handset canvas; default preserves complete sprite bounds" };
+        { Description = "Use the authored handset canvas; default preserves complete sprite bounds" };
         var x = new Option<int>("--player-x") { Description = "Source player/path X position" };
         var y = new Option<int>("--player-y") { Description = "Source player/path Y position" };
         var cameraX = new Option<int>("--camera-x") { Description = "Source camera X position" };

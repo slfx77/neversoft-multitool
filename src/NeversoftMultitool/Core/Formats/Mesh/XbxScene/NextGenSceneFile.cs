@@ -66,9 +66,6 @@ public static class NextGenSceneFile
     private const int StripRestart = 0x7FFF;
     private const uint ThawSkinBufferMagic = 0xCAFEBAB4;
 
-    public static readonly string[] SupportedExtensions =
-        [".skin.xen", ".mdl.xen", ".scn.xen", ".skin.ps3", ".mdl.ps3", ".scn.ps3"];
-
     private static readonly (string Scene, string Vram)[] Ps3VramKinds =
     [
         (".skin.ps3", ".skiv.ps3"), (".mdl.ps3", ".mdv.ps3"), (".scn.ps3", ".scv.ps3")
@@ -630,14 +627,13 @@ public static class NextGenSceneFile
             // only source slot zero has safe portable render semantics today.
             // Later color passes stay beside the auxiliary roles in native
             // metadata until their packed blend words are derived.
-            foreach (var sourcePass in sourcePasses.Where(static pass => pass.IsColorPass))
+            var invalidPassIndex = Array.FindIndex(sourcePasses,
+                static pass => pass.IsColorPass && !IsFinite(pass.Color));
+            if (invalidPassIndex >= 0)
             {
-                if (!IsFinite(sourcePass.Color))
-                {
-                    throw new InvalidDataException(
-                        $"THAW Xbox 360 v3 material 0x{checksum:X8} pass " +
-                        $"{sourcePass.SourceIndex} has a non-finite color");
-                }
+                throw new InvalidDataException(
+                    $"THAW Xbox 360 v3 material 0x{checksum:X8} pass " +
+                    $"{sourcePasses[invalidPassIndex].SourceIndex} has a non-finite color");
             }
 
             var basePass = sourcePasses[0];

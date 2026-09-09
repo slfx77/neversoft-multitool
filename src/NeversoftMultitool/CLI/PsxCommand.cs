@@ -39,15 +39,13 @@ public static class PsxCommand
         command.Options.Add(noDdsOption);
 
         command.SetAction((parseResult, cancellationToken) =>
-        {
-            return Task.FromResult(Execute(
+            Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(subdirsOption),
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(noDdsOption),
-                cancellationToken));
-        });
+                cancellationToken)));
 
         return command;
     }
@@ -98,7 +96,7 @@ public static class PsxCommand
             // still be Error+Skipped, while a non-skipped failure with no message is an
             // incomplete extraction and must also count as an error.
             var failed = result.ErrorMessage is not null
-                         || (!result.Skipped && !result.Success);
+                         || result is { Skipped: false, Success: false };
             if (failed)
             {
                 errors++;

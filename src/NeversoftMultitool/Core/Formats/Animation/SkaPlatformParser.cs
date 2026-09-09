@@ -220,7 +220,7 @@ internal static class SkaPlatformParser
         {
             var rotKeys = new SkaRotationKey[perBoneQCount[bone]];
             var sourceQTicks = retainSourceTicks ? new int[rotKeys.Length] : null;
-            var sourceQWNegative = retainSourceTicks ? new bool[rotKeys.Length] : null;
+            var sourceQwNegative = retainSourceTicks ? new bool[rotKeys.Length] : null;
             var sourceQComponents = retainSourceTicks ? new Vector3[rotKeys.Length] : null;
             for (var k = 0; k < rotKeys.Length; k++)
             {
@@ -255,7 +255,7 @@ internal static class SkaPlatformParser
                 if (sourceQTicks != null)
                 {
                     sourceQTicks[k] = timestamp;
-                    sourceQWNegative![k] = signBit;
+                    sourceQwNegative![k] = signBit;
                     sourceQComponents![k] = new Vector3(qx, qy, qz);
                 }
 
@@ -311,7 +311,7 @@ internal static class SkaPlatformParser
                 BoneNameChecksum = boneNames?[bone],
                 SourceRotationTicks = sourceQTicks,
                 SourceTranslationTicks = sourceTTicks,
-                SourceRotationWNegative = sourceQWNegative,
+                SourceRotationWNegative = sourceQwNegative,
                 SourceRotationComponents = sourceQComponents
             };
         }

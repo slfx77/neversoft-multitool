@@ -6,7 +6,7 @@ internal sealed partial class GsGifInterpreter
 {
     private void InvalidateTextureCacheForFramebufferWrite(GsFramebufferTarget target)
     {
-        if (textureCache.Count == 0)
+        if (_textureCache.Count == 0)
         {
             return;
         }
@@ -23,7 +23,7 @@ internal sealed partial class GsGifInterpreter
         // sub-CLUT precision. Manifested as missing mid-tone alpha values on the
         // bloom-feedback cascade (alpha histogram shows only 0/128, never 80/58/13).
         List<GsTextureCacheKey>? toRemove = null;
-        foreach (var key in textureCache.Keys)
+        foreach (var key in _textureCache.Keys)
         {
             var tbp = (uint)(key.Tex0 & 0x3FFFu);
             var tw = 1u << (int)((key.Tex0 >> 26) & 0xF);
@@ -78,7 +78,7 @@ internal sealed partial class GsGifInterpreter
         {
             foreach (var key in toRemove)
             {
-                textureCache.Remove(key);
+                _textureCache.Remove(key);
             }
         }
     }
@@ -109,23 +109,23 @@ internal sealed partial class GsGifInterpreter
         // PS2 GS dithering: when DTHE=1 and the FB is PSMCT16/16S, add DIMX[y%4][x%4]
         // to each colour channel before 5-bit quantization. Eliminates visible banding
         // that otherwise appears as a quantization "grid" over smooth gradients.
-        if ((state.Dthe & 1) != 0 && (target.Psm == Ps2TexPixelDecoder.PSMCT16 || target.Psm == Ps2GsVram.PSMCT16S))
+        if ((_state.Dthe & 1) != 0 && (target.Psm == Ps2TexPixelDecoder.PSMCT16 || target.Psm == Ps2GsVram.PSMCT16S))
         {
-            var dither = DecodeDimx(state.Dimx, x, y);
+            var dither = DecodeDimx(_state.Dimx, x, y);
             r = (byte)Math.Clamp(r + dither, 0, 255);
             g = (byte)Math.Clamp(g + dither, 0, 255);
             b = (byte)Math.Clamp(b + dither, 0, 255);
         }
 
-        vram.WritePixel(target.Fbp, target.Fbw, target.Psm, x, y, r, g, b, a, target.Fbmsk | extraFbmsk);
+        _vram.WritePixel(target.Fbp, target.Fbw, target.Psm, x, y, r, g, b, a, target.Fbmsk | extraFbmsk);
         // Pass state.Texa so PSMCT16/16S write-confirmation reads back match the spec-correct
         // alpha the dst read in BlendPixel will see — same TEXA, same readback value, same probe.
-        var written = vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, state.Texa);
+        var written = _vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, _state.Texa);
         // Mirror the *post-mask, post-readback* bytes into the per-(FBP, FBW, PSM) shadow
         // cache. The cache lets later texture samples pull RT pixels per-FBW-surface instead
         // of going through the shared-VRAM swizzle, which produces FBW-aliasing strips when
         // the same FBP is written at multiple FBWs (THAW bloom pyramid pattern).
-        renderTargetCache.WritePixel(target.Fbp, target.Fbw, target.Psm, x, y,
+        _renderTargetCache.WritePixel(target.Fbp, target.Fbw, target.Psm, x, y,
             written.R, written.G, written.B, written.A);
         return new GsSample(written.R, written.G, written.B, written.A);
     }
@@ -200,7 +200,7 @@ internal sealed partial class GsGifInterpreter
 
         // Pass state.Texa so PSMCT16/16S Cd reads during ABE blending get the spec-correct
         // alpha (TA0/TA1 expansion with AEM rule) instead of the binary 0/255.
-        var rgba = vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, state.Texa);
+        var rgba = _vram.ReadPixelRgba(target.Fbp, target.Fbw, target.Psm, x, y, _state.Texa);
         pixel = new GsSample(rgba.R, rgba.G, rgba.B, rgba.A);
         return true;
     }
@@ -229,7 +229,7 @@ internal sealed partial class GsGifInterpreter
             return framebufferPixel;
         }
 
-        if (renderTargetCache.TryReadScreenSpacePixel(target.Fbp, target.Fbw, target.Psm, x, y, out var rgba))
+        if (_renderTargetCache.TryReadScreenSpacePixel(target.Fbp, target.Fbw, target.Psm, x, y, out var rgba))
         {
             return new GsSample(rgba.R, rgba.G, rgba.B, rgba.A);
         }
@@ -239,27 +239,27 @@ internal sealed partial class GsGifInterpreter
 
     private bool ShouldProbe(int x, int y, GsFramebufferTarget target)
     {
-        if (options.PixelProbe == null)
+        if (_options.PixelProbe == null)
         {
             return false;
         }
 
-        if (options.ProbeX.HasValue && options.ProbeX.Value != x)
+        if (_options.ProbeX.HasValue && _options.ProbeX.Value != x)
         {
             return false;
         }
 
-        if (options.ProbeY.HasValue && options.ProbeY.Value != y)
+        if (_options.ProbeY.HasValue && _options.ProbeY.Value != y)
         {
             return false;
         }
 
-        if (options.ProbeFbp.HasValue && options.ProbeFbp.Value != target.Fbp)
+        if (_options.ProbeFbp.HasValue && _options.ProbeFbp.Value != target.Fbp)
         {
             return false;
         }
         // Require at least one filter to avoid emitting probe events for every pixel.
-        return options.ProbeX.HasValue || options.ProbeY.HasValue || options.ProbeFbp.HasValue;
+        return _options.ProbeX.HasValue || _options.ProbeY.HasValue || _options.ProbeFbp.HasValue;
     }
 
     private void EmitPixelProbe(
@@ -282,7 +282,7 @@ internal sealed partial class GsGifInterpreter
         GsSample? preBlendDst,
         GsSample written)
     {
-        if (options.PixelProbe == null)
+        if (_options.PixelProbe == null)
         {
             return;
         }
@@ -291,7 +291,7 @@ internal sealed partial class GsGifInterpreter
             x,
             y,
             primitive,
-            renderAudit.DrawsSeen,
+            _renderAudit.DrawsSeen,
             target.Fbp,
             target.Fbw,
             target.Psm,
@@ -299,8 +299,8 @@ internal sealed partial class GsGifInterpreter
             context.Tex0,
             context.Alpha,
             context.Test,
-            state.Tme,
-            state.Abe,
+            _state.Tme,
+            _state.Abe,
             textureSampled,
             sample.R,
             sample.G,
@@ -324,7 +324,7 @@ internal sealed partial class GsGifInterpreter
             (byte)Math.Clamp((int)written.G, 0, 255),
             (byte)Math.Clamp((int)written.B, 0, 255),
             (byte)Math.Clamp((int)written.A, 0, 255));
-        options.PixelProbe(info);
+        _options.PixelProbe(info);
     }
 
     private static float SelectColor(int selector, float src, float dst)
@@ -333,7 +333,6 @@ internal sealed partial class GsGifInterpreter
         {
             0 => src,
             1 => dst,
-            2 => 0f,
             _ => 0f
         };
     }
@@ -354,9 +353,9 @@ internal sealed partial class GsGifInterpreter
     private void ApplyFog(float fog, ref float r, ref float g, ref float b)
     {
         var sourceWeight = Math.Clamp(fog / 256f, 0f, 1f);
-        var fogR = state.FogColor & 0xFF;
-        var fogG = (state.FogColor >> 8) & 0xFF;
-        var fogB = (state.FogColor >> 16) & 0xFF;
+        var fogR = _state.FogColor & 0xFF;
+        var fogG = (_state.FogColor >> 8) & 0xFF;
+        var fogB = (_state.FogColor >> 16) & 0xFF;
         r = MathF.Truncate(fogR + (r - fogR) * sourceWeight);
         g = MathF.Truncate(fogG + (g - fogG) * sourceWeight);
         b = MathF.Truncate(fogB + (b - fogB) * sourceWeight);
@@ -383,7 +382,7 @@ internal sealed partial class GsGifInterpreter
         out float srcB,
         out float srcA)
     {
-        if (!state.Tme)
+        if (!_state.Tme)
         {
             srcR = Math.Clamp(vR, 0f, 255f);
             srcG = Math.Clamp(vG, 0f, 255f);
@@ -444,10 +443,10 @@ internal sealed partial class GsGifInterpreter
         // against an empty (all-zero) buffer — they passed everywhere and rendered THROUGH
         // the geometry that should occlude them (THAW street-light bleed-through).
         var key = context.Zbuf & 0x0F0001FFUL;
-        if (!depthBuffers.TryGetValue(key, out var buffer))
+        if (!_depthBuffers.TryGetValue(key, out var buffer))
         {
-            buffer = new float[options.Width * options.Height];
-            depthBuffers[key] = buffer;
+            buffer = new float[_options.Width * _options.Height];
+            _depthBuffers[key] = buffer;
         }
 
         return buffer;
@@ -470,14 +469,14 @@ internal sealed partial class GsGifInterpreter
         if (zpsm != Ps2GsVram.PSMZ32 && zpsm != Ps2GsVram.PSMZ24 &&
             zpsm != Ps2GsVram.PSMZ16 && zpsm != Ps2GsVram.PSMZ16S)
         {
-            renderAudit.DepthVramWritesSkippedPsm++;
+            _renderAudit.DepthVramWritesSkippedPsm++;
             return;
         }
 
         var fbw = (uint)((context.Frame >> 16) & 0x3Fu);
         if (fbw == 0)
         {
-            renderAudit.DepthVramWritesSkippedFbw0++;
+            _renderAudit.DepthVramWritesSkippedFbw0++;
             return;
         }
 
@@ -500,15 +499,15 @@ internal sealed partial class GsGifInterpreter
         var g = (byte)((zi >> 8) & 0xFFu);
         var b = (byte)((zi >> 16) & 0xFFu);
         var a = (byte)((zi >> 24) & 0xFFu);
-        vram.WritePixel(zbp, fbw, zpsm, x, y, r, g, b, a);
-        renderAudit.DepthVramWrites++;
+        _vram.WritePixel(zbp, fbw, zpsm, x, y, r, g, b, a);
+        _renderAudit.DepthVramWrites++;
         if (zpsm == Ps2GsVram.PSMZ16)
         {
-            renderAudit.DepthVramWritesPsm16++;
+            _renderAudit.DepthVramWritesPsm16++;
         }
         else if (zpsm == Ps2GsVram.PSMZ16S)
         {
-            renderAudit.DepthVramWritesPsm16S++;
+            _renderAudit.DepthVramWritesPsm16S++;
         }
     }
 
@@ -604,22 +603,22 @@ internal sealed partial class GsGifInterpreter
     {
         if (context.Scissor == 0)
         {
-            return (0, 0, options.Width - 1, options.Height - 1);
+            return (0, 0, _options.Width - 1, _options.Height - 1);
         }
 
         var x0 = (int)(context.Scissor & 0x7FF);
         var x1 = (int)((context.Scissor >> 16) & 0x7FF);
         var y0 = (int)((context.Scissor >> 32) & 0x7FF);
         var y1 = (int)((context.Scissor >> 48) & 0x7FF);
-        x0 = (int)MathF.Floor(x0 * options.CoordinateScaleX);
-        y0 = (int)MathF.Floor(y0 * options.CoordinateScaleY);
-        x1 = (int)MathF.Ceiling((x1 + 1) * options.CoordinateScaleX) - 1;
-        y1 = (int)MathF.Ceiling((y1 + 1) * options.CoordinateScaleY) - 1;
+        x0 = (int)MathF.Floor(x0 * _options.CoordinateScaleX);
+        y0 = (int)MathF.Floor(y0 * _options.CoordinateScaleY);
+        x1 = (int)MathF.Ceiling((x1 + 1) * _options.CoordinateScaleX) - 1;
+        y1 = (int)MathF.Ceiling((y1 + 1) * _options.CoordinateScaleY) - 1;
         return (
-            Math.Clamp(x0, 0, options.Width - 1),
-            Math.Clamp(y0, 0, options.Height - 1),
-            Math.Clamp(x1, 0, options.Width - 1),
-            Math.Clamp(y1, 0, options.Height - 1));
+            Math.Clamp(x0, 0, _options.Width - 1),
+            Math.Clamp(y0, 0, _options.Height - 1),
+            Math.Clamp(x1, 0, _options.Width - 1),
+            Math.Clamp(y1, 0, _options.Height - 1));
     }
 
     private float InterpolateTextureCoordinate(
@@ -633,7 +632,7 @@ internal sealed partial class GsGifInterpreter
         float w1,
         float w2)
     {
-        if (state.Fst)
+        if (_state.Fst)
         {
             return aValue * w0 + bValue * w1 + cValue * w2;
         }
@@ -649,7 +648,7 @@ internal sealed partial class GsGifInterpreter
 
     private float PointTextureCoordinate(float value, float q)
     {
-        if (state.Fst || MathF.Abs(q) < 0.000001f)
+        if (_state.Fst || MathF.Abs(q) < 0.000001f)
         {
             return value;
         }

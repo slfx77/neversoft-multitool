@@ -28,8 +28,7 @@ public sealed class PgSceneData
         ArgumentNullException.ThrowIfNull(bindings);
         token.ThrowIfCancellationRequested();
         if (resources.Count is < 1 or > 256 || resources.Any(p =>
-                                                p.Key is < 0 or > 255 || p.Value == null ||
-                                                p.Value.Length > 2 * 1024 * 1024)
+                                                p.Key is < 0 or > 255 || ResourceLength(p.Value) > 2 * 1024 * 1024)
                                             || resources.Sum(p => (long)p.Value.Length) > 16 * 1024 * 1024)
         {
             throw Invalid("Resource inventory exceeds supported byte or ID bounds.");
@@ -215,7 +214,7 @@ public sealed class PgSceneData
         foreach (var binding in bindings.Collectibles)
         {
             var data = Required(binding.ResourceId);
-            if (data.Length < 24 || data[0] != 0x89 || !data.AsSpan(1, 7).SequenceEqual("PNG\r\n\x1a\n"u8))
+            if (data.Length < 24 || data[0] != 0x89 || !data.AsSpan(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8))
             {
                 throw Invalid("Collectible override must be an original PNG.");
             }
@@ -242,9 +241,14 @@ public sealed class PgSceneData
 
         return new PgSceneData
         {
-            Bindings = bindings with { Collectibles = bindings.Collectibles.ToArray() }, Scales = layerScales,
-            Visibility = visibility.ToArray(), Definitions = definitions, Areas = areas, Backdrops = backdrops,
-            ImageBanks = banks, Collectibles = collectibles,
+            Bindings = bindings with { Collectibles = bindings.Collectibles.ToArray() },
+            Scales = layerScales,
+            Visibility = visibility.ToArray(),
+            Definitions = definitions,
+            Areas = areas,
+            Backdrops = backdrops,
+            ImageBanks = banks,
+            Collectibles = collectibles,
             Resources = retained.Select(pair => new PgSceneResource(pair.Key, Hash(pair.Value), pair.Value)).ToArray()
         };
     }
@@ -414,6 +418,11 @@ public sealed class PgSceneData
         {
             throw Invalid("Scene record exceeds its resource bounds.");
         }
+    }
+
+    private static int ResourceLength(byte[]? bytes)
+    {
+        return bytes?.Length ?? throw Invalid("Resource inventory exceeds supported byte or ID bounds.");
     }
 
     private static InvalidDataException Invalid(string message)

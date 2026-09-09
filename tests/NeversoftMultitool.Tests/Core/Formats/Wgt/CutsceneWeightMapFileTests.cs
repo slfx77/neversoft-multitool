@@ -298,7 +298,9 @@ public sealed class CutsceneWeightMapFileTests(TestPaths paths)
         finally
         {
             if (File.Exists(output))
+            {
                 File.Delete(output);
+            }
         }
     }
 
@@ -426,9 +428,14 @@ public sealed class CutsceneWeightMapFileTests(TestPaths paths)
             }
 
             if (file.Platform == CutsceneWeightMapPlatform.Ps2)
+            {
                 ps2Accepted++;
+            }
             else
+            {
                 xboxAccepted++;
+            }
+
             uniquePayloads.Add(document.SerializedSha256);
         }
 
@@ -502,7 +509,9 @@ public sealed class CutsceneWeightMapFileTests(TestPaths paths)
                  || entry.Name.Contains(".wgt.", StringComparison.OrdinalIgnoreCase))
                 && !entry.Name.EndsWith(".wgt.ps2", StringComparison.OrdinalIgnoreCase));
             if (wgtEntries.Length == 0)
+            {
                 continue;
+            }
 
             containersWithWgt++;
             var data = File.ReadAllBytes(cutPath);

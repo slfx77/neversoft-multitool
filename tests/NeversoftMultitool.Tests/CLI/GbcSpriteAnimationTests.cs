@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -69,7 +70,9 @@ public sealed class GbcSpriteAnimationTests(TestPaths paths)
                     canvas.GetProperty("pixelOriginOffsetY").GetInt32(), y);
                 var small = new byte[smallWidth * smallHeight * 4];
                 for (var row = 0; row < smallHeight; row++)
+                {
                     rgba.AsSpan(((y + row) * width + x) * 4, smallWidth * 4).CopyTo(small.AsSpan(row * smallWidth * 4));
+                }
                 // Expected isolated pixels come from the independent Python
                 // sprite fixture, not a second production rendering call.
                 var frame = sourceGolden.RootElement.GetProperty("contexts")[context].GetProperty("frames")[
@@ -79,9 +82,15 @@ public sealed class GbcSpriteAnimationTests(TestPaths paths)
                 Assert.Equal(reference.GetProperty("rgbaSha256").GetString(), Hash(small));
                 Assert.Equal(Hash(small), raster.GetProperty("isolatedRgbaSha256").GetString());
                 for (var row = 0; row < height; row++)
-                for (var column = 0; column < width; column++)
-                    if (column < x || column >= x + smallWidth || row < y || row >= y + smallHeight)
-                        Assert.Equal(new byte[4], rgba.AsSpan((row * width + column) * 4, 4).ToArray());
+                {
+                    for (var column = 0; column < width; column++)
+                    {
+                        if (column < x || column >= x + smallWidth || row < y || row >= y + smallHeight)
+                        {
+                            Assert.Equal(new byte[4], rgba.AsSpan((row * width + column) * 4, 4).ToArray());
+                        }
+                    }
+                }
             }
 
             var index = 0;
@@ -204,11 +213,11 @@ public sealed class GbcSpriteAnimationTests(TestPaths paths)
         return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, name)));
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 cartridge unavailable");
-        var original = File.ReadAllBytes(path!);
+        var original = File.ReadAllBytes(path);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-sprite-animation-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -220,14 +229,7 @@ public sealed class GbcSpriteAnimationTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-sprite-animation-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected sprite animation test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-sprite-animation-test-");
         }
     }
 

@@ -38,7 +38,11 @@ internal static class ZodiacNativeFixture
     internal static byte[] Prc(byte[] payload)
     {
         using var stream = new MemoryStream();
-        using (var gzip = new GZipStream(stream, CompressionLevel.Fastest, true)) gzip.Write(payload);
+        using (var gzip = new GZipStream(stream, CompressionLevel.Fastest, true))
+        {
+            gzip.Write(payload);
+        }
+
         var compressed = stream.ToArray();
         var prc = new byte[90 + compressed.Length];
         BinaryPrimitives.WriteUInt16BigEndian(prc.AsSpan(32, 2), 1);

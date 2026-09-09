@@ -43,7 +43,7 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
 
         var clips = new HashSet<uint>();
@@ -52,9 +52,13 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
         {
             var name = GobNames.TryResolve(entry.Crc);
             if (NdsModelSet.TryParseAnimationName(name, out var id))
+            {
                 clips.Add(id);
+            }
             else if (NdsModelSet.TryParseGeometryName(name, out var idA, out var idB))
+            {
                 pieces.Add((idA, idB));
+            }
         }
 
         var bindings = NdsCartManifests.ReadAnimationBindings(cart, gob);
@@ -79,8 +83,9 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
             "Tony Hawk's American Sk8land (USA).nds");
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath("vvobj/generated/gob/main.gob")!);
+        Assert.NotNull(gob);
         Assert.Empty(NdsCartManifests.ReadAnimationBindings(cart, gob));
     }
 
@@ -108,7 +113,7 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        var cart = ArchiveAssetBackend.TryOpen(romPath!);
+        var cart = ArchiveAssetBackend.TryOpen(romPath);
         var backend = cart!.TryOpenNested(cart.FileSystem.FindByPath(gobPath)!);
 
         var applicable = 0;
@@ -133,10 +138,16 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 continue;
+            }
+
             var clips = NdsModelCompanions.ReadClips(source);
             if (clips.Count == 0 || !NdsPoseScatter.CanApply(geometry, clips[0].Clip))
+            {
                 continue;
+            }
+
             applicable++;
 
             var document = new MeshModelParser().Parse(new MeshImportRequest
@@ -148,7 +159,9 @@ public sealed class NdsAnimationBindingTests(TestPaths paths)
                 IncludeAllNdsAnimations = true
             });
             if (document.Animations.Count > 0)
+            {
                 baked++;
+            }
         }
 
         Assert.Equal(expectedApplicable, applicable);

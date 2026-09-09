@@ -39,8 +39,14 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
             foreach (var node in file.Nodes.Where(node => node.RawHex != null))
             {
                 rawRecords.Add($"{Path.GetFileName(entry.Name).ToLowerInvariant()}:{node.Index}");
-                if (node.Type == "RAILDEF") Assert.NotNull(node.Position);
-                else Assert.Equal("FFFF", node.RawHex);
+                if (node.Type == "RAILDEF")
+                {
+                    Assert.NotNull(node.Position);
+                }
+                else
+                {
+                    Assert.Equal("FFFF", node.RawHex);
+                }
             }
         }
 
@@ -76,14 +82,21 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         foreach (var entry in files)
         {
             var file = PsxMeshFile.Parse(backend.ReadEntryBytes(entry));
-            if (file == null) continue; // The remaining 19 members are texture libraries.
+            if (file == null)
+            {
+                continue; // The remaining 19 members are texture libraries.
+            }
+
             geometryCount++;
             foreach (var mesh in file.Meshes)
             {
                 Assert.True(mesh.StitchFailureCount == 0, entry.Name);
                 foreach (var vertex in mesh.Vertices)
+                {
                     Assert.True(float.IsFinite(vertex.X) && float.IsFinite(vertex.Y) && float.IsFinite(vertex.Z),
                         entry.Name);
+                }
+
                 foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
                 {
                     Assert.True(face.Index0 < mesh.Vertices.Count && face.Index1 < mesh.Vertices.Count &&
@@ -110,11 +123,23 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         {
             var data = backend.ReadEntryBytes(entry);
             var mesh = PsxMeshFile.Parse(data);
-            if (mesh == null) continue;
+            if (mesh == null)
+            {
+                continue;
+            }
+
             var file = PsxAnimFile.Parse(data, mesh.Objects.Count);
-            if (file == null) continue;
+            if (file == null)
+            {
+                continue;
+            }
+
             banks++;
-            if (file.IsDirectMatrix) directBanks++;
+            if (file.IsDirectMatrix)
+            {
+                directBanks++;
+            }
+
             Assert.Equal(file.NumStreamsDeclared, file.Entries.Count);
             Assert.True(PsxMeshFile.TryGetAnimChunkTag(data, out _, out var chunkOffset));
             var chunkLength = BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(chunkOffset - 4));
@@ -221,9 +246,11 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         using var archive = backend.FileSystem;
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = Source(backend, name), FileName = name,
+            Source = Source(backend, name),
+            FileName = name,
             OutputStem = Path.GetFileNameWithoutExtension(name),
-            SourceKind = ModelSourceKind.Psx, IncludeLevelObjects = true
+            SourceKind = ModelSourceKind.Psx,
+            IncludeLevelObjects = true
         });
         Assert.Equal(triangles, document.TriangleCount);
         Assert.DoesNotContain(document.Meshes, mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal));
@@ -245,7 +272,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         foreach (var index in geometric.ObjectIndices)
         {
             var placement = Assert.Single(placements[index]);
-            var node = Assert.Single(document.Nodes.Where(node => node.Name == $"objects_{index:D3}"));
+            var node = Assert.Single(document.Nodes, node => node.Name == $"objects_{index:D3}");
             Assert.Equal(placement.Transform, node.Transform);
             Assert.Equal(PsxMeshSemantics.ToGltfPosition(PsxMeshSemantics.GetObjectOffset(bank, bank.Objects[index])),
                 node.Transform.Translation);
@@ -277,7 +304,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
             }
 
             Assert.False(NgageSceneProfile.IsKnownTriggerRevision(data.AsSpan(0, data.Length - 1)));
-            Assert.False(NgageSceneProfile.IsKnownTriggerRevision(data.Concat(new byte[] { 0 }).ToArray()));
+            Assert.False(NgageSceneProfile.IsKnownTriggerRevision([.. data, 0]));
         }
     }
 
@@ -292,7 +319,9 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         var files = Directory.GetFiles(directory, "*.trg", SearchOption.TopDirectoryOnly);
         Assert.Equal(expectedFiles, files.Length);
         foreach (var file in files)
+        {
             Assert.False(NgageSceneProfile.IsKnownTriggerRevision(File.ReadAllBytes(file)), file);
+        }
     }
 
     private static ArchiveAssetSource Source(ArchiveAssetBackend backend, string name)
@@ -307,12 +336,12 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().FirstOrDefault(item =>
             item.GetProperty("status").GetString() == "imported" &&
             item.GetProperty("title").GetProperty("platform").GetString() == "N-Gage");
         Assert.SkipWhen(variant.ValueKind == JsonValueKind.Undefined, "Imported N-Gage corpus unavailable.");
-        var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
+        var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
         var path = Directory.GetFiles(directory, "game_data.dz", SearchOption.AllDirectories).Single();
         return Assert.IsType<ArchiveAssetBackend>(ArchiveAssetBackend.TryOpen(path));
     }

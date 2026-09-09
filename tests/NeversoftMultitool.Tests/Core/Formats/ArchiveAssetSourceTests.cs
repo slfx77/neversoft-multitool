@@ -9,9 +9,9 @@ public sealed class ArchiveAssetSourceTests
     public void BackendBasenameLookup_FindsPlaintextHedEntryWhoseNameContainsPath()
     {
         var (wadPath, tempDir) = BuildWadOnDisk(
-            ("pre/a/human.ske.ps2", new byte[] { 0x2A }),
-            ("human.ske.ps2", new byte[] { 0x2B }),
-            ("pre/b/human.ske.ps2", new byte[] { 0x2C }));
+            ("pre/a/human.ske.ps2", [0x2A]),
+            ("human.ske.ps2", [0x2B]),
+            ("pre/b/human.ske.ps2", [0x2C]));
         ArchiveAssetBackend? backend = null;
 
         try
@@ -19,7 +19,7 @@ public sealed class ArchiveAssetSourceTests
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var entry = backend!.FindEntry("human.ske.ps2");
+            var entry = backend.FindEntry("human.ske.ps2");
             var all = backend.FindAllByName("human.ske.ps2");
 
             Assert.NotNull(entry);
@@ -40,9 +40,9 @@ public sealed class ArchiveAssetSourceTests
     public void CompanionLookup_PrefersSelectedEntryDirectoryOverFlatFirstMatch()
     {
         var (wadPath, tempDir) = BuildWadOnDisk(
-            ("models/female/shared.tex.ps2", new byte[] { 0xF0 }),
-            ("models/male/shared.skin.ps2", new byte[] { 0x10 }),
-            ("models/male/shared.tex.ps2", new byte[] { 0xA0 }));
+            ("models/female/shared.tex.ps2", [0xF0]),
+            ("models/male/shared.skin.ps2", [0x10]),
+            ("models/male/shared.tex.ps2", [0xA0]));
         ArchiveAssetBackend? backend = null;
 
         try
@@ -50,9 +50,9 @@ public sealed class ArchiveAssetSourceTests
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var mesh = backend!.FindByPath("models/male/shared.skin.ps2");
+            var mesh = backend.FindByPath("models/male/shared.skin.ps2");
             Assert.NotNull(mesh);
-            var source = new ArchiveAssetSource(backend, mesh!);
+            var source = new ArchiveAssetSource(backend, mesh);
 
             Assert.Equal(new byte[] { 0xA0 }, source.TryReadCompanion("shared.tex.ps2"));
             Assert.True(source.CompanionExists("shared.tex.ps2"));
@@ -68,9 +68,9 @@ public sealed class ArchiveAssetSourceTests
     public void CompanionLookup_NoLocalMatchWithMultipleGlobalCandidates_FailsClosed()
     {
         var (wadPath, tempDir) = BuildWadOnDisk(
-            ("models/female/shared.tex.ps2", new byte[] { 0xF0 }),
-            ("models/neutral/shared.skin.ps2", new byte[] { 0x10 }),
-            ("models/male/shared.tex.ps2", new byte[] { 0xA0 }));
+            ("models/female/shared.tex.ps2", [0xF0]),
+            ("models/neutral/shared.skin.ps2", [0x10]),
+            ("models/male/shared.tex.ps2", [0xA0]));
         ArchiveAssetBackend? backend = null;
 
         try
@@ -78,9 +78,9 @@ public sealed class ArchiveAssetSourceTests
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var mesh = backend!.FindByPath("models/neutral/shared.skin.ps2");
+            var mesh = backend.FindByPath("models/neutral/shared.skin.ps2");
             Assert.NotNull(mesh);
-            var source = new ArchiveAssetSource(backend, mesh!);
+            var source = new ArchiveAssetSource(backend, mesh);
 
             Assert.Null(source.TryReadCompanion("shared.tex.ps2"));
             Assert.False(source.CompanionExists("shared.tex.ps2"));
@@ -96,8 +96,8 @@ public sealed class ArchiveAssetSourceTests
     public void CompanionLookup_NoLocalMatchWithUniqueGlobalCandidate_PreservesFlatFallback()
     {
         var (wadPath, tempDir) = BuildWadOnDisk(
-            ("models/female/shared.tex.ps2", new byte[] { 0xF0 }),
-            ("models/neutral/shared.skin.ps2", new byte[] { 0x10 }));
+            ("models/female/shared.tex.ps2", [0xF0]),
+            ("models/neutral/shared.skin.ps2", [0x10]));
         ArchiveAssetBackend? backend = null;
 
         try
@@ -105,9 +105,9 @@ public sealed class ArchiveAssetSourceTests
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var mesh = backend!.FindByPath("models/neutral/shared.skin.ps2");
+            var mesh = backend.FindByPath("models/neutral/shared.skin.ps2");
             Assert.NotNull(mesh);
-            var source = new ArchiveAssetSource(backend, mesh!);
+            var source = new ArchiveAssetSource(backend, mesh);
 
             Assert.Equal(new byte[] { 0xF0 }, source.TryReadCompanion("shared.tex.ps2"));
             Assert.True(source.CompanionExists("shared.tex.ps2"));
@@ -123,9 +123,9 @@ public sealed class ArchiveAssetSourceTests
     public void CompanionLookup_DuplicateSameDirectoryCandidates_FailsClosed()
     {
         var (wadPath, tempDir) = BuildWadOnDisk(
-            ("models/male/shared.tex.ps2", new byte[] { 0xF0 }),
-            ("models/male/shared.skin.ps2", new byte[] { 0x10 }),
-            ("models/male/shared.tex.ps2", new byte[] { 0xA0 }));
+            ("models/male/shared.tex.ps2", [0xF0]),
+            ("models/male/shared.skin.ps2", [0x10]),
+            ("models/male/shared.tex.ps2", [0xA0]));
         ArchiveAssetBackend? backend = null;
 
         try
@@ -133,9 +133,9 @@ public sealed class ArchiveAssetSourceTests
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var mesh = backend!.FindByPath("models/male/shared.skin.ps2");
+            var mesh = backend.FindByPath("models/male/shared.skin.ps2");
             Assert.NotNull(mesh);
-            var source = new ArchiveAssetSource(backend, mesh!);
+            var source = new ArchiveAssetSource(backend, mesh);
 
             Assert.Null(source.TryReadCompanion("shared.tex.ps2"));
             Assert.False(source.CompanionExists("shared.tex.ps2"));
@@ -151,8 +151,8 @@ public sealed class ArchiveAssetSourceTests
     public void SameDirectoryCompanionLookup_NeverUsesUniqueRemoteFallback()
     {
         var (wadPath, tempDir) = BuildWadOnDisk(
-            ("models/animals/character.skin.ps3", new byte[] { 0x10 }),
-            ("models/other/character.skiv.ps3", new byte[] { 0xF0 }));
+            ("models/animals/character.skin.ps3", [0x10]),
+            ("models/other/character.skiv.ps3", [0xF0]));
         ArchiveAssetBackend? backend = null;
 
         try
@@ -160,9 +160,9 @@ public sealed class ArchiveAssetSourceTests
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
 
-            var mesh = backend!.FindByPath("models/animals/character.skin.ps3");
+            var mesh = backend.FindByPath("models/animals/character.skin.ps3");
             Assert.NotNull(mesh);
-            var source = new ArchiveAssetSource(backend, mesh!);
+            var source = new ArchiveAssetSource(backend, mesh);
 
             // The general API intentionally preserves its unique remote fallback.
             Assert.Equal(new byte[] { 0xF0 }, source.TryReadCompanion("character.skiv.ps3"));

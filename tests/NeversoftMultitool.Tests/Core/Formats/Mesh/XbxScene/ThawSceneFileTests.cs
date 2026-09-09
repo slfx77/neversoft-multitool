@@ -1,12 +1,12 @@
 using NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 
 public sealed class ThawSceneFileTests(TestPaths paths)
 {
     private const string BuildName = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
 
-    // ── IsThawScene ──
+    // â”€â”€ IsThawScene â”€â”€
 
     [Fact]
     public void IsThawScene_WithThawFile_ReturnsTrue()
@@ -35,7 +35,7 @@ public sealed class ThawSceneFileTests(TestPaths paths)
         Assert.False(ThawSceneFile.IsThawScene([]));
     }
 
-    // ── Parse ──
+    // â”€â”€ Parse â”€â”€
 
     [Fact]
     public void Parse_ThawSkinFile_ProducesMeshes()
@@ -55,7 +55,9 @@ public sealed class ThawSceneFileTests(TestPaths paths)
         foreach (var sector in scene.Sectors)
         {
             foreach (var mesh in sector.Meshes)
+            {
                 Assert.True(mesh.IsPreTriangulated);
+            }
         }
     }
 
@@ -81,7 +83,7 @@ public sealed class ThawSceneFileTests(TestPaths paths)
         var file = paths.FindSampleFiles(BuildName, "007865A0.mdl")
             .FirstOrDefault(path => path.Contains(zonePath, StringComparison.OrdinalIgnoreCase));
         Assert.SkipWhen(file is null, "Extracted PC z_sm worldzone MDL not found");
-        Assert.Equal(4_435_412L, new FileInfo(file!).Length);
+        Assert.Equal(4_435_412L, new FileInfo(file).Length);
 
         var data = File.ReadAllBytes(file);
         Assert.True(ThawSceneFile.IsThawScene(data));
@@ -134,7 +136,7 @@ public sealed class ThawSceneFileTests(TestPaths paths)
         });
     }
 
-    // ── Batch parse ──
+    // â”€â”€ Batch parse â”€â”€
 
     [CorpusFact]
     public void BatchParse_AllThawSkinFiles_ZeroFailures()
@@ -175,14 +177,12 @@ public sealed class ThawSceneFileTests(TestPaths paths)
         Assert.SkipWhen(files.Length == 0, "No .mdl.wpc files found");
 
         var failures = new List<string>();
-        var totalTris = 0;
 
         foreach (var f in files)
         {
             try
             {
-                var scene = ThawSceneFile.Parse(f);
-                totalTris += scene.TotalTriangles;
+                Assert.NotNull(ThawSceneFile.Parse(f));
             }
             catch (Exception ex)
             {

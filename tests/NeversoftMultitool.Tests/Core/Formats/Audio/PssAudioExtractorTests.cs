@@ -153,7 +153,9 @@ public sealed class PssAudioExtractorTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -189,7 +191,7 @@ public sealed class PssAudioExtractorTests(TestPaths paths)
         var probe = PssAudioExtractor.Probe(RepresentativeSampleFile);
 
         Assert.NotNull(probe);
-        Assert.Equal("ADS PCM16LE", probe!.CodecName);
+        Assert.Equal("ADS PCM16LE", probe.CodecName);
         Assert.Equal(48000, probe.SampleRate);
         Assert.Equal(2, probe.Channels);
         Assert.Equal(0x200, probe.Interleave);
@@ -230,7 +232,10 @@ internal static class PssTestBuilder
         using var stream = new MemoryStream();
         WritePrivatePacket(stream, firstPayload);
         if (secondPayload.Length > 0)
+        {
             WritePrivatePacket(stream, secondPayload);
+        }
+
         return stream.ToArray();
     }
 

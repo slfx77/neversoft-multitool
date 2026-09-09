@@ -152,10 +152,7 @@ public static class PssAudioExtractor
                     continue;
                 }
 
-                if (audioStreamId == null)
-                {
-                    audioStreamId = candidateStreamId;
-                }
+                audioStreamId ??= candidateStreamId;
 
                 if (candidateStreamId != audioStreamId.Value)
                 {
@@ -534,22 +531,22 @@ public static class PssAudioExtractor
                 case ProgramStreamMapId:
                 case PrivateStream1Id:
                 case >= 0xBC and <= 0xEF:
-                {
-                    var packetLength = ReadUInt16BigEndian(stream);
-                    if (packetLength < 0)
+                    {
+                        var packetLength = ReadUInt16BigEndian(stream);
+                        if (packetLength < 0)
                         {
                             return false;
                         }
 
                         packet = new byte[packetLength];
-                    var bytesRead = stream.Read(packet, 0, packetLength);
-                    if (bytesRead != packetLength)
+                        var bytesRead = stream.Read(packet, 0, packetLength);
+                        if (bytesRead != packetLength)
                         {
                             return false;
                         }
 
                         return true;
-                }
+                    }
 
                 default:
                     continue;

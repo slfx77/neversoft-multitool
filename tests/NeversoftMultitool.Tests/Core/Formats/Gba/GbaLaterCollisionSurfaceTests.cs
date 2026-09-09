@@ -119,26 +119,30 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
             facts.Add($"{grid.Width}x{grid.Height}/{grid.RecordCount}/{grid.SurfaceCount}");
             var seen = new bool[grid.SurfaceCount];
             for (var y = 0; y < grid.Height; y++)
-            for (var x = 0; x < grid.Width; x++)
             {
-                var surface = grid.HeightSurfaceAt(x, y);
-                seen[surface] = true;
-                var heights = grid.SampleCell(rom, x, y, 3);
-                var maximum = int.MinValue;
-                foreach (var height in heights)
+                for (var x = 0; x < grid.Width; x++)
                 {
-                    BitConverter.TryWriteBytes(bytes, height);
-                    digest.AppendData(bytes);
-                    maximum = Math.Max(maximum, height);
-                }
+                    var surface = grid.HeightSurfaceAt(x, y);
+                    seen[surface] = true;
+                    var heights = grid.SampleCell(rom, x, y, 3);
+                    var maximum = int.MinValue;
+                    foreach (var height in heights)
+                    {
+                        BitConverter.TryWriteBytes(bytes, height);
+                        digest.AppendData(bytes);
+                        maximum = Math.Max(maximum, height);
+                    }
 
-                if (maximum / 4096.0 > GbaCollisionRenderer.OutOfBoundsHeight)
-                {
-                    boundaryCells++;
-                    minimumBoundary = Math.Min(minimumBoundary, maximum);
+                    if (maximum / 4096.0 > GbaCollisionRenderer.OutOfBoundsHeight)
+                    {
+                        boundaryCells++;
+                        minimumBoundary = Math.Min(minimumBoundary, maximum);
+                    }
+                    else
+                    {
+                        maximumPlayfield = Math.Max(maximumPlayfield, maximum);
+                    }
                 }
-                else
-                    maximumPlayfield = Math.Max(maximumPlayfield, maximum);
             }
 
             Assert.DoesNotContain(false, seen);
@@ -162,7 +166,10 @@ public sealed class GbaLaterCollisionSurfaceTests(TestPaths paths)
 
         var diagonal = new HashSet<(int, int)>();
         for (var shape = 9; shape <= 12; shape++)
+        {
             Assert.True(diagonal.Add(GbaLaterCollisionSurface.ShapeTransform(shape, 0x0400, 0x0900)));
+        }
+
         Assert.Equal(4, diagonal.Count);
     }
 

@@ -21,7 +21,7 @@ public sealed class ThawAnimationFile
     public IReadOnlyList<ThawAnimationAction> Actions { get; }
     public IReadOnlyList<ThawSkaterSequence> SkaterSequences { get; }
     public IReadOnlyList<ThawSkaterPart> SkaterParts { get; }
-    public IReadOnlyList<int> SkaterCreationOrder { get; } = new[] { 0, 1, 2, 3, 5, 4, 6 };
+    public IReadOnlyList<int> SkaterCreationOrder { get; } = [0, 1, 2, 3, 5, 4, 6];
     public ThawGraphNodeBinding SkaterRoot { get; }
     public ThawSceneRectangle SkaterViewport { get; }
     internal ThawSpriteFile Sprites { get; }

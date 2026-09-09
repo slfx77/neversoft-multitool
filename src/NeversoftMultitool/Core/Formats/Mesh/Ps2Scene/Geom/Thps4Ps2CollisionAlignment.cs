@@ -47,12 +47,9 @@ internal static class Thps4Ps2CollisionAlignment
                 return false;
             }
 
-            foreach (var vertex in obj.Vertices)
+            if (obj.Vertices.Any(static vertex => !IsFinite(vertex)))
             {
-                if (!IsFinite(vertex))
-                {
-                    return false;
-                }
+                return false;
             }
         }
 
@@ -98,14 +95,12 @@ internal static class Thps4Ps2CollisionAlignment
                 return false;
             }
 
-            if ((flags & Object) != 0)
+            if ((flags & Object) != 0
+                && ((flags & Leaf) != 0 || !renderObjects.Add(checksum)
+                                       || !collisionObjects.TryGetValue(checksum, out var obj)
+                                       || !BoundsMatch(center, extent, obj.BBoxMin, obj.BBoxMax)))
             {
-                if ((flags & Leaf) != 0 || !renderObjects.Add(checksum)
-                                        || !collisionObjects.TryGetValue(checksum, out var obj)
-                                        || !BoundsMatch(center, extent, obj.BBoxMin, obj.BBoxMax))
-                {
-                    return false;
-                }
+                return false;
             }
 
             if ((flags & Leaf) != 0)
@@ -139,12 +134,9 @@ internal static class Thps4Ps2CollisionAlignment
                     return false;
                 }
 
-                foreach (var vertex in parsed.Vertices)
+                if (parsed.Vertices.Any(static vertex => !IsFinite(vertex.Position)))
                 {
-                    if (!IsFinite(vertex.Position))
-                    {
-                        return false;
-                    }
+                    return false;
                 }
 
                 if (!positionsByObject.TryGetValue(owner.Value, out var positions))
@@ -272,25 +264,25 @@ internal static class Thps4Ps2CollisionAlignment
                     for (var y = -1; y <= 1; y++)
                     {
                         for (var z = -1; z <= 1; z++)
-                {
-                    if (!grid.TryGetValue(new VertexCell(cell.X + x, cell.Y + y, cell.Z + z), out var candidates))
+                        {
+                            if (!grid.TryGetValue(new VertexCell(cell.X + x, cell.Y + y, cell.Z + z), out var candidates))
                             {
                                 continue;
                             }
 
                             foreach (var candidate in candidates)
-                    {
-                        var delta = Vector3.Abs(position - candidate);
-                        var distance = MathF.Max(MathF.Max(delta.X, delta.Y), delta.Z);
-                        if (distance > 1f / 32f || distance >= closestDistance)
+                            {
+                                var delta = Vector3.Abs(position - candidate);
+                                var distance = MathF.Max(MathF.Max(delta.X, delta.Y), delta.Z);
+                                if (distance > 1f / 32f || distance >= closestDistance)
                                 {
                                     continue;
                                 }
 
                                 closestDistance = distance;
-                        closest = candidate;
-                    }
-                }
+                                closest = candidate;
+                            }
+                        }
                     }
                 }
 
@@ -357,7 +349,7 @@ internal static class Thps4Ps2CollisionAlignment
 
             static bool InRange(double value)
             {
-                return double.IsFinite(value) && value >= int.MinValue + 1d && value <= int.MaxValue - 1d;
+                return double.IsFinite(value) && value is >= int.MinValue + 1d and <= int.MaxValue - 1d;
             }
         }
     }

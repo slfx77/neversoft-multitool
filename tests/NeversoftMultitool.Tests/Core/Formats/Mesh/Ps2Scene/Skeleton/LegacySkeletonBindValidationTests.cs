@@ -25,8 +25,12 @@ public sealed class LegacySkeletonBindValidationTests
     public static IEnumerable<object[]> InvalidCases()
     {
         foreach (var route in Enum.GetValues<ParserRoute>())
-        foreach (var mutation in Enum.GetValues<InvalidTransform>())
-            yield return [route, mutation];
+        {
+            foreach (var mutation in Enum.GetValues<InvalidTransform>())
+            {
+                yield return [route, mutation];
+            }
+        }
     }
 
     [Theory]
@@ -67,7 +71,9 @@ public sealed class LegacySkeletonBindValidationTests
         var error = Assert.Throws<InvalidDataException>(() => Parse(route, data));
         Assert.Contains("neutral transform is singular or non-finite", error.Message, StringComparison.Ordinal);
         if (mutation is InvalidTransform.ForwardParent or InvalidTransform.SelfParent)
+        {
             Assert.Contains("Bone 1 parent", error.Message, StringComparison.Ordinal);
+        }
     }
 
     [Theory]
@@ -98,17 +104,22 @@ public sealed class LegacySkeletonBindValidationTests
                          * Matrix4x4.CreateTranslation(rootPosition);
         var product = skeleton.Bones[1].InverseBindMatrix * childWorld;
         for (var row = 0; row < 4; row++)
-        for (var column = 0; column < 4; column++)
         {
-            Assert.True(float.IsFinite(skeleton.Bones[1].InverseBindMatrix[row, column]));
-            Assert.InRange(MathF.Abs(product[row, column] - Matrix4x4.Identity[row, column]), 0, 0.00001f);
+            for (var column = 0; column < 4; column++)
+            {
+                Assert.True(float.IsFinite(skeleton.Bones[1].InverseBindMatrix[row, column]));
+                Assert.InRange(MathF.Abs(product[row, column] - Matrix4x4.Identity[row, column]), 0, 0.00001f);
+            }
         }
     }
 
     private static Ps2Skeleton Parse(ParserRoute route, byte[] data)
     {
         if (route == ParserRoute.Ps2)
+        {
             return Ps2SkeletonFile.Parse(data);
+        }
+
         if (route == ParserRoute.CutsceneThug)
         {
             Assert.True(SkeletonFile.TryParseCutsceneThugFormat(data, out var skeleton));

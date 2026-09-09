@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -553,6 +554,8 @@ public static partial class CutArchive
 
     private readonly record struct TocEntry(uint Offset, int Size, uint NameKey, uint ExtKey);
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CutManifest
     {
         public string Source { get; init; } = "";
@@ -561,6 +564,8 @@ public static partial class CutArchive
         public List<CutManifestObject>? Objects { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CutManifestEntry
     {
         public string File { get; init; } = "";
@@ -569,6 +574,8 @@ public static partial class CutArchive
         public long Size { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CutManifestObject
     {
         public string? Name { get; init; }

@@ -202,13 +202,6 @@ public static class XenImgFile
             return false;
         }
 
-        var pixelBytes = (long)width * height * 4;
-        if (pixelBytes > int.MaxValue)
-        {
-            error = $"Xenon IMG dimensions {width}x{height} exceed the RGBA buffer limit";
-            return false;
-        }
-
         byte mipLevels;
         byte depth;
         byte descriptorFormat;

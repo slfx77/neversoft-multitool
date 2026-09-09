@@ -11,7 +11,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     public void CompleteSourceCensusMatchesIndependentRootsCommandsHandlersAndControlEdges()
     {
         var rom = Rom();
-        var catalog = GbcThps1SpriteProgramCatalog.Load(rom);
+        var catalog = GbcThps1SpriteProgramCatalog.Load(rom, TestContext.Current.CancellationToken);
         using var golden = Golden();
         var source = golden.RootElement.GetProperty("sourceCensus");
         Assert.Equal(S(golden.RootElement, "romSha256"), catalog.RomSha256);
@@ -72,12 +72,11 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
 
         var expectedSources = commands.EnumerateArray().Select(value => value.GetProperty("source"))
             .Concat(source.GetProperty("programs").EnumerateArray().Select(value => value.GetProperty("pointer")))
-            .Concat(new[]
-            {
+            .Concat([
                 source.GetProperty("rootTable"), source.GetProperty("programRegion"),
                 source.GetProperty("dispatchTable"),
                 source.GetProperty("timerRootTable"), source.GetProperty("timerProgram")
-            })
+           ])
             .Select(value => (I(value, "romOffset"), I(value, "bytes"))).Append((0x2C7C, 0x2F5B - 0x2C7C)).ToHashSet();
         Assert.Equal(expectedSources.OrderBy(value => value.Item1).ThenBy(value => value.Item2),
             catalog.Sources.Select(value => (value.RomOffset, value.Bytes)).OrderBy(value => value.RomOffset)
@@ -92,7 +91,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     [Fact]
     public void All1962OriginalInstructionAndNativeCallsMatchIndependentStateAndRequestOrder()
     {
-        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom());
+        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom(), TestContext.Current.CancellationToken);
         using var golden = Golden();
         var root = golden.RootElement;
         var lengths = SourceLengths(root);
@@ -110,12 +109,29 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             var ordinal = (ulong)(sourceCount + nativeCount) * 3;
             var sequencer = GbcThps1SpriteSequencer.Restore(catalog, Contract(row, "before"), ordinal);
             CheckCall(row, sequencer, lengths, ordinal);
-            if (S(row, "kind") == "nativePair") nativeCount++;
-            else sourceCount++;
-            if (S(row, "kind") == "sourceCommandStart") sourceStarts.Add(row.GetProperty("sourceAddress").GetUInt16());
-            if (S(row, "kind") == "sourceSelectorInitialize") selectors.Add(I(row, "selector"));
+            if (S(row, "kind") == "nativePair")
+            {
+                nativeCount++;
+            }
+            else
+            {
+                sourceCount++;
+            }
+
+            if (S(row, "kind") == "sourceCommandStart")
+            {
+                sourceStarts.Add(row.GetProperty("sourceAddress").GetUInt16());
+            }
+
+            if (S(row, "kind") == "sourceSelectorInitialize")
+            {
+                selectors.Add(I(row, "selector"));
+            }
+
             foreach (var command in row.GetProperty("commands").EnumerateArray())
+            {
                 opcodes.Add(command.GetProperty("opcode").GetByte());
+            }
         }
 
         Assert.Equal(1279, sourceCount);
@@ -128,7 +144,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     [Fact]
     public void BothCountedLoopsRetainOriginalCallContinuityThroughTheirFinalStop()
     {
-        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom());
+        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom(), TestContext.Current.CancellationToken);
         using var golden = Golden();
         var lengths = SourceLengths(golden.RootElement);
         foreach (var (selector, expectedCalls) in new[] { (4, 71), (42, 109) })
@@ -157,7 +173,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     public void CatalogSnapshotsAndRestoredContractsOwnTheirBytes()
     {
         var rom = Rom();
-        var catalog = GbcThps1SpriteProgramCatalog.Load(rom);
+        var catalog = GbcThps1SpriteProgramCatalog.Load(rom, TestContext.Current.CancellationToken);
         using var golden = Golden();
         var row = Find(golden, "selector_04");
         var input = Contract(row, "before");
@@ -171,7 +187,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         Array.Fill(snapshot.CopyObjectBytes(), (byte)0);
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)snapshot.NativeBytes)[0] = 0);
         Assert.Throws<NotSupportedException>(() => ((IList<ushort>)GbcThps1SpriteSequencer.GlobalAddresses)[0] = 0);
-        var result = sequencer.AdvanceCall();
+        var result = sequencer.AdvanceCall(token: TestContext.Current.CancellationToken);
         Assert.Equal(expected, snapshot.CopyNativeBytes());
         Assert.Equal(27UL, snapshot.CommandOrdinal);
         Assert.Throws<NotSupportedException>(() =>
@@ -208,8 +224,8 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             catalog.ReadSource(catalog.RootTable with { Sha256 = new string('0', 64) }));
         Assert.Throws<ArgumentNullException>(() => catalog.ReadSource(null!));
         Assert.Throws<InvalidDataException>(() => catalog.GetCommand(0x553C));
-        Assert.Throws<InvalidDataException>(() => GbcThps1SpriteProgramCatalog.Load(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps1SpriteProgramCatalog.Load([]));
+        Assert.Throws<InvalidDataException>(() => GbcThps1SpriteProgramCatalog.Load(rom, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => GbcThps1SpriteProgramCatalog.Load([], TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() =>
             GbcThps1SpriteProgramCatalog.Load([], new CancellationToken(true)));
     }
@@ -217,7 +233,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     [Fact]
     public void CommandSourceAndOrdinalBudgetsRollbackEveryEarlierMutation()
     {
-        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom());
+        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom(), TestContext.Current.CancellationToken);
         using var golden = Golden();
         var row = Find(golden, "selector_04");
         var before = Contract(row, "before");
@@ -230,7 +246,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 6)
                  })
         {
-            Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(bounds));
+            Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(bounds, TestContext.Current.CancellationToken));
             Assert.Equal(before, sequencer.CaptureState().CopyNativeBytes());
             Assert.Equal(71UL, sequencer.CaptureState().CommandOrdinal);
         }
@@ -242,21 +258,24 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 0),
                      new GbcThps1SpriteSequencer.ExecutionBounds(MaxSourceRecordBytes: 16385)
                  })
-            Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.AdvanceCall(bounds));
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.AdvanceCall(bounds, TestContext.Current.CancellationToken));
+        }
+
         Assert.Throws<OperationCanceledException>(() => sequencer.AdvanceCall(token: new CancellationToken(true)));
         Assert.Equal(before, sequencer.CaptureState().CopyNativeBytes());
-        var result = sequencer.AdvanceCall(new GbcThps1SpriteSequencer.ExecutionBounds(3, 7));
+        var result = sequencer.AdvanceCall(new GbcThps1SpriteSequencer.ExecutionBounds(3, 7), TestContext.Current.CancellationToken);
         Assert.Equal(Contract(row, "after"), result.State.CopyNativeBytes());
         Assert.Equal(7, result.SourceRecordBytes);
         Assert.Equal(74UL, result.State.CommandOrdinal);
         sequencer.RestoreNativeState(before, ulong.MaxValue - 1);
-        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
         Assert.Equal(before, sequencer.CaptureState().CopyNativeBytes());
         Assert.Equal(ulong.MaxValue - 1, sequencer.CaptureState().CommandOrdinal);
         sequencer.RestoreNativeState(before, ulong.MaxValue - 3);
-        Assert.Equal(ulong.MaxValue, sequencer.AdvanceCall().State.CommandOrdinal);
+        Assert.Equal(ulong.MaxValue, sequencer.AdvanceCall(token: TestContext.Current.CancellationToken).State.CommandOrdinal);
         var atLimit = sequencer.CaptureState().CopyNativeBytes();
-        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+        Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
         Assert.Equal(atLimit, sequencer.CaptureState().CopyNativeBytes());
         Assert.Equal(ulong.MaxValue, sequencer.CaptureState().CommandOrdinal);
     }
@@ -264,7 +283,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     [Fact]
     public void InvalidSelectorsPointersAndSlotsRejectWithoutPublishingPartialState()
     {
-        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom());
+        var catalog = GbcThps1SpriteProgramCatalog.Load(Rom(), TestContext.Current.CancellationToken);
         using var golden = Golden();
         var initial = Contract(Find(golden, "selector_04"), "before");
         var invalid = new List<byte[]>();
@@ -307,7 +326,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
         foreach (var state in invalid)
         {
             var sequencer = GbcThps1SpriteSequencer.Restore(catalog, state, 19);
-            Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall());
+            Assert.Throws<InvalidDataException>(() => sequencer.AdvanceCall(token: TestContext.Current.CancellationToken));
             Assert.Equal(state, sequencer.CaptureState().CopyNativeBytes());
             Assert.Equal(19UL, sequencer.CaptureState().CommandOrdinal);
         }
@@ -323,7 +342,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     }
 
     private static void CheckCall(JsonElement row, GbcThps1SpriteSequencer sequencer,
-        IReadOnlyDictionary<ushort, int> sourceLengths, ulong ordinal)
+        Dictionary<ushort, int> sourceLengths, ulong ordinal)
     {
         var expectedBefore = Contract(row, "before");
         var result = sequencer.AdvanceCall();
@@ -364,7 +383,9 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
                 .Select(pair => (pair.index, (int)pair.value.ExternalSoundRequest!.Value)));
         foreach (var (address, index) in
                  GbcThps1SpriteSequencer.GlobalAddresses.Select((value, index) => (value, index)))
+        {
             Assert.Equal(expectedAfter[35 + index], result.State.ReadGlobal(address));
+        }
     }
 
     private static byte[] Contract(JsonElement row, string phase)
@@ -384,7 +405,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
             .Order().ToArray();
         Assert.Equal(152, globalAddresses.Length);
         Assert.Equal(globalAddresses, GbcThps1SpriteSequencer.GlobalAddresses);
-        return objectBytes.Concat(globalAddresses.Select(address => map[address])).ToArray();
+        return [.. objectBytes, .. globalAddresses.Select(address => map[address])];
     }
 
     private static Dictionary<ushort, int> SourceLengths(JsonElement root)
@@ -421,7 +442,7 @@ public sealed class GbcThps1SpriteTimelineTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path is null, "THPS1 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private static int I(JsonElement value, string name)

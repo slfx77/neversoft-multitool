@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -201,9 +202,9 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
     {
         var romPath = paths.FindSampleFile(Thps1N64Build, Thps1N64Rom);
         Assert.SkipWhen(romPath == null, "THPS1 N64 ROM sample not available");
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var world = N64Bundles.OpenBundle(backend, "004");
         var actor = N64Bundles.OpenBundle(backend, "061");
 
@@ -259,7 +260,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
 
         Assert.Equal(
             "1D85828C3BE638DBCBDCD7CC78BCC7E16323F5942B0671C415A0494733F06FAE",
-            Convert.ToHexString(SHA256.HashData(plainGlb!)));
+            Convert.ToHexString(SHA256.HashData(plainGlb)));
     }
 
     [CorpusFact]
@@ -271,27 +272,27 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             romPath == null || psxPath == null,
             "THPS1 N64/PSX School Rosetta fixtures not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var source = N64Bundles.OpenBundle(backend, "014");
         var shellData = source.ReadBytes();
         var shell = PsxN64ShellFile.Parse(shellData);
-        var psx = PsxMeshFile.Parse(psxPath!);
+        var psx = PsxMeshFile.Parse(psxPath);
         var bank = N64ModelCompanions.TryReadRenderBank(source);
         Assert.NotNull(shell);
         Assert.NotNull(psx);
         Assert.NotNull(bank);
 
         var native = new N64ModelNativeSource(
-            shellData, shell!, bank, N64ModelCompanions.TryReadRenderBankId(source),
+            shellData, shell, bank, N64ModelCompanions.TryReadRenderBankId(source),
             static _ => null);
         Assert.True(N64CollisionTriggerGeometryWriter.TryCreateStaticContext(
             native, out var context));
         Assert.NotNull(context);
 
-        var psxFlags = BuildPsxRosetta(psx!);
-        var n64Flags = BuildN64Rosetta(shell!, context!);
+        var psxFlags = BuildPsxRosetta(psx);
+        var n64Flags = BuildN64Rosetta(shell, context);
         var uniqueMatches = 0;
         var exactWords = 0;
         var exactClasses = 0;
@@ -314,9 +315,14 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             uniqueMatches++;
             var psxFlagsWord = psxCandidates[0];
             if (psxFlagsWord == triangle.CollisionTriggerFlags)
+            {
                 exactWords++;
+            }
+
             if ((psxFlagsWord & 3) == (triangle.CollisionTriggerFlags & 3))
+            {
                 exactClasses++;
+            }
         }
 
         // The oracle is deliberately narrower than the earlier informal
@@ -360,9 +366,9 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
 
         var worldBundles = 0;
         var supportedBundles = 0;
@@ -409,9 +415,13 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
             participatingTriangles += analysis.ParticipatingTriangles;
             renderableTriangles += analysis.RenderableTriangles;
             if (supported)
+            {
                 supportedBundles++;
+            }
             else
+            {
                 rejected.Add($"{entry.Directory}/{entry.Name}: no renderable participating surface");
+            }
         }
 
         output.WriteLine(
@@ -514,19 +524,34 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
         PsxMeshFile file)
     {
         var result = new Dictionary<RosettaTriangleKey, List<ushort>>();
-        for (var objectIndex = 0; objectIndex < file.Objects.Count; objectIndex++)
+        foreach (var obj in file.Objects)
         {
-            var obj = file.Objects[objectIndex];
             if (obj.MeshIndex >= file.Meshes.Count)
+            {
                 continue;
+            }
+
             var mesh = file.Meshes[obj.MeshIndex];
             foreach (var face in mesh.Faces.Concat(mesh.InvisibleFaces))
             {
-                var indices = face.IsQuad
-                    ? new[] { face.Index0, face.Index1, face.Index2, face.Index3 }
-                    : new[] { face.Index0, face.Index1, face.Index2 };
+                var indices = face.IsQuad ? new[]
+                {
+                    face.Index0,
+                    face.Index1,
+                    face.Index2,
+                    face.Index3
+                }
+
+                : new[]
+                {
+                    face.Index0,
+                    face.Index1,
+                    face.Index2
+                };
                 if (indices.Any(index => index >= mesh.Vertices.Count))
+                {
                     continue;
+                }
 
                 if (face.IsQuad)
                 {
@@ -540,10 +565,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
 
                 void Add(uint index0, uint index1, uint index2)
                 {
-                    var key = CreateRosettaKey(
-                        Position(index0),
-                        Position(index1),
-                        Position(index2));
+                    var key = CreateRosettaKey(Position(index0), Position(index1), Position(index2));
                     if (!result.TryGetValue(key, out var flags))
                     {
                         flags = [];
@@ -556,8 +578,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
                 Vector3 Position(uint index)
                 {
                     var vertex = mesh.Vertices[(int)index];
-                    return new Vector3(vertex.X, vertex.Y, vertex.Z)
-                           + PsxMeshSemantics.GetObjectOffset(file, obj);
+                    return new Vector3(vertex.X, vertex.Y, vertex.Z) + PsxMeshSemantics.GetObjectOffset(file, obj);
                 }
             }
         }

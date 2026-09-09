@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats;
@@ -19,7 +20,7 @@ public sealed class MeshCommandN64AnimationTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Thps2N64Build, Thps2RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "045");
@@ -68,7 +69,7 @@ public sealed class MeshCommandN64AnimationTests(TestPaths paths)
         var romPath = paths.FindSampleFile(SpiderN64Build, SpiderRomName);
         Assert.SkipWhen(romPath == null, "Spider-Man N64 ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "002");
@@ -210,7 +211,7 @@ public sealed class MeshCommandN64AnimationTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, slot);
@@ -265,7 +266,9 @@ public sealed class MeshCommandN64AnimationTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

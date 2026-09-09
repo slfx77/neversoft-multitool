@@ -191,13 +191,6 @@ internal static class PsxTriggerVisibilityResolver
             FindVisibilityGroups(source, fileName, file), file);
     }
 
-    internal static IReadOnlySet<int> FindInitiallyHiddenMeshes(
-        TrgFile trg,
-        PsxMeshFile file)
-    {
-        return ToInitiallyHiddenMeshIndices(FindVisibilityGroups(trg, file), file);
-    }
-
     private static HashSet<int> ToInitiallyHiddenMeshIndices(
         IReadOnlyList<PsxVisibilityGroupDefinition> groups,
         PsxMeshFile file)
@@ -345,10 +338,7 @@ internal static class PsxTriggerVisibilityResolver
 
             foreach (var command in commands)
             {
-                if (command.Opcode == 0x8C
-                    && command.Args is { Count: > 0 }
-                    && command.Args[0] is string candidate
-                    && candidate.Length > 0)
+                if (command is { Opcode: 0x8C, Args: [string { Length: > 0 } candidate, ..] })
                 {
                     restartName = candidate;
                 }

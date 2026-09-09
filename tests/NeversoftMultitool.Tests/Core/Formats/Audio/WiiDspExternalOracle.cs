@@ -27,11 +27,13 @@ internal static class WiiDspExternalOracle
         TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
         var configured = Environment.GetEnvironmentVariable("NMT_VGMSTREAM_PATH");
         if (string.IsNullOrEmpty(configured))
+        {
             Assert.Skip(
                 "Set NMT_VGMSTREAM_PATH to the pinned vgmstream r2117 executable; see tools/vendor/vgmstream/README.md.");
+        }
 
         Assert.False(string.IsNullOrWhiteSpace(configured), "NMT_VGMSTREAM_PATH is not a valid executable path.");
-        var executable = Path.GetFullPath(configured!);
+        var executable = Path.GetFullPath(configured);
         Assert.True(File.Exists(executable), $"NMT_VGMSTREAM_PATH does not exist: {executable}");
         using var stream = File.OpenRead(executable);
         var actualHash = Convert.ToHexString(SHA256.HashData(stream));
@@ -62,7 +64,9 @@ internal static class WiiDspExternalOracle
         ArgumentException.ThrowIfNullOrWhiteSpace(executable);
         ArgumentNullException.ThrowIfNull(inputPaths);
         if (inputPaths.Count is < 1 or > 32)
+        {
             throw new ArgumentOutOfRangeException(nameof(inputPaths), "Oracle batches require 1–32 inputs.");
+        }
 
         var command = new ProcessStartInfo(Path.GetFullPath(executable))
         {
@@ -84,7 +88,9 @@ internal static class WiiDspExternalOracle
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, testCancellation);
         deadline.CancelAfter(DecodeTimeout);
-        using var process = new Process { StartInfo = command, EnableRaisingEvents = true };
+        using var process = new Process();
+        process.StartInfo = command;
+        process.EnableRaisingEvents = true;
         // A native exit event does not depend on EOF from either redirected pipe.
         var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         EventHandler exitHandler = (_, _) => exited.TrySetResult();
@@ -104,7 +110,10 @@ internal static class WiiDspExternalOracle
             // Retain the actual process handle; cleanup never finds processes by name/PID.
             _ = process.SafeHandle;
             if (process.HasExited)
+            {
                 exited.TrySetResult();
+            }
+
             stdoutReader = process.StandardOutput;
             stderrReader = process.StandardError;
             stdoutDrain = DrainAsync(stdoutReader, stdout, deadline.Token);
@@ -136,7 +145,7 @@ internal static class WiiDspExternalOracle
         }
         finally
         {
-            deadline.Cancel();
+            await deadline.CancelAsync();
             if (started)
             {
                 try
@@ -144,12 +153,17 @@ internal static class WiiDspExternalOracle
                     // A pinned DSP decode does not launch other tools. Kill only an owned
                     // live tree; never chase an orphan using an already-reusable numeric PID.
                     if (!process.HasExited)
+                    {
                         process.Kill(true);
+                    }
                     else
+                    {
                         exited.TrySetResult();
+                    }
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
                 {
+                    // Cleanup remains best effort after cancellation or process exit.
                 }
             }
 
@@ -160,7 +174,7 @@ internal static class WiiDspExternalOracle
             var cleanup = Task.WhenAll(started ? exited.Task : Task.CompletedTask, stdoutDrain, stderrDrain);
             try
             {
-                await cleanup.WaitAsync(CleanupTimeout).ConfigureAwait(false);
+                await cleanup.WaitAsync(CleanupTimeout, CancellationToken.None).ConfigureAwait(false);
             }
             catch
             {
@@ -181,7 +195,10 @@ internal static class WiiDspExternalOracle
         {
             var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false);
             if (read == 0)
+            {
                 return;
+            }
+
             diagnostics.Append(buffer.AsSpan(0, read));
         }
     }
@@ -194,6 +211,7 @@ internal static class WiiDspExternalOracle
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
+            // Cleanup remains best effort after cancellation or process exit.
         }
     }
 
@@ -207,7 +225,7 @@ internal static class WiiDspExternalOracle
     private sealed class DiagnosticBuffer
     {
         private const int MaximumCharacters = 16 * 1024;
-        private readonly object _gate = new();
+        private readonly Lock _gate = new();
         private readonly StringBuilder _text = new();
         private long _omitted;
 
@@ -224,7 +242,9 @@ internal static class WiiDspExternalOracle
         internal string GetText()
         {
             lock (_gate)
+            {
                 return _text + (_omitted == 0 ? "" : $"\n[{_omitted} diagnostic characters omitted]");
+            }
         }
     }
 }

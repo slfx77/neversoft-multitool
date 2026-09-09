@@ -39,13 +39,13 @@ internal sealed record N64SfxCueMappingSummary(
                 item.CompiledTargetRaw == null) == true);
         var outsidePinnedTableCount = resolutions.Count(static resolution =>
             resolution.Status == N64CompiledSfxAliasMapResolver.OutsidePinnedTableStatus);
-        var cueMappingStatus = outsidePinnedTableCount != 0
-            ? "partialOutsidePinnedTable"
-            : stateDependentUnknownCount != 0
-                ? "partialStateDependentOutcomeNotEstablished"
-                : dynamicOverrideCount != 0
-                    ? "resolvedIncludingStateDependentChoicesAndExplicitNoTarget"
-                    : "resolvedIncludingExplicitNoTarget";
+        var cueMappingStatus = (outsidePinnedTableCount, stateDependentUnknownCount, dynamicOverrideCount) switch
+        {
+            (not 0, _, _) => "partialOutsidePinnedTable",
+            (_, not 0, _) => "partialStateDependentOutcomeNotEstablished",
+            (_, _, not 0) => "resolvedIncludingStateDependentChoicesAndExplicitNoTarget",
+            _ => "resolvedIncludingExplicitNoTarget"
+        };
 
         return new N64SfxCueMappingSummary(
             cueMappingStatus,

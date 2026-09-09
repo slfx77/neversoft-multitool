@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Psx;
@@ -66,8 +67,6 @@ internal static class N64CoplanarOverlayDetector
     /// </summary>
     private const int MaximumBucketSize = 20000;
 
-    private static readonly Dictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment> Empty = [];
-
     /// <summary>
     ///     Groups and ranks every flagged triangle. <paramref name="scale" /> is
     ///     one raw N64 unit expressed in export units, which is what every
@@ -80,7 +79,7 @@ internal static class N64CoplanarOverlayDetector
         var planes = CollectPlanes(sources, scale);
         if (planes.Count == 0)
         {
-            return Empty;
+            return FrozenDictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment>.Empty;
         }
 
         var planeGroups = new List<Dictionary<N64TriangleInstanceKey, int>>();
@@ -101,7 +100,7 @@ internal static class N64CoplanarOverlayDetector
 
         if (planeGroups.Count == 0)
         {
-            return Empty;
+            return FrozenDictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment>.Empty;
         }
 
         var groups = new Dictionary<N64TriangleInstanceKey, N64CoplanarOverlayAssignment>();
@@ -209,7 +208,7 @@ internal static class N64CoplanarOverlayDetector
         var min = Vector3.Min(points[0], Vector3.Min(points[1], points[2]));
         var max = Vector3.Max(points[0], Vector3.Max(points[1], points[2]));
         candidate = new Candidate(
-            source.Key, points, source.TextureSlot, source.FaceFlags,
+            source.Key, points, source.FaceFlags,
             twiceArea * 0.5f, min, max, normalFlipped);
         return true;
     }
@@ -357,7 +356,6 @@ internal static class N64CoplanarOverlayDetector
     private sealed record Candidate(
         N64TriangleInstanceKey Key,
         Vector3[] Points,
-        int TextureSlot,
         ushort FaceFlags,
         float Area,
         Vector3 Min,

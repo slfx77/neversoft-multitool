@@ -40,8 +40,8 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
     [Fact]
     public void UnknownPayloadAndPreCancellationDoNotAcquireNativeProfile()
     {
-        Assert.Null(ZodiacModelPose.TryCreate([]));
-        Assert.Null(ZodiacModelPose.TryCreate(ZodiacCorpus.MinimalModel()));
+        Assert.Null(ZodiacModelPose.TryCreate([], token: TestContext.Current.CancellationToken));
+        Assert.Null(ZodiacModelPose.TryCreate(ZodiacCorpus.MinimalModel(), token: TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => ZodiacModelPose.TryCreate([], new CancellationToken(true)));
     }
 
@@ -70,7 +70,11 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
             {
                 var anchor = pose.ReadAnchor(frame);
                 Assert.Equal(0, anchor.OpaqueFourthByte);
-                if (anchor.X != 0 || anchor.Y != 0 || anchor.Z != 0) nonzeroAnchors++;
+                if (anchor.X != 0 || anchor.Y != 0 || anchor.Z != 0)
+                {
+                    nonzeroAnchors++;
+                }
+
                 var points = pose.ReadFrameQ30(frame, TestContext.Current.CancellationToken);
                 for (var i = 0; i < points.Length; i++)
                 {
@@ -80,13 +84,16 @@ public sealed class ZodiacModelPoseTests(TestPaths paths)
                 }
 
                 positions.AppendData(pointBytes);
-                foreach (var part in model.Parts.Where(part => part.IsStatic && part.VertexCount > 0))
+                foreach (var part in model.Parts.Where(part => part is { IsStatic: true, VertexCount: > 0 }))
                 {
                     var record = model.PoseOffset + frame * model.FrameStride + part.FrameOffset;
                     var raw = BinaryPrimitives.ReadUInt32LittleEndian(model.Data.AsSpan(record + 4));
                     var matrix = ZodiacModelPose.RotationMatrixQ30(raw);
                     for (var i = 0; i < 9; i++)
+                    {
                         BinaryPrimitives.WriteInt32LittleEndian(matrixBytes.AsSpan(i * 4), matrix[i]);
+                    }
+
                     matrices.AppendData(matrixBytes);
                     rigidCount++;
                 }

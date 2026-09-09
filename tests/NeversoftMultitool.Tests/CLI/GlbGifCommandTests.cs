@@ -19,7 +19,7 @@ public sealed class GlbGifCommandTests
         File.WriteAllBytes(Path.Combine(input, "[good].glb"), BuildAnimatedEmptySceneGlb());
         File.WriteAllBytes(Path.Combine(input, "[bad].glb"), "NOPE"u8.ToArray());
 
-        Assert.Equal(1, Execute(input, output));
+        Assert.Equal(1, Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
 
         var goodGif = Path.Combine(output, "[good].gif");
         AssertGifSet(output, goodGif);
@@ -40,7 +40,7 @@ public sealed class GlbGifCommandTests
         File.WriteAllBytes(Path.Combine(right, "shared.glb"), BuildAnimatedEmptySceneGlb());
 
         var relativeInput = Path.GetRelativePath(Directory.GetCurrentDirectory(), input);
-        Assert.Equal(0, Execute(relativeInput, output, 0));
+        Assert.Equal(0, Execute(relativeInput, output, 0, cancellationToken: TestContext.Current.CancellationToken));
 
         AssertGifSet(
             output,
@@ -59,13 +59,13 @@ public sealed class GlbGifCommandTests
         Directory.CreateDirectory(nested);
         File.WriteAllBytes(Path.Combine(nested, "unique.glb"), BuildAnimatedEmptySceneGlb());
 
-        Assert.Equal(0, Execute(input, output));
+        Assert.Equal(0, Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
         AssertGifSet(output, Path.Combine(output, "unique.gif"));
         Assert.False(Directory.Exists(Path.Combine(output, "nested")));
 
         var direct = Path.Combine(temp.Path, "[direct].bin");
         File.WriteAllBytes(direct, BuildAnimatedEmptySceneGlb());
-        Assert.Equal(0, Execute(direct, null));
+        Assert.Equal(0, Execute(direct, null, cancellationToken: TestContext.Current.CancellationToken));
         AssertGif(Path.Combine(temp.Path, "[direct].gif"));
     }
 
@@ -77,7 +77,7 @@ public sealed class GlbGifCommandTests
         var output = Path.Combine(temp.Path, "output");
         File.WriteAllBytes(input, BuildEmptySceneGlb());
 
-        Assert.Equal(0, Execute(input, output));
+        Assert.Equal(0, Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.False(Directory.Exists(output));
         Assert.False(File.Exists(Path.Combine(output, "[still].gif")));
@@ -99,9 +99,9 @@ public sealed class GlbGifCommandTests
             Path.Combine(ignored, "[ignored].bin"),
             BuildAnimatedEmptySceneGlb());
 
-        Assert.Equal(1, Execute(missing, missingOutput));
-        Assert.Equal(0, Execute(empty, emptyOutput));
-        Assert.Equal(0, Execute(ignored, ignoredOutput));
+        Assert.Equal(1, Execute(missing, missingOutput, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(0, Execute(empty, emptyOutput, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(0, Execute(ignored, ignoredOutput, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
         Assert.False(Directory.Exists(ignoredOutput));
@@ -145,20 +145,8 @@ public sealed class GlbGifCommandTests
     private static int Execute(
         string input,
         string? output,
-        int? animIndex = null)
-    {
-        return Execute(
-            input,
-            output,
-            animIndex,
-            TestContext.Current.CancellationToken);
-    }
-
-    private static int Execute(
-        string input,
-        string? output,
-        int? animIndex,
-        CancellationToken cancellationToken)
+        int? animIndex = null,
+        CancellationToken cancellationToken = default)
     {
         return GlbGifCommand.Execute(
             input,
@@ -169,7 +157,7 @@ public sealed class GlbGifCommandTests
             -90f,
             10f,
             true,
-            cancellationToken);
+            cancellationToken: cancellationToken);
     }
 
     private static byte[] BuildAnimatedEmptySceneGlb()
@@ -259,7 +247,9 @@ public sealed class GlbGifCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

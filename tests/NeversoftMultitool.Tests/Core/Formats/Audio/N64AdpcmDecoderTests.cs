@@ -202,7 +202,7 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
         {
             var romPath = paths.FindSampleFile(expected.Build, expected.Rom);
             Assert.SkipWhen(romPath == null, $"{expected.Build} ROM sample not available");
-            var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
+            var sources = N64AudioInspectCommand.ResolveSources(romPath, null);
             var bank = N64SoundToolsBank.Parse(sources.PointerData, sources.WaveData);
             long buildFrames = 0;
             foreach (var wave in bank.PointerBank.Waves)
@@ -237,7 +237,7 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        var sources = N64AudioInspectCommand.ResolveSources(romPath!, null);
+        var sources = N64AudioInspectCommand.ResolveSources(romPath, null);
         var bank = N64SoundToolsBank.Parse(sources.PointerData, sources.WaveData);
         var wave = bank.PointerBank.Waves[waveIndex];
         var encoded = sources.WaveData.AsSpan((int)wave.WaveBase, (int)wave.WaveLength).ToArray();
@@ -274,7 +274,10 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
     {
         var bytes = new byte[book.Coefficients.Count * 2];
         for (var i = 0; i < book.Coefficients.Count; i++)
+        {
             BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(i * 2), book.Coefficients[i]);
+        }
+
         return HashBytes(bytes);
     }
 
@@ -282,7 +285,10 @@ public sealed class N64AdpcmDecoderTests(TestPaths paths)
     {
         var bytes = new byte[samples.Count * 2];
         for (var i = 0; i < samples.Count; i++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(i * 2), samples[i]);
+        }
+
         return HashBytes(bytes);
     }
 

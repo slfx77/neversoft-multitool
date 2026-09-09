@@ -10,6 +10,9 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public sealed class PspRemixAuthoredFootWeightsTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedPaddedJointIndices = [38, 39, 42, 43, 44, 0, 0, 0];
+    private static readonly int[] ExpectedJointIndices = [38, 39, 42, 43, 44];
+
     private const string Build = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
     private const string SkinHash = "34AC9B1B0C34559088B6ED779FB503D3A7E0D90DE230DB4C21477F8AE939EFF0";
 
@@ -47,7 +50,7 @@ public sealed class PspRemixAuthoredFootWeightsTests(TestPaths paths)
         Assert.Equal(0x2A000000u, U32(data, 0x7204)); // BONEMATRIXNUMBER zero
         Assert.Equal(new uint[] { 0x0A000980, 0x0A0009C0, 0x0A000A80, 0x0A000AC0, 0x0A000B00 },
             Enumerable.Range(0, 5).Select(index => U32(data, 0x7208 + 4 * index)).ToArray());
-        Assert.Equal(new[] { 38, 39, 42, 43, 44 }, Enumerable.Range(0, 5)
+        Assert.Equal(ExpectedJointIndices, Enumerable.Range(0, 5)
             .Select(index => (int)((U32(data, 0x7208 + 4 * index) & 0xFFFFFF) / 0x40)).ToArray());
         Assert.Equal(0x04030006u, U32(data, 0x721C)); // PRIM: triangles, six vertices
 
@@ -58,8 +61,10 @@ public sealed class PspRemixAuthoredFootWeightsTests(TestPaths paths)
         Assert.Equal(Convert.FromHexString("00232FA6000000810080FFFF25C9950099FF17003D00"),
             data.AsSpan(firstVertex + 4 * stride, stride).ToArray());
         for (var index = 0; index < 6; index++)
+        {
             Assert.Equal(0xFFFF,
                 BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(firstVertex + index * stride + 10)));
+        }
 
         var parsed = PspGeMeshFile.Parse(data);
         Assert.Equal(0, parsed.Summary.PayloadOffset);
@@ -133,7 +138,7 @@ public sealed class PspRemixAuthoredFootWeightsTests(TestPaths paths)
 
     private static void AssertWeights(XbxVertex vertex, int w0, int w1, int w2, int w3, int w4)
     {
-        Assert.Equal(new[] { 38, 39, 42, 43, 44, 0, 0, 0 }, new[]
+        Assert.Equal(ExpectedPaddedJointIndices, new[]
         {
             vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3,
             vertex.BoneIndex4, vertex.BoneIndex5, vertex.BoneIndex6, vertex.BoneIndex7

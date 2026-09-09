@@ -178,7 +178,7 @@ public sealed class NdsAnimationFile
     ///     <paramref name="frame" />, evaluated the runtime's way: hemisphere-corrected
     ///     COMPONENT lerp between the bracketing keys (the decompiled interpolator,
     ///     ITCM <c>0x01FFC59C</c>, negates the next key when the dot is negative and
-    ///     lerps the four s16 components — nlerp, not slerp). The normalize afterwards
+    ///     lerps the four s16 components — nlerp, not slerp). The subsequent normalization
     ///     is a deliberate, documented deviation: the hardware feeds the slightly
     ///     short lerped quaternion straight into the unit-q matrix formula, making
     ///     mid-segment matrices microscopically non-orthonormal — negligible at 4.12

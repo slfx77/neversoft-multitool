@@ -453,32 +453,6 @@ public static class GbaThps3CollisionSurface
             return CellAt(x, y).HeightObject;
         }
 
-        /// <summary>
-        ///     True for cells whose optional contribution comes from a live level
-        ///     object or the dynamic-geometry manager. Offline sampling uses the
-        ///     cartridge's empty-scene result (zero local contribution), while
-        ///     retaining the cell's authored base height.
-        /// </summary>
-        public bool IsRuntimeDependent(int x, int y)
-        {
-            var cell = CellAt(x, y);
-            return _runtimeDependentHeightObjects[cell.HeightObject];
-        }
-
-        public bool IsSloped(ReadOnlySpan<byte> rom, int x, int y)
-        {
-            var samples = SampleCell(rom, x, y, 3);
-            for (var i = 1; i < samples.Length; i++)
-            {
-                if (samples[i] != samples[0])
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         private static int SampleCoordinate(int index, int samples)
         {
             return samples == 1

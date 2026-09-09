@@ -146,7 +146,7 @@ public sealed class PerspectiveProjectorTests
             Assert.True(float.IsFinite(tri.Sx0) && float.IsFinite(tri.Sy0));
             Assert.True(float.IsFinite(tri.Sx1) && float.IsFinite(tri.Sy1));
             Assert.True(float.IsFinite(tri.Sx2) && float.IsFinite(tri.Sy2));
-            Assert.True(tri.Z0 > 0f && tri.Z1 > 0f && tri.Z2 > 0f);
+            Assert.True(tri is { Z0: > 0f, Z1: > 0f, Z2: > 0f });
         });
     }
 
@@ -155,13 +155,13 @@ public sealed class PerspectiveProjectorTests
     {
         var far = new ViewPose(new Vector3(0f, 0f, 0f), 0f, 0f, 90f, 64, 64);
         var near = new ViewPose(new Vector3(0f, 0f, -5f), 0f, 0f, 90f, 64, 64);
-        var triangles = () => new List<RenderTriangle>
-        {
+        List<RenderTriangle> Triangles() =>
+        [
             WorldTriangle(-1f, 1f, -10f, 1f, 1f, -10f, 0f, -1f, -10f)
-        };
+        ];
 
-        var fromFar = PerspectiveProjector.Project(triangles(), far, 64, 64, 0.1f)[0];
-        var fromNear = PerspectiveProjector.Project(triangles(), near, 64, 64, 0.1f)[0];
+        var fromFar = PerspectiveProjector.Project(Triangles(), far, 64, 64, 0.1f)[0];
+        var fromNear = PerspectiveProjector.Project(Triangles(), near, 64, 64, 0.1f)[0];
 
         Assert.True(fromNear.Sx1 - fromNear.Sx0 > fromFar.Sx1 - fromFar.Sx0);
     }
@@ -183,9 +183,15 @@ public sealed class PerspectiveProjectorTests
     {
         return new RenderTriangle
         {
-            Sx0 = x0, Sy0 = y0, Z0 = z0,
-            Sx1 = x1, Sy1 = y1, Z1 = z1,
-            Sx2 = x2, Sy2 = y2, Z2 = z2
+            Sx0 = x0,
+            Sy0 = y0,
+            Z0 = z0,
+            Sx1 = x1,
+            Sy1 = y1,
+            Z1 = z1,
+            Sx2 = x2,
+            Sy2 = y2,
+            Z2 = z2
         };
     }
 }

@@ -62,7 +62,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             source, source.EntryName);
         Assert.NotNull(provider);
 
-        var png = provider!(SyntheticChecksum);
+        var png = provider(SyntheticChecksum);
         Assert.NotNull(png);
         Assert.Same(png, provider(SyntheticChecksum));
         Assert.Null(provider(0xDEADBEEF));
@@ -88,7 +88,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         var provider = MeshCompanionResolver.BuildThawXenSkinTextureProvider(
             source, source.EntryName);
         Assert.NotNull(provider);
-        Assert.NotNull(provider!(SyntheticChecksum));
+        Assert.NotNull(provider(SyntheticChecksum));
     }
 
     [Fact]
@@ -111,8 +111,8 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         Assert.NotNull(first);
         Assert.NotNull(second);
 
-        var firstPng = first!(SyntheticChecksum);
-        var secondPng = second!(SyntheticChecksum);
+        var firstPng = first(SyntheticChecksum);
+        var secondPng = second(SyntheticChecksum);
         Assert.NotNull(firstPng);
         Assert.NotNull(secondPng);
         Assert.False(firstPng.AsSpan().SequenceEqual(secondPng));
@@ -169,7 +169,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         var (wadPath, tempDirectory) =
             ArchiveAssetSourceTests
                 .BuildWadOnDisk(
-                    ("models/selected/hero.skin.skin.xen", new byte[] { 0x01 }),
+                    ("models/selected/hero.skin.skin.xen", [0x01]),
                     ("models/remote/hero.tex.stex.xen",
                         BuildSingleXenonArgbDictionary()));
         ArchiveAssetBackend? backend = null;
@@ -177,9 +177,9 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("models/selected/hero.skin.skin.xen");
+            var entry = backend.FindByPath("models/selected/hero.skin.skin.xen");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
 
             // ArchiveAssetSource's general companion API would accept the unique
             // remote basename. The strict THAW owner route must not.
@@ -200,7 +200,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         var (wadPath, tempDirectory) =
             ArchiveAssetSourceTests
                 .BuildWadOnDisk(
-                    ("models/selected/hero.skin.skin.xen", new byte[] { 0x01 }),
+                    ("models/selected/hero.skin.skin.xen", [0x01]),
                     ("models/selected/hero.tex.stex.xen",
                         BuildSingleXenonArgbDictionary()));
         ArchiveAssetBackend? backend = null;
@@ -208,14 +208,14 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("models/selected/hero.skin.skin.xen");
+            var entry = backend.FindByPath("models/selected/hero.skin.skin.xen");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
 
             var provider = MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                 source, source.EntryName);
             Assert.NotNull(provider);
-            Assert.NotNull(provider!(SyntheticChecksum));
+            Assert.NotNull(provider(SyntheticChecksum));
         }
         finally
         {
@@ -230,7 +230,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
         var (wadPath, tempDirectory) =
             ArchiveAssetSourceTests
                 .BuildWadOnDisk(
-                    ("models/selected/hero.skin.skin.xen", new byte[] { 0x01 }),
+                    ("models/selected/hero.skin.skin.xen", [0x01]),
                     ("models/selected/hero.tex.stex.xen",
                         BuildSingleXenonArgbDictionary()));
         ArchiveAssetBackend? backend = null;
@@ -242,9 +242,9 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             WriteFile(wadPath, [0x01]);
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("models/selected/hero.skin.skin.xen");
+            var entry = backend.FindByPath("models/selected/hero.skin.skin.xen");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
 
             Assert.Null(MeshCompanionResolver.BuildThawXenSkinTextureProvider(
                 source, source.EntryName));
@@ -289,8 +289,8 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             0x441C1526, 0x1B788B4E, 0x8308D87D,
             0x35862910, 0xBD0B1726, 0x257B4415
         ];
-        Assert.All(allMaterialRefs, checksum => Assert.NotNull(provider!(checksum)));
-        Assert.Null(provider!(0xDEADBEEF));
+        Assert.All(allMaterialRefs, checksum => Assert.NotNull(provider(checksum)));
+        Assert.Null(provider(0xDEADBEEF));
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
@@ -339,7 +339,7 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             SourceKind = ModelSourceKind.XbxScene
         });
 
-        Assert.Single(document.Materials.Where(static material => material.TextureIndex != null));
+        Assert.Single(document.Materials, static material => material.TextureIndex != null);
         var texture = Assert.Single(document.Textures);
         Assert.Equal(0x8FB63BC0u, texture.NativeChecksum);
     }
@@ -401,9 +401,13 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             }
 
             if (skinName.EndsWith(".skin.skin.xen", StringComparison.OrdinalIgnoreCase))
+            {
                 packagedOwners++;
+            }
             else
+            {
                 looseOwners++;
+            }
 
             Assert.True(NextGenTexFile.TryProbe(dictionary, out var isPs3, out var error),
                 $"{skinPath}: {error}");
@@ -573,7 +577,9 @@ public sealed class ThawXenSkinTextureOwnerTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

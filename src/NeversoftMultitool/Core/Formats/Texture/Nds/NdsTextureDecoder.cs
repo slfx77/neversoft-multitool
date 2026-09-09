@@ -4,7 +4,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 ///     Decodes a Nintendo DS GX texture to RGBA8. The DS palette entry is BGR555
 ///     with bit 15 unused, so a channel scales 5 → 8 bits as
 ///     <c>(v &lt;&lt; 3) | (v &gt;&gt; 2)</c>.
-///     Transparency has two sources and they are NOT the same thing: the paletted
+///     Transparency has two sources, and they are NOT the same thing: the paletted
 ///     formats take it from TEXIMAGE_PARAM bit 29 ("colour 0 transparent"), while
 ///     A3I5/A5I3 carry per-texel alpha in the high bits of each byte and Direct16
 ///     uses bit 15 of the texel. Only the formats the corpus actually ships are
@@ -95,12 +95,12 @@ public static class NdsTextureDecoder
         switch (entry.Format)
         {
             case NdsTextureFormat.Direct16:
-            {
-                var v = (ushort)(texels[i * 2] | (texels[i * 2 + 1] << 8));
-                Bgr555(v, dest);
-                dest[3] = (v & 0x8000) != 0 ? (byte)255 : (byte)0;
-                return;
-            }
+                {
+                    var v = (ushort)(texels[i * 2] | (texels[i * 2 + 1] << 8));
+                    Bgr555(v, dest);
+                    dest[3] = (v & 0x8000) != 0 ? (byte)255 : (byte)0;
+                    return;
+                }
 
             case NdsTextureFormat.A3I5:
                 Paletted(entry, texels[i] & 0x1F, dest, Expand((texels[i] >> 5) & 7, 3));
@@ -115,18 +115,18 @@ public static class NdsTextureDecoder
                 return;
 
             case NdsTextureFormat.Palette16:
-            {
-                var b = texels[i / 2];
-                PalettedIndexed(entry, (i & 1) == 0 ? b & 0x0F : b >> 4, dest, transparent);
-                return;
-            }
+                {
+                    var b = texels[i / 2];
+                    PalettedIndexed(entry, (i & 1) == 0 ? b & 0x0F : b >> 4, dest, transparent);
+                    return;
+                }
 
             case NdsTextureFormat.Palette4:
-            {
-                var b = texels[i / 4];
-                PalettedIndexed(entry, (b >> ((i & 3) * 2)) & 3, dest, transparent);
-                return;
-            }
+                {
+                    var b = texels[i / 4];
+                    PalettedIndexed(entry, (b >> ((i & 3) * 2)) & 3, dest, transparent);
+                    return;
+                }
 
             default:
                 throw new InvalidDataException($"Unsupported DS texture format {entry.Format}.");

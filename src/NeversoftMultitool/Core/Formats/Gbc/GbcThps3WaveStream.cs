@@ -38,7 +38,7 @@ public sealed class GbcThps3WaveStream
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeStateBytes)
+        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes is not { Count: NativeStateBytes })
         {
             throw new InvalidDataException("Incompatible THPS3 wave-stream snapshot");
         }

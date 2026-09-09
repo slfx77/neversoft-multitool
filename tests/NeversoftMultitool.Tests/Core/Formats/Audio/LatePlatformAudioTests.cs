@@ -31,7 +31,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
     public void Probe_StrictRawMp3ReportsAuthoredLayoutAndTimeline()
     {
         var data = BuildMp3(3, 3);
-        var probe = LatePlatformAudio.Probe("voice.wav.ps3", data);
+        var probe = LatePlatformAudio.Probe("voice.wav.ps3", data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(probe);
         Assert.Equal(LatePlatformAudioKind.Ps3MpegLayer3, probe.Kind);
@@ -42,26 +42,26 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Assert.Equal(3456d / 44_100d, probe.DurationSeconds!.Value, 12);
         Assert.Equal(probe.DurationSeconds, AudioDurationProbe.Probe("PS3 MP3", data));
 
-        Assert.Null(LatePlatformAudio.Probe("voice.mp3", data));
-        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", [.. data, 0]));
-        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", data[..(data.Length / 3 * 2)]));
+        Assert.Null(LatePlatformAudio.Probe("voice.mp3", data, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", [.. data, 0], cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", data[..(data.Length / 3 * 2)], cancellationToken: TestContext.Current.CancellationToken));
 
         var id3 = new byte[data.Length + 10];
         "ID3"u8.CopyTo(id3);
         data.CopyTo(id3.AsSpan(10));
-        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", id3));
+        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", id3, cancellationToken: TestContext.Current.CancellationToken));
 
         var changedLayout = (byte[])data.Clone();
         var secondFrame = GetMpegFrameLength();
         changedLayout[secondFrame + 3] &= 0x3f;
-        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", changedLayout));
+        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", changedLayout, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void Probe_StrictXma1ValidatesRiffPacketsAndSeekTable()
     {
         var data = BuildXma(48_000, 2, 2);
-        var probe = LatePlatformAudio.Probe("effect.wav.xen", data);
+        var probe = LatePlatformAudio.Probe("effect.wav.xen", data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(probe);
         Assert.Equal(LatePlatformAudioKind.Xbox360Xma1, probe.Kind);
@@ -94,13 +94,13 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Reject(malformed);
 
         Reject(data[..^1]);
-        Assert.Null(LatePlatformAudio.Probe("effect.wav.ps3", data));
+        Assert.Null(LatePlatformAudio.Probe("effect.wav.ps3", data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void Probe_StrictSingleSampleFsb3DistinguishesMp3AndImaAdpcm()
     {
-        var mp3 = LatePlatformAudio.Probe("voice.wav.ps3", BuildPs3FsbMp3());
+        var mp3 = LatePlatformAudio.Probe("voice.wav.ps3", BuildPs3FsbMp3(), TestContext.Current.CancellationToken);
         Assert.NotNull(mp3);
         Assert.Equal(LatePlatformAudioKind.Ps3Fsb3, mp3.Kind);
         Assert.Equal("MPEG Layer III", mp3.CodecName);
@@ -108,18 +108,18 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Assert.Equal(1, mp3.Channels);
 
         var imaData = BuildPs3FsbIma();
-        var ima = LatePlatformAudio.Probe("effect.wav.ps3", imaData);
+        var ima = LatePlatformAudio.Probe("effect.wav.ps3", imaData, TestContext.Current.CancellationToken);
         Assert.NotNull(ima);
         Assert.Equal("IMA ADPCM", ima.CodecName);
         Assert.Equal(64d / 48_000d, ima.DurationSeconds!.Value, 12);
         Assert.Equal(ima.DurationSeconds, AudioDurationProbe.Probe("PS3 FSB3", imaData));
 
         imaData[24 + 80 + 2] = 89; // IMA step-table index is 0..88.
-        Assert.Null(LatePlatformAudio.Probe("effect.wav.ps3", imaData));
+        Assert.Null(LatePlatformAudio.Probe("effect.wav.ps3", imaData, cancellationToken: TestContext.Current.CancellationToken));
 
         var mp3Data = BuildPs3FsbMp3();
         mp3Data[24 + 80] = 1; // The measured extended header tail is all zero.
-        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", mp3Data));
+        Assert.Null(LatePlatformAudio.Probe("voice.wav.ps3", mp3Data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -141,11 +141,11 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         Assert.Equal(FormatProbe.FormatSupport.Unsupported, FormatProbe.ProbeAudio(foreignXen).Support);
         Assert.Equal(
             [mp3, xma],
-            AudioCommand.SelectNamedCandidatePaths([mp3, xma, foreignPs3, foreignXen]));
+            AudioCommand.SelectNamedCandidatePaths([mp3, xma, foreignPs3, foreignXen], cancellationToken: TestContext.Current.CancellationToken));
 
-        Assert.NotNull(LatePlatformAudio.Probe("archive/voice.wav.ps3", BuildMp3()));
+        Assert.NotNull(LatePlatformAudio.Probe("archive/voice.wav.ps3", BuildMp3(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(LatePlatformAudio.Probe(
-            "archive/voice.wav.ps3", "foreign"u8.ToArray()));
+            "archive/voice.wav.ps3", "foreign"u8.ToArray(), cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -165,8 +165,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
             return true;
         }
 
-        var result = LatePlatformAudio.ConvertToWav(
-            mp3, "voice.wav.ps3", "voice", temp.Path, Succeed);
+        var result = LatePlatformAudio.ConvertToWav(mp3, "voice.wav.ps3", "voice", temp.Path, Succeed, TestContext.Current.CancellationToken);
         Assert.True(result.Success, result.ErrorMessage);
         Assert.NotNull(stagedInput);
         Assert.False(File.Exists(stagedInput));
@@ -182,8 +181,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
             return false;
         }
 
-        result = LatePlatformAudio.ConvertToWav(
-            BuildXma(), "effect.wav.xen", "effect", temp.Path, Fail);
+        result = LatePlatformAudio.ConvertToWav(BuildXma(), "effect.wav.xen", "effect", temp.Path, Fail, TestContext.Current.CancellationToken);
         Assert.False(result.Success);
         Assert.Equal("decode failed", result.ErrorMessage);
         Assert.Equal(original, File.ReadAllBytes(destination));
@@ -197,8 +195,7 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
             return true;
         }
 
-        result = LatePlatformAudio.ConvertToWav(
-            BuildPs3FsbIma(), "effect.wav.ps3", "bank", temp.Path, DecodeFsb);
+        result = LatePlatformAudio.ConvertToWav(BuildPs3FsbIma(), "effect.wav.ps3", "bank", temp.Path, DecodeFsb, TestContext.Current.CancellationToken);
         Assert.True(result.Success, result.ErrorMessage);
     }
 
@@ -300,7 +297,9 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
             .ToDictionary(static group => group.Key, static group => group.Count());
         Assert.Equal(expected.Length, actual.Count);
         foreach (var (rate, count) in expected)
+        {
             Assert.Equal(count, actual[rate]);
+        }
     }
 
     private static byte[] BuildMp3(int frameCount = 3, int channelMode = 3)
@@ -310,7 +309,10 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         var frameLength = 144 * 128_000 / 44_100;
         var data = new byte[frameCount * frameLength];
         for (var frame = 0; frame < frameCount; frame++)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(frame * frameLength), header);
+        }
+
         return data;
     }
 

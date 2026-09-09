@@ -101,9 +101,9 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
         ArchiveAssetBackend? backend = null;
         try
         {
-            backend = ArchiveAssetBackend.TryOpen(wadPath!);
+            backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var scenes = backend!.Entries
+            var scenes = backend.Entries
                 .Where(static entry => IsDirectLevelScene(entry.FullName))
                 .OrderBy(static entry => entry.FullName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -129,8 +129,8 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                     Assert.NotNull(composition);
                     Assert.NotNull(companionName);
                     Assert.NotNull(collision);
-                    Assert.Equal(9, collision!.Version);
-                    accepted.Add((source, composition!, collision));
+                    Assert.Equal(9, collision.Version);
+                    accepted.Add((source, composition, collision));
                 }
                 else
                 {
@@ -164,7 +164,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             long smallVertices = 0;
             long emittedTriangles = 0;
             var skate5Root = Path.Combine(
-                Path.GetDirectoryName(wadPath!)!, "SKATE5");
+                Path.GetDirectoryName(wadPath)!, "SKATE5");
             foreach (var item in accepted)
             {
                 TestContext.Current.CancellationToken.ThrowIfCancellationRequested();
@@ -183,7 +183,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                     $"pre/{packageDirectory}.pre::levels/{owner}/{owner}"
                     + (item.Composition.IsNetworkVariant ? "_net" : string.Empty)
                     + ".col.ps2",
-                    NormalizeArchivePath(companionName!),
+                    NormalizeArchivePath(companionName),
                     true);
                 var expandedPath = Path.Combine(
                     skate5Root,
@@ -195,7 +195,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
                           + ".col.ps2");
                 Assert.True(File.Exists(expandedPath));
                 Assert.Equal(File.ReadAllBytes(expandedPath), data);
-                bytes += data!.Length;
+                bytes += data.Length;
                 objects += BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
                 vertices += BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
                 largeFaces += BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(12));
@@ -231,11 +231,11 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
         ArchiveAssetBackend? backend = null;
         try
         {
-            backend = ArchiveAssetBackend.TryOpen(wadPath!);
+            backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("levels/NJ/NJ.geom.ps2");
+            var entry = backend.FindByPath("levels/NJ/NJ.geom.ps2");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
             var parser = new MeshModelParser();
             var plain = Parse(parser, source, false);
             var overlaid = Parse(parser, source, true);
@@ -263,7 +263,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             Assert.Equal(122_634, overlaid.TriangleCount);
 
             var loosePath = Path.Combine(
-                Path.GetDirectoryName(wadPath!)!,
+                Path.GetDirectoryName(wadPath)!,
                 "SKATE5",
                 "Levels",
                 "NJ",
@@ -297,7 +297,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
 
             var sky = backend.FindByPath("levels/NJ_Sky/NJ_Sky.geom.ps2");
             Assert.NotNull(sky);
-            var skySource = new ArchiveAssetSource(backend, sky!);
+            var skySource = new ArchiveAssetSource(backend, sky);
             Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
                 skySource,
                 skySource.EntryName,
@@ -315,7 +315,7 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
     {
         var wadPath = FindWadPath();
         Assert.SkipWhen(wadPath == null, "THUG PS2 final build is not available");
-        var skate5Root = Path.Combine(Path.GetDirectoryName(wadPath!)!, "SKATE5");
+        var skate5Root = Path.Combine(Path.GetDirectoryName(wadPath)!, "SKATE5");
         var main = Path.Combine(skate5Root, "Levels", "NJ", "NJ.geom.ps2");
         var collision = Path.Combine(
             skate5Root, "Pre", "NJcol", "Levels", "NJ", "NJ.col.ps2");
@@ -514,7 +514,10 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
     private string? FindWadPath()
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var path = Path.Combine(paths.SampleBuildsDir, Build, "SKATE5.WAD");
         return File.Exists(path) ? path : null;
     }
@@ -553,7 +556,9 @@ public sealed class ThugPs2CollisionOverlayTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

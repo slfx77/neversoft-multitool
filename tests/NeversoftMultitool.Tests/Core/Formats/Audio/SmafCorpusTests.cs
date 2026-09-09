@@ -15,7 +15,7 @@ public sealed class SmafCorpusTests(TestPaths paths)
     {
         using var golden =
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "MobileSmafAudio.json")));
-        Assert.Equal(golden.RootElement.GetProperty("tableSha256").GetString(), SmafPortableFmRenderer.TableSha256);
+        Assert.Equal(golden.RootElement.GetProperty("tableSha256").GetString(), SmafPortableFmRenderer.SynthesisTableSha256);
         long frames = 0;
         var directCommands = 0;
         for (var id = 70; id <= 74; id++)
@@ -87,7 +87,11 @@ public sealed class SmafCorpusTests(TestPaths paths)
         for (var index = 0; index < raw[4]; index++)
         {
             var at = 5 + index * 10;
-            if (raw[at] != id) continue;
+            if (raw[at] != id)
+            {
+                continue;
+            }
+
             var offset = checked(body + (int)BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(at + 2)));
             var length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(raw.AsSpan(at + 6)));
             return raw.AsSpan(offset, length).ToArray();

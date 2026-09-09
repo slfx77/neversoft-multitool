@@ -60,7 +60,7 @@ public class PsxAnimDecoderTests(TestPaths paths)
             new short[]
             {
                 -63, -221, -379, -537, -695, -853, -1011, -1169, -1327, -1485, -1643,
-                -1802, // frame 11: segment endpoint from the segment START; the old decode gave -3382
+                -1802, // frame 11: segment endpoint from the segment START; the old decoder produced -3382
                 -1921 // frame 12: remainder endpoint continuing from -1802
             },
             output.ToArray());
@@ -196,7 +196,7 @@ public class PsxAnimDecoderTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, "carnage.psx");
         Assert.SkipWhen(path == null, "carnage.psx not found in sample builds");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         var psxFile = PsxMeshFile.Parse(data);
         Assert.NotNull(psxFile);
         var animFile = PsxAnimFile.Parse(data, psxFile.Objects.Count);
@@ -226,7 +226,7 @@ public class PsxAnimDecoderTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps2ProtoBuild, "hawk2.psx");
         Assert.SkipWhen(path == null, "hawk2.psx not found in sample builds");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         var psxFile = PsxMeshFile.Parse(data);
         Assert.NotNull(psxFile);
         var animFile = PsxAnimFile.Parse(data, psxFile.Objects.Count);
@@ -246,8 +246,13 @@ public class PsxAnimDecoderTests(TestPaths paths)
         // returning all-zero rotation samples would indicate a parsing fault.
         var rotated = 0;
         for (var b = 0; b < animation.BoneCount; b++)
+        {
             if (animation.IsRotationAnimated(b))
+            {
                 rotated++;
+            }
+        }
+
         Assert.True(rotated >= animation.BoneCount / 2,
             $"expected at least half the bones to carry rotation samples; got {rotated}/{animation.BoneCount}");
     }
@@ -428,7 +433,7 @@ public class PsxAnimDecoderTests(TestPaths paths)
         var path = paths.FindSampleFile(ApocalypseBuild, "bruce.psx");
         Assert.SkipWhen(path == null, "bruce.psx not found in sample builds");
 
-        var data = File.ReadAllBytes(path!);
+        var data = File.ReadAllBytes(path);
         var psxFile = PsxMeshFile.Parse(data);
         Assert.NotNull(psxFile);
         var animFile = PsxAnimFile.Parse(data, psxFile.Objects.Count);
@@ -448,8 +453,13 @@ public class PsxAnimDecoderTests(TestPaths paths)
         Assert.Equal(40, animation.FrameCount);
         var rotated = 0;
         for (var b = 0; b < animation.BoneCount; b++)
+        {
             if (animation.IsRotationAnimated(b))
+            {
                 rotated++;
+            }
+        }
+
         Assert.True(rotated >= animation.BoneCount / 2,
             $"expected at least half the bones to carry rotation samples; got {rotated}/{animation.BoneCount}");
     }
@@ -541,7 +551,9 @@ public class PsxAnimDecoderTests(TestPaths paths)
     {
         var cells = new[] { m00, m01, m02, m10, m11, m12, m20, m21, m22 };
         for (var i = 0; i < cells.Length; i++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(destination.Slice(i * 2, 2), cells[i]);
+        }
     }
 
     // The decoder reads the 9 cells TRANSPOSED (GTE column-vector → row-vector

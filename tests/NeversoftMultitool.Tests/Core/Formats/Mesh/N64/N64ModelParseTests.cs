@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Numerics;
@@ -46,9 +47,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        fs = backend!.FileSystem;
+        fs = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, slot);
         var source = new ArchiveAssetSource(backend, entry);
 
@@ -83,7 +84,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.Equal(16, native.Shell.Objects.Count);
         var bank = N64CompressedAnimationBank.TryParse(native.ShellData);
         Assert.NotNull(bank);
-        Assert.Equal(PsxMeshFile.HierChunkV1Tag, bank!.ChunkTag);
+        Assert.Equal(PsxMeshFile.HierChunkV1Tag, bank.ChunkTag);
         Assert.Equal(3, bank.Entries.Count);
 
         var animation = Assert.Single(animatedDocument.Animations);
@@ -112,7 +113,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
     {
         var validator = FindKhronosValidator();
         if (validator == null)
+        {
             return;
+        }
 
         var path = Path.Combine(
             Path.GetTempPath(), "nmt-n64-animation-" + Guid.NewGuid().ToString("N") + ".glb");
@@ -131,7 +134,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
             startInfo.ArgumentList.Add(path);
             using var process = Process.Start(startInfo);
             Assert.NotNull(process);
-            var stdout = process!.StandardOutput.ReadToEnd();
+            var stdout = process.StandardOutput.ReadToEnd();
             var stderr = process.StandardError.ReadToEnd();
             Assert.True(process.WaitForExit(30_000), "Khronos glTF Validator timed out");
             Assert.True(process.ExitCode == 0,
@@ -140,7 +143,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
         finally
         {
             if (File.Exists(path))
+            {
                 File.Delete(path);
+            }
         }
     }
 
@@ -152,7 +157,10 @@ public sealed class N64ModelParseTests(TestPaths paths)
             var candidate = Path.Combine(
                 directory, "tools", "vendor", "gltf-validator", "gltf_validator.exe");
             if (File.Exists(candidate))
+            {
                 return candidate;
+            }
+
             directory = Path.GetDirectoryName(directory);
         }
 
@@ -278,7 +286,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.Equal(expectedJointCount, native.Shell.Objects.Count);
         var bank = N64CompressedAnimationBank.TryParse(native.ShellData);
         Assert.NotNull(bank);
-        Assert.Equal((uint)expectedTag, bank!.ChunkTag);
+        Assert.Equal((uint)expectedTag, bank.ChunkTag);
         Assert.Equal(expectedClipCount, bank.Entries.Count);
 
         var meshes = N64RenderBankFile.Parse(Assert.IsType<byte[]>(native.RenderBank));
@@ -400,7 +408,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
             meshes);
         Assert.NotNull(animatedPlan);
         Assert.Equal(N64GeometryBindingMode.StaticRelative, staticBinding.Mode);
-        Assert.Equal(N64GeometryBindingMode.AnimatedRelative, animatedPlan!.Geometry.Mode);
+        Assert.Equal(N64GeometryBindingMode.AnimatedRelative, animatedPlan.Geometry.Mode);
         Assert.Equal(1f, staticBinding.VertexScaleFactor);
         Assert.Equal(1f, animatedPlan.Geometry.VertexScaleFactor);
 
@@ -446,7 +454,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
                 })
                 .ToArray();
             if (opaqueCorners.Length == 0)
+            {
                 continue;
+            }
 
             var corner = opaqueCorners.MaxBy(candidate =>
             {
@@ -500,7 +510,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Matrix4x4 ResolveWorldBind(int index)
         {
             if (worldBinds[index] is { } resolved)
+            {
                 return resolved;
+            }
 
             var bone = skeleton.Bones[index];
             resolved = bone.ParentIndex >= 0
@@ -514,7 +526,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
         // order, so resolve recursively instead of reading an uninitialized
         // parent matrix from a single forward pass.
         for (var i = 0; i < skeleton.Bones.Count; i++)
+        {
             _ = ResolveWorldBind(i);
+        }
 
         foreach (var primitive in document.Meshes.SelectMany(static mesh => mesh.Primitives))
         {
@@ -550,7 +564,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
             for (var frame = 1; frame < decoded.FrameCount; frame++)
             {
                 if (decoded.GetBoneTranslation(channel.BoneIndex, frame) == frame0)
+                {
                     continue;
+                }
 
                 selectedChannel = channel;
                 selectedFrame = frame;
@@ -558,7 +574,9 @@ public sealed class N64ModelParseTests(TestPaths paths)
             }
 
             if (selectedChannel != null)
+            {
                 break;
+            }
         }
 
         Assert.NotNull(selectedChannel);
@@ -609,7 +627,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         // non-zero placement makes relative G_MTX addressing go out of range.
         var romPath = paths.FindSampleFile(SpiderN64Build, SpiderRomName);
         Assert.SkipWhen(romPath == null, "Spider-Man N64 ROM sample not available");
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "225");
@@ -671,7 +689,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(570, triangles);
         // glTF binary container magic.
-        Assert.Equal((byte)'g', glb![0]);
+        Assert.Equal((byte)'g', glb[0]);
         Assert.Equal((byte)'l', glb[1]);
         Assert.Equal((byte)'T', glb[2]);
         Assert.Equal((byte)'F', glb[3]);
@@ -688,7 +706,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         // edge texels rather than being cosmetic.
         var romPath = paths.FindSampleFile(SpiderN64Build, SpiderRomName);
         Assert.SkipWhen(romPath == null, "Spider-Man N64 ROM sample not available");
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fs = backend.FileSystem;
 
@@ -717,14 +735,21 @@ public sealed class N64ModelParseTests(TestPaths paths)
             }
 
             foreach (var texture in document.Textures)
+            {
                 seen.Add((texture.WrapU, texture.WrapV));
+            }
 
             if (clampedGlb == null && document.Textures.Any(static t =>
                     t.WrapU == ModelTextureWrap.ClampToEdge
                     || t.WrapV == ModelTextureWrap.ClampToEdge))
+            {
                 clampedGlb = ModelExportService.BuildGlbBytes(document).GlbBytes;
+            }
 
-            if (clampedGlb != null && seen.Count > 1) break;
+            if (clampedGlb != null && seen.Count > 1)
+            {
+                break;
+            }
         }
 
         // Uniformly REPEAT would mean the sampler is not carrying authored
@@ -734,7 +759,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
             w.U == ModelTextureWrap.ClampToEdge || w.V == ModelTextureWrap.ClampToEdge);
 
         Assert.NotNull(clampedGlb);
-        using var stream = new MemoryStream(clampedGlb!);
+        using var stream = new MemoryStream(clampedGlb);
         var model = ModelRoot.ReadGLB(stream);
         Assert.Contains(
             model.LogicalTextures,
@@ -765,12 +790,17 @@ public sealed class N64ModelParseTests(TestPaths paths)
         {
             var tag = BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(cursor));
             if (tag == uint.MaxValue)
+            {
                 break;
+            }
 
             var length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(cursor + 4)));
             var dataStart = cursor + 8;
             if (tag == PsxMeshFile.HierChunkV2Tag)
+            {
                 compressedChunk = dataStart;
+            }
+
             cursor = checked(dataStart + length);
         }
 
@@ -786,7 +816,7 @@ public sealed class N64ModelParseTests(TestPaths paths)
         Assert.NotNull(bank);
         var shell = PsxN64ShellFile.Parse(bytes);
         Assert.NotNull(shell);
-        Assert.NotNull(Record.Exception(() => bank!.DecodeSlot(0, shell!.Objects.Count)));
+        Assert.NotNull(Record.Exception(() => bank.DecodeSlot(0, shell.Objects.Count)));
         return bytes;
     }
 

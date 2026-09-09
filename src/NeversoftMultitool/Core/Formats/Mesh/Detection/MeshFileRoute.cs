@@ -35,9 +35,6 @@ public readonly record struct MeshFileRoute(
     string? DisplayFormat = null,
     string? UnsupportedReason = null)
 {
-    /// <summary>The name carries a known mesh suffix, whatever the content says.</summary>
-    public bool IsCandidate => Kind != MeshFileKind.None || RequiresContentProbe || UnsupportedReason != null;
-
     /// <summary>A parser owns this file and its content check passed.</summary>
     public bool IsSupported => Kind != MeshFileKind.None && UnsupportedReason == null;
 

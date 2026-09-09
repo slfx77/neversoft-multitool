@@ -23,7 +23,7 @@ internal static class PspPakSkinRigResolver
     private static readonly uint ObjectsKey = Key("Objects");
     private static readonly uint TypeKey = Key("Type");
     private static readonly uint ExternalModelKey = Key("ExternalModelFile");
-    private static readonly uint SkeletonKey = Key("SkeletonName");
+    private static readonly uint SkeletonNameFieldKey = Key("SkeletonName");
     private static readonly uint ModelKey = Key("model");
     private static readonly uint BannerProfileKey = Key("profile_GO_SchoolBanner");
 
@@ -230,9 +230,8 @@ internal static class PspPakSkinRigResolver
         }
 
         var manifestCount = 0;
-        foreach (var item in globals)
+        foreach (var index in globals.Select(static item => item.StartTokenIndex))
         {
-            var index = item.StartTokenIndex;
             if (index < 0 || index + 2 >= qb.Tokens.Count
                           || qb.Tokens[index].Type != QbTokenType.Name
                           || qb.Tokens[index + 1].Type != QbTokenType.Equals)
@@ -329,7 +328,7 @@ internal static class PspPakSkinRigResolver
     {
         edge = default;
         if (!TryReadModelKey(tokens, fields, modelField, relativeModel, out var skinKey)
-            || !fields.TryGetValue(SkeletonKey, out var rig) || rig.Start != rig.End
+            || !fields.TryGetValue(SkeletonNameFieldKey, out var rig) || rig.Start != rig.End
             || tokens[rig.Start].Type != QbTokenType.Name || tokens[rig.Start].NameChecksum == 0)
         {
             return false;

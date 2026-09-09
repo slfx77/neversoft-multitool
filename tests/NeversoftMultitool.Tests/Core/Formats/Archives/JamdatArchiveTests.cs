@@ -72,7 +72,7 @@ public class JamdatArchiveTests(TestPaths paths)
             Assert.False(JamdatArchive.IsArchive(path));
             Assert.Throws<InvalidDataException>(() => JamdatArchive.ReadData(path));
             var output = Path.Combine(root, "out");
-            Assert.Throws<InvalidDataException>(() => JamdatArchive.ExtractFiles(path, output));
+            Assert.Throws<InvalidDataException>(() => JamdatArchive.ExtractFiles(path, output, token: TestContext.Current.CancellationToken));
             Assert.False(Directory.Exists(output));
         });
     }
@@ -129,7 +129,11 @@ public class JamdatArchiveTests(TestPaths paths)
         {
             if (variant.GetProperty("status").GetString() != "imported" ||
                 variant.GetProperty("title").ValueKind == JsonValueKind.Null ||
-                variant.GetProperty("title").GetProperty("id").GetString() != "thaw-j2me") continue;
+                variant.GetProperty("title").GetProperty("id").GetString() != "thaw-j2me")
+            {
+                continue;
+            }
+
             var path = Path.Combine(paths.SampleBuildsDir!, variant.GetProperty("outputPath").GetString()!,
                 "Contents", "game.0");
             var data = JamdatArchive.ReadData(path);
@@ -156,7 +160,10 @@ public class JamdatArchiveTests(TestPaths paths)
             remaining >>= 7;
             var more = remaining != 0 || (payload & 0x40) != 0;
             encoded.Add((byte)((payload << 1) | (more ? 1 : 0)));
-            if (!more) break;
+            if (!more)
+            {
+                break;
+            }
         } while (true);
 
         var headerLength = 8 + encoded.Count + count * 4;
@@ -176,12 +183,15 @@ public class JamdatArchiveTests(TestPaths paths)
     private static string WriteBundle(string root, byte[] data, int chunkSize)
     {
         for (var offset = 0; offset < data.Length; offset += chunkSize)
+        {
             File.WriteAllBytes(Path.Combine(root, $"game.{offset / chunkSize}"),
                 data.AsSpan(offset, Math.Min(chunkSize, data.Length - offset)).ToArray());
+        }
+
         return Path.Combine(root, "game.0");
     }
 
-    private static void WithTemporaryDirectory(Action<string> action)
+    private static void WithTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "Neversoft_Jamdat_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

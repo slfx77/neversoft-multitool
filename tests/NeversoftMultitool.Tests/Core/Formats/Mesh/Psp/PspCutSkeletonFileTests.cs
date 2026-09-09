@@ -44,7 +44,7 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         Assert.Equal(new Quaternion(0, 0, -0.5f, 0.5f), skeleton.Bones[0].LocalRotation);
         Assert.Equal(0.5f, skeleton.Bones[0].LocalRotation.LengthSquared());
         Assert.Equal(new Vector3(1, 2, 3), skeleton.Bones[0].LocalTranslation);
-        Assert.Equal(new[] { -1, 0, 0 }, skeleton.Bones.Select(bone => bone.ParentIndex));
+        Assert.Equal([-1, 0, 0], skeleton.Bones.Select(bone => bone.ParentIndex));
         Assert.All(skeleton.Bones, bone => Assert.Equal(bone.NameChecksum + 100, bone.FlipChecksum));
 
         // Hand-evaluated row-vector arithmetic. A general inverse of the parent
@@ -74,7 +74,9 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         Assert.True(PspCutSkeletonFile.TryParse(raw, out var skeleton));
         Assert.True(SkeletonFile.TryParseCutsceneThugFormat(raw, out var legacy));
         for (var i = 0; i < skeleton.Bones.Length; i++)
+        {
             Assert.Equal(legacy.Bones[i].InverseBindMatrix, skeleton.Bones[i].InverseBindMatrix);
+        }
     }
 
     [Theory]
@@ -176,12 +178,12 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var cutPath = paths.FindSampleFile(BuildName, "ja_voltraman.cut.psp");
         Assert.NotNull(cutPath);
-        var backend = ArchiveAssetBackend.TryOpenIncludingCut(cutPath!);
+        var backend = ArchiveAssetBackend.TryOpenIncludingCut(cutPath);
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
-        var entry = Assert.Single(backend.Entries.Where(entry => entry.Crc == 0x6F89B175
+        var entry = Assert.Single(backend.Entries, entry => entry.Crc == 0x6F89B175
                                                                  && entry.Name.EndsWith(".ske",
-                                                                     StringComparison.OrdinalIgnoreCase)));
+                                                                     StringComparison.OrdinalIgnoreCase));
         Assert.Equal(2_323_164L, entry.Offset);
         Assert.Equal(2_300L, entry.Size);
         var raw = backend.ReadEntryBytes(entry);
@@ -199,8 +201,10 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
             var serialized = BinaryPrimitives.ReadSingleLittleEndian(raw.AsSpan(1692 + 4 * lane));
             var actual = lane switch
             {
-                0 => authored.LocalRotation.X, 1 => authored.LocalRotation.Y,
-                2 => authored.LocalRotation.Z, _ => authored.LocalRotation.W
+                0 => authored.LocalRotation.X,
+                1 => authored.LocalRotation.Y,
+                2 => authored.LocalRotation.Z,
+                _ => authored.LocalRotation.W
             };
             Assert.Equal(BitConverter.SingleToInt32Bits(lane < 3 ? -serialized : serialized),
                 BitConverter.SingleToInt32Bits(actual));
@@ -223,9 +227,9 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         Assert.True(PspCutSkinRigResolver.TryRead(backend, out var map));
         Assert.True(PspCutSkinRigResolver.TryResolve(map!, 0x72D43C57, out var owner));
         Assert.Equal(0x6F89B175u, owner!.SkeletonNameChecksum);
-        var skin = Assert.Single(backend.Entries.Where(candidate => candidate.Crc == owner.SkinNameChecksum
+        var skin = Assert.Single(backend.Entries, candidate => candidate.Crc == owner.SkinNameChecksum
                                                                     && candidate.Offset == owner.SkinOffset &&
-                                                                    candidate.Size == owner.SkinSize));
+                                                                    candidate.Size == owner.SkinSize);
         var mesh = PspGeMeshFile.Parse(backend.ReadEntryBytes(skin));
         Assert.True(PspCutSkinRigResolver.TryPrepare(backend, skin, mesh, map!, out var prepared));
         Assert.Equal(skeleton.Bones[43].InverseBindMatrix, prepared!.Skeleton.Bones[43].InverseBindMatrix);
@@ -279,9 +283,21 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
         writer.Write(2);
         writer.Write(0);
         writer.Write(bones.Length);
-        foreach (var bone in bones) writer.Write(bone.Name);
-        foreach (var bone in bones) writer.Write(bone.Parent);
-        foreach (var bone in bones) writer.Write(bone.Name + 100);
+        foreach (var bone in bones)
+        {
+            writer.Write(bone.Name);
+        }
+
+        foreach (var bone in bones)
+        {
+            writer.Write(bone.Parent);
+        }
+
+        foreach (var bone in bones)
+        {
+            writer.Write(bone.Name + 100);
+        }
+
         foreach (var bone in bones)
         {
             writer.Write(bone.Rotation.X);
@@ -320,8 +336,12 @@ public sealed class PspCutSkeletonFileTests(TestPaths paths)
     private static void AssertMatrixNear(Matrix4x4 expected, Matrix4x4 actual, float tolerance)
     {
         for (var row = 0; row < 4; row++)
-        for (var column = 0; column < 4; column++)
-            Assert.InRange(actual[row, column], expected[row, column] - tolerance, expected[row, column] + tolerance);
+        {
+            for (var column = 0; column < 4; column++)
+            {
+                Assert.InRange(actual[row, column], expected[row, column] - tolerance, expected[row, column] + tolerance);
+            }
+        }
     }
 
     private sealed record Bone(uint Name, uint Parent, Quaternion Rotation, Vector3 Translation);

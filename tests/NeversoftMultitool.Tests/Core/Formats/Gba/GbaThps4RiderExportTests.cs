@@ -21,7 +21,7 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS4 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
 
         var carve = GbaLevelCarver.Carve(rom);
         // Eight level records, six models, the models' ROM companion and the levels'.
@@ -45,7 +45,7 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         Assert.SkipWhen(romPath == null, "THPS4 GBA ROM sample not available");
 
         using var temp = new TempDirectory();
-        GbaLevelCarver.ExtractFiles(romPath!, temp.Path);
+        GbaLevelCarver.ExtractFiles(romPath, temp.Path);
         var record = Path.Combine(temp.Path, "models", "00_rider.chr.gba");
         Assert.True(File.Exists(record));
 
@@ -100,7 +100,7 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS4 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var complex = GbaThps4RiderModel.TryLocate(rom)!;
 
         byte[] Record(int index)
@@ -111,7 +111,7 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         }
 
         Assert.Equal(202, GbaRiderClips.TryList(rom, Record(0))!.Count);
-        Assert.Equal(1, GbaRiderClips.TryList(rom, Record(1))!.Count);
+        Assert.Single(GbaRiderClips.TryList(rom, Record(1))!);
         Assert.Empty(GbaRiderClips.TryList(rom, Record(2))!);
         Assert.Equal(141, GbaRiderClips.TryGetVertexCount(rom, Record(0)));
         Assert.Equal(139, GbaRiderClips.TryGetVertexCount(rom, Record(1)));
@@ -127,7 +127,7 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS4 GBA ROM sample not available");
 
-        using var fs = ArchiveFileSystem.TryOpen(romPath!);
+        using var fs = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(fs);
         Assert.Equal(16, fs.Entries.Count);
 
@@ -152,7 +152,9 @@ public sealed class GbaThps4RiderExportTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -15,7 +15,7 @@ public static class Ps2TexFile
 {
     // MXL bit 30 signals GS-swizzled pixel data (THUG2+).
     // Pixel indices are stored in PS2 GS VRAM tiled layout rather than linear scan-line order.
-    private const int MXL_FLAG_GS_SWIZZLED = 0x40000000;
+    private const int MxlFlagGsSwizzled = 0x40000000;
 
     /// <summary>
     ///     Parses a PS2 TEX or IMG file and returns all extracted textures.
@@ -401,7 +401,7 @@ public static class Ps2TexFile
                 }
 
                 // Upper bits of MXL are flags; lower bits = mip level count
-                var gsSwizzled = (mxlRaw & MXL_FLAG_GS_SWIZZLED) != 0;
+                var gsSwizzled = (mxlRaw & MxlFlagGsSwizzled) != 0;
                 var mxl = mxlRaw & 0xFF;
 
                 // Align to 16 bytes
@@ -442,7 +442,7 @@ public static class Ps2TexFile
 
                 // Note: the engine applies CSM1 CLUT swizzle (texture.cpp:503) to rearrange
                 // entries for GS VRAM upload, but file pixel indices are sequential (CSM0).
-                // For extraction we use the CLUT as-is -- no swizzle needed.
+                // For extraction, we use the CLUT as-is -- no swizzle needed.
 
                 // Align after CLUT
                 offset = Align16(offset);

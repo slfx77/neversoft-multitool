@@ -26,7 +26,7 @@ public sealed partial class GbcThps3Collision
         var y = (ushort)(unchecked((ushort)(worldY - 64)) & 0xFFF8);
         SearchFlags flags = default;
         var steps = new List<VerticalStep>();
-        ushort rawWord = 0;
+        ushort rawWord;
         var value = QueryNext();
         flags = flags with { D7CE = flags.D7CD };
         if (value == 1)
@@ -104,10 +104,13 @@ public sealed partial class GbcThps3Collision
             token.ThrowIfCancellationRequested();
             var outputY = normal ? unchecked((ushort)(y + 64)) : y;
             // Normal ADD HL,DE preserves Z and replaces N/H/C.
-            var cpuFlags = normal
-                ? (byte)((zeroAndSubtract & 0x80)
-                         | ((y & 4095) + 64 > 4095 ? 0x20 : 0) | (y + 64 > 65535 ? 0x10 : 0))
-                : zeroAndSubtract;
+            var cpuFlags = zeroAndSubtract;
+            if (normal)
+            {
+                var halfCarry = (y & 4095) + 64 > 4095 ? 0x20 : 0;
+                var carry = y + 64 > 65535 ? 0x10 : 0;
+                cpuFlags = (byte)((zeroAndSubtract & 0x80) | halfCarry | carry);
+            }
             return new VerticalResult(levelIndex, worldX, worldY, activePlaneD7D0, heightReductionD812, maximumSteps,
                 value, cpuFlags, x, outputY, normal ? outputY : rawWord, flags, normal, steps.AsReadOnly());
         }

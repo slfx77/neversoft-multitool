@@ -27,18 +27,18 @@ public sealed class ThugLevelFileTests
         var fixture = Create();
         fixture.Types[2 + 3 * 8 + 1] = 251; // -5
         fixture.Types[2 + 3 * 8 + 7] = 249; // -7
-        fixture.Objects = Objects(
+        fixture.Objects = BuildObjects(
             Object(0, 0, 10, -20, 2), Object(3, 4, -12, -10, 4),
             Object(27, 16, 100, -20, -6), Object(33, 0, 10, 0, 0));
         var file = fixture.Parse();
         var level = Assert.Single(file.Levels);
-        Assert.Equal(new[] { 0, 1, 37, 1 }, level.Objects.Select(item => item.AnimationIndex));
+        Assert.Equal([0, 1, 37, 1], level.Objects.Select(item => item.AnimationIndex));
         Assert.Equal(new byte[] { 128, 4, 16, 2 }, level.Objects.Select(item => item.SpawnFlags));
         Assert.Equal((-17, -16, -2), (level.Objects[1].AdjustedY, level.Objects[1].ScreenX, level.Objects[1].ScreenY));
         Assert.Equal((-128, -1, 127),
             (level.Objects[1].ParameterA, level.Objects[1].ParameterB, level.Objects[1].ParameterC));
         var poses = ThugLevelRenderer.ResolveObjects(file, level);
-        Assert.Equal(new int?[] { 0, 3, 0, 33 }, poses.Select(pose => pose.SpriteIndex));
+        Assert.Equal([0, 3, 0, 33], poses.Select(pose => pose.SpriteIndex));
         Assert.True(poses[0].Visible);
         Assert.False(poses[3].Visible);
         Assert.Equal((level.Objects[1].ScreenX, level.Objects[1].ScreenY), (poses[1].ScreenX, poses[1].ScreenY));
@@ -66,7 +66,7 @@ public sealed class ThugLevelFileTests
         var fixture = Create();
         // Sprite3 has two pixels, originX=1, originY=1. Mirroring changes
         // both the image order and the anchor-to-left-edge displacement.
-        fixture.Objects = Objects(Object(3, 4, 3, -13, 0), Object(33, 0, 3, -13, 0));
+        fixture.Objects = BuildObjects(Object(3, 4, 3, -13, 0), Object(33, 0, 3, -13, 0));
         var file = fixture.Parse();
         var level = Assert.Single(file.Levels);
         var scene = ThugLevelRenderer.Render(file, level, new ThugSceneView(2, 2, 2, 1));
@@ -80,13 +80,13 @@ public sealed class ThugLevelFileTests
     {
         var fixture = Create();
         fixture.Types[2 + 4 * 8 + 7] = 5;
-        fixture.Objects = Objects(Object(0, 0, 20, 0, 4), Object(4, 0, 40, 0, 8),
+        fixture.Objects = BuildObjects(Object(0, 0, 20, 0, 4), Object(4, 0, 40, 0, 8),
             Object(7, 0, 30, 0, 8), Object(7, 0, 10, 0, 8));
         var file = fixture.Parse();
         var level = Assert.Single(file.Levels);
         // Regular order [3,2,1]. Type4 subtracts five from depth8, so
         // player depth4 inserts after it despite the ordinary depth sort.
-        Assert.Equal(new[] { 3, 2, 1, 0 }, ThugLevelRenderer.GetDrawOrder(file, level,
+        Assert.Equal([3, 2, 1, 0], ThugLevelRenderer.GetDrawOrder(file, level,
             ThugLevelRenderer.ResolveObjects(file, level)).Select(pose => pose.ObjectIndex));
     }
 
@@ -94,7 +94,7 @@ public sealed class ThugLevelFileTests
     public void AnimationCycle_DisplacementContinuesAfterTheRecordedCycle()
     {
         var fixture = Create(true);
-        fixture.Objects = Objects(Object(0, 0, 10, -16, 0));
+        fixture.Objects = BuildObjects(Object(0, 0, 10, -16, 0));
         var file = fixture.Parse();
         var pose = Assert.Single(ThugLevelRenderer.ResolveObjects(file, file.Levels[0], 3));
         Assert.Equal(18, pose.X); // Four updates of +2, starting at10.
@@ -120,7 +120,7 @@ public sealed class ThugLevelFileTests
             case "mapMarker": fixture.Maps[0] = 2; break;
             case "objectTruncated": fixture.Objects = [1]; break;
             case "objectTrailing": fixture.Objects = [0, 0]; break;
-            case "objectType": fixture.Objects = Objects(Object(36, 0, 0, 0, 0)); break;
+            case "objectType": fixture.Objects = BuildObjects(Object(36, 0, 0, 0, 0)); break;
             case "nativeCapacity": fixture.Objects = [103, .. new byte[103 * 11]]; break;
             case "typesLength": fixture.Types[0]--; break;
         }
@@ -151,8 +151,15 @@ public sealed class ThugLevelFileTests
         Write16(anm, 4, count * 7);
         Write16(anm, 6, commandStart);
         for (var index = 0; index < count; index++)
+        {
             new byte[] { 0, 0, 2, 1, 1, 1, 128 }.CopyTo(anm, 8 + index * 7);
-        for (var index = 0; index < 42; index++) Write16(anm, 8 + count * 7 + index * 2, commandStart);
+        }
+
+        for (var index = 0; index < 42; index++)
+        {
+            Write16(anm, 8 + count * 7 + index * 2, commandStart);
+        }
+
         new byte[]
         {
             moving ? (byte)0 : (byte)0xFC, moving ? (byte)2 : (byte)0, 0, 0, 0xFF, commandStart & 255,
@@ -160,15 +167,24 @@ public sealed class ThugLevelFileTests
         }.CopyTo(anm, 8 + commandStart);
         var spr = new byte[2 + count * 2];
         Write16(spr, 0, count * 2);
-        for (var index = 0; index < count; index++) spr[3 + index * 2] = 1;
+        for (var index = 0; index < count; index++)
+        {
+            spr[3 + index * 2] = 1;
+        }
+
         var pal = new byte[514];
         Write16(pal, 0, 512);
         Write16(pal, 2, 0xFF00);
         Write16(pal, 4, 0xF0F0);
         var pngPixels = new byte[16 * 8 * 4];
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 16; x++)
-            (x < 8 ? new byte[] { 31, 47, 63, 255 } : [255, 0, 255, 255]).CopyTo(pngPixels, (y * 16 + x) * 4);
+        {
+            for (var x = 0; x < 16; x++)
+            {
+                (x < 8 ? new byte[] { 31, 47, 63, 255 } : [255, 0, 255, 255]).CopyTo(pngPixels, (y * 16 + x) * 4);
+            }
+        }
+
         var png = ImageWriter.WritePngToMemory(16, 8, pngPixels);
         var sprites = ThugSpriteFile.Parse(anm, spr, pal, png);
         var set = ThugLevelFile.ParseTileSet("test",
@@ -189,7 +205,7 @@ public sealed class ThugLevelFileTests
         return record;
     }
 
-    private static byte[] Objects(params byte[][] records)
+    private static byte[] BuildObjects(params byte[][] records)
     {
         return [(byte)records.Length, .. records.SelectMany(record => record)];
     }

@@ -96,10 +96,18 @@ internal static class DhjSceneFixture
         using var w = new BinaryWriter(stream);
         w.Write("MB\u0005\0"u8);
         w.Write(new byte[] { 2, 0, 3, 1 });
-        foreach (var value in new ushort[] { 1024, 1, 0, 1, 0, 0, 1, 7, 0 }) w.Write(value);
+        foreach (var value in new ushort[] { 1024, 1, 0, 1, 0, 0, 1, 7, 0 })
+        {
+            w.Write(value);
+        }
+
         for (var pattern = 0; pattern < 7; pattern++)
+        {
             foreach (var value in new ushort[] { 0, 0, (ushort)(pattern == 1 ? 1 : 0), 0 })
+            {
                 w.Write(value);
+            }
+        }
         // Sixteen full 64-vertex, signed-byte chunks. All polygons belong to
         // an unselected pattern, but every stored vertex still needs a budget.
         for (var chunk = 0; chunk < 16; chunk++)
@@ -112,7 +120,11 @@ internal static class DhjSceneFixture
         w.Write(new byte[6]);
         w.Write((ushort)1024);
         w.Write((short)-1);
-        foreach (var value in new short[] { 4096, 0, 0, 0, 0, 4096, 0, 0, 0, 0, 4096, 0 }) w.Write(value);
+        foreach (var value in new short[] { 4096, 0, 0, 0, 0, 4096, 0, 0, 0, 0, 4096, 0 })
+        {
+            w.Write(value);
+        }
+
         w.Write(new byte[20]);
         return stream.ToArray();
     }
@@ -122,10 +134,18 @@ internal static class DhjSceneFixture
         var t = Track();
         return new DhjTrackFile
         {
-            GridSize = t.GridSize, StartCell = t.StartCell, StartPosition = t.StartPosition,
+            GridSize = t.GridSize,
+            StartCell = t.StartCell,
+            StartPosition = t.StartPosition,
             StartRotationRaw = t.StartRotationRaw,
-            Textures = t.Textures, Sky = t.Sky, Models = t.Models, CollisionModels = t.CollisionModels,
-            AuxiliaryModels = t.AuxiliaryModels, Paths = t.Paths, Navigation = t.Navigation, ParsedEnd = t.ParsedEnd,
+            Textures = t.Textures,
+            Sky = t.Sky,
+            Models = t.Models,
+            CollisionModels = t.CollisionModels,
+            AuxiliaryModels = t.AuxiliaryModels,
+            Paths = t.Paths,
+            Navigation = t.Navigation,
+            ParsedEnd = t.ParsedEnd,
             Cells = Enumerable.Range(0, 16).Select(i => new DhjTrackFile.Cell(i, new DhjTrackFile.Pair(i % 4, i / 4),
                 Enumerable.Repeat(t.Cells[0].Models[0], perCell).ToArray(), [], [])).ToArray()
         };

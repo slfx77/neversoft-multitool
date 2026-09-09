@@ -39,7 +39,7 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(ApocalypseBuild, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Apocalypse CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry(regionStem + ".psx");
@@ -76,7 +76,7 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(Thps1Build, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "THPS1 CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("skware.psx");
@@ -116,7 +116,7 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(Thps1Build, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "THPS1 CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("hawk.psx");
@@ -146,8 +146,12 @@ public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
             {
                 var row = accessor.GetRowSpan(y);
                 for (var x = 0; x < row.Length; x++)
+                {
                     if (row[x].A == 0)
+                    {
                         transparentPixels++;
+                    }
+                }
             }
         });
 

@@ -164,7 +164,10 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 
@@ -223,7 +226,7 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
 
         SkaAnimationSourceRig sourceRig;
         using (var catalog = ArchiveSourceRigCatalog.Open(
-                   archivePath!, TestContext.Current.CancellationToken))
+                   archivePath, TestContext.Current.CancellationToken))
         {
             var candidate = Assert.Single(catalog.Candidates, item =>
                 item.Source.EntryName.Equals(
@@ -232,7 +235,7 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
             Assert.Equal(52, sourceRig.BoneCount);
         }
 
-        var target = SkeletonAssetLoader.Load(new FileSystemAssetSource(targetPath!));
+        var target = SkeletonAssetLoader.Load(new FileSystemAssetSource(targetPath));
         var plan = SkaAnimationBindingPlan.Create(target, sourceRig);
 
         Assert.Equal(50, target.Bones.Length);
@@ -276,7 +279,10 @@ public sealed class ArchiveSourceRigCatalogTests(TestPaths paths)
         }
         finally
         {
-            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
     }
 

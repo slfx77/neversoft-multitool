@@ -31,7 +31,6 @@ public sealed class GbcThps3SpanPosition
         ConsumerSource = MakeSource("spanPosition", 2, 0x58d8, 0x98d8, _consumer);
     }
 
-    public string RomSha256 => SupportedSha256;
     public Source TableSource { get; }
     public Source MathSource { get; }
     public Source ConsumerSource { get; }

@@ -95,7 +95,7 @@ public sealed class P8CachedSlopeTests(TestPaths paths)
             Assert.Equal(90, generated.GetProperty("definitionResourceId").GetInt32());
             Assert.True(json.RootElement.GetProperty("images").EnumerateArray()
                 .Single(image => image.GetProperty("slot").GetInt32() == 2).GetProperty("missing").GetBoolean());
-            Assert.False(generated.TryGetProperty("pixels", out var ignoredPixels));
+            Assert.DoesNotContain(generated.EnumerateObject(), static property => property.NameEquals("pixels"));
             var output = Path.Combine(directory, "blocked");
             var target = Path.Combine(output, generated.GetProperty("fileName").GetString()!);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -108,7 +108,7 @@ public sealed class P8CachedSlopeTests(TestPaths paths)
         });
     }
 
-    private void WithJar(Action<string, string, byte[]> action)
+    private void WithJar([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var reference = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
             "7e214ec584f9ece456fab7b3cc3ee5368ca13f0b902400f8ed74accdc544484c", "original.jar");
@@ -141,7 +141,11 @@ public sealed class P8CachedSlopeTests(TestPaths paths)
         var resources = Enumerable.Range(76, 5).ToDictionary(id => id, id => original[id]);
         resources[73] = original[73];
         resources[74] = original[74];
-        for (var level = 0; level < 5; level++) resources[81 + level] = original[86];
+        for (var level = 0; level < 5; level++)
+        {
+            resources[81 + level] = original[86];
+        }
+
         resources[86] = Ints(Enumerable.Range(0, 25).Select(index => index % 5 == 2 ? 81 + index / 5 : -1).ToArray());
         resources[87] = original[92];
         resources[88] = original[93];
@@ -162,7 +166,11 @@ public sealed class P8CachedSlopeTests(TestPaths paths)
     private static byte[] Ints(params int[] values)
     {
         var result = new byte[values.Length * 4];
-        for (var i = 0; i < values.Length; i++) BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(i * 4), values[i]);
+        for (var i = 0; i < values.Length; i++)
+        {
+            BinaryPrimitives.WriteInt32BigEndian(result.AsSpan(i * 4), values[i]);
+        }
+
         return result;
     }
 }

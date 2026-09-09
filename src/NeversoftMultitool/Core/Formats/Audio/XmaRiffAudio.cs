@@ -44,7 +44,7 @@ internal static class XmaRiffAudio
                 dataSize <= 0 ? nameof(dataSize) : nameof(decodedSampleCount));
         }
 
-        var blockCount = checked((dataSize + BlockSize - 1) / BlockSize);
+        var blockCount = ((long)dataSize + BlockSize - 1) / BlockSize;
         if (blockCount > ushort.MaxValue)
         {
             throw new InvalidDataException("XMA stream has too many 32 KiB blocks");
@@ -52,7 +52,7 @@ internal static class XmaRiffAudio
 
         header[..WaveHeaderSize].Clear();
         "RIFF"u8.CopyTo(header);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[4..8], checked((uint)(dataSize + 72)));
+        BinaryPrimitives.WriteUInt32LittleEndian(header[4..8], (uint)dataSize + 72u);
         "WAVEfmt "u8.CopyTo(header[8..16]);
         BinaryPrimitives.WriteUInt32LittleEndian(header[16..20], 52);
         BinaryPrimitives.WriteUInt16LittleEndian(header[20..22], WaveFormatXma);

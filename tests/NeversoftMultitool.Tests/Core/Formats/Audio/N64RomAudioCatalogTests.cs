@@ -40,7 +40,7 @@ public sealed class N64RomAudioCatalogTests
     public void Enumerate_ClassifiesWithoutDecodingAndKeepsExactSelectionIdentity()
     {
         var fixture = BuildSources();
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         var entries = catalog.Enumerate(Token);
         Assert.Equal(10, entries.Count);
         Assert.Equal(5, entries.Count(entry => entry.Id.Kind == N64RomAudioEntryKind.Effect));
@@ -85,7 +85,9 @@ public sealed class N64RomAudioCatalogTests
             Assert.Throws<InvalidDataException>(() => catalog.Render(entry.Id, Token));
         });
         if (entries is IList<N64RomAudioEntry> mutableView)
+        {
             Assert.True(mutableView.IsReadOnly);
+        }
     }
 
     [Fact]
@@ -93,7 +95,7 @@ public sealed class N64RomAudioCatalogTests
     {
         var fixture = BuildSources();
         fixture.WaveData[0x19] = 0xD0; // Wave zero's second ADPCM frame has forbidden scale 13.
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(10, catalog.Enumerate(Token).Count);
         var effect = catalog.GetEffect(0, Token);
         Assert.True(effect.IsPlayable); // Metadata availability is deliberately not a decode guarantee.
@@ -106,7 +108,7 @@ public sealed class N64RomAudioCatalogTests
     public void Catalog_DetachesCallerPayloadsAndReturnedPcmDoesNotPoisonFutureRenders()
     {
         var fixture = BuildSources();
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         var selected = catalog.GetCue(FirstCueSource, 0, Token);
         var before = catalog.Render(selected.Id, Token).Rendered.InterleavedPcm16.ToArray();
         Array.Fill(fixture.PointerData, byte.MaxValue);
@@ -127,7 +129,7 @@ public sealed class N64RomAudioCatalogTests
     public void Enumerate_NoPinnedCueMapKeepsUnavailableCuesInsteadOfDroppingThem()
     {
         var fixture = BuildSources();
-        var catalog = fixture.Open(false);
+        var catalog = fixture.Open(false, TestContext.Current.CancellationToken);
         Assert.False(catalog.HasPinnedCueMap);
         var cues = catalog.Enumerate(Token).Where(entry => entry.Id.Kind == N64RomAudioEntryKind.Cue).ToArray();
         Assert.Equal(5, cues.Length);
@@ -153,7 +155,7 @@ public sealed class N64RomAudioCatalogTests
             "wave" => fixture with { WaveData = [0, 0, 0, 0] },
             _ => fixture with { FxData = [0, 0, 0, 0] }
         };
-        Assert.Throws<InvalidDataException>(() => fixture.Open());
+        Assert.Throws<InvalidDataException>(() => fixture.Open(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -161,7 +163,7 @@ public sealed class N64RomAudioCatalogTests
     {
         var fixture = BuildSources();
         fixture.CueBanks[0] = fixture.CueBanks[1];
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(catalog.GetEffect(0, Token).IsPlayable);
         Assert.Throws<InvalidDataException>(() => catalog.GetCue(FirstCueSource, 0, Token));
         Assert.Throws<InvalidDataException>(() => catalog.Enumerate(Token));
@@ -173,7 +175,7 @@ public sealed class N64RomAudioCatalogTests
     {
         var fixture = BuildSources();
         ((byte[])fixture.CueBanks[1].Bank.Records[0].RecordRaw)[8] = 1;
-        Assert.Throws<InvalidDataException>(() => fixture.Open());
+        Assert.Throws<InvalidDataException>(() => fixture.Open(cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -190,7 +192,7 @@ public sealed class N64RomAudioCatalogTests
                 }
             }
         };
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         var entry = catalog.GetEffect(0, Token);
         Assert.Equal(N64RomAudioEntryStatus.OutputLimit, entry.Status);
         Assert.False(entry.IsPlayable);
@@ -207,7 +209,7 @@ public sealed class N64RomAudioCatalogTests
     [InlineData("other/sfx/a/common.sfx.n64")]
     public void GetCue_RequiresExactFullCarvedPath(string wrongSource)
     {
-        var catalog = BuildSources().Open();
+        var catalog = BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => catalog.GetCue(wrongSource, 0, Token));
         var valid = catalog.GetCue(FirstCueSource, 0, Token);
         Assert.Throws<InvalidDataException>(() => catalog.Render(valid.Id with { CueSource = wrongSource }, Token));
@@ -219,7 +221,7 @@ public sealed class N64RomAudioCatalogTests
     [InlineData(int.MaxValue)]
     public void GetEntry_RejectsOutOfRangeIndices(int index)
     {
-        var catalog = BuildSources().Open();
+        var catalog = BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => catalog.GetEffect(index, Token));
         Assert.Throws<InvalidDataException>(() => catalog.GetCue(FirstCueSource, index, Token));
     }
@@ -227,7 +229,7 @@ public sealed class N64RomAudioCatalogTests
     [Fact]
     public void Render_RejectsForeignOrMalformedEntryIdentity()
     {
-        var catalog = BuildSources().Open();
+        var catalog = BuildSources().Open(cancellationToken: TestContext.Current.CancellationToken);
         var effect = catalog.GetEffect(0, Token);
         var cue = catalog.GetCue(FirstCueSource, 0, Token);
         N64RomAudioEntryId[] invalid =
@@ -240,17 +242,19 @@ public sealed class N64RomAudioCatalogTests
             cue.Id with { Index = 4 }
         ];
         foreach (var id in invalid)
+        {
             Assert.Throws<InvalidDataException>(() => catalog.Render(id, Token));
+        }
     }
 
     [Fact]
     public void Open_RejectsInvalidRomFramingRatherThanTrustingAFileName()
     {
-        Assert.Throws<InvalidDataException>(() => N64RomAudioCatalog.Open(Array.Empty<byte>(), Token));
+        Assert.Throws<InvalidDataException>(() => N64RomAudioCatalog.Open([], Token));
         Assert.Throws<InvalidDataException>(() =>
-            N64RomAudioCatalog.Open(new byte[] { 0x80, 0x37, 0x12, 0x40 }, Token));
+            N64RomAudioCatalog.Open([0x80, 0x37, 0x12, 0x40], Token));
         Assert.Throws<InvalidDataException>(() =>
-            N64RomAudioCatalog.Open(new byte[] { 0x37, 0x80, 0x40, 0x12 }, Token));
+            N64RomAudioCatalog.Open([0x37, 0x80, 0x40, 0x12], Token));
         using var scratch = new N64CatalogScratchDirectory();
         var path = Path.Combine(scratch.Path, "not-a-rom.z64");
         File.WriteAllBytes(path, [0x50, 0x54, 0x52, 0]);
@@ -261,14 +265,14 @@ public sealed class N64RomAudioCatalogTests
     public void Cancellation_IsObservedBeforeInputValidationAndAfterEnumerationCacheExists()
     {
         var fixture = BuildSources();
-        var catalog = fixture.Open();
+        var catalog = fixture.Open(cancellationToken: TestContext.Current.CancellationToken);
         var entries = catalog.Enumerate(Token);
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() =>
             N64RomAudioCatalog.Open("missing-cancelled.z64", cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            N64RomAudioCatalog.Open(Array.Empty<byte>(), cancelled.Token));
+            N64RomAudioCatalog.Open([], cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => fixture.Open(cancellationToken: cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => catalog.Enumerate(cancelled.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => catalog.GetEffect(0, cancelled.Token));
@@ -370,7 +374,10 @@ internal sealed class N64CatalogScratchDirectory : IDisposable
         {
             if (!Directory.Exists(System.IO.Path.Combine(directory.FullName, "src", "NeversoftMultitool"))
                 || !Directory.Exists(System.IO.Path.Combine(directory.FullName, "tests", "NeversoftMultitool.Tests")))
+            {
                 continue;
+            }
+
             _outputRoot = System.IO.Path.Combine(directory.FullName, "TestOutput");
             Path = System.IO.Path.Combine(_outputRoot, "n64-catalog-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path);
@@ -387,6 +394,8 @@ internal sealed class N64CatalogScratchDirectory : IDisposable
         var target = System.IO.Path.GetFullPath(Path);
         Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
         if (Directory.Exists(target))
+        {
             Directory.Delete(target, true);
+        }
     }
 }

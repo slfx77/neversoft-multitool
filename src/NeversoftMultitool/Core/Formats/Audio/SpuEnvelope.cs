@@ -38,85 +38,85 @@ internal struct SpuEnvelope(ushort adsr1, ushort adsr2)
         switch (_phase)
         {
             case Phase.Attack:
-            {
-                var shift = (adsr1 >> 10) & 0x1F;
-                var stepValue = 7 - ((adsr1 >> 8) & 3);
-                var rate = RatePerSample(shift, stepValue);
-                if ((adsr1 & 0x8000) != 0 && _level > 0x6000 / 32768f)
+                {
+                    var shift = (adsr1 >> 10) & 0x1F;
+                    var stepValue = 7 - ((adsr1 >> 8) & 3);
+                    var rate = RatePerSample(shift, stepValue);
+                    if ((adsr1 & 0x8000) != 0 && _level > 0x6000 / 32768f)
                     {
                         rate *= 0.25f; // Exponential attack knee above 0x6000.
                     }
 
                     _level += rate;
-                if (_level >= 1f)
-                {
-                    _level = 1f;
-                    _phase = Phase.Decay;
-                }
+                    if (_level >= 1f)
+                    {
+                        _level = 1f;
+                        _phase = Phase.Decay;
+                    }
 
-                break;
-            }
+                    break;
+                }
 
             case Phase.Decay:
-            {
-                var shift = (adsr1 >> 4) & 0x0F;
-                var sustain = ((adsr1 & 0x0F) + 1) * 0x800 / 32768f;
-                _level -= RatePerSample(shift, 8) * MathF.Max(_level, 0.001f);
-                if (_level <= sustain)
                 {
-                    _level = sustain;
-                    _phase = Phase.Sustain;
+                    var shift = (adsr1 >> 4) & 0x0F;
+                    var sustain = ((adsr1 & 0x0F) + 1) * 0x800 / 32768f;
+                    _level -= RatePerSample(shift, 8) * MathF.Max(_level, 0.001f);
+                    if (_level <= sustain)
+                    {
+                        _level = sustain;
+                        _phase = Phase.Sustain;
+                    }
+
+                    break;
                 }
 
-                break;
-            }
-
             case Phase.Sustain:
-            {
-                var shift = (adsr2 >> 8) & 0x1F;
-                var stepValue = 7 - ((adsr2 >> 6) & 3);
-                var rate = RatePerSample(shift, stepValue);
-                if ((adsr2 & 0x4000) != 0)
                 {
-                    // Decreasing sustain; exponential mode scales by level.
-                    if ((adsr2 & 0x8000) != 0)
+                    var shift = (adsr2 >> 8) & 0x1F;
+                    var stepValue = 7 - ((adsr2 >> 6) & 3);
+                    var rate = RatePerSample(shift, stepValue);
+                    if ((adsr2 & 0x4000) != 0)
+                    {
+                        // Decreasing sustain; exponential mode scales by level.
+                        if ((adsr2 & 0x8000) != 0)
                         {
                             rate *= MathF.Max(_level, 0.001f);
                         }
 
                         _level -= rate;
-                    if (_level <= 0f)
-                    {
-                        _level = 0f;
-                        _phase = Phase.Done;
+                        if (_level <= 0f)
+                        {
+                            _level = 0f;
+                            _phase = Phase.Done;
+                        }
                     }
-                }
-                else
-                {
-                    _level = MathF.Min(1f, _level + rate);
-                }
+                    else
+                    {
+                        _level = MathF.Min(1f, _level + rate);
+                    }
 
-                break;
-            }
+                    break;
+                }
 
             case Phase.Release:
-            {
-                var shift = adsr2 & 0x1F;
-                var rate = RatePerSample(shift, 8);
-                if ((adsr2 & 0x20) != 0)
+                {
+                    var shift = adsr2 & 0x1F;
+                    var rate = RatePerSample(shift, 8);
+                    if ((adsr2 & 0x20) != 0)
                     {
                         rate *= MathF.Max(_level, 0.001f); // Exponential release.
                     }
 
                     _level -= rate;
-                if (_level <= 0f)
-                {
-                    _level = 0f;
-                    _phase = Phase.Done;
-                }
+                    if (_level <= 0f)
+                    {
+                        _level = 0f;
+                        _phase = Phase.Done;
+                    }
 
-                break;
-            }
+                    break;
+                }
         }
 
         return _level;

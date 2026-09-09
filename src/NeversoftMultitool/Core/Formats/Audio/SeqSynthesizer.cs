@@ -206,7 +206,7 @@ public static class SeqSynthesizer
         List<Voice> voices,
         VabProgramSet vab,
         byte channelIndex,
-        in ChannelState channel,
+        ChannelState channel,
         byte note,
         int velocity,
         int frame,
@@ -376,7 +376,7 @@ public static class SeqSynthesizer
             }
 
             var samples = Pcm.Samples;
-            var loops = Pcm.Loops && Pcm.LoopStart >= 0
+            var loops = Pcm is { Loops: true, LoopStart: >= 0 }
                                   && Pcm.LoopEnd > Pcm.LoopStart && Pcm.LoopEnd <= samples.Length;
 
             for (var frame = Math.Max(StartFrame, startFrame); frame < startFrame + frames; frame++)

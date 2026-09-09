@@ -141,20 +141,20 @@ public sealed class GbcThps2LevelCatalog
             for (var chunkY = 0; chunkY < height; chunkY++)
             {
                 for (var chunkX = 0; chunkX < width; chunkX++)
-            {
-                var chunk = chunks[gridData[chunkY * width + chunkX]];
-                for (var cell = 0; cell < 256; cell++)
                 {
-                    var metatile = dictionarySource.RomOffset + chunk.MetatileIndices[cell] * 8;
-                    for (var corner = 0; corner < 4; corner++)
+                    var chunk = chunks[gridData[chunkY * width + chunkX]];
+                    for (var cell = 0; cell < 256; cell++)
                     {
-                        var x = chunkX * 32 + cell % 16 * 2 + corner % 2;
-                        var y = chunkY * 32 + cell / 16 * 2 + corner / 2;
-                        attributes[index][y * widthTiles + x] = snapshot[metatile + corner * 2];
-                        tiles[index][y * widthTiles + x] = snapshot[metatile + corner * 2 + 1];
+                        var metatile = dictionarySource.RomOffset + chunk.MetatileIndices[cell] * 8;
+                        for (var corner = 0; corner < 4; corner++)
+                        {
+                            var x = chunkX * 32 + cell % 16 * 2 + corner % 2;
+                            var y = chunkY * 32 + cell / 16 * 2 + corner / 2;
+                            attributes[index][y * widthTiles + x] = snapshot[metatile + corner * 2];
+                            tiles[index][y * widthTiles + x] = snapshot[metatile + corner * 2 + 1];
+                        }
                     }
                 }
-            }
             }
 
             var transferRow = (group == 0 ? 0x1dd3 : 0x1ddf) + selector * 4;

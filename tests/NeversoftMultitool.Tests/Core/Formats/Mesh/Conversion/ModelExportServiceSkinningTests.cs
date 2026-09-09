@@ -26,7 +26,7 @@ public sealed class ModelExportServiceSkinningTests
         var outputPath = Assert.Single(result.OutputPaths);
         Assert.Equal(2, result.Triangles);
 
-        var (jsonBytes, _) = ReadGlbChunks(outputPath);
+        var jsonBytes = ReadGlbJson(outputPath);
         using var gltf = JsonDocument.Parse(jsonBytes);
         var root = gltf.RootElement;
 
@@ -59,7 +59,7 @@ public sealed class ModelExportServiceSkinningTests
         var manifestEntry = archive.GetEntry("manifest.json");
         Assert.NotNull(manifestEntry);
 
-        using var manifestStream = manifestEntry!.Open();
+        using var manifestStream = manifestEntry.Open();
         using var manifest = JsonDocument.Parse(manifestStream);
         var skeletons = manifest.RootElement.GetProperty("Skeletons");
         Assert.Equal(1, skeletons.GetArrayLength());
@@ -73,10 +73,10 @@ public sealed class ModelExportServiceSkinningTests
         Assert.Equal(4, skin.GetProperty("InfluenceCount").GetInt32());
         var influenceBufferPath = skin.GetProperty("InfluenceBuffer").GetString();
         Assert.NotNull(influenceBufferPath);
-        var influenceEntry = archive.GetEntry(influenceBufferPath!);
+        var influenceEntry = archive.GetEntry(influenceBufferPath);
         Assert.NotNull(influenceEntry);
         // 4 vertices × (4×int32 + 4×float32) = 4 × 32 = 128 bytes.
-        Assert.Equal(128, influenceEntry!.Length);
+        Assert.Equal(128, influenceEntry.Length);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class ModelExportServiceSkinningTests
             new MeshExportRequest { OutputDirectory = temp.Path, Format = MeshOutputFormat.Glb });
         var outputPath = Assert.Single(result.OutputPaths);
 
-        var (jsonBytes, _) = ReadGlbChunks(outputPath);
+        var jsonBytes = ReadGlbJson(outputPath);
         using var gltf = JsonDocument.Parse(jsonBytes);
         var root = gltf.RootElement;
 
@@ -124,7 +124,7 @@ public sealed class ModelExportServiceSkinningTests
         var manifestEntry = archive.GetEntry("manifest.json");
         Assert.NotNull(manifestEntry);
 
-        using var manifestStream = manifestEntry!.Open();
+        using var manifestStream = manifestEntry.Open();
         using var manifest = JsonDocument.Parse(manifestStream);
         var animations = manifest.RootElement.GetProperty("Animations");
         Assert.Equal(1, animations.GetArrayLength());
@@ -142,12 +142,12 @@ public sealed class ModelExportServiceSkinningTests
         var timesEntry = archive.GetEntry(channel.GetProperty("TimesBuffer").GetString()!);
         Assert.NotNull(timesEntry);
         // 3 keys × float32 = 12 bytes.
-        Assert.Equal(12, timesEntry!.Length);
+        Assert.Equal(12, timesEntry.Length);
 
         var valuesEntry = archive.GetEntry(channel.GetProperty("ValuesBuffer").GetString()!);
         Assert.NotNull(valuesEntry);
         // 3 keys × 4 floats = 48 bytes.
-        Assert.Equal(48, valuesEntry!.Length);
+        Assert.Equal(48, valuesEntry.Length);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class ModelExportServiceSkinningTests
         var outputPath = Assert.Single(result.OutputPaths);
         Assert.Equal(0, result.Triangles);
 
-        var (jsonBytes, _) = ReadGlbChunks(outputPath);
+        var jsonBytes = ReadGlbJson(outputPath);
         using var gltf = JsonDocument.Parse(jsonBytes);
         var root = gltf.RootElement;
 
@@ -374,7 +374,7 @@ public sealed class ModelExportServiceSkinningTests
         return document;
     }
 
-    private static (byte[] JsonBytes, byte[] BinBytes) ReadGlbChunks(string path)
+    private static byte[] ReadGlbJson(string path)
     {
         using var stream = File.OpenRead(path);
         using var reader = new BinaryReader(stream);
@@ -386,8 +386,8 @@ public sealed class ModelExportServiceSkinningTests
         var jsonBytes = reader.ReadBytes((int)jsonLen);
         var binLen = reader.ReadUInt32();
         reader.ReadUInt32(); // chunk type (BIN)
-        var binBytes = reader.ReadBytes((int)binLen);
-        return (jsonBytes, binBytes);
+        _ = reader.ReadBytes((int)binLen);
+        return jsonBytes;
     }
 
     private sealed class TempDirectory : IDisposable
@@ -407,7 +407,9 @@ public sealed class ModelExportServiceSkinningTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

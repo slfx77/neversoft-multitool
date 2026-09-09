@@ -134,7 +134,10 @@ public sealed class XdvdfsFileSystemTests
         {
             buffer.Clear();
             if (lba == magicLba)
+            {
                 "MICROSOFT*XBOX*MEDIA"u8.CopyTo(buffer);
+            }
+
             return 0;
         }
 

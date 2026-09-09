@@ -12,7 +12,7 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
             "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)",
             "Tony Hawk's Pro Skater 3 (USA, Europe).gba");
         Assert.SkipWhen(romPath == null, "THPS3 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var level = GbaThps3LevelArt.FindLevels(rom)[0];
         var output = Path.Combine(Path.GetTempPath(), $"nmt-gba-thps3-level-{Guid.NewGuid():N}");
         Directory.CreateDirectory(output);
@@ -35,7 +35,9 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 
@@ -46,7 +48,7 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
             "Tony Hawk's American Sk8land (2005-10-18, GBA - Final)",
             "Tony Hawk's American Sk8land (USA).gba");
         Assert.SkipWhen(romPath == null, "American Sk8land GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var level = GbaLaterLevelArt.FindLevels(rom)[0];
         var output = Path.Combine(Path.GetTempPath(), $"nmt-gba-level-{Guid.NewGuid():N}");
         Directory.CreateDirectory(output);
@@ -70,7 +72,9 @@ public sealed class GbaLevelCommandTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 }

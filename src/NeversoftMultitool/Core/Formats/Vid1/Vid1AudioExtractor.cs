@@ -321,7 +321,7 @@ public static class Vid1AudioExtractor
         out string error,
         out int trackCount)
     {
-        track = default!;
+        track = null!;
         trackCount = 0;
 
         if (!TryReadTracks(inputPath, out var tracks, out error))

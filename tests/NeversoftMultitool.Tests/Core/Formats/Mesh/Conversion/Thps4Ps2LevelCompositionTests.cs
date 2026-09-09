@@ -91,7 +91,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THPS4 PS2 shipping Levels.qb is not available");
-        var skate4Root = Directory.GetParent(Path.GetDirectoryName(manifest!)!)!.FullName;
+        var skate4Root = Directory.GetParent(Path.GetDirectoryName(manifest)!)!.FullName;
         var levelsRoot = Path.Combine(skate4Root, "Levels");
         var allScenes = Directory.EnumerateFiles(levelsRoot, "*", SearchOption.AllDirectories)
             .Where(static path => path.EndsWith(SceneSuffix, StringComparison.OrdinalIgnoreCase))
@@ -167,7 +167,7 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
     {
         var main = FindLevelScene("motox");
         Assert.SkipWhen(main == null, "THPS4 PS2 Motox GEOM is not available");
-        var document = Parse(new MeshModelParser(), main!);
+        var document = Parse(new MeshModelParser(), main);
 
         var composition = Assert.Single(
             document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>());
@@ -193,8 +193,8 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         var copiedMain = Path.Combine(skate4, "Levels", "motox", "motox.geom.ps2");
         var malformedSky = Path.Combine(
             skate4, "Levels", "Hof_Sky", "Hof_Sky.geom.ps2");
-        CopyFile(manifest!, copiedManifest);
-        CopyFile(sourceMain!, copiedMain);
+        CopyFile(manifest, copiedManifest);
+        CopyFile(sourceMain, copiedMain);
         Directory.CreateDirectory(Path.GetDirectoryName(malformedSky)!);
         File.WriteAllBytes(malformedSky, [0x0B, 0x00, 0x00, 0x00]);
 
@@ -223,8 +223,8 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         var skate4 = Path.Combine(temp.Path, "SKATE4");
         var copiedManifest = Path.Combine(skate4, "Scripts", "Levels.qb");
         var copiedMain = Path.Combine(skate4, "Levels", "motox", "motox.geom.ps2");
-        CopyFile(manifest!, copiedManifest);
-        CopyFile(sourceMain!, copiedMain);
+        CopyFile(manifest, copiedManifest);
+        CopyFile(sourceMain, copiedMain);
 
         Assert.False(Thps4Ps2LevelManifest.TryResolve(
             copiedMain, out _, TestContext.Current.CancellationToken));
@@ -245,13 +245,13 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
         var residue = FindLevelScene("can_sky");
         Assert.SkipWhen(residue == null, "THPS4 PS2 Can_Sky residue GEOM is not available");
         Assert.False(Thps4Ps2LevelManifest.TryResolve(
-            residue!, out _, TestContext.Current.CancellationToken));
+            residue, out _, TestContext.Current.CancellationToken));
 
         using var temp = new TempDirectory();
         var copiedResidue = Path.Combine(temp.Path, "standalone", "can_sky.geom.ps2");
-        CopyFile(residue!, copiedResidue);
+        CopyFile(residue, copiedResidue);
         var parser = new MeshModelParser();
-        var buildDocument = Parse(parser, residue!);
+        var buildDocument = Parse(parser, residue);
         var contextFreeDocument = Parse(parser, copiedResidue);
 
         Assert.Equal(buildDocument.TriangleCount, contextFreeDocument.TriangleCount);
@@ -399,7 +399,9 @@ public sealed class Thps4Ps2LevelCompositionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

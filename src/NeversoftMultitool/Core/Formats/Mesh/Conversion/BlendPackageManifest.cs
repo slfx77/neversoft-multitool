@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -19,6 +20,8 @@ internal sealed class BlendPackageManifest
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
 
+    // Written into the Blender package by the JSON serializer.
+    [UsedImplicitly(ImplicitUseKindFlags.Access)]
     public int PackageVersion { get; init; } = 1;
     public required string Name { get; init; }
     public required string SourceKind { get; init; }

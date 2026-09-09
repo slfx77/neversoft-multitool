@@ -14,6 +14,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 /// </summary>
 public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper output)
 {
+    private static readonly int[] ExpectedCompactTicks = [0, 63, 127];
+    private static readonly bool[] ExpectedMixedSigns = [true, false, true];
+    private static readonly bool[] ExpectedNegativeSigns = [true, true, true];
+    private static readonly int[] ExpectedRotationTicks = [63, 17000, 32767];
+    private static readonly int[] ExpectedTranslationTicks = [63, 32768, 65535];
+
     private const string Build = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
 
     [Theory]
@@ -25,7 +31,7 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
         var track = Assert.Single(SkaFile.Parse(BuildClip(flags, ticks, ticks)).BoneTracks);
         Assert.Equal(ticks, track.SourceRotationTicks);
         Assert.Equal(ticks, track.SourceTranslationTicks);
-        Assert.Equal(new[] { true, true, true }, track.SourceRotationWNegative);
+        Assert.Equal(ExpectedNegativeSigns, track.SourceRotationWNegative);
         Assert.Equal(Enumerable.Repeat(new Vector3(-62f / 64f, 3f / 64f, 2f / 64f), 3),
             track.SourceRotationComponents);
         Assert.Equal(ticks.Select(tick => tick / 60f), track.RotationKeys.Select(key => key.Time));
@@ -54,8 +60,8 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
         // nonnegative signed-Q15/T16 domains.
         var track = Assert.Single(SkaFile.Parse(BuildClip(
             0x06919100, [63, 17000, 32767], [63, 32768, 65535])).BoneTracks);
-        Assert.Equal(new[] { 63, 17000, 32767 }, track.SourceRotationTicks);
-        Assert.Equal(new[] { 63, 32768, 65535 }, track.SourceTranslationTicks);
+        Assert.Equal(ExpectedRotationTicks, track.SourceRotationTicks);
+        Assert.Equal(ExpectedTranslationTicks, track.SourceTranslationTicks);
     }
 
     [Theory]
@@ -90,8 +96,15 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
         Assert.Equal(track.TranslationKeys.Length, track.SourceTranslationTicks.Length);
         Assert.Equal(track.RotationKeys.Length, track.SourceRotationWNegative.Length);
         Assert.Equal(track.RotationKeys.Length, track.SourceRotationComponents.Length);
-        if (!qPresent) Assert.Empty(track.SourceRotationTicks);
-        if (!tPresent) Assert.Empty(track.SourceTranslationTicks);
+        if (!qPresent)
+        {
+            Assert.Empty(track.SourceRotationTicks);
+        }
+
+        if (!tPresent)
+        {
+            Assert.Empty(track.SourceTranslationTicks);
+        }
     }
 
     [Theory]
@@ -118,9 +131,9 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
     public void ExactObjectProfiles_RetainZeroSignAndTinyOriginalXYZWithoutChangingPortableQuaternions(uint flags)
     {
         var track = Assert.Single(SkaFile.ParseLegacyExact(BuildObjectClip(flags)).BoneTracks);
-        Assert.Equal(new[] { 0, 63, 127 }, track.SourceRotationTicks);
-        Assert.Equal(new[] { 0, 63, 127 }, track.SourceTranslationTicks);
-        Assert.Equal(new[] { true, false, true }, track.SourceRotationWNegative);
+        Assert.Equal(ExpectedCompactTicks, track.SourceRotationTicks);
+        Assert.Equal(ExpectedCompactTicks, track.SourceTranslationTicks);
+        Assert.Equal(ExpectedMixedSigns, track.SourceRotationWNegative);
         Assert.Equal(new[] { Vector3.Zero, new Vector3(1e-6f, -2e-6f, 3e-6f), Vector3.UnitX },
             track.SourceRotationComponents);
         // Both cases are intentionally still canonicalized by the existing
@@ -171,7 +184,10 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
             var seconds = tick / 60f;
             Assert.Equal(tick, (int)Math.Round((double)seconds * 60));
             Assert.Equal(tick, (int)MathF.Round(seconds * 60f));
-            if (seconds * 60f != tick) changed++;
+            if (!(seconds * 60f).Equals(tick))
+            {
+                changed++;
+            }
         }
 
         Assert.True(changed > 0);
@@ -193,7 +209,11 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                           ?? throw new InvalidDataException("Invalid fixture CUT");
             using var fileSystem = backend.FileSystem;
             Assert.True(PspCutSkinRigResolver.TryRead(backend, out var rigs));
-            if (rigs!.Bindings.Count == 0) continue;
+            if (rigs!.Bindings.Count == 0)
+            {
+                continue;
+            }
+
             Assert.True(PspCutAnimationCatalog.TryRead(backend, out var map));
             Assert.NotNull(map);
             foreach (var clip in map.Clips)
@@ -229,7 +249,11 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                         Assert.Equal(t[index] / 60f, track.TranslationKeys[index].Time);
                     }
 
-                    if (q.Length == 0) emptyQTracks++;
+                    if (q.Length == 0)
+                    {
+                        emptyQTracks++;
+                    }
+
                     clipQ += q.Length;
                     clipT += t.Length;
                     tracks++;
@@ -325,7 +349,11 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
         {
             foreach (var tick in qTicks)
             {
-                if ((flags & 0x100) != 0) writer.Write((ushort)tick);
+                if ((flags & 0x100) != 0)
+                {
+                    writer.Write((ushort)tick);
+                }
+
                 writer.Write((ushort)(0x8000 | ((flags & 0x100) != 0 ? 0 : tick)));
                 if ((flags & 0x8000) != 0)
                 {
@@ -348,7 +376,11 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
             foreach (var tick in tTicks)
             {
                 writer.Write((byte)(tick <= 63 ? 0x40 | tick : 0));
-                if (tick > 63) writer.Write((ushort)tick);
+                if (tick > 63)
+                {
+                    writer.Write((ushort)tick);
+                }
+
                 writer.Write((short)-32);
                 writer.Write((short)64);
                 writer.Write((short)96);
@@ -402,7 +434,11 @@ public sealed class SkaRemixSourceTickTests(TestPaths paths, ITestOutputHelper o
                 writer.Write((byte)ticks.Length);
             }
 
-            while ((buffer.Position & 3) != 0) writer.Write((byte)0);
+            while ((buffer.Position & 3) != 0)
+            {
+                writer.Write((byte)0);
+            }
+
             for (var index = 0; index < ticks.Length; index++)
             {
                 writer.Write((ushort)(ticks[index] | (index % 2 == 0 ? 0x8000 : 0)));

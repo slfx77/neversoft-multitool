@@ -29,20 +29,20 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS4 GBA ROM sample not available");
 
-        Assert.Equal([24, 8, 16, 16, 8, 24, 72], GbaThps4RiderTexturePage.PaletteSizes(rom!));
+        Assert.Equal([24, 8, 16, 16, 8, 24, 72], GbaThps4RiderTexturePage.PaletteSizes(rom));
         Assert.Equal(
             [160, 184, 192, 208, 224, 232, 160],
-            Enumerable.Range(0, 7).Select(part => GbaThps4RiderTexturePage.PaletteBase(rom!, part)));
+            Enumerable.Range(0, 7).Select(part => GbaThps4RiderTexturePage.PaletteBase(rom, part)));
 
         // Parts 0-5 end exactly where the OBJ palette does.
         Assert.Equal(256,
-            GbaThps4RiderTexturePage.PaletteBase(rom!, 5) + GbaThps4RiderTexturePage.PaletteSizes(rom!)[5]);
+            GbaThps4RiderTexturePage.PaletteBase(rom, 5) + GbaThps4RiderTexturePage.PaletteSizes(rom)[5]);
 
         Assert.Equal(
             [12, 14, 15, 27, 4, 5, 6, 15, 36],
             Enumerable.Range(0, GbaThps4RiderTexturePage.SlotCount)
-                .Select(slot => GbaThps4RiderTexturePage.OptionCount(rom!, slot)));
-        Assert.Equal(190, GbaThps4RiderTexturePage.DeckEntryCount(rom!));
+                .Select(slot => GbaThps4RiderTexturePage.OptionCount(rom, slot)));
+        Assert.Equal(190, GbaThps4RiderTexturePage.DeckEntryCount(rom));
     }
 
     /// <summary>
@@ -61,9 +61,9 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         var decalsById = new Dictionary<int, int>();
         for (var slot = 0; slot < GbaThps4RiderTexturePage.SlotCount; slot++)
         {
-            for (var i = 0; i < GbaThps4RiderTexturePage.OptionCount(rom!, slot); i++)
+            for (var i = 0; i < GbaThps4RiderTexturePage.OptionCount(rom, slot); i++)
             {
-                var option = GbaThps4RiderTexturePage.ReadOption(rom!, slot, i);
+                var option = GbaThps4RiderTexturePage.ReadOption(rom, slot, i);
                 Assert.NotNull(option);
                 foreach (var part in option.Value.Parts)
                 {
@@ -84,18 +84,21 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         Assert.Equal([8, 9, 10, 11], decalsById.Keys.Order());
         Assert.Equal(202, entries.Count);
 
-        var sizes = GbaThps4RiderTexturePage.PaletteSizes(rom!);
+        var sizes = GbaThps4RiderTexturePage.PaletteSizes(rom);
         var highest = new Dictionary<int, int>();
         foreach (var entry in entries)
         {
-            var pixels = GbaThps4RiderTexturePage.TryReadPartPixels(rom!, entry.Art);
+            var pixels = GbaThps4RiderTexturePage.TryReadPartPixels(rom, entry.Art);
             Assert.NotNull(pixels);
-            Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, pixels!.Length);
+            Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, pixels.Length);
             highest[entry.PartId] = Math.Max(highest.GetValueOrDefault(entry.PartId), pixels.Max());
         }
 
         foreach (var part in partsById.Keys)
+        {
             Assert.Equal(sizes[part], highest[part]);
+        }
+
         Assert.Equal(1, highest[8]);
         Assert.Equal(1, highest[9]);
         Assert.Equal(4, highest[10]);
@@ -113,16 +116,16 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS4 GBA ROM sample not available");
 
-        var complex = GbaThps4RiderModel.TryLocate(rom!);
+        var complex = GbaThps4RiderModel.TryLocate(rom);
         Assert.NotNull(complex);
-        var faces = GbaThps4RiderModel.ReadFaces(complex!.Rider);
+        var faces = GbaThps4RiderModel.ReadFaces(complex.Rider);
         var texels = faces.SelectMany(f => new[] { f.T0, f.T1, f.T2 })
             .Select(t => (X: Math.Min(t.U / 4, GbaRiderPage.Size - 1), Y: Math.Min(t.V / 4, GbaRiderPage.Size - 1)))
             .ToArray();
 
-        var page = GbaThps4RiderTexturePage.TryBuildRider(rom!);
+        var page = GbaThps4RiderTexturePage.TryBuildRider(rom);
         Assert.NotNull(page);
-        Assert.Equal([0, 1, 2, 3, 5], page!.Value.Parts.Select(p => p.PartId).Order());
+        Assert.Equal([0, 1, 2, 3, 5], page.Value.Parts.Select(p => p.PartId).Order());
 
         static double Coverage(GbaRiderPage page, (int X, int Y)[] texels)
         {
@@ -133,19 +136,22 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         Assert.InRange(full, 0.97, 1.0);
 
         // Control: the same rider on a page carrying only its first part.
-        var option = GbaThps4RiderTexturePage.ReadOption(rom!, GbaThps4RiderTexturePage.OutfitSlot, 0)!.Value;
-        var single = GbaThps4RiderTexturePage.TryBuild(rom!, option.Parts.Take(1), [])!.Value;
+        var option = GbaThps4RiderTexturePage.ReadOption(rom, GbaThps4RiderTexturePage.OutfitSlot, 0)!.Value;
+        var single = GbaThps4RiderTexturePage.TryBuild(rom, option.Parts.Take(1), [])!.Value;
         Assert.True(Coverage(single, texels) < 0.6, "a one-part page should leave the rider mostly in holes");
 
         // Every painted texel's index sits inside its own part's palette window.
         foreach (var part in page.Value.Parts)
         {
-            var size = GbaThps4RiderTexturePage.PaletteSizes(rom!)[part.PartId];
-            for (var i = 0; i < part.Pixels.Length; i++)
+            var size = GbaThps4RiderTexturePage.PaletteSizes(rom)[part.PartId];
+            foreach (var pixel in part.Pixels)
             {
-                if (part.Pixels[i] == 0)
+                if (pixel == 0)
+                {
                     continue;
-                Assert.InRange(part.Pixels[i] + part.PaletteBase - 1, part.PaletteBase, part.PaletteBase + size - 1);
+                }
+
+                Assert.InRange(pixel + part.PaletteBase - 1, part.PaletteBase, part.PaletteBase + size - 1);
             }
         }
 
@@ -159,10 +165,10 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS4 GBA ROM sample not available");
 
-        var complex = GbaThps4RiderModel.TryLocate(rom!);
+        var complex = GbaThps4RiderModel.TryLocate(rom);
         Assert.NotNull(complex);
 
-        var document = Export(rom!, complex!, 0);
+        var document = Export(rom, complex, 0);
         Assert.Single(document.Textures);
         Assert.All(document.Materials, m =>
         {
@@ -170,7 +176,7 @@ public sealed class GbaThps4RiderTexturePageTests(TestPaths paths)
             Assert.DoesNotContain("_debug", m.Name, StringComparison.Ordinal);
         });
 
-        var other = Export(rom!, complex, 1);
+        var other = Export(rom, complex, 1);
         Assert.Empty(other.Textures);
         Assert.All(other.Materials, m => Assert.EndsWith("_debug", m.Name, StringComparison.Ordinal));
     }

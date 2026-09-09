@@ -114,7 +114,7 @@ public static class GlbGifCommand
 
             return Task.FromResult(Execute(
                 input, output, size, fps, animIndex, azimuth, elevation, verbose,
-                cancellationToken, pose));
+                cancellationToken: cancellationToken, pose: pose));
         });
 
         return command;
@@ -129,8 +129,8 @@ public static class GlbGifCommand
         float azimuth,
         float elevation,
         bool verbose,
-        CancellationToken cancellationToken = default,
-        ViewPose? pose = null)
+        ViewPose? pose = null,
+        CancellationToken cancellationToken = default)
     {
         List<string> files;
 
@@ -268,7 +268,7 @@ public static class GlbGifCommand
         return paths
             .Select(static path => Path.GetFullPath(Path.Combine(
                 Path.GetDirectoryName(path) ?? ".",
-                Path.GetFileNameWithoutExtension(path) ?? string.Empty)))
+                Path.GetFileNameWithoutExtension(path))))
             .GroupBy(static output => output, StringComparer.Ordinal)
             .Where(static group => group.Count() > 1)
             .Select(static group => group.Key)

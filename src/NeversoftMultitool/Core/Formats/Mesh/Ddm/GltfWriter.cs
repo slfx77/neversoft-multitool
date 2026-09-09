@@ -1,6 +1,5 @@
 using System.Numerics;
 using NeversoftMultitool.Core.Formats.Mesh.Lit;
-using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using SharpGLTF.Geometry;
 using SharpGLTF.Geometry.VertexTypes;
 using SharpGLTF.Materials;
@@ -27,7 +26,6 @@ public static class GltfWriter
     /// <summary>
     ///     Writes a parsed DDM file to a .glb file without PSX placement.
     ///     Objects are placed at their local vertex positions (no world transforms).
-    ///     For level assembly with world placement, use WritePlacedLevel instead.
     /// </summary>
     /// <param name="ddm">Parsed DDM data.</param>
     /// <param name="outputPath">Output .glb file path.</param>
@@ -82,182 +80,6 @@ public static class GltfWriter
         }
 
         return (scene.ToGltf2(), totalTriangles);
-    }
-
-    /// <summary>
-    ///     Writes a placed level: combines level DDM + objects DDM with PSX layout placement.
-    ///     Produces up to three output files:
-    ///     {name}_level.glb  — placed level geometry
-    ///     {name}_objects.glb — placed objects
-    ///     {name}.glb         — combined (all in one)
-    ///     Coordinate mapping confirmed via THPS2X Xbox decompilation:
-    ///     world_pos = psx_raw_int32 / 4096.0 (direct, no axis negation)
-    ///     glTF output uses (-X, -Y, +Z) conversion matching MakeVertex.
-    /// </summary>
-    public static (int LevelTriangles, int ObjectTriangles) WritePlacedLevel(
-        string levelDdmPath, string levelPsxPath,
-        string? objectsDdmPath, string? objectsPsxPath,
-        string outputDir, string levelName,
-        string? ddxPath = null)
-    {
-        Directory.CreateDirectory(outputDir);
-
-        var levelDdm = DdmFile.Parse(levelDdmPath);
-        var levelPsx = PsxLayoutFile.Parse(levelPsxPath);
-
-        // Load DDX textures for both level and objects
-        var ddxTextures = MeshTextureHelper.LoadDdxTextures(ddxPath, levelName);
-
-        // Load .lit lights
-        var lights = GltfLightWriter.FindAndParseLitFile(levelName, ddxPath)
-                     ?? GltfLightWriter.FindAndParseLitFile(levelName, Path.GetDirectoryName(levelDdmPath));
-
-        var textureDirs = MeshTextureHelper.BuildTextureSearchPaths(null, null);
-
-        // Level geometry
-        var levelScene = new SceneBuilder();
-        var levelMats = new Dictionary<MaterialCacheKey, MaterialBuilder>();
-        var levelTriangles = AddDdmToScene(levelScene, levelDdm, levelPsx, textureDirs, levelMats, ddxTextures);
-        if (lights != null)
-        {
-            GltfLightWriter.AddLightsToScene(levelScene, lights);
-        }
-
-        var levelModel = levelScene.ToGltf2();
-        GltfNormalSmoother.SmoothNormals(levelModel);
-        levelModel.SaveGLB(Path.Combine(outputDir, levelName + "_level.glb"));
-
-        // Objects
-        var objectTriangles = 0;
-        DdmFile? objectsDdm = null;
-        PsxLayoutFile? objectsPsx = null;
-        if (objectsDdmPath != null && File.Exists(objectsDdmPath))
-        {
-            objectsDdm = DdmFile.Parse(objectsDdmPath);
-            objectsPsx = objectsPsxPath != null ? PsxLayoutFile.Parse(objectsPsxPath) : null;
-
-            var objScene = new SceneBuilder();
-            var objMats = new Dictionary<MaterialCacheKey, MaterialBuilder>();
-            objectTriangles = AddDdmToScene(objScene, objectsDdm, objectsPsx, textureDirs, objMats, ddxTextures);
-            var objModel = objScene.ToGltf2();
-            GltfNormalSmoother.SmoothNormals(objModel);
-            objModel.SaveGLB(Path.Combine(outputDir, levelName + "_objects.glb"));
-        }
-
-        // Combined
-        var combinedScene = new SceneBuilder();
-        var combinedMats = new Dictionary<MaterialCacheKey, MaterialBuilder>();
-        AddDdmToScene(combinedScene, levelDdm, levelPsx, textureDirs, combinedMats, ddxTextures);
-        if (objectsDdm != null)
-        {
-            AddDdmToScene(combinedScene, objectsDdm, objectsPsx, textureDirs, combinedMats, ddxTextures);
-        }
-
-        if (lights != null)
-        {
-            GltfLightWriter.AddLightsToScene(combinedScene, lights);
-        }
-
-        var combinedModel = combinedScene.ToGltf2();
-        GltfNormalSmoother.SmoothNormals(combinedModel);
-        combinedModel.SaveGLB(Path.Combine(outputDir, levelName + ".glb"));
-
-        return (levelTriangles, objectTriangles);
-    }
-
-    /// <summary>
-    ///     Adds a DDM file to a scene, optionally placing objects via PSX layout.
-    ///     Returns the number of triangles added.
-    /// </summary>
-    private static int AddDdmToScene(
-        SceneBuilder scene, DdmFile ddm, PsxLayoutFile? psx,
-        List<string> textureDirs, Dictionary<MaterialCacheKey, MaterialBuilder> materialCache,
-        Dictionary<string, byte[]>? ddxTextures)
-    {
-        if (psx != null)
-        {
-            var (tris, placedIndices) = AddPlacedObjects(
-                scene, ddm, psx, textureDirs, materialCache, ddxTextures);
-            AddUnplacedObjects(scene, ddm, placedIndices, textureDirs, materialCache, ddxTextures);
-            return tris;
-        }
-
-        AddUnplacedObjects(scene, ddm, new HashSet<int>(), textureDirs, materialCache, ddxTextures);
-        return 0;
-    }
-
-    /// <summary>
-    ///     Places DDM objects using PSX layout positions.
-    ///     Position mapping: PSX raw int32 / 4096 → float, then (-X, -Y, +Z) for glTF.
-    /// </summary>
-    private static (int Triangles, HashSet<int> PlacedIndices) AddPlacedObjects(
-        SceneBuilder scene, DdmFile ddm, PsxLayoutFile psxFile,
-        List<string> textureDirs, Dictionary<MaterialCacheKey, MaterialBuilder> materialCache,
-        Dictionary<string, byte[]>? ddxTextures)
-    {
-        var ddmByHash = DdmHashLookup.Build(ddm);
-        var meshSlotToDdm = DdmHashLookup.ResolveMeshIndices(psxFile, ddmByHash);
-        var placedIndices = new HashSet<int>();
-        var meshCache = new Dictionary<int, MeshBuilder<VertexPositionNormal, VertexColor1Texture1, VertexEmpty>>();
-        var totalTriangles = 0;
-
-        foreach (var psxObj in psxFile.Objects)
-        {
-            if (!meshSlotToDdm.TryGetValue(psxObj.MeshIndex, out var ddmIndex))
-            {
-                continue;
-            }
-
-            placedIndices.Add(ddmIndex);
-            var obj = ddm.Objects[ddmIndex];
-
-            if (!meshCache.TryGetValue(ddmIndex, out var mesh))
-            {
-                if (obj.Vertices.Count == 0 || obj.Indices.Length == 0)
-                {
-                    continue;
-                }
-
-                mesh = BuildDdmMesh(obj, textureDirs, materialCache, ddxTextures, out var tris);
-                totalTriangles += tris;
-                meshCache[ddmIndex] = mesh;
-            }
-
-            // Coordinate mapping from Xbox decompilation (FUN_0018b940, line 17795-17797):
-            // world_pos = psx_raw_int32 * (1/4096)  — direct, no negation
-            // glTF conversion matches MakeVertex: (-X, -Y, +Z)
-            var translation = new Vector3(-psxObj.X, -psxObj.Y, psxObj.Z);
-            scene.AddRigidMesh(mesh, Matrix4x4.CreateTranslation(translation));
-        }
-
-        return (totalTriangles, placedIndices);
-    }
-
-    /// <summary>
-    ///     Adds DDM objects that were not matched by PSX placement (fallback at local origin).
-    /// </summary>
-    private static void AddUnplacedObjects(
-        SceneBuilder scene, DdmFile ddm, HashSet<int> placedIndices,
-        List<string> textureDirs, Dictionary<MaterialCacheKey, MaterialBuilder> materialCache,
-        Dictionary<string, byte[]>? ddxTextures)
-    {
-        for (var i = 0; i < ddm.Objects.Count; i++)
-        {
-            if (placedIndices.Contains(i))
-            {
-                continue;
-            }
-
-            var obj = ddm.Objects[i];
-            if (obj.Vertices.Count == 0 || obj.Indices.Length == 0)
-            {
-                continue;
-            }
-
-            var mesh = BuildDdmMesh(obj, textureDirs, materialCache, ddxTextures, out _);
-            var node = new NodeBuilder(obj.Name);
-            scene.AddRigidMesh(mesh, node);
-        }
     }
 
     private static MaterialBuilder GetOrCreateMaterial(
@@ -416,9 +238,8 @@ public static class GltfWriter
         // Use rank (not raw magnitude) to keep offsets small and consistent.
         var drawOrderRanks = BuildDrawOrderRanks(obj);
 
-        for (var splitIndex = 0; splitIndex < obj.Splits.Count; splitIndex++)
+        foreach (var split in obj.Splits)
         {
-            var split = obj.Splits[splitIndex];
             if (split.IndexCount < 3 || split.MaterialIndex >= obj.Materials.Count)
             {
                 continue;

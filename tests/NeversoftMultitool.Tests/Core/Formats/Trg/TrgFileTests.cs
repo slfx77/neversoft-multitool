@@ -18,7 +18,11 @@ public class TrgFileTests(TestPaths paths)
 
     private string[] GetAllTrgFiles()
     {
-        if (!paths.HasSampleBuilds) return [];
+        if (!paths.HasSampleBuilds)
+        {
+            return [];
+        }
+
         return Directory.GetDirectories(paths.SampleBuildsDir!)
             .SelectMany(static build => Directory.EnumerateFiles(
                 build, "*", SearchOption.AllDirectories))
@@ -34,17 +38,16 @@ public class TrgFileTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var path = FindTrgFile(SpiderManFinalBuild, "l1a1_t.trg");
         Assert.SkipWhen(path == null, $"{SpiderManFinalBuild}/CD/l1a1_t.trg not present");
-        AssertFixtureIdentity(path!, SpiderManFinalBuild, 12_884, "l1a1_t.trg");
+        AssertFixtureIdentity(path, SpiderManFinalBuild, 12_884, "l1a1_t.trg");
 
-        var trg = TrgFile.Parse(path!);
+        var trg = TrgFile.Parse(path);
         AssertFixtureShape(trg, 2, 1, 294, 2);
 
         // The three type-11 "?" POWERUP nodes carry link lists (4-5 links). The
         // parser must skip the links before reading position; consuming only the
         // link COUNT produced million-unit garbage coordinates.
         var linkedPowerups = trg.Nodes
-            .Where(node => node.TypeId == TrgNodeMetadata.TypePowerup
-                           && node.Links is { Count: > 0 } && node.Position != null)
+            .Where(node => node is { TypeId: TrgNodeMetadata.TypePowerup, Links.Count: > 0, Position: not null })
             .ToList();
         Assert.NotEmpty(linkedPowerups);
         foreach (var node in linkedPowerups)
@@ -62,9 +65,9 @@ public class TrgFileTests(TestPaths paths)
     {
         var file = FindTrgFile(ApocalypseFinalBuild, "city_t.trg");
         Assert.SkipWhen(file == null, "Apocalypse city_t.trg not found");
-        AssertFixtureIdentity(file!, ApocalypseFinalBuild, 113_096, "city_t.trg");
+        AssertFixtureIdentity(file, ApocalypseFinalBuild, 113_096, "city_t.trg");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
 
         AssertFixtureShape(trg, 2, 0, 1_808, 10);
     }
@@ -74,9 +77,9 @@ public class TrgFileTests(TestPaths paths)
     {
         var file = FindTrgFile(ApocalypseFinalBuild, "death_t.trg");
         Assert.SkipWhen(file == null, "Apocalypse death_t.trg not found");
-        AssertFixtureIdentity(file!, ApocalypseFinalBuild, 5_534, "death_t.trg");
+        AssertFixtureIdentity(file, ApocalypseFinalBuild, 5_534, "death_t.trg");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
 
         AssertFixtureShape(trg, 2, 0, 121, 1);
     }
@@ -86,9 +89,9 @@ public class TrgFileTests(TestPaths paths)
     {
         var file = FindTrgFile(SpiderManFinalBuild, "l1a1_t.trg");
         Assert.SkipWhen(file == null, "Spider-Man l1a1_t.trg not found");
-        AssertFixtureIdentity(file!, SpiderManFinalBuild, 12_884, "l1a1_t.trg");
+        AssertFixtureIdentity(file, SpiderManFinalBuild, 12_884, "l1a1_t.trg");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
 
         AssertFixtureShape(trg, 2, 1, 294, 2);
     }
@@ -304,12 +307,11 @@ public class TrgFileTests(TestPaths paths)
         var file = paths.FindSampleFile("Spider-Man (2000-9-1, PSX - Final)", "l8a4_t.trg");
         Assert.SkipWhen(file == null, "Spider-Man l8a4_t.trg not found");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
         var restart = Assert.Single(trg.Nodes, static node => node.Type == "RESTART");
         var command = Assert.Single(
             restart.Commands!,
-            static item => item.Opcode == 0xBF
-                           && item.Args is { Count: > 0 }
+            static item => item is { Opcode: 0xBF, Args.Count: > 0 }
                            && Equals(item.Args[0], "Kevin_"));
 
         Assert.Equal(["Kevin_", (ushort)0, (ushort)5, (ushort)0], command.Args);
@@ -320,9 +322,9 @@ public class TrgFileTests(TestPaths paths)
     {
         var file = FindTrgFile(ApocalypseFinalBuild, "city_t.trg");
         Assert.SkipWhen(file == null, "Apocalypse city_t.trg not found");
-        AssertFixtureIdentity(file!, ApocalypseFinalBuild, 113_096, "city_t.trg");
+        AssertFixtureIdentity(file, ApocalypseFinalBuild, 113_096, "city_t.trg");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
         AssertFixtureShape(trg, 2, 0, 1_808, 10);
         var restarts = trg.Nodes.Where(n => n.Type == "RESTART").ToList();
 
@@ -340,9 +342,9 @@ public class TrgFileTests(TestPaths paths)
     {
         var file = FindTrgFile(Thps1FinalBuild, "skburn_t.trg");
         Assert.SkipWhen(file == null, $"{Thps1FinalBuild}/CD/skburn_t.trg not found");
-        AssertFixtureIdentity(file!, Thps1FinalBuild, 10_656, "skburn_t.trg");
+        AssertFixtureIdentity(file, Thps1FinalBuild, 10_656, "skburn_t.trg");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
         Assert.Equal(2, trg.VersionMajor);
         Assert.Equal(0, trg.VersionMinor);
         Assert.Equal(333, trg.NodeCount);
@@ -409,9 +411,9 @@ public class TrgFileTests(TestPaths paths)
     {
         var file = FindTrgFile(ApocalypseFinalBuild, "death_t.trg");
         Assert.SkipWhen(file == null, "Apocalypse death_t.trg not found");
-        AssertFixtureIdentity(file!, ApocalypseFinalBuild, 5_534, "death_t.trg");
+        AssertFixtureIdentity(file, ApocalypseFinalBuild, 5_534, "death_t.trg");
 
-        var trg = TrgFile.Parse(file!);
+        var trg = TrgFile.Parse(file);
         AssertFixtureShape(trg, 2, 0, 121, 1);
         var json = trg.ToJson();
 

@@ -623,7 +623,7 @@ public sealed class Vid1MediaSource : IDisposable
 
         private int FrameByteLength { get; }
         private Vid1MediaSource Owner { get; }
-        public byte[] Bgra8 { get; }
+        private byte[] Bgra8 { get; }
         public IBuffer BufferView { get; }
         public bool ReleaseWhenAvailable { get; set; }
         public VideoBufferSlotState State { get; private set; }

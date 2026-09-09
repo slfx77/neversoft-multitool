@@ -74,9 +74,14 @@ public sealed class TrgNodeStringBoundaryTests
     {
         var bytes = new byte[24];
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(bytes, TrgNodeMetadata.TypeRestart);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(bytes, TrgNodeMetadata.TypeRestart);
+        }
+
         bytes[22] = firstNameByte;
         bytes[23] = nextByte;
         return bytes;

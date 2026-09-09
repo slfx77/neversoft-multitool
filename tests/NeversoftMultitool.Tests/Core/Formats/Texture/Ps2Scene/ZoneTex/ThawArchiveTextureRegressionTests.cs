@@ -75,7 +75,7 @@ public sealed class ThawArchiveTextureRegressionTests(TestPaths paths)
 
         foreach (var regression in cases)
         {
-            var data = ReadNestedEntry(wad!, regression.PakPath, regression.EntryName);
+            var data = ReadNestedEntry(wad, regression.PakPath, regression.EntryName);
             var entries = ThawZoneTexFile.ParseHeaderEntries(data);
 
             Assert.Single(entries);
@@ -107,7 +107,7 @@ public sealed class ThawArchiveTextureRegressionTests(TestPaths paths)
         Assert.SkipWhen(wad == null, "DATAP.WAD did not open as a WAD archive");
 
         var data = ReadNestedEntry(
-            wad!,
+            wad,
             "pak/cagr_assets/cagr_assets_g.pak.ps2",
             "00005B30.img");
         var result = Ps2TexFile.Parse(data);
@@ -146,12 +146,12 @@ public sealed class ThawArchiveTextureRegressionTests(TestPaths paths)
         var pakEntry = wad.FindByPath(pakPath);
         Assert.NotNull(pakEntry);
 
-        using var pak = wad.TryOpenNested(pakEntry!);
+        using var pak = wad.TryOpenNested(pakEntry);
         Assert.NotNull(pak);
 
-        var entry = pak!.FindByName(entryName);
+        var entry = pak.FindByName(entryName);
         Assert.NotNull(entry);
-        return pak.ReadEntry(entry!);
+        return pak.ReadEntry(entry);
     }
 
     private sealed record ReportedStexCase(

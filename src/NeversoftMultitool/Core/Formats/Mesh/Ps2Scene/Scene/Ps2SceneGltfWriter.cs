@@ -83,7 +83,7 @@ public static class Ps2SceneGltfWriter
 
                 if (!dedupByMaterial.TryGetValue(mesh.MaterialChecksum, out var dedup))
                 {
-                    dedup = new HashSet<(Vector3, Vector3, Vector3)>();
+                    dedup = [];
                     dedupByMaterial[mesh.MaterialChecksum] = dedup;
                 }
 
@@ -101,30 +101,6 @@ public static class Ps2SceneGltfWriter
         }
 
         return (scene.ToGltf2(), totalTriangles);
-    }
-
-    /// <summary>
-    ///     Writes a parsed PS2 scene with skeleton to a skinned .glb file.
-    ///     Creates bone hierarchy, JOINTS_0/WEIGHTS_0 vertex attributes, and inverse bind matrices.
-    /// </summary>
-    public static int WriteSkinned(Ps2Scene ps2Scene, Ps2Skeleton skeleton, string outputPath,
-        MeshChecksumTextureResolver? textureProvider = null)
-    {
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        var (model, triangles) = BuildSkinned(ps2Scene, skeleton, textureProvider);
-        if (triangles == 0)
-        {
-            return 0;
-        }
-
-        GltfNormalSmoother.SmoothNormals(model);
-        model.SaveGLB(outputPath);
-        return triangles;
     }
 
     internal static (ModelRoot Model, int Triangles) BuildSkinned(Ps2Scene ps2Scene,
@@ -462,8 +438,8 @@ public static class Ps2SceneGltfWriter
     /// <summary>
     ///     Detects solid-color placeholder textures used by the PS2 character creator
     ///     for multi-pass overlay slots. These are typically tiny (16x16 to 64x64) with
-    ///     every pixel identical. Meshes using these should be skipped — they're runtime-
-    ///     replaced overlay passes, not standalone geometry.
+    ///     every pixel identical. Meshes using these should be skipped because their overlay
+    ///     passes are replaced at runtime and do not represent standalone geometry.
     /// </summary>
     private static bool IsSolidColorTexture(byte[] pngBytes)
     {
@@ -516,7 +492,7 @@ public static class Ps2SceneGltfWriter
 
         // Check if this is a high-opacity fixed-blend that should be OPAQUE.
         var fixedOpacity = mat.FixedBlendOpacity;
-        if (fixedOpacity.HasValue && fixedOpacity.Value >= FixBlendOpaqueThreshold / 128f)
+        if (fixedOpacity is >= FixBlendOpaqueThreshold / 128f)
         {
             return;
         }

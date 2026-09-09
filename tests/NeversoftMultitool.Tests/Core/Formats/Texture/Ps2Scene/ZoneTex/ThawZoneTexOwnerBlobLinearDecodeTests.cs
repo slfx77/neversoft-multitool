@@ -64,19 +64,19 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
             "ZoneTextureCatalog.TryBuild should succeed for z_bh.pak.ps2");
         Assert.NotNull(catalog);
 
-        var actual = catalog!
+        var actual = catalog
             .Entries
             .Select(static entry => entry.Checksum)
             .Distinct()
             .Where(cs => cs == checksum)
-            .Select(cs => DecodeOne(catalog!, cs))
+            .Select(cs => DecodeOne(catalog, cs))
             .FirstOrDefault(static texture => texture is not null);
         Assert.NotNull(actual);
-        Assert.Equal(width, actual!.Width);
+        Assert.Equal(width, actual.Width);
         Assert.Equal(height, actual.Height);
         Assert.NotNull(actual.Pixels);
 
-        var (mae, mrR, mrG, mrB, mrA) = MeanAbsoluteRgbaError(actual.Pixels!, width, height, pcPngPath!);
+        var (mae, mrR, mrG, mrB, mrA) = MeanAbsoluteRgbaError(actual.Pixels!, width, height, pcPngPath);
         Assert.True(mae <= MaxMeanAbsoluteError,
             $"Texture 0x{checksum:X8} ({width}x{height}) MAE={mae:F2} " +
             $"(R={mrR:F2} G={mrG:F2} B={mrB:F2} A={mrA:F2}) " +
@@ -98,14 +98,14 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
             "ZoneTextureCatalog.TryBuild should succeed for z_sm.pak.ps2");
         Assert.NotNull(catalog);
 
-        var actual = DecodeOne(catalog!, 0xE6ED88DEu);
+        var actual = DecodeOne(catalog, 0xE6ED88DEu);
         Assert.NotNull(actual);
-        Assert.Equal(128, actual!.Width);
+        Assert.Equal(128, actual.Width);
         Assert.Equal(64, actual.Height);
         Assert.NotNull(actual.Pixels);
 
         var (mae, mrR, mrG, mrB, mrA) = MeanAbsoluteRgbaError(
-            actual.Pixels!, actual.Width, actual.Height, pcPngPath!);
+            actual.Pixels!, actual.Width, actual.Height, pcPngPath);
         Assert.True(mae <= MaxMeanAbsoluteError,
             $"Texture 0xE6ED88DE should decode from the alpha-bearing 128x64 mip. " +
             $"MAE={mae:F2} (R={mrR:F2} G={mrG:F2} B={mrB:F2} A={mrA:F2}) " +
@@ -116,7 +116,10 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
     {
         var provider = catalog.CreateTextureResolver();
         var png = provider(checksum);
-        if (png is null) return null;
+        if (png is null)
+        {
+            return null;
+        }
 
         // Re-read dimensions/pixels from the produced PNG. Some THAW PS2 owner-blob
         // records carry unusable top-level alpha and need to export the first
@@ -141,9 +144,16 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
         foreach (var candidateRoot in EnumerateTestOutputCandidates())
         {
             var pcRoot = Path.Combine(candidateRoot, outputStem, "textures");
-            if (!Directory.Exists(pcRoot)) continue;
+            if (!Directory.Exists(pcRoot))
+            {
+                continue;
+            }
+
             var found = Directory.EnumerateFiles(pcRoot, name, SearchOption.AllDirectories).FirstOrDefault();
-            if (found != null) return found;
+            if (found != null)
+            {
+                return found;
+            }
         }
 
         return null;
@@ -152,7 +162,9 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
     private IEnumerable<string> EnumerateTestOutputCandidates()
     {
         if (paths.TestOutputDir != null)
+        {
             yield return paths.TestOutputDir;
+        }
 
         // Walk up from TestOutputDir looking for a sibling TestOutput at a higher level
         // (repo root has its own TestOutput in addition to tests/TestOutput).
@@ -160,10 +172,16 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
         for (var i = 0; dir != null && i < 6; i++)
         {
             dir = Path.GetDirectoryName(dir);
-            if (dir == null) yield break;
+            if (dir == null)
+            {
+                yield break;
+            }
+
             var candidate = Path.Combine(dir, "TestOutput");
             if (Directory.Exists(candidate))
+            {
                 yield return candidate;
+            }
         }
     }
 
@@ -172,7 +190,9 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
     {
         using var expectedImage = Image.Load<Rgba32>(expectedPngPath);
         if (expectedImage.Width != width || expectedImage.Height != height)
+        {
             return (double.PositiveInfinity, 0, 0, 0, 0);
+        }
 
         var expected = new byte[width * height * 4];
         expectedImage.CopyPixelDataTo(expected);
@@ -189,7 +209,10 @@ public class ThawZoneTexOwnerBlobLinearDecodeTests(TestPaths paths)
             // RGB drift is meaningful.
             sumA += Math.Abs(actualRgba[i * 4 + 3] - expected[i * 4 + 3]);
             if (actualRgba[i * 4 + 3] == 0 && expected[i * 4 + 3] == 0)
+            {
                 continue;
+            }
+
             sumR += Math.Abs(actualRgba[i * 4] - expected[i * 4]);
             sumG += Math.Abs(actualRgba[i * 4 + 1] - expected[i * 4 + 1]);
             sumB += Math.Abs(actualRgba[i * 4 + 2] - expected[i * 4 + 2]);

@@ -15,6 +15,11 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class PspGeBlendSamplerTests(TestPaths paths)
 {
+    private static readonly string[] ExpectedTextureSemantics =
+    [
+        "PSP_TEXTURE_00", "PSP_TEXTURE_01", "PSP_TEXTURE_10", "PSP_TEXTURE_11"
+    ];
+
     private const int Columns = 10;
 
     private const string InspectAndRenderScript = """
@@ -135,14 +140,16 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
         timeout.CancelAfter(TimeSpan.FromMinutes(8));
         var result = ModelExportService.Export(document, new MeshExportRequest
         {
-            OutputDirectory = output, Format = MeshOutputFormat.Blend,
-            BlenderHelperPath = helper, CancellationToken = timeout.Token
+            OutputDirectory = output,
+            Format = MeshOutputFormat.Blend,
+            BlenderHelperPath = helper,
+            CancellationToken = timeout.Token
         });
         var blend = Assert.Single(result.OutputPaths);
         var script = Path.Combine(output, "inspect_and_render_sampler.py");
         var report = Path.Combine(output, "sampler.json");
         await File.WriteAllTextAsync(script, InspectAndRenderScript, timeout.Token);
-        await RunBlender(helper!, blend, script, report, output, timeout.Token);
+        await RunBlender(helper, blend, script, report, output, timeout.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, timeout.Token));
         Assert.StartsWith("5.1", json.RootElement.GetProperty("version").GetString());
         Assert.Equal("BLENDER_EEVEE", json.RootElement.GetProperty("engine").GetString());
@@ -156,7 +163,7 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
             var sampled = item.Texture is { } texture
                 ? Sample(texture, item.Uv, item.RepeatU, item.RepeatV)
                 : Vector4.One;
-            var rgb = new Vector3(sampled.X, sampled.Y, sampled.Z) * item.VertexRgb * item.BaseRgb;
+            var rgb = new Vector3(sampled.X, sampled.Y, sampled.Z) * SamplerCase.VertexRgb * SamplerCase.BaseRgb;
             var alpha = sampled.W * (item.VertexAlpha / 255f) * item.BaseAlpha;
             var coverage = item.Mode switch
             {
@@ -208,23 +215,32 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
                 var thinUvs = new[]
                     { new Vector2(-0.2f, -0.3f), new Vector2(0, 0.43f), new Vector2(1 + epsilon, 1.2f) };
                 for (var index = 0; index < thinUvs.Length; index++)
+                {
                     AddPair(result, $"thin_{thin.Width}x{thin.Height}_{(repeatU ? "repeat_u" : "repeat_v")}_{index}",
                         thin, thinUvs[index], repeatU, !repeatU);
+                }
             }
 
-            // (1,2) is an authored alpha=128 texel. Equal keeps the card;
-            // alpha below/above the cutoff exercises both discrete outcomes.
+            // The texel at coordinates (1, 2) has authored alpha 128. Equality keeps the card.
+            // Alpha below or above the cutoff exercises both discrete outcomes.
             foreach (var cutoff in new[] { 129, 128, 127 })
+            {
                 result.Add(new SamplerCase($"mask_{(repeatU ? "repeat_u" : "repeat_v")}_{cutoff}", square,
                     new Vector2(0.375f, 0.625f), repeatU, !repeatU, ModelAlphaMode.Mask, Cutoff: cutoff / 255f));
+            }
         }
 
         // Same-wrap paths retain Blender's ordinary image sampler. Their
         // inside/outside controls use the same independent texel oracle.
         foreach (var repeat in new[] { true, false })
-        foreach (var (uv, label) in new[]
+        {
+            foreach (var (uv, label) in new[]
                      { (new Vector2(-0.19f, 1.14f), "outside"), (new Vector2(0.43f, 0.57f), "inside") })
-            AddPair(result, $"same_{repeat}_{label}", square, uv, repeat, repeat);
+            {
+                AddPair(result, $"same_{repeat}_{label}", square, uv, repeat, repeat);
+            }
+        }
+
         result.Add(new SamplerCase("mask_vertex_base_product_pass", square, new Vector2(0.375f, 0.625f),
             true, false, ModelAlphaMode.Mask, 128, 0.5f, 0.1f));
         result.Add(new SamplerCase("mask_vertex_base_product_fail", square, new Vector2(0.375f, 0.625f),
@@ -279,8 +295,13 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
 
     private static void AssertMaterial(JsonElement row, SamplerCase item, int index)
     {
-        Assert.Equal(item.Mixed ? "base_level_bilinear" : item.Texture != null ? "blender_image_sampler" : "untextured",
-            row.GetProperty("samplerProjection").GetString());
+        var samplerProjection = item switch
+        {
+            { Mixed: true } => "base_level_bilinear",
+            { Texture: not null } => "blender_image_sampler",
+            _ => "untextured"
+        };
+        Assert.Equal(samplerProjection, row.GetProperty("samplerProjection").GetString());
         Assert.Equal(item.Mixed, row.GetProperty("generatedMipsUnapplied").GetBoolean());
         Assert.Equal(item.Mode == ModelAlphaMode.Blend ? "BLENDED" : "DITHERED",
             row.GetProperty("surfaceMethod").GetString());
@@ -303,7 +324,7 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
         Assert.Equal(item.Mixed ? 4 : 1, taps.Length);
         if (item.Mixed)
         {
-            Assert.Equal(new[] { "PSP_TEXTURE_00", "PSP_TEXTURE_01", "PSP_TEXTURE_10", "PSP_TEXTURE_11" },
+            Assert.Equal(ExpectedTextureSemantics,
                 taps.Select(tap => tap.GetProperty("name").GetString()).OrderBy(name => name).ToArray());
             Assert.All(taps, tap =>
             {
@@ -312,7 +333,10 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
             });
             Assert.Equal("UVMap", row.GetProperty("uvMap").GetString());
         }
-        else Assert.Equal(item.RepeatU ? "REPEAT" : "EXTEND", taps[0].GetProperty("extension").GetString());
+        else
+        {
+            Assert.Equal(item.RepeatU ? "REPEAT" : "EXTEND", taps[0].GetProperty("extension").GetString());
+        }
 
         Assert.Single(taps.Select(tap => tap.GetProperty("imageId").GetString()).Distinct());
         var image = row.GetProperty("image");
@@ -327,8 +351,10 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
             var source = item.Texture.Pixels[pixel];
             var expected = new[] { source.R, source.G, source.B, source.A };
             for (var channel = 0; channel < 4; channel++)
+            {
                 Assert.InRange(MathF.Abs(pixels[pixel * 4 + channel].GetSingle() - expected[channel] / 255f), 0,
                     0.00001f);
+            }
         }
     }
 
@@ -344,8 +370,11 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
             var item = cases[index];
             var material = new RenderMaterial
             {
-                Name = item.Name, AlphaMode = item.Mode, AlphaCutoff = item.Cutoff,
-                BaseColor = new Vector4(item.BaseRgb, item.BaseAlpha), DoubleSided = false
+                Name = item.Name,
+                AlphaMode = item.Mode,
+                AlphaCutoff = item.Cutoff,
+                BaseColor = new Vector4(SamplerCase.BaseRgb, item.BaseAlpha),
+                DoubleSided = false
             };
             if (item.Texture is { } texture)
             {
@@ -372,16 +401,19 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
                 0x32, null, null, 0, CullMode: 0, TextureMode: 0, LightingEnable: 0);
             material.NativeMetadata.Add(new PspGeMaterialRenderMetadata(0x6000u + (uint)index, null, state)
             {
-                BaseTextureDecoded = item.Texture != null, BaseTextureBound = item.Texture != null
+                BaseTextureDecoded = item.Texture != null,
+                BaseTextureBound = item.Texture != null
             });
             document.Materials.Add(material);
             var x = index % Columns + 0.5f;
-            var y = index / Columns + 0.5f;
-            var color = new Vector4(item.VertexRgb, item.VertexAlpha / 255f);
+            var row = index / Columns;
+            var y = row + 0.5f;
+            var color = new Vector4(SamplerCase.VertexRgb, item.VertexAlpha / 255f);
             var mesh = new ModelMesh { Name = item.Name };
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = item.Name, MaterialIndex = index,
+                Name = item.Name,
+                MaterialIndex = index,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(x - 0.42f, y - 0.42f, 0), Vector3.UnitZ, color, item.Uv),
@@ -417,37 +449,50 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
              directory != null;
              directory = directory.Parent)
+        {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
+        }
+
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
     }
 
     private static async Task RunBlender(string helper, string blend, string script, string report, string output,
         CancellationToken cancellationToken)
     {
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(helper)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(helper)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            }
-        };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", blend, report, output
-                 }) process.StartInfo.ArgumentList.Add(argument);
+                 })
+        {
+            process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
         try
         {
             await process.WaitForExitAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await process.WaitForExitAsync(cleanup.Token);
             await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);
@@ -473,8 +518,8 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
     {
         internal bool Mixed => Texture != null && RepeatU != RepeatV;
         internal uint NativeWrap => (RepeatU ? 0u : 1u) | (RepeatV ? 0u : 0x100u);
-        internal Vector3 VertexRgb => new(1, 0.75f, 0.5f);
-        internal Vector3 BaseRgb => new(0.75f, 1, 0.5f);
+        internal static Vector3 VertexRgb => new(1, 0.75f, 0.5f);
+        internal static Vector3 BaseRgb => new(0.75f, 1, 0.5f);
     }
 
     private sealed record TextureSpec(int Width, int Height, Rgba32[] Pixels)
@@ -490,8 +535,13 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
             ];
             var pixels = new Rgba32[width * height];
             for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
-                pixels[y * width + x] = square[y * 4 + x];
+            {
+                for (var x = 0; x < width; x++)
+                {
+                    pixels[y * width + x] = square[y * 4 + x];
+                }
+            }
+
             return new TextureSpec(width, height, pixels);
         }
 
@@ -499,8 +549,13 @@ public sealed class PspGeBlendSamplerTests(TestPaths paths)
         {
             using var image = new Image<Rgba32>(Width, Height);
             for (var y = 0; y < Height; y++)
-            for (var x = 0; x < Width; x++)
-                image[x, y] = Pixels[y * Width + x];
+            {
+                for (var x = 0; x < Width; x++)
+                {
+                    image[x, y] = Pixels[y * Width + x];
+                }
+            }
+
             using var stream = new MemoryStream();
             image.SaveAsPng(stream);
             return stream.ToArray();

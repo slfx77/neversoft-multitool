@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 
@@ -11,10 +11,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.XbxScene;
 public static class XbxSceneFile
 {
     // Sector flags (from nxtools constants.py)
-    private const int SECFLAG_HAS_COLORS = 1 << 1;
-    private const int SECFLAG_HAS_NORMALS = 1 << 2;
-    private const int SECFLAG_HAS_WEIGHTS = 1 << 4;
-    private const int SECFLAG_BILLBOARD = 0x00800000;
+    private const int SectorHasColors = 1 << 1;
+    private const int SectorHasNormals = 1 << 2;
+    private const int SectorHasWeights = 1 << 4;
+    private const int SectorBillboard = 0x00800000;
 
     public static readonly string[] SupportedExtensions =
         [".skin.xbx", ".mdl.xbx", ".scn.xbx", ".skin.wpc", ".mdl.wpc", ".scn.wpc"];
@@ -97,7 +97,7 @@ public static class XbxSceneFile
         var bsphereRadius = r.ReadSingle();
 
         // Billboard data (if flags & 0x00800000)
-        if ((flags & SECFLAG_BILLBOARD) != 0)
+        if ((flags & SectorBillboard) != 0)
         {
             r.ReadUInt32(); // billboard_type
             r.BaseStream.Position += 36; // origin(3f) + pos(3f) + axis(3f)
@@ -256,17 +256,18 @@ public static class XbxSceneFile
         BinaryReader r, int sectorFlags, int vertexCount, int vertexStride, int passCount)
     {
         var vertices = new XbxVertex[vertexCount];
-        var isSkinned = (sectorFlags & SECFLAG_HAS_WEIGHTS) != 0;
-        var hasNormals = (sectorFlags & SECFLAG_HAS_NORMALS) != 0;
-        var hasColors = (sectorFlags & SECFLAG_HAS_COLORS) != 0;
+        var isSkinned = (sectorFlags & SectorHasWeights) != 0;
+        var hasNormals = (sectorFlags & SectorHasNormals) != 0;
+        var hasColors = (sectorFlags & SectorHasColors) != 0;
 
         for (var i = 0; i < vertexCount; i++)
         {
             var vertStart = r.BaseStream.Position;
-            var v = new XbxVertex();
-
-            // Position (always present)
-            v.Position = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            // Position is always present.
+            var v = new XbxVertex
+            {
+                Position = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle())
+            };
 
             if (isSkinned)
             {

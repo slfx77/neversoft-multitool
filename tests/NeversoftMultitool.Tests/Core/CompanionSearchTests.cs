@@ -25,12 +25,14 @@ public sealed class CompanionSearchTests
                 ["Textures"]);
             Assert.NotNull(resolved);
             Assert.True(File.Exists(resolved));
-            Assert.True(string.Equals(texture, resolved, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(texture, resolved, ignoreCase: true);
         }
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -72,7 +74,9 @@ public sealed class CompanionSearchTests
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -100,7 +104,9 @@ public sealed class CompanionSearchTests
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 }

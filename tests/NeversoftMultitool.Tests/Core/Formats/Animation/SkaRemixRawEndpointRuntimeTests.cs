@@ -14,6 +14,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 /// </summary>
 public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedSourceTicks = [4, 17, 18, 25];
+
     private const string Build = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
     private const int TextOffset = 0x80;
 
@@ -180,7 +182,7 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         var mesh = Assert.Single(PspGeMeshFile.Parse(skin).Scene.Sectors).Meshes[475];
         var vertex = mesh.Vertices[3];
         Assert.Equal(new Vector3(-18.5625f, 58.5625f, -5.5625f), vertex.Position);
-        Assert.Equal(new[] { 4, 17, 18, 25 }, new[]
+        Assert.Equal(ExpectedSourceTicks, new[]
             { vertex.BoneIndex0, vertex.BoneIndex1, vertex.BoneIndex2, vertex.BoneIndex3 });
         Assert.Equal(new[] { 8 / 248f, 78 / 248f, 162 / 248f, 0 }, new[]
             { vertex.BoneWeight0, vertex.BoneWeight1, vertex.BoneWeight2, vertex.BoneWeight3 });
@@ -208,17 +210,25 @@ public sealed class SkaRemixRawEndpointRuntimeTests(TestPaths paths)
         Assert.True(PspCutSkeletonFile.TryParse(ske, out var nativeRig));
         var stationaryWorld = new SkaBoneTrack
         {
-            BoneIndex = 0, RotationKeys = [new SkaRotationKey(0, Quaternion.Identity)],
-            TranslationKeys = [new SkaTranslationKey(0, Vector3.Zero)], SourceRotationTicks = [0],
-            SourceTranslationTicks = [0], SourceRotationWNegative = [false],
+            BoneIndex = 0,
+            RotationKeys = [new SkaRotationKey(0, Quaternion.Identity)],
+            TranslationKeys = [new SkaTranslationKey(0, Vector3.Zero)],
+            SourceRotationTicks = [0],
+            SourceTranslationTicks = [0],
+            SourceRotationWNegative = [false],
             SourceRotationComponents = [Vector3.Zero]
         };
-        var native = PspNativePoseAnimation.Create(animation, nativeRig!, stationaryWorld,
+        var native = PspNativePoseAnimation.Create(animation, nativeRig, stationaryWorld,
             new PspCutAnimationCatalog.Segment(0, 0, 1), null, null);
         var productionPose = native.Evaluate(0);
         for (var bone = 0; bone < count; bone++)
+        {
             if (native.Parents[bone] >= 0)
+            {
                 productionPose[bone] *= productionPose[native.Parents[bone]];
+            }
+        }
+
         Assert.InRange(Vector3.Distance(SkinPoint(productionPose),
             new Vector3(-4.21530012f, 69.48919378f, 56.28565683f)), 0, 0.002f);
     }

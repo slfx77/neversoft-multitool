@@ -27,7 +27,7 @@ public sealed class MobileAudioTests
         var valid = Kvag([0x12, 0x34, 0x56]);
         var badCases = new[]
         {
-            valid[..^1], valid.Concat(new byte[1]).ToArray(), valid[..13],
+            valid[..^1], [.. valid, 0], valid[..13],
             Kvag([1, 2], 3), Kvag([1, 2], rate: 0)
         };
         foreach (var data in badCases)
@@ -51,7 +51,7 @@ public sealed class MobileAudioTests
         var file = Path.Combine(input, "music.vag");
         File.WriteAllBytes(file, data);
         Assert.Equal(FormatProbe.FormatSupport.Supported, FormatProbe.ProbeAudio(file).Support);
-        Assert.Equal(0, AudioCommand.Execute(input, output, false, 0, TestContext.Current.CancellationToken));
+        Assert.Equal(0, AudioCommand.Execute(input, output, false, 0, cancellationToken: TestContext.Current.CancellationToken));
         var wave = File.ReadAllBytes(Path.Combine(output, "music.wav"));
         Assert.Equal(11025, BinaryPrimitives.ReadInt32LittleEndian(wave.AsSpan(24)));
         Assert.Equal(new byte[] { 1, 0, 4, 0, 8, 0, 15, 0, 27, 0, 47, 0 }, wave[44..]);
@@ -69,7 +69,7 @@ public sealed class MobileAudioTests
         File.WriteAllBytes(Path.Combine(input, "bad.ogg"), "OggS"u8.ToArray());
         var destination = Path.Combine(output, "bad.wav");
         File.WriteAllBytes(destination, [1, 2, 3]);
-        Assert.Equal(1, AudioCommand.Execute(input, output, false, 0, TestContext.Current.CancellationToken));
+        Assert.Equal(1, AudioCommand.Execute(input, output, false, 0, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(destination));
         Assert.Single(Directory.GetFiles(output));
     }
@@ -93,9 +93,9 @@ public sealed class MobileAudioTests
         Assert.Equal(2, recovered.Channels);
         Assert.Equal(1728, recovered.SampleFrames);
         Assert.Contains("93 leading", recovered.RecoveryNote);
-        Assert.Null(MobileAudioFormatSupport.Probe(carrier.Concat(new byte[] { 1 }).ToArray()));
-        Assert.Null(MobileAudioFormatSupport.Probe(prefix.Concat(stream).Concat(new byte[4097]).ToArray()));
-        Assert.Null(MobileAudioFormatSupport.Probe(prefix.Concat(stream[..^1]).ToArray()));
+        Assert.Null(MobileAudioFormatSupport.Probe([.. carrier, 1]));
+        Assert.Null(MobileAudioFormatSupport.Probe([.. prefix, .. stream, .. new byte[4097]]));
+        Assert.Null(MobileAudioFormatSupport.Probe([.. prefix, .. stream[..^1]]));
         carrier[93 + 144] = 0;
         Assert.Null(MobileAudioFormatSupport.Probe(carrier));
         // A tiny header-like file cannot cause the bounded prefix scan to overrun.
@@ -110,7 +110,7 @@ public sealed class MobileAudioTests
         Assert.Equal("AMR", info.Format);
         Assert.Equal(8000, info.SampleRate);
         Assert.Equal(0.02, info.DurationSeconds);
-        Assert.Null(MobileAudioFormatSupport.Probe(data[..^1]));
+        Assert.Null(MobileAudioFormatSupport.Probe(data.AsSpan(..^1)));
         data[6] = 9 << 3;
         Assert.Null(MobileAudioFormatSupport.Probe(data));
         data[6] = 5;
@@ -134,8 +134,8 @@ public sealed class MobileAudioTests
         var info = Assert.IsType<MobileAudioFormatSupport.Info>(MobileAudioFormatSupport.Probe(data));
         Assert.Equal("OGG", info.Format);
         Assert.Equal(1, info.DurationSeconds);
-        Assert.Null(MobileAudioFormatSupport.Probe(data[..^1]));
-        Assert.Null(MobileAudioFormatSupport.Probe(data.Concat(data).ToArray()));
+        Assert.Null(MobileAudioFormatSupport.Probe(data.AsSpan(..^1)));
+        Assert.Null(MobileAudioFormatSupport.Probe([.. data, .. data]));
         data[^1] ^= 0x20;
         Assert.Null(MobileAudioFormatSupport.Probe(data));
         // An unrelated Ogg codec is not supported just because its container is Ogg.
@@ -165,7 +165,7 @@ public sealed class MobileAudioTests
         var other = Path.Combine(temp.Path, "THSL.dat");
         File.WriteAllBytes(audio, Kvag([1, 2, 3]));
         File.WriteAllBytes(other, new byte[100]);
-        Assert.Equal(new[] { audio }, AudioCommand.SelectNamedCandidatePaths([audio, other]));
+        Assert.Equal(new[] { audio }, AudioCommand.SelectNamedCandidatePaths([audio, other], cancellationToken: TestContext.Current.CancellationToken));
         Assert.Null(MobileAudioFormatSupport.Probe("OggS"u8));
     }
 
@@ -204,6 +204,9 @@ internal sealed class MobileAudioTempDirectory : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(Path)) Directory.Delete(Path, true);
+        if (Directory.Exists(Path))
+        {
+            Directory.Delete(Path, true);
+        }
     }
 }

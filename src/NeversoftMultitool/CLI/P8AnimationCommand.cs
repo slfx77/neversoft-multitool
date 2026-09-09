@@ -17,18 +17,18 @@ public static class P8AnimationCommand
         var level = new Option<int>("--level") { Required = true, Description = "Authored level index from p8-poses" };
         var strip = new Option<int>("--strip") { Required = true, Description = "Explicit authored path strip index" };
         var segment = new Option<int>("--segment")
-            { Required = true, Description = "Explicit ordinary clip segment index within the strip" };
+        { Required = true, Description = "Explicit ordinary clip segment index within the strip" };
         var milliseconds = new Option<string>("--milliseconds")
         {
             DefaultValueFactory = _ => "0",
             Description = "Ordered comma-separated native path milliseconds relative to this segment; no FPS inferred"
         };
         var viewport = new Option<bool>("--viewport")
-            { Description = "Crop to the original handset viewport; default preserves full sprite bounds" };
+        { Description = "Crop to the original handset viewport; default preserves full sprite bounds" };
         var cameraX = new Option<int>("--camera-x")
-            { Description = "Explicit source camera X; the authored player position is retained" };
+        { Description = "Explicit source camera X; the authored player position is retained" };
         var cameraY = new Option<int>("--camera-y")
-            { Description = "Explicit source camera Y; the authored player position is retained" };
+        { Description = "Explicit source camera Y; the authored player position is retained" };
         var command = new Command("p8-animation",
             "Export a selected Project 8 authored path-segment timeline and timed sprites");
         command.Arguments.Add(input);
@@ -44,7 +44,7 @@ public static class P8AnimationCommand
                 var selected = new Options(result.GetValue(level), result.GetValue(strip), result.GetValue(segment),
                     ParseMilliseconds(result.GetValue(milliseconds)!), result.GetValue(viewport),
                     result.GetValue(cameraX), result.GetValue(cameraY));
-                return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, selected, token));
+                return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!, selected, token: token));
             }
             catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException
                                            or InvalidDataException)
@@ -72,8 +72,12 @@ public static class P8AnimationCommand
         return parts.Select(part => int.Parse(part, NumberStyles.None, CultureInfo.InvariantCulture)).ToArray();
     }
 
-    internal static int Execute(string input, string output, Options selected, CancellationToken token = default,
-        Limits? limits = null)
+    internal static int Execute(
+        string input,
+        string output,
+        Options selected,
+        Limits? limits = null,
+        CancellationToken token = default)
     {
         try
         {

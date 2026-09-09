@@ -43,11 +43,6 @@ internal static class PsxGltfVertexCarriers
         return Math.Clamp((int)MathF.Round(normalizedValue * ByteMaximum), 0, byte.MaxValue);
     }
 
-    internal static int DecodePulseTableIndex(float normalizedValue)
-    {
-        return DecodeOneBasedPulseChannel(normalizedValue) - 1;
-    }
-
     /// <summary>
     ///     Packs U amplitude, U phase, V amplitude, and V phase, in that order,
     ///     into one exactly representable 16-bit integer stored as a float.

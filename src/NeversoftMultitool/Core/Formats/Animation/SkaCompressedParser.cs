@@ -165,14 +165,14 @@ internal static class SkaCompressedParser
         {
             List<int>? sourceQTicks = retainSourceTicks ? [] : null;
             List<int>? sourceTTicks = retainSourceTicks ? [] : null;
-            List<bool>? sourceQWNegative = retainSourceTicks ? [] : null;
+            List<bool>? sourceQwNegative = retainSourceTicks ? [] : null;
             List<Vector3>? sourceQComponents = retainSourceTicks ? [] : null;
             var qEnd = qOff + perBoneQSize[bone];
             var rotKeys = scalar
                 ? SkaScalarQKeyDecoder.Decode(
                     data, ref qOff, qEnd, compact,
                     (flags & FlagSeparateQuaternionTimestamps) != 0,
-                    compressTable, "SKA scalar", sourceQTicks, sourceQWNegative, sourceQComponents)
+                    compressTable, "SKA scalar", sourceQTicks, sourceQwNegative, sourceQComponents)
                 : SkaCompressedKeyDecoders.DecodeCompressedQKeys(data, ref qOff, qEnd, compressTable);
 
             var tEnd = tOff + perBoneTSize[bone];
@@ -190,7 +190,7 @@ internal static class SkaCompressedParser
                 TranslationKeys = active ? transKeys : [],
                 SourceRotationTicks = sourceQTicks?.ToArray(),
                 SourceTranslationTicks = sourceTTicks?.ToArray(),
-                SourceRotationWNegative = sourceQWNegative?.ToArray(),
+                SourceRotationWNegative = sourceQwNegative?.ToArray(),
                 SourceRotationComponents = sourceQComponents?.ToArray()
             };
         }

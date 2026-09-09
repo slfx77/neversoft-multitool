@@ -122,9 +122,13 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
                 foreach (var vs in batch.VertexSources)
                 {
                     if (windowSet.Contains(vs.OutputFullAddress))
+                    {
                         inWindow++;
+                    }
                     else
+                    {
                         outWindow++;
+                    }
                 }
 
                 lines.Add($"  VertexSources: {inWindow} in-window, {outWindow} out-of-window");
@@ -202,7 +206,9 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
                 list.Add((batchIndex, src));
 
                 if (src.DuplicateAddress == src.OutputAddress)
+                {
                     continue;
+                }
 
                 var dupAddr = src.DuplicateFullAddress;
                 if (!allSourceAddresses.TryGetValue(dupAddr, out var dupList))
@@ -219,7 +225,9 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
         {
             var gaps = kick.Events.Where(evt => evt.Kind == GsVertexEventKind.Gap).ToList();
             if (gaps.Count == 0)
+            {
                 continue;
+            }
 
             lines.Add($"--- Kick {kick.KickIndex}: setup={kick.SetupIndex} entry={kick.EntryIndex} " +
                       $"batch={kick.BatchIndex} addr={kick.KickPacket.Address} nloop={kick.KickPacket.Nloop} " +
@@ -259,16 +267,24 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
                     var c0Active = !(i == 0 && firstC0Tag);
                     var c2Active = !(i == 0 && firstC2Tag);
                     if (c0Active)
+                    {
                         lines.Add(
                             $"    C0→C1: src={element.C0 & 0x3FF}(raw=0x{element.C0:X4}) → dst={element.C1 & 0x3FF}(raw=0x{element.C1:X4})");
+                    }
                     else
+                    {
                         lines.Add($"    C0→C1: [TAG] raw=0x{element.C0:X4},0x{element.C1:X4}");
+                    }
 
                     if (c2Active)
+                    {
                         lines.Add(
                             $"    C2→C3: src={element.C2 & 0x3FF}(raw=0x{element.C2:X4}) → dst={element.C3 & 0x3FF}(raw=0x{element.C3:X4})");
+                    }
                     else
+                    {
                         lines.Add($"    C2→C3: [TAG] raw=0x{element.C2:X4},0x{element.C3:X4}");
+                    }
                 }
 
                 lines.Add("");
@@ -280,13 +296,22 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
                 var evt = kick.Events[i];
                 string marker;
                 if (evt.Kind == GsVertexEventKind.Gap)
+                {
                     marker = "GAP";
+                }
                 else if (evt.IsNoKick)
+                {
                     marker = "NOK";
+                }
                 else if (evt.IsBufferedCarry)
+                {
                     marker = "CAR";
+                }
                 else
+                {
                     marker = "VTX";
+                }
+
                 var posInfo = evt.VertexSource != null
                     ? $" pos=({evt.VertexSource.Value.Position.X:F2},{evt.VertexSource.Value.Position.Y:F2},{evt.VertexSource.Value.Position.Z:F2})"
                     : "";
@@ -297,7 +322,9 @@ public sealed class ThawPs2ReplayDiagnosticTests(TestPaths paths)
                 {
                     var testAddr = (evt.FullOutputAddress + delta + 1024) % 1024;
                     if (allSourceAddresses.ContainsKey(testAddr))
+                    {
                         nearbyHits.Add(testAddr);
+                    }
                 }
 
                 var extra = evt.Kind == GsVertexEventKind.Gap

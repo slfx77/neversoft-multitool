@@ -64,7 +64,10 @@ public sealed class SkeletonFileFinitePoseTests
         BinaryPrimitives.WriteUInt32LittleEndian(data, 0x222756D5);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), 2);
         for (var i = 0; i < timestamp.Length; i++)
+        {
             data[16 + i] = checked((byte)timestamp[i]);
+        }
+
         return data;
     }
 

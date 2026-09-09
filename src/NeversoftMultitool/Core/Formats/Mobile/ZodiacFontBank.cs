@@ -10,6 +10,7 @@ public sealed class ZodiacFontBank
 {
     public const int PaletteOffset = 0x92198;
     public const int MaximumMemberBytes = 65536;
+    private static readonly int[] IconFamilies = [0, 2];
 
     public const string RasterPolicy =
         "Physical 16x16 source cells; five explicit native text palettes, index-zero transparency and RGB555-to-RGB565 green low bit zero. Icons are original RGB565 keyed by F81F. Atlas placement is an export convention, not text layout.";
@@ -24,7 +25,7 @@ public sealed class ZodiacFontBank
         ("icons.fnt", 9216, "b2825f17d089fb0c734c3cd2d13a96f920565accb33cd3d32f2b7476b944c896")
     ];
 
-    private readonly ushort[][] paletteWords;
+    private readonly ushort[][] _paletteWords;
 
     private ZodiacFontBank(byte[] arm, Dictionary<string, byte[]> members, int armOffset, int armSize,
         CancellationToken token)
@@ -36,13 +37,13 @@ public sealed class ZodiacFontBank
         IconSource = new SourceBytes(icons, 0, icons.Length);
         Icons = ReadOnly(Enumerable.Range(0, 18).Select(i => new Icon(i, new SourceBytes(icons, i * 512, 512), 16, 16))
             .ToArray());
-        paletteWords = new ushort[5][];
+        _paletteWords = new ushort[5][];
         var palettes = new Palette[5];
         for (var p = 0; p < 5; p++)
         {
             token.ThrowIfCancellationRequested();
-            paletteWords[p] = Enumerable.Range(0, 16).Select(i => U16(arm, PaletteOffset + p * 32 + i * 2)).ToArray();
-            var colors = paletteWords[p].Select((v, i) => ConvertPaletteColor(v, i == 0)).ToArray();
+            _paletteWords[p] = Enumerable.Range(0, 16).Select(i => U16(arm, PaletteOffset + p * 32 + i * 2)).ToArray();
+            var colors = _paletteWords[p].Select((v, i) => ConvertPaletteColor(v, i == 0)).ToArray();
             palettes[p] = new Palette(p, new SourceBytes(arm, PaletteOffset + p * 32, 32), ReadOnly(colors));
         }
 
@@ -72,7 +73,7 @@ public sealed class ZodiacFontBank
         }
 
         FontSelectors = ReadOnly(selectors);
-        IconMappings = ReadOnly(new[] { 0, 2 }.Select(family =>
+        IconMappings = ReadOnly(IconFamilies.Select(family =>
         {
             var at = 0x186EFC + family * 60;
             var codes = Enumerable.Range(0, 15)
@@ -284,8 +285,8 @@ public sealed class ZodiacFontBank
             throw new ArgumentOutOfRangeException(nameof(glyphIndex));
         }
 
-        return new Raster(16, 16, RenderIndexed(font.Glyphs[glyphIndex].Source.Span, paletteWords[paletteIndex], token),
-            ReadOnly(new[] { new Rectangle(glyphIndex, 0, 0, 16, 16) }));
+        return new Raster(16, 16, RenderIndexed(font.Glyphs[glyphIndex].Source.Span, _paletteWords[paletteIndex], token),
+            ReadOnly<Rectangle>([new Rectangle(glyphIndex, 0, 0, 16, 16)]));
     }
 
     public Raster RenderFontAtlas(int fontIndex, int paletteIndex, CancellationToken token = default)
@@ -305,7 +306,7 @@ public sealed class ZodiacFontBank
         }
 
         return new Raster(16, 16, RenderDirect(Icons[index].Source.Span, token),
-            ReadOnly(new[] { new Rectangle(index, 0, 0, 16, 16) }));
+            ReadOnly<Rectangle>([new Rectangle(index, 0, 0, 16, 16)]));
     }
 
     public Raster RenderIconAtlas(CancellationToken token = default)
@@ -453,11 +454,11 @@ public sealed class ZodiacFontBank
     /// <summary>Offsets are relative to the enclosing member, decoded stream or ARM image. Data returns a fresh copy.</summary>
     public sealed class SourceBytes
     {
-        private readonly byte[] carrier;
+        private readonly byte[] _carrier;
 
         internal SourceBytes(byte[] carrier, int offset, int size)
         {
-            this.carrier = carrier;
+            _carrier = carrier;
             Offset = offset;
             Size = size;
             Sha256 = Hash(carrier.AsSpan(offset, size));
@@ -466,8 +467,8 @@ public sealed class ZodiacFontBank
         public int Offset { get; }
         public int Size { get; }
         public string Sha256 { get; }
-        public byte[] Data => carrier.AsSpan(Offset, Size).ToArray();
-        internal ReadOnlySpan<byte> Span => carrier.AsSpan(Offset, Size);
+        public byte[] Data => _carrier.AsSpan(Offset, Size).ToArray();
+        internal ReadOnlySpan<byte> Span => _carrier.AsSpan(Offset, Size);
     }
 
     public sealed record CompressedStream(SourceBytes Stored, SourceBytes Decoded);

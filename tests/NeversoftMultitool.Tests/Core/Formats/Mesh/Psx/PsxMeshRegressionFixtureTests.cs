@@ -54,13 +54,12 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         };
 
     public static TheoryData<string> LockedCharacterFixturePaths =>
-        new()
-        {
+        [
             @"Apocalypse (1998-11-17, PSX - Final)\CD\bruce.psx",
             @"Spider-Man (2000-9-1, PSX - Final)\CD\blackcat.psx",
             @"Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)\HAWK2.PSX",
             @"Spider-Man (2001-2-14, DC - Prototype)\BLACKCAT.PSX"
-        };
+       ];
 
     // Accepted faces sit below the raw record count since the universal b7
     // invisible-drop (collision-only faces are parsed but not emitted); when
@@ -151,7 +150,10 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
                 {
                     var vertexIndex = GetFaceVertexIndex(face, slot);
                     var vertex = mesh.Vertices[(int)vertexIndex];
-                    if (!PsxMeshSemantics.IsExactStitchedReference(vertex.Type)) continue;
+                    if (!PsxMeshSemantics.IsExactStitchedReference(vertex.Type))
+                    {
+                        continue;
+                    }
 
                     var resolved = PsxCharacterMeshResolver.ResolveVertex(psxFile, meshIndex, vertexIndex);
                     Assert.True(resolved.UsedAttachment);
@@ -254,7 +256,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps1ProtoBuild, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
 
         Assert.True(psxFile.HasHierarchy);
@@ -310,7 +312,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(buildName, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
         Assert.True(PsxMeshSemantics.UsesCharacterObjectOrder(psxFile));
 
@@ -340,7 +342,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(buildName, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
         Assert.True(psxFile.HasHierarchy);
         Assert.Equal(psxFile.TranslationDivisor * 16f, psxFile.ScaleDivisor);
@@ -364,7 +366,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(buildName, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
 
         Assert.Equal(expectedHasHierarchy, psxFile.HasHierarchy);
@@ -380,7 +382,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, "spidey.psx");
         Assert.SkipWhen(path == null, "spidey.psx not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
 
         var alternates = PsxMeshSemantics.FindAlternateLeafObjectIndices(psxFile);
@@ -480,7 +482,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
         Assert.Equal((ushort)0x0004, psxFile.Version);
 
@@ -498,7 +500,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         var path = paths.FindSampleFile(SpiderManBuild, "control.psx");
         Assert.SkipWhen(path == null, "control.psx not found in sample builds");
 
-        var psxFile = PsxMeshFile.Parse(path!);
+        var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
 
         // The left/right grip pair (objects 2/3) and left/right thumbstick
@@ -569,7 +571,9 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
             var buildName = normalized[..normalized.IndexOf('/')];
             var fallback = paths.FindSampleFile(buildName, Path.GetFileName(normalized));
             if (fallback != null)
+            {
                 return fallback;
+            }
         }
 
         Assert.SkipWhen(!File.Exists(filePath), $"Fixture not found: {relativePath}");

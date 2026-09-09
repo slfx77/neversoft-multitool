@@ -34,7 +34,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
             new PsxNativeSource(level, static _ => null, null));
 
         Assert.True(CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Psx));
+            document, source, source.EntryName, ModelSourceKind.Psx, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, document.TriangleCount);
         Assert.Equal(0x0510, Assert.Single(
             Assert.Single(Assert.Single(document.Meshes).Primitives)
@@ -46,7 +46,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
         Assert.Equal(1, overlay.TriangleCount);
 
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Psx));
+            document, source, source.EntryName, ModelSourceKind.Psx, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Single(document.Meshes);
     }
 
@@ -61,7 +61,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
             new PsxNativeSource(level, static _ => null, null));
 
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Psx));
+            document, source, source.EntryName, ModelSourceKind.Psx, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(document.Materials);
         Assert.Empty(document.Meshes);
         Assert.Empty(document.Nodes);
@@ -81,7 +81,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
             new RenderWareBspNativeSource(validWorld, null));
 
         Assert.True(CollisionOverlayResolver.TryPopulate(
-            valid, source, source.EntryName, ModelSourceKind.RenderWareBsp));
+            valid, source, source.EntryName, ModelSourceKind.RenderWareBsp, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, valid.TriangleCount);
         Assert.Equal(0x04C0, Assert.Single(
             Assert.Single(Assert.Single(valid.Meshes).Primitives)
@@ -98,7 +98,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
             ModelSourceKind.RenderWareBsp,
             new RenderWareBspNativeSource(incompleteWorld, null));
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            incomplete, source, source.EntryName, ModelSourceKind.RenderWareBsp));
+            incomplete, source, source.EntryName, ModelSourceKind.RenderWareBsp, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(incomplete.Materials);
         Assert.Empty(incomplete.Meshes);
         Assert.Empty(incomplete.Nodes);
@@ -118,7 +118,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var path = paths.FindSampleFile(build, fileName);
         Assert.SkipWhen(path == null, $"{fileName} not found in {build}");
-        var source = new FileSystemAssetSource(path!);
+        var source = new FileSystemAssetSource(path);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             source, source.EntryName, ModelSourceKind.Psx));
 
@@ -158,7 +158,7 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var path = paths.FindSampleFile(Thps3Ps2Build, "Burn.bsp");
         Assert.SkipWhen(path == null, "Burn.bsp not found");
-        var source = new FileSystemAssetSource(path!);
+        var source = new FileSystemAssetSource(path);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             source, source.EntryName, ModelSourceKind.RenderWareBsp));
 
@@ -293,7 +293,10 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
         writer.Write(Encoding.ASCII.GetBytes(environmentStem));
         writer.Write((byte)0);
         if ((stream.Position & 1) != 0)
+        {
             writer.Write((byte)0);
+        }
+
         writer.Write(ushort.MaxValue);
         return stream.ToArray();
     }
@@ -331,7 +334,9 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
             {
                 var bytes = TryReadCompanion(stem + extension);
                 if (bytes != null)
+                {
                     return bytes;
+                }
             }
 
             return null;

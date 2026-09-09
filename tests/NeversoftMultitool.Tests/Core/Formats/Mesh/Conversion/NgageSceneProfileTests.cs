@@ -30,7 +30,9 @@ public sealed class NgageSceneProfileTests
         Assert.False(NgageSceneProfile.UsesExplicitSkyBindings(new CompanionSource(null), trigger));
         foreach (var error in new Exception[]
                      { new IOException(), new UnauthorizedAccessException(), new InvalidDataException() })
+        {
             Assert.False(NgageSceneProfile.UsesExplicitSkyBindings(new CompanionSource(null, error), trigger));
+        }
     }
 
     private sealed class CompanionSource(byte[]? bytes, Exception? error = null) : AssetSource

@@ -30,8 +30,8 @@ public sealed class PsxCoplanarOverlayCensusTests(TestPaths paths)
     // back-to-back SINGLE-SIDED pairs — opposing raw normals in one
     // canonical-plane bucket — excluded everywhere because backface culling
     // already separates them, making their old flags needless splits.
-    // Re-pinned 2026-08-10 for the narrow plane-discovery seam: +1 secondary-
-    // triangle overlay in l2a1_g, and +2 raw-distance-neighbour overlays in
+    // Re-pinned 2026-08-10 for the narrow plane-discovery seam: +1
+    // secondary-triangle overlay in l2a1_g, and +2 raw-distance-neighbour overlays in
     // Marseille (identical in PSX/DC). Six other fixtures remain unchanged.
     // Re-pinned 2026-08-10 for writer-expanded opaque sprite candidates:
     // the Spider-Man rooftop gains two independently verified antenna/card overlays.
@@ -63,9 +63,9 @@ public sealed class PsxCoplanarOverlayCensusTests(TestPaths paths)
         var path = paths.FindSampleFile(buildName, fileName);
         Assert.SkipWhen(path == null, $"{buildName}/{fileName} sample not available");
 
-        var file = PsxMeshFile.Parse(path!);
+        var file = PsxMeshFile.Parse(path);
         Assert.NotNull(file);
 
-        Assert.Equal(expected, PsxCoplanarOverlayDetector.Find(file!).Count);
+        Assert.Equal(expected, PsxCoplanarOverlayDetector.Find(file).Count);
     }
 }

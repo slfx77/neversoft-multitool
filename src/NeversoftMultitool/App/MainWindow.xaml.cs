@@ -82,7 +82,7 @@ public sealed partial class MainWindow : Window
 
         if (Content is FrameworkElement rootElement)
         {
-            rootElement.ActualThemeChanged += (s, e) => UpdateCaptionButtonColors();
+            rootElement.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
         }
 
         // Title bar configured
@@ -388,7 +388,14 @@ public sealed partial class MainWindow : Window
         FluidSynthLibraryPathStatusText.Text = DescribePath(library, "No FluidSynth library selected.");
 
         static string DescribePath(string? path, string missing)
-            => path == null ? missing : File.Exists(path) ? $"Selected: {path}" : $"Selected file is missing: {path}";
+        {
+            if (path == null)
+            {
+                return missing;
+            }
+
+            return File.Exists(path) ? $"Selected: {path}" : $"Selected file is missing: {path}";
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]

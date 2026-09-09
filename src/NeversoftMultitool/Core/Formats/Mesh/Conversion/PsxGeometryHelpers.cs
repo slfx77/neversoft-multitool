@@ -325,7 +325,7 @@ internal static class PsxGeometryHelpers
         // pivots ("dust" renders). IsSuperModel mirrors the animation-chunk
         // flag that selects the runtime super path.
         return psxFile.HasStitchedReferences ||
-               (psxFile.HasHierarchy && psxFile.IsSuperModel);
+               psxFile is { HasHierarchy: true, IsSuperModel: true };
     }
 
     internal static HashSet<int> BuildPsxLodVariantSet(PsxMeshFile psxFile)
@@ -370,7 +370,7 @@ internal static class PsxGeometryHelpers
             // B + 0.25F: quarter-strength additive approximation.
             3 => new Vector4(1f, 1f, 1f, color.W * luminance * 0.25f),
             // 0.5B + 0.5F: preserve the authored hue at half opacity.
-            _ => new Vector4(color.X, color.Y, color.Z, color.W * 0.5f)
+            _ => color with { W = color.W * 0.5f }
         };
     }
 
@@ -499,7 +499,7 @@ internal static class PsxGeometryHelpers
                 // art. Do not run the generic DXT-style fringe heuristic:
                 // nearby STP texels are blend state, not edge coverage.
                 var processed = pngBytes;
-                var hasAlpha = false;
+                bool hasAlpha;
                 if (semiTransparent)
                 {
                     var converted = ConvertPsxSemiTransparentTexture(processed, blendRate);

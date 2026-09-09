@@ -95,7 +95,7 @@ public static partial class SfdConverter
         }
 
         return RunProbe(ffprobe, $"-v quiet -print_format json -show_format -show_streams \"{inputPath}\"",
-            inputPath, pssAudio, psmfAudio, null, cancellationToken);
+            inputPath, pssAudio, psmfAudio, null, cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -103,11 +103,6 @@ public static partial class SfdConverter
     ///     ffprobe via stdin. PSS audio probe is not run (PSS-in-archive is rare
     ///     and its probe requires path-based parsing).
     /// </summary>
-    public static SfdProbeResult? Probe(byte[] data)
-    {
-        return Probe(data, CancellationToken.None);
-    }
-
     public static SfdProbeResult? Probe(byte[] data, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -125,7 +120,7 @@ public static partial class SfdConverter
             ? PsmfAudioExtractor.Probe(data, cancellationToken)
             : null;
         return RunProbe(ffprobe, "-v quiet -print_format json -show_format -show_streams -i -",
-            "<stdin>", null, psmfAudio, data, cancellationToken);
+            "<stdin>", null, psmfAudio, data, cancellationToken: cancellationToken);
     }
 
     internal static SfdProbeResult? RunProbe(
@@ -133,8 +128,8 @@ public static partial class SfdConverter
         PssAudioExtractor.PssAudioProbeResult? pssAudio,
         PsmfAudioProbeResult? psmfAudio,
         byte[]? stdinData,
-        CancellationToken cancellationToken = default,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
     {
         return RunProbeAsync(ffprobe, arguments, inputPathLabel, pssAudio, psmfAudio,
             stdinData, timeout ?? TimeSpan.FromSeconds(10), cancellationToken).GetAwaiter().GetResult();
@@ -178,7 +173,7 @@ public static partial class SfdConverter
             var stderr = process.StandardError.ReadToEndAsync(deadline.Token);
             var input = stdinData == null
                 ? Task.CompletedTask
-                : Task.Run(() => WriteProcessInputAsync(process, stdinData, deadline.Token), deadline.Token);
+                : StartProcessInput(process.StandardInput, stdinData, deadline.Token);
             pendingIo = Task.WhenAll(stdout, stderr, input, process.WaitForExitAsync(deadline.Token));
             await pendingIo.WaitAsync(deadline.Token).ConfigureAwait(false);
             deadline.Token.ThrowIfCancellationRequested();
@@ -212,12 +207,13 @@ public static partial class SfdConverter
                         process.Kill(true);
                     }
 
-                    await process.WaitForExitAsync(cancellationToken).WaitAsync(TimeSpan.FromSeconds(2), cancellationToken)
+                    await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None)
                         .ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or TimeoutException or NotSupportedException)
                 {
+                    // Cleanup uses its own time limit even after caller cancellation.
                     // Best effort when the child has already exited or the OS
                     // declines termination; never turn cleanup into a new hang.
                 }
@@ -227,7 +223,7 @@ public static partial class SfdConverter
             {
                 try
                 {
-                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
                 }
                 catch
                 {
@@ -241,12 +237,19 @@ public static partial class SfdConverter
         }
     }
 
-    private static async Task WriteProcessInputAsync(Process process, byte[] data, CancellationToken cancellationToken)
+    private static Task StartProcessInput(StreamWriter input, byte[] data, CancellationToken cancellationToken)
+    {
+        // Schedule pipe writes off the caller thread. The caller cancels and observes this
+        // task before disposing the process; late pipe faults are observed during cleanup.
+        return Task.Run(() => WriteProcessInputAsync(input, data, cancellationToken), cancellationToken);
+    }
+
+    private static async Task WriteProcessInputAsync(StreamWriter input, byte[] data, CancellationToken cancellationToken)
     {
         try
         {
-            await process.StandardInput.BaseStream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
-            await process.StandardInput.BaseStream.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await input.BaseStream.WriteAsync(data, cancellationToken).ConfigureAwait(false);
+            await input.BaseStream.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (IOException)
         {
@@ -257,7 +260,7 @@ public static partial class SfdConverter
         {
             try
             {
-                process.StandardInput.Close();
+                input.Close();
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException)
             {
@@ -719,7 +722,7 @@ public static partial class SfdConverter
                 process.StandardError, totalSeconds, progress, ioCancellation.Token);
             var input = stdinData == null
                 ? Task.CompletedTask
-                : Task.Run(() => WriteProcessInputAsync(process, stdinData, ioCancellation.Token));
+                : StartProcessInput(process.StandardInput, stdinData, ioCancellation.Token);
             var exit = process.WaitForExitAsync(ioCancellation.Token);
             pendingIo = Task.WhenAll(stderr, input, exit);
 
@@ -760,7 +763,7 @@ public static partial class SfdConverter
                         process.Kill(true);
                     }
 
-                    await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                    await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception
                                                or TimeoutException or NotSupportedException)
@@ -773,7 +776,7 @@ public static partial class SfdConverter
             {
                 try
                 {
-                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+                    await pendingIo.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
                 }
                 catch
                 {

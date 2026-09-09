@@ -47,24 +47,19 @@ public sealed class VidCommandTests
         Directory.CreateDirectory(rejected);
         File.WriteAllBytes(Path.Combine(rejected, "[invalid].VID"), "NOPE"u8.ToArray());
         var calls = 0;
+        Func<string, string, bool, CancellationToken, SfdConvertResult> convert = (_, _, _, _) =>
+        {
+            calls++;
+            throw new InvalidOperationException("Converter must not run");
+        };
 
-        Assert.Equal(1, Execute(missing, missingOutput, false, Convert));
-        Assert.Equal(0, Execute(empty, emptyOutput, false, Convert));
-        Assert.Equal(0, Execute(rejected, rejectedOutput, false, Convert));
+        Assert.Equal(1, Execute(missing, missingOutput, false, convert));
+        Assert.Equal(0, Execute(empty, emptyOutput, false, convert));
+        Assert.Equal(0, Execute(rejected, rejectedOutput, false, convert));
         Assert.Equal(0, calls);
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
         Assert.False(Directory.Exists(rejectedOutput));
-
-        SfdConvertResult Convert(
-            string _file,
-            string _output,
-            bool _writeFrames,
-            CancellationToken _cancellationToken)
-        {
-            calls++;
-            throw new InvalidOperationException("Converter must not run");
-        }
     }
 
     [Theory]
@@ -199,7 +194,9 @@ public sealed class VidCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

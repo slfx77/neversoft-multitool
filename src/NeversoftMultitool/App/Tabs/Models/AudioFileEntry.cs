@@ -15,9 +15,13 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     public required string AudioFormat { get; init; }
     public string? AudioNotice { get; init; }
 
-    public string AudioFormatDisplay => AudioNotice == null ? AudioFormat
-        : AudioFormat == "OTA" ? "OTA (synthesized)"
-        : AudioFormat == "MIDI" ? "MIDI (SoundFont)" : $"{AudioFormat} (recovered)";
+    public string AudioFormatDisplay => (AudioNotice, AudioFormat) switch
+    {
+        (null, _) => AudioFormat,
+        (_, "OTA") => "OTA (synthesized)",
+        (_, "MIDI") => "MIDI (SoundFont)",
+        _ => $"{AudioFormat} (recovered)"
+    };
 
     public string AudioFormatToolTip => Details ?? AudioNotice ?? AudioFormat;
     public required AssetSource Source { get; init; }

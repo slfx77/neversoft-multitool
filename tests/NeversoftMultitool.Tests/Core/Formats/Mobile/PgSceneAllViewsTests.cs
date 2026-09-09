@@ -58,7 +58,11 @@ public sealed class PgSceneAllViewsTests(TestPaths paths)
                             .Select(point => new PgSceneScreenPoint(point[0].GetInt32(), point[1].GetInt32()))
                             .ToArray()).ToArray();
                 Assert.Equal(triangles.Length, plan.Calls.Count(call => call.Kind == "fillTriangle"));
-                if (cached) Assert.Empty(triangles);
+                if (cached)
+                {
+                    Assert.Empty(triangles);
+                }
+
                 var png = view.GetProperty("pngBase64").GetBytesFromBase64();
                 Assert.Equal(view.GetProperty("pngSha256").GetString(), Hash(png));
                 var parsed = StandardImageFile.Parse(png);
@@ -69,7 +73,11 @@ public sealed class PgSceneAllViewsTests(TestPaths paths)
                 Assert.Equal(expected.Length, rendered.Composite.Length);
                 for (var pixel = 0; pixel < viewport[0] * viewport[1]; pixel++)
                 {
-                    if (expected.AsSpan(pixel * 4, 4).SequenceEqual(rendered.Composite.AsSpan(pixel * 4, 4))) continue;
+                    if (expected.AsSpan(pixel * 4, 4).SequenceEqual(rendered.Composite.AsSpan(pixel * 4, 4)))
+                    {
+                        continue;
+                    }
+
                     var x = pixel % viewport[0];
                     var y = pixel / viewport[0];
                     Assert.True(!cached && triangles.Any(points => NearEdge(x, y, points)),
@@ -81,7 +89,10 @@ public sealed class PgSceneAllViewsTests(TestPaths paths)
                 views++;
                 calls += plan.Calls.Count;
                 pixels += viewport[0] * viewport[1];
-                if (cached) cachedViews++;
+                if (cached)
+                {
+                    cachedViews++;
+                }
             }
 
             packages++;
@@ -117,17 +128,24 @@ public sealed class PgSceneAllViewsTests(TestPaths paths)
         return text.ToString();
     }
 
-    private static bool NearEdge(int x, int y, IReadOnlyList<PgSceneScreenPoint> points)
+    private static bool NearEdge(int x, int y, PgSceneScreenPoint[] points)
     {
         for (var i = 0; i < 3; i++)
         {
             var a = points[i];
             var b = points[(i + 1) % 3];
             if (x < Math.Min(a.X, b.X) - 1 || x > Math.Max(a.X, b.X) + 1 || y < Math.Min(a.Y, b.Y) - 1 ||
-                y > Math.Max(a.Y, b.Y) + 1) continue;
+                y > Math.Max(a.Y, b.Y) + 1)
+            {
+                continue;
+            }
+
             var dx = (long)b.X - a.X;
             var dy = (long)b.Y - a.Y;
-            if (Math.Abs(dx * (y - a.Y) - dy * (x - a.X)) <= Math.Abs(dx) + Math.Abs(dy)) return true;
+            if (Math.Abs(dx * (y - a.Y) - dy * (x - a.X)) <= Math.Abs(dx) + Math.Abs(dy))
+            {
+                return true;
+            }
         }
 
         return false;

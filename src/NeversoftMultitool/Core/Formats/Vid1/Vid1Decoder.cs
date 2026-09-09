@@ -72,8 +72,6 @@ public sealed class Vid1Decoder
 
     public int Height => _container.Height;
 
-    public int FrameCount => _container.FrameCount;
-
     internal Vid1FrameDecodeStats LastFrameStats { get; private set; }
 
     /// <summary>
@@ -104,13 +102,6 @@ public sealed class Vid1Decoder
         var rgb = new byte[Width * Height * 3];
         Vid1YuvToRgb.ConvertToRgb(_context.OutputY, _context.OutputCb, _context.OutputCr, Width, Height, rgb);
         return new Vid1DecodedFrame(frame.Index, Width, Height, rgb);
-    }
-
-    internal Vid1DecodedBgraFrame DecodeFrameToBgraFrame(Vid1VideoFrame frame)
-    {
-        var bgra = new byte[Width * Height * 4];
-        DecodeFrameToBgra(frame, bgra);
-        return new Vid1DecodedBgraFrame(frame.Index, Width, Height, bgra);
     }
 
     internal void DecodeFrameToBgra(Vid1VideoFrame frame, Span<byte> destination)
@@ -654,8 +645,8 @@ public sealed class Vid1Decoder
     }
 
     private static bool ShouldPromoteOutputToReference(Vid1VideoFrame frame)
-        // FUN_8029978C routes class-2 frames through the B-frame display path
-        // without making that output the future prediction reference.
+    // FUN_8029978C routes class-2 frames through the B-frame display path
+    // without making that output the future prediction reference.
     {
         return frame.PreambleClass != 2;
     }
@@ -713,7 +704,7 @@ public sealed class Vid1Decoder
         private int _macroblockIndex;
         private int _vlcBitPosition;
 
-        public int CurrentQuantizer { get; private set; }
+        private int CurrentQuantizer { get; set; }
 
         public void Capture(
             Vid1FrameContext context,

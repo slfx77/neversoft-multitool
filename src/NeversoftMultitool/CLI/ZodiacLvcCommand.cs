@@ -14,7 +14,7 @@ public static class ZodiacLvcCommand
     {
         var input = new Argument<string>("input") { Description = "A Zodiac .lvc file or THSL.dat container" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory for decoded .bin files and manifest" };
+        { Description = "Output directory for decoded .bin files and manifest" };
         var command = new Command("zodiac-lvc", "Decompress Zodiac THPS4 LVC resources to binary files");
         command.Arguments.Add(input);
         command.Options.Add(output);

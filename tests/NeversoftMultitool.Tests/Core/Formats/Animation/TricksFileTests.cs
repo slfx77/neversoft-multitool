@@ -200,9 +200,9 @@ public sealed class TricksFileTests(TestPaths paths)
     {
         var path = paths.FindSampleFile(build, "tricks.bin");
         Assert.SkipWhen(path == null, $"{build} tricks.bin not available");
-        var file = TricksFile.Parse(File.ReadAllBytes(path!));
+        var file = TricksFile.Parse(File.ReadAllBytes(path));
         Assert.NotNull(file);
-        return file!;
+        return file;
     }
 
     /// <summary>
@@ -214,7 +214,7 @@ public sealed class TricksFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         // Exactly one carved asset in a cart is a credible trick table. Before
         // Parse required every trick to terminate, a 430 KB render bank also

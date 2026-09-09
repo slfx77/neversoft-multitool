@@ -42,7 +42,9 @@ public sealed class QbKeyCrossRefCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -154,7 +154,7 @@ public sealed class VabProgramSet
         }
 
         VabPcmSample? sample = null;
-        if (vagIndex >= 1 && vagIndex < VagSizeTableEntries && _vagSizes[vagIndex] > 0)
+        if (vagIndex is >= 1 and < VagSizeTableEntries && _vagSizes[vagIndex] > 0)
         {
             var offset = _vagOffsets[vagIndex];
             var size = _vagSizes[vagIndex];

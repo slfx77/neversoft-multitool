@@ -33,11 +33,6 @@ public static class NextGenSkeletonFile
         return TryReadLayout(data, out _);
     }
 
-    public static Ps2Skeleton Parse(string filePath)
-    {
-        return Parse(File.ReadAllBytes(filePath));
-    }
-
     public static Ps2Skeleton Parse(byte[] data)
     {
         ArgumentNullException.ThrowIfNull(data);
@@ -140,7 +135,6 @@ public static class NextGenSkeletonFile
             return false;
         }
 
-        var names = new uint[numBones];
         var parents = new uint[numBones];
         var nameToIndex = new Dictionary<uint, int>(numBones);
         var inverseBinds = new Matrix4x4[numBones];
@@ -152,7 +146,6 @@ public static class NextGenSkeletonFile
                 return false;
             }
 
-            names[index] = name;
             parents[index] = reader.U32(parentsOffset + index * 4);
 
             var tx = reader.F32(translationOffset + index * 16);

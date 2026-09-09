@@ -211,7 +211,7 @@ public sealed class N64BundleNameResolverTests(TestPaths paths)
     {
         var file = path[(path.LastIndexOf('/') + 1)..];
         // "045.psx.n64" is unnamed; "008_c_kart.psx.n64" is named.
-        return file.IndexOf('_') >= 0;
+        return file.Contains('_');
     }
 
     private List<string> CarveShells(string build, string rom)
@@ -226,7 +226,7 @@ public sealed class N64BundleNameResolverTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         return assets
             .Where(static asset => asset.Path.StartsWith("models/", StringComparison.Ordinal)
@@ -246,7 +246,7 @@ public sealed class N64BundleNameResolverTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         var bundles = new List<N64BundleNameResolver.Bundle>();
         var triggers = new List<byte[]>();

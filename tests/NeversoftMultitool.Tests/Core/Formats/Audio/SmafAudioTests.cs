@@ -169,21 +169,24 @@ public sealed class SmafAudioTests(TestPaths paths)
     {
         using var jar = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var manifest = jar.CreateEntry("META-INF/MANIFEST.MF").Open())
+        {
             manifest.Write("Manifest-Version: 1.0\r\n\r\n"u8);
+        }
+
         using var entry = jar.CreateEntry("sound.mmf").Open();
         entry.Write(bytes);
     }
 
     private sealed class Scratch : IDisposable
     {
-        private readonly string name = "nmt-smaf-test-" + Guid.NewGuid().ToString("N");
+        private readonly string _name = "nmt-smaf-test-" + Guid.NewGuid().ToString("N");
 
-        private readonly string root = System.IO.Path.GetFullPath(System.IO.Path.GetTempPath())
+        private readonly string _root = System.IO.Path.GetFullPath(System.IO.Path.GetTempPath())
             .TrimEnd(System.IO.Path.DirectorySeparatorChar);
 
         public Scratch()
         {
-            Path = System.IO.Path.Combine(root, name);
+            Path = System.IO.Path.Combine(_root, _name);
             Directory.CreateDirectory(Path);
         }
 
@@ -191,9 +194,17 @@ public sealed class SmafAudioTests(TestPaths paths)
 
         public void Dispose()
         {
+            DeleteOwnedDirectory();
+        }
+
+        private void DeleteOwnedDirectory()
+        {
             var full = System.IO.Path.GetFullPath(Path);
-            if (System.IO.Path.GetDirectoryName(full) != root || System.IO.Path.GetFileName(full) != name)
+            if (System.IO.Path.GetDirectoryName(full) != _root || System.IO.Path.GetFileName(full) != _name)
+            {
                 throw new InvalidOperationException("Scratch directory escaped its original parent.");
+            }
+
             Directory.Delete(full, true);
         }
     }

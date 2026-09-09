@@ -12,7 +12,7 @@ namespace NeversoftMultitool.Core.Rendering.Level2d;
 public interface ILevel2DSource
 {
     /// <summary>The layers this level can render, in display order. Never empty.</summary>
-    IReadOnlyList<Level2dLayer> Layers { get; }
+    IReadOnlyList<Level2DLayer> Layers { get; }
 
     /// <summary>A short name for the level, for export stems and status lines.</summary>
     string DisplayName { get; }
@@ -21,5 +21,5 @@ public interface ILevel2DSource
     ///     Render one layer, or null when this level cannot produce it. Callers must
     ///     treat null as "nothing to show", never as an error.
     /// </summary>
-    Level2DRender? Render(Level2dLayer layer);
+    Level2DRender? Render(Level2DLayer layer);
 }

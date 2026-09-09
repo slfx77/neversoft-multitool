@@ -15,6 +15,8 @@ public sealed class GbcThps3SpriteTimeline
         SelectOrientation,
         SelectSlope,
         SelectSpeedFrame,
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "UnusedMember.Global",
+            Justification = "Preserves the operation name for the active frame-advance API; AdvanceFrame returns AdvanceResult rather than a SelectionResult containing OperationKind.")]
         AdvanceFrame
     }
 
@@ -53,7 +55,7 @@ public sealed class GbcThps3SpriteTimeline
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeObjectBytes)
+        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes is not { Count: NativeObjectBytes })
         {
             throw new InvalidDataException("Incompatible THPS3 sprite timeline snapshot");
         }
@@ -316,6 +318,7 @@ public sealed class GbcThps3SpriteTimeline
         AccumulatorDisposition Accumulator,
         int SourceReads);
 
+    /// <summary>A frame update from the sprite clip bank, executed by the original routine at 0x37BE.</summary>
     public sealed record FrameStep(
         Snapshot State,
         ushort ClipAddress,
@@ -327,11 +330,7 @@ public sealed class GbcThps3SpriteTimeline
         bool CounterWrapped,
         bool Carry,
         bool Looped,
-        bool Clamped)
-    {
-        public int SourceBank => GbcThps3SpriteClipCatalog.ClipBank;
-        public ushort InstructionAddress => 0x37BE;
-    }
+        bool Clamped);
 
     public sealed record AdvanceResult(Snapshot State, IReadOnlyList<FrameStep> Steps, int SourceReads);
 }

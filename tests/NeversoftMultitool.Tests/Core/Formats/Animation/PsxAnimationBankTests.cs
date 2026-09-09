@@ -173,7 +173,7 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps2ProtoBuild, "sk2anim.psx");
         Assert.SkipWhen(path == null, "sk2anim.psx not found in sample builds");
 
-        var source = new FileSystemAssetSource(path!);
+        var source = new FileSystemAssetSource(path);
         var bank = PsxAnimationBank.TryProbe(source, 19);
 
         Assert.NotNull(bank);
@@ -196,8 +196,8 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
             "mullen.psx/sk2anim.psx not found in sample builds");
 
         var remap = PsxAnimationBoneMap.TryCreate(
-            new FileSystemAssetSource(sk2AnimPath!),
-            new FileSystemAssetSource(mullenPath!),
+            new FileSystemAssetSource(sk2AnimPath),
+            new FileSystemAssetSource(mullenPath),
             19,
             out var diagnostic);
 
@@ -220,13 +220,13 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         Assert.SkipWhen(mullenPath == null || sk2AnimPath == null,
             "mullen.psx/sk2anim.psx not found in sample builds");
 
-        var mullenSource = new FileSystemAssetSource(mullenPath!);
-        var mullenData = File.ReadAllBytes(mullenPath!);
+        var mullenSource = new FileSystemAssetSource(mullenPath);
+        var mullenData = File.ReadAllBytes(mullenPath);
         var psxFile = PsxMeshFile.Parse(mullenData);
         Assert.NotNull(psxFile);
 
         var targetBoneCount = psxFile.Objects.Count;
-        var sk2Source = new FileSystemAssetSource(sk2AnimPath!);
+        var sk2Source = new FileSystemAssetSource(sk2AnimPath);
         var embeddedBank = PsxAnimationBank.TryProbe(mullenSource, mullenData, targetBoneCount);
         var externalBank = PsxAnimationBank.TryProbe(sk2Source, targetBoneCount);
         Assert.NotNull(embeddedBank);
@@ -257,7 +257,7 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         var path = paths.FindSampleFile(Thps2ProtoBuild, "sk2def.psx");
         Assert.SkipWhen(path == null, "sk2def.psx not found in sample builds");
 
-        var source = new FileSystemAssetSource(path!);
+        var source = new FileSystemAssetSource(path);
         var probes = PsxAnimationBank.CreateProbes(source, 19);
 
         var probe = Assert.Single(probes);
@@ -293,12 +293,19 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
                 continue;
             }
 
-            if (bank is not { AnimFile.IsDirectMatrix: true }) continue;
+            if (bank is not { AnimFile.IsDirectMatrix: true })
+            {
+                continue;
+            }
 
             foreach (var entry in bank.AnimFile.Entries)
             {
                 directClips++;
-                if (entry.TweenFlag <= 0) continue;
+                if (entry.TweenFlag <= 0)
+                {
+                    continue;
+                }
+
                 tweenedClips++;
                 buildsWithTween.Add(BuildNameOf(file));
             }
@@ -401,7 +408,7 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
         // character-anim mode, and every previously exported GLB used it.
         var source = new InMemoryAssetSource(
             "tweened_bank.psx", BuildTweenedDirectMatrixPsx());
-        var slot = new PsxAnimationSource(source, 0, 4, 1);
+        var slot = new PsxAnimationSource(source, 0, 1);
 
         Assert.Equal(50, slot.Decode().Channels[0, 3, 3]);
         Assert.Equal(150, slot.Decode(true).Channels[0, 3, 3]);
@@ -437,7 +444,10 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
             var offset = 0x4C + record * stride;
             Span<short> identity = [4096, 0, 0, 0, 4096, 0, 0, 0, 4096];
             for (var i = 0; i < identity.Length; i++)
+            {
                 BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + i * 2), identity[i]);
+            }
+
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(offset + 18), keyTx[record]);
         }
 
@@ -476,7 +486,9 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
             0, 0, 4096
         ];
         for (var i = 0; i < matrix.Length; i++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(data.AsSpan(0x4C + i * 2), matrix[i]);
+        }
 
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0x64), 0xFFFFFFFF);
         return data;
@@ -530,7 +542,9 @@ public sealed class PsxAnimationBankTests(TestPaths paths)
                 {
                     var key = stem + ext;
                     if (companions.TryGetValue(key, out var bytes))
+                    {
                         return bytes;
+                    }
                 }
             }
 

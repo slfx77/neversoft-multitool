@@ -8,6 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Video;
 
 public sealed class SfdConverterRunnerTests
 {
+    private static readonly double[] ExpectedProgress = [0.25, 1.0];
+
     [Fact]
     public async Task RunFfmpegAsync_DrainsLargeStderrBeforeTheChildConsumesStdinAndReportsProgress()
     {
@@ -36,8 +38,8 @@ public sealed class SfdConverterRunnerTests
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(fixture.OutputPath, result.OutputPath);
-        Assert.Equal(input.LongLength, long.Parse(File.ReadAllText(fixture.ByteCountPath)));
-        Assert.Equal(new[] { 0.25, 1.0 }, progress.ToArray());
+        Assert.Equal(input.LongLength, long.Parse(await File.ReadAllTextAsync(fixture.ByteCountPath, TestContext.Current.CancellationToken)));
+        Assert.Equal(ExpectedProgress, progress.ToArray());
         fixture.AssertRecordedProcessesExited();
         fixture.AssertOutputUntouched();
     }
@@ -79,7 +81,7 @@ public sealed class SfdConverterRunnerTests
             await Task.Delay(TimeSpan.FromMilliseconds(1250), TestContext.Current.CancellationToken);
             Assert.False(conversion.IsCompleted, "A live, quiet encode acquired a whole-conversion deadline");
             fixture.AssertRecordedProcessesAlive();
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             var result = await conversion.WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken);
             Assert.False(result.Success);
@@ -90,7 +92,7 @@ public sealed class SfdConverterRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             await ObserveCleanup(conversion);
         }
     }
@@ -100,7 +102,7 @@ public sealed class SfdConverterRunnerTests
     {
         using var fixture = new RunnerProcessFixture();
         using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var command = fixture.Command("exit 0;", "exit 0");
 
         var result = await SfdConverter.RunFfmpegAsync(command.Executable, command.Arguments,
@@ -121,20 +123,18 @@ public sealed class SfdConverterRunnerTests
         // Observe the pipe directly, independently of RunFfmpegAsync. A shim
         // that only closes one of several inherited write handles never emits
         // EOF and cannot exercise the runner's completion-grace contract.
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(command.Executable, command.Arguments)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(command.Executable, command.Arguments)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = true
-            }
-        };
+            };
         Assert.True(process.Start());
         var stderr = process.StandardError.ReadToEndAsync(cancellation.Token);
         var input = Task.Run(async () =>
-            await process.StandardInput.BaseStream.WriteAsync(new byte[4 * 1024 * 1024], cancellation.Token));
+            await process.StandardInput.BaseStream.WriteAsync(new byte[4 * 1024 * 1024], cancellation.Token), TestContext.Current.CancellationToken);
         try
         {
             await fixture.WaitForRecordedProcesses();
@@ -153,9 +153,13 @@ public sealed class SfdConverterRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
-            if (!process.HasExited) process.Kill(true);
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await cancellation.CancelAsync();
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
+            await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None);
             await ObserveCleanup(input);
             await ObserveCleanup(stderr);
         }
@@ -190,7 +194,7 @@ public sealed class SfdConverterRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             await ObserveCleanup(conversion);
         }
     }
@@ -238,7 +242,7 @@ public sealed class SfdConverterRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             await ObserveCleanup(conversion);
         }
     }
@@ -249,7 +253,7 @@ public sealed class SfdConverterRunnerTests
         using var fixture = new RunnerProcessFixture();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var sourceBytes = new byte[] { 0, 0, 1, 0xBA, 0x21, 0, 1, 0, 1, 0x80, 0, 1 };
-        File.WriteAllBytes(fixture.InputPath, sourceBytes);
+        await File.WriteAllBytesAsync(fixture.InputPath, sourceBytes, TestContext.Current.CancellationToken);
         var command = fixture.StalledTreeCommand();
         var stages = new ConcurrentQueue<string>();
         SfdConverter.FfmpegRunner runner = (_, _, outputPath, totalSeconds, progress, token, stdinData) =>
@@ -263,7 +267,7 @@ public sealed class SfdConverterRunnerTests
                 outputPath, totalSeconds, progress, token, stdinData).GetAwaiter().GetResult();
         };
         var conversion = Task.Run(() => SfdConverter.ConvertToMp4(fixture.InputPath, fixture.OutputDirectory,
-            () => command.Executable, _ => null, runner, cancellationToken: cancellation.Token));
+            () => command.Executable, _ => null, runner, cancellationToken: cancellation.Token), CancellationToken.None);
         try
         {
             await fixture.WaitForRecordedProcesses();
@@ -272,12 +276,12 @@ public sealed class SfdConverterRunnerTests
             Assert.NotEqual(fixture.OutputPath, stage);
             Assert.Equal(fixture.OutputDirectory, Path.GetDirectoryName(stage));
             Assert.True(File.Exists(stage));
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             var result = await conversion.WaitAsync(TimeSpan.FromSeconds(6), TestContext.Current.CancellationToken);
             Assert.False(result.Success);
             Assert.Equal("Cancelled", result.ErrorMessage);
-            Assert.Equal(sourceBytes, File.ReadAllBytes(fixture.InputPath));
+            Assert.Equal(sourceBytes, await File.ReadAllBytesAsync(fixture.InputPath, TestContext.Current.CancellationToken));
             fixture.AssertOutputUntouched();
             Assert.False(File.Exists(stage));
             Assert.Equal(new[] { fixture.OutputPath }, Directory.GetFiles(fixture.OutputDirectory));
@@ -285,7 +289,7 @@ public sealed class SfdConverterRunnerTests
         }
         finally
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
             await ObserveCleanup(conversion);
         }
     }
@@ -303,7 +307,7 @@ public sealed class SfdConverterRunnerTests
     {
         try
         {
-            await conversion.WaitAsync(TimeSpan.FromSeconds(6));
+            await conversion.WaitAsync(TimeSpan.FromSeconds(6), CancellationToken.None);
         }
         catch
         {
@@ -353,7 +357,10 @@ public sealed class SfdConverterRunnerTests
             Assert.SkipWhen(!File.Exists(_shell), "Platform shell unavailable for deterministic subprocess test");
             var repository = new DirectoryInfo(AppContext.BaseDirectory);
             while (repository != null && !File.Exists(Path.Combine(repository.FullName, "CLAUDE.md")))
+            {
                 repository = repository.Parent;
+            }
+
             Assert.NotNull(repository);
             _directory = Path.Combine(repository.FullName, "TestOutput", "sfd-runner-" + Guid.NewGuid().ToString("N"));
             OutputDirectory = Path.Combine(_directory, "output");
@@ -379,12 +386,17 @@ public sealed class SfdConverterRunnerTests
                 try
                 {
                     using var process = Process.GetProcessById(id);
-                    if (!process.HasExited) process.Kill(true);
+                    if (!process.HasExited)
+                    {
+                        process.Kill(true);
+                    }
+
                     process.WaitForExit(1000);
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException
                                                or Win32Exception)
                 {
+                    // The recorded child may already have exited before cleanup can open it.
                 }
             }
 
@@ -484,7 +496,10 @@ public sealed class SfdConverterRunnerTests
             // Startup is independent of the post-ready cancellation/EOF bound.
             // In particular, Add-Type and cold PowerShell can take seconds.
             while (!File.Exists(ProcessIdsPath) && timer.Elapsed < TimeSpan.FromSeconds(20))
+            {
                 await Task.Delay(25, TestContext.Current.CancellationToken);
+            }
+
             Assert.True(File.Exists(ProcessIdsPath), "Conversion shim did not reach its ready marker");
             Assert.Equal(2, ReadProcessIds().Length);
         }

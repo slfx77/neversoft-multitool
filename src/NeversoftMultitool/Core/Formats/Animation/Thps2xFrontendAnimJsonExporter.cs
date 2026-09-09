@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -67,6 +68,8 @@ internal static class Thps2XFrontendAnimJsonExporter
         };
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -81,6 +84,8 @@ internal static class Thps2XFrontendAnimJsonExporter
         public required ManifestNode[] Roots { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestNode
     {
         public required int SerializedOffset { get; init; }
@@ -93,6 +98,8 @@ internal static class Thps2XFrontendAnimJsonExporter
         public required string ClosingName { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class ManifestKey
     {
         public required int SerializedOffset { get; init; }

@@ -9,13 +9,13 @@ namespace NeversoftMultitool;
 
 public static class GuiEntryPoint
 {
-    private const int ATTACH_PARENT_PROCESS = -1;
+    private const int AttachParentProcess = -1;
 
     public static int Run(string[] args)
     {
         _ = args;
 
-        AttachConsole(ATTACH_PARENT_PROCESS);
+        AttachConsole(AttachParentProcess);
 
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;

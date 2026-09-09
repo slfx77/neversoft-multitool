@@ -35,7 +35,7 @@ public sealed class P8BodyCommandTests(TestPaths paths)
     [Fact]
     public void ManifestAliasIsCheckedBeforeAnyEarlierAtlasOrCellWrite()
     {
-        WithJar((input, output, resources, canvas) =>
+        WithJar((input, output, _, _) =>
         {
             Assert.Equal(0, P8BodyCommand.Execute(input, output + "-control"));
             Directory.CreateDirectory(output);
@@ -66,7 +66,7 @@ public sealed class P8BodyCommandTests(TestPaths paths)
             var unknown = Path.Combine(Path.GetDirectoryName(input)!, "unknown.jar");
             P8SceneFileTests.WriteJar(unknown,
                 new Dictionary<int, byte[]> { [51] = lookup, [52] = metrics, [56] = atlas });
-            var error = Assert.Throws<InvalidDataException>(() => P8BodyFile.Read(unknown));
+            var error = Assert.Throws<InvalidDataException>(() => P8BodyFile.Read(unknown, TestContext.Current.CancellationToken));
             Assert.Contains("source profile", error.Message, StringComparison.Ordinal);
             Assert.Equal(1, P8BodyCommand.Execute(unknown, output));
             Assert.False(Directory.Exists(output));
@@ -76,7 +76,7 @@ public sealed class P8BodyCommandTests(TestPaths paths)
     [Fact]
     public void CancellationDoesNotCreateOutput()
     {
-        WithJar((input, output, resources, canvas) =>
+        WithJar((input, output, _, _) =>
         {
             Assert.Equal(1, P8BodyCommand.Execute(input, output, new CancellationToken(true)));
             Assert.False(Directory.Exists(output));

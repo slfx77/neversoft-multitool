@@ -24,8 +24,6 @@ internal sealed class N64MaterialCache(
             bool ForcedBlendSemi, float ForcedBlendAlpha), int>
         _materials = [];
 
-    private readonly Dictionary<int, (int Width, int Height)> _sizes = [];
-
     public int TexturedFaces { get; private set; }
     public int UntexturedFaces { get; private set; }
 
@@ -40,7 +38,6 @@ internal sealed class N64MaterialCache(
 
         var texture = triangle.TextureSlot > 0 ? textureProvider(triangle.TextureSlot) : null;
         var size = texture != null ? (texture.Width, texture.Height) : (1, 1);
-        _sizes[triangle.TextureSlot] = size;
 
         var (mode, alpha) = ResolveBlendState(rate, semi, translucentVertices, texture);
         // Non-semi authored forced-blend faces and semi/rate-0 faces can both
@@ -152,7 +149,7 @@ internal sealed class N64MaterialCache(
         if (texture is { ForcesBlend: true })
         {
             return (ModelAlphaMode.Blend,
-                semi && blendRate == 0 ? AverageBlendAlpha : 1f);
+                semi ? AverageBlendAlpha : 1f);
         }
 
         if (semi && texture is not { HasCutout: true })

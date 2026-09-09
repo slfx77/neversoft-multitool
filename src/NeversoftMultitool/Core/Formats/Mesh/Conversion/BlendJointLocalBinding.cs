@@ -291,12 +291,9 @@ internal static class BlendJointLocalBinding
                     previousTime = time;
                 }
 
-                foreach (var value in channel.Values)
+                if (channel.Values.Any(static value => !float.IsFinite(value)))
                 {
-                    if (!float.IsFinite(value))
-                    {
-                        throw Invalid($"animation '{animation.Name}' has a nonfinite joint value");
-                    }
+                    throw Invalid($"animation '{animation.Name}' has a nonfinite joint value");
                 }
 
                 if (channel.Property != ModelAnimationProperty.Rotation)

@@ -21,14 +21,20 @@ public sealed class GltfSkinnedTopologyTests
         var originalVertices = source.Vertices.ToArray();
         document.Meshes[0].Primitives.Add(new ModelPrimitive
         {
-            Name = "same_material", MaterialIndex = 0, Vertices = source.Vertices,
-            Indices = [2, 1, 0], Skin = source.Skin
+            Name = "same_material",
+            MaterialIndex = 0,
+            Vertices = source.Vertices,
+            Indices = [2, 1, 0],
+            Skin = source.Skin
         });
         document.Materials.Add(new RenderMaterial { Name = "second_material" });
         document.Meshes[0].Primitives.Add(new ModelPrimitive
         {
-            Name = "other_material", MaterialIndex = 1, Vertices = source.Vertices,
-            Indices = [3, 4, 5], Skin = source.Skin
+            Name = "other_material",
+            MaterialIndex = 1,
+            Vertices = source.Vertices,
+            Indices = [3, 4, 5],
+            Skin = source.Skin
         });
 
         var model = Export(document, 5);
@@ -64,11 +70,19 @@ public sealed class GltfSkinnedTopologyTests
             {
                 var actualWeight = 0f;
                 for (var lane = 0; lane < 4; lane++)
+                {
                     if ((int)joints[index][lane] == joint)
+                    {
                         actualWeight += weights[index][lane];
+                    }
+                }
+
                 var expectedWeight = expectedInfluences.Joint0 == joint ? expectedInfluences.Weight0 : 0f;
                 if (expectedInfluences.Joint1 == joint)
+                {
                     expectedWeight += expectedInfluences.Weight1;
+                }
+
                 Assert.Equal(expectedWeight, actualWeight);
             }
 
@@ -227,13 +241,13 @@ public sealed class GltfSkinnedTopologyTests
         var material = new MaterialBuilder("material");
         var target = adapter.UsePrimitive(material);
         var expected = stock.UsePrimitive(material);
-        var a = MakeVertex(Vector3.Zero, 0, materialFragment);
-        var b = MakeVertex(Vector3.UnitX, 1, materialFragment);
-        var c = MakeVertex(Vector3.UnitY, 2, materialFragment);
-        expected.AddTriangle(a, b, c);
-        expected.AddTriangle(a, c, b);
-        Assert.True(adapter.AddSkinnedTriangle(target, a, b, c));
-        Assert.True(adapter.AddSkinnedTriangle(target, a, c, b));
+        var origin = MakeVertex(Vector3.Zero, 0, materialFragment);
+        var horizontal = MakeVertex(Vector3.UnitX, 1, materialFragment);
+        var vertical = MakeVertex(Vector3.UnitY, 2, materialFragment);
+        expected.AddTriangle(origin, horizontal, vertical);
+        expected.AddTriangle(a: origin, b: vertical, c: horizontal);
+        Assert.True(adapter.AddSkinnedTriangle(target, origin, horizontal, vertical));
+        Assert.True(adapter.AddSkinnedTriangle(target, a: origin, b: vertical, c: horizontal));
         var actual = Assert.Single(((IMeshBuilder<MaterialBuilder>)adapter).Primitives);
         Assert.Equal(expected.Triangles, actual.Triangles);
         Assert.Equal(((IPrimitiveReader<MaterialBuilder>)expected).Vertices, actual.Vertices);
@@ -265,11 +279,15 @@ public sealed class GltfSkinnedTopologyTests
         var skeleton = new ModelSkeleton { Name = "joints" };
         Vector3[] offsets = [Vector3.Zero, Vector3.UnitX, Vector3.UnitY];
         for (var i = 0; i < offsets.Length; i++)
+        {
             skeleton.Bones.Add(new ModelBone
             {
-                Name = $"joint_{i}", LocalTransform = Matrix4x4.CreateTranslation(offsets[i]),
+                Name = $"joint_{i}",
+                LocalTransform = Matrix4x4.CreateTranslation(offsets[i]),
                 InverseBindMatrix = Matrix4x4.Identity
             });
+        }
+
         document.Skeletons.Add(skeleton);
         document.Materials.Add(new RenderMaterial { Name = "first_material" });
         Vector3[] positions =
@@ -285,7 +303,9 @@ public sealed class GltfSkinnedTopologyTests
         var mesh = new ModelMesh { Name = "ordered_skin" };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = "interleaved", MaterialIndex = 0, Vertices = vertices,
+            Name = "interleaved",
+            MaterialIndex = 0,
+            Vertices = vertices,
             Indices = [3, 4, 5, 0, 1, 2, 3, 5, 4],
             Skin = new ModelSkinBinding
             {

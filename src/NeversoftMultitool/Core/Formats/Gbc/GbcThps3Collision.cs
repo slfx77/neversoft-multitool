@@ -11,8 +11,9 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 /// </summary>
 public sealed partial class GbcThps3Collision
 {
-    public const string Scope =
-        "Initial authored collision-map query, sticky class filtering, direct native column-mask test and larger-class anchor reconstruction; no movement, curve equation, dynamic map or object collision simulation";
+    // Scope: Initial authored collision-map query, sticky class filtering, direct native column-mask test and
+    // larger-class anchor reconstruction; no movement, curve equation, dynamic map or object collision
+    // simulation
 
     public const string QueryCoordinatePolicy =
         "000:347E accepts unsigned 16-bit BC/DE map coordinates and preserves them on return; high-bit coordinates look up zero, others clamp to C9CE/C9D0. The actor's 6619 caller subtracts 64 from world x/y and aligns y down to eight before this query.";
@@ -23,8 +24,9 @@ public sealed partial class GbcThps3Collision
     public const string FlagPolicy =
         "D7D0 is compared after &3. D7CC/D7CD/D7CE/D7D1 are sticky per-search state; Classify returns a new value, does not clear flags, and does not perform 6619's separate initial D7CD-to-D7CE latch copy.";
 
-    public const string ColumnPolicy =
-        "Direct 002:66C3 callee: OR the two native tile planes and test x&7 from row zero. Diagnostic masks are not universal solidity; the vertical consumer bypasses masks for classes 1/9 and normalizes special classes first.";
+    // Column policy: Direct 002:66C3 callee: OR the two native tile planes and test x&7 from row zero.
+    // Diagnostic masks are not universal solidity; the vertical consumer bypasses masks for classes 1/9 and
+    // normalizes special classes first.
 
     public const string AnchorCoordinatePolicy =
         "002:584A takes local BC/DE from 6619's early >=10-hex return, before restoring 64. It aligns local coordinates to eight, reconstructs a span anchor, then adds 64 to both coordinates with 16-bit wrap; no curve or movement equation is implied.";
@@ -167,9 +169,12 @@ public sealed partial class GbcThps3Collision
 
         var (first, span, orientation) = @class switch
         {
-            <= 0x18 => (0x10, 72, 0), <= 0x21 => (0x19, 72, 1),
-            <= 0x27 => (0x22, 48, 0), <= 0x2d => (0x28, 48, 1),
-            <= 0x31 => (0x2e, 32, 0), _ => (0x32, 32, 1)
+            <= 0x18 => (0x10, 72, 0),
+            <= 0x21 => (0x19, 72, 1),
+            <= 0x27 => (0x22, 48, 0),
+            <= 0x2d => (0x28, 48, 1),
+            <= 0x31 => (0x2e, 32, 0),
+            _ => (0x32, 32, 1)
         };
         var segment = @class - first;
         var delta = segment * 8;

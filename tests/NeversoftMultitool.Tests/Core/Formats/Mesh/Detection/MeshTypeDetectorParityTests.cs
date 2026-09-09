@@ -14,7 +14,10 @@ public class MeshTypeDetectorParityTests
     {
         var data = new TheoryData<string, LegacyKind>();
         foreach (var (suffix, kind) in LegacyMeshRoutingReference.RoutedSuffixes())
+        {
             data.Add(suffix, kind);
+        }
+
         return data;
     }
 
@@ -22,7 +25,10 @@ public class MeshTypeDetectorParityTests
     {
         var data = new TheoryData<string>();
         foreach (var (suffix, _) in LegacyMeshRoutingReference.RoutedSuffixes())
+        {
             data.Add(suffix);
+        }
+
         return data;
     }
 
@@ -64,7 +70,9 @@ public class MeshTypeDetectorParityTests
         // the GUI the CLI's coverage. Zero .col.psp files exist in Sample/Builds,
         // so nothing in the corpus changes; see ScanCandidateGate_NowAcceptsColPsp.
         if (string.Equals(suffix, ".col.psp", StringComparison.Ordinal))
+        {
             return;
+        }
 
         var name = "asset" + suffix;
         var legacy = LegacyMeshRoutingReference.ScannerIsScanCandidate(name);
@@ -107,7 +115,9 @@ public class MeshTypeDetectorParityTests
         // parent directory ("n64_<NNN>"), since every bundle file is called
         // geometry.psx.n64. See GetStem_StripsTheWholeN64Suffix.
         if (string.Equals(suffix, ".psx.n64", StringComparison.Ordinal))
+        {
             return;
+        }
 
         var name = "asset" + suffix;
         var expected = suffix switch

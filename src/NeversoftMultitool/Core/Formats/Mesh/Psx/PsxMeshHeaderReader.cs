@@ -246,9 +246,9 @@ internal static class PsxMeshHeaderReader
     private static ushort[]? ReadTaggedChunks(EndianBinaryReader reader, uint objectCount,
         out bool hasHierarchy, out bool hasAnimChunk, out Vector4[]? gouraudPalette)
     {
-        const uint TagStop = 0xFFFFFFFF;
-        const uint TagHIER = 'H' | ((uint)'I' << 8) | ((uint)'E' << 16) | ((uint)'R' << 24);
-        const uint TagRgbs = 'R' | ((uint)'G' << 8) | ((uint)'B' << 16) | ((uint)'s' << 24);
+        const uint tagStop = 0xFFFFFFFF;
+        const uint tagHier = 'H' | ((uint)'I' << 8) | ((uint)'E' << 16) | ((uint)'R' << 24);
+        const uint tagRgbs = 'R' | ((uint)'G' << 8) | ((uint)'B' << 16) | ((uint)'s' << 24);
 
         hasHierarchy = false;
         hasAnimChunk = false;
@@ -257,12 +257,12 @@ internal static class PsxMeshHeaderReader
 
         var tag = reader.ReadUInt32();
         var chunkCount = 0;
-        while (tag != TagStop)
+        while (tag != tagStop)
         {
             var length = reader.ReadUInt32();
             var chunkStart = reader.BaseStream.Position;
 
-            if (tag == TagHIER)
+            if (tag == tagHier)
             {
                 hasHierarchy = true;
                 var count = Math.Min(length / 2, objectCount);
@@ -276,7 +276,7 @@ internal static class PsxMeshHeaderReader
             {
                 hasAnimChunk = true;
             }
-            else if (tag == TagRgbs)
+            else if (tag == tagRgbs)
             {
                 var count = Math.Min(length / 4, 256u);
                 gouraudPalette = new Vector4[count];

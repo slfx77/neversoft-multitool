@@ -16,10 +16,10 @@ public sealed class ThawGraphFileTests
         var graph = ThawGraphFile.Parse(bytes);
         Assert.True(graph.Complete);
         Assert.Equal(bytes.Length, graph.ParsedEndOffset);
-        Assert.Equal(new int?[] { 0, 2 }, graph.Roots);
+        Assert.Equal([0, 2], graph.Roots);
         Assert.Equal(new short[] { 2, 3, 7, 3 }, graph.Nodes.Select(node => node.Type));
-        Assert.Equal(new int?[] { 0, 1, 2, 0, 3 }, graph.References.Select(reference => reference.NodeIndex));
-        Assert.Equal(new[] { "new", "new", "new", "local", "new" },
+        Assert.Equal([0, 1, 2, 0, 3], graph.References.Select(reference => reference.NodeIndex));
+        Assert.Equal(["new", "new", "new", "local", "new"],
             graph.References.Select(reference => reference.Scope));
         Assert.Equal(1, graph.Nodes[0].PaletteNode);
         Assert.Equal(3, graph.Nodes[2].PaletteNode);
@@ -78,7 +78,7 @@ public sealed class ThawGraphFileTests
         });
         var graph = ThawGraphFile.Parse(bytes);
         Assert.True(graph.Complete);
-        Assert.Equal(new int?[] { 0, 0, null, 1, 2 }, graph.Roots);
+        Assert.Equal([0, 0, null, 1, 2], graph.Roots);
         Assert.Equal(-123456, graph.Nodes[0].ScalarValue);
         Assert.Equal(-32768, graph.Nodes[1].ScalarValue);
         Assert.Equal(new[] { int.MinValue, int.MaxValue }, graph.Nodes[2].IntegerValues);
@@ -113,10 +113,10 @@ public sealed class ThawGraphFileTests
         var graph = ThawGraphFile.Parse(bytes);
         Assert.False(graph.Complete);
         Assert.Contains("external object tables", graph.UnsupportedReason);
-        Assert.Equal(new short[] { 17 }, graph.DependencyMetadata);
+        Assert.Equal([17], graph.DependencyMetadata);
         Assert.Equal("unresolved external/local reference", graph.References[^1].Scope);
         Assert.Null(graph.References[^1].NodeIndex);
-        Assert.Equal(new int?[] { 0 }, graph.Roots);
+        Assert.Equal([0], graph.Roots);
     }
 
     [Fact]
@@ -143,7 +143,9 @@ public sealed class ThawGraphFileTests
     {
         var data = ThawGraphFixture.Images();
         for (var length = 0; length < data.Length; length++)
+        {
             Assert.Throws<InvalidDataException>(() => ThawGraphFile.Parse(data[..length]));
+        }
     }
 
     [Theory]
@@ -180,9 +182,21 @@ public sealed class ThawGraphFileTests
     public void MediaContainerBounds_CannotCrossTheSerializedNode(string kind)
     {
         var midi = ThawGraphFixture.Midi.ToArray();
-        if (kind == "track-length") BinaryPrimitives.WriteInt32BigEndian(midi.AsSpan(18), 999);
-        if (kind == "track-count") BinaryPrimitives.WriteInt16BigEndian(midi.AsSpan(10), 2);
-        if (kind == "trailing") midi = [.. midi, 0];
+        if (kind == "track-length")
+        {
+            BinaryPrimitives.WriteInt32BigEndian(midi.AsSpan(18), 999);
+        }
+
+        if (kind == "track-count")
+        {
+            BinaryPrimitives.WriteInt16BigEndian(midi.AsSpan(10), 2);
+        }
+
+        if (kind == "trailing")
+        {
+            midi = [.. midi, 0];
+        }
+
         var bytes = ThawGraphFixture.Graph(1, 1, stream =>
         {
             ThawGraphFixture.Node(stream, 12);
@@ -211,7 +225,10 @@ internal static class ThawGraphFixture
             using (var buffer = new MemoryStream())
             {
                 using (var zlib = new ZLibStream(buffer, CompressionLevel.SmallestSize, true))
+                {
                     zlib.Write([0, 0, 1]);
+                }
+
                 compressed = buffer.ToArray();
             }
 
@@ -240,7 +257,11 @@ internal static class ThawGraphFixture
         using var stream = new MemoryStream();
         stream.WriteByte(0);
         I32(stream, dependencies?.Length ?? 0);
-        foreach (var dependency in dependencies ?? []) Compact(stream, dependency);
+        foreach (var dependency in dependencies ?? [])
+        {
+            Compact(stream, dependency);
+        }
+
         I32(stream, roots);
         I32(stream, nodes);
         write(stream);
@@ -269,7 +290,10 @@ internal static class ThawGraphFixture
             remaining >>= 7;
             var done = (remaining == 0 && (part & 64) == 0) || (remaining == -1 && (part & 64) != 0);
             stream.WriteByte((byte)((part << 1) | (done ? 0 : 1)));
-            if (done) return;
+            if (done)
+            {
+                return;
+            }
         }
     }
 
@@ -305,7 +329,11 @@ internal static class ThawGraphFixture
             position += member.Length;
         }
 
-        foreach (var member in members) output.Write(member);
+        foreach (var member in members)
+        {
+            output.Write(member);
+        }
+
         return output.ToArray();
     }
 
@@ -314,7 +342,9 @@ internal static class ThawGraphFixture
         Directory.CreateDirectory(directory);
         var bytes = Bundle(members);
         for (var position = 0; position < bytes.Length; position += 4096)
+        {
             File.WriteAllBytes(Path.Combine(directory, $"game.{position / 4096}"),
                 bytes.AsSpan(position, Math.Min(4096, bytes.Length - position)).ToArray());
+        }
     }
 }

@@ -121,7 +121,8 @@ internal static class Thps4PcLevelManifest
         var tokens = qb.Tokens;
         var inScript = false;
         var containerDepth = 0;
-        for (var index = 0; index + 2 < tokens.Count; index++)
+        var index = -1;
+        while (++index + 2 < tokens.Count)
         {
             if (tokens[index].Type == QbTokenType.KeywordScript)
             {
@@ -355,15 +356,7 @@ internal static class Thps4PcLevelManifest
             return false;
         }
 
-        foreach (var c in value)
-        {
-            if (!char.IsAsciiLetterOrDigit(c) && c != '_')
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return value.All(static c => char.IsAsciiLetterOrDigit(c) || c == '_');
     }
 
     private static bool TryStripDelimiterFreeSuffix(string fileName, out string stem)

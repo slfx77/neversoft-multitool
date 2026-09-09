@@ -57,8 +57,10 @@ public sealed class DhjAnimationCorpusTests(TestPaths paths)
                         Compare(Vector3.Transform(model.Vertices[vertex].ToVector3(), transforms[i]), positions, vertex,
                             0.01);
                         if (model.Normals.Length != 0)
+                        {
                             Compare(Vector3.TransformNormal(model.Normals[vertex].ToVector3(), transforms[i]), normals,
                                 vertex, 0.002);
+                        }
                     }
                 }
 

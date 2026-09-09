@@ -37,20 +37,22 @@ public sealed class ZoneTextureProviderBuilderMissionTests(TestPaths paths)
             : null;
         Assert.SkipWhen(buildRoot == null || !Directory.Exists(buildRoot), "THAW PS2 DATAP tree not available");
 
-        var missionsRoot = Path.Combine(buildRoot!, "missions", "worldzones");
-        var zonesRoot = Path.Combine(buildRoot!, "worlds", "worldzones");
+        var missionsRoot = Path.Combine(buildRoot, "missions", "worldzones");
+        var zonesRoot = Path.Combine(buildRoot, "worlds", "worldzones");
         Assert.SkipWhen(!Directory.Exists(missionsRoot) || !Directory.Exists(zonesRoot),
             "missions/worldzones tree not available");
 
         var zones = Directory.EnumerateDirectories(zonesRoot)
-            .Select(static d => Path.GetFileName(d)!)
+            .Select(static d => Path.GetFileName(d))
             .ToList();
         var unmapped = new List<string>();
         foreach (var family in Directory.EnumerateDirectories(missionsRoot))
         {
-            var name = Path.GetFileName(family)!;
+            var name = Path.GetFileName(family);
             if (ZoneTextureProviderBuilder.SelectMissionBaseZone(name + ".pak.ps2", zones) == null)
+            {
                 unmapped.Add(name);
+            }
         }
 
         Assert.Empty(unmapped);
@@ -62,7 +64,7 @@ public sealed class ZoneTextureProviderBuilderMissionTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(ThawPs2Build, "m_zbhgaps4_success.pak.ps2");
         Assert.SkipWhen(pakPath is null, "m_zbhgaps4_success.pak.ps2 not found");
 
-        var sources = ZoneTextureProviderBuilder.GetTexFiles(pakPath!);
+        var sources = ZoneTextureProviderBuilder.GetTexFiles(pakPath);
         Assert.Equal(pakPath, sources[0]); // mission-local stays first (first-wins priority)
         Assert.Contains(sources, static s =>
             Path.GetFileName(s).Equals("z_bh.pak.ps2", StringComparison.OrdinalIgnoreCase));

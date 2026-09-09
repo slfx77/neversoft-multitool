@@ -80,7 +80,7 @@ internal static class Ps2MaterialWriter
         }
 
         var fixedOpacity = material.FixedBlendOpacity;
-        if (fixedOpacity.HasValue && fixedOpacity.Value >= Ps2SceneRenderSemantics.FixBlendOpaqueThreshold / 128f)
+        if (fixedOpacity is >= Ps2SceneRenderSemantics.FixBlendOpaqueThreshold / 128f)
         {
             return;
         }
@@ -304,10 +304,6 @@ internal static class Ps2MaterialWriter
         }
 
         var opacity = Math.Clamp(((alpha >> 32) & 0xFF) / 128f, 0f, 1f);
-        renderMaterial.BaseColor = new Vector4(
-            renderMaterial.BaseColor.X,
-            renderMaterial.BaseColor.Y,
-            renderMaterial.BaseColor.Z,
-            opacity);
+        renderMaterial.BaseColor = renderMaterial.BaseColor with { W = opacity };
     }
 }

@@ -70,7 +70,7 @@ public sealed class P8SceneCommandTests
         });
     }
 
-    private static void WithJar(Action<string, string> test)
+    private static void WithJar([JetBrains.Annotations.InstantHandle] Action<string, string> test)
     {
         var directory = Path.Combine(Path.GetTempPath(), "p8-command-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

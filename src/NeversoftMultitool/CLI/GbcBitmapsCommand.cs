@@ -91,9 +91,8 @@ public static class GbcBitmapsCommand
                     var sourceIndex = screen.MapIndex;
                     var stem = screen.Name;
                     Add(stem + "/palette.bin", () => thps1.ReadPalette(sourceIndex));
-                    foreach (var transfer in screen.Transfers.DistinctBy(transfer => transfer.Index))
+                    foreach (var transferIndex in screen.Transfers.Select(transfer => transfer.Index).Distinct())
                     {
-                        var transferIndex = transfer.Index;
                         Add($"{stem}/transfer_{transferIndex:D3}.bin",
                             () => thps1.ReadTransferSource(sourceIndex, transferIndex));
                     }
@@ -130,9 +129,8 @@ public static class GbcBitmapsCommand
                     }
                 }
 
-                foreach (var resource in thps2.CompressedResources)
+                foreach (var selector in thps2.CompressedResources.Select(resource => resource.Index))
                 {
-                    var selector = resource.Index;
                     var stem = $"compressed/resource_{selector:D2}";
                     Add(stem + ".stored.bin", () => thps2.ReadCompressedSource(selector));
                     Add(stem + ".decoded.bin", () => thps2.ReadCompressedDecoded(selector));
@@ -146,9 +144,8 @@ public static class GbcBitmapsCommand
                 Add(stem + "/attributes.bin", highColor.ReadAttributes);
                 Add(stem + "/row-offsets.bin", highColor.ReadRowOffsets);
                 Add(stem + "/palette-stream.bin", highColor.ReadPaletteStream);
-                foreach (var transfer in highColor.Transfers)
+                foreach (var transferIndex in highColor.Transfers.Select(transfer => transfer.Index))
                 {
-                    var transferIndex = transfer.Index;
                     Add($"{stem}/transfer_{transferIndex:D3}.bin", () => highColor.ReadTransferSource(transferIndex));
                 }
 
@@ -169,9 +166,8 @@ public static class GbcBitmapsCommand
                     var stem = $"bitmap_{sourceIndex:D2}";
                     Add(stem + "/descriptor.bin", () => thps3.ReadDescriptor(sourceIndex));
                     Add(stem + "/palette.bin", () => thps3.ReadPalette(sourceIndex));
-                    foreach (var stream in bitmap.Streams)
+                    foreach (var slot in bitmap.Streams.Select(stream => stream.Slot))
                     {
-                        var slot = stream.Slot;
                         Add($"{stem}/stream_{slot}.stored.bin", () => thps3.ReadStoredStream(sourceIndex, slot));
                         Add($"{stem}/stream_{slot}.decoded.bin", () => thps3.ReadDecodedStream(sourceIndex, slot));
                     }

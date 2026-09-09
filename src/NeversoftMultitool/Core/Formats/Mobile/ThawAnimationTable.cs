@@ -193,8 +193,18 @@ public sealed class ThawAnimationTable
 
         int Bound(int index)
         {
-            return index < 0 ? PeriodMilliseconds != 0 ? KeyMilliseconds.Count - 1 : 0 :
-                index >= KeyMilliseconds.Count ? PeriodMilliseconds != 0 ? 0 : KeyMilliseconds.Count - 1 : index;
+            var loops = PeriodMilliseconds != 0;
+            if (index < 0)
+            {
+                return loops ? KeyMilliseconds.Count - 1 : 0;
+            }
+
+            if (index >= KeyMilliseconds.Count)
+            {
+                return loops ? 0 : KeyMilliseconds.Count - 1;
+            }
+
+            return index;
         }
     }
 

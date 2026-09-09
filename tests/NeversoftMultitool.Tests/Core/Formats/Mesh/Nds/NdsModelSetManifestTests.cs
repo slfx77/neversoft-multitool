@@ -34,11 +34,11 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
-        var manifests = NdsCartManifests.Read(cart, gob!);
+        var manifests = NdsCartManifests.Read(cart, gob);
         var pieces = manifests.Values.Sum(m => m.Pieces.Count);
         var named = manifests.Values.Sum(m => m.Pieces.Count(p => p.Name != null));
 
@@ -46,10 +46,18 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
         // this restates the gate from the container's side: no piece may be missing
         // and none may be invented.
         var geometry = new Dictionary<uint, HashSet<uint>>();
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out var idB))
-                (geometry.TryGetValue(idA, out var s) ? s : geometry[idA] = []).Add(idB);
+            {
+                if (!geometry.TryGetValue(idA, out var group))
+                {
+                    group = [];
+                    geometry.Add(idA, group);
+                }
+
+                group.Add(idB);
+            }
         }
 
         foreach (var manifest in manifests.Values)
@@ -80,24 +88,33 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
-        var manifests = NdsCartManifests.Read(cart!, gob!);
+        var manifests = NdsCartManifests.Read(cart, gob!);
 
         var cameras = 0;
         var disagreements = 0;
         foreach (var manifest in manifests.Values)
-        foreach (var piece in manifest.Pieces)
         {
-            var entry = gob!.Entries.FirstOrDefault(e =>
-                e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
-            if (entry == null || !NdsGeometryFile.TryParseValidated(gob.ReadEntry(entry), out var geometry))
-                continue;
+            foreach (var piece in manifest.Pieces)
+            {
+                var entry = gob!.Entries.FirstOrDefault(e =>
+                    e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
+                if (entry == null || !NdsGeometryFile.TryParseValidated(gob.ReadEntry(entry), out var geometry))
+                {
+                    continue;
+                }
 
-            if (piece.IsCamera)
-                cameras++;
-            if (piece.IsCamera != geometry.IsCameraRig)
-                disagreements++;
+                if (piece.IsCamera)
+                {
+                    cameras++;
+                }
+
+                if (piece.IsCamera != geometry.IsCameraRig)
+                {
+                    disagreements++;
+                }
+            }
         }
 
         Assert.Equal(0, disagreements);
@@ -116,39 +133,51 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Carts[0].Build, Carts[0].Rom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(Carts[0].Gob)!);
-        var manifests = NdsCartManifests.Read(cart!, gob!);
+        var manifests = NdsCartManifests.Read(cart, gob!);
 
         var decals = new List<float>();
         var others = new List<float>();
         foreach (var manifest in manifests.Values)
-        foreach (var piece in manifest.Pieces)
         {
-            if (piece.Name == null)
-                continue;
-            var entry = gob!.Entries.FirstOrDefault(e =>
+            foreach (var piece in manifest.Pieces)
+            {
+                if (piece.Name == null)
+                {
+                    continue;
+                }
+
+                var entry = gob!.Entries.FirstOrDefault(e =>
                 e.Crc == GobNames.Hash($".\\{manifest.IdA:x8}.{piece.IdB:x8}.geometry.bin"));
-            if (entry == null || !NdsGeometryFile.TryParseValidated(gob.ReadEntry(entry), out var geometry))
-                continue;
-            if (geometry.IsCameraRig)
-                continue;
+                if (entry == null || !NdsGeometryFile.TryParseValidated(gob.ReadEntry(entry), out var geometry))
+                {
+                    continue;
+                }
 
-            var e = geometry.DeclaredExtent;
-            var longest = MathF.Max(e.X, MathF.Max(e.Y, e.Z));
-            var shortest = MathF.Min(e.X, MathF.Min(e.Y, e.Z));
-            if (longest < 0.01f)
-                continue;
+                if (geometry.IsCameraRig)
+                {
+                    continue;
+                }
 
-            var thinness = shortest / longest;
-            if (piece.Name.Contains("DECAL", StringComparison.OrdinalIgnoreCase)
-                || piece.Name.Contains("SHADOW", StringComparison.OrdinalIgnoreCase))
-            {
-                decals.Add(thinness);
-            }
-            else
-            {
-                others.Add(thinness);
+                var e = geometry.DeclaredExtent;
+                var longest = MathF.Max(e.X, MathF.Max(e.Y, e.Z));
+                var shortest = MathF.Min(e.X, MathF.Min(e.Y, e.Z));
+                if (longest < 0.01f)
+                {
+                    continue;
+                }
+
+                var thinness = shortest / longest;
+                if (piece.Name.Contains("DECAL", StringComparison.OrdinalIgnoreCase)
+                    || piece.Name.Contains("SHADOW", StringComparison.OrdinalIgnoreCase))
+                {
+                    decals.Add(thinness);
+                }
+                else
+                {
+                    others.Add(thinness);
+                }
             }
         }
 
@@ -169,20 +198,54 @@ public sealed class NdsModelSetManifestTests(TestPaths paths)
 
     public static TheoryData<string, string, string, string> ManifestCases()
     {
-        var data = new TheoryData<string, string, string, string>();
-        // tables / pieces / pieces carrying an authored name
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, "11/876/866");
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, "16/1091/1058");
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, "20/1594/1452");
+        var data = new TheoryData<string, string, string, string>()
+        {
+            // tables / pieces / pieces carrying an authored name
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                "11/876/866"
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                "16/1091/1058"
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                "20/1594/1452"
+            }
+        };
         return data;
     }
 
     public static TheoryData<string, string, string, int> CameraAgreementCases()
     {
-        var data = new TheoryData<string, string, string, int>();
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, 6);
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, 194);
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, 329);
+        var data = new TheoryData<string, string, string, int>()
+        {
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                6
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                194
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                329
+            }
+        };
         return data;
     }
 }

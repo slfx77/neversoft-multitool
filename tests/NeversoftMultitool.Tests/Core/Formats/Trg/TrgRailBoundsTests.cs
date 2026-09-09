@@ -6,6 +6,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Trg;
 
 public sealed class TrgRailBoundsTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedLinks = [77];
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]
@@ -14,14 +16,14 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
     public void ShortRailDefEndsAtItsOwnBoundary(bool bigEndian, bool sentinel)
     {
         var data = Rail(10, sentinel ? [255, 255] : [], bigEndian);
-        foreach (var guard in new[] { Array.Empty<byte>(), Enumerable.Repeat((byte)0xA5, 32).ToArray() })
+        foreach (var guard in new[] { [], Enumerable.Repeat((byte)0xA5, 32).ToArray() })
         {
-            using var stream = new MemoryStream(data.Concat(guard).ToArray());
+            using var stream = new MemoryStream([.. data, .. guard]);
             using var reader = new EndianBinaryReader(stream, bigEndian);
             var node = TrgNode.Parse(reader, 0, 0, data.Length, false);
             Assert.Null(node.RawHex);
             Assert.Equal(data.Length, stream.Position);
-            Assert.Equal(new[] { 77 }, node.Links);
+            Assert.Equal(ExpectedLinks, node.Links);
             Assert.Equal(-123, node.Position!.RawX);
             Assert.Equal(456, node.Position.RawY);
             Assert.Equal(-789, node.Position.RawZ);
@@ -137,13 +139,20 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
                 var count = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(start + 2));
                 var position = (start + 4 + count * 2 + 3) & ~3;
                 var tail = end - position - 14;
-                if (node.TypeId == 10 && tail == 0) shortRecords++;
+                if (node.TypeId == 10 && tail == 0)
+                {
+                    shortRecords++;
+                }
+
                 Assert.True(tail is 0 or 8, $"{path}:{node.Index} tail {tail}");
                 Assert.Null(node.RawHex);
                 Assert.Equal(count, node.Links!.Count);
                 for (var i = 0; i < count; i++)
+                {
                     Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(start + 4 + i * 2)),
                         node.Links[i]);
+                }
+
                 Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position)), node.Position!.RawX);
                 Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position + 4)), node.Position.RawY);
                 Assert.Equal(BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(position + 8)), node.Position.RawZ);
@@ -157,7 +166,7 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
 
     private static TrgNode ParseWithGuard(byte[] data, bool v21 = false)
     {
-        using var stream = new MemoryStream(data.Concat(Enumerable.Repeat((byte)0xA5, 32)).ToArray());
+        using var stream = new MemoryStream([.. data, .. Enumerable.Repeat((byte)0xA5, 32)]);
         using var reader = new EndianBinaryReader(stream, false);
         var node = TrgNode.Parse(reader, 0, 0, data.Length, v21);
         Assert.InRange(stream.Position, 0, data.Length);
@@ -179,14 +188,26 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
 
         void U16(int at, ushort value)
         {
-            if (bigEndian) BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(at), value);
-            else BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(at), value);
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(at), value);
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(at), value);
+            }
         }
 
         void I32(int at, int value)
         {
-            if (bigEndian) BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(at), value);
-            else BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(at), value);
+            if (bigEndian)
+            {
+                BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(at), value);
+            }
+            else
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(at), value);
+            }
         }
     }
 }

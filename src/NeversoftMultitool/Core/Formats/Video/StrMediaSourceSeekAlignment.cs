@@ -21,11 +21,7 @@ internal static class StrMediaSourceSeekAlignment
         ArgumentOutOfRangeException.ThrowIfNegative(audioByteLength);
 
         var requestedFrame = Math.Floor(requestedPosition.TotalSeconds * frameRate);
-        var frameIndex = requestedFrame <= 0
-            ? 0
-            : requestedFrame >= frameCount - 1
-                ? frameCount - 1
-                : (int)requestedFrame;
+        var frameIndex = (int)Math.Clamp(requestedFrame, 0, frameCount - 1);
         var actualSeconds = frameIndex / frameRate;
         var actualPosition = TimeSpan.FromSeconds(actualSeconds);
 

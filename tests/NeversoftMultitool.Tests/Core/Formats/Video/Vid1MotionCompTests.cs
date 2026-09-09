@@ -19,15 +19,22 @@ public class Vid1MotionCompTests
             0, 0);
 
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 8; x++)
-            Assert.Equal(reference[(4 + y) * 16 + 4 + x], output[y * 16 + x]);
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                Assert.Equal(reference[(4 + y) * 16 + 4 + x], output[y * 16 + x]);
+            }
+        }
     }
 
     [Fact]
     public void PredictInterBlock_HalfPelX_AveragesHorizontalNeighbors()
     {
         var reference = new byte[16 * 16];
-        for (var i = 0; i < reference.Length; i++) reference[i] = 100;
+        for (var i = 0; i < reference.Length; i++)
+        {
+            reference[i] = 100;
+        }
         // Set a distinctive pair at (4,4) and (5,4)
         reference[4 * 16 + 4] = 100;
         reference[4 * 16 + 5] = 150;
@@ -50,7 +57,11 @@ public class Vid1MotionCompTests
     public void PredictInterBlock_HalfPelY_AveragesVerticalNeighbors()
     {
         var reference = new byte[16 * 16];
-        for (var i = 0; i < reference.Length; i++) reference[i] = 100;
+        for (var i = 0; i < reference.Length; i++)
+        {
+            reference[i] = 100;
+        }
+
         reference[4 * 16 + 4] = 100;
         reference[5 * 16 + 4] = 150;
 
@@ -71,7 +82,11 @@ public class Vid1MotionCompTests
     public void PredictInterBlock_HalfPelBoth_AveragesFour()
     {
         var reference = new byte[16 * 16];
-        for (var i = 0; i < reference.Length; i++) reference[i] = 200;
+        for (var i = 0; i < reference.Length; i++)
+        {
+            reference[i] = 200;
+        }
+
         reference[4 * 16 + 4] = 100; // a
         reference[4 * 16 + 5] = 120; // b
         reference[5 * 16 + 4] = 140; // c
@@ -94,7 +109,11 @@ public class Vid1MotionCompTests
     public void PredictInterBlock_ResidualAdded_ClampsTop()
     {
         var reference = new byte[16 * 16];
-        for (var i = 0; i < reference.Length; i++) reference[i] = 200;
+        for (var i = 0; i < reference.Length; i++)
+        {
+            reference[i] = 200;
+        }
+
         var residual = new short[64];
         residual[0] = 200; // predicted(200) + 200 = 400 → clamped to 255
         var output = new byte[16 * 16];
@@ -113,7 +132,11 @@ public class Vid1MotionCompTests
     public void PredictInterBlock_ResidualAdded_ClampsBottom()
     {
         var reference = new byte[16 * 16];
-        for (var i = 0; i < reference.Length; i++) reference[i] = 50;
+        for (var i = 0; i < reference.Length; i++)
+        {
+            reference[i] = 50;
+        }
+
         var residual = new short[64];
         residual[0] = -100; // 50 - 100 = -50 → clamped to 0
         var output = new byte[16 * 16];
@@ -134,7 +157,10 @@ public class Vid1MotionCompTests
         var reference = new byte[16 * 16];
         // Set edge value
         for (var y = 0; y < 16; y++)
+        {
             reference[y * 16] = 77;
+        }
+
         var residual = new short[64];
         var output = new byte[16 * 16];
 
@@ -147,7 +173,9 @@ public class Vid1MotionCompTests
             0, 0);
 
         for (var y = 0; y < 8; y++)
+        {
             Assert.Equal(77, output[y * 16]);
+        }
     }
 
     [Fact]
@@ -160,8 +188,12 @@ public class Vid1MotionCompTests
         Vid1MotionComp.WriteIntraBlock(samples, output, 16, 0, 0);
 
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 8; x++)
-            Assert.Equal(128, output[y * 16 + x]);
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                Assert.Equal(128, output[y * 16 + x]);
+            }
+        }
     }
 
     [Fact]
@@ -187,8 +219,12 @@ public class Vid1MotionCompTests
         Vid1MotionComp.CopyReferenceBlock(reference, 16, output, 16, 2, 3);
 
         for (var y = 0; y < 8; y++)
-        for (var x = 0; x < 8; x++)
-            Assert.Equal(reference[(3 + y) * 16 + 2 + x], output[(3 + y) * 16 + 2 + x]);
+        {
+            for (var x = 0; x < 8; x++)
+            {
+                Assert.Equal(reference[(3 + y) * 16 + 2 + x], output[(3 + y) * 16 + 2 + x]);
+            }
+        }
     }
 
     [Theory]
@@ -280,8 +316,13 @@ public class Vid1MotionCompTests
     {
         var result = new byte[width * height];
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-            result[y * width + x] = (byte)((x * 7 + y * 11) & 0xFF);
+        {
+            for (var x = 0; x < width; x++)
+            {
+                result[y * width + x] = (byte)((x * 7 + y * 11) & 0xFF);
+            }
+        }
+
         return result;
     }
 }

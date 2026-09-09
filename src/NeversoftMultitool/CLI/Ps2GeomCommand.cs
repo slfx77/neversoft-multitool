@@ -99,7 +99,7 @@ public static class Ps2GeomCommand
             blenderHelperPath,
             verbose,
             cancellationToken,
-            file => MeshExportCliOptions.StripKnownExtension(file),
+            MeshExportCliOptions.StripKnownExtension,
             _ => Ps2SceneSubFormat.Geom,
             texturePath: texPath,
             inputRoot: Directory.Exists(input) ? input : null);

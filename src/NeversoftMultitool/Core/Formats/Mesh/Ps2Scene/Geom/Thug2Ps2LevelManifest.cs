@@ -27,7 +27,7 @@ internal static class Thug2Ps2LevelManifest
     private static readonly uint ScenePreKey = QbChecksum.HashLower("scnpre");
     private static readonly uint CollisionPreKey = QbChecksum.HashLower("colpre");
 
-    private static readonly IReadOnlyDictionary<uint, (string Name, MenuEntryKind Kind, string? Level)>
+    private static readonly Dictionary<uint, (string Name, MenuEntryKind Kind, string? Level)>
         ExpectedMenuEntries = BuildExpectedMenuEntries();
 
     private static StringComparison PathComparison =>
@@ -534,18 +534,18 @@ internal static class Thug2Ps2LevelManifest
         }
 
         var selected = new List<Entry>(15);
-        foreach (var menuEntry in menuEntries.Where(static entry =>
-                     entry.Kind == MenuEntryKind.Shipping))
+        foreach (var loadScriptChecksum in menuEntries.Where(static entry =>
+                     entry.Kind == MenuEntryKind.Shipping).Select(static entry => entry.LoadScriptChecksum))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var matches = levelDefinitions
                 .Where(definition => definition.LoadScriptChecksum
-                                     == menuEntry.LoadScriptChecksum)
+                                     == loadScriptChecksum)
                 .Take(2)
                 .ToArray();
             if (matches.Length != 1
                 || !ExpectedMenuEntries.TryGetValue(
-                    menuEntry.LoadScriptChecksum, out var expected)
+                    loadScriptChecksum, out var expected)
                 || expected.Level == null)
             {
                 return false;
@@ -883,15 +883,13 @@ internal static class Thug2Ps2LevelManifest
 
     private static bool HasExactLevelsEnvelope(QbFile qb, int byteLength)
     {
-        return qb.ScriptCount == 33
-               && qb.GlobalCount == 97
+        return qb is { ScriptCount: 33, GlobalCount: 97 }
                && HasExactParsedEnvelope(qb, byteLength);
     }
 
     private static bool HasExactMenuEnvelope(QbFile qb, int byteLength)
     {
-        return qb.ScriptCount == 64
-               && qb.GlobalCount == 27
+        return qb is { ScriptCount: 64, GlobalCount: 27 }
                && HasExactParsedEnvelope(qb, byteLength);
     }
 
@@ -1085,7 +1083,7 @@ internal static class Thug2Ps2LevelManifest
         return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), PathComparison);
     }
 
-    private static IReadOnlyDictionary<uint, (string Name, MenuEntryKind Kind, string? Level)>
+    private static Dictionary<uint, (string Name, MenuEntryKind Kind, string? Level)>
         BuildExpectedMenuEntries()
     {
         var entries = new Dictionary<uint, (string, MenuEntryKind, string?)>();

@@ -12,6 +12,40 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.Ps2Scene.ZoneTex;
 /// </summary>
 public class ThawZoneTexFileTests
 {
+    [Fact]
+    public void BuildMappings_EnumeratesKnownTex0ValuesOnce_AndPreservesDecodedTexture()
+    {
+        const ulong tex0 = 1UL | (1UL << 14);
+        const uint checksum = 0x12345678;
+        var enumerations = 0;
+        ThawZoneTexFile.VramUpload[] uploads =
+        [
+            new(1, 1, Ps2TexPixelDecoder.PSMCT32, 1, 1, [12, 34, 56, 128])
+        ];
+        var checksumMap = new Dictionary<(uint Tbp, uint Cbp), uint> { [(1, 0)] = checksum };
+
+        var (textures, mappings) = ThawZoneTexFile.BuildMappings(uploads, EnumerateOnce(), checksumMap);
+
+        Assert.Equal(1, enumerations);
+        Assert.Equal(checksum, Assert.Single(mappings).Value);
+        Assert.Equal((0u, 1u, 0u), Assert.Single(mappings).Key);
+        var texture = Assert.Single(textures).Value;
+        Assert.Equal(checksum, texture.Checksum);
+        Assert.Equal((1, 1), (texture.Width, texture.Height));
+        Assert.Equal([12, 34, 56, 255], texture.Pixels);
+        return;
+
+        IEnumerable<ulong> EnumerateOnce()
+        {
+            if (++enumerations != 1)
+            {
+                throw new InvalidOperationException("TEX0 values were enumerated more than once");
+            }
+
+            yield return tex0;
+        }
+    }
+
     private static string? ZoneTexPath => FindZoneTexFile();
 
     private static bool HasZoneTexData => ZoneTexPath != null;
@@ -28,14 +62,18 @@ public class ThawZoneTexFileTests
                     .OrderBy(static path => path.Length)
                     .FirstOrDefault();
                 if (candidate != null)
+                {
                     return candidate;
+                }
             }
 
             // Stop at the drive root (GetDirectoryName returns null there) —
             // shallow checkouts hit it before the 10-level budget runs out.
             var parent = Path.GetDirectoryName(dir);
             if (parent == null)
+            {
                 return null;
+            }
 
             dir = parent;
         }
@@ -147,7 +185,7 @@ public class ThawZoneTexFileTests
 
         // ~20 distinct group checksums in z_ho
         var distinctGroups = entries.Select(e => e.GroupChecksum).Distinct().Count();
-        Assert.True(distinctGroups >= 10 && distinctGroups <= 30,
+        Assert.True(distinctGroups is >= 10 and <= 30,
             $"Expected ~20 distinct group checksums, got {distinctGroups}");
     }
 

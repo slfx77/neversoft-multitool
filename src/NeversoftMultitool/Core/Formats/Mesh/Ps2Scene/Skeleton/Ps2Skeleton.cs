@@ -8,9 +8,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 public sealed class Ps2Skeleton
 {
     public required int Version { get; init; }
+    /// <summary>Source flags; bit 0 marks a female skeleton.</summary>
     public required int Flags { get; init; }
     public required Ps2Bone[] Bones { get; init; }
-
-    /// <summary>True if this is a female skeleton (flags bit 0).</summary>
-    public bool IsFemale => (Flags & 1) != 0;
 }

@@ -12,7 +12,7 @@ public sealed class N64LightRigValidationTests
         var rig = N64LightRig.TryParse(BuildBoot(0));
 
         Assert.NotNull(rig);
-        Assert.Equal(-Vector3.UnitY, rig!.Direction);
+        Assert.Equal(-Vector3.UnitY, rig.Direction);
     }
 
     [Fact]

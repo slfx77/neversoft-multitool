@@ -23,7 +23,10 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
     {
         var map = new Dictionary<uint, Ps2Texture>();
         foreach (var texture in textures)
+        {
             map.TryAdd(texture.Checksum, texture);
+        }
+
         return map;
     }
 
@@ -40,7 +43,7 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
         var path = paths.FindSampleFile(ThawPs2Build, "ped_baller.tex.ps2");
         Assert.SkipWhen(path == null, "THAW PS2 ped_baller.tex.ps2 sample not available");
 
-        var bytes = File.ReadAllBytes(path!);
+        var bytes = File.ReadAllBytes(path);
         Assert.True(ThawZoneTexFile.IsThawZoneTex(bytes),
             "premise: the zone check claims skin companions (if this stops holding, the flag may be removable)");
 
@@ -52,7 +55,7 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
         Assert.NotNull(provider);
         foreach (var (checksum, texture) in scene)
         {
-            var png = provider!(checksum);
+            var png = provider(checksum);
             Assert.NotNull(png);
             Assert.Equal(ImageWriter.WritePngToMemory(texture.Width, texture.Height, texture.Pixels!), png);
             Assert.Same(png, provider(checksum));
@@ -87,7 +90,11 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
             totalSceneTextures += sceneTextures.Count;
 
             var claims = ThawZoneTexFile.IsThawZoneTex(bytes);
-            if (claims) zoneClaimed++;
+            if (claims)
+            {
+                zoneClaimed++;
+            }
+
             var zoneCount = 0;
             var shared = 0;
             var identical = 0;
@@ -102,14 +109,19 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
                     foreach (var (checksum, sceneTex) in sceneTextures)
                     {
                         if (!zoneTextures.TryGetValue(checksum, out var zoneTex))
+                        {
                             continue;
+                        }
+
                         shared++;
                         if (sceneTex.Width == zoneTex.Width &&
                             sceneTex.Height == zoneTex.Height &&
                             ImageWriter.WritePngToMemory(sceneTex.Width, sceneTex.Height, sceneTex.Pixels!)
                                 .AsSpan().SequenceEqual(
                                     ImageWriter.WritePngToMemory(zoneTex.Width, zoneTex.Height, zoneTex.Pixels!)))
+                        {
                             identical++;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -122,7 +134,11 @@ public sealed class ThawSkinCompanionDecodeTests(TestPaths paths)
             var divergent = claims && (zoneCount != sceneTextures.Count ||
                                        shared != sceneTextures.Count ||
                                        identical != sceneTextures.Count);
-            if (divergent) divergentFiles++;
+            if (divergent)
+            {
+                divergentFiles++;
+            }
+
             report.Add(
                 $"{Path.GetFileName(path)},{sceneTextures.Count},{claims},{zoneCount},{shared},{identical},{notes}");
         }

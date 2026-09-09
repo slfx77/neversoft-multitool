@@ -67,7 +67,9 @@ public sealed class FormatProbeArchiveTests
     {
         var data = new byte[byteCount];
         if (byteCount >= 8)
+        {
             BitConverter.GetBytes(0xABCD0002u).CopyTo(data, 4);
+        }
 
         var tempFile = FormatProbeTestHelper.CreateTempFile(".prx", data);
         try

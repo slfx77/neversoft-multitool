@@ -19,7 +19,9 @@ public class Vid1NativeConvertSmokeTest(TestPaths paths)
     private string? FindIntroVid()
     {
         if (!paths.HasSampleBuilds)
+        {
             return null;
+        }
 
         var candidate = Path.Combine(paths.SampleBuildsDir!, ThawGcFinalBuild, IntroVidRelativePath);
         return File.Exists(candidate) ? candidate : null;
@@ -33,8 +35,8 @@ public class Vid1NativeConvertSmokeTest(TestPaths paths)
             $"External fixture {ThawGcFinalBuild}/{IntroVidRelativePath.Replace('\\', '/')} is not available");
         Assert.SkipWhen(SfdConverter.FindFfmpeg() is null, "ffmpeg not found on PATH");
 
-        Assert.Equal(IntroVidSize, new FileInfo(input!).Length);
-        var file = Vid1VideoFile.Parse(input!);
+        Assert.Equal(IntroVidSize, new FileInfo(input).Length);
+        var file = Vid1VideoFile.Parse(input);
         Assert.Equal(IntroWidth, file.Width);
         Assert.Equal(IntroHeight, file.Height);
         Assert.Equal(IntroFrameCount, file.FrameCount);
@@ -44,7 +46,7 @@ public class Vid1NativeConvertSmokeTest(TestPaths paths)
         try
         {
             var result = Vid1VideoConverter.ConvertToMp4(
-                input!,
+                input,
                 outputDir,
                 cancellationToken: TestContext.Current.CancellationToken);
 

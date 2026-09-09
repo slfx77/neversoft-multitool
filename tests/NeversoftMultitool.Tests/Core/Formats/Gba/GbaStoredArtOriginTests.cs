@@ -24,14 +24,14 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
         var rom = Load(Thps3);
         Assert.SkipWhen(rom == null, "THPS3 GBA ROM sample not available");
 
-        var levels = GbaThps3LevelArt.FindLevels(rom!);
+        var levels = GbaThps3LevelArt.FindLevels(rom);
         Assert.Equal(9, levels.Count);
         Assert.Equal(
             [
                 (768.0, 1000.0), (2400.0, 856.0), (1727.0, 152.0), (1775.0, 320.0), (2016.0, 0.0),
                 (1776.0, 1000.0), (2560.0, 999.0), (767.0, 999.0), (768.0, 1000.0)
             ],
-            levels.Select(l => GbaLevelArtProjection.TryReadThps3Origin(rom!, l)!.Value));
+            levels.Select(l => GbaLevelArtProjection.TryReadThps3Origin(rom, l)!.Value));
     }
 
     [CorpusFact]
@@ -41,19 +41,22 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
         var rom3 = Load(Thps3);
         Assert.SkipWhen(rom4 == null || rom3 == null, "THPS3/THPS4 GBA ROM samples not available");
 
-        var origins4 = GbaLaterLevelArt.FindLevels(rom4!)
-            .Select(l => GbaLevelArtProjection.TryReadThps4Origin(rom4!, l))
+        var origins4 = GbaLaterLevelArt.FindLevels(rom4)
+            .Select(l => GbaLevelArtProjection.TryReadThps4Origin(rom4, l))
             .ToList();
         Assert.Equal(8, origins4.Count);
         Assert.All(origins4, o => Assert.NotNull(o));
 
         // Five of THPS3's levels (Rio through The Zone) were ported wholesale,
         // origins included; THPS4's next slot is its own (2592, 999).
-        var origins3 = GbaThps3LevelArt.FindLevels(rom3!)
-            .Select(l => GbaLevelArtProjection.TryReadThps3Origin(rom3!, l)!.Value)
+        var origins3 = GbaThps3LevelArt.FindLevels(rom3)
+            .Select(l => GbaLevelArtProjection.TryReadThps3Origin(rom3, l)!.Value)
             .ToList();
         foreach (var index in Enumerable.Range(2, 5))
+        {
             Assert.Contains(origins3[index], origins4.Select(o => o!.Value));
+        }
+
         Assert.Contains((2592.0, 999.0), origins4.Select(o => o!.Value));
     }
 
@@ -65,8 +68,8 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
     {
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
-        Assert.All(GbaLaterLevelArt.FindLevels(rom!),
-            l => Assert.Null(GbaLevelArtProjection.TryReadThps4Origin(rom!, l)));
+        Assert.All(GbaLaterLevelArt.FindLevels(rom),
+            l => Assert.Null(GbaLevelArtProjection.TryReadThps4Origin(rom, l)));
     }
 
     /// <summary>
@@ -74,18 +77,18 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
     ///     live collision lands inside its canvas; through (0, 0) it does not.
     /// </summary>
     [CorpusFact]
-    public void TheStoredOriginPutsThps3sCollisionInsideItsCanvasAndAGuessDoesNot()
+    public void TheStoredOriginPutsThps3CollisionInsideItsCanvasAndAGuessDoesNot()
     {
         var rom = Load(Thps3);
         Assert.SkipWhen(rom == null, "THPS3 GBA ROM sample not available");
 
-        var level = GbaThps3LevelArt.FindLevels(rom!)[0];
-        var grid = GbaThps3CollisionSurface.TryLoad(rom!, level);
+        var level = GbaThps3LevelArt.FindLevels(rom)[0];
+        var grid = GbaThps3CollisionSurface.TryLoad(rom, level);
         Assert.NotNull(grid);
-        var stored = GbaLevelArtProjection.TryReadThps3Origin(rom!, level)!.Value;
+        var stored = GbaLevelArtProjection.TryReadThps3Origin(rom, level)!.Value;
 
-        Assert.InRange(InCanvas(rom!, grid!, level, stored), 0.96, 1.0);
-        Assert.InRange(InCanvas(rom!, grid!, level, (0, 0)), 0.0, 0.90);
+        Assert.InRange(InCanvas(rom, grid, level, stored), 0.96, 1.0);
+        Assert.InRange(InCanvas(rom, grid, level, (0, 0)), 0.0, 0.90);
     }
 
     private static double InCanvas(
@@ -100,7 +103,10 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
             {
                 var heights = grid.SampleCell(rom, gx, gy, samples);
                 if (heights.Max() / 4096.0 > GbaCollisionRenderer.OutOfBoundsHeight)
+                {
                     continue;
+                }
+
                 for (var j = 0; j < samples; j++)
                 {
                     for (var i = 0; i < samples; i++)
@@ -109,7 +115,9 @@ public sealed class GbaStoredArtOriginTests(TestPaths paths)
                         var (px, py) = GbaLevelArtProjection.Project(origin, wx, wy, heights[j * samples + i] / 4096.0);
                         total++;
                         if (px >= 0 && py >= 0 && px < level.PixelWidth && py < level.PixelHeight)
+                        {
                             inside++;
+                        }
                     }
                 }
             }

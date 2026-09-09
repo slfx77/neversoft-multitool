@@ -42,7 +42,7 @@ public sealed class GobArchiveFileSystemTests(TestPaths paths)
 
             using var fs = ArchiveFileSystem.TryOpen(gobPath);
             Assert.NotNull(fs);
-            Assert.Equal(ArchiveAssetType.Gob, fs!.Type);
+            Assert.Equal(ArchiveAssetType.Gob, fs.Type);
             var entry = Assert.Single(fs.Entries);
             Assert.Equal(Payload.Length, entry.Size);
             Assert.Equal(Payload, fs.ReadEntry(entry));
@@ -94,15 +94,15 @@ public sealed class GobArchiveFileSystemTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(cart);
 
-        var entry = cart!.FindByPath(gobPath);
+        var entry = cart.FindByPath(gobPath);
         Assert.NotNull(entry);
 
-        using var gob = cart.TryOpenNested(entry!);
+        using var gob = cart.TryOpenNested(entry);
         Assert.NotNull(gob);
-        Assert.Equal(ArchiveAssetType.Gob, gob!.Type);
+        Assert.Equal(ArchiveAssetType.Gob, gob.Type);
         Assert.Equal(fileCount, gob.Entries.Count);
         Assert.Equal(1, gob.NestingDepth);
 
@@ -113,7 +113,7 @@ public sealed class GobArchiveFileSystemTests(TestPaths paths)
         // The container's own names come through where they are proven.
         var named = gob.FindByPath("DefaultConfig.xml");
         Assert.NotNull(named);
-        Assert.Equal(named!.Size, gob.ReadEntry(named).Length);
+        Assert.Equal(named.Size, gob.ReadEntry(named).Length);
     }
 
     /// <summary>One stored chunk, one file — the smallest legal pair.</summary>

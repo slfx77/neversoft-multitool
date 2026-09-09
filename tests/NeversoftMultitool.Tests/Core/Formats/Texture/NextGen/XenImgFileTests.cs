@@ -142,7 +142,9 @@ public sealed class XenImgFileTests(TestPaths paths)
             XenImgFile.Project8Magic, 4, 4, 1,
             [SolidBlock(1, 0xF800)], false);
         if (deflated)
+        {
             data = RawDeflate(data);
+        }
 
         var file = Path.Combine(Path.GetTempPath(), $"nmt-xen-{Guid.NewGuid():N}.img.xen");
         try
@@ -202,7 +204,9 @@ public sealed class XenImgFileTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(root))
+            {
                 Directory.Delete(root, true);
+            }
         }
     }
 
@@ -266,8 +270,15 @@ public sealed class XenImgFileTests(TestPaths paths)
             var data = File.ReadAllBytes(file);
             Assert.True(XenImgFile.TryInspect(data, out var info, out var error),
                 $"{file}: {error}");
-            if (info.WasDeflated) deflated++;
-            if (info.MipLevels > 1) multiMip++;
+            if (info.WasDeflated)
+            {
+                deflated++;
+            }
+
+            if (info.MipLevels > 1)
+            {
+                multiMip++;
+            }
 
             var result = XenImgFile.Parse(data);
             Assert.True(result.Success, $"{file}: {result.ErrorMessage}");
@@ -330,13 +341,17 @@ public sealed class XenImgFileTests(TestPaths paths)
 
             payload = new byte[(maximum + 1) * blockBytes];
             for (var i = 0; i < blocks.Count; i++)
+            {
                 blocks[i].CopyTo(payload, offsets[i] * blockBytes);
+            }
         }
         else
         {
             payload = new byte[blocks.Count * blockBytes];
             for (var i = 0; i < blocks.Count; i++)
+            {
                 blocks[i].CopyTo(payload, i * blockBytes);
+            }
         }
 
         Swap16(payload);
@@ -382,9 +397,13 @@ public sealed class XenImgFileTests(TestPaths paths)
         var block = new byte[format == 1 ? 8 : 16];
         var colorOffset = format == 1 ? 0 : 8;
         if (format == 2)
+        {
             block.AsSpan(0, 8).Fill(0xFF);
+        }
         else if (format == 5)
+        {
             block[0] = 0xFF;
+        }
 
         BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(colorOffset), rgb565);
         BinaryPrimitives.WriteUInt16LittleEndian(block.AsSpan(colorOffset + 2), 0);
@@ -405,14 +424,19 @@ public sealed class XenImgFileTests(TestPaths paths)
     {
         using var output = new MemoryStream();
         using (var deflate = new DeflateStream(output, CompressionLevel.SmallestSize, true))
+        {
             deflate.Write(data);
+        }
+
         return output.ToArray();
     }
 
     private static IEnumerable<(byte R, byte G, byte B, byte A)> Pixels(byte[] rgba)
     {
         for (var i = 0; i < rgba.Length; i += 4)
+        {
             yield return (rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
+        }
     }
 
     private static void AssertPixel(
@@ -426,7 +450,9 @@ public sealed class XenImgFileTests(TestPaths paths)
     private static void Swap16(Span<byte> bytes)
     {
         for (var i = 0; i + 1 < bytes.Length; i += 2)
+        {
             (bytes[i], bytes[i + 1]) = (bytes[i + 1], bytes[i]);
+        }
     }
 
     // Independent test-side encoder for the documented XGAddress mapping.

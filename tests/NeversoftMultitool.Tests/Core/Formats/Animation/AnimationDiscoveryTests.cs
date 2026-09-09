@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -15,11 +16,11 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
-        var entry = Assert.Single(backend.Entries.Where(e =>
-            e.Name.EndsWith("13_spider_man.chr.gba", StringComparison.OrdinalIgnoreCase)));
+        var entry = Assert.Single(backend.Entries, e =>
+            e.Name.EndsWith("13_spider_man.chr.gba", StringComparison.OrdinalIgnoreCase));
         var source = new ArchiveAssetSource(backend, entry);
 
         var probes = AnimationDiscovery.FindForCharacter(
@@ -79,6 +80,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         Assert.All(document.Meshes.SelectMany(static mesh => mesh.Primitives), primitive =>
         {
             Assert.Null(primitive.Skin);
+            Assert.NotNull(primitive.MorphTargets);
             Assert.NotEmpty(primitive.MorphTargets);
             Assert.All(primitive.MorphTargets, target =>
                 Assert.StartsWith($"anim_{selected.ClipIndex}_f", target.Name, StringComparison.Ordinal));
@@ -92,14 +94,14 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, "Spider-Man (USA).z64");
         Assert.SkipWhen(romPath == null, "Spider-Man N64 ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "002");
         var source = new ArchiveAssetSource(backend, entry);
         var shell = PsxN64ShellFile.Parse(source.ReadBytes());
         Assert.NotNull(shell);
-        Assert.Equal(16, shell!.Objects.Count);
+        Assert.Equal(16, shell.Objects.Count);
 
         var probes = AnimationDiscovery.FindForCharacter(
             source,
@@ -144,7 +146,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var romPath = paths.FindSampleFile(buildName, "Tony Hawk's Pro Skater 2 (USA).z64");
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
 
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, "045");
@@ -200,9 +202,9 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        var backend = ArchiveAssetBackend.TryOpen(romPath!);
+        var backend = ArchiveAssetBackend.TryOpen(romPath);
         Assert.NotNull(backend);
-        using var fileSystem = backend!.FileSystem;
+        using var fileSystem = backend.FileSystem;
         var entry = N64Bundles.FindBundle(backend, slot);
         var source = new ArchiveAssetSource(backend, entry);
         var shell = PsxN64ShellFile.Parse(source.ReadBytes());
@@ -210,7 +212,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
 
         var probes = AnimationDiscovery.FindForCharacter(
             source,
-            shell!.Objects.Count,
+            shell.Objects.Count,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedClips, probes.Count);
@@ -284,7 +286,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, $"{buildName} CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry(characterName);
@@ -350,7 +352,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry(characterName);
@@ -423,7 +425,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Spider-Man CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("spidey.psx");
@@ -477,7 +479,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Apocalypse CD.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
         var entry = backend.FindEntry("bruce.psx");
@@ -495,7 +497,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(buildName, "SKATE3.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 SKATE3.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var rootFileSystem = backend.FileSystem;
 

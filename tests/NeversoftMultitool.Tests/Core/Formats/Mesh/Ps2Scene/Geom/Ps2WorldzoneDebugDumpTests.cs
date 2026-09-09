@@ -35,11 +35,13 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         var debugDir = Path.Combine(
             AppContext.BaseDirectory, "TestOutput", nameof(Ps2WorldzoneDebugDumpTests));
         if (Directory.Exists(debugDir))
+        {
             Directory.Delete(debugDir, true);
+        }
 
         var parser = new MeshModelParser();
-        var baseline = parser.Parse(CreateRequest(pakPath!, null));
-        var debugged = parser.Parse(CreateRequest(pakPath!, debugDir));
+        var baseline = parser.Parse(CreateRequest(pakPath, null));
+        var debugged = parser.Parse(CreateRequest(pakPath, debugDir));
 
         // No behavior change: identical geometry with and without diagnostics.
         Assert.Equal(CountTriangles(baseline), CountTriangles(debugged));
@@ -79,7 +81,10 @@ public sealed class Ps2WorldzoneDebugDumpTests(TestPaths paths)
         {
             var fields = line.Split(',');
             if (fields[1] != "writer")
+            {
                 continue;
+            }
+
             Assert.Contains(fields[2], KnownWriterReasons);
         }
     }

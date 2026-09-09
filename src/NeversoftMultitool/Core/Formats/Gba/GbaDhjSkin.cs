@@ -47,8 +47,7 @@ public static class GbaDhjSkin
     public const int ColoursUsed = 48;
     public const int PageSize = GbaDhjModel.TexturePageSize;
 
-    /// <summary>The green the page's index 0 carries: the key the rasterizer skips.</summary>
-    public const ushort KeyColour = 0x03E0;
+    // Transparent page index 0 carries the RGB555 key colour 0x03E0, which the rasterizer skips.
 
     private const int MaxPadBytes = 3;
 
@@ -61,7 +60,7 @@ public static class GbaDhjSkin
         return ((byte)(r | (r >> 5)), (byte)(g | (g >> 5)), (byte)(b | (b >> 5)));
     }
 
-    /// <summary>True for a colour whose every channel is 0 or 31: the keys the profile overwrites.</summary>
+    /// <summary>True for a colour where each channel is 0 or 31: the keys the profile overwrites.</summary>
     public static bool IsPureKey(ushort colour)
     {
         var r = colour & 0x1F;
@@ -176,7 +175,7 @@ public static class GbaDhjSkin
         /// </summary>
         public ushort? OwnedColour(int index)
         {
-            return index >= 0 && index < ColoursUsed ? Palette[index] : null;
+            return index is >= 0 and < ColoursUsed ? Palette[index] : null;
         }
 
         /// <summary>The page as RGBA, index 0 transparent.</summary>

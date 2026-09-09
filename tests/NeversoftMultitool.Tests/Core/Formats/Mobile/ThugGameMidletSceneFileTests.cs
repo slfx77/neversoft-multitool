@@ -22,9 +22,9 @@ public sealed class ThugGameMidletSceneFileTests
         Assert.Equal(new ThugGameMidletObjectInstance(0, fixture.Offsets["instances"] + 2,
             1, 120, -12, 21, short.MinValue, 1, 30, 40, 50, -7, -8), file.Instances[0]);
         Assert.Equal(new ThugGameMidletBackgroundLayer(0, fixture.Offsets["layers"] + 1, 0, 1), file.Layers[0]);
-        Assert.Equal(new ushort[] { 6, 8, 9 }, file.AdjacencyOffsets);
-        Assert.Equal(new[] { 1, 0 }, file.Adjacency[0].InstanceIds);
-        Assert.Equal(new[] { 1 }, file.Adjacency[1].InstanceIds);
+        Assert.Equal([6, 8, 9], file.AdjacencyOffsets);
+        Assert.Equal([1, 0], file.Adjacency[0].InstanceIds);
+        Assert.Equal([1], file.Adjacency[1].InstanceIds);
         Assert.Equal(6, file.Adjacency[0].Offset);
         Assert.Equal(9, file.Adjacency[1].EndOffset);
         Assert.Equal(new byte[] { 6, 0, 8, 0, 9, 0, 1, 0, 1 }, file.AdjacencyBytes);
@@ -35,9 +35,9 @@ public sealed class ThugGameMidletSceneFileTests
     public void BackgroundSegments_UseNativeGapAndLayerResetRules()
     {
         var file = ThugGameMidletSceneFile.Parse(GameMidletSceneFixture.Create().Resource);
-        Assert.Equal(new[] { 0, 14, 0 }, file.Segments.Select(item => item.CumulativeStartX));
-        Assert.Equal(new[] { 14, 19, 21 }, file.Segments.Select(item => item.CumulativeEndXExclusive));
-        Assert.Equal(new[] { 13, 18, 20 }, file.Segments.Select(item => item.NativeEndX));
+        Assert.Equal([0, 14, 0], file.Segments.Select(item => item.CumulativeStartX));
+        Assert.Equal([14, 19, 21], file.Segments.Select(item => item.CumulativeEndXExclusive));
+        Assert.Equal([13, 18, 20], file.Segments.Select(item => item.NativeEndX));
         Assert.True(file.Segments[1].IsGap);
         Assert.Equal(-2, file.Segments[1].DefinitionIndex); // Native test is <0, not ==-1.
         Assert.Equal(-4, file.Segments[1].Elevation);
@@ -82,8 +82,15 @@ public sealed class ThugGameMidletSceneFileTests
     public void NegativeNativeCounts_AreRejected(string section, int relative, bool wide)
     {
         var fixture = GameMidletSceneFixture.Create();
-        if (wide) fixture.Write16(section, relative, -1);
-        else fixture.Write8(section, relative, 255);
+        if (wide)
+        {
+            fixture.Write16(section, relative, -1);
+        }
+        else
+        {
+            fixture.Write8(section, relative, 255);
+        }
+
         Assert.Throws<InvalidDataException>(() => ThugGameMidletSceneFile.Parse(fixture.Resource));
     }
 
@@ -211,7 +218,10 @@ internal sealed class GameMidletSceneFixture
 
         void Shorts(params short[] values)
         {
-            foreach (var value in values) writer.Write(value);
+            foreach (var value in values)
+            {
+                writer.Write(value);
+            }
         }
     }
 
@@ -239,6 +249,9 @@ internal sealed class GameMidletSceneFixture
     internal void WriteDirectory(string directory)
     {
         Directory.CreateDirectory(directory);
-        for (var index = 0; index < 7; index++) File.WriteAllBytes(Path.Combine(directory, $"l{index}.bin"), Resource);
+        for (var index = 0; index < 7; index++)
+        {
+            File.WriteAllBytes(Path.Combine(directory, $"l{index}.bin"), Resource);
+        }
     }
 }

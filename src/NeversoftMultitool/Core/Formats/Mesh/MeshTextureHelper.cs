@@ -274,14 +274,9 @@ internal static class MeshTextureHelper
                     var alpha = Math.Clamp(dist * 4, 0, 255);
                     alpha = Math.Min(alpha, pixel.A);
 
-                    if (alpha == 0)
-                    {
-                        pixel = new Rgba32(0, 0, 0, 0);
-                    }
-                    else
-                    {
-                        pixel = new Rgba32(pixel.R, pixel.G, pixel.B, (byte)alpha);
-                    }
+                    pixel = alpha == 0
+                        ? new Rgba32(0, 0, 0, 0)
+                        : new Rgba32(pixel.R, pixel.G, pixel.B, (byte)alpha);
                 }
             }
         });
@@ -309,7 +304,8 @@ internal static class MeshTextureHelper
             return (pngBytes, false);
         }
 
-        var maskPixels = new Rgba32[mask.Width * mask.Height];
+        var maskWidth = mask.Width;
+        var maskPixels = new Rgba32[maskWidth * mask.Height];
         mask.CopyPixelDataTo(maskPixels);
         var applied = false;
         image.ProcessPixelRows(accessor =>
@@ -317,7 +313,7 @@ internal static class MeshTextureHelper
             for (var y = 0; y < accessor.Height; y++)
             {
                 var row = accessor.GetRowSpan(y);
-                var maskRow = maskPixels.AsSpan(y * mask.Width, mask.Width);
+                var maskRow = maskPixels.AsSpan(y * maskWidth, maskWidth);
                 for (var x = 0; x < row.Length; x++)
                 {
                     var key = maskRow[x];
@@ -352,11 +348,10 @@ internal static class MeshTextureHelper
             for (var y = 0; y < accessor.Height && !hasMagenta; y++)
             {
                 var row = accessor.GetRowSpan(y);
-                for (var x = 0; x < row.Length; x++)
+                foreach (var pixel in row)
                 {
-                    var pixel = row[x];
                     hasExistingAlpha |= pixel.A < 255;
-                    if (pixel.R == 255 && pixel.G == 0 && pixel.B == 255)
+                    if (pixel is { R: 255, G: 0, B: 255 })
                     {
                         hasMagenta = true;
                         break;

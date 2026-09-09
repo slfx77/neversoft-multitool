@@ -103,7 +103,7 @@ internal static class SkaFileSystemCompressionTableResolver
         try
         {
             pathsByName = Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
-                .GroupBy(static path => Path.GetFileName(path)!, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(static path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(
                     static group => group.Key,
                     static group => group.ToList(),
@@ -164,7 +164,7 @@ internal static class SkaFileSystemCompressionTableResolver
     {
         try
         {
-            var table = SkaCompressTable.TryLoad(identity.QPath, identity.TPath);
+            var table = SkaCompressTable.TryLoad(identity.QPath, identity.TranslationPath);
             return table != null && identity.MatchesCurrentFiles() ? table : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -177,9 +177,9 @@ internal static class SkaFileSystemCompressionTableResolver
         string QPath,
         long QLength,
         long QLastWriteUtcTicks,
-        string TPath,
-        long TLength,
-        long TLastWriteUtcTicks)
+        string TranslationPath,
+        long TranslationLength,
+        long TranslationLastWriteUtcTicks)
     {
         internal static TableFileIdentity Capture(string qPath, string tPath)
         {
@@ -193,11 +193,11 @@ internal static class SkaFileSystemCompressionTableResolver
         internal bool MatchesCurrentFiles()
         {
             var q = Snapshot(QPath);
-            var t = Snapshot(TPath);
+            var t = Snapshot(TranslationPath);
             return q.Length == QLength
                    && q.LastWriteUtcTicks == QLastWriteUtcTicks
-                   && t.Length == TLength
-                   && t.LastWriteUtcTicks == TLastWriteUtcTicks;
+                   && t.Length == TranslationLength
+                   && t.LastWriteUtcTicks == TranslationLastWriteUtcTicks;
         }
 
         private static FileSnapshot Snapshot(string path)

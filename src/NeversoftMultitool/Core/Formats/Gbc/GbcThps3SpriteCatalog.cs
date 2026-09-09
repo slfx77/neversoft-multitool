@@ -303,8 +303,8 @@ public sealed class GbcThps3SpriteCatalog
         PlayerPaletteTables = Array.AsReadOnly(playerTables);
         PlayerPaletteVariants = variants.AsReadOnly();
         SourceTables = tables.AsReadOnly();
-        Evidence = Array.AsReadOnly(new[]
-        {
+        Evidence = Array.AsReadOnly<SourceEvidence>(
+        [
             new SourceEvidence("nativeSparseDecoder", At(0x1D3F, 0x27)),
             new SourceEvidence("nativeAssemblerEntry", At(0x1898, 32)),
             new SourceEvidence("nativeFrameResolverEntry", At(0x1D66, 32)),
@@ -317,7 +317,7 @@ public sealed class GbcThps3SpriteCatalog
             new SourceEvidence("balanceActorInitializer", BalanceUpload.Initializer),
             new SourceEvidence("balanceActorConstructor", BalanceUpload.ActorConstructor),
             new SourceEvidence("balanceBackReferenceDecoder", BalanceUpload.Decoder)
-        });
+        ]);
     }
 
     public string RomSha256 => SupportedSha256;
@@ -391,17 +391,17 @@ public sealed class GbcThps3SpriteCatalog
                 for (var y = 0; y < 16; y++)
                 {
                     for (var x = 0; x < 8; x++)
-                {
-                    var sy = (flip & 64) != 0 ? 15 - y : y;
-                    var sx = (flip & 32) != 0 ? 7 - x : x;
-                    var color = indices[sy * 8 + sx];
-                    if (color == 0 || image[left + x, top + y].A != 0)
+                    {
+                        var sy = (flip & 64) != 0 ? 15 - y : y;
+                        var sx = (flip & 32) != 0 ? 7 - x : x;
+                        var color = indices[sy * 8 + sx];
+                        if (color == 0 || image[left + x, top + y].A != 0)
                         {
                             continue;
                         }
 
                         image[left + x, top + y] = colors[piece.PaletteIndex * 4 + color];
-                }
+                    }
                 }
             }
 
@@ -595,17 +595,17 @@ public sealed class GbcThps3SpriteCatalog
         for (var palette = 0; palette < triples.Length / 9; palette++)
         {
             for (var color = 0; color < 3; color++)
-        {
-            var at = palette * 9 + color * 3;
-            int r = triples[at], g = triples[at + 1], b = triples[at + 2];
-            if ((r | g | b) > 31)
+            {
+                var at = palette * 9 + color * 3;
+                int r = triples[at], g = triples[at + 1], b = triples[at + 2];
+                if ((r | g | b) > 31)
                 {
                     throw new InvalidDataException("THPS3 source palette component exceeds RGB555");
                 }
 
                 BinaryPrimitives.WriteUInt16LittleEndian(packed.AsSpan(palette * 8 + (color + 1) * 2, 2),
                 (ushort)(r | (g << 5) | (b << 10)));
-        }
+            }
         }
 
         return packed;

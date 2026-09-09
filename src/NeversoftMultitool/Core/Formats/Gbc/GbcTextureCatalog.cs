@@ -80,13 +80,13 @@ public sealed class GbcTextureCatalog
 
         if (text is not null)
         {
-            foreach (var style in text.Styles)
+            foreach (var styleIndex in text.Styles.Select(static style => style.Index))
             {
-                foreach (var sheet in text.FontSheets)
+                foreach (var sheetIndex in text.FontSheets.Select(static sheet => sheet.Index))
                 {
-                    entries.Add(new Entry(entries.Count, "font", $"fonts/sheet_{sheet.Index}_style_{style.Index}", 64, 64,
-                    SourceKind: $"source-font-sheet-{sheet.Index}-style-{style.Index}", FontSheetIndex: sheet.Index,
-                    PaletteStyleIndex: style.Index));
+                    entries.Add(new Entry(entries.Count, "font", $"fonts/sheet_{sheetIndex}_style_{styleIndex}", 64, 64,
+                    SourceKind: $"source-font-sheet-{sheetIndex}-style-{styleIndex}", FontSheetIndex: sheetIndex,
+                    PaletteStyleIndex: styleIndex));
                 }
             }
         }
@@ -123,9 +123,10 @@ public sealed class GbcTextureCatalog
     public static string Describe(ReadOnlySpan<byte> rom)
     {
         var bitmaps = GbcBitmapCatalog.Load(rom);
-        var sprites = bitmaps.Thps1 is not null ? GbcThps1SpriteCatalog.RenderableFrameCount
-            : bitmaps.Thps2 is not null ? GbcThps2SpriteCatalog.BodyFrameCount
-            : GbcThps3SpriteCatalog.RenderableFrameCount;
+        var sprites = bitmaps.Which(
+            GbcThps1SpriteCatalog.RenderableFrameCount,
+            GbcThps2SpriteCatalog.BodyFrameCount,
+            GbcThps3SpriteCatalog.RenderableFrameCount);
         return Label(bitmaps.TitleLabel, bitmaps.Entries.Count, sprites, bitmaps.Thps3 is null ? 0 : 8);
     }
 
@@ -158,11 +159,14 @@ public sealed class GbcTextureCatalog
             return Thps3Text!.RenderAtlas(sheet, entry.PaletteStyleIndex!.Value, token);
         }
 
-        return Thps1Sprites is not null
-            ? Thps1Sprites.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, 0, token)
-            : Thps2Sprites is not null
-                ? Thps2Sprites.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, 0, token)
-                : Thps3Sprites!.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, token);
+        if (Thps1Sprites is not null)
+        {
+            return Thps1Sprites.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, 0, token);
+        }
+
+        return Thps2Sprites is not null
+            ? Thps2Sprites.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, 0, token)
+            : Thps3Sprites!.RenderFrame(entry.ContextIndex!.Value, entry.FrameIndex!.Value, token);
     }
 
     private static string Label(string title, int bitmaps, int sprites, int fonts)
@@ -197,10 +201,11 @@ public sealed class GbcTextureCatalog
     {
         public string RelativePngPath => Name + ".png";
 
-        public string CoordinatePolicy => Kind == "sprite"
-            ? "Isolated source canvas with original object anchor; no automatic recentering, world position or viewport clipping"
-            : Kind == "font"
-                ? "64 source glyph slots in an 8 by 8 atlas grid; no object anchor or dynamic text layout"
-                : "Authored bitmap rectangle; tilemap origin is retained separately";
+        public string CoordinatePolicy => Kind switch
+        {
+            "sprite" => "Isolated source canvas with original object anchor; no automatic recentering, world position or viewport clipping",
+            "font" => "64 source glyph slots in an 8 by 8 atlas grid; no object anchor or dynamic text layout",
+            _ => "Authored bitmap rectangle; tilemap origin is retained separately"
+        };
     }
 }

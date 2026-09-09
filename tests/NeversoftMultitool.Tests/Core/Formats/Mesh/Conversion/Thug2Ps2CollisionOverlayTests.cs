@@ -16,7 +16,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         Assert.SkipWhen(buildRoot == null, "THUG2 PS2 final build is not available");
-        var levelsRoot = Path.Combine(buildRoot!, "DATAP", "levels");
+        var levelsRoot = Path.Combine(buildRoot, "DATAP", "levels");
         var scenes = FindFiles(levelsRoot, ".geom.ps2");
         var collisionPaths = FindFiles(levelsRoot, ".col.ps2");
         var texturePaths = FindFiles(levelsRoot, ".tex.ps2");
@@ -47,7 +47,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                     Path.GetFileName(scenePath)[..^SceneSuffix.Length] + ".col.ps2",
                     companionName,
                     true);
-                accepted.Add((scenePath, composition!, collision!));
+                accepted.Add((scenePath, composition, collision));
             }
             else
             {
@@ -121,8 +121,8 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         var main = FindLevelScene("TR");
         Assert.SkipWhen(main == null, "THUG2 PS2 TR main is not available");
         var parser = new MeshModelParser();
-        var plain = Parse(parser, main!, false);
-        var overlaid = Parse(parser, main!, true);
+        var plain = Parse(parser, main, false);
+        var overlaid = Parse(parser, main, true);
 
         Assert.Single(plain.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
         Assert.Empty(plain.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
@@ -132,15 +132,15 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         Assert.True(overlay.TriangleCount > 0);
         Assert.Equal(plain.TriangleCount + overlay.TriangleCount, overlaid.TriangleCount);
 
-        var missingOwner = Parse(parser, main!, false);
+        var missingOwner = Parse(parser, main, false);
         missingOwner.NativeMetadata.RemoveAll(static metadata => metadata is Thug2Ps2LevelCompositionMetadata);
-        AssertNoMutationOnRejectedPopulate(missingOwner, main!);
+        AssertNoMutationOnRejectedPopulate(missingOwner, main);
 
-        var duplicateOwner = Parse(parser, main!, false);
+        var duplicateOwner = Parse(parser, main, false);
         var owner = Assert.Single(
             duplicateOwner.NativeMetadata.OfType<Thug2Ps2LevelCompositionMetadata>());
         duplicateOwner.NativeMetadata.Add(owner with { });
-        AssertNoMutationOnRejectedPopulate(duplicateOwner, main!);
+        AssertNoMutationOnRejectedPopulate(duplicateOwner, main);
     }
 
     [CorpusFact]
@@ -148,8 +148,8 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     {
         var sky = FindLevelScene("TR_Sky");
         Assert.SkipWhen(sky == null, "THUG2 PS2 TR sky is not available");
-        var canonicalSource = new FileSystemAssetSource(sky!);
-        Assert.True(File.Exists(sky![..^SceneSuffix.Length] + ".col.ps2"));
+        var canonicalSource = new FileSystemAssetSource(sky);
+        Assert.True(File.Exists(sky[..^SceneSuffix.Length] + ".col.ps2"));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
             canonicalSource,
             canonicalSource.EntryName,
@@ -159,8 +159,8 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         using var temp = new TempDirectory();
         var looseScene = Path.Combine(temp.Path, "TR_Sky.geom.ps2");
         var looseCollision = Path.Combine(temp.Path, "TR_Sky.col.ps2");
-        File.Copy(sky!, looseScene);
-        File.Copy(sky![..^SceneSuffix.Length] + ".col.ps2", looseCollision);
+        File.Copy(sky, looseScene);
+        File.Copy(sky[..^SceneSuffix.Length] + ".col.ps2", looseCollision);
         var looseSource = new FileSystemAssetSource(looseScene);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
             looseSource,
@@ -172,8 +172,8 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             temp.Path, "custom", "DATAP", "levels", "TR", "TR.geom.ps2");
         var customCollision = Path.Combine(
             temp.Path, "custom", "DATAP", "levels", "TR", "TR.col.ps2");
-        CopyFile(sky!, customScene);
-        CopyFile(sky![..^SceneSuffix.Length] + ".col.ps2", customCollision);
+        CopyFile(sky, customScene);
+        CopyFile(sky[..^SceneSuffix.Length] + ".col.ps2", customCollision);
         var customSource = new FileSystemAssetSource(customScene);
         Assert.False(Thug2Ps2LevelManifest.HasCanonicalManifestAnchor(customScene));
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
@@ -192,15 +192,15 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         Assert.SkipWhen(main == null || sky == null || manifests == null,
             "THUG2 PS2 TR ownership inputs are not available");
 
-        var sourceCollision = main![..^SceneSuffix.Length] + ".col.ps2";
+        var sourceCollision = main[..^SceneSuffix.Length] + ".col.ps2";
         var original = File.ReadAllBytes(sourceCollision);
         using var temp = new TempDirectory();
         var copiedMain = Path.Combine(temp.Path, "DATAP", "levels", "TR", "TR.geom.ps2");
         var copiedCollision = Path.Combine(temp.Path, "DATAP", "levels", "TR", "TR.col.ps2");
-        CopyFile(main!, copiedMain);
-        CopyFile(sky!, Path.Combine(
+        CopyFile(main, copiedMain);
+        CopyFile(sky, Path.Combine(
             temp.Path, "DATAP", "levels", "TR_Sky", "TR_Sky.geom.ps2"));
-        CopyFile(manifests!.Value.Levels, Path.Combine(
+        CopyFile(manifests.Value.Levels, Path.Combine(
             temp.Path, "DATAP", "scripts", "game", "levels.qb"));
         CopyFile(manifests.Value.Menu, Path.Combine(
             temp.Path,
@@ -281,18 +281,18 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         Assert.SkipWhen(buildRoot == null, "THUG2 PS2 final build is not available");
-        var wadPath = Path.Combine(buildRoot!, "DATAP.WAD");
+        var wadPath = Path.Combine(buildRoot, "DATAP.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG2 PS2 DATAP.WAD is not available");
         ArchiveAssetBackend? backend = null;
         try
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var scene = backend!.FindByPath("levels/TR/TR.geom.ps2");
+            var scene = backend.FindByPath("levels/TR/TR.geom.ps2");
             var collision = backend.FindByPath("levels/TR/TR.col.ps2");
             Assert.NotNull(scene);
             Assert.NotNull(collision);
-            var source = new ArchiveAssetSource(backend, scene!);
+            var source = new ArchiveAssetSource(backend, scene);
 
             Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
                 source,
@@ -316,7 +316,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             Assert.Equal(plain.TriangleCount + overlay.TriangleCount, overlaid.TriangleCount);
 
             var loosePath = Path.Combine(
-                buildRoot!, "DATAP", "levels", "TR", "TR.geom.ps2");
+                buildRoot, "DATAP", "levels", "TR", "TR.geom.ps2");
             var loose = Parse(parser, loosePath, false);
             var (archiveGlb, archiveTriangles) = ModelExportService.BuildGlbBytes(plain);
             var (looseGlb, looseTriangles) = ModelExportService.BuildGlbBytes(loose);
@@ -325,7 +325,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
 
             var sky = backend.FindByPath("levels/TR_Sky/TR_Sky.geom.ps2");
             Assert.NotNull(sky);
-            var skySource = new ArchiveAssetSource(backend, sky!);
+            var skySource = new ArchiveAssetSource(backend, sky);
             Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
                 skySource,
                 skySource.EntryName,
@@ -343,7 +343,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         Assert.SkipWhen(buildRoot == null, "THUG2 PS2 final build is not available");
-        var wadPath = Path.Combine(buildRoot!, "DATAP.WAD");
+        var wadPath = Path.Combine(buildRoot, "DATAP.WAD");
         Assert.SkipWhen(!File.Exists(wadPath), "THUG2 PS2 DATAP.WAD is not available");
 
         ArchiveAssetBackend? backend = null;
@@ -351,7 +351,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var scenes = backend!.Entries
+            var scenes = backend.Entries
                 .Where(static entry => IsDirectLevelAsset(entry.FullName, SceneSuffix))
                 .OrderBy(static entry => entry.FullName, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
@@ -385,7 +385,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                         source.EntryName[..^SceneSuffix.Length] + ".col.ps2",
                         companionName,
                         true);
-                    accepted.Add((source, composition!, collision!));
+                    accepted.Add((source, composition, collision));
                 }
                 else
                 {
@@ -420,7 +420,7 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
                 var collisionPath = scenePath[..^SceneSuffix.Length] + ".col.ps2";
                 var collisionEntry = backend.FindByPath(collisionPath);
                 Assert.NotNull(collisionEntry);
-                var data = backend.ReadEntryBytes(collisionEntry!);
+                var data = backend.ReadEntryBytes(collisionEntry);
                 ownerBytes += data.Length;
                 ownerObjects += BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4));
                 ownerVertices += BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(8));
@@ -534,7 +534,10 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     private string? FindBuildRoot()
     {
         if (paths.SampleBuildsDir == null)
+        {
             return null;
+        }
+
         var buildRoot = Path.Combine(paths.SampleBuildsDir, Build);
         return Directory.Exists(buildRoot) ? buildRoot : null;
     }
@@ -543,7 +546,10 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         if (buildRoot == null)
+        {
             return null;
+        }
+
         var path = Path.Combine(
             buildRoot, "DATAP", "levels", stem, stem + SceneSuffix);
         return File.Exists(path) ? path : null;
@@ -553,7 +559,10 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
     {
         var buildRoot = FindBuildRoot();
         if (buildRoot == null)
+        {
             return null;
+        }
+
         var levels = Path.Combine(buildRoot, "DATAP", "scripts", "game", "levels.qb");
         var menu = Path.Combine(
             buildRoot,
@@ -599,15 +608,22 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             var faceCount = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(header + 8));
             var small = data[header + 10] != 0;
             if (faceCount == 0 || vertexCount == 0 || (small && vertexCount > byte.MaxValue))
+            {
                 continue;
+            }
 
             var face = checked(layout.FaceBase
                                + BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(header + 12)));
             if (small)
+            {
                 data[face + 4] = (byte)vertexCount;
+            }
             else
+            {
                 BinaryPrimitives.WriteUInt16LittleEndian(
                     data.AsSpan(face + 4), vertexCount);
+            }
+
             return;
         }
 
@@ -680,7 +696,9 @@ public sealed class Thug2Ps2CollisionOverlayTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

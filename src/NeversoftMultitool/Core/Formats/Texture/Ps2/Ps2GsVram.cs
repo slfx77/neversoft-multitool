@@ -15,7 +15,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 ///     - Within pages: blocks arranged in PSM-specific pattern
 ///     - Within blocks: columns of pixels with PSM-specific word mapping
 /// </summary>
-internal sealed partial class Ps2GsVram
+internal sealed partial class Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
 {
     // GS VRAM is 4MB = 1M 32-bit words
     private const int VramWords = 1024 * 1024;
@@ -32,16 +32,11 @@ internal sealed partial class Ps2GsVram
     internal const uint PSMZ16 = 0x32;
     internal const uint PSMZ16S = 0x3A;
 
-    private readonly Ps2GifQwordWordOrder _gifQwordWordOrder;
+    private readonly Ps2GifQwordWordOrder _gifQwordWordOrder = gifQwordWordOrder;
     private readonly uint[] _vram = new uint[VramWords];
 
     public Ps2GsVram() : this(Ps2GifQwordWordOrder.Identity)
     {
-    }
-
-    public Ps2GsVram(Ps2GifQwordWordOrder gifQwordWordOrder)
-    {
-        _gifQwordWordOrder = gifQwordWordOrder;
     }
 
     /// <summary>
@@ -58,16 +53,6 @@ internal sealed partial class Ps2GsVram
         WriteRectPSMCT32Core(dbp, dbw, rrw, rrh, data, dsax, dsay, false);
     }
 
-    /// <summary>
-    ///     Write a rectangular region using PSMCT24 semantics. Source pixels occupy
-    ///     one 32-bit transfer word, but only RGB is written; the VRAM alpha byte is
-    ///     preserved.
-    /// </summary>
-    public void WriteRectPSMCT24(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data)
-    {
-        WriteRectPSMCT32Core(dbp, dbw, rrw, rrh, data, 0, 0, false, true);
-    }
-
     public void WriteRectPSMCT24(
         uint dbp,
         uint dbw,
@@ -80,19 +65,9 @@ internal sealed partial class Ps2GsVram
         WriteRectPSMCT32Core(dbp, dbw, rrw, rrh, data, dsax, dsay, false, true);
     }
 
-    public void WriteRectPSMZ32(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data)
-    {
-        WriteRectPSMCT32Core(dbp, dbw, rrw, rrh, data, 0, 0, true);
-    }
-
     public void WriteRectPSMZ32(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data, int dsax, int dsay)
     {
         WriteRectPSMCT32Core(dbp, dbw, rrw, rrh, data, dsax, dsay, true);
-    }
-
-    public void WriteRectPSMZ24(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data)
-    {
-        WriteRectPSMCT32Core(dbp, dbw, rrw, rrh, data, 0, 0, true);
     }
 
     public void WriteRectPSMZ24(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data, int dsax, int dsay)
@@ -153,29 +128,14 @@ internal sealed partial class Ps2GsVram
         WriteRectPSMCT16Core(dbp, dbw, rrw, rrh, data, dsax, dsay, false, false);
     }
 
-    public void WriteRectPSMCT16S(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data)
-    {
-        WriteRectPSMCT16Core(dbp, dbw, rrw, rrh, data, 0, 0, true, false);
-    }
-
     public void WriteRectPSMCT16S(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data, int dsax, int dsay)
     {
         WriteRectPSMCT16Core(dbp, dbw, rrw, rrh, data, dsax, dsay, true, false);
     }
 
-    public void WriteRectPSMZ16(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data)
-    {
-        WriteRectPSMCT16Core(dbp, dbw, rrw, rrh, data, 0, 0, false, true);
-    }
-
     public void WriteRectPSMZ16(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data, int dsax, int dsay)
     {
         WriteRectPSMCT16Core(dbp, dbw, rrw, rrh, data, dsax, dsay, false, true);
-    }
-
-    public void WriteRectPSMZ16S(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data)
-    {
-        WriteRectPSMCT16Core(dbp, dbw, rrw, rrh, data, 0, 0, true, true);
     }
 
     public void WriteRectPSMZ16S(uint dbp, uint dbw, int rrw, int rrh, ReadOnlySpan<byte> data, int dsax, int dsay)
@@ -458,30 +418,7 @@ internal sealed partial class Ps2GsVram
         for (var i = 0; i < wordCount; i++)
         {
             var addr = baseAddr + i;
-            output[i] = addr >= 0 && addr < VramWords ? _vram[addr] : 0u;
-        }
-
-        return output;
-    }
-
-    public ushort[] ReadRawBlockHalfwords(uint bp, int halfwordCount)
-    {
-        var output = new ushort[halfwordCount];
-        var wordCount = (halfwordCount + 1) / 2;
-        var words = ReadRawBlockWords(bp, wordCount);
-
-        var off = 0;
-        foreach (var word in words)
-        {
-            if (off < output.Length)
-            {
-                output[off++] = (ushort)word;
-            }
-
-            if (off < output.Length)
-            {
-                output[off++] = (ushort)(word >> 16);
-            }
+            output[i] = addr is >= 0 and < VramWords ? _vram[addr] : 0u;
         }
 
         return output;

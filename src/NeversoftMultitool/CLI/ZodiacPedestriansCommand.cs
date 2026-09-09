@@ -17,9 +17,9 @@ public static class ZodiacPedestriansCommand
         var archive = new Argument<string>("archive") { Description = "Matching THSL.dat pedestrian carrier" };
         var output = new Option<string?>("-o", "--output") { Description = "Output directory" };
         var config = new Option<int?>("--config")
-            { Description = "Optional source configuration 0..30; default exports all" };
+        { Description = "Optional source configuration 0..30; default exports all" };
         var clip = new Option<int?>("--clip")
-            { Description = "Explicit clip in the selected configuration; requires --updates" };
+        { Description = "Explicit clip in the selected configuration; requires --updates" };
         var updates = new Option<string?>("--updates")
         {
             Description =
@@ -112,7 +112,7 @@ public static class ZodiacPedestriansCommand
                 foreach (var config in bank.Configs.Where(config => configIndex == null || config.Index == configIndex))
                 {
                     var table = bank.FrameTables[config.FrameTableIndex];
-                    foreach (var flags in config.Clips.Select(clip => clip.DrawFlags).Distinct().Order())
+                    foreach (var flags in config.Clips.Select(item => item.DrawFlags).Distinct().Order())
                     {
                         for (var reference = 0; reference < table.PhysicalFrames.Count; reference++)
                         {
@@ -166,7 +166,7 @@ public static class ZodiacPedestriansCommand
                 var manifest = new Manifest(1, new Carrier(Path.GetFileName(input), Hash(prcBytes), prcBytes.Length),
                     new Carrier(Path.GetFileName(archive), Hash(archiveBytes), archiveBytes.Length), member,
                     bank.ArmSha256, bank.ArmResourceOffset, bank.ArmResourceSize, ZodiacPedestrianBank.RasterPolicy,
-                    ZodiacPedestrianBank.TimingPolicy, bank.FrameTables, bank.Configs, bank.Frames, bank.PaletteSource,
+                    ZodiacPedestrianBank.NativeTimingPolicy, bank.FrameTables, bank.Configs, bank.Frames, bank.PaletteSource,
                     bank.Palette, bank.Placements, timeline, images, samples);
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(manifest,
                     ZodiacPedestriansJsonContext.Default.Manifest);
@@ -210,15 +210,15 @@ public static class ZodiacPedestriansCommand
                      .Distinct(StringComparer.OrdinalIgnoreCase))
         {
             foreach (var file in Directory.EnumerateFiles(directory))
-        {
-            token.ThrowIfCancellationRequested();
-            if (!files.Add(file))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!files.Add(file))
                 {
                     continue;
                 }
 
                 bytes += new FileInfo(file).Length;
-            if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
+                if (files.Count > 16384 || bytes > 512L * 1024 * 1024)
                 {
                     throw new InvalidDataException("Zodiac adjacent original inventory exceeds 16,384 files or 512 MiB");
                 }

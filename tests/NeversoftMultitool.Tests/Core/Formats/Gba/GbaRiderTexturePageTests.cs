@@ -30,7 +30,7 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS3 GBA ROM sample not available");
 
-        var layout = GbaRiderTexturePage.ReadLayout(rom!);
+        var layout = GbaRiderTexturePage.ReadLayout(rom);
         Assert.Equal(11, layout.Count);
         Assert.Equal(
             [
@@ -43,15 +43,22 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         // No two rectangles overlap, and together they cover the page.
         var cover = new int[GbaRiderPage.Size * GbaRiderPage.Size];
         foreach (var (x, y, w, h, _) in layout)
+        {
             for (var j = 0; j < h; j++)
-            for (var i = 0; i < w; i++)
-                cover[(y + j) * GbaRiderPage.Size + x + i]++;
+            {
+                for (var i = 0; i < w; i++)
+                {
+                    cover[(y + j) * GbaRiderPage.Size + x + i]++;
+                }
+            }
+        }
+
         Assert.All(cover, c => Assert.True(c <= 1, "the layout should not overlap itself"));
         Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, cover.Count(c => c == 1));
 
         Assert.Equal(
             [164, 188, 164, 236, 196, 140, 164, 204, 244, 128, 208],
-            layout.Select(r => GbaRiderTexturePage.PaletteBase(rom!, r.PaletteIndex)));
+            layout.Select(r => GbaRiderTexturePage.PaletteBase(rom, r.PaletteIndex)));
     }
 
     /// <summary>
@@ -65,9 +72,9 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS3 GBA ROM sample not available");
 
-        var page = GbaRiderTexturePage.TryBuild(rom!, GbaRiderTexturePage.FirstPartList);
+        var page = GbaRiderTexturePage.TryBuild(rom, GbaRiderTexturePage.FirstPartList);
         Assert.NotNull(page);
-        var built = page!.Value;
+        var built = page.Value;
 
         Assert.Equal(8, built.Parts.Count);
         Assert.Equal([0, 1, 2, 3, 4, 5, 8, 9], built.Parts.Select(p => p.PartId).Order());
@@ -82,13 +89,15 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         {
             Assert.NotEmpty(part.Colours);
             for (var j = 0; j < part.Height; j++)
-            for (var i = 0; i < part.Width; i++)
             {
-                var local = part.Pixels[j * part.Width + i];
-                Assert.InRange(local, 0, part.Colours.Count - 1);
-                Assert.Equal(
-                    (byte)(part.PaletteBase + local),
-                    built.Indices[(part.Y + j) * GbaRiderPage.Size + part.X + i]);
+                for (var i = 0; i < part.Width; i++)
+                {
+                    var local = part.Pixels[j * part.Width + i];
+                    Assert.InRange(local, 0, part.Colours.Count - 1);
+                    Assert.Equal(
+                        (byte)(part.PaletteBase + local),
+                        built.Indices[(part.Y + j) * GbaRiderPage.Size + part.X + i]);
+                }
             }
         }
 
@@ -105,15 +114,15 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS3 GBA ROM sample not available");
 
-        var lists = GbaRiderTexturePage.FindPartLists(rom!);
+        var lists = GbaRiderTexturePage.FindPartLists(rom);
         Assert.Equal(29, lists.Count);
         Assert.Equal(GbaRiderTexturePage.FirstPartList, lists[0]);
-        Assert.All(lists, address => Assert.NotNull(GbaRiderTexturePage.TryBuild(rom!, address)));
+        Assert.All(lists, address => Assert.NotNull(GbaRiderTexturePage.TryBuild(rom, address)));
 
         // The lists differ: characters share most parts and differ in a few, so
         // the pages must not all be the same image.
         var digests = lists
-            .Select(a => Convert.ToHexString(SHA256.HashData(GbaRiderTexturePage.TryBuild(rom!, a)!.Value.Indices)))
+            .Select(a => Convert.ToHexString(SHA256.HashData(GbaRiderTexturePage.TryBuild(rom, a)!.Value.Indices)))
             .Distinct()
             .Count();
         Assert.True(digests > 1, "different part lists should build different pages");
@@ -125,11 +134,11 @@ public sealed class GbaRiderTexturePageTests(TestPaths paths)
         var rom = Load();
         Assert.SkipWhen(rom == null, "THPS3 GBA ROM sample not available");
 
-        var model = GbaThps3RiderModel.TryLocate(rom!);
+        var model = GbaThps3RiderModel.TryLocate(rom);
         Assert.NotNull(model);
         var record = rom.AsSpan(
-            model!.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).ToArray();
-        var native = new GbaThps3RiderNativeSource(record, rom!);
+            model.DirectoryOffset, GbaThps3RiderModel.DirectoryRecordSize).ToArray();
+        var native = new GbaThps3RiderNativeSource(record, rom);
         var document = ModelDocument.CreateNative("rider", ModelSourceKind.GbaModel, native);
         GbaThps3RiderGeometryWriter.Populate(document, native);
 

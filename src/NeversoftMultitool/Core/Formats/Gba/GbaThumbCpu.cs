@@ -84,7 +84,7 @@ internal sealed class GbaThumbCpu
 
     // The accessors dereference this slot and branch through it; the divide hook
     // supplies the behaviour, so the value only has to be the hooked address.
-    private static readonly byte[] _dividePointer = [0x51, 0x79, 0x03, 0x08];
+    private static readonly byte[] DividePointer = [0x51, 0x79, 0x03, 0x08];
 
     private readonly uint[] _r = new uint[16];
     private readonly byte[] _record = new byte[64];
@@ -137,13 +137,8 @@ internal sealed class GbaThumbCpu
         _n = _z = _c = _v = false;
 
         var pc = entry;
-        for (var steps = 0;; steps++)
+        for (var steps = 0; steps <= Budget; steps++)
         {
-            if (steps > Budget)
-            {
-                throw new InvalidDataException("THUMB accessor exceeded its step budget");
-            }
-
             if (pc is 0xFFFFFFF0 or 0xFFFFFFF1)
             {
                 return (int)_r[0];
@@ -161,6 +156,8 @@ internal sealed class GbaThumbCpu
                     exception);
             }
         }
+
+        throw new InvalidDataException("THUMB accessor exceeded its step budget");
     }
 
     private uint Step(ReadOnlySpan<byte> rom, uint pc)
@@ -216,16 +213,16 @@ internal sealed class GbaThumbCpu
             switch ((op >> 8) & 3)
             {
                 case 0: // add (no flags); writing PC is a branch
-                {
-                    var sum = unchecked(_r[rd] + _r[rs]);
-                    if (rd == 15)
+                    {
+                        var sum = unchecked(_r[rd] + _r[rs]);
+                        if (rd == 15)
                         {
                             return sum;
                         }
 
                         _r[rd] = sum;
-                    return next;
-                }
+                        return next;
+                    }
                 case 1:
                     SubFlags(_r[rd], _r[rs]);
                     return next; // cmp
@@ -511,11 +508,11 @@ internal sealed class GbaThumbCpu
                 SignedDivide();
                 return returnTo;
             case HookLaterRemainder:
-            {
-                var divisor = (int)_r[1];
-                _r[0] = divisor == 0 ? 0u : unchecked((uint)((int)_r[0] % divisor));
-                return returnTo;
-            }
+                {
+                    var divisor = (int)_r[1];
+                    _r[0] = divisor == 0 ? 0u : unchecked((uint)((int)_r[0] % divisor));
+                    return returnTo;
+                }
             case HookSqrt:
             case HookLaterSqrt:
             case HookThps4Sqrt:
@@ -593,7 +590,7 @@ internal sealed class GbaThumbCpu
                     return 0;
                 }
 
-                _c = amount <= 32 && ((value >> (32 - amount)) & 1) != 0;
+                _c = ((value >> (32 - amount)) & 1) != 0;
                 return amount < 32 ? value << amount : 0u;
             case 1: // LSR
                 if (amount == 0)
@@ -713,7 +710,7 @@ internal sealed class GbaThumbCpu
         if (address == DivideFnPointerSlot && size == 4)
         {
             offset = 0;
-            return _dividePointer;
+            return DividePointer;
         }
 
         // A caller may publish a tiny, explicit snapshot of runtime scalar

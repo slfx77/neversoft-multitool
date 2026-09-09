@@ -12,14 +12,14 @@ public static class ThawGraphCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "THAW J2ME game.0 with every numeric companion alongside it" };
+        { Description = "THAW J2ME game.0 with every numeric companion alongside it" };
         var output = new Option<string>("-o", "--output")
         {
             Description = "Output directory for original members, graph provenance and supported PNG/media payloads",
             DefaultValueFactory = _ => "TestOutput/thaw-graph"
         };
         var resolve = new Option<bool>("--resolve")
-            { Description = "Resolve exact external root tables using the adjacent audited i.class profile" };
+        { Description = "Resolve exact external root tables using the adjacent audited i.class profile" };
         var language = new Option<int>("--language-code")
         {
             Description = "Native language selector 3–8 for resolved tables (7 selects members 10/11)",
@@ -32,12 +32,16 @@ public static class ThawGraphCommand
         command.Options.Add(resolve);
         command.Options.Add(language);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            token, result.GetValue(resolve), result.GetValue(language))));
+            token: token, resolve: result.GetValue(resolve), languageCode: result.GetValue(language))));
         return command;
     }
 
-    internal static int Execute(string input, string output, CancellationToken token = default, bool resolve = false,
-        int languageCode = 7)
+    internal static int Execute(
+        string input,
+        string output,
+        bool resolve = false,
+        int languageCode = 7,
+        CancellationToken token = default)
     {
         try
         {

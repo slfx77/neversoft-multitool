@@ -28,29 +28,29 @@ public sealed class ZodiacModelPose
     ];
 
     private static readonly int[] QuarterWave = BuildQuarterWave();
-    private readonly int? alternatePart;
-    private readonly GbaThps4RiderModel.ModelInfo model;
+    private readonly int? _alternatePart;
+    private readonly GbaThps4RiderModel.ModelInfo _model;
 
     private ZodiacModelPose(GbaThps4RiderModel.ModelInfo model, string payloadSha256, int? alternatePart = null)
     {
-        this.model = model;
+        _model = model;
         PayloadSha256 = payloadSha256;
-        this.alternatePart = alternatePart;
+        _alternatePart = alternatePart;
     }
 
     public string PayloadSha256 { get; }
-    public int FrameCount => model.FrameCount;
-    public int VertexCount => model.VertexCount;
+    public int FrameCount => _model.FrameCount;
+    public int VertexCount => _model.VertexCount;
 
     /// <summary>Only the audited rider's native alternate part2 uses the extra vertex block.</summary>
     internal ZodiacModelPose WithAlternatePart(int? part)
     {
-        if (part != null && (part != 2 || model.Index != 0))
+        if (part != null && (part != 2 || _model.Index != 0))
         {
             throw new ArgumentOutOfRangeException(nameof(part));
         }
 
-        return new ZodiacModelPose(model, PayloadSha256, part);
+        return new ZodiacModelPose(_model, PayloadSha256, part);
     }
 
     /// <summary>Snapshots and independently validates the payload; unknown revisions return null.</summary>
@@ -79,8 +79,8 @@ public sealed class ZodiacModelPose
     public Anchor ReadAnchor(int frame)
     {
         var offset = FrameOffset(frame);
-        return new Anchor(unchecked((sbyte)model.Data[offset]), unchecked((sbyte)model.Data[offset + 1]),
-            unchecked((sbyte)model.Data[offset + 2]), model.Data[offset + 3]);
+        return new Anchor(unchecked((sbyte)_model.Data[offset]), unchecked((sbyte)_model.Data[offset + 1]),
+            unchecked((sbyte)_model.Data[offset + 2]), _model.Data[offset + 3]);
     }
 
     /// <summary>Exact model-local Q30 coordinates; preserves the source matrix's integer products.</summary>
@@ -89,9 +89,9 @@ public sealed class ZodiacModelPose
         token.ThrowIfCancellationRequested();
         var frameOffset = FrameOffset(frame);
         var anchor = ReadAnchor(frame);
-        var output = new PointQ30[model.VertexCount];
+        var output = new PointQ30[_model.VertexCount];
         var cursor = 0;
-        foreach (var part in model.Parts)
+        foreach (var part in _model.Parts)
         {
             token.ThrowIfCancellationRequested();
             if (part.VertexCount == 0)
@@ -99,8 +99,12 @@ public sealed class ZodiacModelPose
                 continue;
             }
 
-            var vertices = alternatePart == part.Index ? 0xD60
-                : part.IsStatic ? part.StaticOffset : frameOffset + part.FrameOffset;
+            var vertices = (_alternatePart == part.Index, part.IsStatic) switch
+            {
+                (true, _) => 0xD60,
+                (_, true) => part.StaticOffset,
+                _ => frameOffset + part.FrameOffset
+            };
             // Native transforms the original 24 slots even for the alternate 20-vertex
             // block. Its last four slots overlap the first frame header/body bytes.
             // No alternate face references them, and no extra geometry is invented.
@@ -111,18 +115,18 @@ public sealed class ZodiacModelPose
             if (part.IsStatic)
             {
                 var record = frameOffset + part.FrameOffset;
-                dx += unchecked((sbyte)model.Data[record]);
-                dy += unchecked((sbyte)model.Data[record + 1]);
-                dz += unchecked((sbyte)model.Data[record + 2]);
-                matrix = RotationMatrixQ30(BinaryPrimitives.ReadUInt32LittleEndian(model.Data.AsSpan(record + 4)));
+                dx += unchecked((sbyte)_model.Data[record]);
+                dy += unchecked((sbyte)_model.Data[record + 1]);
+                dz += unchecked((sbyte)_model.Data[record + 2]);
+                matrix = RotationMatrixQ30(BinaryPrimitives.ReadUInt32LittleEndian(_model.Data.AsSpan(record + 4)));
             }
 
             for (var vertex = 0; vertex < part.VertexCount; vertex++)
             {
                 var offset = vertices + vertex * 3;
-                var x = unchecked((sbyte)model.Data[offset]);
-                var y = unchecked((sbyte)model.Data[offset + 1]);
-                var z = unchecked((sbyte)model.Data[offset + 2]);
+                var x = unchecked((sbyte)_model.Data[offset]);
+                var y = unchecked((sbyte)_model.Data[offset + 1]);
+                var z = unchecked((sbyte)_model.Data[offset + 2]);
                 output[cursor++] = matrix == null
                     ? new PointQ30((x + dx) * One, (y + dy) * One, (z + dz) * One)
                     : new PointQ30(matrix[0] * (long)x + matrix[1] * (long)y + matrix[2] * (long)z + dx * One,
@@ -132,13 +136,6 @@ public sealed class ZodiacModelPose
         }
 
         return output;
-    }
-
-    /// <summary>Unprojected source model axes and units; no viewport or rasterizer rounding.</summary>
-    public Vector3[] ReadFrame(int frame, CancellationToken token = default)
-    {
-        return ReadFrameQ30(frame, token).Select(static p => new Vector3((float)(p.X / (double)One),
-            (float)(p.Y / (double)One), (float)(p.Z / (double)One))).ToArray();
     }
 
     /// <summary>The existing rider GLB convention: scale 2, (x,z,-y), preserving chirality.</summary>
@@ -194,7 +191,10 @@ public sealed class ZodiacModelPose
         var cos = QuarterWave[1024 - offset];
         return ((angle >> 10) & 3) switch
         {
-            0 => (sin, cos), 1 => (cos, -sin), 2 => (-sin, -cos), _ => (-cos, sin)
+            0 => (sin, cos),
+            1 => (cos, -sin),
+            2 => (-sin, -cos),
+            _ => (-cos, sin)
         };
     }
 
@@ -220,12 +220,12 @@ public sealed class ZodiacModelPose
 
     private int FrameOffset(int frame)
     {
-        if ((uint)frame >= (uint)model.FrameCount)
+        if ((uint)frame >= (uint)_model.FrameCount)
         {
             throw new ArgumentOutOfRangeException(nameof(frame));
         }
 
-        return model.PoseOffset + frame * model.FrameStride;
+        return _model.PoseOffset + frame * _model.FrameStride;
     }
 
     public readonly record struct Anchor(sbyte X, sbyte Y, sbyte Z, byte OpaqueFourthByte);

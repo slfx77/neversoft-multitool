@@ -44,13 +44,8 @@ internal sealed class NdsClipSource
             return clips;
         }
 
-        for (var n = 0;; n++)
+        for (var n = 0; _byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var entry); n++)
         {
-            if (!_byKey.TryGetValue(NdsModelSet.ClipKey(idA, idB, n), out var entry))
-            {
-                break;
-            }
-
             byte[] data;
             try
             {

@@ -78,12 +78,12 @@ public sealed class Thps4PcDatAnimationTests(TestPaths paths)
             .ToArray();
         Assert.Equal(1_966, files.Length);
 
-        var animPath = Assert.Single(files.Where(path =>
+        var animPath = Assert.Single(files, path =>
             path.Contains(
                 $"{Path.DirectorySeparatorChar}data{Path.DirectorySeparatorChar}anims{Path.DirectorySeparatorChar}",
                 StringComparison.OrdinalIgnoreCase) &&
             Path.GetFileName(path).Equals("defaultska.dat", StringComparison.OrdinalIgnoreCase) &&
-            Path.GetFileName(Path.GetDirectoryName(path)).Equals("skater_basics", StringComparison.OrdinalIgnoreCase)));
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "skater_basics", StringComparison.OrdinalIgnoreCase));
         var levelPath = files.First(path => path.Contains(
             $"{Path.DirectorySeparatorChar}data{Path.DirectorySeparatorChar}levels{Path.DirectorySeparatorChar}",
             StringComparison.OrdinalIgnoreCase));

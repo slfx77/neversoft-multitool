@@ -67,12 +67,12 @@ public sealed class NdsModelSetTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
         var texels = new Dictionary<uint, long>();
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             if (entry.Name.EndsWith(".texture.bin", StringComparison.OrdinalIgnoreCase)
                 && uint.TryParse(entry.Name.AsSpan(0, Math.Min(8, entry.Name.Length)),
@@ -121,10 +121,12 @@ public sealed class NdsModelSetTests(TestPaths paths)
         foreach (var (crc, data) in geometry)
         {
             if (!NdsGeometryFile.TryParseValidated(data, out var file))
+            {
                 continue;
+            }
+
             var groups = NdsGxInterpreter.Run(data, file);
-            if (!groups.Any(g => g.Indices.Count > 0 && g.Material.HasTexture
-                                                     && g.Material.TextureIndex >= 0))
+            if (!groups.Any(g => g.Indices.Count > 0 && g.Material is { HasTexture: true, TextureIndex: >= 0 }))
             {
                 continue;
             }
@@ -133,16 +135,26 @@ public sealed class NdsModelSetTests(TestPaths paths)
 
             IReadOnlyList<NdsTextureEntry>? byName = null;
             if (NdsModelSet.TryParseGeometryName(GobNames.TryResolve(crc), out var idA, out _))
+            {
                 banksByKey.TryGetValue(NdsModelSet.TextureBankKey(idA), out byName);
+            }
 
             var byJoin = NdsTextureBankResolver.Resolve(groups, banks);
 
             if (byName != null)
+            {
                 stated++;
+            }
+
             if (byJoin != null)
+            {
                 joined++;
+            }
+
             if (byName != null && byJoin != null && !ReferenceEquals(byName, byJoin))
+            {
                 disagreed++;
+            }
         }
 
         Assert.Equal(0, disagreed);
@@ -160,7 +172,7 @@ public sealed class NdsModelSetTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Carts[0].Build, Carts[0].Rom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(Carts[0].Gob)!);
         var sets = NdsLevelCompositor.GroupSets(gob!);
 
@@ -187,15 +199,17 @@ public sealed class NdsModelSetTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
         var sets = new Dictionary<uint, List<NdsGeometryFile>>();
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             if (!NdsModelSet.TryParseGeometryName(GobNames.TryResolve(entry.Crc), out var idA, out _))
+            {
                 continue;
+            }
 
             byte[] data;
             try
@@ -208,9 +222,15 @@ public sealed class NdsModelSetTests(TestPaths paths)
             }
 
             if (!NdsGeometryFile.TryParseValidated(data, out var geometry))
+            {
                 continue;
+            }
+
             if (!sets.TryGetValue(idA, out var list))
+            {
                 sets[idA] = list = [];
+            }
+
             list.Add(geometry);
         }
 
@@ -248,19 +268,53 @@ public sealed class NdsModelSetTests(TestPaths paths)
 
     public static TheoryData<string, string, string, int> WorldScaleCases()
     {
-        var data = new TheoryData<string, string, string, int>();
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, 8);
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, 7);
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, 7);
+        var data = new TheoryData<string, string, string, int>()
+        {
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                8
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                7
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                7
+            }
+        };
         return data;
     }
 
     public static TheoryData<string, string, string, string> BindingCases()
     {
-        var data = new TheoryData<string, string, string, string>();
-        data.Add(Carts[0].Build, Carts[0].Rom, Carts[0].Gob, "862/461/866");
-        data.Add(Carts[1].Build, Carts[1].Rom, Carts[1].Gob, "944/280/946");
-        data.Add(Carts[2].Build, Carts[2].Rom, Carts[2].Gob, "1329/324/1330");
+        var data = new TheoryData<string, string, string, string>()
+        {
+            {
+                Carts[0].Build,
+                Carts[0].Rom,
+                Carts[0].Gob,
+                "862/461/866"
+            },
+            {
+                Carts[1].Build,
+                Carts[1].Rom,
+                Carts[1].Gob,
+                "944/280/946"
+            },
+            {
+                Carts[2].Build,
+                Carts[2].Rom,
+                Carts[2].Gob,
+                "1329/324/1330"
+            }
+        };
         return data;
     }
 }

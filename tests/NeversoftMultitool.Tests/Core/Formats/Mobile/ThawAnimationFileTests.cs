@@ -11,9 +11,9 @@ public sealed class ThawAnimationFileTests
     {
         var table = Parse([2, 2, 1, 1, 0, 0, 10, 0, 5, unchecked((short)0x807f), unchecked((short)0xff01)]);
         Assert.Equal(Binding, table.Binding);
-        Assert.Equal(new[] { -128, 127 }, table.Channels[0].KeyValues.Select(item => item[0]));
-        Assert.Equal(new[] { -1, 1 }, table.Channels[1].KeyValues.Select(item => item[0]));
-        Assert.Equal(1, Assert.Single(table.Sample(1, 5).Values));
+        Assert.Equal([-128, 127], table.Channels[0].KeyValues.Select(item => item[0]));
+        Assert.Equal([-1, 1], table.Channels[1].KeyValues.Select(item => item[0]));
+        Assert.Equal(1, Assert.Single(table.Sample(1, 5, TestContext.Current.CancellationToken).Values));
         Assert.Null(table.UnusedPackedTailByte);
     }
 
@@ -21,7 +21,7 @@ public sealed class ThawAnimationFileTests
     public void OddPackedTail_IsPreservedWithoutBecomingAnotherValue()
     {
         var table = Parse([3, 1, 1, 1, 0, 0, 0, 0, 4, 8, unchecked((short)0x8000), 0x7fa5]);
-        Assert.Equal(new[] { -128, 0, 127 }, table.Channels[0].KeyValues.Select(item => item[0]));
+        Assert.Equal([-128, 0, 127], table.Channels[0].KeyValues.Select(item => item[0]));
         Assert.Equal(165, table.UnusedPackedTailByte);
     }
 
@@ -32,7 +32,7 @@ public sealed class ThawAnimationFileTests
     [InlineData(int.MaxValue, 7, 1)]
     public void NonLoopingStep_HoldsEndpointValues(int time, int value, int key)
     {
-        var sample = Parse([2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7]).Sample(0, time);
+        var sample = Parse([2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7]).Sample(0, time, TestContext.Current.CancellationToken);
         Assert.Equal(time, sample.RequestedMilliseconds);
         Assert.Equal(time, sample.PeriodMillisecondsPosition);
         Assert.Equal(key, sample.KeyIndex);
@@ -47,7 +47,7 @@ public sealed class ThawAnimationFileTests
     [InlineData(int.MinValue, 2, 3)]
     public void LoopingStep_NormalizesSignedMilliseconds(int time, int position, int value)
     {
-        var sample = Parse([2, 1, 1, 2, 0, 0, 10, 0, 5, 3, 7]).Sample(0, time);
+        var sample = Parse([2, 1, 1, 2, 0, 0, 10, 0, 5, 3, 7]).Sample(0, time, TestContext.Current.CancellationToken);
         Assert.Equal(position, sample.PeriodMillisecondsPosition);
         Assert.Equal(value, Assert.Single(sample.Values));
     }
@@ -58,7 +58,7 @@ public sealed class ThawAnimationFileTests
     [InlineData(-100)]
     public void LinearLoop_InterpolatesAcrossThePeriodBeforeFirstAuthoredKey(int time)
     {
-        var sample = Parse([2, 1, 1, 2, 0, 1, 100, 20, 80, 10, 50]).Sample(0, time);
+        var sample = Parse([2, 1, 1, 2, 0, 1, 100, 20, 80, 10, 50]).Sample(0, time, TestContext.Current.CancellationToken);
         Assert.Equal(0, sample.PeriodMillisecondsPosition);
         Assert.Equal(1, sample.KeyIndex);
         Assert.Equal(0, sample.NextKeyIndex);
@@ -70,8 +70,8 @@ public sealed class ThawAnimationFileTests
     [InlineData(2, -2, 1)]
     public void LinearComponents_UseNativeSignedRounding(int time, int first, int second)
     {
-        var sample = Parse([2, 1, 2, 2, 0, 1, 0, 0, 10, -3, 2, 2, -3]).Sample(0, time);
-        Assert.Equal(new[] { first, second }, sample.Values);
+        var sample = Parse([2, 1, 2, 2, 0, 1, 0, 0, 10, -3, 2, 2, -3]).Sample(0, time, TestContext.Current.CancellationToken);
+        Assert.Equal([first, second], sample.Values);
         Assert.Equal(0, sample.KeyIndex);
         Assert.Equal(1, sample.NextKeyIndex);
     }
@@ -79,8 +79,8 @@ public sealed class ThawAnimationFileTests
     [Fact]
     public void FractionalSourceValues_AreConvertedToNativeSixteenBitFraction()
     {
-        var sample = Parse([1, 1, 2, 2, 2, 0, 0, 0, 3, -3]).Sample(0, 0);
-        Assert.Equal(new[] { 49152, -49152 }, sample.FixedPointValues);
+        var sample = Parse([1, 1, 2, 2, 2, 0, 0, 0, 3, -3]).Sample(0, 0, TestContext.Current.CancellationToken);
+        Assert.Equal([49152, -49152], sample.FixedPointValues);
     }
 
     [Theory]
@@ -117,17 +117,17 @@ public sealed class ThawAnimationFileTests
     public void RemainingAggregateBudgets_AreCheckedBeforeChannelAllocation(int keys, int values)
     {
         Assert.Throws<InvalidDataException>(() =>
-            ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], keys, values));
+            ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], keys, values, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void BudgetsOnlyLowerAndLargeDimensionsDoNotAllocate()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ThawAnimationTable.Parse(Binding, [], 40_001));
-        Assert.Throws<ArgumentOutOfRangeException>(() => ThawAnimationTable.Parse(Binding, [], maximumValues: 100_001));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThawAnimationTable.Parse(Binding, [], 40_001, token: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ThawAnimationTable.Parse(Binding, [], maximumValues: 100_001, token: TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => Parse([32767, 32767, 4, 2, 0, 0, 0]));
         Assert.Equal(2,
-            ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], 2, 2).KeyMilliseconds.Count);
+            ThawAnimationTable.Parse(Binding, [2, 1, 1, 2, 0, 0, 0, 0, 10, 3, 7], 2, 2, TestContext.Current.CancellationToken).KeyMilliseconds.Count);
     }
 
     [Fact]
@@ -137,8 +137,8 @@ public sealed class ThawAnimationFileTests
             ThawAnimationTable.Parse(Binding, [], token: new CancellationToken(true)));
         var table = Parse([1, 1, 1, 2, 0, 0, 0, 0, 4]);
         Assert.Throws<OperationCanceledException>(() => table.Sample(0, 0, new CancellationToken(true)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => table.Sample(-1, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => table.Sample(1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => table.Sample(-1, 0, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => table.Sample(1, 0, TestContext.Current.CancellationToken));
     }
 
     private static ThawAnimationTable Parse(int[] source)

@@ -201,7 +201,7 @@ public sealed class SeqFile
                     events.Add(new SeqEvent(
                         tick, SeqEventType.PitchBend, channel, 0, (d1 << 7) | d0));
                     break;
-                // Aftertouch (0xA0/0xD0) has no audible role in this renderer.
+                    // Aftertouch (0xA0/0xD0) has no audible role in this renderer.
             }
         }
 

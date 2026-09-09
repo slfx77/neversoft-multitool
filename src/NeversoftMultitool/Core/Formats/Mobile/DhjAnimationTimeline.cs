@@ -35,7 +35,8 @@ public sealed class DhjAnimationTimeline
         var end = last ?? sourceFrameCount;
         var units = caller switch
         {
-            "prop" => 30, "rider" => 80,
+            "prop" => 30,
+            "rider" => 80,
             _ => throw Invalid("Select an explicit prop or rider source clock")
         };
         if (sourceFrameCount is < 1 or > 65535 || first < 0 || first > end || end > sourceFrameCount ||

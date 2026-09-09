@@ -85,13 +85,13 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
             write => Assert.Equal(GbcThps3AudioSequencer.WorkPhase.Initialize, write.Phase));
         Assert.Equal(new byte[] { 0, 0 }, cold.CaptureState().NativeBytes.Skip(109));
         var warm = GbcThps3AudioSequencer.Restore(catalog, Enumerable.Repeat((byte)0xA5, 111).ToArray(), 100);
-        var initialized = warm.InvokeNativeInitialize();
+        var initialized = warm.InvokeNativeInitialize(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(new byte[] { 0xA5, 0xA5 }, initialized.State.NativeBytes.Skip(109));
         Assert.Equal((byte)0xA5, initialized.State.NativeBytes[0x60]);
         Assert.Equal((byte)0xA5, initialized.State.NativeBytes[0x61]);
         Assert.Equal((ulong)101, initialized.Writes[0].Ordinal);
         Assert.All(initialized.Writes, write => Assert.Equal(GbcThps3AudioSequencer.WorkPhase.Initialize, write.Phase));
-        var selected = warm.SelectPrimary(1);
+        var selected = warm.SelectPrimary(1, cancellationToken: TestContext.Current.CancellationToken);
         Assert.All(selected.Writes, write => Assert.Equal(GbcThps3AudioSequencer.WorkPhase.Primary, write.Phase));
     }
 
@@ -105,10 +105,10 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
         state[0x66] = 127;
         var sequencer = GbcThps3AudioSequencer.Restore(catalog, state, 80);
         var before = sequencer.CaptureState();
-        Assert.False(sequencer.RequestSecondary(1).Accepted); // Source requested priority100 is gated by127.
+        Assert.False(sequencer.RequestSecondary(1, cancellationToken: TestContext.Current.CancellationToken).Accepted); // Source requested priority100 is gated by127.
         EqualState(before, sequencer.CaptureState());
-        Assert.True(sequencer.RequestSecondary(0).Accepted); // Equal127: wrapping127-1-127 has sign bit set.
-        Assert.True(sequencer.RequestSecondary(0).Accepted);
+        Assert.True(sequencer.RequestSecondary(0, cancellationToken: TestContext.Current.CancellationToken).Accepted); // Equal127: wrapping127-1-127 has sign bit set.
+        Assert.True(sequencer.RequestSecondary(0, cancellationToken: TestContext.Current.CancellationToken).Accepted);
         Assert.Equal((ulong)80, sequencer.CaptureState().WriteOrdinal); // Requests emit no APU writes.
     }
 
@@ -119,20 +119,20 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
         var sequencer = GbcThps3AudioSequencer.CreateCold(catalog);
         var before = sequencer.CaptureState();
         Assert.Throws<InvalidDataException>(() =>
-            sequencer.SelectPrimary(1, new GbcThps3AudioSequencer.ExecutionBounds(1)));
+            sequencer.SelectPrimary(1, new GbcThps3AudioSequencer.ExecutionBounds(1), TestContext.Current.CancellationToken));
         EqualState(before, sequencer.CaptureState());
         Assert.Throws<InvalidDataException>(() =>
-            sequencer.SelectPrimary(1, new GbcThps3AudioSequencer.ExecutionBounds(MaxRegisterWrites: 1)));
+            sequencer.SelectPrimary(1, new GbcThps3AudioSequencer.ExecutionBounds(MaxRegisterWrites: 1), TestContext.Current.CancellationToken));
         EqualState(before, sequencer.CaptureState());
         Assert.Throws<OperationCanceledException>(() =>
             sequencer.AdvanceUpdate(cancellationToken: new CancellationToken(true)));
         EqualState(before, sequencer.CaptureState());
         var exhausted = GbcThps3AudioSequencer.Restore(catalog, before with { WriteOrdinal = ulong.MaxValue });
-        Assert.Throws<InvalidDataException>(() => exhausted.InvokeNativeInitialize());
+        Assert.Throws<InvalidDataException>(() => exhausted.InvokeNativeInitialize(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(ulong.MaxValue, exhausted.CaptureState().WriteOrdinal);
         Assert.Equal(before.NativeBytes, exhausted.CaptureState().NativeBytes);
-        sequencer.SelectPrimary(1);
-        sequencer.AdvanceUpdate();
+        sequencer.SelectPrimary(1, cancellationToken: TestContext.Current.CancellationToken);
+        sequencer.AdvanceUpdate(cancellationToken: TestContext.Current.CancellationToken);
         foreach (var pointer in new[] { 0x8000, 0xC40A, 0xFF10 })
         {
             var state = sequencer.CaptureState().NativeBytes.ToArray();
@@ -142,7 +142,7 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
             state[0xD] = (byte)(pointer >> 8);
             var malformed = GbcThps3AudioSequencer.Restore(catalog, state, 19);
             var checkpoint = malformed.CaptureState();
-            Assert.Throws<InvalidDataException>(() => malformed.AdvanceUpdate());
+            Assert.Throws<InvalidDataException>(() => malformed.AdvanceUpdate(cancellationToken: TestContext.Current.CancellationToken));
             EqualState(checkpoint, malformed.CaptureState());
         }
     }
@@ -157,10 +157,10 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
         Array.Fill(bytes, (byte)255);
         EqualState(snapshot, sequencer.CaptureState());
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)snapshot.NativeBytes)[0] = 0);
-        var writes = sequencer.SelectPrimary(1).Writes;
+        var writes = sequencer.SelectPrimary(1, cancellationToken: TestContext.Current.CancellationToken).Writes;
         var retained = writes.ToArray();
         Assert.Throws<NotSupportedException>(() => ((IList<GbcThps3AudioSequencer.RegisterWrite>)writes).Clear());
-        sequencer.AdvanceUpdate();
+        sequencer.AdvanceUpdate(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(retained, writes);
         var mutable = snapshot.NativeBytes.ToArray();
         var restored = GbcThps3AudioSequencer.Restore(catalog, snapshot with { NativeBytes = mutable });
@@ -174,13 +174,13 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
         var catalog = Catalog();
         var sequencer = GbcThps3AudioSequencer.CreateCold(catalog);
         var before = sequencer.CaptureState();
-        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.SelectPrimary(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.SelectPrimary(7));
-        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.RequestSecondary(32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.SelectPrimary(-1, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.SelectPrimary(7, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sequencer.RequestSecondary(32, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            sequencer.AdvanceUpdate(new GbcThps3AudioSequencer.ExecutionBounds(0)));
+            sequencer.AdvanceUpdate(new GbcThps3AudioSequencer.ExecutionBounds(0), TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            sequencer.AdvanceUpdate(new GbcThps3AudioSequencer.ExecutionBounds(MaxRegisterWrites: 65537)));
+            sequencer.AdvanceUpdate(new GbcThps3AudioSequencer.ExecutionBounds(MaxRegisterWrites: 65537), TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentException>(() => GbcThps3AudioSequencer.Restore(catalog, new byte[110]));
         Assert.Throws<InvalidDataException>(() =>
             GbcThps3AudioSequencer.Restore(catalog, before with { RomSha256 = "wrong" }));
@@ -211,8 +211,12 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
         }
 
         Assert.Equal(before + (ulong)writes.Count, state.WriteOrdinal);
-        var phase = entry == 0x4000 ? GbcThps3AudioSequencer.WorkPhase.Primary
-            : entry == 0x4003 ? GbcThps3AudioSequencer.WorkPhase.Secondary : GbcThps3AudioSequencer.WorkPhase.Update;
+        var phase = entry switch
+        {
+            0x4000 => GbcThps3AudioSequencer.WorkPhase.Primary,
+            0x4003 => GbcThps3AudioSequencer.WorkPhase.Secondary,
+            _ => GbcThps3AudioSequencer.WorkPhase.Update
+        };
         for (var i = 0; i < writes.Count; i++)
         {
             Assert.Equal(before + (ulong)i + 1, writes[i].Ordinal);
@@ -244,7 +248,7 @@ public sealed class GbcThps3AudioSequencerTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "GBC cartridge not available");
-        return GbcThps3AudioCatalog.Load(File.ReadAllBytes(path!));
+        return GbcThps3AudioCatalog.Load(File.ReadAllBytes(path));
     }
 
     private JsonDocument Golden()

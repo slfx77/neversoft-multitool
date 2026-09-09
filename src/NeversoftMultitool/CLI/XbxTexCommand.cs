@@ -1,4 +1,4 @@
-﻿using System.CommandLine;
+using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -187,11 +187,12 @@ public static class XbxTexCommand
             {
                 var isThps4PcDat = Thps4PcDatTextureFile.IsCandidateFileName(filename);
                 var isNextGenDat = OrdinalFileName.HasSuffix(filename, ".tex.dat");
-                var result = isThps4PcDat
-                    ? Thps4PcDatTextureFile.Parse(file)
-                    : isNextGenDat
-                        ? ParseNextGenTex(file)
-                        : XbxTexFile.Parse(file);
+                var result = (isThps4PcDat, isNextGenDat) switch
+                {
+                    (true, _) => Thps4PcDatTextureFile.Parse(file),
+                    (_, true) => ParseNextGenTex(file),
+                    _ => XbxTexFile.Parse(file)
+                };
                 if (!isThps4PcDat && !isNextGenDat && !result.Success)
                 {
                     result = ThawTexFile.Parse(file); // Try THAW 0xABADD00D format

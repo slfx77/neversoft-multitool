@@ -20,7 +20,9 @@ public sealed class SkaRemixCompressedParserTests
     {
         var q = DirectQ.ToArray();
         if (negativeW)
+        {
             q[1] |= 0x80;
+        }
 
         var animation = SkaFile.Parse(OneBone(q));
 
@@ -123,11 +125,13 @@ public sealed class SkaRemixCompressedParserTests
         var record = encoding switch
         {
             0 => DirectQ.ToArray(),
-            1 => new byte[] { 0x3C, 0x40, 0xFE },
-            _ => new byte[] { 0x3C, 0x78, 7, 8, 9 }
+            1 => [0x3C, 0x40, 0xFE],
+            _ => [0x3C, 0x78, 7, 8, 9]
         };
         if (negativeW)
+        {
             record[1] |= 0x80;
+        }
         // The separate word has its own top bit set. It is masked from time,
         // not used as W sign; the low header bits deliberately say a different time.
         byte[] q = [0x34, 0x92, .. record];

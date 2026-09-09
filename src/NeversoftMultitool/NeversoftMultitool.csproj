@@ -132,13 +132,13 @@
 
   <!-- Windows GUI assets -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
-    <Content Include="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\mesh-viewer.html" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\psp-native-pose.js" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\psp-authored-mips.js" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\psp-ge-alpha.js" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\psp-ge-blend.js" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Assets\three\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\AppIcon.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\mesh-viewer.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\psp-native-pose.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\psp-authored-mips.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\psp-ge-alpha.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\psp-ge-blend.js" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="Assets\three\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Exclude GUI code from cross-platform build -->

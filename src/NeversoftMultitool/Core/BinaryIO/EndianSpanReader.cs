@@ -22,25 +22,11 @@ internal readonly ref struct EndianSpanReader(ReadOnlySpan<byte> data, bool bigE
             : BinaryPrimitives.ReadUInt16LittleEndian(_data[pos..]);
     }
 
-    public short S16(int pos)
-    {
-        return BigEndian
-            ? BinaryPrimitives.ReadInt16BigEndian(_data[pos..])
-            : BinaryPrimitives.ReadInt16LittleEndian(_data[pos..]);
-    }
-
     public uint U32(int pos)
     {
         return BigEndian
             ? BinaryPrimitives.ReadUInt32BigEndian(_data[pos..])
             : BinaryPrimitives.ReadUInt32LittleEndian(_data[pos..]);
-    }
-
-    public int I32(int pos)
-    {
-        return BigEndian
-            ? BinaryPrimitives.ReadInt32BigEndian(_data[pos..])
-            : BinaryPrimitives.ReadInt32LittleEndian(_data[pos..]);
     }
 
     public float F32(int pos)

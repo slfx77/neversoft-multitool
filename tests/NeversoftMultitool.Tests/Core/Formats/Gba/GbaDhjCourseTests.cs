@@ -19,7 +19,7 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var courses = GbaDhjCourse.FindCourses(rom);
 
         Assert.Equal(11, courses.Count);
@@ -74,7 +74,7 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var courses = GbaDhjCourse.FindCourses(rom);
         var course = courses[0];
 
@@ -123,7 +123,7 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var courses = GbaDhjCourse.FindCourses(rom);
         var course = courses[0];
 
@@ -213,7 +213,7 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
             "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)",
             "Tony Hawk's Pro Skater 2 (USA, Europe).gba");
         Assert.SkipWhen(thps2Path == null, "THPS2 GBA ROM sample not available");
-        Assert.Empty(GbaDhjCourse.FindCourses(File.ReadAllBytes(thps2Path!)));
+        Assert.Empty(GbaDhjCourse.FindCourses(File.ReadAllBytes(thps2Path)));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public sealed class GbaDhjCourseTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var course = GbaDhjCourse.FindCourses(rom)[0];
 
         Assert.Throws<InvalidDataException>(() => GbaDhjCourse.ReadCentreLine(

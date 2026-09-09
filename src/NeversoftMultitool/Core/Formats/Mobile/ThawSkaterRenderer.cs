@@ -3,12 +3,6 @@ namespace NeversoftMultitool.Core.Formats.Mobile;
 /// <summary>Isolated seven-track skater pose, with source attachment order and direction offsets.</summary>
 public static class ThawSkaterRenderer
 {
-    public static ThawSkaterPose Render(ThawAnimationFile animations, int sequenceIndex, int milliseconds,
-        bool positiveDirection, CancellationToken token = default)
-    {
-        return Render(animations, sequenceIndex, milliseconds, positiveDirection, new ThawSkaterRenderBudget(), token);
-    }
-
     internal static ThawSkaterPose Render(ThawAnimationFile animations, int sequenceIndex, int milliseconds,
         bool positiveDirection, ThawSkaterRenderBudget budget, CancellationToken token = default)
     {

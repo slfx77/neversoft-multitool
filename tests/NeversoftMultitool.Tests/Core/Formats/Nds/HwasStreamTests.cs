@@ -83,13 +83,13 @@ public sealed class HwasStreamTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         Assert.NotNull(gob);
 
         var files = 0;
         var payload = 0L;
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             byte[] data;
             try
@@ -102,7 +102,9 @@ public sealed class HwasStreamTests(TestPaths paths)
             }
 
             if (!HwasStream.IsHwas(data))
+            {
                 continue;
+            }
 
             var stream = HwasStream.Parse(data);
             files++;
@@ -137,7 +139,7 @@ public sealed class HwasStreamTests(TestPaths paths)
         var romPath = paths.FindSampleFile(DhjBuild, DhjRom);
         Assert.SkipWhen(romPath == null, "Downhill Jam ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath("vvobj/generated/gob/main.gob")!);
 
         var boundaries = 0L;
@@ -159,7 +161,9 @@ public sealed class HwasStreamTests(TestPaths paths)
             }
 
             if (!HwasStream.IsHwas(data))
+            {
                 continue;
+            }
 
             var stream = HwasStream.Parse(data);
             var samples = stream.Decode();
@@ -168,7 +172,9 @@ public sealed class HwasStreamTests(TestPaths paths)
             foreach (var sample in samples)
             {
                 if (sample is short.MinValue or short.MaxValue)
+                {
                     saturated++;
+                }
             }
 
             for (var i = span; i < samples.Length; i += span)

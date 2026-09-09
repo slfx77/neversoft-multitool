@@ -26,7 +26,9 @@ public sealed class WiiDiscTests(TestPaths paths)
         // A single cluster of plaintext: 0x7C00 recognisable bytes.
         var plaintext = new byte[0x7C00];
         for (var i = 0; i < plaintext.Length; i++)
+        {
             plaintext[i] = (byte)(i * 7 + 3);
+        }
 
         var disc = BuildSyntheticWiiDisc(commonKey, titleKey, titleId, plaintext, out var path);
         try
@@ -41,7 +43,7 @@ public sealed class WiiDiscTests(TestPaths paths)
             Assert.NotNull(partition);
 
             var read = new byte[plaintext.Length];
-            partition!.Position = 0;
+            partition.Position = 0;
             partition.ReadExactly(read);
             Assert.Equal(plaintext, read);
 
@@ -95,7 +97,7 @@ public sealed class WiiDiscTests(TestPaths paths)
         // Byte-exact against DolphinTool's own extraction of the same file.
         Assert.Equal(
             "4fadb2daa2217c7822620a923e78946f22cf7ff28a485a0c35cdbaef55f820c6",
-            Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(font!))));
+            Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(font))));
 
         Assert.NotNull(paths.FindSampleFile(DhjBuild, "standardkeyQ.bin"));
         // The DATA partition is dominated by the Neversoft big-endian .ngc lineage.
@@ -107,7 +109,10 @@ public sealed class WiiDiscTests(TestPaths paths)
     {
         var bytes = new byte[count];
         for (var i = 0; i < count; i++)
+        {
             bytes[i] = (byte)(seed * 131 + i * 17);
+        }
+
         return bytes;
     }
 

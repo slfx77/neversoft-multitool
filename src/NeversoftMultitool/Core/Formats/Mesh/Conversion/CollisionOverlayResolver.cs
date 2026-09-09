@@ -231,7 +231,7 @@ internal static partial class CollisionOverlayResolver
 
         if (sourceKind == ModelSourceKind.Ddm)
         {
-            return TryPopulateThps2xDdm(
+            return TryPopulateThps2XDdm(
                 document, source, companionName);
         }
 
@@ -836,10 +836,10 @@ internal static partial class CollisionOverlayResolver
             return false;
         }
 
-        foreach (var obj in collision.Objects)
+        foreach (var checksum in collision.Objects.Select(static obj => obj.Checksum))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (obj.Checksum != 0 && sceneChecksums.Contains(obj.Checksum))
+            if (checksum != 0 && sceneChecksums.Contains(checksum))
             {
                 return true;
             }
@@ -1420,10 +1420,10 @@ internal static partial class CollisionOverlayResolver
             }
 
             (ArchiveEntry Entry, ColScene Scene)? selected = null;
-            foreach (var candidate in candidates)
+            foreach (var entry in candidates.Select(static candidate => candidate.Entry))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var data = fileSystem.ReadEntry(candidate.Entry);
+                var data = fileSystem.ReadEntry(entry);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (data.Length < sizeof(int)
                     || BinaryPrimitives.ReadInt32LittleEndian(data) != 10)
@@ -1451,7 +1451,7 @@ internal static partial class CollisionOverlayResolver
                         return false;
                     }
 
-                    selected = (candidate.Entry, parsed);
+                    selected = (entry, parsed);
                 }
                 else if (parsed.TotalVertices != 0 || parsed.TotalTriangles != 0)
                 {
@@ -2447,7 +2447,7 @@ internal static partial class CollisionOverlayResolver
         }
     }
 
-    private static bool TryPopulateThps2xDdm(
+    private static bool TryPopulateThps2XDdm(
         ModelDocument document,
         AssetSource source,
         string companionName)
@@ -2525,7 +2525,7 @@ internal static partial class CollisionOverlayResolver
         ModelSourceKind sourceKind)
     {
         if (sourceKind == ModelSourceKind.Ddm
-            && !HasThps2xAuthoredLevelMarkers(source, sceneFileName))
+            && !HasThps2XAuthoredLevelMarkers(source, sceneFileName))
         {
             return null;
         }
@@ -2562,7 +2562,7 @@ internal static partial class CollisionOverlayResolver
         return match;
     }
 
-    private static bool HasThps2xAuthoredLevelMarkers(
+    private static bool HasThps2XAuthoredLevelMarkers(
         AssetSource source,
         string sceneFileName)
     {

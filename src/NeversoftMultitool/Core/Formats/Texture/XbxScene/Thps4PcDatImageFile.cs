@@ -79,76 +79,76 @@ public static class Thps4PcDatImageFile
         switch (format)
         {
             case P8Format:
-            {
-                if (paletteSize is not 16 * 4 and not 256 * 4)
                 {
-                    return Ps2TexResult.Fail(
-                        $"Invalid THPS4 PC IMG P8 palette size {paletteSize} (expected 64 or 1024)");
-                }
+                    if (paletteSize is not 16 * 4 and not 256 * 4)
+                    {
+                        return Ps2TexResult.Fail(
+                            $"Invalid THPS4 PC IMG P8 palette size {paletteSize} (expected 64 or 1024)");
+                    }
 
-                var surfaceWidth = 1 << (int)widthExponent;
-                var surfaceHeight = 1 << (int)heightExponent;
-                if (width > surfaceWidth || height > surfaceHeight
-                                         || (widthExponent > 0 && width <= surfaceWidth / 2)
-                                         || (heightExponent > 0 && height <= surfaceHeight / 2))
-                {
-                    return Ps2TexResult.Fail(
-                        $"THPS4 PC IMG logical dimensions {width}x{height} do not match " +
-                        $"the {surfaceWidth}x{surfaceHeight} P8 surface");
-                }
+                    var surfaceWidth = 1 << (int)widthExponent;
+                    var surfaceHeight = 1 << (int)heightExponent;
+                    if (width > surfaceWidth || height > surfaceHeight
+                                             || (widthExponent > 0 && width <= surfaceWidth / 2)
+                                             || (heightExponent > 0 && height <= surfaceHeight / 2))
+                    {
+                        return Ps2TexResult.Fail(
+                            $"THPS4 PC IMG logical dimensions {width}x{height} do not match " +
+                            $"the {surfaceWidth}x{surfaceHeight} P8 surface");
+                    }
 
-                var payloadSize = (long)surfaceWidth * surfaceHeight;
-                if (!HasExactLength(data.Length, paletteSize, payloadSize, out var lengthError))
+                    var payloadSize = (long)surfaceWidth * surfaceHeight;
+                    if (!HasExactLength(data.Length, paletteSize, payloadSize, out var lengthError))
                     {
                         return Ps2TexResult.Fail(lengthError);
                     }
 
                     var palette = data.Slice(HeaderSize, (int)paletteSize);
-                var indices = data.Slice(HeaderSize + (int)paletteSize, (int)payloadSize);
-                var paletteEntries = palette.Length / 4;
-                for (var i = 0; i < indices.Length; i++)
-                {
-                    if (indices[i] >= paletteEntries)
+                    var indices = data.Slice(HeaderSize + (int)paletteSize, (int)payloadSize);
+                    var paletteEntries = palette.Length / 4;
+                    for (var i = 0; i < indices.Length; i++)
                     {
-                        return Ps2TexResult.Fail(
-                            $"THPS4 PC IMG pixel {i} references palette index {indices[i]}, " +
-                            $"but only {paletteEntries} entries exist");
+                        if (indices[i] >= paletteEntries)
+                        {
+                            return Ps2TexResult.Fail(
+                                $"THPS4 PC IMG pixel {i} references palette index {indices[i]}, " +
+                                $"but only {paletteEntries} entries exist");
+                        }
                     }
-                }
 
-                pixels = DecodePalettedBottomUp(
-                    indices,
-                    width,
-                    height,
-                    surfaceWidth,
-                    surfaceHeight,
-                    palette);
-                break;
-            }
+                    pixels = DecodePalettedBottomUp(
+                        indices,
+                        width,
+                        height,
+                        surfaceWidth,
+                        surfaceHeight,
+                        palette);
+                    break;
+                }
             case Bgra32Format:
-            {
-                if (paletteSize != 0)
+                {
+                    if (paletteSize != 0)
                     {
                         return Ps2TexResult.Fail("THPS4 PC IMG BGRA32 records cannot carry a palette");
                     }
 
                     if (!MatchesFloorExponent(width, widthExponent)
                     || !MatchesFloorExponent(height, heightExponent))
-                {
-                    return Ps2TexResult.Fail(
-                        $"THPS4 PC IMG BGRA32 dimensions {width}x{height} do not match " +
-                        $"the stored exponents {widthExponent}x{heightExponent}");
-                }
+                    {
+                        return Ps2TexResult.Fail(
+                            $"THPS4 PC IMG BGRA32 dimensions {width}x{height} do not match " +
+                            $"the stored exponents {widthExponent}x{heightExponent}");
+                    }
 
-                var payloadSize = (long)width * height * 4;
-                if (!HasExactLength(data.Length, paletteSize, payloadSize, out var lengthError))
+                    var payloadSize = (long)width * height * 4;
+                    if (!HasExactLength(data.Length, paletteSize, payloadSize, out var lengthError))
                     {
                         return Ps2TexResult.Fail(lengthError);
                     }
 
                     pixels = DecodeBgra32BottomUp(data[HeaderSize..], width, height);
-                break;
-            }
+                    break;
+                }
             default:
                 return Ps2TexResult.Fail($"Unsupported THPS4 PC IMG pixel format 0x{format:X8}");
         }

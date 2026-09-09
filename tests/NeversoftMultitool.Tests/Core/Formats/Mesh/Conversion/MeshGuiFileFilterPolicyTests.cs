@@ -16,7 +16,7 @@ public sealed class MeshGuiFileFilterPolicyTests
     public void Matches_IsCaseInsensitiveOverTheRelativePath()
     {
         Assert.True(MeshGuiFileFilterPolicy.Matches(
-            @"DATAP.WAD::worlds/worldzones/z_bh/Z_BH.pak.ps2", "Z_BH.pak.ps2", "z_bh"));
+            "DATAP.WAD::worlds/worldzones/z_bh/Z_BH.pak.ps2", "Z_BH.pak.ps2", "z_bh"));
         Assert.True(MeshGuiFileFilterPolicy.Matches(
             @"models\skater_secret\sec_jimbo_xen.skin.ps2", "sec_jimbo_xen.skin.ps2", "JIMBO"));
         Assert.False(MeshGuiFileFilterPolicy.Matches(

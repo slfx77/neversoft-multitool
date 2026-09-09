@@ -30,8 +30,9 @@ public sealed class Vid1SeekTests(TestPaths paths)
                 new Vid1SyntheticVideoFrameSpec(0x4014, 1)
             ]);
         Assert.True(Vid1VideoFile.TryParse(data, "synthetic.vid", out var file, out var error), error);
+        Assert.NotNull(file);
 
-        var expected = DecodeRemaining(new Vid1BgraPresentationFrameProvider(file!, true), file);
+        var expected = DecodeRemaining(new Vid1BgraPresentationFrameProvider(file, true), file);
         Assert.Equal([0, 2, 1, 4, 3, 5], expected.Select(static frame => frame.FrameIndex));
 
         foreach (var target in new[] { 3, 4, 5 })
@@ -55,7 +56,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         var vidPath = paths.FindSampleFile(ThawGcBuild, "atvi.vid");
         Assert.SkipWhen(vidPath is null, "THAW GC atvi.vid sample not found");
 
-        Assert.True(Vid1VideoFile.TryParse(vidPath!, out var file, out var error), error);
+        Assert.True(Vid1VideoFile.TryParse(vidPath, out var file, out var error), error);
 
         var provider = new Vid1BgraPresentationFrameProvider(file!, true);
         var frameBytes = file!.Width * file.Height * 4;
@@ -89,7 +90,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         var vidPath = paths.FindSampleFile(ThawGcBuild, "atvi.vid");
         Assert.SkipWhen(vidPath is null, "THAW GC atvi.vid sample not found");
 
-        Assert.True(Vid1VideoFile.TryParse(vidPath!, out var file, out var error), error);
+        Assert.True(Vid1VideoFile.TryParse(vidPath, out var file, out var error), error);
 
         // Anchor captures are suppressed during the opening seconds (startup
         // stutter fix), so the 40-frame test above never builds one — decode
@@ -129,7 +130,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         var vidPath = paths.FindSampleFile(ThawGcBuild, "atvi.vid");
         Assert.SkipWhen(vidPath is null, "THAW GC atvi.vid sample not found");
 
-        Assert.True(Vid1VideoFile.TryParse(vidPath!, out var file, out _));
+        Assert.True(Vid1VideoFile.TryParse(vidPath, out var file, out _));
 
         var provider = new Vid1BgraPresentationFrameProvider(file!, true);
         Assert.Equal(-1, provider.SeekToEmissionOrdinal(int.MaxValue));
@@ -142,7 +143,9 @@ public sealed class Vid1SeekTests(TestPaths paths)
         var frames = new List<(int FrameIndex, byte[] Bgra)>();
         var buffer = new byte[file.Width * file.Height * 4];
         while (provider.TryDecodeNextFrame(buffer, out var frameIndex))
+        {
             frames.Add((frameIndex, buffer.ToArray()));
+        }
 
         return frames;
     }

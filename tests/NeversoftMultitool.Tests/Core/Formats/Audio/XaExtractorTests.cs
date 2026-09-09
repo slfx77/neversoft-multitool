@@ -88,7 +88,7 @@ public sealed class XaExtractorTests(TestPaths paths)
             Assert.NotNull(wavPath);
             Assert.Equal("test_ch02.wav", Path.GetFileName(wavPath));
 
-            var wavBytes = File.ReadAllBytes(wavPath!);
+            var wavBytes = File.ReadAllBytes(wavPath);
             Assert.True(wavBytes.AsSpan(0, 4).SequenceEqual("RIFF"u8));
             Assert.Equal((short)2, BinaryPrimitives.ReadInt16LittleEndian(wavBytes.AsSpan(22, 2)));
             Assert.Equal(18900, BinaryPrimitives.ReadInt32LittleEndian(wavBytes.AsSpan(24, 4)));
@@ -110,7 +110,7 @@ public sealed class XaExtractorTests(TestPaths paths)
         var samplePath = paths.FindSampleFile("Spider-Man (2000-2-4, PSX - Prototype)", "VOICE00.XA");
         Assert.SkipWhen(samplePath == null, "Representative PS1 XA sample not found");
 
-        var channels = XaExtractor.EnumerateChannels(File.ReadAllBytes(samplePath!));
+        var channels = XaExtractor.EnumerateChannels(File.ReadAllBytes(samplePath));
 
         Assert.True(channels.Count > 1);
         Assert.All(channels, channel =>

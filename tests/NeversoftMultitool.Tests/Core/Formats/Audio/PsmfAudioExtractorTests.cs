@@ -25,12 +25,19 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         using var temp = new CompressedAudioCancellationDirectory();
         var source = PsmfTestBuilder.Create(3, 568, true);
         var sourcePath = Path.Combine(temp.Path, "movie.pmf");
-        if (pathBacked) File.WriteAllBytes(sourcePath, source);
+        if (pathBacked)
+        {
+            File.WriteAllBytes(sourcePath, source);
+        }
+
         CompressedAudioCancellationTests.AssertTranscoderCancellation(temp.Path, outcome,
             (transcoder, token) => pathBacked
                 ? PsmfAudioExtractor.ConvertToWav(sourcePath, "converted", temp.Path, transcoder, token)
                 : PsmfAudioExtractor.ConvertToWav(source, "converted", temp.Path, transcoder, token));
-        if (pathBacked) Assert.Equal(source, File.ReadAllBytes(sourcePath));
+        if (pathBacked)
+        {
+            Assert.Equal(source, File.ReadAllBytes(sourcePath));
+        }
     }
 
     [Fact]
@@ -38,7 +45,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     {
         var data = PsmfTestBuilder.Create(3, 568, true);
 
-        var probe = PsmfAudioExtractor.Probe(data);
+        var probe = PsmfAudioExtractor.Probe(data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(probe);
         Assert.True(probe.HasAudio);
@@ -59,7 +66,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
             568,
             channelLayoutId: 5);
 
-        var probe = PsmfAudioExtractor.Probe(data);
+        var probe = PsmfAudioExtractor.Probe(data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(probe);
         Assert.Equal(6, probe.Channels);
@@ -75,7 +82,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
 
         try
         {
-            var success = PsmfAudioExtractor.TryWriteOma(data, outputPath, out var probe, out var error);
+            var success = PsmfAudioExtractor.TryWriteOma(data, outputPath, out var probe, out var error, TestContext.Current.CancellationToken);
 
             Assert.True(success, error);
             Assert.True(probe.HasAudio);
@@ -107,8 +114,8 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
 
         try
         {
-            var probe = PsmfAudioExtractor.Probe(data);
-            var success = PsmfAudioExtractor.TryWriteOma(data, outputPath, out var writtenProbe, out var error);
+            var probe = PsmfAudioExtractor.Probe(data, TestContext.Current.CancellationToken);
+            var success = PsmfAudioExtractor.TryWriteOma(data, outputPath, out var writtenProbe, out var error, TestContext.Current.CancellationToken);
 
             Assert.NotNull(probe);
             Assert.False(probe.HasAudio);
@@ -128,11 +135,11 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         var framed = PsmfTestBuilder.CreateVideoOnlyWithStuffingAndPadding();
         var garbage = PsmfTestBuilder.CreateVideoOnlyWithTrailingGarbage();
 
-        var framedProbe = PsmfAudioExtractor.Probe(framed);
+        var framedProbe = PsmfAudioExtractor.Probe(framed, TestContext.Current.CancellationToken);
 
         Assert.NotNull(framedProbe);
         Assert.False(framedProbe.HasAudio);
-        Assert.Null(PsmfAudioExtractor.Probe(garbage));
+        Assert.Null(PsmfAudioExtractor.Probe(garbage, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -147,7 +154,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         string? stagedOma = null;
 
         AudioPcmTranscoder transcoder =
-            (omaPath, wavPath, out error, cancellationToken) =>
+            (omaPath, wavPath, out error, _) =>
             {
                 stagedOma = omaPath;
                 Assert.True(File.Exists(omaPath));
@@ -158,15 +165,14 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
             };
 
         var result = archiveBytes
-            ? PsmfAudioExtractor.ConvertToWav(data, "soundtrack", temp.Path, transcoder)
-            : PsmfAudioExtractor.ConvertToWav(inputPath, "soundtrack", temp.Path, transcoder);
+            ? PsmfAudioExtractor.ConvertToWav(data, "soundtrack", temp.Path, transcoder, TestContext.Current.CancellationToken) : PsmfAudioExtractor.ConvertToWav(inputPath, "soundtrack", temp.Path, transcoder, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);
         Assert.True(XmaRiffAudio.IsPcm16WaveFile(
             Path.Combine(temp.Path, "soundtrack.wav"),
             44_100,
-            2));
+            2, cancellationToken: TestContext.Current.CancellationToken));
         Assert.NotNull(stagedOma);
         Assert.False(File.Exists(stagedOma));
     }
@@ -177,18 +183,14 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         using var temp = new TempDirectory();
         var transcoderCalled = false;
         AudioPcmTranscoder transcoder =
-            (_, _, out error, cancellationToken) =>
+            (_, _, out error, _) =>
             {
                 transcoderCalled = true;
                 error = "unexpected";
                 return false;
             };
 
-        var result = PsmfAudioExtractor.ConvertToWav(
-            PsmfTestBuilder.CreateVideoOnly(),
-            "silent",
-            temp.Path,
-            transcoder);
+        var result = PsmfAudioExtractor.ConvertToWav(PsmfTestBuilder.CreateVideoOnly(), "silent", temp.Path, transcoder, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.True(result.Skipped);
@@ -207,8 +209,8 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
 
         try
         {
-            Assert.Null(PsmfAudioExtractor.Probe(data));
-            Assert.False(PsmfAudioExtractor.TryWriteOma(data, outputPath, out _, out var error));
+            Assert.Null(PsmfAudioExtractor.Probe(data, cancellationToken: TestContext.Current.CancellationToken));
+            Assert.False(PsmfAudioExtractor.TryWriteOma(data, outputPath, out _, out var error, cancellationToken: TestContext.Current.CancellationToken));
             Assert.Contains("partial frame", error, StringComparison.OrdinalIgnoreCase);
             Assert.False(File.Exists(outputPath));
         }
@@ -278,10 +280,10 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
         File.WriteAllBytes(audioPath, audio);
         File.WriteAllBytes(silentPath, silent);
 
-        Assert.True(PsmfAudioExtractor.Probe(audioPath)?.HasAudio);
-        Assert.False(PsmfAudioExtractor.Probe(silentPath)?.HasAudio);
-        Assert.True(PsmfAudioExtractor.Probe(audio)?.HasAudio);
-        Assert.False(PsmfAudioExtractor.Probe(silent)?.HasAudio);
+        Assert.True(PsmfAudioExtractor.Probe(audioPath, TestContext.Current.CancellationToken)?.HasAudio);
+        Assert.False(PsmfAudioExtractor.Probe(silentPath, TestContext.Current.CancellationToken)?.HasAudio);
+        Assert.True(PsmfAudioExtractor.Probe(audio, TestContext.Current.CancellationToken)?.HasAudio);
+        Assert.False(PsmfAudioExtractor.Probe(silent, TestContext.Current.CancellationToken)?.HasAudio);
         Assert.Equal(
             2 * 2048 / 44_100.0,
             AudioDurationProbe.Probe("PMF", audio));
@@ -302,14 +304,14 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
             return (Path: path, Probe: probe);
         }).ToArray();
 
-        var audio = probes.Where(static item => item.Probe!.HasAudio).ToArray();
-        var silent = probes.Where(static item => !item.Probe!.HasAudio).ToArray();
+        var audio = probes.Where(static item => item.Probe.HasAudio).ToArray();
+        var silent = probes.Where(static item => !item.Probe.HasAudio).ToArray();
         Assert.Equal(333, audio.Length);
         Assert.Single(silent);
         Assert.Equal("ICON1.PMF", Path.GetFileName(silent[0].Path), true);
         Assert.All(audio, static item =>
         {
-            Assert.Equal(0, item.Probe!.PrivateStreamId);
+            Assert.Equal(0, item.Probe.PrivateStreamId);
             Assert.True(item.Probe.PacketCount > 0);
             Assert.True(item.Probe.FrameCount > 0);
             Assert.Equal(44_100, item.Probe.SampleRate);
@@ -438,9 +440,14 @@ internal static class PsmfTestBuilder
         int channelLayoutId = 2)
     {
         if (frameSize < 24 || (frameSize - 16) % 8 != 0)
+        {
             throw new ArgumentOutOfRangeException(nameof(frameSize));
+        }
+
         if (channelLayoutId is < 1 or > 7)
+        {
             throw new ArgumentOutOfRangeException(nameof(channelLayoutId));
+        }
 
         var codecParameters = checked((ushort)(
             0x2000 | (channelLayoutId << 10) | ((frameSize - 16) / 8)));
@@ -449,14 +456,18 @@ internal static class PsmfTestBuilder
         {
             var offset = frameIndex * frameSize;
             if (offset + 8 > elementary.Length)
+            {
                 break;
+            }
 
             elementary[offset] = 0x0F;
             elementary[offset + 1] = 0xD0;
             BinaryPrimitives.WriteUInt16BigEndian(elementary.AsSpan(offset + 2), codecParameters);
             BinaryPrimitives.WriteUInt32BigEndian(elementary.AsSpan(offset + 4), (uint)frameIndex);
             for (var index = offset + 8; index < Math.Min(offset + frameSize, elementary.Length); index++)
+            {
                 elementary[index] = (byte)(index * 37 + frameIndex);
+            }
         }
 
         using var programStream = new MemoryStream();
@@ -505,7 +516,10 @@ internal static class PsmfTestBuilder
         var elementary = ExtractSyntheticElementaryStream(psmf);
         using var bodies = new MemoryStream();
         for (var offset = 0; offset < elementary.Length; offset += frameSize)
+        {
             bodies.Write(elementary.AsSpan(offset + 8, frameSize - 8));
+        }
+
         return bodies.ToArray();
     }
 
@@ -540,12 +554,16 @@ internal static class PsmfTestBuilder
     private static void WritePackHeader(Stream stream, int stuffingLength = 0)
     {
         if (stuffingLength is < 0 or > 7)
+        {
             throw new ArgumentOutOfRangeException(nameof(stuffingLength));
+        }
 
         stream.Write([0x00, 0x00, 0x01, 0xBA]);
         stream.Write([0x44, 0x00, 0x05, 0x3D, 0x1D, 0x11, 0x01, 0x86, 0xA3, (byte)(0xF8 | stuffingLength)]);
         for (var index = 0; index < stuffingLength; index++)
+        {
             stream.WriteByte(0xFF);
+        }
     }
 
     private static byte[] ExtractSyntheticElementaryStream(byte[] psmf)

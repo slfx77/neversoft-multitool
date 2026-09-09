@@ -145,131 +145,131 @@ public sealed class P8BodyFile
         for (var plane = 0; plane < 2; plane++)
         {
             for (var part = 0; part < 15; part++)
-        {
-            token.ThrowIfCancellationRequested();
-            var lookupOffset = part * 4 + plane * 2;
-            var metricGroup = offsets[part * 2 + plane];
-            var metricCursor = new Cursor(metrics, metricGroup);
-            var count = metricCursor.Byte();
-            if (count > 64 || atlases.Count + count > 1024)
+            {
+                token.ThrowIfCancellationRequested();
+                var lookupOffset = part * 4 + plane * 2;
+                var metricGroup = offsets[part * 2 + plane];
+                var metricCursor = new Cursor(metrics, metricGroup);
+                var count = metricCursor.Byte();
+                if (count > 64 || atlases.Count + count > 1024)
                 {
                     throw Invalid("P8 body variants exceed the record budget.");
                 }
 
                 groups.Add(new P8BodyGroup(plane, part, lookupOffset, metricGroup, count));
-            for (var variant = 0; variant < count; variant++)
-            {
-                token.ThrowIfCancellationRequested();
-                var metricOffset = metricCursor.Position;
-                var rotations = metricCursor.Byte();
-                var cellCount = metricCursor.Byte();
-                var length = metricCursor.Word();
-                var bend = (sbyte)metricCursor.Byte();
-                var extent = metricCursor.Byte();
-                if (cellCount > 31 || rotations != cellCount * 4)
+                for (var variant = 0; variant < count; variant++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var metricOffset = metricCursor.Position;
+                    var rotations = metricCursor.Byte();
+                    var cellCount = metricCursor.Byte();
+                    var length = metricCursor.Word();
+                    var bend = (sbyte)metricCursor.Byte();
+                    var extent = metricCursor.Byte();
+                    if (cellCount > 31 || rotations != cellCount * 4)
                     {
                         throw Invalid("Unsupported P8 body rotation/cell count.");
                     }
 
                     var recordOffset = cursor.Position;
-                var rectangles = new List<P8BodyRectangle>();
-                for (var index = 0; index < cellCount; index++)
-                {
-                    var rectangleOffset = cursor.Position;
-                    var left = cursor.Byte();
-                    var top = cursor.Byte();
-                    var right = cursor.Byte();
-                    var bottom = cursor.Byte();
-                    if (right < left || bottom < top)
+                    var rectangles = new List<P8BodyRectangle>();
+                    for (var index = 0; index < cellCount; index++)
+                    {
+                        var rectangleOffset = cursor.Position;
+                        var left = cursor.Byte();
+                        var top = cursor.Byte();
+                        var right = cursor.Byte();
+                        var bottom = cursor.Byte();
+                        if (right < left || bottom < top)
                         {
                             throw Invalid("Inverted P8 body crop rectangle.");
                         }
 
                         rectangles.Add(new P8BodyRectangle(rectangleOffset, left, top, right, bottom));
-                }
+                    }
 
-                var encodedLength = cursor.Word();
-                var imageOffset = cursor.Position;
-                var encoded = cursor.Take(encodedLength);
-                var cells = new List<P8BodyCell>();
-                var width = 0;
-                var height = 0;
-                var cellWidth = 0;
-                var paletteZeroColor = 0;
-                byte[] rgba = [];
-                if (encodedLength != 0)
-                {
-                    if (cellCount == 0)
+                    var encodedLength = cursor.Word();
+                    var imageOffset = cursor.Position;
+                    var encoded = cursor.Take(encodedLength);
+                    var cells = new List<P8BodyCell>();
+                    var width = 0;
+                    var height = 0;
+                    var cellWidth = 0;
+                    var paletteZeroColor = 0;
+                    byte[] rgba = [];
+                    if (encodedLength != 0)
+                    {
+                        if (cellCount == 0)
                         {
                             throw Invalid("P8 body atlas has no physical cells.");
                         }
 
                         var image = InfospaceImageBank.DecodeImage(encoded, imageOffset, MaximumPixels - pixels);
-                    width = image.Width;
-                    height = image.Height;
-                    rgba = image.Pixels;
-                    paletteZeroColor = (encoded[5] << 16) | (encoded[6] << 8) | encoded[7];
-                    pixels += width * height;
-                    cellWidth = width / cellCount; // Native floor division; padding is authored.
-                    if (cellWidth == 0)
+                        width = image.Width;
+                        height = image.Height;
+                        rgba = image.Pixels;
+                        paletteZeroColor = (encoded[5] << 16) | (encoded[6] << 8) | encoded[7];
+                        pixels += width * height;
+                        cellWidth = width / cellCount; // Native floor division; padding is authored.
+                        if (cellWidth == 0)
                         {
                             throw Invalid("P8 body atlas is narrower than its cell count.");
                         }
 
                         for (var index = 0; index < rectangles.Count; index++)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        var rectangle = rectangles[index];
-                        if (rectangle.Right >= cellWidth || rectangle.Bottom >= height)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            var rectangle = rectangles[index];
+                            if (rectangle.Right >= cellWidth || rectangle.Bottom >= height)
                             {
                                 throw Invalid("P8 body crop lies outside its logical cell.");
                             }
 
                             var w = rectangle.Right + 1 - rectangle.Left;
-                        var h = rectangle.Bottom + 1 - rectangle.Top;
-                        if (w * h > MaximumPixels - pixels)
+                            var h = rectangle.Bottom + 1 - rectangle.Top;
+                            if (w * h > MaximumPixels - pixels)
                             {
                                 throw Invalid("P8 body decoded-pixel budget exceeded.");
                             }
 
                             pixels += w * h;
-                        var crop = new byte[w * h * 4];
-                        for (var y = 0; y < h; y++)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            rgba.AsSpan(((rectangle.Top + y) * width + index * cellWidth + rectangle.Left) * 4, w * 4)
-                                .CopyTo(crop.AsSpan(y * w * 4));
-                        }
-
-                        var orientations = new List<P8BodyOrientation>();
-                        for (var turn = 0; turn < 4; turn++)
-                        {
-                            var (dx, dy) = turn switch
+                            var crop = new byte[w * h * 4];
+                            for (var y = 0; y < h; y++)
                             {
-                                0 => (rectangle.Left, rectangle.Top),
-                                1 => (height - rectangle.Bottom - 1, rectangle.Left),
-                                2 => (cellWidth - rectangle.Right - 1, height - rectangle.Bottom - 1),
-                                _ => (rectangle.Top, cellWidth - rectangle.Right - 1)
-                            };
-                            orientations.Add(new P8BodyOrientation(index + turn * cellCount, turn * 90,
-                                turn % 2 == 0 ? w : h,
-                                turn % 2 == 0 ? h : w, dx - (cellWidth >> 1), dy - (height >> 1),
-                                turn % 2 == 0 ? cellWidth : height, turn % 2 == 0 ? height : cellWidth));
+                                token.ThrowIfCancellationRequested();
+                                rgba.AsSpan(((rectangle.Top + y) * width + index * cellWidth + rectangle.Left) * 4, w * 4)
+                                    .CopyTo(crop.AsSpan(y * w * 4));
+                            }
+
+                            var orientations = new List<P8BodyOrientation>();
+                            for (var turn = 0; turn < 4; turn++)
+                            {
+                                var (dx, dy) = turn switch
+                                {
+                                    0 => (rectangle.Left, rectangle.Top),
+                                    1 => (height - rectangle.Bottom - 1, rectangle.Left),
+                                    2 => (cellWidth - rectangle.Right - 1, height - rectangle.Bottom - 1),
+                                    _ => (rectangle.Top, cellWidth - rectangle.Right - 1)
+                                };
+                                orientations.Add(new P8BodyOrientation(index + turn * cellCount, turn * 90,
+                                    turn % 2 == 0 ? w : h,
+                                    turn % 2 == 0 ? h : w, dx - (cellWidth >> 1), dy - (height >> 1),
+                                    turn % 2 == 0 ? cellWidth : height, turn % 2 == 0 ? height : cellWidth));
+                            }
+
+                            cells.Add(new P8BodyCell(index, w, h, $"{Directory(plane, part, variant)}/cell_{index:D2}.png",
+                                Hash(crop), orientations, crop));
                         }
-
-                        cells.Add(new P8BodyCell(index, w, h, $"{Directory(plane, part, variant)}/cell_{index:D2}.png",
-                            Hash(crop), orientations, crop));
                     }
-                }
 
-                atlases.Add(new P8BodyAtlas(plane, part, variant, metricOffset, rotations, cellCount, length, bend,
-                    extent,
-                    resourceBase - 1, recordOffset, imageOffset, encodedLength, width, height, cellWidth,
-                    paletteZeroColor, encodedLength != 0 && paletteZeroColor == 0xff00ff,
-                    encodedLength == 0 ? null : $"{Directory(plane, part, variant)}/atlas.png",
-                    encodedLength == 0 ? null : Hash(rgba), rectangles, cells, rgba));
+                    atlases.Add(new P8BodyAtlas(plane, part, variant, metricOffset, rotations, cellCount, length, bend,
+                        extent,
+                        resourceBase - 1, recordOffset, imageOffset, encodedLength, width, height, cellWidth,
+                        paletteZeroColor, encodedLength != 0 && paletteZeroColor == 0xff00ff,
+                        encodedLength == 0 ? null : $"{Directory(plane, part, variant)}/atlas.png",
+                        encodedLength == 0 ? null : Hash(rgba), rectangles, cells, rgba));
+                }
             }
-        }
         }
 
         cursor.End();

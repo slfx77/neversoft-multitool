@@ -17,6 +17,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
 {
+    private static readonly char[] EntrySeparators = ['/', ':'];
+    private static readonly string[] ModelExtensions = [".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl"];
+    private static readonly int[] ReservedHeaderOffsets = [28, 40, 52, 60];
+
     private const string Remix = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
     private const string Final = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
     private const string Rev1 = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
@@ -70,7 +74,7 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
                 Assert.True(metadata.AlphaTestUnapplied);
             }
 
-            var bound = metadata.State.TextureEnable == 1 && metadata.State.MapMode == 0;
+            var bound = metadata.State is { TextureEnable: 1, MapMode: 0 };
             Assert.Equal(bound, metadata.BaseTextureBound);
             Assert.Equal(bound, material.TextureIndex.HasValue);
         }
@@ -82,7 +86,11 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         for (var i = 0; i < trace.Draws.Count; i++)
         {
             var passes = byChecksum[meshes[i].MaterialChecksum].Passes;
-            if (passes.Length == 0 || !checkedTextures.Add(passes[0].TextureChecksum)) continue;
+            if (passes.Length == 0 || !checkedTextures.Add(passes[0].TextureChecksum))
+            {
+                continue;
+            }
+
             var native = nativeTextures[passes[0].TextureChecksum];
             Assert.Equal(ReadBasePixels(data, trace, trace.Draws[i]), native.Rgba);
             var textures = document.Textures.Where(item => item.NativeChecksum == native.Checksum).ToArray();
@@ -96,7 +104,9 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
                 Assert.NotNull(texture.NativePspMipLevels);
                 Assert.Equal(native.MipCount, texture.NativePspMipLevels.Count);
                 for (var level = 0; level < native.MipCount; level++)
+                {
                     Assert.Equal(native.MipLevels[level].Rgba, texture.NativePspMipLevels[level].Rgba);
+                }
             }
         }
 
@@ -131,25 +141,44 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
             AssertJsonWord(state, "blend", native.Blend);
             AssertJsonWord(state, "blendFixA", native.BlendFixA);
             AssertJsonWord(state, "blendFixB", native.BlendFixB);
-            if (!IsCustom(native)) continue;
+            if (!IsCustom(native))
+            {
+                continue;
+            }
+
             emittedCustom++;
             Assert.False(material.TryGetProperty("alphaMode", out var mode) && mode.GetString() != "OPAQUE");
             Assert.False(material.TryGetProperty("alphaCutoff", out _));
             Assert.True(state.GetProperty("blendUnapplied").GetBoolean());
             Assert.True(state.GetProperty("alphaTestUnapplied").GetBoolean());
-            var bound = native.TextureEnable == 1 && native.MapMode == 0;
+            var bound = native is { TextureEnable: 1, MapMode: 0 };
             Assert.Equal(bound, extras.TryGetProperty(PspGeMipChainExport.MaterialKey, out _));
             Assert.Equal(bound, material.TryGetProperty("pbrMetallicRoughness", out var pbr)
                                 && pbr.TryGetProperty("baseColorTexture", out _));
-            if (native.MapMode == 0x102) emittedGenerated++;
-            if (native.TextureEnable == 0) emittedUntextured++;
+            if (native.MapMode == 0x102)
+            {
+                emittedGenerated++;
+            }
+
+            if (native.TextureEnable == 0)
+            {
+                emittedUntextured++;
+            }
+
             Assert.DoesNotContain(extras.EnumerateObject(),
                 property => property.Name.Contains("Projection", StringComparison.Ordinal));
         }
 
         Assert.True(emittedCustom > 0);
-        if (relative.Contains("/flag/", StringComparison.Ordinal)) Assert.True(emittedGenerated > 0);
-        if (relative.Contains("/veh_copperbike/", StringComparison.Ordinal)) Assert.True(emittedUntextured > 0);
+        if (relative.Contains("/flag/", StringComparison.Ordinal))
+        {
+            Assert.True(emittedGenerated > 0);
+        }
+
+        if (relative.Contains("/veh_copperbike/", StringComparison.Ordinal))
+        {
+            Assert.True(emittedUntextured > 0);
+        }
     }
 
     [Fact]
@@ -166,9 +195,14 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         Assert.Equal(0u, draw.State.TextureEnable);
         AssertSupportedSourceTuple(draw.State);
         for (var vertex = 0; vertex < draw.Count; vertex++)
-        for (var axis = 0; axis < 3; axis++)
-            Assert.Equal((short)8, BinaryPrimitives.ReadInt16LittleEndian(
+        {
+            for (var axis = 0; axis < 3; axis++)
+            {
+                Assert.Equal((short)8, BinaryPrimitives.ReadInt16LittleEndian(
                 data.AsSpan(draw.VertexOffset + vertex * draw.Stride + draw.Stride - 6 + axis * 2)));
+            }
+        }
+
         AssertParsedMatchesRaw(data, trace, PspGeMeshFile.Parse(data), true);
         Assert.Equal(0, ParseDocument(path).TriangleCount);
     }
@@ -196,7 +230,11 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
             {
                 candidates++;
                 var data = File.ReadAllBytes(file);
-                if (data.AsSpan().IndexOf(new byte[] { 0xBE, 0xBA, 0xED, 0xC0 }) < 0) continue;
+                if (data.AsSpan().IndexOf(new byte[] { 0xBE, 0xBA, 0xED, 0xC0 }) < 0)
+                {
+                    continue;
+                }
+
                 var trace = ReadUniqueTrace(data);
                 accepted++;
                 nonemptyDraws += trace.Draws.Count;
@@ -209,11 +247,20 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
                     local++;
                     Increment(profiles, state.Blend!.Value);
                     Increment(tuples, $"{build}/{Hex(state.Blend)}/{Hex(state.BlendFixA)}/{Hex(state.BlendFixB)}");
-                    Increment(textureBoundaries, state.TextureEnable != 1 ? "untextured"
-                        : state.MapMode == 0 ? "authored" : "generated");
+                    var textureBoundary = state switch
+                    {
+                        { TextureEnable: not 1 } => "untextured",
+                        { MapMode: 0 } => "authored",
+                        _ => "generated"
+                    };
+                    Increment(textureBoundaries, textureBoundary);
                 }
 
-                if (local == 0) continue;
+                if (local == 0)
+                {
+                    continue;
+                }
+
                 filesInBuild++;
                 drawsInBuild += local;
             }
@@ -262,7 +309,7 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         {
             foreach (var entry in entries.Split(' '))
             {
-                var fields = entry.Split('/', ':');
+                var fields = entry.Split(EntrySeparators);
 
                 static string Expand(string value)
                 {
@@ -286,14 +333,16 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
     {
         return new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path), FileName = Path.GetFileName(path),
-            OutputStem = "blend-witness", SourceKind = ModelSourceKind.XbxScene
+            Source = new FileSystemAssetSource(path),
+            FileName = Path.GetFileName(path),
+            OutputStem = "blend-witness",
+            SourceKind = ModelSourceKind.XbxScene
         });
     }
 
     private static bool IsCandidate(string path)
     {
-        return new[] { ".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl" }
+        return ModelExtensions
             .Any(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -320,19 +369,43 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         Assert.Equal(0xFF0007u, state.AlphaTest.Value & 0xFF0007u);
         Assert.Contains(state.Blend, new uint?[] { 0xAA, 0xA2, 0x2A2, 0x2AA, 0x2A });
         var df = state.Blend!.Value;
-        if ((df & 15) == 10) Assert.NotNull(state.BlendFixA);
-        if (((df >> 4) & 15) == 10) Assert.NotNull(state.BlendFixB);
-        if (df is 0xA2 or 0x2A2 or 0x2AA) Assert.Equal(0xFFFFFFu, state.BlendFixB);
-        if (df == 0x2A) Assert.Equal(0u, state.BlendFixA);
+        if ((df & 15) == 10)
+        {
+            Assert.NotNull(state.BlendFixA);
+        }
+
+        if (((df >> 4) & 15) == 10)
+        {
+            Assert.NotNull(state.BlendFixB);
+        }
+
+        if (df is 0xA2 or 0x2A2 or 0x2AA)
+        {
+            Assert.Equal(0xFFFFFFu, state.BlendFixB);
+        }
+
+        if (df == 0x2A)
+        {
+            Assert.Equal(0u, state.BlendFixA);
+        }
+
         if (df == 0xAA)
+        {
             Assert.True(state.BlendFixB == 0xFFFFFF || (state.BlendFixA ^ state.BlendFixB) == 0xFFFFFF);
+        }
     }
 
     private static void AssertJsonWord(JsonElement state, string name, uint? expected)
     {
         var actual = state.GetProperty(name);
-        if (expected.HasValue) Assert.Equal(expected.Value, actual.GetUInt32());
-        else Assert.Equal(JsonValueKind.Null, actual.ValueKind);
+        if (expected.HasValue)
+        {
+            Assert.Equal(expected.Value, actual.GetUInt32());
+        }
+        else
+        {
+            Assert.Equal(JsonValueKind.Null, actual.ValueKind);
+        }
     }
 
     private static void AssertParsedMatchesRaw(byte[] data, RawTrace trace, PspGeMeshFile parsed,
@@ -349,7 +422,11 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
             var draw = trace.Draws[i];
             Assert.Equal(draw.State, states[meshes[i].MaterialChecksum]);
             Assert.Equal(draw.Count, meshes[i].Vertices.Length);
-            if (!checkVertexColors) continue;
+            if (!checkVertexColors)
+            {
+                continue;
+            }
+
             for (var vertex = 0; vertex < draw.Count; vertex++)
             {
                 var rgba = BinaryPrimitives.ReadUInt16LittleEndian(
@@ -366,15 +443,17 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         var result = new byte[texture.Width * texture.Height * 4];
         var rowBytes = texture.Pitch * (texture.Format == 4 ? 4 : 8) / 8;
         for (var y = 0; y < texture.Height; y++)
-        for (var x = 0; x < texture.Width; x++)
         {
-            var byteX = texture.Format == 4 ? x / 2 : x;
-            var tiled = y / 8 * (rowBytes / 16) * 128 + byteX / 16 * 128 + y % 8 * 16 + byteX % 16;
-            var packed = data[trace.TextureBlob + texture.Address + tiled];
-            var index = texture.Format == 4 ? (packed >> ((x & 1) * 4)) & 15 : packed;
-            Assert.True(index * 4 + 4 <= texture.PaletteBytes);
-            data.AsSpan(trace.TextureBlob + texture.Palette + index * 4, 4)
-                .CopyTo(result.AsSpan((y * texture.Width + x) * 4));
+            for (var x = 0; x < texture.Width; x++)
+            {
+                var byteX = texture.Format == 4 ? x / 2 : x;
+                var tiled = y / 8 * (rowBytes / 16) * 128 + byteX / 16 * 128 + y % 8 * 16 + byteX % 16;
+                var packed = data[trace.TextureBlob + texture.Address + tiled];
+                var index = texture.Format == 4 ? (packed >> ((x & 1) * 4)) & 15 : packed;
+                Assert.True(index * 4 + 4 <= texture.PaletteBytes);
+                data.AsSpan(trace.TextureBlob + texture.Palette + index * 4, 4)
+                    .CopyTo(result.AsSpan((y * texture.Width + x) * 4));
+            }
         }
 
         return result;
@@ -388,19 +467,26 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         var found = new List<RawTrace>();
         for (var offset = 0; offset <= data.Length - 64; offset += 4)
         {
-            if (Read32(data, offset) != 0xC0EDBABE) continue;
+            if (Read32(data, offset) != 0xC0EDBABE)
+            {
+                continue;
+            }
+
             try
             {
                 found.Add(ReadTrace(data, offset));
             }
             catch (InvalidDataException)
             {
+                // This candidate is not a complete trace; continue scanning other offsets.
             }
             catch (OverflowException)
             {
+                // This candidate is not a complete trace; continue scanning other offsets.
             }
             catch (ArgumentOutOfRangeException)
             {
+                // This candidate is not a complete trace; continue scanning other offsets.
             }
         }
 
@@ -421,7 +507,7 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
         var vbBytes = Header(36);
         var dl = Header(44);
         var dlBytes = Header(48);
-        Require(new[] { 28, 40, 52, 60 }.All(offset => Header(offset) == 0));
+        Require(ReservedHeaderOffsets.All(offset => Header(offset) == 0));
         Require(first >= 96 && first <= texture && first % 16 == 0 && texture % 16 == 0);
         Require(vb % 4 == 0 && dl % 4 == 0 && dlBytes % 4 == 0);
         Require(checked(texture + textureBytes) == dl && checked(dl + dlBytes) == vb);
@@ -452,7 +538,11 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
                 group = 0;
             }
 
-            if (command != 4) continue;
+            if (command != 4)
+            {
+                continue;
+            }
+
             Require(registers[0x12].HasValue && ((argument >> 16) & 7) is 3 or 4);
             var vtype = registers[0x12]!.Value;
             var tc = (int)(vtype & 3);
@@ -512,7 +602,10 @@ public sealed class PspGeBlendProjectionContractTests(TestPaths paths)
 
     private static void Require(bool condition)
     {
-        if (!condition) throw new InvalidDataException("Raw PSP witness grammar mismatch");
+        if (!condition)
+        {
+            throw new InvalidDataException("Raw PSP witness grammar mismatch");
+        }
     }
 
     private sealed record RawTrace(int Payload, int TextureBlob, List<RawDraw> Draws, HashSet<int> Commands);

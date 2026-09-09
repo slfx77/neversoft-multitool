@@ -193,7 +193,7 @@ public static class ErzDecoder
                     // Bit-reverse the canonical code accumulator (0x17E4).
                     var t5 = (t2 << 16) | (t2 >> 16);
                     var reversed = 0u;
-                    for (var bit = t1 - 1;; bit--) // 0x17FC
+                    for (var bit = t1 - 1; bit >= 0; bit--) // 0x17FC
                     {
                         reversed &= 0xFFFF;
                         var top = t5 & 0x8000;
@@ -204,10 +204,6 @@ public static class ErzDecoder
                             reversed |= 0x8000;
                         }
 
-                        if (bit == 0)
-                        {
-                            break;
-                        }
                     }
 
                     reversed >>= 16 - t1; // 0x1828
@@ -385,6 +381,8 @@ public static class ErzDecoder
     ///     The v2 core. Registers keep their MIPS names in comments; control
     ///     flow mirrors the ROM's basic blocks (labels = RAM addresses).
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "BadControlBracesIndent",
+        Justification = "Native-address labels use the formatter's label indentation, one level outside their statements.")]
     private static byte[] DecodeV2(byte[] block)
     {
         var decompressedSize = GetDecompressedSize(block);
@@ -405,8 +403,6 @@ public static class ErzDecoder
         var output = new byte[decompressedSize];
         var i = HeaderSize; // v1 — stream pointer
         var o = 0; // a1 — output pointer
-        int t0 = 0, t1 = 0, t4;
-        int t6; // match source (output index)
 
         byte NextByte()
         {
@@ -432,11 +428,10 @@ public static class ErzDecoder
         // sentinel, pre-extract one bit.
         var t2 = NextByte() * 2 + 1; // (B << 1) | marker
         t2 += t2;
-        var t7 = (t2 >> 8) & 1;
 
-        L1110: // main dispatch: 0 = literal byte, 1 = match/control
+    L1110: // main dispatch: 0 = literal byte, 1 = match/control
         t2 += t2;
-        t7 = (t2 >> 8) & 1;
+        var t7 = (t2 >> 8) & 1;
         if (t7 != 0)
         {
             goto L1148;
@@ -452,7 +447,7 @@ public static class ErzDecoder
             goto L1110;
         }
 
-        L1148:
+    L1148:
         t2 &= 0xFF;
         if (t2 == 0)
         {
@@ -468,8 +463,8 @@ public static class ErzDecoder
         }
 
         // 0x1154: begin match decode
-        t0 = 2;
-        t1 = 0;
+        var t0 = 2;
+        var t1 = 0;
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF; // 0x115C
@@ -523,7 +518,7 @@ public static class ErzDecoder
         t0 += 8;
         goto LFA0;
 
-        LF28: // gamma-style length accumulation into t0
+    LF28: // gamma-style length accumulation into t0
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF;
@@ -559,7 +554,6 @@ public static class ErzDecoder
         } // 0xE28
 
         t0 = t0 + t0 + t7; // 0xF84
-        t7 = (t0 >> 16) & 1;
         if (t0 == 9)
         {
             goto LEB4;
@@ -611,7 +605,7 @@ public static class ErzDecoder
 
         t1 += 1; // 0x1008
 
-        L100C:
+    L100C:
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF;
@@ -622,23 +616,22 @@ public static class ErzDecoder
         } // 0xE98
 
         t1 = t1 + t1 + t7; // 0x1024
-        t7 = (t1 >> 16) & 1;
 
-        L1034: // byte-swap the low 16 bits of the accumulated distance high part
-        t4 = (t1 << 8) & 0xFF00;
-        t1 = (int)((uint)t1 >> 8) | t4;
+    L1034: // byte-swap the low 16 bits of the accumulated distance high part
+        var t4 = (t1 << 8) & 0xFF00;
+        t1 = (t1 >>> 8) | t4;
 
-        L1044: // low distance byte from the stream; copy the match
+    L1044: // low distance byte from the stream; copy the match
         var s3 = t1 & 0xFF00;
         t1 = NextByte() | s3;
-        t6 = o - t1 - 1;
+        var t6 = o - t1 - 1; // match source (output index)
         if (t6 < 0)
         {
             throw new InvalidDataException("ERZ match before start of output");
         }
 
         t7 = t0 & 1; // 0x1060
-        t0 = (int)((uint)t0 >> 1);
+        t0 >>>= 1;
         if (t7 != 0)
         {
             Put(output[t6]); // 0x1070
@@ -662,7 +655,7 @@ public static class ErzDecoder
 
         goto L1110;
 
-        L10B8: // pairwise match copy (overlap-safe: byte loads/stores)
+    L10B8: // pairwise match copy (overlap-safe: byte loads/stores)
         do
         {
             var b0 = output[t6];
@@ -675,7 +668,7 @@ public static class ErzDecoder
 
         goto L1110;
 
-        L11DC: // extended distance: one more accumulated bit, then |= 4
+    L11DC: // extended distance: one more accumulated bit, then |= 4
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF;
@@ -686,7 +679,6 @@ public static class ErzDecoder
         } // 0x1284
 
         t1 = t1 + t1 + t7; // 0x11F4
-        t7 = (t1 >> 16) & 1;
         t1 |= 4;
         t2 += t2;
         t7 = (t2 >> 8) & 1;
@@ -704,7 +696,7 @@ public static class ErzDecoder
 
         goto L100C;
 
-        L12BC: // end-of-stream escape: one bit decides continue vs exit
+    L12BC: // end-of-stream escape: one bit decides continue vs exit
         t2 += t2;
         t7 = (t2 >> 8) & 1;
         t2 &= 0xFF;
@@ -728,7 +720,7 @@ public static class ErzDecoder
 
         return output;
 
-        LEB4: // length == 9 escape: 4 more bits, then a 4-byte-aligned raw run
+    LEB4: // length == 9 escape: 4 more bits, then a 4-byte-aligned raw run
         t0 = 3;
         do
         {
@@ -742,7 +734,6 @@ public static class ErzDecoder
             } // 0xDD4
 
             t1 = t1 + t1 + t7; // 0xED0
-            t7 = (t1 >> 16) & 1;
             t0 -= 1;
         } while (t0 >= 0);
 

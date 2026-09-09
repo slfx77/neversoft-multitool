@@ -97,7 +97,7 @@ internal static class SmafAudio
                 throw new ArgumentException("Output stem must be a filename without path components.", nameof(stem));
             }
 
-            if (source is ArchiveAssetSource archive && archive.Entry.Size > SmafFile.MaximumBytes)
+            if (source is ArchiveAssetSource { Entry.Size: > SmafFile.MaximumBytes })
             {
                 throw new InvalidDataException("SMAF input exceeds one MiB.");
             }
@@ -152,7 +152,7 @@ internal static class SmafAudio
                 json.CopyTo(output);
             }, token);
             return new AudioConvertResult
-                { Success = true, SamplesWritten = 1, Notice = SmafPortableFmRenderer.Notice };
+            { Success = true, SamplesWritten = 1, Notice = SmafPortableFmRenderer.Notice };
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or
                                        ArgumentException or NotSupportedException or OverflowException)

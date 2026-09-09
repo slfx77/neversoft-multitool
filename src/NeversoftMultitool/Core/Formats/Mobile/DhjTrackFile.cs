@@ -15,8 +15,8 @@ public sealed class DhjTrackFile
     public required string[] Textures { get; init; }
     public required Binding Sky { get; init; }
     public required Binding[] Models { get; init; }
-    public required Collision[] CollisionModels { get; init; }
-    public required Auxiliary[] AuxiliaryModels { get; init; }
+    public required CollisionModel[] CollisionModels { get; init; }
+    public required AuxiliaryModel[] AuxiliaryModels { get; init; }
     public required Cell[] Cells { get; init; }
     public required PathRecord[] Paths { get; init; }
     public required NavigationNode[] Navigation { get; init; }
@@ -31,13 +31,13 @@ public sealed class DhjTrackFile
         }
 
         var r = new Reader(data, token);
-        var grid = r.Pair();
+        var grid = r.ReadPair();
         if (grid.X is < 1 or > 2048 || grid.Y is < 1 or > 2048 || (long)grid.X * grid.Y > 1_000_000)
         {
             throw Invalid("Invalid grid dimensions");
         }
 
-        var startCell = r.Pair();
+        var startCell = r.ReadPair();
         if (startCell.X >= grid.X || startCell.Y >= grid.Y)
         {
             throw Invalid("Starting cell is outside the grid");
@@ -51,14 +51,14 @@ public sealed class DhjTrackFile
             textures[i] = r.Name() + ".bmp";
         }
 
-        var sky = r.Binding(textures, false);
+        var sky = r.ReadBinding(textures, false);
         var models = new Binding[r.Count8(5)];
         for (var i = 0; i < models.Length; i++)
         {
-            models[i] = r.Binding(textures, true);
+            models[i] = r.ReadBinding(textures, true);
         }
 
-        var collision = new Collision[r.Count8(7)];
+        var collision = new CollisionModel[r.Count8(7)];
         for (var i = 0; i < collision.Length; i++)
         {
             var offset = r.Position;
@@ -79,16 +79,16 @@ public sealed class DhjTrackFile
                 }
             }
 
-            collision[i] = new Collision(offset, flag, vertices, triangles, extras);
+            collision[i] = new CollisionModel(offset, flag, vertices, triangles, extras);
         }
 
-        var auxiliary = new Auxiliary[r.Count8(4)];
+        var auxiliary = new AuxiliaryModel[r.Count8(4)];
         for (var i = 0; i < auxiliary.Length; i++)
         {
             var offset = r.Position;
             var vertexCount = r.U16();
             var triangleCount = r.U16();
-            auxiliary[i] = new Auxiliary(offset, r.Vectors16(vertexCount), r.Triangles(triangleCount, vertexCount));
+            auxiliary[i] = new AuxiliaryModel(offset, r.Vectors16(vertexCount), r.Triangles(triangleCount, vertexCount));
         }
 
         var cells = new Cell[r.Count32(7)];
@@ -96,7 +96,7 @@ public sealed class DhjTrackFile
         for (var i = 0; i < cells.Length; i++)
         {
             var offset = r.Position;
-            var xy = r.Pair();
+            var xy = r.ReadPair();
             if (xy.X >= grid.X || xy.Y >= grid.Y || !occupied.Add(xy))
             {
                 throw Invalid("Duplicate or out-of-grid cell");
@@ -134,7 +134,7 @@ public sealed class DhjTrackFile
             {
                 var entry = r.Position;
                 var index = r.U8();
-                var raw = r.Pair();
+                var raw = r.ReadPair();
                 if (index >= auxiliary.Length)
                 {
                     throw Invalid("Placed auxiliary index is outside its table");
@@ -153,7 +153,7 @@ public sealed class DhjTrackFile
             var refs = new Pair[r.Count32(4)];
             for (var j = 0; j < refs.Length; j++)
             {
-                refs[j] = r.Pair();
+                refs[j] = r.ReadPair();
                 if (!occupied.Contains(refs[j]))
                 {
                     throw Invalid("Path refers to an absent cell");
@@ -174,7 +174,7 @@ public sealed class DhjTrackFile
         {
             var offset = r.Position;
             var position = r.Vector32();
-            var raw = r.Pair();
+            var raw = r.ReadPair();
             var links = new int[r.Count8(2)];
             for (var j = 0; j < links.Length; j++)
             {
@@ -195,9 +195,19 @@ public sealed class DhjTrackFile
 
         return new DhjTrackFile
         {
-            GridSize = grid, StartCell = startCell, StartPosition = start, StartRotationRaw = rotation,
-            Textures = textures, Sky = sky, Models = models, CollisionModels = collision, AuxiliaryModels = auxiliary,
-            Cells = cells, Paths = paths, Navigation = nodes, ParsedEnd = r.Position
+            GridSize = grid,
+            StartCell = startCell,
+            StartPosition = start,
+            StartRotationRaw = rotation,
+            Textures = textures,
+            Sky = sky,
+            Models = models,
+            CollisionModels = collision,
+            AuxiliaryModels = auxiliary,
+            Cells = cells,
+            Paths = paths,
+            Navigation = nodes,
+            ParsedEnd = r.Position
         };
     }
 
@@ -212,14 +222,14 @@ public sealed class DhjTrackFile
 
     public sealed record Binding(int Offset, string Model, int TextureIndex, string Texture, int? CullingRadius);
 
-    public sealed record Collision(
+    public sealed record CollisionModel(
         int Offset,
         int Flag,
         Vector[] Vertices,
         Vector[] Triangles,
-        short[][] UnusedSixShortRecords);
+        IReadOnlyList<short[]> UnusedSixShortRecords);
 
-    public sealed record Auxiliary(int Offset, Vector[] Vertices, Vector[] Triangles);
+    public sealed record AuxiliaryModel(int Offset, Vector[] Vertices, Vector[] Triangles);
 
     public sealed record Placement(
         int Offset,
@@ -238,13 +248,12 @@ public sealed class DhjTrackFile
     private ref struct Reader(ReadOnlySpan<byte> data, CancellationToken token)
     {
         private readonly ReadOnlySpan<byte> _data = data;
-        private readonly CancellationToken _token = token;
         private int _records;
         public int Position { get; private set; }
 
         private void Require(int count)
         {
-            _token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             if (count < 0 || count > _data.Length - Position)
             {
                 throw Invalid("Truncated field");
@@ -326,7 +335,7 @@ public sealed class DhjTrackFile
             return Records((int)count, minimum);
         }
 
-        public Pair Pair()
+        public Pair ReadPair()
         {
             return new Pair(U16(), U16());
         }
@@ -400,7 +409,7 @@ public sealed class DhjTrackFile
             return "data/3d/" + name;
         }
 
-        public Binding Binding(string[] textures, bool hasRadius)
+        public Binding ReadBinding(string[] textures, bool hasRadius)
         {
             var offset = Position;
             var name = Name() + ".mbac";

@@ -16,7 +16,7 @@ public sealed class N64RenderBankFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return assets
             .Where(static asset => asset.Path.StartsWith("group2/", StringComparison.Ordinal))
             .ToDictionary(static asset => asset.Path, static asset => asset.Data);

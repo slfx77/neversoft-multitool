@@ -28,19 +28,19 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
             foreach (var source in expected.GetProperty("sources").EnumerateArray())
             {
                 locations++;
-                var sourcePath = Path.Combine(root!, source.GetProperty("path").GetString()!);
+                var sourcePath = Path.Combine(root, source.GetProperty("path").GetString()!);
                 var bytes = File.ReadAllBytes(sourcePath);
                 if (source.TryGetProperty("bundle", out var bundleName))
                 {
                     Assert.Equal(source.GetProperty("packageSha256").GetString(), Hash(bytes));
                     using var jar = ArchiveFileSystem.TryOpen(sourcePath);
                     Assert.NotNull(jar);
-                    var bundleEntry = Assert.Single(jar.Entries.Where(entry => entry.Name == bundleName.GetString()));
+                    var bundleEntry = Assert.Single(jar.Entries, entry => entry.Name == bundleName.GetString());
                     Assert.Equal(source.GetProperty("bundleSha256").GetString(), Hash(jar.ReadEntry(bundleEntry)));
                     using var bundle = jar.TryOpenNested(bundleEntry);
                     Assert.NotNull(bundle);
                     var name = $"resource_{source.GetProperty("resourceId").GetInt32():D3}_type_02.ott";
-                    var entry = Assert.Single(bundle.Entries.Where(entry => entry.Name == name));
+                    var entry = Assert.Single(bundle.Entries, entry => entry.Name == name);
                     Assert.Equal(source.GetProperty("offset").GetInt32(), entry.Offset);
                     bytes = bundle.ReadEntry(entry);
                 }
@@ -49,7 +49,7 @@ public sealed class NokiaOtaAudioCorpusTests(TestPaths paths)
                 {
                     Assert.Equal(source.GetProperty("classSha256").GetString(), Hash(bytes));
                     var tone = Assert.Single(ThugGameMidletEmbeddedAudio.Parse(bytes).Tones
-                        .Where(t => t.Field == field.GetString()));
+, t => t.Field == field.GetString());
                     Assert.Equal(source.GetProperty("classFileOffset").GetInt32(), tone.ClassFileOffset);
                     bytes = tone.Bytes;
                 }

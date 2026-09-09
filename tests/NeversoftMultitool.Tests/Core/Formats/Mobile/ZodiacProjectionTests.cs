@@ -46,8 +46,8 @@ public sealed class ZodiacProjectionTests(TestPaths paths)
     [Fact]
     public void UnknownSourceCannotAcquireProfileAndCancellationPrecedesHashing()
     {
-        Assert.Throws<NotSupportedException>(() => ZodiacProjection.ReadProfiles([]));
-        Assert.Throws<NotSupportedException>(() => ZodiacProjection.ReadProfiles(ZodiacNativeFixture.Image()));
+        Assert.Throws<NotSupportedException>(() => ZodiacProjection.ReadProfiles([], TestContext.Current.CancellationToken));
+        Assert.Throws<NotSupportedException>(() => ZodiacProjection.ReadProfiles(ZodiacNativeFixture.Image(), TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => ZodiacProjection.ReadProfiles([], new CancellationToken(true)));
     }
 
@@ -75,21 +75,27 @@ public sealed class ZodiacProjectionTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("parent_image_size")[1].GetInt32(), profile.ImageHeight);
             using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             foreach (var rail in level.Rails)
-            foreach (var point in new[] { rail.P0, rail.P1, rail.Centre })
             {
-                var actual = profile.ProjectRaw(point);
-                var data = new byte[12];
-                BinaryPrimitives.WriteInt32LittleEndian(data, actual.FixedU);
-                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), actual.FixedV);
-                BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), actual.FixedDepth);
-                digest.AppendData(data);
-                all.AppendData(data);
-                count++;
+                foreach (var point in new[] { rail.P0, rail.P1, rail.Centre })
+                {
+                    var actual = profile.ProjectRaw(point);
+                    var data = new byte[12];
+                    BinaryPrimitives.WriteInt32LittleEndian(data, actual.FixedU);
+                    BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), actual.FixedV);
+                    BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(8), actual.FixedDepth);
+                    digest.AppendData(data);
+                    all.AppendData(data);
+                    count++;
+                }
             }
 
             Assert.Equal(expected.GetProperty("projected_fixed_points_sha256").GetString(),
                 Convert.ToHexStringLower(digest.GetHashAndReset()));
-            if (index == 7) continue;
+            if (index == 7)
+            {
+                continue;
+            }
+
             var svg = XDocument.Parse(Encoding.UTF8.GetString(ZodiacProjection.WriteRailSvg(profile, level, token)));
             XNamespace ns = "http://www.w3.org/2000/svg";
             Assert.Equal(expected.GetProperty("rail_count").GetInt32(), svg.Descendants(ns + "g").Count());
@@ -122,7 +128,7 @@ public sealed class ZodiacProjectionTests(TestPaths paths)
         Assert.Throws<OperationCanceledException>(() =>
             ZodiacProjection.WriteRailSvg(bindings[0].Projection, source.Levels[0], new CancellationToken(true)));
         var first = bindings[0].Entry;
-        // The initial token is a literal header run. Changing its data keeps LVC well formed but changes the authored revision.
+        // The initial token is a literal header run. Changing its data keeps LVC well-formed but changes the authored revision.
         archive[checked((int)first.Offset + 6)] ^= 1;
         Assert.Throws<NotSupportedException>(() => ZodiacProjection.ReadSceneArchive(source.ArmImage, archive, token));
     }
@@ -137,12 +143,12 @@ public sealed class ZodiacProjectionTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().FirstOrDefault(row =>
             row.GetProperty("status").GetString() == "imported" &&
             row.GetProperty("title").GetProperty("id").GetString() == "thps4-zodiac");
         Assert.SkipWhen(variant.ValueKind == JsonValueKind.Undefined, "Imported Zodiac corpus unavailable.");
-        var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
+        var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
         return File.ReadAllBytes(Directory.GetFiles(directory, "THSL.dat", SearchOption.AllDirectories).Single());
     }
 }

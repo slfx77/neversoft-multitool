@@ -201,7 +201,9 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
         var weights = ReadFloats(archive, channel.GetProperty("WeightsBuffer").GetString()!);
         Assert.Equal(18 * 18, weights.Length);
         for (var key = 0; key < 18; key++)
+        {
             Assert.Equal(1f, weights.Skip(key * 18).Take(18).Sum());
+        }
 
         var times = ReadFloats(archive, channel.GetProperty("TimesBuffer").GetString()!);
         Assert.Equal(18, times.Length);
@@ -234,7 +236,7 @@ public sealed class BlendMorphPackageWriterTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(GbaBuild, GbaRomName);
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var model = GbaSkaterModel.TryLocate(rom);
         Assert.NotNull(model);
 

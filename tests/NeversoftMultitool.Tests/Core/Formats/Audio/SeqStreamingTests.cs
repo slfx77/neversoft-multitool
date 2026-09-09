@@ -5,8 +5,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 /// <summary>
 ///     Byte-exact streaming regressions against the frozen pre-streaming renderer.
-///     Synthetic songs hold notes for milliseconds, followed by the existing two-
-///     second release tail. This proves refactor parity, not native PS1 fidelity.
+///     Synthetic songs hold notes for milliseconds, followed by the existing
+///     two-second release tail. This proves refactor parity, not native PS1 fidelity.
 /// </summary>
 public sealed class SeqStreamingTests
 {
@@ -22,7 +22,11 @@ public sealed class SeqStreamingTests
             {
                 // Keep one-frame writes bounded to at most two simultaneous
                 // voices; overlapping/clipping voices have separate cases.
-                if (blockFrames == 1 && profile == "tempo-controls-overlap") continue;
+                if (blockFrames == 1 && profile == "tempo-controls-overlap")
+                {
+                    continue;
+                }
+
                 yield return [profile, blockFrames];
             }
         }
@@ -65,7 +69,10 @@ public sealed class SeqStreamingTests
         // A quiet early voice finishes before eight loud voices begin well
         // after the first 27/127-frame block. Per-block normalization is wrong.
         for (var voice = 0; voice < 8; voice++)
+        {
             events.Add(Event(256, SeqEventType.NoteOn, 60, 127));
+        }
+
         events.Add(Event(511, SeqEventType.NoteOff, 60, 0));
         events.Add(Event(600, SeqEventType.EndOfTrack, 0, 0));
         var song = Song([.. events]);
@@ -79,10 +86,10 @@ public sealed class SeqStreamingTests
         Assert.True(quietPrefix > 0 && quietPrefix * 4 < unscaledPrefix,
             "The fixture must make a later clipping peak attenuate the earlier quiet prefix.");
         Assert.InRange(expected.Max(static sample => Math.Abs((int)sample)), 32_766, 32_767);
-        Assert.Equal(expected, SeqSynthesizer.Render(song, bank));
+        Assert.Equal(expected, SeqSynthesizer.Render(song, bank, cancellationToken: TestContext.Current.CancellationToken));
 
         using var wave = new MemoryStream();
-        Assert.Equal(expected.Length / 2, SeqSynthesizer.WriteWave(wave, song, bank, blockFrames: blockFrames));
+        Assert.Equal(expected.Length / 2, SeqSynthesizer.WriteWave(wave, song, bank, blockFrames: blockFrames, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(BuildExpectedWave(expected), wave.ToArray());
     }
 
@@ -95,12 +102,12 @@ public sealed class SeqStreamingTests
         using var first = new MemoryStream();
         using var second = new MemoryStream();
 
-        SeqSynthesizer.WriteWave(first, fixture.Seq, fixture.Vab, blockFrames: 27);
-        SeqSynthesizer.WriteWave(second, fixture.Seq, fixture.Vab, blockFrames: 8192);
+        SeqSynthesizer.WriteWave(first, fixture.Seq, fixture.Vab, blockFrames: 27, cancellationToken: TestContext.Current.CancellationToken);
+        SeqSynthesizer.WriteWave(second, fixture.Seq, fixture.Vab, blockFrames: 8192, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(expectedWave, first.ToArray());
         Assert.Equal(expectedWave, second.ToArray());
-        Assert.Equal(expected, SeqSynthesizer.Render(fixture.Seq, fixture.Vab));
+        Assert.Equal(expected, SeqSynthesizer.Render(fixture.Seq, fixture.Vab, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -111,8 +118,8 @@ public sealed class SeqStreamingTests
         using var stream = new MemoryStream();
 
         Assert.Null(SeqReferenceRenderer.Render(song, bank));
-        Assert.Null(SeqSynthesizer.Render(song, bank));
-        Assert.Null(SeqSynthesizer.WriteWave(stream, song, bank, blockFrames: 27));
+        Assert.Null(SeqSynthesizer.Render(song, bank, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Null(SeqSynthesizer.WriteWave(stream, song, bank, blockFrames: 27, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, stream.Length);
         Assert.True(stream.CanWrite);
     }
@@ -151,8 +158,10 @@ public sealed class SeqStreamingTests
             "tempo-controls-overlap" => new Fixture(
                 new SeqFile
                 {
-                    Resolution = 480, InitialTempoMicroseconds = 500_000,
-                    TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2,
+                    Resolution = 480,
+                    InitialTempoMicroseconds = 500_000,
+                    TimeSignatureNumerator = 4,
+                    TimeSignatureDenominatorPower = 2,
                     Events =
                     [
                         Event(0, SeqEventType.Control, 10, 80), Event(0, SeqEventType.NoteOn, 60, 70),
@@ -174,8 +183,11 @@ public sealed class SeqStreamingTests
     {
         return new SeqFile
         {
-            Resolution = 44_100, InitialTempoMicroseconds = 1_000_000,
-            TimeSignatureNumerator = 4, TimeSignatureDenominatorPower = 2, Events = events
+            Resolution = 44_100,
+            InitialTempoMicroseconds = 1_000_000,
+            TimeSignatureNumerator = 4,
+            TimeSignatureDenominatorPower = 2,
+            Events = events
         };
     }
 
@@ -185,9 +197,9 @@ public sealed class SeqStreamingTests
     }
 
     private static VabProgramSet BuildBank(bool loops = true, byte programSlot = 0, byte masterVolume = 127,
-        params Tone[] tones)
+        Tone[]? tones = null)
     {
-        var selected = tones.Length == 0 ? [new Tone(127, 64, 60, 0, 0x000F, 0x0010)] : tones;
+        var selected = tones is { Length: > 0 } ? tones : [new Tone(127, 64, 60, 0, 0x000F, 0x0010)];
         const int sizeTable = 0x820 + 0x200;
         const int pcmOffset = sizeTable + 512;
         var data = new byte[pcmOffset + 48];
@@ -250,7 +262,10 @@ public sealed class SeqStreamingTests
         "data"u8.CopyTo(wave.AsSpan(36));
         BinaryPrimitives.WriteUInt32LittleEndian(wave.AsSpan(40), checked((uint)payloadLength));
         for (var i = 0; i < pcm.Length; i++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(wave.AsSpan(44 + i * 2), pcm[i]);
+        }
+
         return wave;
     }
 

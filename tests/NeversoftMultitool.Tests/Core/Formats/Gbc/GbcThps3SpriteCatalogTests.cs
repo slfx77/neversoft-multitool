@@ -12,7 +12,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     [Fact]
     public void All3392SourceFramesInFourOrientationsMatchIndependentRastersAndAnchors()
     {
-        var catalog = GbcThps3SpriteCatalog.Load(LoadRom());
+        var catalog = GbcThps3SpriteCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden("GbcThps3Sprites.json");
         Assert.Equal(6, catalog.Contexts.Count);
         Assert.Equal(GbcThps3SpriteCatalog.SupportedSha256, golden.RootElement.GetProperty("romSha256").GetString());
@@ -37,8 +37,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                     var layout = catalog.GetLayout(context.Index, frame.Index, flip);
                     AssertLayout(raster, layout);
                     using var image = flip == 0
-                        ? catalog.RenderFrame(context.Index, frame.Index)
-                        : catalog.RenderFrameTransformed(context.Index, frame.Index, flip);
+                        ? catalog.RenderFrame(context.Index, frame.Index, TestContext.Current.CancellationToken) : catalog.RenderFrameTransformed(context.Index, frame.Index, flip, token: TestContext.Current.CancellationToken);
                     Assert.Equal(layout.PixelWidth, image.Width);
                     Assert.Equal(layout.PixelHeight, image.Height);
                     Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -68,51 +67,53 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     [Fact]
     public void All3362SparseAnd27RawArtOwnersPreserveExactOriginalAndDecodedBytes()
     {
-        var catalog = GbcThps3SpriteCatalog.Load(LoadRom());
+        var catalog = GbcThps3SpriteCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden("GbcThps3Sprites.json");
         var compressed = 0;
         var raw = 0;
         var unique = new HashSet<(int Offset, int Bytes)>();
         foreach (var context in catalog.Contexts.Take(5))
-        foreach (var frame in context.Frames)
         {
-            var expected = golden.RootElement.GetProperty("contexts")[context.Index].GetProperty("frames")[frame.Index];
-            var template = frame.Reference.Template!;
-            var art = frame.Reference.Art!;
-            var expectedArt = expected.GetProperty("art");
-            Assert.Equal(expected.GetProperty("bank").GetByte(), template.Source.Bank);
-            Assert.Equal(expected.GetProperty("address").GetUInt16(), template.Source.Address);
-            Assert.Equal(expected.GetProperty("bytes").GetInt32(), template.Source.Bytes);
-            Assert.Equal(expected.GetProperty("sha256").GetString(), template.Source.Sha256);
-            Assert.Equal(template.Source.Sha256, Hash(catalog.ReadFrameSource(context.Index, frame.Index)));
-            Assert.Equal(expected.GetProperty("pieceCount").GetInt32(), template.PieceCount);
-            Assert.Equal(8 + 3 * template.PieceCount, template.Source.Bytes);
-            Assert.Equal(expectedArt.GetProperty("bank").GetByte(), art.StoredSource.Bank);
-            Assert.Equal(expectedArt.GetProperty("address").GetUInt16(), art.StoredSource.Address);
-            Assert.Equal(template.ArtBank, art.StoredSource.Bank);
-            Assert.Equal(template.ArtAddress, art.StoredSource.Address);
-            Assert.Equal(expectedArt.GetProperty("romOffset").GetInt32(), art.StoredSource.RomOffset);
-            Assert.Equal(expectedArt.GetProperty("storedBytes").GetInt32(), art.StoredSource.Bytes);
-            Assert.Equal(expectedArt.GetProperty("storedSha256").GetString(), art.StoredSource.Sha256);
-            Assert.Equal(art.StoredSource.Sha256, Hash(catalog.ReadStoredArt(context.Index, frame.Index)));
-            Assert.Equal(expectedArt.GetProperty("compressed").GetBoolean(), art.IsCompressed);
-            Assert.Equal(expectedArt.GetProperty("decodedBytes").GetInt32(), art.DecodedBytes);
-            Assert.Equal(expectedArt.GetProperty("decodedSha256").GetString(), art.DecodedSha256);
-            var decoded = catalog.ReadDecodedArt(context.Index, frame.Index);
-            Assert.Equal(template.PieceCount * 32, decoded.Length);
-            Assert.Equal(art.DecodedBytes, decoded.Length);
-            Assert.Equal(art.DecodedSha256, Hash(decoded));
-            unique.Add((art.StoredSource.RomOffset, art.StoredSource.Bytes));
-            if (art.IsCompressed)
+            foreach (var frame in context.Frames)
             {
-                Assert.Equal(template.PieceCount * 4, art.FlagGroups);
-                compressed++;
-            }
-            else
-            {
-                Assert.Equal(0, art.FlagGroups);
-                Assert.Equal(catalog.ReadStoredArt(context.Index, frame.Index), decoded);
-                raw++;
+                var expected = golden.RootElement.GetProperty("contexts")[context.Index].GetProperty("frames")[frame.Index];
+                var template = frame.Reference.Template!;
+                var art = frame.Reference.Art!;
+                var expectedArt = expected.GetProperty("art");
+                Assert.Equal(expected.GetProperty("bank").GetByte(), template.Source.Bank);
+                Assert.Equal(expected.GetProperty("address").GetUInt16(), template.Source.Address);
+                Assert.Equal(expected.GetProperty("bytes").GetInt32(), template.Source.Bytes);
+                Assert.Equal(expected.GetProperty("sha256").GetString(), template.Source.Sha256);
+                Assert.Equal(template.Source.Sha256, Hash(catalog.ReadFrameSource(context.Index, frame.Index)));
+                Assert.Equal(expected.GetProperty("pieceCount").GetInt32(), template.PieceCount);
+                Assert.Equal(8 + 3 * template.PieceCount, template.Source.Bytes);
+                Assert.Equal(expectedArt.GetProperty("bank").GetByte(), art.StoredSource.Bank);
+                Assert.Equal(expectedArt.GetProperty("address").GetUInt16(), art.StoredSource.Address);
+                Assert.Equal(template.ArtBank, art.StoredSource.Bank);
+                Assert.Equal(template.ArtAddress, art.StoredSource.Address);
+                Assert.Equal(expectedArt.GetProperty("romOffset").GetInt32(), art.StoredSource.RomOffset);
+                Assert.Equal(expectedArt.GetProperty("storedBytes").GetInt32(), art.StoredSource.Bytes);
+                Assert.Equal(expectedArt.GetProperty("storedSha256").GetString(), art.StoredSource.Sha256);
+                Assert.Equal(art.StoredSource.Sha256, Hash(catalog.ReadStoredArt(context.Index, frame.Index)));
+                Assert.Equal(expectedArt.GetProperty("compressed").GetBoolean(), art.IsCompressed);
+                Assert.Equal(expectedArt.GetProperty("decodedBytes").GetInt32(), art.DecodedBytes);
+                Assert.Equal(expectedArt.GetProperty("decodedSha256").GetString(), art.DecodedSha256);
+                var decoded = catalog.ReadDecodedArt(context.Index, frame.Index);
+                Assert.Equal(template.PieceCount * 32, decoded.Length);
+                Assert.Equal(art.DecodedBytes, decoded.Length);
+                Assert.Equal(art.DecodedSha256, Hash(decoded));
+                unique.Add((art.StoredSource.RomOffset, art.StoredSource.Bytes));
+                if (art.IsCompressed)
+                {
+                    Assert.Equal(template.PieceCount * 4, art.FlagGroups);
+                    compressed++;
+                }
+                else
+                {
+                    Assert.Equal(0, art.FlagGroups);
+                    Assert.Equal(catalog.ReadStoredArt(context.Index, frame.Index), decoded);
+                    raw++;
+                }
             }
         }
 
@@ -124,7 +125,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     [Fact]
     public void EveryPointerBoundsByteAndPieceTripleMatchesIndependentSourceDigest()
     {
-        var catalog = GbcThps3SpriteCatalog.Load(LoadRom());
+        var catalog = GbcThps3SpriteCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden("GbcThps3SpriteSources.json");
         using var pointerStream = new MemoryStream();
         using var templateStream = new MemoryStream();
@@ -162,7 +163,11 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                 Assert.Equal(group.Table.RomOffset + reference.Index * 3, reference.Pointer.RomOffset);
                 pointers.Write(reference.Pointer.RomOffset);
                 pointers.Write(pointer);
-                if (reference.Template is not { } template) continue;
+                if (reference.Template is not { } template)
+                {
+                    continue;
+                }
+
                 templates.Write((byte)group.Index);
                 templates.Write((ushort)reference.Index);
                 templates.Write(template.BoundsBytes.ToArray());
@@ -185,7 +190,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     [Fact]
     public void AllGroupAnd135PlayerPalettesKeepRawTriplesSeparateFromTransparentPlaceholders()
     {
-        var catalog = GbcThps3SpriteCatalog.Load(LoadRom());
+        var catalog = GbcThps3SpriteCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var source = LoadGolden("GbcThps3SpriteSources.json");
         using var golden = LoadGolden("GbcThps3Sprites.json");
         foreach (var group in catalog.Groups)
@@ -195,14 +200,21 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                 catalog.ReadSource(group.Palette.RootPointer));
             Assert.Equal(expected.GetProperty("bank").GetByte(), group.Palette.Bank);
             Assert.Equal(expected.GetProperty("address").GetUInt16(), group.Palette.Address);
-            if (group.Index == 6) continue;
+            if (group.Index == 6)
+            {
+                continue;
+            }
+
             var raw = catalog.ReadGroupPaletteSource(group.Index);
             AssertSource(expected.GetProperty("source"), group.Palette.StoredSource!, raw);
             Assert.Equal(expected.GetProperty("rawHex").GetString(), Convert.ToHexStringLower(raw));
             Assert.Equal(expected.GetProperty("count").GetInt32(), group.Palette.PaletteCount);
             var packed = Convert.FromHexString(expected.GetProperty("packedHex").GetString()!);
             Assert.Equal(Hash(packed), group.Palette.PackedSha256);
-            if (group.Index < 6) Assert.Equal(packed, catalog.ReadPalette(group.Index));
+            if (group.Index < 6)
+            {
+                Assert.Equal(packed, catalog.ReadPalette(group.Index));
+            }
         }
 
         Assert.Equal(135, catalog.PlayerPaletteVariants.Count);
@@ -230,9 +242,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             Assert.Equal(packed, catalog.ReadPalette(1, variant.CharacterIndex, variant.MenuLevelIndex));
             foreach (var raster in expected.GetProperty("rasters").EnumerateArray())
             {
-                using var image = catalog.RenderFrameTransformed(raster.GetProperty("group").GetInt32(),
-                    raster.GetProperty("frame").GetInt32(), characterIndex: variant.CharacterIndex,
-                    menuLevelIndex: variant.MenuLevelIndex);
+                using var image = catalog.RenderFrameTransformed(raster.GetProperty("group").GetInt32(), raster.GetProperty("frame").GetInt32(), characterIndex: variant.CharacterIndex, menuLevelIndex: variant.MenuLevelIndex, token: TestContext.Current.CancellationToken);
                 Assert.Equal(raster.GetProperty("width").GetInt32(), image.Width);
                 Assert.Equal(raster.GetProperty("height").GetInt32(), image.Height);
                 Assert.Equal(raster.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -246,7 +256,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     [Fact]
     public void EverySourceTableAndInstructionEvidenceWindowRetainsIndependentBytes()
     {
-        var catalog = GbcThps3SpriteCatalog.Load(LoadRom());
+        var catalog = GbcThps3SpriteCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden("GbcThps3SpriteSources.json");
         Assert.Equal(21, catalog.SourceTables.Count);
         var expectedTables = golden.RootElement.GetProperty("sourceTables");
@@ -285,7 +295,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     [Fact]
     public void BalanceFramesKeepSharedUploadOwnershipAndRuntimeTextRemainsSeparate()
     {
-        var catalog = GbcThps3SpriteCatalog.Load(LoadRom());
+        var catalog = GbcThps3SpriteCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden("GbcThps3SpriteSources.json");
         using var artGolden = LoadGolden("GbcThps3SpriteExport.json");
         var balance = artGolden.RootElement.GetProperty("balanceSource");
@@ -302,7 +312,10 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
                      (catalog.BalanceUpload.Loader, "loader"), (catalog.BalanceUpload.Initializer, "initializer"),
                      (catalog.BalanceUpload.ActorConstructor, "actorConstructor")
                  })
+        {
             AssertSource(balance.GetProperty(pair.Item2), pair.Item1, catalog.ReadSource(pair.Item1));
+        }
+
         Assert.Equal(3, catalog.Groups[5].FramePointerCount);
         foreach (var frame in catalog.Groups[5].Frames)
         {
@@ -345,7 +358,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Null(catalog.Groups[6].Palette.PaletteCount);
         Assert.Throws<InvalidOperationException>(() => catalog.ReadFrameSource(6, 0));
         Assert.Throws<InvalidOperationException>(() => catalog.ReadGroupPaletteSource(6));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(6, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(6, 0, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDecodedArt(5, 3));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(5, 0, 0));
         Array.Fill(upload, (byte)0);
@@ -356,10 +369,10 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     public void SnapshotSourceMembershipSelectorBoundsAndCancellationAreEnforced()
     {
         Assert.False(GbcThps3SpriteCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcThps3SpriteCatalog.Load([]));
+        Assert.Throws<InvalidDataException>(() => GbcThps3SpriteCatalog.Load([], TestContext.Current.CancellationToken));
         var rom = LoadRom();
-        var catalog = GbcThps3SpriteCatalog.Load(rom);
-        using var before = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8);
+        var catalog = GbcThps3SpriteCatalog.Load(rom, TestContext.Current.CancellationToken);
+        using var before = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8, TestContext.Current.CancellationToken);
         var hash = Hash(Pixels(before));
         var unregistered = new GbcThps3SpriteCatalog.Source(0, 0x100, 0x100, 4, Hash(rom.AsSpan(0x100, 4).ToArray()));
         Assert.Throws<ArgumentException>(() => catalog.ReadSource(unregistered));
@@ -368,7 +381,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
         Assert.Throws<ArgumentNullException>(() => catalog.ReadSource(null!));
         Array.Fill(rom, (byte)0);
         Assert.False(GbcThps3SpriteCatalog.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps3SpriteCatalog.Load(rom));
+        Assert.Throws<InvalidDataException>(() => GbcThps3SpriteCatalog.Load(rom, TestContext.Current.CancellationToken));
         byte[][] copies =
         [
             catalog.ReadFramePointer(0, 0), catalog.ReadFrameSource(0, 0),
@@ -377,21 +390,25 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
             catalog.ReadSource(catalog.SourceTables[0].Source), catalog.ReadBalanceUpload(),
             catalog.ReadDecodedArt(5, 1)
         ];
-        foreach (var copy in copies) Array.Fill(copy, (byte)0);
-        using var after = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8);
+        foreach (var copy in copies)
+        {
+            Array.Fill(copy, (byte)0);
+        }
+
+        using var after = catalog.RenderFrameTransformed(0, 0, 0x60, 14, 8, TestContext.Current.CancellationToken);
         Assert.Equal(hash, Hash(Pixels(after)));
         Assert.Throws<NotSupportedException>(() =>
             ((IList<GbcThps3SpriteCatalog.Context>)catalog.Contexts)[0] = catalog.Contexts[1]);
         Assert.Throws<NotSupportedException>(() => ((IList<byte>)catalog.Templates[0].BoundsBytes)[0] = 0);
         Assert.Throws<NotSupportedException>(() =>
             ((IList<GbcThps3SpriteCatalog.Piece>)catalog.Templates[0].Pieces).Clear());
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrame(-1, 0, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadStoredArt(0, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDecodedArt(0, 1681));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadFramePointer(7, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadGroupPaletteSource(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.GetLayout(0, 0, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrameTransformed(0, 0, 0x80));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderFrameTransformed(0, 0, 0x80, token: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(0, 0));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(0, menuLevelIndex: 0));
         Assert.Throws<ArgumentException>(() => catalog.ReadPalette(2, 0, 0));
@@ -437,7 +454,7 @@ public sealed class GbcThps3SpriteCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private JsonDocument LoadGolden(string name)

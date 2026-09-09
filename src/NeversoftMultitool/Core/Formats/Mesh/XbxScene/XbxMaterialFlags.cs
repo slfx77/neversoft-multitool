@@ -9,18 +9,15 @@ internal static class XbxMaterialFlags
 {
     public const uint UvWibble = 1u << 0;
     public const uint VcWibble = 1u << 1;
-    public const uint Textured = 1u << 2;
     public const uint Environment = 1u << 3;
-    public const uint Decal = 1u << 4;
-    public const uint Smooth = 1u << 5;
-    public const uint Transparent = 1u << 6;
-    public const uint PassColorLocked = 1u << 7;
-    public const uint Specular = 1u << 8;
     public const uint PassTextureAnimates = 1u << 11;
-    public const uint PassIgnoreVertexAlpha = 1u << 12;
     public const uint ExplicitUvWibble = 1u << 14;
     public const uint WaterEffect = 1u << 27;
-    public const uint NoMatColMod = 1u << 28;
+
+    // The source header also names these zero-based flag bits: Textured at bit 2,
+    // Decal at bit 4, Smooth at bit 5, Transparent at bit 6, PassColorLocked at bit 7,
+    // Specular at bit 8, PassIgnoreVertexAlpha at bit 12, and NoMatColMod at bit 28.
+    // Each value has only its named bit set.
 
     /// <summary>
     ///     Flags that disqualify a pass-k (k ≥ 1) overlay from static

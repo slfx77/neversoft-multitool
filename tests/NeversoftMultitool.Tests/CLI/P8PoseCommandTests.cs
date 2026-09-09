@@ -24,7 +24,10 @@ public sealed class P8PoseCommandTests(TestPaths paths)
             Assert.Equal(64, json.RootElement.GetProperty("profile").GetProperty("classSha256").GetString()!.Length);
             Assert.Equal(11, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
             foreach (var resource in P8PoseFile.Read(input).Data.Resources)
+            {
                 Assert.Equal(resources[resource.Id], File.ReadAllBytes(Path.Combine(output, resource.FileName)));
+            }
+
             Assert.Equal(0, P8PoseCommand.Execute(input, output));
             Assert.Equal(source, File.ReadAllBytes(input));
         });
@@ -79,12 +82,12 @@ public sealed class P8PoseCommandTests(TestPaths paths)
             resources[55] = resources[55][..^1];
             var malformed = Path.Combine(Path.GetDirectoryName(input)!, "malformed.jar");
             P8SceneFileTests.WriteJar(malformed, resources, canvasBytes: canvas);
-            Assert.Throws<InvalidDataException>(() => P8PoseFile.Read(malformed));
+            Assert.Throws<InvalidDataException>(() => P8PoseFile.Read(malformed, TestContext.Current.CancellationToken));
             Assert.Equal(1, P8PoseCommand.Execute(malformed, output));
             Assert.False(Directory.Exists(output));
             var unknown = Path.Combine(Path.GetDirectoryName(input)!, "unknown.jar");
             P8SceneFileTests.WriteJar(unknown, P8PoseFileTests.Fixture());
-            var error = Assert.Throws<InvalidDataException>(() => P8PoseFile.Read(unknown));
+            var error = Assert.Throws<InvalidDataException>(() => P8PoseFile.Read(unknown, TestContext.Current.CancellationToken));
             Assert.Contains("source profile", error.Message);
             Assert.Equal(1, P8PoseCommand.Execute(unknown, output));
             Assert.False(Directory.Exists(output));

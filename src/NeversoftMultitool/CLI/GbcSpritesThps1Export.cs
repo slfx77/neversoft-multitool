@@ -13,7 +13,7 @@ internal static class GbcSpritesThps1Export
     {
         token.ThrowIfCancellationRequested();
         var catalog = GbcThps1SpriteCatalog.Load(rom, token);
-        if (selection.FrameIndex.HasValue && !selection.ContextIndex.HasValue)
+        if (selection is { FrameIndex: not null, ContextIndex: null })
         {
             throw new ArgumentException("--frame requires --context");
         }
@@ -32,7 +32,7 @@ internal static class GbcSpritesThps1Export
         }
 
         if (selection.FrameIndex is { } selectedFrame &&
-            !selectedContexts[0].Frames.Any(frame => frame.SourceFrameIndex == selectedFrame))
+            selectedContexts[0].Frames.All(frame => frame.SourceFrameIndex != selectedFrame))
         {
             throw new ArgumentOutOfRangeException(nameof(selection),
                 "Frame must be an available source frame selector in the selected THPS1 context; menu source IDs differ from local list indices");
@@ -88,12 +88,10 @@ internal static class GbcSpritesThps1Export
             {
                 Collect(record.StoredSource);
                 foreach (var source in new[]
-                             { record.Descriptor, record.BasePointer, record.OffsetPointer, record.DestinationPointer })
+                             { record.Descriptor, record.BasePointer, record.OffsetPointer, record.DestinationPointer }
+                         .OfType<GbcThps1SpriteCatalog.Source>())
                 {
-                    if (source is not null)
-                    {
-                        Collect(source);
-                    }
+                    Collect(source);
                 }
             }
         }
@@ -132,26 +130,26 @@ internal static class GbcSpritesThps1Export
         {
             foreach (var frame in context.Frames.Where(frame =>
                      selection.FrameIndex is null || frame.SourceFrameIndex == selection.FrameIndex))
-        {
-            // Identifier preserves palette-add variants. A source selector may
-            // select several such variants in a future verified context.
-            var path = $"frames/{context.Name}/clothing_{selection.ClothingIndex}/{frame.Name}.png";
-            selectedCount++;
-            files.Add(new GbcSpritesCommand.Planned(path, "sourceBoundSpriteFrame", () =>
             {
-                using var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
-                var rgba = new byte[image.Width * image.Height * 4];
-                image.CopyPixelDataTo(rgba);
-                using var encoded = new MemoryStream();
-                image.SaveAsPng(encoded);
-                var png = encoded.ToArray();
-                rasters.Add(new GbcSpritesCommand.Raster(context.Index, frame.Index, selection.ClothingIndex, path,
-                    image.Width, image.Height,
-                    frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
-                    Hash(rgba), Hash(png), frame.SourceFrameIndex));
-                return png;
-            }));
-        }
+                // Identifier preserves palette-add variants. A source selector may
+                // select several such variants in a future verified context.
+                var path = $"frames/{context.Name}/clothing_{selection.ClothingIndex}/{frame.Name}.png";
+                selectedCount++;
+                files.Add(new GbcSpritesCommand.Planned(path, "sourceBoundSpriteFrame", () =>
+                {
+                    using var image = catalog.RenderFrame(context.Index, frame.Index, selection.ClothingIndex, token);
+                    var rgba = new byte[image.Width * image.Height * 4];
+                    image.CopyPixelDataTo(rgba);
+                    using var encoded = new MemoryStream();
+                    image.SaveAsPng(encoded);
+                    var png = encoded.ToArray();
+                    rasters.Add(new GbcSpritesCommand.Raster(context.Index, frame.Index, selection.ClothingIndex, path,
+                        image.Width, image.Height,
+                        frame.PixelOriginOffsetX, frame.PixelOriginOffsetY, frame.ObjectAnchorX, frame.ObjectAnchorY,
+                        Hash(rgba), Hash(png), frame.SourceFrameIndex));
+                    return png;
+                }));
+            }
         }
 
         var metadata =

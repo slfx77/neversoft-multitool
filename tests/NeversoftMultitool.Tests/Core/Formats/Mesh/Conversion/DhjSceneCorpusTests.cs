@@ -49,12 +49,12 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
                 Assert.Equal(row.GetProperty("patternMask").GetUInt32(), actual.PatternMask);
                 Assert.Equal(row.GetProperty("matrix").EnumerateArray().Select(value => value.GetSingle()),
                     actual.WorldMatrix);
-                var source = Assert.Single(result.Models.Where(model => model.Member == actual.Binding.Model));
+                var source = Assert.Single(result.Models, model => model.Member == actual.Binding.Model);
                 Assert.Equal(row.GetProperty("modelSha256").GetString(), source.Sha256);
                 Assert.Equal(row.GetProperty("actionSha256").GetString(), source.ActionSha256);
                 Assert.Equal(source.Action != null, actual.HasAction);
                 Assert.Equal(row.GetProperty("textureSha256").GetString(),
-                    Assert.Single(result.Textures.Where(texture => texture.Member == actual.Binding.Texture)).Sha256);
+                    Assert.Single(result.Textures, texture => texture.Member == actual.Binding.Texture).Sha256);
                 var groups = source.Data.Polygons.Where(polygon =>
                         polygon.PatternIndex == 0 || (actual.PatternMask & (1u << polygon.PatternIndex)) != 0)
                     .GroupBy(polygon => (polygon.PatternIndex, polygon.Material)).ToArray();
@@ -63,19 +63,23 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
                 foreach (var group in groups)
                 {
                     var name = $"pattern_{group.Key.PatternIndex:D2}_flags_{group.Key.Material:X4}";
-                    var primitive = Assert.Single(mesh.Primitives.Where(value => value.Name == name));
+                    var primitive = Assert.Single(mesh.Primitives, value => value.Name == name);
                     Assert.Equal(actual.Binding.Texture + $"__mbac_flags_{group.Key.Material:X4}",
                         result.Scene.Materials[primitive.MaterialIndex].Name);
                     var corner = 0;
                     foreach (var polygon in group)
-                    foreach (var vertex in polygon.Indices)
                     {
-                        var point = primitive.Vertices[corner++];
-                        Compare(point.Position, positions, row.GetProperty("vertexStart").GetInt32() + vertex,
-                            root.GetProperty("positionTolerance").GetDouble());
-                        if (row.GetProperty("normalCount").GetInt32() > 0)
-                            Compare(point.Normal, normals, row.GetProperty("normalStart").GetInt32() + vertex,
+                        foreach (var vertex in polygon.Indices)
+                        {
+                            var point = primitive.Vertices[corner++];
+                            Compare(point.Position, positions, row.GetProperty("vertexStart").GetInt32() + vertex,
+                                root.GetProperty("positionTolerance").GetDouble());
+                            if (row.GetProperty("normalCount").GetInt32() > 0)
+                            {
+                                Compare(point.Normal, normals, row.GetProperty("normalStart").GetInt32() + vertex,
                                 root.GetProperty("normalTolerance").GetDouble());
+                            }
+                        }
                     }
 
                     Assert.Equal(corner, primitive.Vertices.Length);
@@ -95,7 +99,11 @@ public sealed class DhjSceneCorpusTests(TestPaths paths)
         byte[]? Read(string member)
         {
             var entry = archive.GetEntry(member);
-            if (entry == null) return null;
+            if (entry == null)
+            {
+                return null;
+            }
+
             Assert.InRange(entry.Length, 1, 4 * 1024 * 1024);
             using var source = entry.Open();
             using var buffer = new MemoryStream();

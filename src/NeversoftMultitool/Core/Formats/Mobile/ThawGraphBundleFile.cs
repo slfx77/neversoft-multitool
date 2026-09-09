@@ -121,11 +121,19 @@ public sealed class ThawGraphBundleFile
     {
         var ui = language switch
         {
-            7 => 10, 4 => newer ? 35 : 34, 5 => newer ? 36 : 35, 8 => newer ? 37 : 36, _ => newer ? 34 : 33
+            7 => 10,
+            4 => newer ? 35 : 34,
+            5 => newer ? 36 : 35,
+            8 => newer ? 37 : 36,
+            _ => newer ? 34 : 33
         };
         var game = language switch
         {
-            7 => 11, 4 => newer ? 39 : 38, 5 => newer ? 40 : 39, 8 => newer ? 41 : 40, _ => newer ? 38 : 37
+            7 => 11,
+            4 => newer ? 39 : 38,
+            5 => newer ? 40 : 39,
+            8 => newer ? 41 : 40,
+            _ => newer ? 38 : 37
         };
         var keys = new List<int?> { game, ui, 8, 4 };
         if (newer)
@@ -139,8 +147,14 @@ public sealed class ThawGraphBundleFile
         ]);
         var dependencies = new Dictionary<int, int[]>
         {
-            [2] = [3, 4], [9] = newer ? [ui, 33] : [ui], [22] = [3, 8, game], [16] = [3, 4, 9],
-            [25] = [19], [27] = [19], [29] = [19], [30] = newer ? [3, 4, 8, 33] : [3, 4, 8]
+            [2] = [3, 4],
+            [9] = newer ? [ui, 33] : [ui],
+            [22] = [3, 8, game],
+            [16] = [3, 4, 9],
+            [25] = [19],
+            [27] = [19],
+            [29] = [19],
+            [30] = newer ? [3, 4, 8, 33] : [3, 4, 8]
         };
         foreach (var index in new[] { 7, 12, 13, 14, 15, 17, 20, 21, 31, 32 })
         {

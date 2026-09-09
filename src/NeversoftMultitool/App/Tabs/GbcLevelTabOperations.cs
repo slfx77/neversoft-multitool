@@ -6,7 +6,7 @@ namespace NeversoftMultitool;
 /// <summary>One 2D row per verified cartridge level, with no synthetic mesh counts.</summary>
 internal static class GbcLevelTabOperations
 {
-    public static void ExportPng(MeshFileEntry entry, Level2dLayer layer, string target,
+    public static void ExportPng(MeshFileEntry entry, Level2DLayer layer, string target,
         CancellationToken token = default)
     {
         var level = entry.GbcLevelSource
@@ -52,7 +52,7 @@ internal static class GbcLevelTabOperations
                 return [];
             }
 
-            if (source is ArchiveAssetSource archive && archive.Entry.Size is not (1048576 or 2097152))
+            if (source is ArchiveAssetSource { Entry.Size: not (1048576 or 2097152) })
             {
                 return [];
             }

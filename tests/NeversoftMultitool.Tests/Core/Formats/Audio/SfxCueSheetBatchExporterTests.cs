@@ -223,7 +223,7 @@ public sealed class SfxCueSheetBatchExporterTests
             "KAT");
     }
 
-    private static void WithTempDirectory(Action<string> test)
+    private static void WithTempDirectory([JetBrains.Annotations.InstantHandle] Action<string> test)
     {
         var tempDir = FormatProbeTestHelper.CreateTempDirectory("sfx_sheet_batch");
         try

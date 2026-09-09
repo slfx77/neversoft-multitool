@@ -22,7 +22,7 @@ public sealed class PsxN64ShellFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         // Keyed by the bundle DIRECTORY, which is the slot: a shell's file name
         // also carries whatever name its content resolved to, and that moves
         // when the name dictionary is regenerated. The slot does not.
@@ -40,7 +40,7 @@ public sealed class PsxN64ShellFileTests(TestPaths paths)
         var shell = PsxN64ShellFile.Parse(shells["models/000"]);
 
         Assert.NotNull(shell);
-        Assert.Equal(4, shell!.Version);
+        Assert.Equal(4, shell.Version);
         Assert.Equal(19, shell.Objects.Count);
         Assert.Equal(19, shell.MeshNameHashes.Length);
         Assert.True(shell.HasHierarchy);
@@ -109,7 +109,9 @@ public sealed class PsxN64ShellFileTests(TestPaths paths)
             Assert.NotEmpty(shell.Objects);
             Assert.Empty(shell.Meshes);
             if (shell.HasHierarchy)
+            {
                 withHierarchy++;
+            }
         }
 
         Assert.Equal(expectedParsed, parsed);

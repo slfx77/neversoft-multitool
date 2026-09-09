@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -47,7 +48,7 @@ public sealed class GbcAudioStreamsCommandTests(TestPaths paths)
             var files = Directory.GetFiles(output, "*", SearchOption.AllDirectories);
             Assert.Equal(47, files.Length);
             Assert.DoesNotContain(files, file => Path.GetExtension(file) == ".wav");
-            Assert.True(files.Sum(path => new FileInfo(path).Length) <= GbcAudioStreamsCommand.MaximumOutputBytes);
+            Assert.True(files.Sum(path => new FileInfo(path).Length) <= GbcAudioStreamsCommand.ExportByteLimit);
 
             var events = 0;
             foreach (var stream in golden.RootElement.GetProperty("streams").EnumerateArray())
@@ -236,11 +237,11 @@ public sealed class GbcAudioStreamsCommandTests(TestPaths paths)
         return Hash(bytes);
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var source = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(source == null, "THPS3 GBC cartridge not available");
-        var original = File.ReadAllBytes(source!);
+        var original = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-audio-streams-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -252,14 +253,7 @@ public sealed class GbcAudioStreamsCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-audio-streams-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC audio stream test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-audio-streams-test-");
         }
     }
 

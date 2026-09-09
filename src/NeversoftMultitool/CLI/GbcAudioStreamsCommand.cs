@@ -11,21 +11,25 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Exports verified THPS3 packed wave resources and explicit untimed timer transitions.</summary>
 public static class GbcAudioStreamsCommand
 {
-    internal const int MaximumEvents = 65536;
-    internal const int MaximumOutputBytes = 32 * 1024 * 1024;
+    internal const int ExportEventLimit = 65536;
+    internal const int ExportByteLimit = 32 * 1024 * 1024;
     private const byte InitialNr51 = 0xFF;
-    private const int InterruptedBank = 0x3D;
+    private const int InitialInterruptedBank = 0x3D;
+    private static readonly string[] StreamArtifactNames =
+    [
+        "descriptor.bin", "wave-ram-blocks.bin", "u4-memory-order.bin", "final-state.bin", "timer-events.json"
+    ];
 
-    private const string SchedulePolicy =
+    private const string ExportSchedulePolicy =
         "Each stream starts independently with eight zeroed native bytes and write ordinal zero. RequestStream applies the native priority gate once with pre-setup NR51=FF, then one explicit timer service per stored block uses interrupted bank 3D and streaming mode enabled. Steps are untimed; no CPU interrupts, timer frequency, sequence playback, APU simulation or PCM rendering are modeled.";
 
     public static Command Create()
     {
         var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
         var stream = new Option<int?>("--stream")
-            { Description = "Optional packed wave resource 0..7 (default all eight)" };
+        { Description = "Optional packed wave resource 0..7 (default all eight)" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory (default TestOutput/gbc-audio-streams)" };
+        { Description = "Output directory (default TestOutput/gbc-audio-streams)" };
         var command = new Command("gbc-audio-streams",
             "Inspect THPS3 GBC audio selectors, packed wave resources and untimed timer writes");
         command.Arguments.Add(input);
@@ -56,26 +60,21 @@ public static class GbcAudioStreamsCommand
             var rom = new byte[(int)source.Length];
             source.ReadExactly(rom);
             var catalog = GbcThps3AudioCatalog.Load(rom, token);
-            var selected = stream.HasValue
-                ? new[] { stream.Value }
+            int[] selected = stream.HasValue
+                ? [stream.Value]
                 : Enumerable.Range(0, GbcThps3AudioCatalog.StreamCount).ToArray();
             var root = Path.GetFullPath(outputDirectory ?? Path.Combine("TestOutput", "gbc-audio-streams"));
             var sources = SourceSafeOutputFile.PrepareSources(AdjacentSources(input, token), token);
             var names = new List<string> { "game-selectors.bin", "wave-descriptors.bin" };
-            foreach (var driver in catalog.Drivers)
+            foreach (var bank in catalog.Drivers.Select(driver => driver.Bank))
             {
-                names.Add($"drivers/{driver.Bank:x2}-primary.bin");
-                names.Add($"drivers/{driver.Bank:x2}-secondary.bin");
+                names.Add($"drivers/{bank:x2}-primary.bin");
+                names.Add($"drivers/{bank:x2}-secondary.bin");
             }
 
             foreach (var index in selected)
             {
-                names.AddRange(new[]
-                    {
-                        "descriptor.bin", "wave-ram-blocks.bin", "u4-memory-order.bin", "final-state.bin",
-                        "timer-events.json"
-                    }
-                    .Select(name => $"stream_{index:D2}/{name}"));
+                names.AddRange(StreamArtifactNames.Select(name => $"stream_{index:D2}/{name}"));
             }
 
             names.Add("gbc-audio-streams-manifest.json");
@@ -113,10 +112,10 @@ public static class GbcAudioStreamsCommand
             var blockCount = 0;
             Add("game-selectors.bin", catalog.ReadGameSelectorTable());
             Add("wave-descriptors.bin", catalog.ReadStreamDescriptorTable());
-            foreach (var driver in catalog.Drivers)
+            foreach (var bank in catalog.Drivers.Select(driver => driver.Bank))
             {
-                Add($"drivers/{driver.Bank:x2}-primary.bin", catalog.ReadPrimaryTable(driver.Bank));
-                Add($"drivers/{driver.Bank:x2}-secondary.bin", catalog.ReadSecondaryTable(driver.Bank));
+                Add($"drivers/{bank:x2}-primary.bin", catalog.ReadPrimaryTable(bank));
+                Add($"drivers/{bank:x2}-secondary.bin", catalog.ReadSecondaryTable(bank));
             }
 
             foreach (var index in selected)
@@ -135,7 +134,7 @@ public static class GbcAudioStreamsCommand
                 var steps = new List<TimerStep>(descriptor.Blocks);
                 for (var block = 0; block < descriptor.Blocks; block++)
                 {
-                    var service = machine.ServiceTimer(InterruptedBank, true, Budget(), token);
+                    var service = machine.ServiceTimer(InitialInterruptedBank, true, Budget(), token);
                     if (!service.Copied || service.Block == null || service.Block.StreamIndex != index
                         || service.Block.BlockIndex != block || service.FinalBlock != (block == descriptor.Blocks - 1))
                     {
@@ -153,21 +152,21 @@ public static class GbcAudioStreamsCommand
                 Add($"stream_{index:D2}/wave-ram-blocks.bin", catalog.ReadPackedStream(index));
                 Add($"stream_{index:D2}/u4-memory-order.bin", catalog.ReadNibbleIndices(index));
                 Add($"stream_{index:D2}/final-state.bin", final.NativeBytes.ToArray());
-                var trace = new Trace(1, catalog.RomSha256, index, SchedulePolicy, InitialNr51, InterruptedBank,
+                var trace = new Trace(1, catalog.RomSha256, index, ExportSchedulePolicy, InitialNr51, InitialInterruptedBank,
                     true, initial, request.Accepted, Metadata(request.State), request.Writes, steps, Metadata(final));
                 Add($"stream_{index:D2}/timer-events.json", SerializeBounded(trace,
-                    GbcAudioStreamsJsonContext.Default.Trace, MaximumOutputBytes - total));
+                    GbcAudioStreamsJsonContext.Default.Trace, ExportByteLimit - total));
             }
 
             var manifest = new Manifest(1, Path.GetFileName(input), catalog.RomSha256, catalog.TitleId,
                 GbcCartridgeHeader.Read(rom), GbcThps3AudioCatalog.SequenceExtentPolicy,
-                GbcThps3AudioCatalog.StreamExtentPolicy, GbcThps3AudioCatalog.NibblePolicy, SchedulePolicy,
-                InitialNr51, InterruptedBank, true, GbcThps3WaveStream.NativeStateAddress, selected,
-                blockCount, eventCount, MaximumEvents, MaximumOutputBytes,
+                GbcThps3AudioCatalog.StreamExtentPolicy, GbcThps3AudioCatalog.NibblePolicy, ExportSchedulePolicy,
+                InitialNr51, InitialInterruptedBank, true, GbcThps3WaveStream.NativeStateAddress, selected,
+                blockCount, eventCount, ExportEventLimit, ExportByteLimit,
                 new Catalog(catalog.GameSelectorTable, catalog.StreamDescriptorTable, catalog.GameSelectors,
                     catalog.Drivers, catalog.Streams), artifacts.ToArray());
             Add("gbc-audio-streams-manifest.json", SerializeBounded(manifest,
-                GbcAudioStreamsJsonContext.Default.Manifest, MaximumOutputBytes - total));
+                GbcAudioStreamsJsonContext.Default.Manifest, ExportByteLimit - total));
             // Bounds and all serialization finish before the first transactional publication.
             foreach (var item in materialized)
             {
@@ -187,7 +186,7 @@ public static class GbcAudioStreamsCommand
 
             GbcThps3WaveStream.ExecutionBounds Budget()
             {
-                var remaining = MaximumEvents - eventCount;
+                var remaining = ExportEventLimit - eventCount;
                 if (remaining < 1)
                 {
                     throw new InvalidDataException("GBC audio stream export exceeds 65,536 events");
@@ -199,7 +198,7 @@ public static class GbcAudioStreamsCommand
             void Add(string name, byte[] bytes)
             {
                 token.ThrowIfCancellationRequested();
-                if (bytes.Length > MaximumOutputBytes - total)
+                if (bytes.Length > ExportByteLimit - total)
                 {
                     throw new InvalidDataException("GBC audio stream export exceeds 32 MiB");
                 }
@@ -310,6 +309,8 @@ public static class GbcAudioStreamsCommand
 
     private sealed class BoundedMemoryStream(int maximumBytes) : MemoryStream
     {
+        private readonly int _maximumBytes = maximumBytes;
+
         public override void Write(byte[] buffer, int offset, int count)
         {
             Require(count);
@@ -330,7 +331,7 @@ public static class GbcAudioStreamsCommand
 
         private void Require(int count)
         {
-            if (Position > maximumBytes - (long)count)
+            if (Position > _maximumBytes - (long)count)
             {
                 throw new InvalidDataException("GBC audio stream export exceeds 32 MiB");
             }

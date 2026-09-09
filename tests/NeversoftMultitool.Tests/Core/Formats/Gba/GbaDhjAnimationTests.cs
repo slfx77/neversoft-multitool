@@ -39,7 +39,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
             rom, model, library, RuntimeVerifiedClip, "rider_19");
         Assert.NotNull(document);
 
-        var animation = Assert.Single(document!.Animations);
+        var animation = Assert.Single(document.Animations);
         Assert.Equal("anim_79", animation.Name);
         Assert.Empty(animation.Channels); // no skeleton is invented for a model with none
         Assert.Empty(document.Skeletons);
@@ -68,7 +68,9 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         // own 2-3 video-frame cadence is deliberately not claimed here.
         Assert.Equal(30f, GbaDhjAnimatedModelWriter.PoseRecordsPerSecond);
         for (var key = 0; key < channel.KeyCount; key++)
+        {
             Assert.Equal(key / GbaDhjAnimatedModelWriter.PoseRecordsPerSecond, channel.Times[key]);
+        }
 
         // One target fully applied per key, and key 0 shows the base pose with no
         // target at all.
@@ -135,7 +137,9 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
                     ? primitive.MorphTargets![applied[0]].PositionDeltas
                     : new Vector3[primitive.Vertices.Length];
                 for (var v = 0; v < primitive.Vertices.Length; v++)
+                {
                     AssertNear(primitive.Vertices[v].Position + deltas[v], posed[sources[v]]);
+                }
             }
         }
     }
@@ -219,7 +223,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         var document = GbaDhjAnimatedModelWriter.TryBuild(
             rom, model, library, FinalClip, "rider_19");
         Assert.NotNull(document);
-        var channel = Assert.Single(document!.Animations).MorphChannel!;
+        var channel = Assert.Single(document.Animations).MorphChannel!;
         Assert.Equal($"anim_{FinalClip}", document.Animations[0].Name);
         Assert.Equal(25, channel.KeyCount); // one key per pose RECORD
         Assert.Equal(110, document.TriangleCount);
@@ -292,7 +296,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(110, triangles);
 
-        using var stream = new MemoryStream(glb!, false);
+        using var stream = new MemoryStream(glb, false);
         var exported = ModelRoot.ReadGLB(stream);
         var animation = Assert.Single(exported.LogicalAnimations);
         Assert.Equal("anim_79", animation.Name);
@@ -334,7 +338,7 @@ public sealed class GbaDhjAnimationTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "Downhill Jam GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         return (rom, GbaDhjModel.FindModels(rom)[19], GbaDhjModel.FindPoseLibraries(rom)[0]);
     }
 }

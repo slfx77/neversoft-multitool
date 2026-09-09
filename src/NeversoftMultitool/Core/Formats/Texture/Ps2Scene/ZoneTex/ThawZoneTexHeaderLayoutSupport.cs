@@ -100,7 +100,7 @@ internal static class ThawZoneTexHeaderLayoutSupport
         }
 
         var upload = matchedUpload.Value;
-        return upload.Width == 64 && upload.Height == 32;
+        return upload is { Width: 64, Height: 32 };
     }
 
     internal static bool ShouldPreferPsmt4BiasedAutoSlotCandidate(
@@ -127,7 +127,7 @@ internal static class ThawZoneTexHeaderLayoutSupport
         }
 
         var upload = matchedUpload.Value;
-        return upload.Width == 64 && upload.Height == 32;
+        return upload is { Width: 64, Height: 32 };
     }
 
     internal static bool ShouldPreferNobiasForBias32Bucket(
@@ -154,7 +154,7 @@ internal static class ThawZoneTexHeaderLayoutSupport
         }
 
         var upload = matchedUpload.Value;
-        return upload.Width == 64 && upload.Height == 32;
+        return upload is { Width: 64, Height: 32 };
     }
 
     internal static byte[] ReorderClut(byte[] clut, int[] table, int entrySize)

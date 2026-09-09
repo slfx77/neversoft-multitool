@@ -53,7 +53,9 @@ public sealed class VideoCommandCancellationTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

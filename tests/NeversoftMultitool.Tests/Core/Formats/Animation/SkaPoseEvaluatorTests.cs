@@ -199,7 +199,10 @@ public sealed class SkaPoseEvaluatorTests(TestPaths paths)
             var rotation = modelAnimation.Channels.FirstOrDefault(c =>
                 c.BoneIndex == boneIndex && c.Property == ModelAnimationProperty.Rotation);
             if (rotation == null)
+            {
                 continue;
+            }
+
             var first = new Quaternion(
                 rotation.Values[0], rotation.Values[1], rotation.Values[2], rotation.Values[3]);
             Assert.True(rotation.KeyCount > 0,
@@ -312,7 +315,9 @@ public sealed class SkaPoseEvaluatorTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -331,30 +336,32 @@ public sealed class SkaPoseEvaluatorTests(TestPaths paths)
         Assert.SkipWhen(skinPath is null, $"Test file not found: {skinFileName}");
         Assert.SkipWhen(animationPath is null, $"Test file not found: {animationFileName}");
 
-        var skeleton = SkeletonFile.Parse(skeletonPath!);
-        var compressTable = SkaCommand.FindCompressTable(animationPath!);
+        var skeleton = SkeletonFile.Parse(skeletonPath);
+        var compressTable = SkaCommand.FindCompressTable(animationPath);
         Assert.NotNull(compressTable);
-        var animation = SkaFile.Parse(File.ReadAllBytes(animationPath!), compressTable);
+        var animation = SkaFile.Parse(File.ReadAllBytes(animationPath), compressTable);
         var animationName = Path.GetFileNameWithoutExtension(
             Path.GetFileNameWithoutExtension(animationFileName));
 
         // V1 (THPS4) skeletons get bind populated from the archetype's default anim.
         if (skeleton.Version == 1)
         {
-            var defaultPath = SkaCommand.FindDefaultPoseFile(skeletonPath!, animationPath!);
+            var defaultPath = SkaCommand.FindDefaultPoseFile(skeletonPath, animationPath);
             if (defaultPath != null)
             {
                 var defaultTable = SkaCommand.FindCompressTable(defaultPath);
                 var defaultAnim = SkaFile.Parse(File.ReadAllBytes(defaultPath), defaultTable);
                 if (defaultAnim.BoneTracks.Length == skeleton.Bones.Length)
+                {
                     skeleton = Ps2SkeletonDefaultPose.EnrichWithDefaultPose(skeleton, defaultAnim);
+                }
             }
         }
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(skinPath!),
-            FileName = Path.GetFileName(skinPath!),
+            Source = new FileSystemAssetSource(skinPath),
+            FileName = Path.GetFileName(skinPath),
             OutputStem = Path.GetFileNameWithoutExtension(skinFileName),
             SourceKind = ModelSourceKind.Ps2Scene,
             PreparedSkeleton = skeleton,
@@ -365,7 +372,7 @@ public sealed class SkaPoseEvaluatorTests(TestPaths paths)
         Assert.True(triangles > 0, $"{animationFileName}: expected a non-empty skinned export.");
         Assert.NotNull(glbBytes);
 
-        using var ms = new MemoryStream(glbBytes!);
+        using var ms = new MemoryStream(glbBytes);
         var model = ModelRoot.ReadGLB(ms);
         Assert.Single(model.LogicalAnimations);
         Assert.Single(model.LogicalSkins);
@@ -443,7 +450,9 @@ public sealed class SkaPoseEvaluatorTests(TestPaths paths)
     private static string GetBoneLabel(Ps2Skeleton skeleton, int boneIndex)
     {
         if (boneIndex == 0)
+        {
             return "root";
+        }
 
         return QbKey.TryResolve(skeleton.Bones[boneIndex].NameChecksum)
                ?? $"bone_{boneIndex}";

@@ -215,7 +215,7 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
                     fixture,
                     "--output", output,
                     "--format", format,
-                    "--blender-helper", helperPath!
+                    "--blender-helper", helperPath
                 ])
                 .Invoke();
 
@@ -254,21 +254,28 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
         {
             var data = File.ReadAllBytes(file);
             if (!SkaThawParser.IsThawSka(data, out var bigEndian))
+            {
                 continue;
+            }
 
             var reader = new EndianSpanReader(data, bigEndian);
             var flags = reader.U32(4);
             var customCount = reader.U16(0x12);
             var isCamera = (flags & CameraFlag) != 0;
             if (!isCamera && customCount == 0)
+            {
                 continue;
+            }
 
             var animation = SkaFile.Parse(data);
             var fovKeys = animation.CustomKeys.Where(static key => key.Type == 1).ToArray();
             if (!isCamera)
             {
                 if (fovKeys.Length > 0)
+                {
                     nonCameraFovFiles++;
+                }
+
                 continue;
             }
 
@@ -276,13 +283,22 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
             Assert.True((flags & PlatformFlag) != 0,
                 $"camera master {Path.GetFileName(file)} is not PLATFORM");
             if (animation.BoneTracks.Length == 1)
+            {
                 oneTrackCameraMasters++;
+            }
 
             if (animation.CustomKeys.Length > 0)
             {
                 cameraMastersWithCustomEvents++;
-                if (animation.CustomKeys[0].Type == 1) firstFov++;
-                if (animation.CustomKeys[0].Type == 4) firstScript++;
+                if (animation.CustomKeys[0].Type == 1)
+                {
+                    firstFov++;
+                }
+
+                if (animation.CustomKeys[0].Type == 4)
+                {
+                    firstScript++;
+                }
             }
 
             if (fovKeys.Length == 0)
@@ -294,7 +310,7 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
                 fovBearingCameraMasters++;
                 totalFovKeys += fovKeys.Length;
                 var frameZero = fovKeys.Count(static key =>
-                    key.Timestamp == 0 && key.Fov is > 0f and < MathF.PI &&
+                    key is { Timestamp: 0, Fov: > 0f and < MathF.PI } &&
                     float.IsFinite(key.Fov.Value));
                 frameZeroFovKeys += frameZero;
                 Assert.Equal(1, frameZero);
@@ -303,9 +319,13 @@ public sealed class ThawCameraFovExportTests(TestPaths paths)
             var document = SkaModelDocumentBuilder.BuildSkeletonOnly(
                 CreateFlatRig(animation), [("camera", animation)], "camera");
             if (document.PerspectiveCameras.Count == 1)
+            {
                 eligibleStaticCameras++;
+            }
             else
+            {
                 Assert.Empty(document.PerspectiveCameras);
+            }
         }
 
         Assert.Equal(347, cameraMasters);

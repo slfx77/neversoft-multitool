@@ -138,8 +138,7 @@ public static class LatePlatformAudio
             LatePlatformAudioKind.Ps3Fsb3 => ".fsb",
             _ => ".xma"
         };
-        if (probe.Kind == LatePlatformAudioKind.Ps3Fsb3
-            && probe.CodecName == "MPEG Layer III")
+        if (probe is { Kind: LatePlatformAudioKind.Ps3Fsb3, CodecName: "MPEG Layer III" })
         {
             stagedData = ExtractFsbMpegPayload(data, cancellationToken);
             stagedExtension = ".mp3";

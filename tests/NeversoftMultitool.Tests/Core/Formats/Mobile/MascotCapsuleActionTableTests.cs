@@ -17,7 +17,11 @@ public sealed class MascotCapsuleActionTableTests
         writer.Write("MT\u0005\0"u8);
         writer.Write((ushort)1);
         writer.Write((ushort)1);
-        foreach (var count in new ushort[] { 0, 0, 0, 0, 0, 1, 0, 0 }) writer.Write(count);
+        foreach (var count in new ushort[] { 0, 0, 0, 0, 0, 1, 0, 0 })
+        {
+            writer.Write(count);
+        }
+
         writer.Write(0u);
         writer.Write((ushort)1);
         writer.Write((byte)5);
@@ -28,7 +32,7 @@ public sealed class MascotCapsuleActionTableTests
         writer.Write(z);
         writer.Write((ushort)0);
         writer.Write(new byte[20]);
-        var table = MascotCapsuleActionTable.Parse(stream.ToArray());
+        var table = MascotCapsuleActionTable.Parse(stream.ToArray(), TestContext.Current.CancellationToken);
         var normal = Vector3.TransformNormal(Vector3.UnitZ * 4096, table.Evaluate(0, 0)[0]);
         var expected = Vector3.Normalize(new Vector3(x, 0, z)) * 4096;
         Assert.InRange(Vector3.Distance(normal, expected), 0, 0.002f);
@@ -39,7 +43,7 @@ public sealed class MascotCapsuleActionTableTests
     {
         var data = Fixture();
         var before = data.ToArray();
-        var table = MascotCapsuleActionTable.Parse(data);
+        var table = MascotCapsuleActionTable.Parse(data, TestContext.Current.CancellationToken);
         Assert.Equal(20, table.Footer.Length);
         Assert.Equal(data.Length - 20, table.FooterOffset);
         Assert.Equal(new ushort[] { 0, 0, 1, 0, 0, 0, 0, 0 }, table.TransformCounts);
@@ -63,8 +67,11 @@ public sealed class MascotCapsuleActionTableTests
     {
         var data = Fixture();
         for (var length = 0; length < data.Length; length++)
-            Assert.Throws<InvalidDataException>(() => MascotCapsuleActionTable.Parse(data.AsSpan(0, length)));
-        Assert.Throws<InvalidDataException>(() => MascotCapsuleActionTable.Parse([.. data, 0]));
+        {
+            Assert.Throws<InvalidDataException>(() => MascotCapsuleActionTable.Parse(data.AsSpan(0, length), TestContext.Current.CancellationToken));
+        }
+
+        Assert.Throws<InvalidDataException>(() => MascotCapsuleActionTable.Parse([.. data, 0], TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() =>
             MascotCapsuleActionTable.Parse(data, new CancellationToken(true)));
     }
@@ -91,7 +98,7 @@ public sealed class MascotCapsuleActionTableTests
             case "too-many-actions": BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(4), 257); break;
         }
 
-        Assert.Throws<InvalidDataException>(() => MascotCapsuleActionTable.Parse(data));
+        Assert.Throws<InvalidDataException>(() => MascotCapsuleActionTable.Parse(data, TestContext.Current.CancellationToken));
     }
 
     private static byte[] Fixture()
@@ -101,7 +108,11 @@ public sealed class MascotCapsuleActionTableTests
         writer.Write("MT\u0005\0"u8);
         writer.Write((ushort)1);
         writer.Write((ushort)1);
-        foreach (var count in new ushort[] { 0, 0, 1, 0, 0, 0, 0, 0 }) writer.Write(count);
+        foreach (var count in new ushort[] { 0, 0, 1, 0, 0, 0, 0, 0 })
+        {
+            writer.Write(count);
+        }
+
         writer.Write(123456u);
         writer.Write((ushort)10);
         writer.Write((byte)2);
@@ -123,9 +134,16 @@ public sealed class MascotCapsuleActionTableTests
         {
             writer.Write((ushort)2);
             writer.Write((ushort)0);
-            foreach (var value in first) writer.Write(value);
+            foreach (var value in first)
+            {
+                writer.Write(value);
+            }
+
             writer.Write((ushort)10);
-            foreach (var value in last) writer.Write(value);
+            foreach (var value in last)
+            {
+                writer.Write(value);
+            }
         }
     }
 }

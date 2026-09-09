@@ -95,7 +95,9 @@ public static class NokiaOtaAudio
                 {
                     var width = op switch
                     {
-                        Op.Scale or Op.Style => 2, Op.Tempo => 5, Op.Volume => 4,
+                        Op.Scale or Op.Style => 2,
+                        Op.Tempo => 5,
+                        Op.Volume => 4,
                         _ => throw new InvalidDataException("Reserved OTA instruction.")
                     };
                     var value = bits.Read(width);
@@ -164,7 +166,10 @@ public static class NokiaOtaAudio
                         case Op.Note:
                             var (modifierNumerator, modifierDenominator) = instruction.Modifier switch
                             {
-                                1 => (3, 2), 2 => (7, 4), 3 => (2, 3), _ => (1, 1)
+                                1 => (3, 2),
+                                2 => (7, 4),
+                                3 => (2, 3),
+                                _ => (1, 1)
                             };
                             var denominator = tempo * (1 << instruction.Duration) * modifierDenominator;
                             var gcd = BigInteger.GreatestCommonDivisor(frameDenominator, denominator);
@@ -181,9 +186,13 @@ public static class NokiaOtaAudio
                             var end = (int)((2 * frameNumerator + frameDenominator) / (2 * frameDenominator));
                             var count = end - start;
                             // OTA specifies style categories, not exact handset articulation envelopes.
-                            var audible = instruction.Value == 0 || volume == 0 ? 0
-                                : style == 1 ? count
-                                : style == 2 ? count / 2 : count * 7 / 8;
+                            var audible = (instruction.Value, volume, style) switch
+                            {
+                                (0, _, _) or (_, 0, _) => 0,
+                                (_, _, 1) => count,
+                                (_, _, 2) => count / 2,
+                                _ => count * 7 / 8
+                            };
                             notes.Add(new Note(instruction.Value, scale, tempo, volume, style, start, count, audible));
                             start = end;
                             break;
@@ -197,7 +206,7 @@ public static class NokiaOtaAudio
             throw new InvalidDataException("OTA song has no timed notes or rests.");
         }
 
-        return new Timeline(song, notes.ToArray(), start);
+        return new Timeline(song, [.. notes], start);
     }
 
     public static Timeline? Probe(ReadOnlySpan<byte> data)
@@ -291,21 +300,12 @@ public static class NokiaOtaAudio
         public double FrequencyHz => Pitch == 0 ? 0 : 440 * Math.Pow(2, Scale + (Pitch - 10) / 12.0);
     }
 
-    public sealed record Timeline(Song Song, Note[] Notes, int FrameCount)
-    {
-        public double DurationSeconds => FrameCount / (double)SampleRate;
-    }
+    public sealed record Timeline(Song Song, Note[] Notes, int FrameCount);
 
-    private ref struct Bits
+    private ref struct Bits(ReadOnlySpan<byte> data)
     {
-        private readonly ReadOnlySpan<byte> _data;
+        private readonly ReadOnlySpan<byte> _data = data;
         private int _position;
-
-        public Bits(ReadOnlySpan<byte> data)
-        {
-            _data = data;
-            _position = 0;
-        }
 
         public bool AtEnd => _position == _data.Length * 8;
 

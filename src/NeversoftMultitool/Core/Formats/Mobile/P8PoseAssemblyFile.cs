@@ -125,7 +125,8 @@ public sealed class P8PoseAssemblyFile
         {
             Resources = poses.Resources.Select(resource => resource with
             {
-                Archive = provenance[resource.Id].Archive, ArchiveOffset = provenance[resource.Id].ArchiveOffset
+                Archive = provenance[resource.Id].Archive,
+                ArchiveOffset = provenance[resource.Id].ArchiveOffset
             }).ToArray()
         };
         var body = P8BodyFile.Parse(Required(-6), Required(-5), Required(-1), profile.ResourceBase, profile.CacheMode,

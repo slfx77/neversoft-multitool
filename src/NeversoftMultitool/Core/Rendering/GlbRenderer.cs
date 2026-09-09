@@ -381,9 +381,15 @@ public static class GlbRenderer
                 var tri = new RenderTriangle
                 {
                     // Store world positions in Sx/Sy (will be projected later)
-                    Sx0 = pos[p0], Sy0 = pos[p0 + 1], Z0 = pos[p0 + 2],
-                    Sx1 = pos[p1], Sy1 = pos[p1 + 1], Z1 = pos[p1 + 2],
-                    Sx2 = pos[p2], Sy2 = pos[p2 + 1], Z2 = pos[p2 + 2],
+                    Sx0 = pos[p0],
+                    Sy0 = pos[p0 + 1],
+                    Z0 = pos[p0 + 2],
+                    Sx1 = pos[p1],
+                    Sy1 = pos[p1 + 1],
+                    Z1 = pos[p1 + 2],
+                    Sx2 = pos[p2],
+                    Sy2 = pos[p2 + 1],
+                    Z2 = pos[p2 + 2],
                     IsDoubleSided = submesh.IsDoubleSided,
                     SubmeshIndex = si
                 };

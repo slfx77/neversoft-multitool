@@ -11,7 +11,10 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, true);
+        }
     }
 
     [Fact]
@@ -21,7 +24,7 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
         Directory.CreateDirectory(input);
         File.WriteAllBytes(Path.Combine(input, "bi.class"), [0]);
         var output = Path.Combine(_root, "output");
-        Assert.Equal(1, DhjSceneCommand.Execute(input, output));
+        Assert.Equal(1, DhjSceneCommand.Execute(input, output, token: TestContext.Current.CancellationToken));
         Assert.Equal(1, DhjSceneCommand.Execute(input, output, token: new CancellationToken(true)));
         Assert.False(Directory.Exists(output));
     }

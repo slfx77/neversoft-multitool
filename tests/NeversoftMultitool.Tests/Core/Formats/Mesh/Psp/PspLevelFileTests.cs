@@ -90,6 +90,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
             Assert.Single(document.Textures);
             Assert.Equal(ModelAlphaMode.Blend, Assert.Single(document.Materials).AlphaMode);
             var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
+            Assert.NotNull(glb);
             Assert.Equal(2, triangles);
             Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
         }
@@ -309,6 +310,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
             static primitive => Assert.Contains(primitive.NativeMetadata,
                 metadata => metadata is PsxSkyRenderMetadata));
         var (glb, triangles) = new GltfModelExporter().BuildGlbBytes(document);
+        Assert.NotNull(glb);
         Assert.Equal(document.TriangleCount, triangles);
         Assert.Equal("glTF", Encoding.ASCII.GetString(glb, 0, 4));
         Assert.True(glb.Length > 20_000);
@@ -331,6 +333,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
             Assert.Equal(7_349, world.TriangleCount);
             Assert.NotEmpty(world.Textures);
             var (worldGlb, worldTriangles) = new GltfModelExporter().BuildGlbBytes(world);
+            Assert.NotNull(worldGlb);
             Assert.Equal(7_349, worldTriangles);
             Assert.Equal("glTF", Encoding.ASCII.GetString(worldGlb, 0, 4));
         }
@@ -346,6 +349,7 @@ public sealed class PspLevelFileTests(TestPaths paths)
             static primitive => Assert.Contains(primitive.NativeMetadata,
                 metadata => metadata is PsxSkyRenderMetadata));
         var (skyGlb, skyTriangles) = new GltfModelExporter().BuildGlbBytes(sky);
+        Assert.NotNull(skyGlb);
         Assert.Equal(96, skyTriangles);
         Assert.Equal("glTF", Encoding.ASCII.GetString(skyGlb, 0, 4));
     }
@@ -415,15 +419,24 @@ public sealed class PspLevelFileTests(TestPaths paths)
         long error = 0;
         long components = 0;
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
-        for (var channel = 0; channel < 3; channel++)
         {
-            var average = 0;
-            for (var dy = 0; dy < 2; dy++)
-            for (var dx = 0; dx < 2; dx++)
-                average += xbox[((y * 2 + dy) * xboxWidth + x * 2 + dx) * 4 + channel];
-            error += Math.Abs(psp[(y * width + x) * 4 + channel] - average / 4);
-            components++;
+            for (var x = 0; x < width; x++)
+            {
+                for (var channel = 0; channel < 3; channel++)
+                {
+                    var average = 0;
+                    for (var dy = 0; dy < 2; dy++)
+                    {
+                        for (var dx = 0; dx < 2; dx++)
+                        {
+                            average += xbox[((y * 2 + dy) * xboxWidth + x * 2 + dx) * 4 + channel];
+                        }
+                    }
+
+                    error += Math.Abs(psp[(y * width + x) * 4 + channel] - average / 4);
+                    components++;
+                }
+            }
         }
 
         return error / (double)components;
@@ -464,7 +477,9 @@ public sealed class PspLevelFileTests(TestPaths paths)
         }
 
         for (var i = 0; i < 128; i++)
+        {
             data[texture + 64 + i] = (byte)((((i * 2 + 1) & 0xF) << 4) | ((i * 2) & 0xF));
+        }
 
         var vertices = texture + textureBlobBytes + 16;
         WriteFixedVertex(data, vertices, 16384, 8192, 0, 0, 0);

@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -36,7 +37,10 @@ public sealed class GbcSpritesThps1CommandTests(TestPaths paths)
             Assert.Equal(43, doc.GetProperty("composedPalettes").GetArrayLength());
             Assert.Empty(doc.GetProperty("decodedArt").EnumerateArray());
             foreach (var raster in doc.GetProperty("rasters").EnumerateArray())
+            {
                 CheckRaster(output, raster, golden.RootElement);
+            }
+
             foreach (var region in doc.GetProperty("rawSources").EnumerateArray())
             {
                 var bytes = File.ReadAllBytes(Path.Combine(output, S(region, "path")));
@@ -104,8 +108,11 @@ public sealed class GbcSpritesThps1CommandTests(TestPaths paths)
                          (null, 0, 0), (7, null, 0), (0, 54, 0), (3, 128, 0), (4, 0, 0), (4, 47, 1), (0, 0, 10),
                          (null, null, 9), (-1, null, 0)
                      })
+            {
                 Assert.Equal(1,
                     GbcSpritesCommand.Execute(input, output, selection.Context, selection.Frame, selection.Clothing));
+            }
+
             Assert.False(Directory.Exists(output));
             rom[^1] ^= 1;
             File.WriteAllBytes(input, rom);
@@ -160,7 +167,9 @@ public sealed class GbcSpritesThps1CommandTests(TestPaths paths)
         Assert.Equal(Hash(rgba), S(raster, "rgbaSha256"));
         Assert.Equal(Hash(png), S(raster, "pngSha256"));
         foreach (var name in new[] { "pixelOriginOffsetX", "pixelOriginOffsetY", "objectAnchorX", "objectAnchorY" })
+        {
             Assert.Equal(I(layout, name), I(raster, name));
+        }
     }
 
     private static JsonDocument Manifest(string output)
@@ -173,11 +182,11 @@ public sealed class GbcSpritesThps1CommandTests(TestPaths paths)
         return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1Sprites.json")));
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var sample = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(sample == null, "THPS1 GBC cartridge not available");
-        var rom = File.ReadAllBytes(sample!);
+        var rom = File.ReadAllBytes(sample);
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
         var root = Path.Combine(parent, "gbc-thps1-sprites-cli-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -189,14 +198,7 @@ public sealed class GbcSpritesThps1CommandTests(TestPaths paths)
         }
         finally
         {
-            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(root)), parent,
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(root).StartsWith("gbc-thps1-sprites-cli-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).Any(directory =>
-                    (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected THPS1 sprite test cleanup path");
-            Directory.Delete(root, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-thps1-sprites-cli-test-");
         }
     }
 

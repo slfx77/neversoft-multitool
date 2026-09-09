@@ -229,11 +229,11 @@ public static class NdsLevelEntities
         foreach (var record in records)
         {
             foreach (var (tag, value, at) in record)
-        {
-            total[tag] = total.GetValueOrDefault(tag) + 1;
-            if (at + value >= poolStart
-                && TryReadString(data, at + value, out var text)
-                && knownSetIds.Contains(NdsSetNames.Hash(text)))
+            {
+                total[tag] = total.GetValueOrDefault(tag) + 1;
+                if (at + value >= poolStart
+                    && TryReadString(data, at + value, out var text)
+                    && knownSetIds.Contains(NdsSetNames.Hash(text)))
                 {
                     hits[tag] = hits.GetValueOrDefault(tag) + 1;
                 }
@@ -267,7 +267,7 @@ public static class NdsLevelEntities
         {
             // Only records that name a model set: a level also stores waypoint and
             // path positions, which are not placements.
-            if (!record.Any(p => p.Tag == nameTag))
+            if (record.All(p => p.Tag != nameTag))
             {
                 continue;
             }
@@ -308,7 +308,7 @@ public static class NdsLevelEntities
         var total = new Dictionary<uint, int>();
         foreach (var record in records)
         {
-            if (!record.Any(p => p.Tag == nameTag))
+            if (record.All(p => p.Tag != nameTag))
             {
                 continue;
             }

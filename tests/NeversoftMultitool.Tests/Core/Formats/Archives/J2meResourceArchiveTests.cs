@@ -3,7 +3,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
-public class J2meResourceArchiveTests
+public class J2MeResourceArchiveTests
 {
     [Fact]
     public void GetFileList_ListsAbsoluteOffsetsAndPreservesResourceIdsTypesAndEmptyEntries()
@@ -71,10 +71,12 @@ public class J2meResourceArchiveTests
         byte[] table = [0, 0, 0, 6, 177, 4, 158, 4, 157, 4];
         Assert.False(J2MeResourceArchive.IsArchive(table));
         Assert.False(J2MeResourceArchive.IsArchive([]));
-        Assert.False(J2MeResourceArchive.IsArchive(new byte[] { 0, 0, 0, 1, 0 }));
+        Assert.False(J2MeResourceArchive.IsArchive([0, 0, 0, 1, 0]));
         var bundle = CreateBundle((16, 0, [1, 2, 3]));
         for (var length = 0; length < bundle.Length; length++)
+        {
             Assert.False(J2MeResourceArchive.IsArchive(bundle.AsSpan(0, length)));
+        }
     }
 
     [Fact]
@@ -92,7 +94,7 @@ public class J2meResourceArchiveTests
         var tone = Convert.FromHexString("024a3a4004000d1c5a06e08350270000");
         var bundle = CreateBundle((1, 2, tone), (2, 2, tone[..^1]), (3, 0, tone), (4, 2, [2, 74, 58]));
         var entries = J2MeResourceArchive.GetFileList(bundle);
-        Assert.Equal(new[] { ".ott", ".bin", ".ott", ".bin" }, entries.Select(item => Path.GetExtension(item.Name)));
+        Assert.Equal([".ott", ".bin", ".ott", ".bin"], entries.Select(item => Path.GetExtension(item.Name)));
         Assert.Equal(tone, bundle.AsSpan((int)entries[0].Offset, (int)entries[0].Size).ToArray());
         Assert.Equal(tone, bundle.AsSpan((int)entries[2].Offset, (int)entries[2].Size).ToArray());
         Assert.Equal(45, entries[0].Offset);
@@ -139,7 +141,7 @@ public class J2meResourceArchiveTests
             var bundle = CreateBundle((16, 0, [1]), (17, 0, [2]));
             bundle[24] = 255;
             File.WriteAllBytes(source, bundle);
-            Assert.Throws<InvalidDataException>(() => J2MeResourceArchive.ExtractFiles(source, output));
+            Assert.Throws<InvalidDataException>(() => J2MeResourceArchive.ExtractFiles(source, output, token: TestContext.Current.CancellationToken));
             Assert.False(Directory.Exists(output));
         }
         finally

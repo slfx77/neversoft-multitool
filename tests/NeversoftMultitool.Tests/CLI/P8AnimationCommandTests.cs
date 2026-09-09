@@ -18,7 +18,7 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
         var before = File.ReadAllBytes(scratch.Input);
         Assert.Equal(0,
             P8AnimationCommand.Execute(scratch.Input, scratch.Output,
-                new P8AnimationCommand.Options(0, 0, 0, [0, 1, 800, 1600]), TestContext.Current.CancellationToken));
+                new P8AnimationCommand.Options(0, 0, 0, [0, 1, 800, 1600]), token: TestContext.Current.CancellationToken));
         Assert.Equal(5, Directory.GetFiles(scratch.Output).Length);
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(scratch.Output, "animation.json")));
         var root = json.RootElement;
@@ -26,7 +26,7 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
         Assert.Equal(13, root.GetProperty("resources").GetArrayLength());
         Assert.Equal(5, root.GetProperty("poseData").GetProperty("levels").GetArrayLength());
         var samples = root.GetProperty("timeline").GetProperty("samples").EnumerateArray().ToArray();
-        Assert.Equal(new[] { 0, 0, 32768, 65536 },
+        Assert.Equal([0, 0, 32768, 65536],
             samples.Select(sample => sample.GetProperty("requestedPhase").GetInt32()));
         foreach (var frame in root.GetProperty("frames").EnumerateArray())
         {
@@ -62,14 +62,19 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
         {
             "pixels" => new P8AnimationCommand.Limits(1),
             "work" => new P8AnimationCommand.Limits(MaximumRasterWork: 1),
-            "manifest" => new P8AnimationCommand.Limits(MaximumManifestBytes: 1), _ => null
+            "manifest" => new P8AnimationCommand.Limits(MaximumManifestBytes: 1),
+            _ => null
         };
         if (failure == "class")
         {
             using var jar = ZipFile.Open(scratch.Input, ZipArchiveMode.Update);
             var entry = jar.GetEntry("a.class")!;
             using var buffer = new MemoryStream();
-            using (var stream = entry.Open()) stream.CopyTo(buffer);
+            using (var stream = entry.Open())
+            {
+                stream.CopyTo(buffer);
+            }
+
             entry.Delete();
             using var replacement = jar.CreateEntry("a.class").Open();
             replacement.Write(buffer.ToArray());
@@ -88,25 +93,31 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
         Assert.Equal(failure == "last-alias" ? 1 : 0,
             Directory.Exists(scratch.Output) ? Directory.GetFiles(scratch.Output).Length : 0);
         if (failure == "last-alias")
+        {
             Assert.Equal(before, File.ReadAllBytes(Path.Combine(scratch.Output, "animation.json")));
+        }
     }
 
     [Fact]
     public void SourceCarrierSizeAndCancellationRejectBeforeArchiveParsing()
     {
         using var scratch = new Scratch();
-        using (var oversized = File.Create(scratch.Input)) oversized.SetLength(16 * 1024 * 1024 + 1);
+        using (var oversized = File.Create(scratch.Input))
+        {
+            oversized.SetLength(16 * 1024 * 1024 + 1);
+        }
+
         Assert.Contains("16 MiB",
-            Assert.Throws<InvalidDataException>(() => P8AnimationCommand.OpenSource(scratch.Input, out _)).Message);
+            Assert.Throws<InvalidDataException>(() => P8AnimationCommand.OpenSource(scratch.Input, out _, TestContext.Current.CancellationToken)).Message);
         Assert.Equal(1,
-            P8AnimationCommand.Execute(scratch.Input, scratch.Output, new P8AnimationCommand.Options(0, 0, 0, [0])));
+            P8AnimationCommand.Execute(scratch.Input, scratch.Output, new P8AnimationCommand.Options(0, 0, 0, [0]), token: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(scratch.Output));
         File.WriteAllBytes(scratch.Input, [1, 2, 3]);
         Assert.Throws<OperationCanceledException>(() =>
             P8AnimationCommand.OpenSource(scratch.Input, out _, new CancellationToken(true)));
         Assert.Equal(1,
             P8AnimationCommand.Execute(scratch.Input, scratch.Output, new P8AnimationCommand.Options(0, 0, 0, [0]),
-                new CancellationToken(true)));
+                token: new CancellationToken(true)));
         Assert.False(Directory.Exists(scratch.Output));
     }
 
@@ -116,16 +127,19 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
         using var scratch = new Scratch();
         byte[] payload = [0x10, 0x99, 0x37, 0x42];
         File.WriteAllBytes(scratch.Input, payload);
-        using (var source = P8AnimationCommand.OpenSource(scratch.Input, out var hash))
+        using (var source = P8AnimationCommand.OpenSource(scratch.Input, out var hash, TestContext.Current.CancellationToken))
         {
             Assert.Equal(Hash(payload), hash);
             Assert.Equal(0, source.Position);
             if (OperatingSystem.IsWindows())
+            {
                 Assert.Throws<IOException>(() =>
                 {
                     using var blocked = new FileStream(scratch.Input, FileMode.Open, FileAccess.Write,
                         FileShare.ReadWrite);
                 });
+            }
+
             Assert.Equal(payload, File.ReadAllBytes(scratch.Input));
         }
 
@@ -159,16 +173,16 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
 
     private sealed class Scratch : IDisposable
     {
-        private readonly string name = "nmt-p8-animation-" + Guid.NewGuid().ToString("N");
-        private readonly string parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
-        private readonly string root;
+        private readonly string _name = "nmt-p8-animation-" + Guid.NewGuid().ToString("N");
+        private readonly string _parent = Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar);
+        private readonly string _root;
 
         public Scratch()
         {
-            root = Path.Combine(parent, name);
-            Directory.CreateDirectory(root);
-            Input = Path.Combine(root, "original.jar");
-            Output = Path.Combine(root, "out");
+            _root = Path.Combine(_parent, _name);
+            Directory.CreateDirectory(_root);
+            Input = Path.Combine(_root, "original.jar");
+            Output = Path.Combine(_root, "out");
         }
 
         public string Input { get; }
@@ -176,9 +190,17 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
 
         public void Dispose()
         {
-            var full = Path.GetFullPath(root);
-            if (Path.GetDirectoryName(full) != parent || Path.GetFileName(full) != name)
+            DeleteOwnedDirectory();
+        }
+
+        private void DeleteOwnedDirectory()
+        {
+            var full = Path.GetFullPath(_root);
+            if (Path.GetDirectoryName(full) != _parent || Path.GetFileName(full) != _name)
+            {
                 throw new InvalidOperationException("Scratch escaped its verified parent");
+            }
+
             Directory.Delete(full, true);
         }
     }

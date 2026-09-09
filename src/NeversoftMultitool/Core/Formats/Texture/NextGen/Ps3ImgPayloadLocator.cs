@@ -97,7 +97,7 @@ internal static class Ps3ImgPayloadLocator
 
         // A physically present sibling owns the descriptor. If it is short, do
         // not silently borrow a same-named copy elsewhere: Proving Ground ships
-        // two such truncated assets and they must fail closed.
+        // two such truncated assets, and they must fail closed.
         var direct = Path.Combine(directory, payloadName);
         var directResolution = TryReadCandidate(
             direct, expectedLength, Ps3ImgPayloadSource.SameDirectory);

@@ -31,14 +31,14 @@ internal sealed partial class GsGifInterpreter
         var slbg = (pmode & 0x80) != 0;
         var alpConst = (uint)((pmode >> 8) & 0xFF);
 
-        renderAudit.PmodeRaw = pmode;
-        renderAudit.PmodeEn1 = en1;
-        renderAudit.PmodeEn2 = en2;
-        renderAudit.PmodeMmod = mmod;
-        renderAudit.PmodeAmod = amod;
-        renderAudit.PmodeSlbg = slbg;
-        renderAudit.PmodeAlp = alpConst;
-        renderAudit.BgColor = (uint)(bgcolor & 0xFFFFFF);
+        _renderAudit.PmodeRaw = pmode;
+        _renderAudit.PmodeEn1 = en1;
+        _renderAudit.PmodeEn2 = en2;
+        _renderAudit.PmodeMmod = mmod;
+        _renderAudit.PmodeAmod = amod;
+        _renderAudit.PmodeSlbg = slbg;
+        _renderAudit.PmodeAlp = alpConst;
+        _renderAudit.BgColor = (uint)(bgcolor & 0xFFFFFF);
         if (amod)
         {
             NoteApproximation("pcrtc_amod_ignored");
@@ -46,8 +46,8 @@ internal sealed partial class GsGifInterpreter
 
         var circuit1 = TryReadCircuit(regs, 0, 112, 128, en1);
         var circuit2 = TryReadCircuit(regs, 1, 144, 160, en2);
-        renderAudit.PresentedCircuits.Add(circuit1.Audit);
-        renderAudit.PresentedCircuits.Add(circuit2.Audit);
+        _renderAudit.PresentedCircuits.Add(circuit1.Audit);
+        _renderAudit.PresentedCircuits.Add(circuit2.Audit);
 
         if (!en1 && !en2)
         {
@@ -69,13 +69,13 @@ internal sealed partial class GsGifInterpreter
 
         // Pick the "front" record for legacy audit fields: prefer circuit 1 when enabled.
         var front = en1 ? circuit1 : circuit2;
-        renderAudit.PresentedFramebufferKey = front.Audit.Key;
-        renderAudit.PresentedFramebufferFbp = front.Audit.Fbp;
-        renderAudit.PresentedFramebufferFbw = front.Audit.Fbw;
-        renderAudit.PresentedFramebufferWidth = front.Audit.Width;
-        renderAudit.PresentedFramebufferHeight = front.Audit.Height;
-        renderAudit.PresentedFramebufferPsm = front.Audit.Psm;
-        renderAudit.PresentedFramebufferNonBlackPixels = front.Audit.NonBlackPixels;
+        _renderAudit.PresentedFramebufferKey = front.Audit.Key;
+        _renderAudit.PresentedFramebufferFbp = front.Audit.Fbp;
+        _renderAudit.PresentedFramebufferFbw = front.Audit.Fbw;
+        _renderAudit.PresentedFramebufferWidth = front.Audit.Width;
+        _renderAudit.PresentedFramebufferHeight = front.Audit.Height;
+        _renderAudit.PresentedFramebufferPsm = front.Audit.Psm;
+        _renderAudit.PresentedFramebufferNonBlackPixels = front.Audit.NonBlackPixels;
 
         // Original code rejected framebuffers with fewer than 1024 non-black pixels as
         // a "blank dump" heuristic. That throws away the present pass for small / mostly
@@ -89,26 +89,26 @@ internal sealed partial class GsGifInterpreter
             return;
         }
 
-        Array.Clear(pixels);
-        for (var i = 3; i < pixels.Length; i += 4)
+        Array.Clear(_pixels);
+        for (var i = 3; i < _pixels.Length; i += 4)
         {
-            pixels[i] = 255;
+            _pixels[i] = 255;
         }
 
         var bgR = (byte)(bgcolor & 0xFF);
         var bgG = (byte)((bgcolor >> 8) & 0xFF);
         var bgB = (byte)((bgcolor >> 16) & 0xFF);
 
-        var outWidth = Math.Min(options.Width,
+        var outWidth = Math.Min(_options.Width,
             Math.Max(en1 ? circuit1.Audit.Width : 0, en2 ? circuit2.Audit.Width : 0));
-        var outHeight = Math.Min(options.Height,
+        var outHeight = Math.Min(_options.Height,
             Math.Max(en1 ? circuit1.Audit.Height : 0, en2 ? circuit2.Audit.Height : 0));
 
         for (var y = 0; y < outHeight; y++)
         {
             for (var x = 0; x < outWidth; x++)
             {
-                var dstOffset = (y * options.Width + x) * 4;
+                var dstOffset = (y * _options.Width + x) * 4;
 
                 // Sample each circuit (or zero when disabled / out of bounds).
                 var (c1R, c1G, c1B, c1A) = SampleCircuit(circuit1, x, y, en1);
@@ -142,14 +142,14 @@ internal sealed partial class GsGifInterpreter
                     outB = (byte)Math.Clamp((int)MathF.Round(c1B * alpha + backB * (1f - alpha)), 0, 255);
                 }
 
-                pixels[dstOffset] = outR;
-                pixels[dstOffset + 1] = outG;
-                pixels[dstOffset + 2] = outB;
-                pixels[dstOffset + 3] = 255;
+                _pixels[dstOffset] = outR;
+                _pixels[dstOffset + 1] = outG;
+                _pixels[dstOffset + 2] = outB;
+                _pixels[dstOffset + 3] = 255;
             }
         }
 
-        renderAudit.PresentedFramebuffer = true;
+        _renderAudit.PresentedFramebuffer = true;
     }
 
     private CircuitLayer TryReadCircuit(ReadOnlySpan<byte> regs, int circuitIndex, int dispfbOffset, int displayOffset,
@@ -169,8 +169,8 @@ internal sealed partial class GsGifInterpreter
         var magv = (int)((display >> 27) & 0x3) + 1;
         var dw = (int)((display >> 32) & 0xFFF) + 1;
         var dh = (int)((display >> 44) & 0x7FF) + 1;
-        var sourceWidth = Math.Clamp(dw / Math.Max(1, magh), 1, options.Width);
-        var sourceHeight = Math.Clamp(dh / Math.Max(1, magv), 1, options.Height);
+        var sourceWidth = Math.Clamp(dw / Math.Max(1, magh), 1, _options.Width);
+        var sourceHeight = Math.Clamp(dh / Math.Max(1, magv), 1, _options.Height);
 
         var audit = new GsPresentedCircuitAudit
         {
@@ -224,7 +224,7 @@ internal sealed partial class GsGifInterpreter
     private byte[]? TryReadCircuitFromFbpBuffer(uint fbp, uint fbw, uint psm,
         int dbx, int dby, int sourceWidth, int sourceHeight)
     {
-        if (!renderTargetCache.TryGetSurface(fbp, fbw, psm, out var surface, out var surfaceWidth,
+        if (!_renderTargetCache.TryGetSurface(fbp, fbw, psm, out var surface, out var surfaceWidth,
                 out var surfaceHeight))
         {
             return null;
@@ -300,28 +300,28 @@ internal sealed partial class GsGifInterpreter
 
     private void MaybeSaveDrawRt(GsFramebufferTarget target)
     {
-        if (options.SaveRtSink == null)
+        if (_options.SaveRtSink == null)
         {
             return;
         }
 
-        var drawIndex = renderAudit.DrawsSeen;
-        if (drawIndex < options.SaveRtStart)
+        var drawIndex = _renderAudit.DrawsSeen;
+        if (drawIndex < _options.SaveRtStart)
         {
             return;
         }
 
-        if (options.SaveRtCount.HasValue && drawIndex >= options.SaveRtStart + options.SaveRtCount.Value)
+        if (_options.SaveRtCount.HasValue && drawIndex >= _options.SaveRtStart + _options.SaveRtCount.Value)
         {
             return;
         }
 
-        if (options.SaveRtFbp.HasValue && options.SaveRtFbp.Value != target.Fbp)
+        if (_options.SaveRtFbp.HasValue && _options.SaveRtFbp.Value != target.Fbp)
         {
             return;
         }
 
-        if (options.SaveRtOnStateTransition)
+        if (_options.SaveRtOnStateTransition)
         {
             // Capture only at framebuffer-state transitions: write nothing while a run of
             // consecutive draws targets the same (Fbp, Fbw, Psm). Used to align our output
@@ -336,12 +336,12 @@ internal sealed partial class GsGifInterpreter
             _lastSaveRtTransitionKey = key;
         }
 
-        var width = Math.Clamp((int)target.Fbw * 64, 1, options.Width);
-        var height = options.Height;
-        if (renderAudit.FramebufferTargets.TryGetValue(MakeFramebufferKey(target), out var auditRow)
+        var width = Math.Clamp((int)target.Fbw * 64, 1, _options.Width);
+        var height = _options.Height;
+        if (_renderAudit.FramebufferTargets.TryGetValue(MakeFramebufferKey(target), out var auditRow)
             && auditRow.WriteBounds != null)
         {
-            height = Math.Clamp(auditRow.WriteBounds.Y + auditRow.WriteBounds.Height, 1, options.Height);
+            height = Math.Clamp(auditRow.WriteBounds.Y + auditRow.WriteBounds.Height, 1, _options.Height);
         }
 
         // Use the raw VRAM contents (preserving real alpha for diagnostic comparison
@@ -353,7 +353,7 @@ internal sealed partial class GsGifInterpreter
             return;
         }
 
-        options.SaveRtSink(new GsDrawRtSnapshot(
+        _options.SaveRtSink(new GsDrawRtSnapshot(
             drawIndex,
             target.Fbp,
             target.Fbw,
@@ -372,8 +372,8 @@ internal sealed partial class GsGifInterpreter
         // WriteFramebufferPixel(PSMZ*).
         return psm switch
         {
-            Ps2TexPixelDecoder.PSMCT32 => vram.ReadRectPSMCT32(fbp, fbw, width, height),
-            Ps2GsVram.PSMZ32 => vram.ReadRectPSMZ32(fbp, fbw, width, height),
+            Ps2TexPixelDecoder.PSMCT32 => _vram.ReadRectPSMCT32(fbp, fbw, width, height),
+            Ps2GsVram.PSMZ32 => _vram.ReadRectPSMZ32(fbp, fbw, width, height),
             _ => ReadFramebufferRgba(fbp, fbw, psm, width, height)
         };
     }
@@ -394,22 +394,22 @@ internal sealed partial class GsGifInterpreter
 
     private byte[] ReadPsmct32Framebuffer(uint fbp, uint fbw, int width, int height)
     {
-        return PackRgbWithSolidAlpha(vram.ReadRectPSMCT32(fbp, fbw, width, height));
+        return PackRgbWithSolidAlpha(_vram.ReadRectPSMCT32(fbp, fbw, width, height));
     }
 
     private byte[] ReadPsmz32Framebuffer(uint fbp, uint fbw, int width, int height)
     {
-        return PackRgbWithSolidAlpha(vram.ReadRectPSMZ32(fbp, fbw, width, height));
+        return PackRgbWithSolidAlpha(_vram.ReadRectPSMZ32(fbp, fbw, width, height));
     }
 
     private byte[] ReadPsmct24Framebuffer(uint fbp, uint fbw, int width, int height)
     {
-        return PackRgbWithSolidAlpha(vram.ReadRectPSMCT32(fbp, fbw, width, height));
+        return PackRgbWithSolidAlpha(_vram.ReadRectPSMCT32(fbp, fbw, width, height));
     }
 
     private byte[] ReadPsmz24Framebuffer(uint fbp, uint fbw, int width, int height)
     {
-        return PackRgbWithSolidAlpha(vram.ReadRectPSMZ24(fbp, fbw, width, height));
+        return PackRgbWithSolidAlpha(_vram.ReadRectPSMZ24(fbp, fbw, width, height));
     }
 
     private static byte[] PackRgbWithSolidAlpha(byte[] raw)
@@ -429,16 +429,16 @@ internal sealed partial class GsGifInterpreter
     private byte[] ReadPsmct16Framebuffer(uint fbp, uint fbw, uint psm, int width, int height)
     {
         var raw = psm == Ps2GsVram.PSMCT16S
-            ? vram.ReadRectPSMCT16S(fbp, fbw, width, height)
-            : vram.ReadRectPSMCT16(fbp, fbw, width, height);
+            ? _vram.ReadRectPSMCT16S(fbp, fbw, width, height)
+            : _vram.ReadRectPSMCT16(fbp, fbw, width, height);
         return DecodePsmct16RgbaPlane(raw);
     }
 
     private byte[] ReadPsmz16Framebuffer(uint fbp, uint fbw, uint psm, int width, int height)
     {
         var raw = psm == Ps2GsVram.PSMZ16S
-            ? vram.ReadRectPSMZ16S(fbp, fbw, width, height)
-            : vram.ReadRectPSMZ16(fbp, fbw, width, height);
+            ? _vram.ReadRectPSMZ16S(fbp, fbw, width, height)
+            : _vram.ReadRectPSMZ16(fbp, fbw, width, height);
         return DecodePsmct16RgbaPlane(raw);
     }
 

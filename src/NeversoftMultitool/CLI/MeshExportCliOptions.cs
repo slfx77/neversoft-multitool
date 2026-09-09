@@ -179,7 +179,7 @@ internal static class MeshExportCliOptions
         if (sourceKind == ModelSourceKind.GbaModel && GbaClipSelection(animationOptions, file) is { Count: > 0 } clips)
         {
             return ExportGbaClips(
-                file, output, format, blenderHelperPath, cancellationToken, stem, exportStem, clips);
+                file, output, format, blenderHelperPath, cancellationToken: cancellationToken, stem: stem, exportStem: exportStem, clips: clips);
         }
 
         var request = new MeshImportRequest
@@ -260,7 +260,7 @@ internal static class MeshExportCliOptions
     /// </summary>
     private static IReadOnlyList<int> GbaClipSelection(MeshAnimationExportOptions options, string file)
     {
-        if (!options.IncludeAllGbaAnimations && options.GbaAnimationIndices is not { Count: > 0 })
+        if (options is { IncludeAllGbaAnimations: false, GbaAnimationIndices: not { Count: > 0 } })
         {
             return [];
         }
@@ -294,8 +294,14 @@ internal static class MeshExportCliOptions
     ///     static copy under an animated name.
     /// </summary>
     private static MeshExportResult ExportGbaClips(
-        string file, string output, MeshOutputFormat format, string? blenderHelperPath,
-        CancellationToken cancellationToken, string stem, string? exportStem, IReadOnlyList<int> clips)
+        string file,
+        string output,
+        MeshOutputFormat format,
+        string? blenderHelperPath,
+        string stem,
+        string? exportStem,
+        IReadOnlyList<int> clips,
+        CancellationToken cancellationToken)
     {
         var paths = new List<string>();
         var triangles = 0;

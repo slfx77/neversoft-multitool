@@ -12,7 +12,7 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
     public void AllPhysicalDescriptorsAndLogicalBankSelectionsMatchSourceReference(bool sequel)
     {
         var rom = LoadRom(sequel);
-        var catalog = GbcThps12AudioCatalog.Load(rom);
+        var catalog = GbcThps12AudioCatalog.Load(rom, TestContext.Current.CancellationToken);
         using var golden =
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps12Audio.json")));
         var expected = golden.RootElement.GetProperty("titles")[sequel ? 1 : 0];
@@ -79,7 +79,10 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
                             Assert.Equal(channel.RawWord, channel.SequenceAddress);
                             Assert.Equal(GbcThps12AudioCatalog.SequenceExtentStatus, channel.ExtentStatus);
                         }
-                        else Assert.Null(channel.SequenceAddress);
+                        else
+                        {
+                            Assert.Null(channel.SequenceAddress);
+                        }
 
                         channels++;
                     }
@@ -109,8 +112,8 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
     [Fact]
     public void StopSelectionKeepsExplicitCurrentBankOnlyInSequel()
     {
-        var first = GbcThps12AudioCatalog.Load(LoadRom(false));
-        var second = GbcThps12AudioCatalog.Load(LoadRom(true));
+        var first = GbcThps12AudioCatalog.Load(LoadRom(false), TestContext.Current.CancellationToken);
+        var second = GbcThps12AudioCatalog.Load(LoadRom(true), TestContext.Current.CancellationToken);
         Assert.Equal(1, first.ResolveMusic(0, 8).Source.Bank);
         Assert.Throws<InvalidDataException>(() => second.ResolveMusic(0));
         Assert.Equal(1, second.ResolveMusic(0, 1).Source.Bank);
@@ -128,7 +131,7 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
     public void SnapshotAndReturnedBuffersDoNotExposeMutableSource()
     {
         var rom = LoadRom(false);
-        var catalog = GbcThps12AudioCatalog.Load(rom);
+        var catalog = GbcThps12AudioCatalog.Load(rom, TestContext.Current.CancellationToken);
         var before = Hash(catalog.ReadAudioBank(8));
         Array.Fill(rom, (byte)0);
         Array.Fill(catalog.ReadAudioBank(8), (byte)0);
@@ -152,13 +155,13 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
     public void UnknownCartridgesInvalidIndicesAndCancellationReject()
     {
         Assert.False(GbcThps12AudioCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcThps12AudioCatalog.Load(new byte[1048576]));
+        Assert.Throws<InvalidDataException>(() => GbcThps12AudioCatalog.Load(new byte[1048576], TestContext.Current.CancellationToken));
         var rom = LoadRom(true);
-        var catalog = GbcThps12AudioCatalog.Load(rom);
+        var catalog = GbcThps12AudioCatalog.Load(rom, TestContext.Current.CancellationToken);
         Assert.True(GbcThps12AudioCatalog.IsSupported(rom));
         rom[^1] ^= 1;
         Assert.False(GbcThps12AudioCatalog.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps12AudioCatalog.Load(rom));
+        Assert.Throws<InvalidDataException>(() => GbcThps12AudioCatalog.Load(rom, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ResolveMusic(15));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ResolveMusic(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ResolveMusic(0, 8));
@@ -176,7 +179,7 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
             sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
             "game.gbc");
         Assert.SkipWhen(path == null, "THPS1/2 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private static string Hash(byte[] value)

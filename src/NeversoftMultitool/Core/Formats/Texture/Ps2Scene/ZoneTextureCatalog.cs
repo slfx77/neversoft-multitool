@@ -23,33 +23,33 @@ public sealed class ZoneTextureCatalog
     // any MSB=0 CLUT entries, and resolves to alpha=128 (visually
     // identical to TA0=128) for textures whose CLUT MSBs are all 1.
     private const ulong UnsetTexaDeterministicDefault = 0x0000008000000000UL;
-    private readonly List<EntryRecord> entries;
-    private readonly Dictionary<ulong, List<EntryRecord>> entriesByIdentity;
-    private readonly Dictionary<(int Source, ulong Key), List<EntryRecord>> entriesBySourceIdentity;
-    private readonly Dictionary<(int Source, uint Tbp, uint Cbp), List<EntryRecord>> entriesBySourceTbpCbp;
-    private readonly Dictionary<(uint Tbp, uint Cbp), List<EntryRecord>> entriesByTbpCbp;
-    private readonly SourceInfo mainSource;
-    private readonly Dictionary<uint, byte[]?> pngCache = [];
+    private readonly List<EntryRecord> _entries;
+    private readonly Dictionary<ulong, List<EntryRecord>> _entriesByIdentity;
+    private readonly Dictionary<(int Source, ulong Key), List<EntryRecord>> _entriesBySourceIdentity;
+    private readonly Dictionary<(int Source, uint Tbp, uint Cbp), List<EntryRecord>> _entriesBySourceTbpCbp;
+    private readonly Dictionary<(uint Tbp, uint Cbp), List<EntryRecord>> _entriesByTbpCbp;
+    private readonly SourceInfo _mainSource;
+    private readonly Dictionary<uint, byte[]?> _pngCache = [];
 
-    private readonly List<SourceInfo> sources;
+    private readonly List<SourceInfo> _sources;
 
     // PNG cache keyed on (checksum, normalized TEXA). For texture formats whose
     // alpha channel doesn't depend on TEXA (PSMCT32 direct, PSMT4/PSMT8 with
     // PSMCT32 CLUTs), the TEXA portion of the key is normalized to 0 so all
     // requests for that checksum share one PNG.
-    private readonly Dictionary<(uint Checksum, ulong Texa), byte[]?> texaPngCache = [];
-    private readonly Dictionary<uint, Ps2Texture> textureCache;
+    private readonly Dictionary<(uint Checksum, ulong Texa), byte[]?> _texaPngCache = [];
+    private readonly Dictionary<uint, Ps2Texture> _textureCache;
 
     private ZoneTextureCatalog(
         Dictionary<uint, Ps2Texture> textureCache,
         List<SourceInfo> sources,
         List<EntryRecord> entries)
     {
-        this.textureCache = textureCache;
-        this.sources = sources;
-        this.entries = entries;
+        _textureCache = textureCache;
+        _sources = sources;
+        _entries = entries;
         var mainSourceIndex = sources.FindIndex(static source => source.IsMain);
-        mainSource = mainSourceIndex >= 0 ? sources[mainSourceIndex] : sources[0];
+        _mainSource = mainSourceIndex >= 0 ? sources[mainSourceIndex] : sources[0];
         SourceLabels = sources.ConvertAll(static source => source.Label).AsReadOnly();
         Entries = entries.ConvertAll(static entry => new ZoneTextureCatalogEntry(
                 entry.Entry.Checksum,
@@ -58,17 +58,17 @@ public sealed class ZoneTextureCatalog
                 entry.EntryLabel))
             .AsReadOnly();
 
-        entriesBySourceIdentity = entries
+        _entriesBySourceIdentity = entries
             .GroupBy(static entry =>
                 (entry.Source.Index, ZoneTextureProviderBuilder.MakeTex0IdentityKey(entry.Entry.Tex0)))
             .ToDictionary(static group => group.Key, static group => group.ToList());
-        entriesByIdentity = entries
+        _entriesByIdentity = entries
             .GroupBy(static entry => ZoneTextureProviderBuilder.MakeTex0IdentityKey(entry.Entry.Tex0))
             .ToDictionary(static group => group.Key, static group => group.ToList());
-        entriesBySourceTbpCbp = entries
+        _entriesBySourceTbpCbp = entries
             .GroupBy(static entry => (entry.Source.Index, GetTbp(entry.Entry.Tex0), GetCbp(entry.Entry.Tex0)))
             .ToDictionary(static group => group.Key, static group => group.ToList());
-        entriesByTbpCbp = entries
+        _entriesByTbpCbp = entries
             .GroupBy(static entry => (GetTbp(entry.Entry.Tex0), GetCbp(entry.Entry.Tex0)))
             .ToDictionary(static group => group.Key, static group => group.ToList());
     }
@@ -304,7 +304,7 @@ public sealed class ZoneTextureCatalog
 
     public MeshChecksumTextureResolver CreateTextureResolver()
     {
-        return checksum => GetPng(checksum);
+        return GetPng;
     }
 
     /// <summary>
@@ -315,7 +315,7 @@ public sealed class ZoneTextureCatalog
     /// </summary>
     public Ps2TexaTextureResolver CreateTexaAwareTextureResolver()
     {
-        return (checksum, texa) => GetPng(checksum, texa);
+        return GetPng;
     }
 
     public Ps2Tex0ChecksumResolver CreateTex0ChecksumResolver(string? sourceHint = null)
@@ -330,8 +330,8 @@ public sealed class ZoneTextureCatalog
 
     public string? FindTextureEntryHintBefore(string? sourceHint, long contentOffset)
     {
-        var source = FindSource(sourceHint) ?? mainSource;
-        return entries
+        var source = FindSource(sourceHint) ?? _mainSource;
+        return _entries
             .Where(entry => entry.Source.Index == source.Index && entry.EntryOffset <= contentOffset)
             .GroupBy(static entry => (entry.EntryLabel, entry.EntryOffset))
             .OrderByDescending(static group => group.Key.EntryOffset)
@@ -344,7 +344,7 @@ public sealed class ZoneTextureCatalog
         var hintedEntries = FindEntryHintEntries(sourceHint);
         var source = hintedEntries.Count > 0
             ? hintedEntries[0].Source
-            : FindSource(sourceHint) ?? mainSource;
+            : FindSource(sourceHint) ?? _mainSource;
         var identityKey = ZoneTextureProviderBuilder.MakeTex0IdentityKey(tex0);
         var tbp = GetTbp(tex0);
         var cbp = GetCbp(tex0);
@@ -381,59 +381,59 @@ public sealed class ZoneTextureCatalog
             }
         }
 
-        if (TryResolveByGroup(entriesBySourceIdentity, (source.Index, identityKey), groupChecksum,
+        if (TryResolveByGroup(_entriesBySourceIdentity, (source.Index, identityKey), groupChecksum,
                 out entry, out groupMode))
         {
             return MakeResolution(entry, $"same_source_{groupMode}_exact");
         }
 
-        if (TryResolveUnique(entriesBySourceIdentity, (source.Index, identityKey), out entry))
+        if (TryResolveUnique(_entriesBySourceIdentity, (source.Index, identityKey), out entry))
         {
             return MakeResolution(entry, "same_source_exact");
         }
 
-        if (TryResolveUnique(entriesByIdentity, identityKey, out entry))
+        if (TryResolveUnique(_entriesByIdentity, identityKey, out entry))
         {
             return MakeResolution(entry, "unique_exact");
         }
 
-        if (TryResolveByGroup(entriesBySourceTbpCbp, (source.Index, tbp, cbp), groupChecksum,
+        if (TryResolveByGroup(_entriesBySourceTbpCbp, (source.Index, tbp, cbp), groupChecksum,
                 out entry, out groupMode))
         {
             return MakeResolution(entry, $"same_source_{groupMode}_tbp_cbp");
         }
 
-        if (TryResolveUnique(entriesBySourceTbpCbp, (source.Index, tbp, cbp), out entry))
+        if (TryResolveUnique(_entriesBySourceTbpCbp, (source.Index, tbp, cbp), out entry))
         {
             return MakeResolution(entry, "same_source_tbp_cbp");
         }
 
-        if (source.Index != mainSource.Index)
+        if (source.Index != _mainSource.Index)
         {
-            if (TryResolveByGroup(entriesBySourceIdentity, (mainSource.Index, identityKey), groupChecksum,
+            if (TryResolveByGroup(_entriesBySourceIdentity, (_mainSource.Index, identityKey), groupChecksum,
                     out entry, out groupMode))
             {
                 return MakeResolution(entry, $"main_source_{groupMode}_exact");
             }
 
-            if (TryResolveUnique(entriesBySourceIdentity, (mainSource.Index, identityKey), out entry))
+            if (TryResolveUnique(_entriesBySourceIdentity, (_mainSource.Index, identityKey), out entry))
             {
                 return MakeResolution(entry, "main_source_exact");
             }
 
-            if (TryResolveByGroup(entriesBySourceTbpCbp, (mainSource.Index, tbp, cbp), groupChecksum,
+            if (TryResolveByGroup(_entriesBySourceTbpCbp, (_mainSource.Index, tbp, cbp), groupChecksum,
                     out entry, out groupMode))
             {
                 return MakeResolution(entry, $"main_source_{groupMode}_tbp_cbp");
             }
 
-            if (TryResolveUnique(entriesBySourceTbpCbp, (mainSource.Index, tbp, cbp), out entry))
+            if (TryResolveUnique(_entriesBySourceTbpCbp, (_mainSource.Index, tbp, cbp), out entry))
             {
                 return MakeResolution(entry, "main_source_tbp_cbp");
             }
         }
 
-        if (TryResolveUnique(entriesByTbpCbp, (tbp, cbp), out entry))
+        if (TryResolveUnique(_entriesByTbpCbp, (tbp, cbp), out entry))
         {
             return MakeResolution(entry, "unique_tbp_cbp");
         }
@@ -447,7 +447,7 @@ public sealed class ZoneTextureCatalog
         var textureDir = Path.Combine(debugDir, "textures");
         Directory.CreateDirectory(textureDir);
 
-        foreach (var checksum in textureCache.Values
+        foreach (var checksum in _textureCache.Values
                      .OrderBy(static texture => texture.Checksum)
                      .Select(static texture => texture.Checksum))
         {
@@ -469,11 +469,11 @@ public sealed class ZoneTextureCatalog
         var sb = new StringBuilder();
         sb.AppendLine(
             "checksum,source,entry,group_checksum,primary_group_index,tex0,tbp,tbw,psm,tw,th,cbp,cpsm,csm,csa,width,height");
-        foreach (var entry in entries.OrderBy(static entry => entry.Source.Label)
+        foreach (var entry in _entries.OrderBy(static entry => entry.Source.Label)
                      .ThenBy(static entry => entry.Entry.Checksum)
                      .ThenBy(static entry => entry.EntryLabel))
         {
-            textureCache.TryGetValue(entry.Entry.Checksum, out var texture);
+            _textureCache.TryGetValue(entry.Entry.Checksum, out var texture);
             var tex0 = entry.Entry.Tex0;
             sb.Append(CsvHex(entry.Entry.Checksum)).Append(',')
                 .Append(Csv(entry.Source.Label)).Append(',')
@@ -505,7 +505,7 @@ public sealed class ZoneTextureCatalog
         sb.AppendLine(
             "<style>body{font-family:sans-serif} .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.tex{border:1px solid #ccc;padding:8px}.tex img{image-rendering:pixelated;max-width:100%;background:#888}</style>");
         sb.AppendLine("<h1>Worldzone Textures</h1><div class=\"grid\">");
-        foreach (var texture in textureCache.Values.OrderBy(static texture => texture.Checksum))
+        foreach (var texture in _textureCache.Values.OrderBy(static texture => texture.Checksum))
         {
             var checksum = $"{texture.Checksum:X8}";
             var name = WebUtility.HtmlEncode(texture.Name ?? checksum);
@@ -530,19 +530,19 @@ public sealed class ZoneTextureCatalog
 
     private byte[]? GetPng(uint checksum)
     {
-        if (pngCache.TryGetValue(checksum, out var cached))
+        if (_pngCache.TryGetValue(checksum, out var cached))
         {
             return cached;
         }
 
-        if (!textureCache.TryGetValue(checksum, out var texture) || texture.Pixels == null)
+        if (!_textureCache.TryGetValue(checksum, out var texture) || texture.Pixels == null)
         {
-            pngCache[checksum] = null;
+            _pngCache[checksum] = null;
             return null;
         }
 
         var png = ImageWriter.WritePngToMemory(texture.Width, texture.Height, texture.Pixels);
-        pngCache[checksum] = png;
+        _pngCache[checksum] = png;
         return png;
     }
 
@@ -556,7 +556,7 @@ public sealed class ZoneTextureCatalog
     /// </summary>
     private byte[]? GetPng(uint checksum, ulong texa)
     {
-        if (!textureCache.TryGetValue(checksum, out var texture) || texture.Pixels == null)
+        if (!_textureCache.TryGetValue(checksum, out var texture) || texture.Pixels == null)
         {
             return null;
         }
@@ -573,7 +573,7 @@ public sealed class ZoneTextureCatalog
 
         var normalizedTexa = formatRespectsTexa ? texa : 0UL;
         var key = (checksum, normalizedTexa);
-        if (texaPngCache.TryGetValue(key, out var cached))
+        if (_texaPngCache.TryGetValue(key, out var cached))
         {
             return cached;
         }
@@ -585,7 +585,7 @@ public sealed class ZoneTextureCatalog
         if (normalizedTexa is 0 or UnsetTexaDeterministicDefault)
         {
             var defaultPng = GetPng(checksum);
-            texaPngCache[key] = defaultPng;
+            _texaPngCache[key] = defaultPng;
             return defaultPng;
         }
 
@@ -599,7 +599,7 @@ public sealed class ZoneTextureCatalog
         var rgba = (byte[])texture.Pixels.Clone();
         ApplyTexaAlpha(rgba, texture.Psm, texture.Cpsm, ta0, ta1, aem);
         var png = ImageWriter.WritePngToMemory(texture.Width, texture.Height, rgba);
-        texaPngCache[key] = png;
+        _texaPngCache[key] = png;
         return png;
     }
 
@@ -640,15 +640,8 @@ public sealed class ZoneTextureCatalog
         for (var i = 0; i < rgba.Length; i += 4)
         {
             var bit15WasZero = rgba[i + 3] == 0;
-            byte alpha;
-            if (bit15WasZero)
-            {
-                alpha = ta0;
-            }
-            else
-            {
-                alpha = ta1;
-            }
+            var alpha = bit15WasZero ? ta0 : ta1;
+
             // AEM (16-bit only): force alpha=0 when RGB are all zero.
             if (aem && rgba[i] == 0 && rgba[i + 1] == 0 && rgba[i + 2] == 0)
             {
@@ -670,7 +663,7 @@ public sealed class ZoneTextureCatalog
         }
 
         var fullPath = File.Exists(sourceHint) ? Path.GetFullPath(sourceHint) : sourceHint;
-        return sources.FirstOrDefault(source =>
+        return _sources.FirstOrDefault(source =>
             string.Equals(source.Path, fullPath, StringComparison.OrdinalIgnoreCase)
             || string.Equals(source.Label, sourceHint, StringComparison.OrdinalIgnoreCase));
     }
@@ -871,7 +864,7 @@ public sealed class ZoneTextureCatalog
             return [];
         }
 
-        return entries
+        return _entries
             .Where(entry => string.Equals(entry.EntryLabel, sourceHint, StringComparison.OrdinalIgnoreCase))
             .ToList();
     }

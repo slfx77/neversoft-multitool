@@ -48,7 +48,9 @@ public sealed class Ps2GeomVifVertexDecoderTests
         buffer[2] = num;
         buffer[3] = cmd;
         foreach (var b in buffer)
+        {
             data.Add(b);
+        }
     }
 
     private static void AddUv(List<byte> data, short s, short t, short q)
@@ -58,7 +60,9 @@ public sealed class Ps2GeomVifVertexDecoderTests
         BinaryPrimitives.WriteInt16LittleEndian(buffer[2..], t);
         BinaryPrimitives.WriteInt16LittleEndian(buffer[4..], q);
         foreach (var b in buffer)
+        {
             data.Add(b);
+        }
     }
 
     private static void AddPosition(List<byte> data, short x, short y, short z, ushort w)
@@ -69,7 +73,9 @@ public sealed class Ps2GeomVifVertexDecoderTests
         BinaryPrimitives.WriteInt16LittleEndian(buffer[4..], z);
         BinaryPrimitives.WriteUInt16LittleEndian(buffer[6..], w);
         foreach (var b in buffer)
+        {
             data.Add(b);
+        }
     }
 
     [Fact]
@@ -141,7 +147,10 @@ public sealed class Ps2GeomVifVertexDecoderTests
         AddVifCode(data, 1, 0, 0x05); // STMOD(1)
         AddVifCode(data, 0x8000, 4, 0x6C); // V4_32 UNPACK num=4 (but STMOD-gated)
         for (var i = 0; i < 16; i++)
+        {
             AddFloat(data, 0f);
+        }
+
         AddVifCode(data, 0, 0, 0x14); // MSCAL
 
         var result = Ps2GeomVifVertexDecoder.ExtractBillboardFromVif(data.ToArray(), 0, data.Count);
@@ -192,6 +201,8 @@ public sealed class Ps2GeomVifVertexDecoderTests
         Span<byte> buffer = stackalloc byte[4];
         BinaryPrimitives.WriteSingleLittleEndian(buffer, value);
         foreach (var b in buffer)
+        {
             data.Add(b);
+        }
     }
 }

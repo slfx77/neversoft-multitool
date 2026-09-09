@@ -24,7 +24,7 @@ public static class LzssDecoder
 
     /// <summary>
     ///     Decompresses LZSS-encoded data and reports how many input bytes the
-    ///     decode consumed, so a caller can check that a stream closes on its
+    ///     decoder consumed, so a caller can check that a stream closes on its
     ///     payload rather than trusting a length.
     /// </summary>
     public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize, out int consumed)

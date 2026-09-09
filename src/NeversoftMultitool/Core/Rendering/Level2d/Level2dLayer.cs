@@ -1,7 +1,7 @@
 namespace NeversoftMultitool.Core.Rendering.Level2d;
 
 /// <summary>Which picture of a level a 2D view is showing.</summary>
-public enum Level2dLayer
+public enum Level2DLayer
 {
     /// <summary>The authored artwork, as the game shipped it. No collision, no mesh.</summary>
     Art,

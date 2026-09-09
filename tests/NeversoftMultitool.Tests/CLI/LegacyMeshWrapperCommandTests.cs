@@ -126,7 +126,9 @@ public sealed class LegacyMeshWrapperCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

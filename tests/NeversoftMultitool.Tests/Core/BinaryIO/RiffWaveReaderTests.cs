@@ -18,7 +18,9 @@ public class RiffWaveReaderTests
             body.Write(BitConverter.GetBytes((uint)payload.Length));
             body.Write(payload);
             if (payload.Length % 2 == 1)
+            {
                 body.WriteByte(0); // RIFF word pad
+            }
         }
 
         var bodyBytes = body.ToArray();

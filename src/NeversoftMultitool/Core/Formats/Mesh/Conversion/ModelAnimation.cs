@@ -17,6 +17,4 @@ public sealed class ModelAnimation
     ///     complete posed vertex sets rather than by transforming a skeleton.
     /// </summary>
     public ModelMorphChannel? MorphChannel { get; init; }
-
-    public bool IsEmpty => Channels.Count == 0 && MorphChannel == null;
 }

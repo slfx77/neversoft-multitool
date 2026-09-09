@@ -226,13 +226,7 @@ public sealed class TricksFile
                 terminated++;
             }
 
-            foreach (var slot in trick.AnimationIds)
-            {
-                if (slot is >= 0 and < PlausibleSlotBound)
-                {
-                    plausible++;
-                }
-            }
+            plausible += trick.AnimationIds.Count(slot => slot is >= 0 and < PlausibleSlotBound);
         }
 
         return (plausible, terminated);
@@ -384,21 +378,21 @@ public sealed class TricksFile
                 // Eight bytes of payload, then a C string.
                 return SkipString(data, offset + width + 8, width);
             case OpcodeKind.CountedOperands:
-            {
-                var countAt = offset + width;
-                if (countAt + 2 > data.Length)
+                {
+                    var countAt = offset + width;
+                    if (countAt + 2 > data.Length)
                     {
                         return -1;
                     }
 
                     var count = ReadOperand(data, countAt, bigEndian);
-                if (count < 0)
+                    if (count < 0)
                     {
                         return -1;
                     }
 
                     return countAt + 2 + count * 2;
-            }
+                }
             default:
                 return offset + (int)kind;
         }

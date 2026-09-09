@@ -100,7 +100,7 @@ public static class XbxSceneCommand
             blenderHelperPath,
             verbose,
             cancellationToken,
-            file => MeshExportCliOptions.StripKnownExtension(file),
+            MeshExportCliOptions.StripKnownExtension,
             texturePath: texPath,
             worldzoneScale: coordinateScale,
             inputRoot: Directory.Exists(input) ? input : null);

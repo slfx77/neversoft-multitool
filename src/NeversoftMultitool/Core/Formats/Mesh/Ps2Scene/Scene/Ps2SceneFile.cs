@@ -26,9 +26,6 @@ public static class Ps2SceneFile
     /// </summary>
     private const float SkinUvScale = 1f / 4096f;
 
-    public static readonly string[] SupportedExtensions =
-        [".mdl.ps2", ".skin.ps2", ".iskin.ps2", ".skin", ".mdl"];
-
     public static bool IsPs2Scene(byte[] data)
     {
         if (data.Length < 12)
@@ -42,11 +39,6 @@ public static class Ps2SceneFile
         return matVer is 3 or 5 or 6
                && meshVer is 4 or 6
                && vertVer == 1;
-    }
-
-    public static Ps2Scene Parse(string filePath)
-    {
-        return Parse(File.ReadAllBytes(filePath));
     }
 
     public static Ps2Scene Parse(byte[] data)

@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -140,6 +141,8 @@ internal static class SkaIntermediateJsonExporter
         return value == 0 ? null : QbKey.QbKey.TryResolve(value);
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class IntermediateManifest
     {
         public required string Schema { get; init; }
@@ -157,6 +160,8 @@ internal static class SkaIntermediateJsonExporter
         public required IntermediateBone[] Bones { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class IntermediateBone
     {
         public required int Index { get; init; }
@@ -170,6 +175,8 @@ internal static class SkaIntermediateJsonExporter
         public required IntermediateTranslationKey[] TranslationKeys { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class IntermediateRotationKey
     {
         public required uint Frame { get; init; }
@@ -178,6 +185,8 @@ internal static class SkaIntermediateJsonExporter
         public required float[] EngineQuaternionXyzw { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class IntermediateTranslationKey
     {
         public required uint Frame { get; init; }

@@ -113,7 +113,7 @@ public static class MeshOutputPathPlanner
                 flatOutputStems[index]));
         }
 
-        // Reserve all natural aliases before allocating any ordinal. Otherwise an
+        // Reserve all natural aliases before allocating any ordinal. Otherwise, an
         // early `foo_2` backstop can steal a later record's preferred `foo_2`.
         var reservedPreferredKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var natural in naturalPlans)

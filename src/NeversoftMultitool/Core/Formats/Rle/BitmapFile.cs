@@ -150,9 +150,10 @@ public static class BitmapFile
                     image.Width, image.Height, rgba);
                 written++;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 // A damaged lower level must not cost the caller the top image.
+                System.Diagnostics.Debug.WriteLine($"Skipping mip level {level} for {name}: {ex.Message}");
             }
         }
 

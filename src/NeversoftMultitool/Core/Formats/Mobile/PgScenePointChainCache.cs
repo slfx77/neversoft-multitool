@@ -27,57 +27,57 @@ public static class PgScenePointChainCache
         foreach (var group in source.Data.Definitions)
         {
             foreach (var definition in group.Records.Where(item => (item.Flags & 8) != 0))
-        {
-            token.ThrowIfCancellationRequested();
-
-            int Project(short coordinate)
             {
-                return unchecked((coordinate * 10) << 8) / divisor;
-            }
+                token.ThrowIfCancellationRequested();
 
-            var points = definition.Points.Select(point => new PgSceneScreenPoint(Project(point.X), Project(point.Y)))
-                .ToArray();
-            var segments = new List<PgSceneCachedSegment>();
-            for (var segment = 0; segment + 1 < points.Length; segment++)
-            {
-                var first = points[segment];
-                var last = points[segment + 1];
-                var width = Math.Abs(last.X - first.X);
-                var height = Math.Abs(last.Y - first.Y);
-                var count = (long)width * height;
-                if (count > 4_194_304 || (pixels += count) > 16_777_216)
+                int Project(short coordinate)
+                {
+                    return unchecked((coordinate * 10) << 8) / divisor;
+                }
+
+                var points = definition.Points.Select(point => new PgSceneScreenPoint(Project(point.X), Project(point.Y)))
+                    .ToArray();
+                var segments = new List<PgSceneCachedSegment>();
+                for (var segment = 0; segment + 1 < points.Length; segment++)
+                {
+                    var first = points[segment];
+                    var last = points[segment + 1];
+                    var width = Math.Abs(last.X - first.X);
+                    var height = Math.Abs(last.Y - first.Y);
+                    var count = (long)width * height;
+                    if (count > 4_194_304 || (pixels += count) > 16_777_216)
                     {
                         throw Invalid("Generated cache images exceed the source pixel budget.");
                     }
 
                     var rgba = count == 0 ? [] : new byte[checked((int)count * 4)];
-                for (var y = 0; y < height && width != 0; y++)
-                {
-                    token.ThrowIfCancellationRequested();
-                    for (var x = 0; x < width; x++)
+                    for (var y = 0; y < height && width != 0; y++)
                     {
-                        var oriented = last.Y > first.Y ? x : width - 1 - x;
-                        if ((long)oriented * height + (long)y * width + ((width + height) >> 1) < count)
+                        token.ThrowIfCancellationRequested();
+                        for (var x = 0; x < width; x++)
+                        {
+                            var oriented = last.Y > first.Y ? x : width - 1 - x;
+                            if ((long)oriented * height + (long)y * width + ((width + height) >> 1) < count)
                             {
                                 continue;
                             }
 
                             var offset = (y * width + x) * 4;
-                        definition.Color.CopyTo(rgba, offset);
-                        rgba[offset + 3] = 255;
+                            definition.Color.CopyTo(rgba, offset);
+                            rgba[offset + 3] = 255;
+                        }
                     }
+
+                    segments.Add(new PgSceneCachedSegment(segment, first, last, width, height, count != 0,
+                        count == 0
+                            ? null
+                            : $"images/point-chains/layer_{group.Layer:D2}_definition_{definition.Index:D2}_segment_{segment:D2}.png",
+                        count == 0 ? "" : Convert.ToHexStringLower(SHA256.HashData(rgba)), rgba));
                 }
 
-                segments.Add(new PgSceneCachedSegment(segment, first, last, width, height, count != 0,
-                    count == 0
-                        ? null
-                        : $"images/point-chains/layer_{group.Layer:D2}_definition_{definition.Index:D2}_segment_{segment:D2}.png",
-                    count == 0 ? "" : Convert.ToHexStringLower(SHA256.HashData(rgba)), rgba));
+                result.Add(new PgSceneCachedPointChain(group.Layer, definition.Index, definition.Offset, 8, divisor,
+                    PgSceneRenderer.NativeBounds(definition.Points), definition.Color.ToArray(), points, segments));
             }
-
-            result.Add(new PgSceneCachedPointChain(group.Layer, definition.Index, definition.Offset, 8, divisor,
-                PgSceneRenderer.NativeBounds(definition.Points), definition.Color.ToArray(), points, segments));
-        }
         }
 
         return result;

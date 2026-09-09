@@ -202,7 +202,7 @@ public static class Ps3ImgFile
         var blocksHigh = ((long)height + 3) / 4;
         var expectedPayloadSize = checked(blocksWide * blocksHigh * blockBytes);
         var declaredPayloadSize = BinaryPrimitives.ReadUInt32BigEndian(data[0x20..]);
-        if (expectedPayloadSize > int.MaxValue || declaredPayloadSize != expectedPayloadSize)
+        if (declaredPayloadSize != expectedPayloadSize)
         {
             error =
                 $"PS3 IMG payload-size mismatch: descriptor declares {declaredPayloadSize}, " +
@@ -302,7 +302,6 @@ public static class Ps3ImgFile
         int PayloadSize)
     {
         public byte BaseGcmFormat => (byte)(GcmFormat & ~GcmLinearFlag);
-        public bool HasLinearFlag => (GcmFormat & GcmLinearFlag) != 0;
         public string FormatName => DescribeFormat(GcmFormat);
     }
 }

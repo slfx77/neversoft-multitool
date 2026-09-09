@@ -24,7 +24,7 @@ internal static class GsDumpAuditResolvers
 
     internal static (int Width, int Height) ResolveRenderDimensions(GsDumpFile dump, string? pngPath)
     {
-        if (dump.ScreenshotWidth > 0 && dump.ScreenshotHeight > 0)
+        if (dump is { ScreenshotWidth: > 0, ScreenshotHeight: > 0 })
         {
             return (dump.ScreenshotWidth, dump.ScreenshotHeight);
         }
@@ -32,10 +32,7 @@ internal static class GsDumpAuditResolvers
         if (pngPath != null)
         {
             var image = Image.Identify(pngPath);
-            if (image != null)
-            {
-                return (image.Width, image.Height);
-            }
+            return (image.Width, image.Height);
         }
 
         return (640, 448);
@@ -49,8 +46,7 @@ internal static class GsDumpAuditResolvers
 
     internal static bool HasEmbeddedScreenshot(GsDumpFile dump)
     {
-        return dump.ScreenshotWidth > 0 &&
-               dump.ScreenshotHeight > 0 &&
+        return dump is { ScreenshotWidth: > 0, ScreenshotHeight: > 0 } &&
                dump.ScreenshotPixels.LongLength ==
                (long)dump.ScreenshotWidth * dump.ScreenshotHeight * 4;
     }
@@ -103,6 +99,8 @@ internal static class GsDumpAuditResolvers
             .Resize(referenceBounds.Width, referenceBounds.Height));
 
         using var canvas = new Image<Rgba32>(width, height, new Rgba32(0, 0, 0, 255));
+        // ImageSharp invokes this callback synchronously while sourceImage is alive.
+        // ReSharper disable once AccessToDisposedClosure
         canvas.Mutate(ctx => ctx.DrawImage(sourceImage, target, 1f));
 
         fittedPixels = new byte[width * height * 4];

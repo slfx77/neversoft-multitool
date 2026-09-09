@@ -95,7 +95,7 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
     [Fact]
     public void Corpus_SharedStandaloneNullPoseRetainsOrdinaryGbaWriterBytes()
     {
-        var models = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"));
+        var models = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"), TestContext.Current.CancellationToken);
         var textureBank = ZodiacTextureBank.Parse(ZodiacCorpus.ReadMember(paths, "textures.lvc"));
         var page = ZodiacTextureBank.BuildPage(textureBank, ZodiacModelCommand.HawkParts);
         var rom = ZodiacCorpus.ReadGbaRom(paths);
@@ -111,7 +111,11 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
             Assert.Equal(expected.TriangleCount, actual.TriangleCount);
             Assert.Equal(ModelExportService.BuildGlbBytes(expected).GlbBytes,
                 ModelExportService.BuildGlbBytes(actual).GlbBytes);
-            if (entry.Index != 0) continue;
+            if (entry.Index != 0)
+            {
+                continue;
+            }
+
             var clip = GbaThps4RiderModel.ReadClips(entry.Model).First(clip => clip.TickCount > 1);
             var expectedAnimation = new ModelDocument { Name = "zodiac_model_00" };
             Assert.True(GbaThps4RiderAnimatedWriter.TryPopulate(expectedAnimation, native, clip.Index));
@@ -132,7 +136,7 @@ public sealed class ZodiacModelCommandTests(TestPaths paths)
         return JsonDocument.Parse(bytes.AsMemory(20, length));
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-model-cli-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

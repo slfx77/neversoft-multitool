@@ -3,7 +3,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Psx;
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Builds the forced-blend "ghost" face list for a mesh whose every face is
+///     Builds the forced-blend "ghost" face list for a mesh where all faces are
 ///     loader-invisible (the disc bit7-set opaque class the M3dInit STP toggle
 ///     rejects). The engine still draws such an entity when its item flag 0x800
 ///     is set: M3d_Render ORs 0x40|ABR into the face flags through the

@@ -114,9 +114,7 @@ internal sealed class N64SemiTransparentLift
     /// </summary>
     internal Vector3 OffsetFor(Vector3 position, Vector3 faceDirection)
     {
-        var direction = _directions.TryGetValue(Quantize(position), out var averaged)
-            ? averaged
-            : faceDirection;
+        var direction = _directions.GetValueOrDefault(Quantize(position), faceDirection);
         return direction * _magnitude;
     }
 

@@ -8,6 +8,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ZodiacActorSceneTests(TestPaths paths)
 {
+    private static readonly int[] ZeroCoordinates = [0, 0];
+    private static readonly int[] ExpectedPhase = [1, 5];
+    private static readonly int[] ExpectedNegativePhase = [15, 15];
+
     [CorpusFact]
     public void EveryAuthoredGameplayStartAndExplicitAlternatePoseMatchesIndependentOriginalReference()
     {
@@ -16,6 +20,7 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
         var archive = ZodiacProjectionTests.ReadArchive(paths);
         var assets = ZodiacActorScene.Load(prc, archive, token);
         var arm = ZodiacNativeData.Parse(prc, token).ArmImage;
+        Assert.NotNull(paths.GoldenFilesDir);
         using var golden =
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir, "ZodiacActorScenes.json")));
         var count = 0;
@@ -67,7 +72,10 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
                          ("topLeft", actual.Occlusion.TopLeft), ("alignedTopLeft", actual.Occlusion.AlignedTopLeft),
                          ("phase", actual.Occlusion.Phase), ("cell", actual.Occlusion.Cell)
                      })
+            {
                 Assert.Equal(Ints(mask.GetProperty(name)), values);
+            }
+
             Assert.Equal(80, actual.Occlusion.LookupSize);
             Assert.Equal(mask.GetProperty("u").GetInt32(), actual.Occlusion.U);
             Assert.Equal(mask.GetProperty("depth").GetInt32(), actual.Occlusion.Depth);
@@ -85,7 +93,10 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
                 Assert.Equal(Convert.FromHexString(expected.GetProperty("rawHex").GetString()!), decision.Data);
                 Assert.Equal(arm.AsSpan(decision.ProfileOffset, decision.ProfileData.Length).ToArray(),
                     decision.ProfileData);
-                if (expected.GetProperty("lookahead").ValueKind == JsonValueKind.Null) Assert.Null(decision.Lookahead);
+                if (expected.GetProperty("lookahead").ValueKind == JsonValueKind.Null)
+                {
+                    Assert.Null(decision.Lookahead);
+                }
                 else
                 {
                     var extra = expected.GetProperty("lookahead");
@@ -96,7 +107,10 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
                     Assert.Equal(arm.AsSpan(decision.Lookahead.Offset, 4).ToArray(), decision.Lookahead.Data);
                     Assert.Equal(extra.GetProperty("deltaU").GetInt32(), decision.Lookahead.DeltaU);
                     Assert.Equal(extra.GetProperty("deltaV").GetInt32(), decision.Lookahead.DeltaV);
-                    if (row.TryGetProperty("start", out _)) lookaheads++;
+                    if (row.TryGetProperty("start", out _))
+                    {
+                        lookaheads++;
+                    }
                 }
             }
 
@@ -112,13 +126,15 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
         Assert.Equal(6, statuses["empty-cell"]);
         Assert.Equal(76, Enumerable.Range(0, 9).Sum(index => assets.ReadStarts(index).Records.Length));
         foreach (var level in new[] { 0, 1, 2, 3, 4, 5, 6, 8 })
-        foreach (var mask in new uint[] { 1, 2 })
         {
-            var expected = assets.ReadStarts(level).Records.First(record => (record.Flags & mask) != 0);
-            var actual = assets.Render(new ZodiacActorScene.Options(level, mask), token).Metadata;
-            Assert.Equal(expected.Index, actual.SelectedStart!.Index);
-            Assert.Equal(expected.RawPosition, actual.RawPosition);
-            Assert.Equal(expected.Heading, actual.Heading);
+            foreach (var mask in new uint[] { 1, 2 })
+            {
+                var expected = assets.ReadStarts(level).Records.First(record => (record.Flags & mask) != 0);
+                var actual = assets.Render(new ZodiacActorScene.Options(level, mask), token).Metadata;
+                Assert.Equal(expected.Index, actual.SelectedStart!.Index);
+                Assert.Equal(expected.RawPosition, actual.RawPosition);
+                Assert.Equal(expected.Heading, actual.Heading);
+            }
         }
     }
 
@@ -157,35 +173,40 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
     public void MaskSelectionUsesOneEnabledObjectNativeAlignedCellAndExplicitGridStride()
     {
         var mask = SyntheticMask();
-        var gates = ZodiacActorScene.InitializerGates();
-        var (result, coverage) = ZodiacActorScene.SelectMask(mask, 1, 5, 1, 0, gates);
+        var gates = ZodiacActorScene.CreateInitializerGates();
+        var (result, coverage) = ZodiacActorScene.SelectMask(mask, 1, 5, 1, 0, gates, TestContext.Current.CancellationToken);
         Assert.Equal("selected", result.Status);
         Assert.Equal(1, result.SelectedObject);
-        Assert.Equal(new[] { 0, 0 }, result.AlignedTopLeft);
-        Assert.Equal(new[] { 1, 5 }, result.Phase);
-        Assert.Equal(new[] { 0, 0 }, result.Cell);
+        Assert.Equal(ZeroCoordinates, result.AlignedTopLeft);
+        Assert.Equal(ExpectedPhase, result.Phase);
+        Assert.Equal(ZeroCoordinates, result.Cell);
         Assert.Equal(80, result.LookupSize);
-        Assert.Equal(new[] { "disabled", "true" }, result.Visited.Select(item => item.Predicate));
+        Assert.Equal(["disabled", "true"], result.Visited.Select(item => item.Predicate));
         Assert.Equal(240, coverage.Count(value => value != 0));
         for (var y = 0; y < 64; y++)
-        for (var x = 0; x < 64; x++)
-            Assert.Equal(x < 15 && y is >= 27 and < 43 ? 255 : 0, coverage[y * 64 + x]);
-        var negative = ZodiacActorScene.SelectMask(mask, -1, 63, 1, 0, gates).Result;
+        {
+            for (var x = 0; x < 64; x++)
+            {
+                Assert.Equal(x < 15 && y is >= 27 and < 43 ? 255 : 0, coverage[y * 64 + x]);
+            }
+        }
+
+        var negative = ZodiacActorScene.SelectMask(mask, -1, 63, 1, 0, gates, TestContext.Current.CancellationToken).Result;
         Assert.Equal(new[] { -16, 48 }, negative.AlignedTopLeft);
-        Assert.Equal(new[] { 0, 0 }, negative.Cell);
-        Assert.Equal(new[] { 15, 15 }, negative.Phase);
-        Assert.Equal("outside-map", ZodiacActorScene.SelectMask(mask, -100, 0, 1, 0, gates).Result.Status);
+        Assert.Equal(ZeroCoordinates, negative.Cell);
+        Assert.Equal(ExpectedNegativePhase, negative.Phase);
+        Assert.Equal("outside-map", ZodiacActorScene.SelectMask(mask, -100, 0, 1, 0, gates, TestContext.Current.CancellationToken).Result.Status);
         BinaryPrimitives.WriteUInt16LittleEndian(mask.Blocks[0].Data, 0x8000);
-        Assert.Equal("empty-cell", ZodiacActorScene.SelectMask(mask, 1, 5, 1, 0, gates).Result.Status);
+        Assert.Equal("empty-cell", ZodiacActorScene.SelectMask(mask, 1, 5, 1, 0, gates, TestContext.Current.CancellationToken).Result.Status);
     }
 
     [Fact]
     public void UnavailableMaskStopsBeforeLaterPassingRecordAndKeepsFullUnoccludedLayer()
     {
         var mask = SyntheticMask();
-        var gates = ZodiacActorScene.InitializerGates();
+        var gates = ZodiacActorScene.CreateInitializerGates();
         gates[1] = 1;
-        var (result, coverage) = ZodiacActorScene.SelectMask(mask, 1, 5, 101, 0, gates);
+        var (result, coverage) = ZodiacActorScene.SelectMask(mask, 1, 5, 101, 0, gates, TestContext.Current.CancellationToken);
         Assert.Equal("unavailable-final-lookahead", result.Status);
         Assert.Single(result.Visited);
         Assert.Null(result.SelectedObject);
@@ -203,9 +224,9 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
         const int q = 1 << 30;
         int[] orientation = [0, q, 0, 0, 0, q, -q, 0, 0];
         Assert.Equal(new ZodiacNativeData.Point(11, 22 + 0x600, 33),
-            ZodiacActorScene.VisualPosition(new ZodiacNativeData.Point(11, 22, 33), orientation, 0));
+            ZodiacActorScene.ComputeVisualPosition(new ZodiacNativeData.Point(11, 22, 33), orientation, 0));
         Assert.Equal(new ZodiacNativeData.Point(11, 22, 33 + 0x600),
-            ZodiacActorScene.VisualPosition(new ZodiacNativeData.Point(11, 22, 33), orientation, 4));
+            ZodiacActorScene.ComputeVisualPosition(new ZodiacNativeData.Point(11, 22, 33), orientation, 4));
     }
 
     [CorpusFact]
@@ -236,15 +257,15 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
     [Fact]
     public void CancellationAndCanvasBudgetApplyBeforeAllocationOrMaskWork()
     {
-        Assert.Throws<ArgumentNullException>(() => ZodiacActorScene.Load(null!, []));
-        Assert.Throws<ArgumentNullException>(() => ZodiacActorScene.Load([], null!));
+        Assert.Throws<ArgumentNullException>(() => ZodiacActorScene.Load(null!, [], TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => ZodiacActorScene.Load([], null!, TestContext.Current.CancellationToken));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.Throws<OperationCanceledException>(() => ZodiacActorScene.Load([], [], cancelled.Token));
         Assert.Throws<OperationCanceledException>(() =>
-            ZodiacActorScene.SelectMask(SyntheticMask(), 0, 0, 0, 0, ZodiacActorScene.InitializerGates(),
+            ZodiacActorScene.SelectMask(SyntheticMask(), 0, 0, 0, 0, ZodiacActorScene.CreateInitializerGates(),
                 cancelled.Token));
-        Assert.Throws<InvalidDataException>(() => ZodiacActorScene.Composite(10000, 10000, [], null!));
+        Assert.Throws<InvalidDataException>(() => ZodiacActorScene.Composite(10000, 10000, [], null!, TestContext.Current.CancellationToken));
     }
 
     internal static ZodiacActorScene.Options ReadOptions(JsonElement row)
@@ -268,39 +289,49 @@ public sealed class ZodiacActorSceneTests(TestPaths paths)
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
 
-        void Ints(params int[] values)
+        void WriteInts(params int[] values)
         {
-            foreach (var value in values) writer.Write(value);
+            foreach (var value in values)
+            {
+                writer.Write(value);
+            }
         }
 
-        Ints(pose.Frame, pose.FrameOffset);
+        WriteInts(pose.Frame, pose.FrameOffset);
         writer.Write(pose.FrameHeader);
-        Ints(pose.OrientationQ30);
-        Ints(pose.RasterMatrix);
-        Ints(pose.RasterOrigin);
-        Ints(pose.Parts.Length);
+        WriteInts(pose.OrientationQ30);
+        WriteInts(pose.RasterMatrix);
+        WriteInts(pose.RasterOrigin);
+        WriteInts(pose.Parts.Length);
         foreach (var part in pose.Parts)
         {
-            Ints(part.PartIndex, part.SourceOffset, part.Alternate ? 1 : 0, part.RigidPose?.Offset ?? -1);
-            Ints(part.RigidPose?.Translation ?? [0, 0, 0]);
-            Ints(part.RigidPose?.Opaque ?? 0, unchecked((int)(part.RigidPose?.PackedRotation ?? 0)));
-            Ints(part.RasterMatrix);
-            Ints(part.RasterOrigin);
-            Ints(part.Vertices.Length);
-            foreach (var vertex in part.Vertices) Ints(vertex);
+            WriteInts(part.PartIndex, part.SourceOffset, part.Alternate ? 1 : 0, part.RigidPose?.Offset ?? -1);
+            WriteInts(part.RigidPose?.Translation ?? [0, 0, 0]);
+            WriteInts(part.RigidPose?.Opaque ?? 0, unchecked((int)(part.RigidPose?.PackedRotation ?? 0)));
+            WriteInts(part.RasterMatrix);
+            WriteInts(part.RasterOrigin);
+            WriteInts(part.Vertices.Count);
+            foreach (var vertex in part.Vertices)
+            {
+                WriteInts(vertex);
+            }
         }
 
-        Ints(pose.Faces.Length);
+        WriteInts(pose.Faces.Length);
         foreach (var face in pose.Faces)
         {
-            Ints(face.PartIndex, face.PartFaceIndex, face.SourceOffset);
+            WriteInts(face.PartIndex, face.PartFaceIndex, face.SourceOffset);
             writer.Write(face.Data);
-            foreach (var corner in face.Corners) Ints(corner);
-            Ints(face.Area, face.Depth, face.Culled ? 1 : 0);
+            foreach (var corner in face.Corners)
+            {
+                WriteInts(corner);
+            }
+
+            WriteInts(face.Area, face.Depth, face.Culled ? 1 : 0);
         }
 
-        Ints(pose.DrawOrder.Length);
-        Ints(pose.DrawOrder);
+        WriteInts(pose.DrawOrder.Length);
+        WriteInts(pose.DrawOrder);
         writer.Flush();
         return Hash(stream.ToArray());
     }

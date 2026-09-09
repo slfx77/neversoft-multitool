@@ -9,6 +9,4 @@ namespace NeversoftMultitool.CLI;
 [JsonSerializable(typeof(MascotCapsuleModel.Bone[]), TypeInfoPropertyName = "ModelBones")]
 [JsonSerializable(typeof(MascotCapsuleActionTable.Bone), TypeInfoPropertyName = "ActionBone")]
 [JsonSerializable(typeof(MascotCapsuleActionTable.Bone[]), TypeInfoPropertyName = "ActionBones")]
-internal sealed partial class DhjSceneJsonContext : JsonSerializerContext
-{
-}
+internal sealed partial class DhjSceneJsonContext : JsonSerializerContext;

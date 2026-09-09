@@ -64,6 +64,8 @@ internal static class GsDumpAuditRunner
                 ? null
                 : info =>
                 {
+                    // Interpret finishes every callback before the writer cleanup below.
+                    // ReSharper disable once AccessToDisposedClosure
                     probeWriter.WriteLine(string.Join(',',
                         info.DrawIndex.ToString(CultureInfo.InvariantCulture),
                         info.Primitive,
@@ -167,11 +169,16 @@ internal static class GsDumpAuditRunner
                         },
                     DrawVertexSink = vertexWriter == null
                         ? null
-                        : info => vertexWriter.WriteLine(
-                            $"{info.GifTagIndex},{info.Vsync},0x{info.Tex0:X16},{info.PrimType}," +
-                            $"{info.X.ToString("F3", CultureInfo.InvariantCulture)},{info.Y.ToString("F3", CultureInfo.InvariantCulture)},{info.Z.ToString("F0", CultureInfo.InvariantCulture)}," +
-                            $"{info.S.ToString("R", CultureInfo.InvariantCulture)},{info.T.ToString("R", CultureInfo.InvariantCulture)},{info.Q.ToString("R", CultureInfo.InvariantCulture)}," +
-                            $"{(info.NoKick ? 1 : 0)}"),
+                        : info =>
+                        {
+                            // Interpret finishes every callback before the writer cleanup below.
+                            // ReSharper disable once AccessToDisposedClosure
+                            vertexWriter.WriteLine(
+                                $"{info.GifTagIndex},{info.Vsync},0x{info.Tex0:X16},{info.PrimType}," +
+                                $"{info.X.ToString("F3", CultureInfo.InvariantCulture)},{info.Y.ToString("F3", CultureInfo.InvariantCulture)},{info.Z.ToString("F0", CultureInfo.InvariantCulture)}," +
+                                $"{info.S.ToString("R", CultureInfo.InvariantCulture)},{info.T.ToString("R", CultureInfo.InvariantCulture)},{info.Q.ToString("R", CultureInfo.InvariantCulture)}," +
+                                $"{(info.NoKick ? 1 : 0)}");
+                        },
                     DumpFbpBufferSink = options.DumpFbpBuffers
                         ? (fbp, fbw, psm, w, h, rgba) =>
                         {
@@ -193,7 +200,7 @@ internal static class GsDumpAuditRunner
                             var path = Path.Combine(saveDir, fileName);
                             GsDumpAuditResolvers.SaveRgba(path, rgba, w, h);
                         }
-                        : null,
+                    : null,
                     TextureDumpSink = options.JsonOnly && oracleComparer == null
                         ? null
                         : dumpTexture =>
@@ -458,7 +465,7 @@ internal static class GsDumpAuditRunner
         Func<ulong, uint, Ps2GeomTextureResolution> tex0Resolver,
         IReadOnlyList<ZoneTextureCatalogEntry> entries)
     {
-        private readonly Dictionary<ulong, GsResolvedTexture?> cache = [];
+        private readonly Dictionary<ulong, GsResolvedTexture?> _cache = [];
 
         /// <summary>The catalog's checksum→PNG resolver (texoracle comparisons).</summary>
         public MeshChecksumTextureResolver CatalogResolver => textureResolver;
@@ -474,7 +481,7 @@ internal static class GsDumpAuditRunner
 
         public GsResolvedTexture? ResolveTexture(ulong tex0)
         {
-            if (cache.TryGetValue(tex0, out var cached))
+            if (_cache.TryGetValue(tex0, out var cached))
             {
                 return cached;
             }
@@ -482,14 +489,14 @@ internal static class GsDumpAuditRunner
             var resolution = tex0Resolver(tex0, 0);
             if (resolution.Checksum == 0)
             {
-                cache[tex0] = null;
+                _cache[tex0] = null;
                 return null;
             }
 
             var pngBytes = textureResolver(resolution.Checksum);
             if (pngBytes == null)
             {
-                cache[tex0] = null;
+                _cache[tex0] = null;
                 return null;
             }
 
@@ -497,7 +504,7 @@ internal static class GsDumpAuditRunner
             var rgba = new byte[image.Width * image.Height * 4];
             image.CopyPixelDataTo(rgba);
             var texture = new GsResolvedTexture(image.Width, image.Height, rgba, resolution.Checksum);
-            cache[tex0] = texture;
+            _cache[tex0] = texture;
             return texture;
         }
 

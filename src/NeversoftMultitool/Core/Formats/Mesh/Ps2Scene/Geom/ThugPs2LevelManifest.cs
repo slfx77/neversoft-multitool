@@ -400,7 +400,8 @@ internal static class ThugPs2LevelManifest
         var structureChecksums = new HashSet<uint>();
         var tokens = qb.Tokens;
 
-        for (var index = 0; index < tokens.Count; index++)
+        var index = -1;
+        while (++index < tokens.Count)
         {
             if ((index & 0x3FF) == 0)
             {
@@ -812,7 +813,8 @@ internal static class ThugPs2LevelManifest
         out IReadOnlyList<SceneCall> calls)
     {
         var parsed = new List<SceneCall>();
-        for (var index = start; index <= end; index++)
+        var index = start - 1;
+        while (++index <= end)
         {
             if (tokens[index].Type != QbTokenType.Name
                 || tokens[index].NameChecksum != callChecksum)
@@ -908,9 +910,7 @@ internal static class ThugPs2LevelManifest
 
     private static bool HasExactShippingEnvelope(QbFile qb, int byteLength)
     {
-        return qb.ScriptCount == 38
-               && qb.GlobalCount == 124
-               && qb.Tokens.Count > 0
+        return qb is { ScriptCount: 38, GlobalCount: 124, Tokens.Count: > 0 }
                && qb.Tokens[^1].Type == QbTokenType.EndOfFile
                && qb.Tokens[^1].Offset == byteLength - 1;
     }
@@ -931,12 +931,7 @@ internal static class ThugPs2LevelManifest
         {
             if (source.FileSystemPath is { } scenePath)
             {
-                if (!TryDescribeCanonicalLooseScene(
-                        Path.GetFullPath(scenePath),
-                        out _,
-                        out _,
-                        out _,
-                        out _))
+                if (!IsCanonicalLooseScene(Path.GetFullPath(scenePath)))
                 {
                     return false;
                 }
@@ -1295,19 +1290,10 @@ internal static class ThugPs2LevelManifest
         return IsIdentifier(value) ? value : null;
     }
 
-    private static bool TryDescribeCanonicalLooseScene(
-        string fullScenePath,
-        out string skate5Root,
-        out string levelsDirectory,
-        out string levelStem,
-        out bool isNetworkVariant)
+    private static bool IsCanonicalLooseScene(string fullScenePath)
     {
-        skate5Root = string.Empty;
-        levelsDirectory = string.Empty;
-        levelStem = string.Empty;
-        isNetworkVariant = false;
         if (!TryStripSceneSuffix(
-                Path.GetFileName(fullScenePath), out levelStem, out isNetworkVariant))
+                Path.GetFileName(fullScenePath), out var levelStem, out _))
         {
             return false;
         }
@@ -1336,8 +1322,6 @@ internal static class ThugPs2LevelManifest
             return false;
         }
 
-        skate5Root = candidateRoot;
-        levelsDirectory = candidateLevels;
         return true;
     }
 

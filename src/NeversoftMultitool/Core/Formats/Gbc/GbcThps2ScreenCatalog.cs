@@ -18,8 +18,9 @@ public sealed partial class GbcThps2ScreenCatalog
     public const int PaletteCount = 42;
     public const int CompressedSelectorCount = 17;
 
-    public const string RasterPolicy =
-        "Authored ordinary CGB image rectangle, signed tile addressing, ordered source-owned uploads, explicit native attribute overrides and RGB555 palette before live fades or scene overlays; scrolling and cycle-timed high-color images remain unsupported";
+    // Raster policy: Authored ordinary CGB image rectangle, signed tile addressing, ordered source-owned
+    // uploads, explicit native attribute overrides and RGB555 palette before live fades or scene overlays;
+    // scrolling and cycle-timed high-color images remain unsupported
 
     private const int RomBytes = 2097152;
     private const int MapTable = 0x228D5;
@@ -109,8 +110,8 @@ public sealed partial class GbcThps2ScreenCatalog
             }
 
             var blocks = width * height / 4;
-            var mapOffset = RomOffset(source[3], mapAddress, blocks * 2);
-            var blockOffset = RomOffset(source[6], blockAddress, 8);
+            var mapOffset = ResolveRomOffset(source[3], mapAddress, blocks * 2);
+            var blockOffset = ResolveRomOffset(source[6], blockAddress, 8);
             var mapBytes = snapshot.AsSpan(mapOffset, blocks * 2);
             tiles[index] = new byte[width * height];
             attributes[index] = new byte[width * height];
@@ -119,7 +120,7 @@ public sealed partial class GbcThps2ScreenCatalog
             {
                 var blockIndex = mapBytes[block] | (mapBytes[blocks + block] << 8);
                 blockExtent = Math.Max(blockExtent, (blockIndex + 1) * 8);
-                RomOffset(source[6], blockAddress, blockExtent);
+                ResolveRomOffset(source[6], blockAddress, blockExtent);
                 var data = snapshot.AsSpan(blockOffset + blockIndex * 8, 8);
                 for (var corner = 0; corner < 4; corner++)
                 {
@@ -137,20 +138,20 @@ public sealed partial class GbcThps2ScreenCatalog
 
         var palettes = Enumerable.Range(0, PaletteCount).Select(index => ReadPaletteRecord(snapshot, index)).ToArray();
         var decoded = new Dictionary<int, byte[]>();
-        var resources = new[] { 0, 3 }.Select(index => ReadCompressed(snapshot, index, decoded, token)).ToArray();
+        CompressedResource[] resources = [ReadCompressed(snapshot, 0, decoded, token), ReadCompressed(snapshot, 3, decoded, token)];
         var screens = new List<Screen>();
-        foreach (var binding in ReadOwnerBindings(snapshot).OrderBy(binding => binding.Map))
+        foreach (var binding in ReadOwnerBindings(snapshot).OrderBy(binding => binding.MapIndex))
         {
             token.ThrowIfCancellationRequested();
-            var effective = EffectiveAttributes(attributes[binding.Map], binding.AttributeOverride);
-            var context = ReadContext(snapshot, tiles[binding.Map], effective, binding, palettes, resources, decoded);
-            screens.Add(new Screen(binding.Map, $"screen_{binding.Map:D2}", binding.MapCommand, binding.TransferCommand,
+            var effective = EffectiveAttributes(attributes[binding.MapIndex], binding.AttributeOverride);
+            var context = ReadContext(snapshot, tiles[binding.MapIndex], effective, binding, palettes, resources, decoded);
+            screens.Add(new Screen(binding.MapIndex, $"screen_{binding.MapIndex:D2}", binding.MapCommand, binding.TransferCommand,
                 binding.PaletteCommand, binding.Addend, binding.Destination, binding.Mode, binding.AttributeOverride,
                 Hash(effective), binding.Layer,
                 Array.AsReadOnly(context.Uploads.Select(upload => upload.Transfer).ToArray()),
                 context.Uploads, context.ReferencedTransferIndices, context.Palette,
-                Array.AsReadOnly(new[] { context })));
-            maps[binding.Map] = maps[binding.Map] with
+                Array.AsReadOnly<SelectorContext>([context])));
+            maps[binding.MapIndex] = maps[binding.MapIndex] with
             {
                 Status = "sourceBoundImageLayer; live scene overlays excluded"
             };
@@ -166,9 +167,8 @@ public sealed partial class GbcThps2ScreenCatalog
         var screen = GetScreen(mapIndex);
         var map = Maps[mapIndex];
         var vram = new byte[16384];
-        foreach (var upload in screen.Uploads)
+        foreach (var transfer in screen.Uploads.Select(static upload => upload.Transfer))
         {
-            var transfer = upload.Transfer;
             TransferBytes(_rom, _decoded, transfer)
                 .CopyTo(vram.AsSpan(transfer.VramBank * 8192 + transfer.VramAddress - 0x8000));
         }
@@ -207,14 +207,14 @@ public sealed partial class GbcThps2ScreenCatalog
     public byte[] ReadMapSource(int mapIndex)
     {
         var map = GetMap(mapIndex);
-        return map.MapRomOffset is int offset ? _rom.AsSpan(offset, map.MapBytes).ToArray() : [];
+        return map.MapRomOffset is { } offset ? _rom.AsSpan(offset, map.MapBytes).ToArray() : [];
     }
 
     /// <summary>Prefix through the highest referenced metatile; not an inferred complete resource extent.</summary>
     public byte[] ReadMetatileSource(int mapIndex)
     {
         var map = GetMap(mapIndex);
-        return map.MetatileRomOffset is int offset ? _rom.AsSpan(offset, map.MetatileBytes).ToArray() : [];
+        return map.MetatileRomOffset is { } offset ? _rom.AsSpan(offset, map.MetatileBytes).ToArray() : [];
     }
 
     public byte[] ReadPalette(int mapIndex)
@@ -288,7 +288,7 @@ public sealed partial class GbcThps2ScreenCatalog
     private static byte[] EffectiveAttributes(byte[] original, byte? value)
     {
         var result = (byte[])original.Clone();
-        if (value is byte attribute)
+        if (value is { } attribute)
         {
             Array.Fill(result, attribute);
         }
@@ -298,7 +298,7 @@ public sealed partial class GbcThps2ScreenCatalog
 
     private static ReadOnlySpan<byte> TransferBytes(byte[] rom, Dictionary<int, byte[]> decoded, Transfer transfer)
     {
-        return transfer.CompressionSelector is int selector
+        return transfer.CompressionSelector is { } selector
             ? decoded[selector].AsSpan(0, transfer.Bytes)
             : rom.AsSpan(transfer.RomOffset ?? throw new InvalidDataException("Missing ROM upload source"),
                 transfer.Bytes);
@@ -313,7 +313,7 @@ public sealed partial class GbcThps2ScreenCatalog
             return new Palette(index, offset, address, null, null);
         }
 
-        var source = RomOffset(4, address, 64);
+        var source = ResolveRomOffset(4, address, 64);
         return new Palette(index, offset, address, source, Hash(rom.AsSpan(source, 64)));
     }
 
@@ -324,7 +324,7 @@ public sealed partial class GbcThps2ScreenCatalog
         var source = rom.AsSpan(offset, 4);
         var requested = source[0] * 16;
         var address = U16(source, 2);
-        var start = RomOffset(source[1], address, 2);
+        var start = ResolveRomOffset(source[1], address, 2);
         var result = GbcThps2Compression.Decompress(rom.AsSpan(start, 0x8000 - address), requested, token);
         decoded.Add(index, result.Data);
         return new CompressedResource(index, offset, Convert.ToHexStringLower(source), source[1], address, start,
@@ -332,7 +332,7 @@ public sealed partial class GbcThps2ScreenCatalog
             Hash(rom.AsSpan(start, result.ConsumedBytes)), Hash(result.Data));
     }
 
-    private static int RomOffset(byte bank, int address, int bytes)
+    private static int ResolveRomOffset(byte bank, int address, int bytes)
     {
         if (bank is 0 or >= 128 || address < 0x4000 || bytes <= 0 || address > 0x8000 - bytes)
         {

@@ -17,7 +17,7 @@ public static class ThugGameMidletCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "THUG GameMIDlet resource directory containing l0.bin–l6.bin, s.box and s.seq" };
+        { Description = "THUG GameMIDlet resource directory containing l0.bin–l6.bin, s.box and s.seq" };
         var output = new Option<string>("-o", "--output")
         {
             Description = "Output directory for embedded PNGs, preserved metadata, skater sprites and animation steps",
@@ -34,13 +34,16 @@ public static class ThugGameMidletCommand
         command.Options.Add(output);
         command.Options.Add(embeddedAudio);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            token,
-            result.GetValue(embeddedAudio))));
+            token: token,
+            embeddedAudio: result.GetValue(embeddedAudio))));
         return command;
     }
 
-    internal static int Execute(string input, string output, CancellationToken token = default,
-        bool embeddedAudio = false)
+    internal static int Execute(
+        string input,
+        string output,
+        bool embeddedAudio = false,
+        CancellationToken token = default)
     {
         try
         {

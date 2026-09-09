@@ -47,7 +47,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -89,7 +91,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -111,7 +115,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -142,7 +148,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 
@@ -219,7 +227,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -283,7 +293,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -314,7 +326,7 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
             var result = PsxLibrary.ExtractTextureByHash(inputFile, hash, diagnostics);
             Assert.True(result != null,
                 $"ExtractTextureByHash failed for hash 0x{hash:X8}. Diagnostics: {string.Join("; ", diagnostics)}");
-            Assert.True(result.Value.Width > 0 && result.Value.Height > 0);
+            Assert.True(result.Value is { Width: > 0, Height: > 0 });
             Assert.True(result.Value.Rgba.Length == result.Value.Width * result.Value.Height * 4);
             diagnostics.Clear();
         }
@@ -345,7 +357,7 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
             var result = PsxLibrary.ExtractTextureByHash(inputFile, hash, diagnostics);
             Assert.True(result != null,
                 $"ExtractTextureByHash failed for hash 0x{hash:X8}. Diagnostics: {string.Join("; ", diagnostics)}");
-            Assert.True(result.Value.Width > 0 && result.Value.Height > 0);
+            Assert.True(result.Value is { Width: > 0, Height: > 0 });
             diagnostics.Clear();
         }
     }
@@ -376,7 +388,10 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
             // For each texture with a name hash, verify single-texture extraction matches
             foreach (var (header, nameHash) in textures)
             {
-                if (nameHash == 0) continue;
+                if (nameHash == 0)
+                {
+                    continue;
+                }
 
                 var singleResult = PsxLibrary.ExtractTextureByHash(inputFile, nameHash);
                 Assert.True(singleResult != null, $"Single extraction failed for hash 0x{nameHash:X8}");
@@ -388,7 +403,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -418,7 +435,9 @@ public sealed class PsxLibraryExtractionTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

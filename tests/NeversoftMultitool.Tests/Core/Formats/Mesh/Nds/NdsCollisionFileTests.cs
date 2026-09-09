@@ -64,44 +64,64 @@ public sealed class NdsCollisionFileTests(TestPaths paths)
             var romPath = paths.FindSampleFile(build, rom);
             Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-            using var cart = ArchiveFileSystem.TryOpen(romPath!);
+            using var cart = ArchiveFileSystem.TryOpen(romPath);
             using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
             foreach (var entry in gob!.Entries)
             {
                 var name = GobNames.TryResolve(entry.Crc);
                 if (name == null || !name.EndsWith(".lwc", StringComparison.OrdinalIgnoreCase))
+                {
                     continue;
+                }
 
                 Assert.True(NdsCollisionFile.TryParse(gob.ReadEntry(entry), out var world),
                     $"{name} did not tile");
                 files++;
-                faces += world!.Faces.Count;
+                faces += world.Faces.Count;
                 edges += world.Edges.Count;
 
                 foreach (var face in world.Faces)
                 {
                     if (face.IsVolume)
+                    {
                         volumeFaces++;
+                    }
+
                     if (face.V0 == face.V1 || face.V1 == face.V2 || face.V0 == face.V2)
+                    {
                         degenerate++;
+                    }
                 }
 
                 for (var i = 0; i < world.Edges.Count; i++)
                 {
                     var edge = world.Edges[i];
                     if (edge.IsChainHead)
+                    {
                         heads++;
+                    }
+
                     if (edge.IsChainTail)
+                    {
                         tails++;
+                    }
+
                     if (edge.IsChainTail)
+                    {
                         continue;
+                    }
 
                     linked++;
                     var next = world.Edges[edge.Next];
                     if (next.V0 == edge.V1)
+                    {
                         sharesVertex++;
+                    }
+
                     if (next.Previous == i)
+                    {
                         mutualInverse++;
+                    }
                 }
             }
         }
@@ -134,13 +154,13 @@ public sealed class NdsCollisionFileTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Carts[0].Build, Carts[0].Rom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(Carts[0].Gob)!);
         var entry = gob!.FindByPath("Level_Warehouse_Collision.lwc");
         Assert.NotNull(entry);
-        Assert.True(NdsCollisionFile.TryParse(gob.ReadEntry(entry!), out var world));
+        Assert.True(NdsCollisionFile.TryParse(gob.ReadEntry(entry), out var world));
 
-        var min = world!.Vertices.Aggregate(Vector3.Min);
+        var min = world.Vertices.Aggregate(Vector3.Min);
         var max = world.Vertices.Aggregate(Vector3.Max);
 
         // The level's own render box, measured earlier from its geometry headers:

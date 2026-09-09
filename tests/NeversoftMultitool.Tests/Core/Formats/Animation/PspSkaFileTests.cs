@@ -9,7 +9,7 @@ public sealed class PspSkaFileTests(TestPaths paths)
     private const string QTableSha256 =
         "07C5975374246679DD72C8CD1162C00AB01EF93C20342DBB385F710F5ACDD876";
 
-    private const string TTableSha256 =
+    private const string TranslationTableSha256 =
         "504C8D229389C48841E2013DDDC586765652FE65191EE53A99908F9B07B33548";
 
     private static readonly string[] Builds =
@@ -59,7 +59,7 @@ public sealed class PspSkaFileTests(TestPaths paths)
             Assert.Equal(804, files.Length);
 
             AssertTable(build, "standardkeyq.bin", QTableSha256);
-            AssertTable(build, "standardkeyt.bin", TTableSha256);
+            AssertTable(build, "standardkeyt.bin", TranslationTableSha256);
 
             var directory = Assert.Single(files
                 .Select(Path.GetDirectoryName)

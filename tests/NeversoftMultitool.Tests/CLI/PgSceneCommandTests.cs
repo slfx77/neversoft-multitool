@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -9,6 +10,11 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class PgSceneCommandTests(TestPaths paths)
 {
+    private static readonly string[] ExpectedOutputPaths =
+    [
+        "scene-data.json", "resources/resource_153.bin", "area_11/scene.json", "area_11/layer_05.png"
+    ];
+
     [CorpusFact]
     public void NativeExportRetainsImagesResourcesSourceRoutesAndDrawPlan()
     {
@@ -26,8 +32,11 @@ public sealed class PgSceneCommandTests(TestPaths paths)
             Assert.Equal(1, root.GetProperty("views").GetArrayLength());
             Assert.Equal(-777, root.GetProperty("views")[0].GetProperty("camera").GetProperty("x").GetInt32());
             foreach (var resource in source.Data.Resources)
+            {
                 Assert.Equal(resource.Bytes,
                     File.ReadAllBytes(Path.Combine(output, $"resources/resource_{resource.ResourceId:D3}.bin")));
+            }
+
             foreach (var image in root.GetProperty("images").EnumerateArray())
             {
                 var parsed =
@@ -94,12 +103,16 @@ public sealed class PgSceneCommandTests(TestPaths paths)
             foreach (var call in view.RootElement.GetProperty("calls").EnumerateArray())
             {
                 if (call.GetProperty("kind").GetString() == "fillTriangle")
+                {
                     Assert.Equal(api, call.GetProperty("api").GetString());
+                }
                 else if (call.GetProperty("kind").GetString() == "drawImage")
                 {
                     var source = call.GetProperty("source");
                     if (source.GetProperty("kind").GetString() == "chain")
+                    {
                         Assert.True(source.GetProperty("segment").GetInt32() >= 0);
+                    }
                 }
             }
 
@@ -116,7 +129,10 @@ public sealed class PgSceneCommandTests(TestPaths paths)
         {
             using (var zip = ZipFile.Open(input, ZipArchiveMode.Update))
             using (var writer = new StreamWriter(zip.CreateEntry("catalog-note.txt").Open()))
+            {
                 writer.Write("Repacked test carrier");
+            }
+
             var source = PgSceneSource.Read(input);
             Assert.False(source.IsKnownOriginalPackage);
             Assert.Throws<InvalidDataException>(() => PgSceneRenderer.Prepare(source, 0, new PgSceneCamera(0, 0)));
@@ -134,10 +150,7 @@ public sealed class PgSceneCommandTests(TestPaths paths)
             var adjacent = Path.Combine(Path.GetDirectoryName(input)!, "other-original.dat");
             var bytes = Enumerable.Range(0, 57).Select(i => (byte)(i * 3 + 1)).ToArray();
             File.WriteAllBytes(adjacent, bytes);
-            foreach (var relative in new[]
-                     {
-                         "scene-data.json", "resources/resource_153.bin", "area_11/scene.json", "area_11/layer_05.png"
-                     })
+            foreach (var relative in ExpectedOutputPaths)
             {
                 var selected = output + Guid.NewGuid().ToString("N");
                 var collision = Path.Combine(selected, relative);
@@ -180,7 +193,7 @@ public sealed class PgSceneCommandTests(TestPaths paths)
         });
     }
 
-    private void WithOriginal(string prefix, Action<string, string> action)
+    private void WithOriginal(string prefix, [JetBrains.Annotations.InstantHandle] Action<string, string> action)
     {
         Assert.SkipUnless(paths.HasSampleBuilds && paths.HasGoldenFiles, "Original PG corpus and references required.");
         using var golden =
@@ -200,11 +213,7 @@ public sealed class PgSceneCommandTests(TestPaths paths)
         }
         finally
         {
-            if (Path.GetDirectoryName(temporary) !=
-                Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) ||
-                !Path.GetFileName(temporary).StartsWith("pg-command-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected temporary directory.");
-            Directory.Delete(temporary, true);
+            TestDirectoryCleanup.Delete(temporary, Path.GetTempPath(), "pg-command-");
         }
     }
 

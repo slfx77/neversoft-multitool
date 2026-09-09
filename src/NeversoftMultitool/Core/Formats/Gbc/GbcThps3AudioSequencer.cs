@@ -36,7 +36,7 @@ public sealed partial class GbcThps3AudioSequencer
         _ordinal = ordinal;
     }
 
-    public IReadOnlyList<RegisterWrite> InitialRegisterWrites { get; private set; } = Array.Empty<RegisterWrite>();
+    public IReadOnlyList<RegisterWrite> InitialRegisterWrites { get; private set; } = [];
 
     /// <summary>Explicit zeroed driver context followed by original primary0 initialization.</summary>
     public static GbcThps3AudioSequencer CreateCold(GbcThps3AudioCatalog catalog)
@@ -62,7 +62,7 @@ public sealed partial class GbcThps3AudioSequencer
     {
         ArgumentNullException.ThrowIfNull(catalog);
         ArgumentNullException.ThrowIfNull(snapshot);
-        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes?.Count != NativeStateBytes)
+        if (snapshot.RomSha256 != catalog.RomSha256 || snapshot.NativeBytes is not { Count: NativeStateBytes })
         {
             throw new InvalidDataException("Incompatible THPS3 bank3F audio snapshot");
         }

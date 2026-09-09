@@ -39,9 +39,9 @@ public sealed class MidiAudioTests(TestPaths paths)
         File.WriteAllBytes(input, "MThd"u8.ToArray());
         var source = new FileSystemAssetSource(input);
         Assert.False(
-            MidiAudio.ConvertToWav(source, "song", output, new MidiRenderOptions("missing", "missing")).Success);
+            MidiAudio.ConvertToWav(source, "song", output, new MidiRenderOptions("missing", "missing"), token: TestContext.Current.CancellationToken).Success);
         File.WriteAllBytes(input, EmptyMidi());
-        var unconfigured = MidiAudio.ConvertToWav(source, "song", output, new MidiRenderOptions(null, null));
+        var unconfigured = MidiAudio.ConvertToWav(source, "song", output, new MidiRenderOptions(null, null), token: TestContext.Current.CancellationToken);
         Assert.Contains("Select a FluidSynth", unconfigured.ErrorMessage);
         Assert.Throws<OperationCanceledException>(() => MidiAudio.ConvertToWav(source, "song", output,
             new MidiRenderOptions("missing", "missing"), token: new CancellationToken(true)));
@@ -63,8 +63,7 @@ public sealed class MidiAudioTests(TestPaths paths)
         Directory.CreateDirectory(output);
         var collision = Path.Combine(output, "song" + extension);
         File.Copy(original, collision);
-        var result = MidiAudio.ConvertToWav(new FileSystemAssetSource(input), "song", output,
-            new MidiRenderOptions(Path.Combine(temp.Path, "missing.dll"), Path.Combine(temp.Path, "missing.sf2")));
+        var result = MidiAudio.ConvertToWav(new FileSystemAssetSource(input), "song", output, new MidiRenderOptions(Path.Combine(temp.Path, "missing.dll"), Path.Combine(temp.Path, "missing.sf2")), token: TestContext.Current.CancellationToken);
         Assert.False(result.Success);
         Assert.Contains("protected source", result.ErrorMessage);
         Assert.Equal(collision, Assert.Single(Directory.GetFiles(output)));
@@ -86,7 +85,7 @@ public sealed class MidiAudioTests(TestPaths paths)
         File.Copy(Path.Combine(input, "original.bin"), Path.Combine(output, "last.json"));
         Assert.Equal(1,
             AudioCommand.Execute(input, output, false, 0,
-                midiOptions: new MidiRenderOptions("missing.dll", "missing.sf2")));
+                midiOptions: new MidiRenderOptions("missing.dll", "missing.sf2"), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal("last.json", Path.GetFileName(Assert.Single(Directory.GetFiles(output))));
     }
 
@@ -105,13 +104,11 @@ public sealed class MidiAudioTests(TestPaths paths)
             var output = Path.Combine(temp.Path, "out");
             Directory.CreateDirectory(output);
             File.Copy(path, Path.Combine(output, "song.json"));
-            var result = MidiAudio.ConvertToWav(source, "song", output,
-                new MidiRenderOptions("missing.dll", "missing.sf2"));
+            var result = MidiAudio.ConvertToWav(source, "song", output, new MidiRenderOptions("missing.dll", "missing.sf2"), token: TestContext.Current.CancellationToken);
             Assert.Contains("protected source", result.ErrorMessage);
             Assert.Single(Directory.GetFiles(output));
             source.Entry.Size = StandardMidiFile.MaximumBytes + 1L;
-            result = MidiAudio.ConvertToWav(source, "song", output,
-                new MidiRenderOptions("missing.dll", "missing.sf2"));
+            result = MidiAudio.ConvertToWav(source, "song", output, new MidiRenderOptions("missing.dll", "missing.sf2"), token: TestContext.Current.CancellationToken);
             Assert.Contains("four MiB", result.ErrorMessage);
         }
     }
@@ -221,7 +218,10 @@ public sealed class MidiAudioTests(TestPaths paths)
     {
         using var jar = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var manifest = jar.CreateEntry("META-INF/MANIFEST.MF").Open())
+        {
             manifest.Write("Manifest-Version: 1.0\r\n\r\n"u8);
+        }
+
         using var entry = jar.CreateEntry(name).Open();
         entry.Write(bytes);
     }
@@ -241,10 +241,18 @@ public sealed class MidiAudioTests(TestPaths paths)
 
         public void Dispose()
         {
+            DeleteOwnedDirectory();
+        }
+
+        private void DeleteOwnedDirectory()
+        {
             var full = System.IO.Path.GetFullPath(Path);
             if (System.IO.Path.GetDirectoryName(full) != _root.TrimEnd(System.IO.Path.DirectorySeparatorChar)
                 || System.IO.Path.GetFileName(full) != _name)
+            {
                 throw new InvalidOperationException("Scratch cleanup escaped its original directory.");
+            }
+
             Directory.Delete(full, true);
         }
     }

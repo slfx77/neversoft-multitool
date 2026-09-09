@@ -124,7 +124,7 @@ internal static class PerspectiveProjector
     }
 
     private static ClipVertex ToViewSpace(
-        in RenderTriangle tri, int corner,
+        RenderTriangle tri, int corner,
         Vector3 eye, Vector3 right, Vector3 up, Vector3 forward)
     {
         var world = corner switch
@@ -190,8 +190,8 @@ internal static class PerspectiveProjector
     }
 
     private static RenderTriangle BuildTriangle(
-        in RenderTriangle source,
-        in ClipVertex a, in ClipVertex b, in ClipVertex c,
+        RenderTriangle source,
+        ClipVertex a, ClipVertex b, ClipVertex c,
         float focal, float centreX, float centreY)
     {
         var tri = new RenderTriangle
@@ -211,17 +211,35 @@ internal static class PerspectiveProjector
             Sy2 = centreY - focal * c.Y / c.Depth,
             Z2 = 1f / c.Depth,
 
-            Nx0 = a.Nx, Ny0 = a.Ny, Nz0 = a.Nz,
-            Nx1 = b.Nx, Ny1 = b.Ny, Nz1 = b.Nz,
-            Nx2 = c.Nx, Ny2 = c.Ny, Nz2 = c.Nz,
+            Nx0 = a.Nx,
+            Ny0 = a.Ny,
+            Nz0 = a.Nz,
+            Nx1 = b.Nx,
+            Ny1 = b.Ny,
+            Nz1 = b.Nz,
+            Nx2 = c.Nx,
+            Ny2 = c.Ny,
+            Nz2 = c.Nz,
 
-            R0 = a.R, G0 = a.G, B0 = a.B, A0 = a.A,
-            R1 = b.R, G1 = b.G, B1 = b.B, A1 = b.A,
-            R2 = c.R, G2 = c.G, B2 = c.B, A2 = c.A,
+            R0 = a.R,
+            G0 = a.G,
+            B0 = a.B,
+            A0 = a.A,
+            R1 = b.R,
+            G1 = b.G,
+            B1 = b.B,
+            A1 = b.A,
+            R2 = c.R,
+            G2 = c.G,
+            B2 = c.B,
+            A2 = c.A,
 
-            U0 = a.U, V0 = a.V,
-            U1 = b.U, V1 = b.V,
-            U2 = c.U, V2 = c.V
+            U0 = a.U,
+            V0 = a.V,
+            U1 = b.U,
+            V1 = b.V,
+            U2 = c.U,
+            V2 = c.V
         };
 
         if (!tri.HasNormals)
@@ -260,7 +278,7 @@ internal static class PerspectiveProjector
         public float R, G, B, A;
         public float U, V;
 
-        internal static ClipVertex Lerp(in ClipVertex a, in ClipVertex b, float t)
+        internal static ClipVertex Lerp(ClipVertex a, ClipVertex b, float t)
         {
             return new ClipVertex
             {

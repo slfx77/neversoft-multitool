@@ -151,7 +151,7 @@ public static class NgcColFile
 
             ValidateBounds(
                 record.BBoxMin, record.BBoxMax, $"Object {i}",
-                record.NumVerts == 0 && record.NumFaces == 0);
+                record is { NumVerts: 0, NumFaces: 0 });
 
             records[i] = record;
             vertCursor = CheckedAdd(vertCursor, record.NumVerts, "object vertex-count sum");
@@ -311,7 +311,7 @@ public static class NgcColFile
     {
         if (depth > MaxTreeDepth)
         {
-            throw new InvalidDataException($"Object {objectIndex}: BSP tree exceeds depth {MaxTreeDepth}");
+            throw new InvalidDataException($"Object {objectIndex}: BSP tree depth {depth} exceeds limit {MaxTreeDepth}");
         }
 
         if (nodeOffset % SizeofNode != 0)
@@ -321,7 +321,7 @@ public static class NgcColFile
 
         if (nodeOffset < 0 || (long)nodeOffset + SizeofNode > nodeSize)
         {
-            throw new InvalidDataException($"Object {objectIndex}: BSP node offset {nodeOffset} outside node array");
+            throw new InvalidDataException($"Object {objectIndex}: BSP node offset {nodeOffset} outside {nodeSize}-byte node array");
         }
 
         var slot = nodeOffset / SizeofNode;

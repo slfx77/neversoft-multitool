@@ -123,7 +123,9 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
                 var data = pakBytes.AsSpan(
                     checked((int)entry.Offset), checked((int)entry.Size)).ToArray();
                 if (!Ps2GeomFile.IsPakMdl(data))
+                {
                     continue;
+                }
 
                 pakMdlCount++;
                 try
@@ -145,7 +147,9 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
                 expandedLengthCandidateCount++;
                 var ranges = Ps2GeomMdlBatchScanner.FindProvenCompactDmaChainBatchRanges(data, 0x2C);
                 if (ranges.Count == 0)
+                {
                     continue;
+                }
 
                 structurallyAcceptedCount++;
                 acceptedByLength[data.Length] = acceptedByLength.GetValueOrDefault(data.Length) + 1;
@@ -199,7 +203,7 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
             ["00045120.mdl"] = 6,
             ["00047960.mdl"] = 6
         };
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var typedEntries = PakArchive.GetTypedEntries(pakBytes);
         var totalTriangles = 0;
 
@@ -253,7 +257,9 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         Assert.Equal(0x560, data.Count);
 
         while (data.Count < 0x6A0)
+        {
             data.Add(0);
+        }
 
         var result = data.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(result, 0x10);
@@ -266,15 +272,19 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
     {
         var data = new List<byte>(new byte[0x20]);
         for (var i = 0; i < chainCount; i++)
+        {
             AddDmaChain(
                 data,
                 checked((short)(i * 16)),
                 4,
                 0,
                 0x60);
+        }
 
         while (data.Count < 0x100)
+        {
             data.Add(0);
+        }
 
         var result = data.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(result, 0x10);
@@ -302,7 +312,9 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         var geometryEnd = data.Count;
         Assert.True(geometryEnd <= fileLength);
         while (data.Count < fileLength)
+        {
             data.Add(0);
+        }
 
         var result = data.ToArray();
         BinaryPrimitives.WriteUInt32LittleEndian(result, 0x10);
@@ -364,7 +376,9 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         var payloadLength = totalLength - 16;
         Assert.True(payload.Count <= payloadLength);
         while (payload.Count < payloadLength)
+        {
             payload.Add(0);
+        }
 
         var qwc = checked((ushort)(payload.Count / 16));
         Span<byte> dma = stackalloc byte[16];
@@ -372,7 +386,10 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         BinaryPrimitives.WriteUInt32LittleEndian(dma[8..], 0x02000000); // OFFSET(0).
         BinaryPrimitives.WriteUInt32LittleEndian(dma[12..], 0x01000101); // STCYCL(1,1).
         foreach (var b in dma)
+        {
             data.Add(b);
+        }
+
         data.AddRange(payload);
     }
 
@@ -383,7 +400,9 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         buffer[2] = num;
         buffer[3] = cmd;
         foreach (var b in buffer)
+        {
             data.Add(b);
+        }
     }
 
     private static void AddPosition(List<byte> data, short x, short y, short z, ushort w)
@@ -394,6 +413,8 @@ public sealed class Ps2ObjectMdlParserTests(TestPaths paths, ITestOutputHelper o
         BinaryPrimitives.WriteInt16LittleEndian(buffer[4..], z);
         BinaryPrimitives.WriteUInt16LittleEndian(buffer[6..], w);
         foreach (var b in buffer)
+        {
             data.Add(b);
+        }
     }
 }

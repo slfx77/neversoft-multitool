@@ -16,7 +16,7 @@ internal static class Ps2TexPixelDecoder
 
     /// <summary>
     ///     Decodes raw pixel data to RGBA8888, then flips vertically (PS2 stores bottom-up).
-    ///     By default alpha is rescaled from the GS convention (128 = fully opaque) to the
+    ///     By default, alpha is rescaled from the GS convention (128 = fully opaque) to the
     ///     standard PNG/glTF 0-255 range. Pass <paramref name="rawGsAlpha" /> = true to keep
     ///     the raw GS alpha byte instead — required by the GS replay pipeline whose blend
     ///     math divides by 128 per PS2 GS spec.

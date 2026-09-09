@@ -27,7 +27,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     {
         var root = FindSkate4Root();
         Assert.SkipWhen(root == null, "THPS4 PS2 canonical SKATE4 tree is not available");
-        var scenes = Directory.EnumerateFiles(Path.Combine(root!, "Levels"), "*", SearchOption.AllDirectories)
+        var scenes = Directory.EnumerateFiles(Path.Combine(root, "Levels"), "*", SearchOption.AllDirectories)
             .Where(static path => path.EndsWith(SceneSuffix, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         Assert.Equal(29, scenes.Length);
@@ -54,9 +54,9 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             accepted++;
             Assert.NotNull(resolved);
             Assert.NotNull(components);
-            var composition = resolved!.Composition;
+            var composition = resolved.Composition;
             Assert.Equal(path, composition.LevelScenePath, true);
-            Assert.Equal(composition.OuterShellScenePath == null ? 1 : 2, components!.Count);
+            Assert.Equal(composition.OuterShellScenePath == null ? 1 : 2, components.Count);
             AssertComponent(components[0], composition.ManifestEntry.LevelName, resolved.MainPackagePath,
                 composition.OuterShellScenePath != null);
             if (components.Count == 2)
@@ -73,7 +73,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 Assert.Equal(8, component.Scene.Version);
                 Assert.NotEmpty(component.Scene.Objects);
                 componentCount++;
-                if (component.IsDictionary) dictionaries++;
+                if (component.IsDictionary)
+                {
+                    dictionaries++;
+                }
+
                 objects += component.Scene.Objects.Length;
                 vertices += component.Scene.Objects.Sum(static obj => (long)obj.Vertices.Length);
                 faces += component.Scene.Objects.Sum(static obj => (long)obj.Faces.Length);
@@ -96,16 +100,16 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     {
         var path = FindLevelScene(owner);
         Assert.SkipWhen(path == null, $"THPS4 PS2 {owner} GEOM is not available");
-        var source = new FileSystemAssetSource(path!);
+        var source = new FileSystemAssetSource(path);
         Assert.True(CollisionOverlayResolver.TryReadThps4Ps2Collision(
             source, source.EntryName, Token, out var resolved, out var components));
         Assert.NotNull(resolved);
         Assert.NotNull(components);
-        Assert.Equal(componentCount, components!.Count);
+        Assert.Equal(componentCount, components.Count);
 
         var parser = new MeshModelParser();
-        var defaults = Parse(parser, path!);
-        var explicitOff = Parse(parser, path!, false);
+        var defaults = Parse(parser, path);
+        var explicitOff = Parse(parser, path, false);
         Assert.Empty(defaults.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
         Assert.Empty(defaults.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>());
         var (defaultGlb, defaultTriangles) = ModelExportService.BuildGlbBytes(defaults);
@@ -113,10 +117,13 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         Assert.NotNull(defaultGlb);
         Assert.Equal(defaultTriangles, offTriangles);
         Assert.Equal(defaultGlb, offGlb);
-        AssertGlbProvenance(defaultGlb!, []);
-        if (owner == "motox") Assert.Equal(31_944, defaults.TriangleCount);
+        AssertGlbProvenance(defaultGlb, []);
+        if (owner == "motox")
+        {
+            Assert.Equal(31_944, defaults.TriangleCount);
+        }
 
-        var overlaid = Parse(parser, path!, true);
+        var overlaid = Parse(parser, path, true);
         Assert.Equal(Assert.Single(defaults.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>()),
             Assert.Single(overlaid.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>()));
         var overlays = overlaid.NativeMetadata.OfType<CollisionOverlayRenderMetadata>().ToArray();
@@ -140,17 +147,26 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             var binding = bindings[index];
             Assert.Equal(component.CompanionName, overlay.CompanionName);
             Assert.Equal(component.Scene.Objects.Length, overlay.ObjectCount);
-            Assert.Equal(resolved!.Composition.ManifestEntry.StructureName, binding.StructureName);
+            Assert.Equal(resolved.Composition.ManifestEntry.StructureName, binding.StructureName);
             Assert.Equal(component.OwnerName, binding.OwnerName);
             Assert.Equal(component.CompanionName, binding.CompanionName);
             Assert.Equal(component.IsDictionary, binding.IsDictionary);
             Assert.Equal(component.MatchedRenderObjects, binding.MatchedRenderObjects);
             Assert.InRange(binding.MatchedRenderObjects, 1, component.Scene.Objects.Length);
-            if (component.IsDictionary) Assert.Equal(215, binding.MatchedRenderObjects);
+            if (component.IsDictionary)
+            {
+                Assert.Equal(215, binding.MatchedRenderObjects);
+            }
+
             if (component.OwnerName.Equals("sk4ed_shell", StringComparison.OrdinalIgnoreCase))
+            {
                 Assert.Equal(241, binding.MatchedRenderObjects);
+            }
+
             if (component.OwnerName.Equals("sk4ed2_shell", StringComparison.OrdinalIgnoreCase))
+            {
                 Assert.Equal(340, binding.MatchedRenderObjects);
+            }
 
             var standalone = CollisionDocument(component.Scene);
             Assert.Equal(standalone.TriangleCount, overlay.TriangleCount);
@@ -170,7 +186,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         Assert.NotNull(glb);
         Assert.Equal(overlaid.TriangleCount, triangles);
         Assert.Equal("glTF"u8.ToArray(), glb.AsSpan(0, 4).ToArray());
-        AssertGlbProvenance(glb!, bindings);
+        AssertGlbProvenance(glb, bindings);
         var blend = BlendPackageManifest.FromDocument(overlaid, owner + ".blend");
         var blendBindings = blend.NativeMetadata.Where(static item =>
             Equals(item["kind"], "thps4_ps2_collision_overlay")).ToArray();
@@ -191,7 +207,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     {
         var path = FindLevelScene("motox");
         Assert.SkipWhen(path == null, "THPS4 PS2 Motox GEOM is not available");
-        var document = Parse(new MeshModelParser(), path!);
+        var document = Parse(new MeshModelParser(), path);
         var identity = Assert.Single(document.NativeMetadata.OfType<Thps4Ps2LevelCompositionMetadata>());
         var originalMetadata = document.NativeMetadata.ToArray();
         var replacements = new[]
@@ -206,21 +222,25 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         foreach (var replacement in replacements)
         {
             document.NativeMetadata.RemoveAll(static metadata => metadata is Thps4Ps2LevelCompositionMetadata);
-            if (replacement != null) document.NativeMetadata.Add(replacement);
-            AssertRejectedWithoutMutation(document, path!);
+            if (replacement != null)
+            {
+                document.NativeMetadata.Add(replacement);
+            }
+
+            AssertRejectedWithoutMutation(document, path);
         }
 
         RestoreMetadata();
         document.NativeMetadata.Add(identity with { });
-        AssertRejectedWithoutMutation(document, path!);
+        AssertRejectedWithoutMutation(document, path);
         RestoreMetadata();
 
-        AssertRejectedWithoutMutation(CopyDocument(document, ModelSourceKind.Generic, document.NativeSource), path!);
-        AssertRejectedWithoutMutation(CopyDocument(document, ModelSourceKind.Ps2Geom, null), path!);
+        AssertRejectedWithoutMutation(CopyDocument(document, ModelSourceKind.Generic, document.NativeSource), path);
+        AssertRejectedWithoutMutation(CopyDocument(document, ModelSourceKind.Ps2Geom, null), path);
         var native = Assert.IsType<Ps2GeomNativeSource>(document.NativeSource);
         AssertRejectedWithoutMutation(CopyDocument(document, ModelSourceKind.Ps2Geom,
-            native with { Scene = new Ps2GeomScene { Leaves = [] } }), path!);
-        var source = new FileSystemAssetSource(path!);
+            native with { Scene = new Ps2GeomScene { Leaves = [] } }), path);
+        var source = new FileSystemAssetSource(path);
         var state = DocumentState.Capture(document);
         Assert.False(CollisionOverlayResolver.TryPopulate(document, source, "other.geom.ps2",
             ModelSourceKind.Ps2Geom, cancellationToken: Token));
@@ -229,7 +249,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         Assert.True(CollisionOverlayResolver.TryPopulate(document, source, source.EntryName,
             ModelSourceKind.Ps2Geom, cancellationToken: Token));
         Assert.Single(document.NativeMetadata.OfType<CollisionOverlayRenderMetadata>());
-        AssertRejectedWithoutMutation(document, path!);
+        AssertRejectedWithoutMutation(document, path);
 
         void RestoreMetadata()
         {
@@ -302,7 +322,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 WriteFile(fixture.MainPackagePath, BuildLiteralPre((entryName, collision)));
                 break;
             case "malformed-collision":
-                WriteFile(fixture.MainPackagePath, BuildLiteralPre((entryName, new byte[] { 8, 0, 0, 0 })));
+                WriteFile(fixture.MainPackagePath, BuildLiteralPre((entryName, [8, 0, 0, 0])));
                 break;
             case "missing-manifest":
                 File.Delete(fixture.ManifestPath);
@@ -423,7 +443,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             "Levels/motox/motox.col.ps2", Token);
         using var directory = new TempDirectory();
         var canonical = Path.Combine(directory.Path, "SKATE4", "Levels", owner, owner + SceneSuffix);
-        CopyFile(scene!, canonical);
+        CopyFile(scene, canonical);
         WriteFile(canonical[..^SceneSuffix.Length] + ".col.ps2", collision);
         var source = new FileSystemAssetSource(canonical);
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
@@ -432,7 +452,7 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             source, source.EntryName, Token, out _, out _));
 
         var custom = Path.Combine(directory.Path, "custom", owner + SceneSuffix);
-        CopyFile(scene!, custom);
+        CopyFile(scene, custom);
         WriteFile(custom[..^SceneSuffix.Length] + ".col.ps2", collision);
         var customSource = new FileSystemAssetSource(custom);
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
@@ -453,16 +473,16 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         foreach (var (archiveName, accepted) in new[] { ("SKATE4", false), ("CUSTOM", true) })
         {
             var wadPath = WriteWad(directory.Path, archiveName,
-                ("Levels/a/a.geom.ps2", new byte[] { 1 }),
+                ("Levels/a/a.geom.ps2", [1]),
                 ("Levels/a/a.col.ps2", collision));
             ArchiveAssetBackend? backend = null;
             try
             {
                 backend = ArchiveAssetBackend.TryOpen(wadPath);
                 Assert.NotNull(backend);
-                var entry = backend!.FindByPath("Levels/a/a.geom.ps2");
+                var entry = backend.FindByPath("Levels/a/a.geom.ps2");
                 Assert.NotNull(entry);
-                var source = new ArchiveAssetSource(backend, entry!);
+                var source = new ArchiveAssetSource(backend, entry);
                 Assert.Equal(accepted, CollisionOverlayResolver.HasSupportedCompanion(
                     source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: Token));
                 var document = new ModelDocument { Name = "a", SourceKind = ModelSourceKind.Ps2Geom };
@@ -476,7 +496,9 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                     Assert.Empty(document.NativeMetadata.OfType<Thps4Ps2CollisionOverlayMetadata>());
                 }
                 else
+                {
                     state.AssertUnchanged(document);
+                }
             }
             finally
             {
@@ -503,8 +525,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = source, FileName = source.EntryName, OutputStem = "motox",
-            SourceKind = ModelSourceKind.Ps2Geom, IncludeCollisionOverlay = true,
+            Source = source,
+            FileName = source.EntryName,
+            OutputStem = "motox",
+            SourceKind = ModelSourceKind.Ps2Geom,
+            IncludeCollisionOverlay = true,
             CancellationToken = cancellation.Token
         }));
         state.AssertUnchanged(document);
@@ -560,16 +585,20 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         return parser.Parse(includeOverlay.HasValue
             ? new MeshImportRequest
             {
-                Source = source, FileName = source.EntryName,
+                Source = source,
+                FileName = source.EntryName,
                 OutputStem = Path.GetFileName(path)[..^SceneSuffix.Length],
-                SourceKind = ModelSourceKind.Ps2Geom, IncludeCollisionOverlay = includeOverlay.Value,
+                SourceKind = ModelSourceKind.Ps2Geom,
+                IncludeCollisionOverlay = includeOverlay.Value,
                 CancellationToken = Token
             }
             : new MeshImportRequest
             {
-                Source = source, FileName = source.EntryName,
+                Source = source,
+                FileName = source.EntryName,
                 OutputStem = Path.GetFileName(path)[..^SceneSuffix.Length],
-                SourceKind = ModelSourceKind.Ps2Geom, CancellationToken = Token
+                SourceKind = ModelSourceKind.Ps2Geom,
+                CancellationToken = Token
             });
     }
 
@@ -586,7 +615,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     {
         var copy = new ModelDocument
         {
-            Name = original.Name, SourceKind = kind, NativeSource = native, TriangleCount = original.TriangleCount
+            Name = original.Name,
+            SourceKind = kind,
+            NativeSource = native,
+            TriangleCount = original.TriangleCount
         };
         copy.Meshes.AddRange(original.Meshes);
         copy.Nodes.AddRange(original.Nodes);
@@ -619,9 +651,9 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     {
         var path = FindLevelScene(owner);
         Assert.SkipWhen(path == null, $"THPS4 PS2 {owner} canonical fixture is not available");
-        Assert.True(Thps4Ps2LevelManifest.TryResolveCollision(path!, out var resolved, Token));
+        Assert.True(Thps4Ps2LevelManifest.TryResolveCollision(path, out var resolved, Token));
         Assert.NotNull(resolved);
-        return new CopiedFixture(resolved!);
+        return new CopiedFixture(resolved);
     }
 
     private static byte[] BuildLiteralPre(params (string Name, byte[] Data)[] entries)
@@ -707,7 +739,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
 
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(vertexOffset + 16), 1f);
         BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(vertexOffset + 32 + 4), 1f);
-        for (var index = 0; index < 3; index++) data.AsSpan(vertexOffset + index * 16 + 12, 4).Fill(255);
+        for (var index = 0; index < 3; index++)
+        {
+            data.AsSpan(vertexOffset + index * 16 + 12, 4).Fill(255);
+        }
+
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(faceOffset + 6), 1);
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(faceOffset + 8), 2);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(bspSizeOffset), 20);
@@ -722,7 +758,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
     private static byte[] MutateManifest(byte[] data, string defect)
     {
         if (defect.StartsWith("owner-", StringComparison.Ordinal) || defect == "split-ordinary-loader")
+        {
             return MutateOwnerManifest(data, defect);
+        }
+
         var qb = ParseCompleteManifest(data);
         var owner = defect == "duplicate-manifest-owner";
         var items = RawManifestItems(qb);
@@ -798,11 +837,10 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             Assert.Equal(data[..^1], duplicateScalar[..(data.Length - 1)]);
             var parsedDuplicate = ParseCompleteManifest(duplicateScalar);
             var suffix = parsedDuplicate.Tokens.Skip(qb.Tokens.Count - 1).ToArray();
-            Assert.Equal(new[]
-                {
+            Assert.Equal([
                     QbTokenType.Name, lineType, QbTokenType.Equals,
                     QbTokenType.Integer, QbTokenType.EndOfLine, QbTokenType.EndOfFile
-                },
+               ],
                 suffix.Select(static token => token.Type));
             Assert.Equal(owner.NameChecksum, suffix[0].NameChecksum);
             return duplicateScalar;
@@ -1049,14 +1087,19 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         int SkipLineEnd(int index)
         {
             while (index < tokens.Count && tokens[index].Type is QbTokenType.EndOfLine or QbTokenType.EndOfLineNumber)
+            {
                 index++;
+            }
+
             return index;
         }
 
         static void Balance(QbTokenType type, Stack<QbTokenType> stack)
         {
             if (type is QbTokenType.StartStruct or QbTokenType.StartArray)
+            {
                 stack.Push(type == QbTokenType.StartStruct ? QbTokenType.EndStruct : QbTokenType.EndArray);
+            }
             else if (type is QbTokenType.EndStruct or QbTokenType.EndArray)
             {
                 Assert.NotEmpty(stack);
@@ -1065,14 +1108,14 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         }
     }
 
-    private static void AssertGlbProvenance(byte[] glb, IReadOnlyList<Thps4Ps2CollisionOverlayMetadata> expected)
+    private static void AssertGlbProvenance(byte[] glb, Thps4Ps2CollisionOverlayMetadata[] expected)
     {
         var jsonLength = BinaryPrimitives.ReadInt32LittleEndian(glb.AsSpan(12));
         using var json = JsonDocument.Parse(glb.AsMemory(20, jsonLength));
         var root = json.RootElement;
         var sceneIndex = root.TryGetProperty("scene", out var selected) ? selected.GetInt32() : 0;
         var scene = root.GetProperty("scenes")[sceneIndex];
-        if (expected.Count == 0)
+        if (expected.Length == 0)
         {
             Assert.False(scene.TryGetProperty("extras", out var extras)
                          && extras.TryGetProperty("neversoftThps4Ps2Collision", out _));
@@ -1080,8 +1123,8 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
         }
 
         var records = scene.GetProperty("extras").GetProperty("neversoftThps4Ps2Collision");
-        Assert.Equal(expected.Count, records.GetArrayLength());
-        for (var index = 0; index < expected.Count; index++)
+        Assert.Equal(expected.Length, records.GetArrayLength());
+        for (var index = 0; index < expected.Length; index++)
         {
             Assert.Equal("thps4_ps2_collision_overlay", records[index].GetProperty("kind").GetString());
             Assert.Equal(expected[index].StructureName, records[index].GetProperty("structureName").GetString());
@@ -1137,15 +1180,23 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
             AssertSameItems(Textures, document.Textures);
             AssertSameItems(Metadata, document.NativeMetadata);
             for (var index = 0; index < SceneRoots.Length; index++)
+            {
                 Assert.Equal(SceneRoots[index], document.Scenes[index].RootNodeIndices);
+            }
+
             for (var index = 0; index < NodeChildren.Length; index++)
+            {
                 Assert.Equal(NodeChildren[index], document.Nodes[index].ChildNodeIndices);
+            }
         }
 
         private static void AssertSameItems<T>(IReadOnlyList<T> expected, IReadOnlyList<T> actual) where T : class
         {
             Assert.Equal(expected.Count, actual.Count);
-            for (var index = 0; index < expected.Count; index++) Assert.Same(expected[index], actual[index]);
+            for (var index = 0; index < expected.Count; index++)
+            {
+                Assert.Same(expected[index], actual[index]);
+            }
         }
     }
 
@@ -1163,7 +1214,11 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 ManifestPath = Copy(composition.ManifestPath);
                 MainPackagePath = Copy(resolved.MainPackagePath);
                 SkyPath = composition.SkyScenePath == null ? null : Copy(composition.SkyScenePath);
-                if (composition.OuterShellScenePath != null) Copy(composition.OuterShellScenePath);
+                if (composition.OuterShellScenePath != null)
+                {
+                    Copy(composition.OuterShellScenePath);
+                }
+
                 ShellPackagePath = resolved.OuterShellPackagePath == null ? null : Copy(resolved.OuterShellPackagePath);
             }
             catch
@@ -1223,7 +1278,9 @@ public sealed class Thps4Ps2CollisionOverlayTests(TestPaths paths)
                 if (Directory.Exists(System.IO.Path.Combine(directory.FullName, "src", "NeversoftMultitool"))
                     && Directory.Exists(System.IO.Path.Combine(directory.FullName, "tests",
                         "NeversoftMultitool.Tests")))
+                {
                     return System.IO.Path.Combine(directory.FullName, "TestOutput");
+                }
             }
 
             throw new DirectoryNotFoundException("Could not locate the repository TestOutput directory.");

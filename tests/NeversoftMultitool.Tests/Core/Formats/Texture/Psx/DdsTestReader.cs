@@ -24,7 +24,10 @@ internal static class DdsTestReader
         reader.ReadUInt32(); // pitch
         reader.ReadUInt32(); // depth
         var mipMapCount = reader.ReadUInt32();
-        for (var i = 0; i < 11; i++) reader.ReadUInt32(); // reserved
+        for (var i = 0; i < 11; i++)
+        {
+            reader.ReadUInt32(); // reserved
+        }
 
         // Pixel format
         reader.ReadUInt32(); // pfSize
@@ -60,7 +63,9 @@ internal static class DdsTestReader
         var pixelCount = header.Width * header.Height;
         var pixels = new ushort[pixelCount];
         for (var i = 0; i < pixelCount; i++)
+        {
             pixels[i] = reader.ReadUInt16();
+        }
 
         return new DdsSurface(header.Width, header.Height, header.Format, pixels);
     }

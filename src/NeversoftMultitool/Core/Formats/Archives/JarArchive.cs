@@ -197,14 +197,12 @@ public static class JarArchive
 
     private static void ValidateName(string path)
     {
-        foreach (var segment in path.Split('/'))
-        {
-            if (segment.Length is 0 or > 255 || segment is "." or ".." ||
+        if (path.Split('/').Any(segment =>
+                segment.Length is 0 or > 255 || segment is "." or ".." ||
                 segment.EndsWith(' ') || segment.EndsWith('.') ||
-                segment.Any(character => char.IsControl(character) || "<>:\"|?*".Contains(character)))
-            {
-                throw new InvalidDataException($"Unsafe JAR member path: {path}");
-            }
+                segment.Any(character => char.IsControl(character) || "<>:\"|?*".Contains(character))))
+        {
+            throw new InvalidDataException($"Unsafe JAR member path: {path}");
         }
 
         _ = ArchiveExtractionPath.GetContainedPath(Path.GetTempPath(), path, "JAR member");

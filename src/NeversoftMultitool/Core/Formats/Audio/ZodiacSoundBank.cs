@@ -128,9 +128,9 @@ public sealed class ZodiacSoundBank
             var bank = Parse(source);
             MobileAudioFormatSupport.PrepareOutputPath(stem, directory);
             var count = 0;
-            foreach (var entry in bank.Entries)
+            foreach (var index in bank.Entries.Select(entry => entry.Index))
             {
-                var result = KvagAudio.ConvertToWav(bank.ReadPlaybackCarrier(entry.Index), $"{stem}_{entry.Index:D3}",
+                var result = KvagAudio.ConvertToWav(bank.ReadPlaybackCarrier(index), $"{stem}_{index:D3}",
                     directory);
                 if (!result.Success)
                 {
@@ -142,7 +142,8 @@ public sealed class ZodiacSoundBank
 
             return new AudioConvertResult
             {
-                Success = true, SamplesWritten = count,
+                Success = true,
+                SamplesWritten = count,
                 Notice =
                     $"Zodiac playback windows: {count} slots, {bank.DistinctStreamCount} distinct streams; aliases preserved."
             };

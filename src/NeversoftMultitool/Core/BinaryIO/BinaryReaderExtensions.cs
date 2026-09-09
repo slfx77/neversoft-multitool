@@ -5,33 +5,6 @@ namespace NeversoftMultitool.Core.BinaryIO;
 public static class BinaryReaderExtensions
 {
     /// <summary>
-    ///     Reads a null-terminated string from the stream.
-    /// </summary>
-    public static string ReadNullTerminatedString(this BinaryReader reader)
-    {
-        var bytes = new List<byte>();
-        while (true)
-        {
-            var b = reader.ReadByte();
-            if (b == 0)
-            {
-                break;
-            }
-
-            bytes.Add(b);
-        }
-
-        try
-        {
-            return Encoding.ASCII.GetString(bytes.ToArray());
-        }
-        catch
-        {
-            return Encoding.Latin1.GetString(bytes.ToArray());
-        }
-    }
-
-    /// <summary>
     ///     Reads a fixed-length string, stopping at the first null byte.
     /// </summary>
     public static string ReadFixedString(this BinaryReader reader, int length)
@@ -53,19 +26,6 @@ public static class BinaryReaderExtensions
         catch
         {
             return Encoding.Latin1.GetString(bytes, 0, actualLength);
-        }
-    }
-
-    /// <summary>
-    ///     Aligns the stream position to the next multiple of n.
-    /// </summary>
-    public static void Align(this BinaryReader reader, int alignment)
-    {
-        var position = reader.BaseStream.Position;
-        var remainder = position % alignment;
-        if (remainder != 0)
-        {
-            reader.BaseStream.Position += alignment - remainder;
         }
     }
 

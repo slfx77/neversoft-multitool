@@ -26,7 +26,7 @@ public static class ThugSceneCommand
             DefaultValueFactory = _ => "TestOutput/thug-scene"
         };
         var tick = new Option<int>("--tick")
-            { Description = "Isolated animation update index, 0–4095; no frame rate is assumed" };
+        { Description = "Isolated animation update index, 0–4095; no frame rate is assumed" };
         var command = new Command("thug-scene",
             "Export THUG/Level Pack J2ME Screen authored level layers and object placements");
         command.Arguments.Add(input);

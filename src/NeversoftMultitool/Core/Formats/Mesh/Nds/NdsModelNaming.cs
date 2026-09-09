@@ -47,8 +47,8 @@ public static class NdsModelNaming
             foreach (var (idA, manifest) in manifests)
             {
                 foreach (var piece in manifest.Pieces)
-            {
-                if (piece.Name != null)
+                {
+                    if (piece.Name != null)
                     {
                         pieces[(idA, piece.IdB)] = piece.Name;
                     }

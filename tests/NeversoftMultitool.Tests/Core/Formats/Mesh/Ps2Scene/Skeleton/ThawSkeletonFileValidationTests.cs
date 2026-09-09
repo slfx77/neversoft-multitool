@@ -192,14 +192,18 @@ public sealed class ThawSkeletonFileValidationTests
         WriteU16(data, 2, 0x30, bigEndian);
         WriteU32(data, 4, 1, bigEndian);
         for (var i = 0; i < offsets.Length; i++)
+        {
             WriteU32(data, 0x10 + i * 4, (uint)offsets[i], bigEndian);
+        }
 
         WriteU32(data, 0x28, 0x40, bigEndian);
         WriteU32(data, 0x2C, 0x30, bigEndian);
 
         // One identity inverse-bind matrix at matrixOffset.
         for (var i = 0; i < 4; i++)
+        {
             WriteU32(data, 0x40 + i * 5 * 4, BitConverter.SingleToUInt32Bits(1f), bigEndian);
+        }
 
         return data;
     }
@@ -243,7 +247,10 @@ public sealed class ThawSkeletonFileValidationTests
         WriteU32(data, flipIndices, uint.MaxValue, bigEndian);
         WriteU32(data, flipIndices + 4, uint.MaxValue, bigEndian);
         for (var offset = trailer; offset < data.Length; offset += 4)
+        {
             WriteU32(data, offset, 0x7F7FC99E, bigEndian);
+        }
+
         return data;
     }
 
@@ -267,7 +274,9 @@ public sealed class ThawSkeletonFileValidationTests
             value.M41, value.M42, value.M43, value.M44
         };
         for (var index = 0; index < values.Length; index++)
+        {
             WriteF32(data, offset + index * 4, values[index], bigEndian);
+        }
     }
 
     private static void WriteF32(byte[] data, int offset, float value, bool bigEndian)
@@ -278,16 +287,24 @@ public sealed class ThawSkeletonFileValidationTests
     private static void WriteU16(byte[] data, int offset, ushort value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), value);
+        }
     }
 
     private static void WriteU32(byte[] data, int offset, uint value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+        }
     }
 }

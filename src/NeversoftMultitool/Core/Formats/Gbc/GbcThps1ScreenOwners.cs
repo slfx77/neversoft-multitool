@@ -74,7 +74,7 @@ public sealed partial class GbcThps1ScreenCatalog
                     throw new InvalidDataException("THPS1 static map script selector is inconsistent");
                 }
 
-                evidence.Add(Evidence(rom, "mapCommand", item.MapCommand, 5));
+                evidence.Add(CreateEvidence(rom, "mapCommand", item.MapCommand, 5));
                 destination = rom[item.MapCommand + 2];
                 addend = rom[item.MapCommand + 3];
             }
@@ -85,7 +85,7 @@ public sealed partial class GbcThps1ScreenCatalog
                     throw new InvalidDataException("THPS1 native map callback is inconsistent");
                 }
 
-                evidence.Add(Evidence(rom, "nativeMapCall", item.NativeCall, 3));
+                evidence.Add(CreateEvidence(rom, "nativeMapCall", item.NativeCall, 3));
                 if (item.Native == 0x17934)
                 {
                     kind = "nativeMapFromBoolean";
@@ -95,7 +95,7 @@ public sealed partial class GbcThps1ScreenCatalog
                         throw new InvalidDataException("THPS1 boolean map selector is inconsistent");
                     }
 
-                    evidence.Add(Evidence(rom, "C30BPlus27MapSelector", item.Native, 13));
+                    evidence.Add(CreateEvidence(rom, "C30BPlus27MapSelector", item.Native, 13));
                 }
                 else
                 {
@@ -105,7 +105,7 @@ public sealed partial class GbcThps1ScreenCatalog
                         throw new InvalidDataException("THPS1 literal native map selector is inconsistent");
                     }
 
-                    evidence.Add(Evidence(rom, "nativeMapSelector", item.Native, 8));
+                    evidence.Add(CreateEvidence(rom, "nativeMapSelector", item.Native, 8));
                 }
             }
 
@@ -115,8 +115,8 @@ public sealed partial class GbcThps1ScreenCatalog
             }
 
             var count = rom[item.Transfer + 1];
-            evidence.Add(Evidence(rom, "transferCommand", item.Transfer, count + 2));
-            evidence.Add(Evidence(rom, "paletteCommand", item.Palette, 6));
+            evidence.Add(CreateEvidence(rom, "transferCommand", item.Transfer, count + 2));
+            evidence.Add(CreateEvidence(rom, "paletteCommand", item.Palette, 6));
             yield return new OwnerBinding(item.Map, item.MapCommand == 0 ? null : item.MapCommand, item.Transfer,
                 item.Palette,
                 item.Transfer + 2, count, item.Palette + 4, false, addend, destination, kind, item.Root, null,
@@ -129,24 +129,24 @@ public sealed partial class GbcThps1ScreenCatalog
         for (var outer = 0; outer < 11; outer++)
         {
             for (var inner = 0; inner < 5; inner++)
-        {
-            var transferField = 0x145A5 + outer * 2;
-            var mapField = 0x1460B + outer * 2;
-            var paletteField = 0x14635 + outer * 2;
-            var transferOffset = RomOffset(5, U16(rom, transferField), 20) + inner * 4;
-            var mapOffset = RomOffset(5, U16(rom, mapField), 5) + inner;
-            var paletteOffset = RomOffset(5, U16(rom, paletteField), 10) + inner * 2;
-            SourceEvidence[] evidence =
-            [
-                Evidence(rom, "transferArrayPointer", transferField, 2), Evidence(rom, "mapArrayPointer", mapField, 2),
-                Evidence(rom, "paletteArrayPointer", paletteField, 2),
-                Evidence(rom, "transferIndices", transferOffset, 4),
-                Evidence(rom, "mapIndex", mapOffset, 1), Evidence(rom, "paletteIndices", paletteOffset, 2)
-            ];
-            yield return new OwnerBinding(rom[mapOffset], null, null, null, transferOffset, 4, paletteOffset, true, 0,
-                0,
-                "correlatedNativeTables", null, outer, inner, Array.AsReadOnly(evidence));
-        }
+            {
+                var transferField = 0x145A5 + outer * 2;
+                var mapField = 0x1460B + outer * 2;
+                var paletteField = 0x14635 + outer * 2;
+                var transferOffset = ResolveRomOffset(5, U16(rom, transferField), 20) + inner * 4;
+                var mapOffset = ResolveRomOffset(5, U16(rom, mapField), 5) + inner;
+                var paletteOffset = ResolveRomOffset(5, U16(rom, paletteField), 10) + inner * 2;
+                SourceEvidence[] evidence =
+                [
+                    CreateEvidence(rom, "transferArrayPointer", transferField, 2), CreateEvidence(rom, "mapArrayPointer", mapField, 2),
+                CreateEvidence(rom, "paletteArrayPointer", paletteField, 2),
+                CreateEvidence(rom, "transferIndices", transferOffset, 4),
+                CreateEvidence(rom, "mapIndex", mapOffset, 1), CreateEvidence(rom, "paletteIndices", paletteOffset, 2)
+                ];
+                yield return new OwnerBinding(rom[mapOffset], null, null, null, transferOffset, 4, paletteOffset, true, 0,
+                    0,
+                    "correlatedNativeTables", null, outer, inner, Array.AsReadOnly(evidence));
+            }
         }
     }
 
@@ -178,7 +178,7 @@ public sealed partial class GbcThps1ScreenCatalog
 
         var pointerOffset = PaletteTable + paletteIndex * 2;
         var paletteAddress = U16(rom, pointerOffset);
-        var paletteOffset = RomOffset(4, paletteAddress, 64);
+        var paletteOffset = ResolveRomOffset(4, paletteAddress, 64);
         var palette = new Palette(paletteIndex, pointerOffset, paletteAddress, paletteOffset,
             Hash(rom.AsSpan(paletteOffset, 64)));
         using var content = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -203,13 +203,13 @@ public sealed partial class GbcThps1ScreenCatalog
             Convert.ToHexStringLower(content.GetHashAndReset()));
     }
 
-    private static SourceEvidence Evidence(byte[] rom, string role, int offset, int bytes)
+    private static SourceEvidence CreateEvidence(byte[] rom, string role, int offset, int bytes)
     {
         return new SourceEvidence(role, offset, Convert.ToHexStringLower(rom.AsSpan(offset, bytes)));
     }
 
     private sealed record OwnerBinding(
-        int Map,
+        int MapIndex,
         int? MapCommand,
         int? TransferCommand,
         int? PaletteCommand,

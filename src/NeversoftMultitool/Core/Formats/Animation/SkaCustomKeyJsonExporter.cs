@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
@@ -65,6 +66,8 @@ internal static class SkaCustomKeyJsonExporter
         };
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CustomKeyManifest
     {
         public required string Schema { get; init; }
@@ -74,6 +77,8 @@ internal static class SkaCustomKeyJsonExporter
         public required CustomKeyManifestEntry[] Keys { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class CustomKeyManifestEntry
     {
         public required uint Timestamp { get; init; }

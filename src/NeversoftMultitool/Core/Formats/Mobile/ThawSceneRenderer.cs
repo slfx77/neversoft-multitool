@@ -18,12 +18,12 @@ public static class ThawSceneRenderer
         }
 
         return Render(bundle.Graphs, new ThawGraphNodeBinding(graph.RootMemberIndices[0] ?? memberIndex, root), null,
-            ThawRenderLimits.Default, token);
+            ThawRenderLimits.Default, token: token);
     }
 
     internal static ThawSceneView Render(IReadOnlyList<ThawGraphFile> graphs, ThawGraphNodeBinding root,
-        ThawSceneRectangle? viewport = null, ThawRenderLimits? limits = null, CancellationToken token = default,
-        IReadOnlyDictionary<ThawGraphNodeBinding, int>? frameOverrides = null)
+        ThawSceneRectangle? viewport = null, ThawRenderLimits? limits = null,
+        IReadOnlyDictionary<ThawGraphNodeBinding, int>? frameOverrides = null, CancellationToken token = default)
     {
         return new State(graphs, root, viewport, limits ?? ThawRenderLimits.Default, frameOverrides, token).Render();
     }
@@ -33,13 +33,13 @@ public static class ThawSceneRenderer
         return new InvalidDataException("THAW authored scene: " + message + ".");
     }
 
-    private static int Short(int value)
-    {
-        return unchecked((short)value);
-    }
-
     private sealed class State
     {
+
+        private static int Short(int value)
+        {
+            return unchecked((short)value);
+        }
         private readonly HashSet<ThawGraphNodeBinding> _active = [];
         private readonly HashSet<ThawGraphNodeBinding> _attached = [];
         private readonly List<ThawSceneDraw> _draws = [];
@@ -183,7 +183,7 @@ public static class ThawSceneRenderer
                 _clip = new ThawSceneRectangle(Short(left + _tx), Short(top + _ty), width, height);
             }
 
-            if (_clip.Width > 0 && _clip.Height > 0)
+            if (_clip is { Width: > 0, Height: > 0 })
             {
                 var count = Value(binding, "h.childCount");
                 if (count < 0 || count > _limits.Operations)

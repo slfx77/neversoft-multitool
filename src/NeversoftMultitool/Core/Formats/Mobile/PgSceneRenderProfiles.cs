@@ -33,13 +33,15 @@ internal static class PgSceneRenderProfiles
         }
 
         var profile = source.Profile;
+        var imageRenderer = profile.CachePointChains switch
+        {
+            true => "cached-images",
+            _ when NokiaOriginals.Contains(source.PackageSha256, StringComparer.Ordinal) => "com/nokia/mid/ui/DirectGraphics",
+            _ => "javax/microedition/lcdui/Graphics"
+        };
         return new PgSceneRenderProfile(profile.ViewportWidth, profile.ViewportHeight, profile.Projection,
             profile.CachePointChains ? "cached-indexed-triangles" : "direct-triangles",
-            profile.CachePointChains
-                ? "cached-images"
-                : NokiaOriginals.Contains(source.PackageSha256, StringComparer.Ordinal)
-                    ? "com/nokia/mid/ui/DirectGraphics"
-                    : "javax/microedition/lcdui/Graphics",
+            imageRenderer,
             ClippedOriginals.Contains(source.PackageSha256, StringComparer.Ordinal),
             RepairedOriginals.Contains(source.PackageSha256, StringComparer.Ordinal));
     }

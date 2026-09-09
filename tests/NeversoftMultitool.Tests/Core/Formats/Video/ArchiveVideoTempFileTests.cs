@@ -15,7 +15,7 @@ public sealed class ArchiveVideoTempFileTests
         var first = ArchiveVideoTempFile.Write("ArchiveVideoTest", fileName, payload);
         ArchiveVideoTempFile? second = null;
         var firstDirectory = Path.GetDirectoryName(first.Path)!;
-        var secondDirectory = string.Empty;
+        string secondDirectory;
 
         try
         {
@@ -53,7 +53,7 @@ public sealed class ArchiveVideoTempFileTests
 
         Assert.True(success, error);
         Assert.NotNull(file);
-        Assert.Equal(expectedVariant, file!.Variant);
+        Assert.Equal(expectedVariant, file.Variant);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class ArchiveVideoTempFileTests
             firstPayload);
         var firstDirectory = Path.GetDirectoryName(first.Path)!;
         ArchiveVideoTempFile? second = null;
-        var secondDirectory = string.Empty;
+        string secondDirectory;
 
         try
         {
@@ -84,7 +84,7 @@ public sealed class ArchiveVideoTempFileTests
             first.Dispose();
 
             Assert.False(Directory.Exists(firstDirectory));
-            Assert.True(File.Exists(second!.Path));
+            Assert.True(File.Exists(second.Path));
             Assert.Equal(secondPayload, File.ReadAllBytes(second.Path));
         }
         finally

@@ -24,21 +24,21 @@ public sealed class GbcThps3TextCatalog
     private GbcThps3TextCatalog(byte[] rom)
     {
         _rom = rom;
-        WidthTable = Register(0, 0x3A55, 64);
+        WidthTable = Register(0, 0x3A55, GlyphCount);
         Template = Register(2, 0x7463, 32);
         FontSheets = Array.AsReadOnly(Enumerable.Range(0, 2).Select(sheet => new FontSheet(sheet,
             Register(0x2D, 0x6A5F + sheet * 1024, 1024),
-            Array.AsReadOnly(Enumerable.Range(32, 64).Select(code => new Glyph(code, Width(code),
-                Register(0x2D, 0x6A5F + sheet * 1024 + (code - 32) * 16, 16))).ToArray()))).ToArray());
+            Array.AsReadOnly(Enumerable.Range(FirstCodepoint, GlyphCount).Select(code => new Glyph(code, Width(code),
+                Register(0x2D, 0x6A5F + sheet * 1024 + (code - FirstCodepoint) * 16, 16))).ToArray()))).ToArray());
         Styles = Array.AsReadOnly(Enumerable.Range(0, 4).Select(style => new PaletteStyle(style,
             Register(2, 0x76E2 + style * 6, 6))).ToArray());
-        SourceEvidence = Array.AsReadOnly(new[]
-        {
+        SourceEvidence = Array.AsReadOnly<Evidence>(
+        [
             new Evidence("Glyph width-table end is the independently referenced TOTAL string", Register(0, 0x3A95, 6)),
             new Evidence("Native width and glyph compositor", Register(0, 0x3903, 0x152)),
             new Evidence("Two-line shortening, template construction, upload and palette selection",
                 Register(2, 0x75D5, 0x12D))
-        });
+        ]);
         Sources = Array.AsReadOnly(
             _sources.OrderBy(source => source.RomOffset).ThenBy(source => source.Bytes).ToArray());
     }
@@ -216,10 +216,10 @@ public sealed class GbcThps3TextCatalog
             for (var piece = 0; piece < composition.PieceCount; piece++)
             {
                 for (var row = 0; row < 2; row++)
-            {
-                token.ThrowIfCancellationRequested();
-                Draw(image, art.AsSpan(piece * 32 + row * 16, 16), colors, piece * 8, row * 8, flip);
-            }
+                {
+                    token.ThrowIfCancellationRequested();
+                    Draw(image, art.AsSpan(piece * 32 + row * 16, 16), colors, piece * 8, row * 8, flip);
+                }
             }
 
             return image;
@@ -341,14 +341,6 @@ public sealed class GbcThps3TextCatalog
         return colors;
     }
 
-    private static void ValidateFlip(byte flip)
-    {
-        if ((flip & ~0x60) != 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(flip));
-        }
-    }
-
     private static void Draw(Image<Rgba32> image, ReadOnlySpan<byte> tile, Rgba32[] colors, int left, int top,
         byte flip = 0)
     {
@@ -357,11 +349,11 @@ public sealed class GbcThps3TextCatalog
         for (var y = 0; y < 8; y++)
         {
             for (var x = 0; x < 8; x++)
-        {
-            var targetX = (flip & 32) != 0 ? image.Width - 1 - left - x : left + x;
-            var targetY = (flip & 64) != 0 ? image.Height - 1 - top - y : top + y;
-            image[targetX, targetY] = colors[indices[y * 8 + x]];
-        }
+            {
+                var targetX = (flip & 32) != 0 ? image.Width - 1 - left - x : left + x;
+                var targetY = (flip & 64) != 0 ? image.Height - 1 - top - y : top + y;
+                image[targetX, targetY] = colors[indices[y * 8 + x]];
+            }
         }
     }
 
@@ -408,7 +400,6 @@ public sealed class GbcThps3TextCatalog
             _palette = (byte[])palette.Clone();
         }
 
-        public string RomSha256 => SupportedSha256;
         public IReadOnlyList<string> OriginalLines { get; }
         public IReadOnlyList<string> EffectiveLines { get; }
         public IReadOnlyList<int> LineWidths { get; }
@@ -435,6 +426,14 @@ public sealed class GbcThps3TextCatalog
         public byte[] ReadNativePalette()
         {
             return (byte[])_palette.Clone();
+        }
+
+        private static void ValidateFlip(byte flip)
+        {
+            if ((flip & ~0x60) != 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(flip));
+            }
         }
 
         public Layout GetLayout(byte flip = 0)

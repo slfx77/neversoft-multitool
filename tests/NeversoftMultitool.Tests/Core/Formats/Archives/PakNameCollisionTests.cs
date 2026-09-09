@@ -24,7 +24,7 @@ public sealed partial class PakNameCollisionTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "m_zhogaps13_gameplay.pak.ps2");
         Assert.SkipWhen(pakPath is null, "m_zhogaps13_gameplay.pak.ps2 not found");
 
-        var typed = PakArchive.GetTypedEntries(pakPath!);
+        var typed = PakArchive.GetTypedEntries(pakPath);
         Assert.Equal(25, typed.Count);
         Assert.Equal(25, typed.Select(static t => $"{t.Entry.Directory}/{t.Entry.Name}")
             .Distinct(StringComparer.OrdinalIgnoreCase).Count());
@@ -36,7 +36,7 @@ public sealed partial class PakNameCollisionTests(TestPaths paths)
 
         // Both enumeration paths must agree on names (companion resolution uses
         // typed entries; extraction uses the flat list).
-        var flat = PakArchive.GetFileList(pakPath!);
+        var flat = PakArchive.GetFileList(pakPath);
         Assert.Equal(
             typed.Select(static t => t.Entry.FullName).OrderBy(static n => n, StringComparer.OrdinalIgnoreCase),
             flat.Select(static e => e.FullName).OrderBy(static n => n, StringComparer.OrdinalIgnoreCase));
@@ -48,7 +48,7 @@ public sealed partial class PakNameCollisionTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath is null, "z_bh.pak.ps2 not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.NotEmpty(entries);
         Assert.All(entries, static e =>
             Assert.False(DisambiguationSuffix().IsMatch(e.Name),
@@ -70,7 +70,9 @@ public sealed partial class PakNameCollisionTests(TestPaths paths)
             var names = entries.Select(static e => $"{e.Directory}/{e.Name}").ToList();
             Assert.Equal(names.Count, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
             if (entries.Any(static e => DisambiguationSuffix().IsMatch(e.Name)))
+            {
                 collidingPaks++;
+            }
         }
 
         // Collisions are the mission-pak shape; they must exist in this corpus

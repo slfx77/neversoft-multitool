@@ -18,12 +18,12 @@ public static class ThugLevelRenderer
             for (var tile = 0; tile < 8; tile++)
             {
                 for (var row = 0; row < 8; row++)
-            {
-                var source = ((tiles[tile] / columns * 8 + row) * sheet.Width + tiles[tile] % columns * 8) * 4;
-                var x = module % level.ModuleWidth * 32 + tile % 4 * 8;
-                var y = module / level.ModuleWidth * 16 + tile / 4 * 8 + row;
-                sheet.Pixels.AsSpan(source, 32).CopyTo(output.AsSpan((y * level.PixelWidth + x) * 4, 32));
-            }
+                {
+                    var source = ((tiles[tile] / columns * 8 + row) * sheet.Width + tiles[tile] % columns * 8) * 4;
+                    var x = module % level.ModuleWidth * 32 + tile % 4 * 8;
+                    var y = module / level.ModuleWidth * 16 + tile / 4 * 8 + row;
+                    sheet.Pixels.AsSpan(source, 32).CopyTo(output.AsSpan((y * level.PixelWidth + x) * 4, 32));
+                }
             }
         }
 
@@ -43,27 +43,27 @@ public static class ThugLevelRenderer
         for (var y = 0; y < view.Height; y++)
         {
             for (var x = 0; x < view.Width; x++)
-        {
-            var sourceY = checked(y + cameraY);
-            var destination = (y * view.Width + x) * 4;
-            if (sourceY < 0 || sourceY >= image.Height)
             {
-                var edge = sourceY < 0 ? 0 : image.Pixels.Length - 4;
-                // Screen.a(short) fills using nibble*16+15, whereas Nokia
-                // RGB444 image pixels expand as nibble*17.
-                for (var channel = 0; channel < 3; channel++)
+                var sourceY = checked(y + cameraY);
+                var destination = (y * view.Width + x) * 4;
+                if (sourceY < 0 || sourceY >= image.Height)
+                {
+                    var edge = sourceY < 0 ? 0 : image.Pixels.Length - 4;
+                    // Screen.a(short) fills using nibble*16+15, whereas Nokia
+                    // RGB444 image pixels expand as nibble*17.
+                    for (var channel = 0; channel < 3; channel++)
                     {
                         output[destination + channel] = (byte)(image.Pixels[edge + channel] / 17 * 16 + 15);
                     }
 
                     output[destination + 3] = 255;
+                }
+                else
+                {
+                    var sourceX = (int)(((long)x + cameraX) % image.Width + image.Width) % image.Width;
+                    image.Pixels.AsSpan((sourceY * image.Width + sourceX) * 4, 4).CopyTo(output.AsSpan(destination, 4));
+                }
             }
-            else
-            {
-                var sourceX = (int)(((long)x + cameraX) % image.Width + image.Width) % image.Width;
-                image.Pixels.AsSpan((sourceY * image.Width + sourceX) * 4, 4).CopyTo(output.AsSpan(destination, 4));
-            }
-        }
         }
 
         return output;
@@ -171,11 +171,11 @@ public static class ThugLevelRenderer
             for (var y = Math.Max(0, -top); y < Math.Min(sprite.Height, view.Height - top); y++)
             {
                 for (var x = Math.Max(0, -left); x < Math.Min(sprite.Width, view.Width - left); x++)
-            {
-                var sourceX = flip ? sprite.Width - x - 1 : x;
-                Blend(sprite.Pixels.AsSpan((y * sprite.Width + sourceX) * 4, 4),
-                    output.AsSpan(((top + y) * view.Width + left + x) * 4, 4));
-            }
+                {
+                    var sourceX = flip ? sprite.Width - x - 1 : x;
+                    Blend(sprite.Pixels.AsSpan((y * sprite.Width + sourceX) * 4, 4),
+                        output.AsSpan(((top + y) * view.Width + left + x) * 4, 4));
+                }
             }
         }
 

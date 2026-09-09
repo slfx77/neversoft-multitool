@@ -14,12 +14,6 @@ public static class ThawZoneTexFile
 {
     // ── Analyzer-compat: CLUT reorder tables ────────────────────────────
 
-    internal static readonly int[] ClutTableT16I4 =
-    [
-        0, 2, 8, 10, 16, 18, 24, 26,
-        4, 6, 12, 14, 20, 22, 28, 30
-    ];
-
     internal static readonly int[] ClutTableT32I4 =
     [
         0, 1, 4, 5, 8, 9, 12, 13,
@@ -36,15 +30,6 @@ public static class ThawZoneTexFile
     public static bool IsThawZoneTex(ReadOnlySpan<byte> data)
     {
         return ThawZoneTexCoreDecoder.IsZoneTex(data);
-    }
-
-    /// <summary>
-    ///     Parse the zone .tex file and return the upload list (for backward compatibility).
-    /// </summary>
-    public static ZoneTexResult Parse(ReadOnlySpan<byte> data)
-    {
-        var uploads = ParseVramUploads(data);
-        return new ZoneTexResult(uploads);
     }
 
     /// <summary>
@@ -171,13 +156,14 @@ public static class ThawZoneTexFile
             return (textureCache, tex0Map);
         }
 
-        var textures = DecodeFromTex0Values(uploads, knownTex0Values, checksumMap, gifQwordWordOrder);
+        var tex0Values = knownTex0Values.ToArray();
+        var textures = DecodeFromTex0Values(uploads, tex0Values, checksumMap, gifQwordWordOrder);
         foreach (var tex in textures)
         {
             textureCache.TryAdd(tex.Checksum, tex);
         }
 
-        foreach (var tex0 in knownTex0Values)
+        foreach (var tex0 in tex0Values)
         {
             var tbp = (uint)(tex0 & 0x3FFF);
             var cbp = (uint)((tex0 >> 37) & 0x3FFF);
@@ -193,25 +179,7 @@ public static class ThawZoneTexFile
         return (textureCache, tex0Map);
     }
 
-    // ── MDL support ─────────────────────────────────────────────────────
-
-    public static List<MdlGsTextureState> ExtractTextureStatesFromMdl(byte[] mdlData)
-    {
-        return ThawZoneTexMdlSupport.ExtractTextureStatesFromMdl(mdlData);
-    }
-
-    public static HashSet<ulong> ExtractTex0ValuesFromMdl(byte[] mdlData)
-    {
-        return ThawZoneTexMdlSupport.ExtractTex0ValuesFromMdl(mdlData);
-    }
-
     // ── Header source resolution (used by Ps2TexCommand, Ps2TextureLoader) ──
-
-    public static Dictionary<(uint Tbp, uint Cbp), uint> BuildChecksumMapFromHeaders(
-        IEnumerable<ReadOnlyMemory<byte>> fileData)
-    {
-        return ThawZoneTexHeaderSourceResolver.BuildChecksumMapFromHeaders(fileData);
-    }
 
     public static Dictionary<ulong, ZoneTexHeaderSourceEntry> BuildHeaderSourceEntryMapByTex0FromHeaderLists(
         IEnumerable<IReadOnlyList<ZoneTexHeaderEntry>> headerLists)
@@ -237,39 +205,11 @@ public static class ThawZoneTexFile
             tex0, tex1, exactMap, candidateGroups, out resolved);
     }
 
-    public static Dictionary<(uint Tbp, uint Cbp), int> BuildSourceIndexMapFromHeaderLists(
-        IEnumerable<IReadOnlyList<ZoneTexHeaderEntry>> headerLists)
-    {
-        return ThawZoneTexHeaderSourceResolver.BuildSourceIndexMapFromHeaderLists(headerLists);
-    }
-
-    public static Dictionary<(uint Tbp, uint Cbp), ZoneTexHeaderEntry> BuildHeaderEntryMapFromHeaderLists(
-        IEnumerable<IReadOnlyList<ZoneTexHeaderEntry>> headerLists)
-    {
-        return ThawZoneTexHeaderSourceResolver.BuildHeaderEntryMapFromHeaderLists(headerLists);
-    }
-
     // ── Backward-compatible internal methods (used by ThawZoneTexAnalyzer) ──
-
-    internal static int FindFirstGifAdBlock(ReadOnlySpan<byte> data)
-    {
-        return ThawZoneTexVramSupport.FindFirstGifAdBlock(data);
-    }
-
-    internal static Ps2GsVram BuildVram(IEnumerable<VramUpload> uploads,
-        Ps2GifQwordWordOrder? gifQwordWordOrder = null)
-    {
-        return ThawZoneTexVramSupport.BuildVram(uploads, gifQwordWordOrder);
-    }
 
     internal static byte[]? DecodeFromTex0(Ps2GsVram vram, ulong tex0)
     {
         return ThawZoneTexVramSupport.DecodeFromTex0(vram, tex0);
-    }
-
-    internal static byte[]? ReadClutPsmt4Csm1(Ps2GsVram vram, uint cbp, uint cpsm)
-    {
-        return ThawZoneTexVramSupport.ReadClutPsmt4Csm1(vram, cbp, cpsm);
     }
 
     // ── Analyzer-compat: stub methods for heuristic-based decode paths ──
@@ -353,102 +293,6 @@ public static class ThawZoneTexFile
         return dataBaseOffset >= 0;
     }
 
-    internal static int? SelectHeaderDataSlotBias(
-        ReadOnlySpan<byte> fileData,
-        int dataBaseOffset,
-        int dataOffsetBias,
-        ZoneTexHeaderEntry entry)
-    {
-        return ThawZoneTexHeaderDataSupport.SelectHeaderDataSlotBias(fileData, dataBaseOffset, dataOffsetBias, entry);
-    }
-
-    internal static bool ShouldPreferSameCbpEntropyClut(ZoneTexHeaderEntry entry)
-    {
-        return ThawZoneTexHeaderClutSupport.ShouldPreferSameCbpEntropyClut(entry);
-    }
-
-    internal static double ComputeHeaderClutEntropy(
-        ReadOnlySpan<byte> fileData,
-        int dataBaseOffset,
-        ZoneTexHeaderEntry entry,
-        int selectedBias)
-    {
-        return ThawZoneTexHeaderClutSupport.ComputeHeaderClutEntropy(fileData, dataBaseOffset, entry, selectedBias);
-    }
-
-    internal static byte[] ReorderClutPsmt4ForLayout(byte[] clut, uint cpsm, uint layoutMode)
-    {
-        return ThawZoneTexHeaderClutSupport.ReorderClutPsmt4ForLayout(clut, cpsm, layoutMode);
-    }
-
-    internal static byte[] TransformPsmt4LinearBlocks(
-        ReadOnlySpan<byte> texData,
-        int width,
-        int height,
-        int blockWidthPixels,
-        int blockHeightPixels,
-        IReadOnlyList<int> bitPermutation,
-        int startPixelIndex)
-    {
-        return ThawZoneTexHeaderLayoutSupport.TransformPsmt4LinearBlocks(
-            texData, width, height, blockWidthPixels, blockHeightPixels, bitPermutation, startPixelIndex);
-    }
-
-    internal static byte[] TransformPsmt4SlotBlocks(
-        ReadOnlySpan<byte> texData,
-        int width,
-        int height,
-        IReadOnlyList<int> bitPermutation,
-        int startPixelIndex)
-    {
-        return ThawZoneTexHeaderLayoutSupport.TransformPsmt4SlotBlocks(
-            texData, width, height, bitPermutation, startPixelIndex);
-    }
-
-    internal static byte[] TransformPsmt4SlotBlocksForLayout(
-        ReadOnlySpan<byte> texData,
-        int width,
-        int height,
-        uint layoutMode)
-    {
-        return ThawZoneTexHeaderLayoutSupport.TransformPsmt4SlotBlocksForLayout(texData, width, height, layoutMode);
-    }
-
-    internal static bool ShouldApplyPsmt4SlotLayoutTransform(uint layoutMode, int selectedBias)
-    {
-        return ThawZoneTexHeaderLayoutSupport.ShouldApplyPsmt4SlotLayoutTransform(layoutMode, selectedBias);
-    }
-
-    internal static bool ShouldApplyPsmt4SlotTileTransform(
-        ZoneTexHeaderEntry entry,
-        int selectedBias,
-        VramUpload? matchedUpload)
-    {
-        return ThawZoneTexHeaderLayoutSupport.ShouldApplyPsmt4SlotTileTransform(entry, selectedBias, matchedUpload);
-    }
-
-    internal static bool ShouldPreferPsmt4BiasedAutoSlotCandidate(
-        ZoneTexHeaderEntry entry,
-        int selectedBias,
-        VramUpload? matchedUpload)
-    {
-        return ThawZoneTexHeaderLayoutSupport.ShouldPreferPsmt4BiasedAutoSlotCandidate(entry, selectedBias,
-            matchedUpload);
-    }
-
-    internal static bool ShouldPreferNobiasForBias32Bucket(
-        ZoneTexHeaderEntry entry,
-        int selectedBias,
-        VramUpload? matchedUpload)
-    {
-        return ThawZoneTexHeaderLayoutSupport.ShouldPreferNobiasForBias32Bucket(entry, selectedBias, matchedUpload);
-    }
-
-    internal static byte[] ReorderClut(byte[] clut, int[] table, int entrySize)
-    {
-        return ThawZoneTexHeaderLayoutSupport.ReorderClut(clut, table, entrySize);
-    }
-
     // ── Public record types ─────────────────────────────────────────────
 
     public readonly record struct VramUpload(
@@ -460,12 +304,6 @@ public static class ThawZoneTexFile
         byte[] PixelData,
         uint RelativeDataOffset = 0,
         uint SourceDataOffset = 0);
-
-    public sealed class ZoneTexResult(List<VramUpload> uploads)
-    {
-        public List<VramUpload> Uploads { get; } = uploads;
-        public int UploadCount => Uploads.Count;
-    }
 
     public readonly record struct MdlGsTextureState(
         ulong Tex0,

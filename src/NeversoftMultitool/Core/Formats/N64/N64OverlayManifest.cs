@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-
 namespace NeversoftMultitool.Core.Formats.N64;
 
 /// <summary>
@@ -234,11 +232,6 @@ internal static class N64OverlayManifest
         }
 
         return end;
-    }
-
-    internal static uint ReadUInt32(ReadOnlySpan<byte> data, int offset)
-    {
-        return BinaryPrimitives.ReadUInt32BigEndian(data[offset..]);
     }
 
     /// <summary>A single overlay's stored payload.</summary>

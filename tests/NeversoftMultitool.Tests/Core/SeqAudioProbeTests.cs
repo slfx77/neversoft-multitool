@@ -36,7 +36,7 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
         var data = ValidSong();
         switch (variant)
         {
-            case 0: data = "\x13\0\0\0Sequencer File V1.0\x1A\x07"u8.ToArray(); break;
+            case 0: data = "\u0013\0\0\0Sequencer File V1.0\u001A\u0007"u8.ToArray(); break;
             case 1: data = data[..14]; break;
             case 2: data[7] = 2; break;
             case 3: data = [.. data[..15], 0, 0x90, 60]; break;
@@ -74,7 +74,7 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
         var song = Path.Combine(scratch.Path, "song.seq");
         var foreign = Path.Combine(scratch.Path, "timeline.SEQ");
         File.WriteAllBytes(song, ValidSong());
-        File.WriteAllBytes(foreign, "\x13\0\0\0Sequencer File V1.0\x1A\x07"u8.ToArray());
+        File.WriteAllBytes(foreign, "\u0013\0\0\0Sequencer File V1.0\u001A\u0007"u8.ToArray());
 
         var partition = FormatProbe.PartitionFiles([foreign, song], FormatProbe.ProbeAudio);
 
@@ -92,12 +92,16 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
     {
         var input = paths.FindSampleFile(build, name);
         Assert.SkipWhen(input == null, "Exact SEQ fixture is unavailable");
-        var original = File.ReadAllBytes(input!);
-        var result = FormatProbe.ProbeAudio(input!);
+        var original = File.ReadAllBytes(input);
+        var result = FormatProbe.ProbeAudio(input);
         Assert.Equal(supported ? FormatProbe.FormatSupport.Supported : FormatProbe.FormatSupport.Unsupported,
             result.Support);
-        if (!supported) Assert.Equal("Not a PSY-Q SEQ (pQES) song", result.UnsupportedReason);
-        Assert.Equal(original, File.ReadAllBytes(input!));
+        if (!supported)
+        {
+            Assert.Equal("Not a PSY-Q SEQ (pQES) song", result.UnsupportedReason);
+        }
+
+        Assert.Equal(original, File.ReadAllBytes(input));
     }
 
     private static byte[] ValidSong()
@@ -120,7 +124,11 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
                  directory != null;
                  directory = directory.Parent)
             {
-                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                {
+                    continue;
+                }
+
                 _outputRoot = System.IO.Path.Combine(directory.FullName, "TestOutput");
                 Path = System.IO.Path.Combine(_outputRoot, "seq-probe-tests-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(Path);
@@ -137,7 +145,10 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
             var target = System.IO.Path.GetFullPath(Path);
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("seq-probe-tests-", System.IO.Path.GetFileName(target));
-            if (Directory.Exists(target)) Directory.Delete(target, true);
+            if (Directory.Exists(target))
+            {
+                Directory.Delete(target, true);
+            }
         }
     }
 }

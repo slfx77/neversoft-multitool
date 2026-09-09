@@ -60,14 +60,14 @@ public sealed class LatePs1VariantBankTests(TestPaths paths)
             var path = paths.FindSampleFile(row.Build, row.Variant);
             Assert.NotNull(path);
 
-            var source = new FileSystemAssetSource(path!);
+            var source = new FileSystemAssetSource(path);
             var levelStem = Path.GetFileNameWithoutExtension(row.Variant)[..^2];
             var trg = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(source, levelStem);
             Assert.NotNull(trg);
 
             Assert.Equal(
                 row.HasAutoexec2,
-                trg!.Nodes.Any(static node => node.TypeId == TrgNodeMetadata.TypeAutoexec2));
+                trg.Nodes.Any(static node => node.TypeId == TrgNodeMetadata.TypeAutoexec2));
             Assert.True(PsxTrgBootScript.TryResolveBank(trg, false, out var onePlayer));
             Assert.Equal(row.OnePlayerBank, onePlayer.BankName);
             Assert.True(PsxTrgBootScript.TryResolveBank(trg, true, out var twoPlayer));
@@ -89,8 +89,8 @@ public sealed class LatePs1VariantBankTests(TestPaths paths)
 
             var bytes = source.TryReadCompanion(companions.BankCompanionName);
             Assert.NotNull(bytes);
-            Assert.Equal(row.Bytes, bytes!.Length);
-            var bank = PsxMeshFile.Parse(bytes!);
+            Assert.Equal(row.Bytes, bytes.Length);
+            var bank = PsxMeshFile.Parse(bytes);
             if (row.Objects == 0)
             {
                 Assert.Null(bank);
@@ -98,7 +98,7 @@ public sealed class LatePs1VariantBankTests(TestPaths paths)
             }
 
             Assert.NotNull(bank);
-            Assert.Equal(row.Objects, bank!.Objects.Count);
+            Assert.Equal(row.Objects, bank.Objects.Count);
             Assert.Equal(row.Faces, bank.Meshes.Sum(static mesh => mesh.Faces.Count));
         }
     }
@@ -109,7 +109,7 @@ public sealed class LatePs1VariantBankTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(Thps3Build, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 PS1 CD.WAD sample not available");
 
-        var entries = WadArchive.GetFileList(wadPath!);
+        var entries = WadArchive.GetFileList(wadPath);
         string[] reducedBanks =
         [
             "aaair2o.psx",

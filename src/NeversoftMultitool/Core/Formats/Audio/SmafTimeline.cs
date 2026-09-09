@@ -126,7 +126,8 @@ public sealed class SmafTimeline
                 case "expression_short":
                     command = command with
                     {
-                        Kind = "expression", Value = source.Value == 1 ? 0 : source.Value * 8 + 15
+                        Kind = "expression",
+                        Value = source.Value == 1 ? 0 : source.Value * 8 + 15
                     }; break;
                 case "modulation_short":
                 case "modulation":
@@ -137,7 +138,10 @@ public sealed class SmafTimeline
                             ? (value - 1) * 8
                             : value switch
                             {
-                                12 => 96, 13 => 112, 14 => 127, _ => throw Invalid("Invalid shortened modulation")
+                                12 => 96,
+                                13 => 112,
+                                14 => 127,
+                                _ => throw Invalid("Invalid shortened modulation")
                             };
                     }
 
@@ -166,8 +170,11 @@ public sealed class SmafTimeline
                     };
                     command = command with
                     {
-                        Kind = "note_on", Value = 127, Key = (uint)key,
-                        VoiceIndex = selectedVoices[channel], GateMilliseconds = source.Gate * 4
+                        Kind = "note_on",
+                        Value = 127,
+                        Key = (uint)key,
+                        VoiceIndex = selectedVoices[channel],
+                        GateMilliseconds = source.Gate * 4
                     };
                     var old = offs.FirstOrDefault(row =>
                         row.Command.Channel == channel && row.Command.Milliseconds > source.Milliseconds);
@@ -186,7 +193,8 @@ public sealed class SmafTimeline
 
                     Enqueue(offs, command with
                     {
-                        Kind = "note_off", Value = 0,
+                        Kind = "note_off",
+                        Value = 0,
                         Milliseconds = source.Milliseconds + command.GateMilliseconds
                     }, null);
                     break;
@@ -206,7 +214,7 @@ public sealed class SmafTimeline
                     {
                         var next = track.Events[nextPosition];
                         var stop = track.Events[^1].Offset;
-                        if (stop - next.Offset > 10 && next.Kind == "exclusive" && next.Delta == 0)
+                        if (stop - next.Offset > 10 && next is { Kind: "exclusive", Delta: 0 })
                         {
                             var nextFields = Extended(Convert.FromHexString(next.ExclusiveHex!));
                             if (nextFields.Channel == channel && nextFields.Register != fields.Register)
@@ -236,8 +244,10 @@ public sealed class SmafTimeline
                     var on = (high[channel] & 32) != 0;
                     command = command with
                     {
-                        Channel = channel, Key = 0x80000000u | (uint)(((high[channel] & 31) << 8) | low[channel]),
-                        VoiceIndex = selectedVoices[channel], Value = on ? 127 : 0,
+                        Channel = channel,
+                        Key = 0x80000000u | (uint)(((high[channel] & 31) << 8) | low[channel]),
+                        VoiceIndex = selectedVoices[channel],
+                        Value = on ? 127 : 0,
                         Kind = on ? "direct_on" : "direct_off_queued"
                     };
                     if (!on)

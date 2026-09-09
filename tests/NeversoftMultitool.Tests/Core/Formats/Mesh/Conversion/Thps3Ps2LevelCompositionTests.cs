@@ -79,8 +79,8 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THPS3 PS2 build is not available");
         Assert.True(Thps3Ps2LevelManifest.TryParse(
-            QbFile.Parse(manifest!), out var entries));
-        var skate3 = Directory.GetParent(Path.GetDirectoryName(manifest!)!)!.FullName;
+            QbFile.Parse(manifest), out var entries));
+        var skate3 = Directory.GetParent(Path.GetDirectoryName(manifest)!)!.FullName;
         var pre = Path.Combine(skate3, "pre");
         var allBsp = Directory.EnumerateFiles(pre, "*", SearchOption.AllDirectories)
             .Where(static path => Path.GetExtension(path).Equals(".bsp", StringComparison.OrdinalIgnoreCase))
@@ -153,7 +153,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THPS3 PS2 build is not available");
-        var skate3 = Directory.GetParent(Path.GetDirectoryName(manifest!)!)!.FullName;
+        var skate3 = Directory.GetParent(Path.GetDirectoryName(manifest)!)!.FullName;
         var tut = Directory.EnumerateFiles(Path.Combine(skate3, "pre"), "Tut.bsp",
                 SearchOption.AllDirectories)
             .Single(path => path.Replace('\\', '/').EndsWith("/Levels/Tut/Tut.bsp",
@@ -185,7 +185,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
     {
         var manifest = FindShippingManifest();
         Assert.SkipWhen(manifest == null, "THPS3 PS2 build is not available");
-        var sourceSkate3 = Directory.GetParent(Path.GetDirectoryName(manifest!)!)!.FullName;
+        var sourceSkate3 = Directory.GetParent(Path.GetDirectoryName(manifest)!)!.FullName;
         var sourcePre = Path.Combine(sourceSkate3, "pre");
         var sourceMain = Directory.EnumerateFiles(sourcePre, "Can.bsp", SearchOption.AllDirectories)
             .Single(path => path.Replace('\\', '/').EndsWith("/Levels/Can/Can.bsp",
@@ -197,7 +197,7 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
         var copiedMain = Path.Combine(skate3, "pre", "Can", "Levels", "Can", "Can.bsp");
         var malformedSky = Path.Combine(
             skate3, "pre", "CanSky", "Levels", "Can_Sky", "Can_Sky.bsp");
-        CopyFile(manifest!, copiedManifest);
+        CopyFile(manifest, copiedManifest);
         CopyFile(sourceMain, copiedMain);
         Directory.CreateDirectory(Path.GetDirectoryName(malformedSky)!);
         File.WriteAllBytes(malformedSky, [0x0B, 0x00, 0x00, 0x00]);
@@ -292,7 +292,9 @@ public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

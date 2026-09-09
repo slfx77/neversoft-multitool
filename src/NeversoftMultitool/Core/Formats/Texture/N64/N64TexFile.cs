@@ -329,38 +329,38 @@ public static class N64TexFile
         switch (format, bitsPerTexel)
         {
             case (0, 16): // RGBA16, BE u16 5551
-            {
-                var v = (ushort)((row[x * 2] << 8) | row[x * 2 + 1]);
-                return Rgba5551(v);
-            }
+                {
+                    var v = (ushort)((row[x * 2] << 8) | row[x * 2 + 1]);
+                    return Rgba5551(v);
+                }
             case (2, 4): // CI4 against the 16-entry palette (BE pairs)
-            {
-                var index = Nibble(row, x);
-                var v = (ushort)((palette![index * 2] << 8) | palette[index * 2 + 1]);
-                return Rgba5551(v);
-            }
+                {
+                    var index = Nibble(row, x);
+                    var v = (ushort)((palette![index * 2] << 8) | palette[index * 2 + 1]);
+                    return Rgba5551(v);
+                }
             case (3, 4): // IA4 = I3 + A1
-            {
-                var v = Nibble(row, x);
-                var i = (byte)((v >> 1) * 255 / 7);
-                return (i, i, i, (byte)((v & 1) * 255));
-            }
+                {
+                    var v = Nibble(row, x);
+                    var i = (byte)((v >> 1) * 255 / 7);
+                    return (i, i, i, (byte)((v & 1) * 255));
+                }
             case (3, 8): // IA8 = I4 + A4
-            {
-                var v = row[x];
-                var i = (byte)((v >> 4) * 17);
-                return (i, i, i, (byte)((v & 0xF) * 17));
-            }
+                {
+                    var v = row[x];
+                    var i = (byte)((v >> 4) * 17);
+                    return (i, i, i, (byte)((v & 0xF) * 17));
+                }
             case (4, 4): // I4
-            {
-                var i = (byte)(Nibble(row, x) * 17);
-                return (i, i, i, i);
-            }
+                {
+                    var i = (byte)(Nibble(row, x) * 17);
+                    return (i, i, i, i);
+                }
             case (4, 8): // I8
-            {
-                var i = row[x];
-                return (i, i, i, i);
-            }
+                {
+                    var i = row[x];
+                    return (i, i, i, i);
+                }
             default:
                 throw new InvalidDataException($"Unhandled N64 texel format ({format},{bitsPerTexel})");
         }

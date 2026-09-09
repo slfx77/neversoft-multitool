@@ -52,7 +52,7 @@ public sealed class ThawZoneTexHeaderSourceResolverTests
         ];
 
         var exactMap = ThawZoneTexFile.BuildHeaderSourceEntryMapByTex0FromHeaderLists(
-            Array.Empty<IReadOnlyList<ThawZoneTexFile.ZoneTexHeaderEntry>>());
+            []);
         var groups = ThawZoneTexFile.BuildHeaderSourceEntryGroupsFromHeaderLists(headerLists);
 
         var resolved = ThawZoneTexFile.TryResolveHeaderSourceEntry(requestedTex0, tex1, exactMap, groups,

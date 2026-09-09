@@ -11,7 +11,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     [Fact]
     public void SevenAuthoredRastersMatchIndependentSourceGolden()
     {
-        var catalog = GbcThps2LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps2LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         Assert.Equal(7, catalog.Levels.Count);
         foreach (var level in catalog.Levels)
@@ -23,7 +23,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("width").GetInt32(), level.PixelWidth);
             Assert.Equal(expected.GetProperty("height").GetInt32(), level.PixelHeight);
             Assert.Equal(512, level.PixelHeight);
-            using var image = catalog.RenderBackground(level.Index);
+            using var image = catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken);
             Assert.Equal(level.PixelWidth, image.Width);
             Assert.Equal(level.PixelHeight, image.Height);
             Assert.Equal(expected.GetProperty("rgbaSha256").GetString(), Hash(Pixels(image)));
@@ -33,7 +33,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     [Fact]
     public void AllChunkGraphicsAndPaletteSourcesRetainExactIndependentExtents()
     {
-        var catalog = GbcThps2LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps2LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         var chunks = 0;
         foreach (var level in catalog.Levels)
@@ -101,12 +101,12 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     public void SourceSelectorsRetainExactTableBoundsAndNullDescriptors()
     {
         var rom = LoadRom();
-        var catalog = GbcThps2LevelCatalog.Load(rom);
+        var catalog = GbcThps2LevelCatalog.Load(rom, TestContext.Current.CancellationToken);
         Assert.Equal(10, catalog.SelectorTables.Count);
         Assert.Equal(2, catalog.NullDescriptors.Count);
         var descriptors = catalog.SelectorTables
             .Where(table => table.Role.EndsWith("ScrollingDescriptors", StringComparison.Ordinal)).ToArray();
-        Assert.Equal(new[] { 4, 5 }, descriptors.Select(table => table.RecordCount));
+        Assert.Equal([4, 5], descriptors.Select(table => table.RecordCount));
         Assert.Equal((0x22a3d, 0x22a5d), (descriptors[0].Source.RomOffset, descriptors[0].Source.RomEndExclusive));
         Assert.Equal((0x22a5d, 0x22a85), (descriptors[1].Source.RomOffset, descriptors[1].Source.RomEndExclusive));
         foreach (var table in catalog.SelectorTables)
@@ -137,7 +137,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
                          .EnumerateArray())
             {
                 var excerpt =
-                    Assert.Single(level.Evidence.Where(value => value.Role == source.GetProperty("role").GetString()));
+                    Assert.Single(level.Evidence, value => value.Role == source.GetProperty("role").GetString());
                 Assert.Equal(source.GetProperty("offset").GetInt32(), excerpt.RomOffset);
                 Assert.Equal(source.GetProperty("sha256").GetString(), excerpt.Sha256);
             }
@@ -147,7 +147,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     [Fact]
     public void EightNativeLoaderRingsAndSevenNativePalettesMatchSourceCatalog()
     {
-        var catalog = GbcThps2LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps2LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         var count = 0;
         foreach (var capture in golden.RootElement.GetProperty("nativeComparison").GetProperty("loaderCaptures")
@@ -162,20 +162,29 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
             var originY = capture.GetProperty("originY").GetInt32() / 8;
             var originX = capture.GetProperty("originX").GetInt32() / 8;
             for (var y = 0; y < 32; y++)
-            for (var x = 0; x < 32; x++)
             {
-                var ty = originY + y;
-                var tx = originX + x;
-                if (ty < 0 || tx < 0 || ty >= level.HeightTiles || tx >= level.WidthTiles) continue;
-                var ring = ty % 32 * 32 + tx % 32;
-                Assert.Equal(nativeTiles[ring], tiles[ty * level.WidthTiles + tx]);
-                Assert.Equal(nativeAttributes[ring], attributes[ty * level.WidthTiles + tx]);
-                count++;
+                for (var x = 0; x < 32; x++)
+                {
+                    var ty = originY + y;
+                    var tx = originX + x;
+                    if (ty < 0 || tx < 0 || ty >= level.HeightTiles || tx >= level.WidthTiles)
+                    {
+                        continue;
+                    }
+
+                    var ring = ty % 32 * 32 + tx % 32;
+                    Assert.Equal(nativeTiles[ring], tiles[ty * level.WidthTiles + tx]);
+                    Assert.Equal(nativeAttributes[ring], attributes[ty * level.WidthTiles + tx]);
+                    count++;
+                }
             }
 
             foreach (var upload in level.Uploads)
+            {
                 Assert.Equal(capture.GetProperty("uploads")[upload.Order].GetProperty("nativeSha256").GetString(),
                     Hash(catalog.ReadTransferSource(index, upload.Order)));
+            }
+
             if (capture.TryGetProperty("laterPaletteVerification", out var palette))
             {
                 Assert.Equal(palette.GetProperty("nativePaletteSha256").GetString(), Hash(catalog.ReadPalette(index)));
@@ -190,13 +199,13 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     [Fact]
     public void NaturalGameplayPixelsMatchRetainedNativeFramebuffersOutsideObjectsAndHud()
     {
-        var catalog = GbcThps2LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps2LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         var total = 0;
         foreach (var frame in golden.RootElement.GetProperty("nativeComparison").GetProperty("naturalFrames")
                      .EnumerateArray())
         {
-            using var image = catalog.RenderBackground(frame.GetProperty("globalIndex").GetInt32());
+            using var image = catalog.RenderBackground(frame.GetProperty("globalIndex").GetInt32(), TestContext.Current.CancellationToken);
             var oam = Convert.FromHexString(frame.GetProperty("nativeOamHex").GetString()!);
             var mask = new bool[160 * 128];
             for (var i = 0; i < 160; i += 4)
@@ -204,8 +213,12 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
                 var top = oam[i] - 16;
                 var left = oam[i + 1] - 8;
                 for (var y = Math.Max(0, top); y < Math.Min(128, top + 16); y++)
-                for (var x = Math.Max(0, left); x < Math.Min(160, left + 8); x++)
-                    mask[y * 160 + x] = true;
+                {
+                    for (var x = Math.Max(0, left); x < Math.Min(160, left + 8); x++)
+                    {
+                        mask[y * 160 + x] = true;
+                    }
+                }
             }
 
             Assert.Equal(frame.GetProperty("conservativeOamMaskedPixels").GetInt32(), mask.Count(value => value));
@@ -213,15 +226,21 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
             var cameraY = frame.GetProperty("previousCameraY").GetInt32();
             using var bytes = new MemoryStream();
             for (var y = 0; y < 128; y++)
-            for (var x = 0; x < 160; x++)
             {
-                if (mask[y * 160 + x]) continue;
-                var color = image[cameraX + x, cameraY + y];
-                bytes.WriteByte(color.R);
-                bytes.WriteByte(color.G);
-                bytes.WriteByte(color.B);
-                bytes.WriteByte(color.A);
-                total++;
+                for (var x = 0; x < 160; x++)
+                {
+                    if (mask[y * 160 + x])
+                    {
+                        continue;
+                    }
+
+                    var color = image[cameraX + x, cameraY + y];
+                    bytes.WriteByte(color.R);
+                    bytes.WriteByte(color.G);
+                    bytes.WriteByte(color.B);
+                    bytes.WriteByte(color.A);
+                    total++;
+                }
             }
 
             Assert.Equal(frame.GetProperty("nativeUnmaskedRgbaSha256").GetString(), Hash(bytes.ToArray()));
@@ -234,24 +253,28 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     public void IdentityBoundsCancellationAndSnapshotOwnershipAreEnforced()
     {
         Assert.False(GbcThps2LevelCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcThps2LevelCatalog.Load([]));
+        Assert.Throws<InvalidDataException>(() => GbcThps2LevelCatalog.Load([], TestContext.Current.CancellationToken));
         var rom = LoadRom();
-        var catalog = GbcThps2LevelCatalog.Load(rom);
-        using var before = catalog.RenderBackground(0);
+        var catalog = GbcThps2LevelCatalog.Load(rom, TestContext.Current.CancellationToken);
+        using var before = catalog.RenderBackground(0, TestContext.Current.CancellationToken);
         var hash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         Assert.False(GbcThps2LevelCatalog.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps2LevelCatalog.Load(rom));
+        Assert.Throws<InvalidDataException>(() => GbcThps2LevelCatalog.Load(rom, TestContext.Current.CancellationToken));
         byte[][] copies =
         [
             catalog.ReadDescriptor(0), catalog.ReadTileIndices(0), catalog.ReadAttributes(0),
             catalog.ReadChunkGrid(0), catalog.ReadChunkFarPointers(0), catalog.ReadChunk(0, 0),
             catalog.ReadMetatilePrefix(0), catalog.ReadTransferSource(0, 0), catalog.ReadPalette(0)
         ];
-        foreach (var copy in copies) Array.Fill(copy, (byte)0);
-        using var after = catalog.RenderBackground(0);
+        foreach (var copy in copies)
+        {
+            Array.Fill(copy, (byte)0);
+        }
+
+        using var after = catalog.RenderBackground(0, TestContext.Current.CancellationToken);
         Assert.Equal(hash, Hash(Pixels(after)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderBackground(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderBackground(-1, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDescriptor(7));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadChunk(0, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadChunk(0, catalog.Levels[0].Chunks.Count));
@@ -275,7 +298,7 @@ public sealed class GbcThps2LevelCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS2 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private JsonDocument LoadGolden()

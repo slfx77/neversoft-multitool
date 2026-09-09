@@ -192,7 +192,10 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
                 new Vector3(10414f / 2.25f, 603f / 2.25f, -1054f / 2.25f))
         };
         for (var i = 0; i < expectedRoots.Length; i++)
+        {
             AssertMatrixClose(expectedRoots[i], skeletons[i].RootTransform);
+        }
+
         Assert.Equal(3, skeletons
             .Select(static skeleton => skeleton.RootTransform.Translation)
             .Distinct()
@@ -262,7 +265,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
 
         return new MeshModelParser().Parse(new MeshImportRequest
         {
-            Source = new FileSystemAssetSource(path!),
+            Source = new FileSystemAssetSource(path),
             FileName = fileName,
             OutputStem = Path.GetFileNameWithoutExtension(fileName),
             SourceKind = ModelSourceKind.Psx,
@@ -277,13 +280,13 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         var trgPath = paths.FindSampleFile(Thps1FinalBuild, levelStem + "_t.trg");
         Assert.SkipWhen(levelPath == null || trgPath == null,
             $"{Thps1FinalBuild} {levelStem} traffic fixtures are not available");
-        var level = PsxMeshFile.Parse(levelPath!);
+        var level = PsxMeshFile.Parse(levelPath);
         Assert.NotNull(level);
-        var source = new FileSystemAssetSource(levelPath!);
+        var source = new FileSystemAssetSource(levelPath);
         return PsxPlacedTrafficResolver.Resolve(
                 source,
-                TrgFile.Parse(trgPath!),
-                level!.TranslationDivisor)
+                TrgFile.Parse(trgPath),
+                level.TranslationDivisor)
             .Select(static placement => placement.Source)
             .Distinct()
             .ToArray();
@@ -410,7 +413,7 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
     {
         var trgPath = paths.FindSampleFile(build, trgFileName);
         Assert.SkipWhen(trgPath == null, $"{build} {trgFileName} fixture is not available");
-        return TrgFile.Parse(trgPath!);
+        return TrgFile.Parse(trgPath);
     }
 
     /// <summary>
@@ -443,28 +446,6 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         return result;
     }
 
-    private static Matrix4x4 CreateExpectedRoot(
-        Vector3 translation,
-        short angleX,
-        short angleY,
-        short angleZ)
-    {
-        var native = Quaternion.Normalize(
-            Quaternion.CreateFromAxisAngle(Vector3.UnitY, Radians(angleY))
-            * Quaternion.CreateFromAxisAngle(Vector3.UnitX, Radians(angleX))
-            * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, Radians(angleZ)));
-        var gltf = Quaternion.Normalize(new Quaternion(
-            native.X, -native.Y, -native.Z, native.W));
-        var result = Matrix4x4.CreateFromQuaternion(gltf);
-        result.Translation = translation;
-        return result;
-    }
-
-    private static float Radians(short angle)
-    {
-        return (angle & 0x0fff) * (2f * MathF.PI / 4096f);
-    }
-
     private static Matrix4x4 ReadMatrix(JsonElement element)
     {
         var values = element.EnumerateArray().Select(static value => value.GetSingle()).ToArray();
@@ -481,7 +462,9 @@ public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
         var expectedValues = MatrixValues(expected);
         var actualValues = MatrixValues(actual);
         for (var i = 0; i < expectedValues.Length; i++)
+        {
             Assert.Equal(expectedValues[i], actualValues[i], 4);
+        }
     }
 
     private static float[] MatrixValues(Matrix4x4 matrix)

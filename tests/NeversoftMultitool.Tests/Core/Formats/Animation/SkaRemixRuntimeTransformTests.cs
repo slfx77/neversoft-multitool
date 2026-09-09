@@ -30,7 +30,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
             (0x783A4, 0x4AC, "E208B32C4051FD503737314DC89958B4EAAEAF5CD8E42C847A5EAD9FA857C187"),
             (0x170F0, 0x1D8, "D5478DC09A53578856942920A26D3E01CD60C8BFB2AFF2D3443B718CA504536D"));
 
-        // Neutral-pose helper: lv.q C600; vneg.t C600,C600; sv.q C600.
+        // Neutral-pose helper: lv.q C600, vneg.t C600,C600, sv.q C600.
         // Only quaternion XYZ are negated. The following scalar FPU arithmetic
         // is the usual quaternion matrix formula and translation is copied raw.
         AssertInstructions(data,
@@ -66,7 +66,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
 
         // The loader obtains the parent's forward matrix by rigid inversion,
         // multiplies local * parent, then rigid-inverts the resulting global.
-        // vtfm3.t computes R*t; vmov/vneg place -R*t in the transposed column;
+        // vtfm3.t computes R*t, vmov/vneg place -R*t in the transposed column,
         // row-vector stores transpose the full matrix back to ordinary memory.
         AssertInstructions(data,
             (0x2666C, 0xF1038027u), (0x26670, 0xD000A303u), (0x26674, 0xD002A723u),
@@ -84,7 +84,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
             (0x171B8, 0x84A50006u), (0x171D0, 0x460E6302u));
 
         // GE upload changes basis, not the authored skeletal units. Its linear
-        // factor is 4/16; its translation factor is 1/8192. Both also receive
+        // factor is 4/16, its translation factor is 1/8192. Both also receive
         // the same optional model/weight factor, irrelevant to their ratio.
         Assert.Equal(16f, BitConverter.ToSingle(data, TextFileOffset + 0x262A70));
         AssertInstructions(data,
@@ -111,7 +111,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
         // the quaternion dot product and negates the second endpoint if it is
         // negative, then evaluates each component as a + (b - a) * fraction.
         // It normalizes the resulting four-vector: this is NLERP, not SLERP.
-        // These pins describe runtime behavior; they do not assert fidelity of
+        // These pins describe runtime behavior, they do not assert fidelity of
         // any exporter interpolation mode or of complete character playback.
         AssertInstructions(data,
             (0x170B8, 0x0C005A49u), (0x170BC, 0x4600A306u),
@@ -176,7 +176,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
         Assert.Equal(0u, 0x06919100u & 0x20000u);
 
         // A serialized zero Q is a literal identity, not a placeholder for the
-        // neutral rotation; the T expander likewise writes literal zero / 32.
+        // neutral rotation, the T expander likewise writes literal zero / 32.
         AssertInstructions(data,
             (0x16CBC, 0x5480000Cu), (0x16CC8, 0x54800009u), (0x16CD4, 0x54800006u),
             (0x16CDC, 0xE6160000u), (0x16CE0, 0xE6160004u),
@@ -269,7 +269,7 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
     }
 
     // Direct transcription of 0x267EC's unflipped/unrotated scalar arithmetic.
-    // In particular, wx/wy/wz are NEGATED; this is not Matrix4x4's raw-q basis.
+    // In particular, wx/wy/wz are NEGATED, this is not Matrix4x4's raw-q basis.
     private static Matrix4x4 RuntimeLocal(Quaternion q, Vector3 t)
     {
         var xx = q.X * q.X;
@@ -312,9 +312,9 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
         var backend = ArchiveAssetBackend.TryOpenIncludingCut(path);
         Assert.NotNull(backend);
         using var archive = backend.FileSystem;
-        var entry = Assert.Single(backend.Entries.Where(entry => entry.Crc == checksum
+        var entry = Assert.Single(backend.Entries, entry => entry.Crc == checksum
                                                                  && entry.Name.EndsWith(extension,
-                                                                     StringComparison.OrdinalIgnoreCase)));
+                                                                     StringComparison.OrdinalIgnoreCase));
         var source = new ArchiveAssetSource(backend, entry);
         table = extension == ".ska" ? SkaArchiveCompressionTableResolver.TryResolve(source) : null;
         return source.ReadBytes();
@@ -344,20 +344,28 @@ public sealed class SkaRemixRuntimeTransformTests(TestPaths paths)
     private static void AssertSpans(byte[] bytes, params (int Address, int Length, string Hash)[] spans)
     {
         foreach (var span in spans)
+        {
             Assert.Equal(span.Hash, Hash(bytes.AsSpan(TextFileOffset + span.Address, span.Length)));
+        }
     }
 
     private static void AssertInstructions(byte[] bytes, params (int Address, uint Word)[] instructions)
     {
         foreach (var (address, word) in instructions)
+        {
             Assert.Equal(word, BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(TextFileOffset + address)));
+        }
     }
 
     private static void AssertMatrixNear(Matrix4x4 expected, Matrix4x4 actual, float tolerance)
     {
         for (var row = 0; row < 4; row++)
-        for (var column = 0; column < 4; column++)
-            Assert.True(MathF.Abs(expected[row, column] - actual[row, column]) <= tolerance,
+        {
+            for (var column = 0; column < 4; column++)
+            {
+                Assert.True(MathF.Abs(expected[row, column] - actual[row, column]) <= tolerance,
                 $"Matrix[{row},{column}]: expected {expected[row, column]}, found {actual[row, column]}");
+            }
+        }
     }
 }

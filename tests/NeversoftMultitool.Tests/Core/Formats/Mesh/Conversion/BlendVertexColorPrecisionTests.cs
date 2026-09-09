@@ -161,15 +161,18 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
         Assert.Equal(312, cases.Length);
         var materials = Materials();
         var package = Path.Combine(output, "fixture.zip");
-        using (var stream = File.Create(package))
+        await using (var stream = File.Create(package))
+        {
             BlendPackageWriter.Write(CreateDocument(kind, cases, materials), stream,
                 Path.Combine(output, "fixture.blend"));
+        }
+
         var script = Path.Combine(output, "render.py");
         var report = Path.Combine(output, "pixels.json");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(4));
         await File.WriteAllTextAsync(script, RenderScript, deadline.Token);
-        await RunBlender(blender!, importer, package, script, report, output, deadline.Token);
+        await RunBlender(blender, importer, package, script, report, output, deadline.Token);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, deadline.Token));
         var result = json.RootElement;
         Assert.True(result.GetProperty("reopened").GetBoolean());
@@ -205,7 +208,11 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
                     colors[corner].EnumerateArray().Select(value => value.GetSingle()).ToArray());
             }
 
-            if (!item.CheckOpaquePixels) continue;
+            if (!item.CheckOpaquePixels)
+            {
+                continue;
+            }
+
             renderedCases++;
             // An opaque white texture and unit base RGB isolate the saved
             // vertex multiplier. Fractional vertex alpha must not affect it.
@@ -235,6 +242,7 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
     {
         var cases = new List<ColorCase>();
         foreach (var denominator in new[] { 15, 31, 255 })
+        {
             for (var value = 0; value <= denominator; value++)
             {
                 // Each RGBA channel visits the entire independent normalized
@@ -245,11 +253,15 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
                     (value + 7) % (denominator + 1) / (float)denominator);
                 cases.Add(new ColorCase($"rgba_{denominator}_{value}", 0, [color, color, color, color], true));
             }
+        }
 
         var ordinary = new Vector4(.41234568f, 13 / 15f, 17 / 31f, .37123457f);
         for (var material = 0; material < 6; material++)
+        {
             cases.Add(new ColorCase($"material_{material}", material,
                 [ordinary, ordinary, ordinary, ordinary], material == 0));
+        }
+
         var signed = new Vector4(-.125f, 1.25f, 4.125f, -.375f);
         cases.Add(new ColorCase("signed_overbright", 1, [signed, signed, signed, signed]));
         cases.Add(new ColorCase("shared_vertex_corner_mapping", 1,
@@ -283,8 +295,12 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
         {
             var material = new RenderMaterial
             {
-                Name = item.Name, BaseColor = Vector4.One, AlphaMode = item.Mode,
-                AlphaCutoff = .5f, Unlit = true, DoubleSided = true
+                Name = item.Name,
+                BaseColor = Vector4.One,
+                AlphaMode = item.Mode,
+                AlphaCutoff = .5f,
+                Unlit = true,
+                DoubleSided = true
             };
             if (item.Textured)
             {
@@ -304,10 +320,12 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
         {
             var item = cases[index];
             var x = index % 16 + .5f;
-            var y = index / 16 + .5f;
+            var row = index / 16;
+            var y = row + .5f;
             mesh.Primitives.Add(new ModelPrimitive
             {
-                Name = item.Name, MaterialIndex = materials.Length - 1 - item.MaterialIndex,
+                Name = item.Name,
+                MaterialIndex = materials.Length - 1 - item.MaterialIndex,
                 Vertices =
                 [
                     new ModelVertex(new Vector3(x - .42f, y - .42f, 0), Vector3.UnitZ, item.Colors[0], Vector2.Zero),
@@ -331,17 +349,23 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
     {
         var start = new ProcessStartInfo(blender)
         {
-            UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardOutput = true, RedirectStandardError = true
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
         };
         foreach (var argument in new[]
                  {
                      "--background", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", importer, package, report, output
-                 }) start.ArgumentList.Add(argument);
+                 })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Blender did not start.");
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
+        var stderr = process.StandardError.ReadToEndAsync(CancellationToken.None);
         var cancelled = false;
         try
         {
@@ -349,7 +373,11 @@ public sealed class BlendVertexColorPrecisionTests(TestPaths paths, ITestOutputH
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             await process.WaitForExitAsync(CancellationToken.None);
             cancelled = true;
         }

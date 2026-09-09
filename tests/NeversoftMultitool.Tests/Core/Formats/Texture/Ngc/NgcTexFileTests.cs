@@ -302,7 +302,9 @@ public sealed class NgcTexFileTests(TestPaths paths)
                 var paddedWidth = 1 << data[10];
                 var paddedHeight = 1 << data[11];
                 if (build != ThawGameCubeBuild && data[13] == 6 && texture.Width != paddedWidth)
+                {
                     unwrappedWiiFormat6Widths++;
+                }
 
                 var dataSize = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(16));
                 var fullPotCmprBytes = (long)((paddedWidth + 7) / 8)

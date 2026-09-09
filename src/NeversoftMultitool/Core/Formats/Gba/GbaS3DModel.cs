@@ -194,13 +194,8 @@ public static class GbaS3DModel
             model.Rom.AsSpan(at + 3, 5).ToArray());
     }
 
-    /// <summary>The frame's own leading triple. Varies per frame, undecoded, never applied.</summary>
-    public static (sbyte X, sbyte Y, sbyte Z) ReadFrameAnchor(ModelInfo model, int frame)
-    {
-        var at = model.PoseOffset + frame * model.FrameStride;
-        return ((sbyte)model.Rom[at], (sbyte)model.Rom[at + 1], (sbyte)model.Rom[at + 2]);
-    }
-
+    // Each frame starts with an undecoded signed-byte triple at PoseOffset + frame * FrameStride.
+    // It varies per frame and is never applied.
     public static List<Clip> ReadClips(ModelInfo model)
     {
         var clips = new List<Clip>(model.ClipCount);

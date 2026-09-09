@@ -9,7 +9,7 @@ public class ZodiacArchiveTests
     [Fact]
     public void GetFileList_ExposesExactPayloadRangesWithoutInstallationPrefix()
     {
-        var data = Build(("fonts/one.fnt", new byte[] { 1, 2, 3 }), ("two.lvc", new byte[] { 0x70, 4 }));
+        var data = Build(("fonts/one.fnt", [1, 2, 3]), ("two.lvc", [0x70, 4]));
         Assert.True(ZodiacArchive.IsArchive(data.AsSpan()));
         var entries = ZodiacArchive.GetFileList(data);
         Assert.Equal(2, entries.Count);
@@ -31,7 +31,7 @@ public class ZodiacArchiveTests
     [InlineData(uint.MaxValue)]
     public void IsArchive_RejectsInvalidDirectoryCount(uint count)
     {
-        var data = Build(("one.fnt", new byte[] { 1 }));
+        var data = Build(("one.fnt", [1]));
         BinaryPrimitives.WriteUInt32LittleEndian(data, count);
         AssertRejected(data);
     }
@@ -43,7 +43,7 @@ public class ZodiacArchiveTests
     [InlineData(80)]
     public void IsArchive_RejectsTruncatedDirectoryOrPayload(int length)
     {
-        var data = Build(("one.fnt", new byte[] { 1, 2, 3 }));
+        var data = Build(("one.fnt", [1, 2, 3]));
         AssertRejected(data[..length]);
     }
 
@@ -53,7 +53,7 @@ public class ZodiacArchiveTests
     [InlineData(uint.MaxValue)]
     public void IsArchive_RejectsInvalidPayloadOffset(uint offset)
     {
-        var data = Build(("one.fnt", new byte[] { 1, 2, 3 }));
+        var data = Build(("one.fnt", [1, 2, 3]));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(72), offset);
         AssertRejected(data);
     }
@@ -61,7 +61,7 @@ public class ZodiacArchiveTests
     [Fact]
     public void IsArchive_RejectsPayloadOverflowAndTrailingData()
     {
-        var data = Build(("one.fnt", new byte[] { 1, 2, 3 }));
+        var data = Build(("one.fnt", [1, 2, 3]));
         AssertRejected([.. data, 0]);
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(76), uint.MaxValue);
         AssertRejected(data);
@@ -70,10 +70,10 @@ public class ZodiacArchiveTests
     [Fact]
     public void IsArchive_RequiresNativePathPrefixAndTerminatedPaddedNames()
     {
-        var data = Build(("one.fnt", new byte[] { 1 }));
+        var data = Build(("one.fnt", [1]));
         data[4] = (byte)'/';
         AssertRejected(data);
-        data = Build(("one.fnt", new byte[] { 1 }));
+        data = Build(("one.fnt", [1]));
         data[67] = 1;
         AssertRejected(data);
         data.AsSpan(4, 64).Fill((byte)'x');
@@ -91,7 +91,7 @@ public class ZodiacArchiveTests
         WithTempRoot(root =>
         {
             var path = Path.Combine(root, "THSL.dat");
-            File.WriteAllBytes(path, Build(("first.bin", new byte[] { 1 }), (name, new byte[] { 2 })));
+            File.WriteAllBytes(path, Build(("first.bin", [1]), (name, [2])));
             var output = Path.Combine(root, "output");
             var callbacks = 0;
             Assert.Throws<InvalidDataException>(() => ZodiacArchive.ExtractFiles(path, output,
@@ -104,8 +104,8 @@ public class ZodiacArchiveTests
     [Fact]
     public void GetFileList_RejectsDuplicateNamesAndOverlappingPayloads()
     {
-        AssertRejected(Build(("one.fnt", new byte[] { 1 }), ("ONE.FNT", new byte[] { 2 })));
-        var data = Build(("one.fnt", new byte[] { 1 }), ("two.fnt", new byte[] { 2 }));
+        AssertRejected(Build(("one.fnt", [1]), ("ONE.FNT", [2])));
+        var data = Build(("one.fnt", [1]), ("two.fnt", [2]));
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(148), 156);
         AssertRejected(data);
     }
@@ -116,7 +116,7 @@ public class ZodiacArchiveTests
         WithTempRoot(root =>
         {
             var path = Path.Combine(root, "THSL.dat");
-            var data = Build(("sub/one.fnt", new byte[] { 1, 2 }), ("two.lvc", new byte[] { 0x70, 4 }));
+            var data = Build(("sub/one.fnt", [1, 2]), ("two.lvc", [0x70, 4]));
             File.WriteAllBytes(path, data);
             Assert.True(ZodiacArchive.IsArchive(path));
             Assert.Equal(2, ZodiacArchive.GetFileList(path).Count);
@@ -136,7 +136,7 @@ public class ZodiacArchiveTests
         WithTempRoot(root =>
         {
             var path = Path.Combine(root, "THSL.dat");
-            File.WriteAllBytes(path, Build(("one.fnt", new byte[] { 1 }), ("two.fnt", new byte[] { 2 })));
+            File.WriteAllBytes(path, Build(("one.fnt", [1]), ("two.fnt", [2])));
             var output = Path.Combine(root, "output");
             using var cancellation = new CancellationTokenSource();
             Assert.Throws<OperationCanceledException>(() => ZodiacArchive.ExtractFiles(path, output,
@@ -195,11 +195,14 @@ public class ZodiacArchiveTests
         }
 
         foreach (var entry in entries)
+        {
             writer.Write(entry.Data);
+        }
+
         return stream.ToArray();
     }
 
-    private static void WithTempRoot(Action<string> action)
+    private static void WithTempRoot([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "nmt-zodiac-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);

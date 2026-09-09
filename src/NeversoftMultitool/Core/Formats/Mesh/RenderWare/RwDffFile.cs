@@ -12,8 +12,8 @@ using static RwChunkReader;
 public static class RwDffFile
 {
     // Geometry flags (used in flag checks during parsing)
-    private const int GF_TEXTURED = 0x04;
-    private const int GF_PRELIT = 0x08;
+    private const int GeometryTextured = 0x04;
+    private const int GeometryPrelit = 0x08;
 
     public static RwDffClump Parse(string filePath)
     {
@@ -127,23 +127,25 @@ public static class RwDffFile
                 break;
             }
 
-            var m = new Matrix4x4();
-            m.M11 = BitConverter.ToSingle(data, pos);
-            m.M12 = BitConverter.ToSingle(data, pos + 4);
-            m.M13 = BitConverter.ToSingle(data, pos + 8);
-            m.M21 = BitConverter.ToSingle(data, pos + 12);
-            m.M22 = BitConverter.ToSingle(data, pos + 16);
-            m.M23 = BitConverter.ToSingle(data, pos + 20);
-            m.M31 = BitConverter.ToSingle(data, pos + 24);
-            m.M32 = BitConverter.ToSingle(data, pos + 28);
-            m.M33 = BitConverter.ToSingle(data, pos + 32);
-            m.M41 = BitConverter.ToSingle(data, pos + 36); // position X
-            m.M42 = BitConverter.ToSingle(data, pos + 40); // position Y
-            m.M43 = BitConverter.ToSingle(data, pos + 44); // position Z
-            m.M14 = 0;
-            m.M24 = 0;
-            m.M34 = 0;
-            m.M44 = 1;
+            var m = new Matrix4x4
+            {
+                M11 = BitConverter.ToSingle(data, pos),
+                M12 = BitConverter.ToSingle(data, pos + 4),
+                M13 = BitConverter.ToSingle(data, pos + 8),
+                M21 = BitConverter.ToSingle(data, pos + 12),
+                M22 = BitConverter.ToSingle(data, pos + 16),
+                M23 = BitConverter.ToSingle(data, pos + 20),
+                M31 = BitConverter.ToSingle(data, pos + 24),
+                M32 = BitConverter.ToSingle(data, pos + 28),
+                M33 = BitConverter.ToSingle(data, pos + 32),
+                M41 = BitConverter.ToSingle(data, pos + 36), // position X
+                M42 = BitConverter.ToSingle(data, pos + 40), // position Y
+                M43 = BitConverter.ToSingle(data, pos + 44), // position Z
+                M14 = 0,
+                M24 = 0,
+                M34 = 0,
+                M44 = 1,
+            };
 
             var parentIndex = BitConverter.ToInt32(data, pos + 48);
             var flags = BitConverter.ToInt32(data, pos + 52);
@@ -225,10 +227,10 @@ public static class RwDffFile
         pos += 16;
 
         // For version < 0x34000, UV count comes from flags, not texCountField
-        int numUVSets = texCountField;
+        int numUvSets = texCountField;
         if (version < 0x34000)
         {
-            numUVSets = (flags & GF_TEXTURED) != 0 ? 1 : 0;
+            numUvSets = (flags & GeometryTextured) != 0 ? 1 : 0;
         }
 
         // Surface properties (ambient, specular, diffuse) for version < 0x34000
@@ -239,7 +241,7 @@ public static class RwDffFile
 
         // Prelit vertex colors
         RwVertexColor[]? colors = null;
-        if ((flags & GF_PRELIT) != 0)
+        if ((flags & GeometryPrelit) != 0)
         {
             colors = new RwVertexColor[numVertices];
             for (var i = 0; i < numVertices && pos + 4 <= data.Length; i++)
@@ -251,7 +253,7 @@ public static class RwDffFile
 
         // UV coordinates (only first set used)
         Vector2[]? uvs = null;
-        if (numUVSets > 0)
+        if (numUvSets > 0)
         {
             uvs = new Vector2[numVertices];
             for (var i = 0; i < numVertices && pos + 8 <= data.Length; i++)
@@ -263,7 +265,7 @@ public static class RwDffFile
             }
 
             // Skip additional UV sets beyond the first
-            for (var set = 1; set < numUVSets; set++)
+            for (var set = 1; set < numUvSets; set++)
             {
                 pos += numVertices * 8;
             }
@@ -418,8 +420,10 @@ public static class RwDffFile
 
         return new RwAtomic
         {
-            FrameIndex = frameIndex, GeometryIndex = geomIndex,
-            Flags = flags, SkinData = skinData
+            FrameIndex = frameIndex,
+            GeometryIndex = geomIndex,
+            Flags = flags,
+            SkinData = skinData
         };
     }
 

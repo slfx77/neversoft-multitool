@@ -1,6 +1,6 @@
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Texture.XbxScene;
 
 public sealed class ThawTexFileTests(TestPaths paths)
 {
@@ -17,7 +17,7 @@ public sealed class ThawTexFileTests(TestPaths paths)
     [Fact]
     public void IsThawTex_WrongMagic_ReturnsFalse()
     {
-        Assert.False(ThawTexFile.IsThawTex(new byte[] { 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }));
+        Assert.False(ThawTexFile.IsThawTex([0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]));
     }
 
     [CorpusFact]
@@ -35,7 +35,7 @@ public sealed class ThawTexFileTests(TestPaths paths)
     public void IsThawTex_XbxTexFile_ReturnsFalse()
     {
         // XbxTexFile has version=1 as u32, not 0xABADD00D magic
-        Assert.False(ThawTexFile.IsThawTex(new byte[] { 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00 }));
+        Assert.False(ThawTexFile.IsThawTex([0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00]));
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public sealed class ThawTexFileTests(TestPaths paths)
 
         foreach (var tex in result.Textures)
         {
-            Assert.True(tex.Width > 0 && tex.Width <= 2048, $"Width {tex.Width} out of range");
-            Assert.True(tex.Height > 0 && tex.Height <= 2048, $"Height {tex.Height} out of range");
+            Assert.True(tex.Width is > 0 and <= 2048, $"Width {tex.Width} out of range");
+            Assert.True(tex.Height is > 0 and <= 2048, $"Height {tex.Height} out of range");
             Assert.NotNull(tex.Pixels);
             Assert.Equal(tex.Width * tex.Height * 4, tex.Pixels!.Length);
         }
@@ -143,7 +143,9 @@ public sealed class ThawTexFileTests(TestPaths paths)
         var bytes = new List<byte>(prefixBytes + 64);
 
         for (var i = 0; i < prefixBytes; i++)
+        {
             bytes.Add(0xCC);
+        }
 
         // File header: magic + version:u8 + flag:u8 + textureCount:u16
         bytes.AddRange(BitConverter.GetBytes(0xABADD00Du));

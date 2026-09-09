@@ -108,7 +108,8 @@ public sealed class BlendModelExporter : IModelExporter
             throw new InvalidOperationException("Failed to start Blender export helper.");
         }
 
-        using var cancellationRegistration = cancellationToken.Register(() => TryKill(process));
+        using var cancellationRegistration = cancellationToken.Register(
+            static state => TryKill((Process)state!), process);
         var outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var errorTask = process.StandardError.ReadToEndAsync(cancellationToken);
 

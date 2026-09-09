@@ -14,8 +14,8 @@ public class PkrArchiveExtractionPathTests
         {
             var pkrPath = Path.Combine(tempRoot, "bundle.pkr");
             WritePkr(pkrPath, "files",
-                ("safe.bin", new byte[] { 0x11 }),
-                ("../../escaped.bin", new byte[] { 0x22 }));
+                ("safe.bin", [0x11]),
+                ("../../escaped.bin", [0x22]));
             var escapedPath = Path.Combine(tempRoot, "escaped.bin");
             File.WriteAllBytes(escapedPath, [0xCC]);
             var output = Path.Combine(tempRoot, "output");
@@ -98,7 +98,9 @@ public class PkrArchiveExtractionPathTests
         }
 
         foreach (var entry in entries)
+        {
             writer.Write(entry.Data);
+        }
     }
 
     private static void WriteFixedName(BinaryWriter writer, string value)

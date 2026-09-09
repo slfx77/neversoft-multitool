@@ -256,7 +256,7 @@ public sealed class GltfModelExporter : IModelExporter
                                     .FirstOrDefault(a =>
                                         string.Equals(a.Name, animation.Name, StringComparison.Ordinal))
                                 ?? model.CreateAnimation(animation.Name);
-            gltfAnimation.CreateMorphChannel(node, keyframes, channel.TargetCount, true);
+            gltfAnimation.CreateMorphChannel(node, keyframes, channel.TargetCount);
         }
     }
 
@@ -486,54 +486,54 @@ public sealed class GltfModelExporter : IModelExporter
         switch (channel.Property)
         {
             case ModelAnimationProperty.Rotation:
-            {
-                var curve = node.UseRotation(animationName);
-                for (var i = 0; i < keyCount; i++)
                 {
-                    var offset = i * 4;
-                    curve.SetPoint(channel.Times[i],
-                        new Quaternion(
-                            channel.Values[offset],
-                            channel.Values[offset + 1],
-                            channel.Values[offset + 2],
-                            channel.Values[offset + 3]),
-                        isLinear);
-                }
+                    var curve = node.UseRotation(animationName);
+                    for (var i = 0; i < keyCount; i++)
+                    {
+                        var offset = i * 4;
+                        curve.SetPoint(channel.Times[i],
+                            new Quaternion(
+                                channel.Values[offset],
+                                channel.Values[offset + 1],
+                                channel.Values[offset + 2],
+                                channel.Values[offset + 3]),
+                            isLinear);
+                    }
 
-                break;
-            }
+                    break;
+                }
             case ModelAnimationProperty.Translation:
-            {
-                var curve = node.UseTranslation(animationName);
-                for (var i = 0; i < keyCount; i++)
                 {
-                    var offset = i * 3;
-                    curve.SetPoint(channel.Times[i],
-                        new Vector3(
-                            channel.Values[offset],
-                            channel.Values[offset + 1],
-                            channel.Values[offset + 2]),
-                        isLinear);
-                }
+                    var curve = node.UseTranslation(animationName);
+                    for (var i = 0; i < keyCount; i++)
+                    {
+                        var offset = i * 3;
+                        curve.SetPoint(channel.Times[i],
+                            new Vector3(
+                                channel.Values[offset],
+                                channel.Values[offset + 1],
+                                channel.Values[offset + 2]),
+                            isLinear);
+                    }
 
-                break;
-            }
+                    break;
+                }
             case ModelAnimationProperty.Scale:
-            {
-                var curve = node.UseScale(animationName);
-                for (var i = 0; i < keyCount; i++)
                 {
-                    var offset = i * 3;
-                    curve.SetPoint(channel.Times[i],
-                        new Vector3(
-                            channel.Values[offset],
-                            channel.Values[offset + 1],
-                            channel.Values[offset + 2]),
-                        isLinear);
-                }
+                    var curve = node.UseScale(animationName);
+                    for (var i = 0; i < keyCount; i++)
+                    {
+                        var offset = i * 3;
+                        curve.SetPoint(channel.Times[i],
+                            new Vector3(
+                                channel.Values[offset],
+                                channel.Values[offset + 1],
+                                channel.Values[offset + 2]),
+                            isLinear);
+                    }
 
-                break;
-            }
+                    break;
+                }
         }
     }
 
@@ -545,7 +545,7 @@ public sealed class GltfModelExporter : IModelExporter
         for (var skeletonIndex = 0; skeletonIndex < skeletons.Count; skeletonIndex++)
         {
             var skeleton = skeletons[skeletonIndex];
-            var nodes = new NodeBuilder[skeleton.Bones.Count];
+            var nodes = new NodeBuilder?[skeleton.Bones.Count];
             var skeletonJoints = new (NodeBuilder, Matrix4x4)[skeleton.Bones.Count];
             // SharpGLTF's SkinnedTransformer requires all joints share a single
             // root in the scene graph. PSX skeletons can have several bones with
@@ -564,15 +564,15 @@ public sealed class GltfModelExporter : IModelExporter
             {
                 var bone = skeleton.Bones[i];
                 var name = string.IsNullOrEmpty(bone.Name) ? $"bone_{i}" : bone.Name;
-                var hasUsableParent = bone.ParentIndex >= 0
-                                      && bone.ParentIndex < skeleton.Bones.Count
-                                      && bone.ParentIndex != i
-                                      && nodes[bone.ParentIndex] != null;
-                nodes[i] = hasUsableParent
-                    ? nodes[bone.ParentIndex].CreateNode(name)
-                    : syntheticRoot.CreateNode(name);
-                AssignSkeletonBindTransform(nodes[i], bone.LocalTransform);
-                skeletonJoints[i] = (nodes[i], bone.InverseBindMatrix);
+                var parent = bone.ParentIndex >= 0
+                             && bone.ParentIndex < skeleton.Bones.Count
+                             && bone.ParentIndex != i
+                    ? nodes[bone.ParentIndex]
+                    : null;
+                var node = (parent ?? syntheticRoot).CreateNode(name);
+                nodes[i] = node;
+                AssignSkeletonBindTransform(node, bone.LocalTransform);
+                skeletonJoints[i] = (node, bone.InverseBindMatrix);
             }
 
             joints[skeletonIndex] = skeletonJoints;
@@ -886,7 +886,7 @@ public sealed class GltfModelExporter : IModelExporter
     /// <summary>
     ///     Preserves the classification boundaries of PSX/RW/N64 inline collision
     ///     primitives. Both collision writers intentionally use one overlay
-    ///     material, and <see cref="MeshBuilder{TMaterial,TvG,TvM,TvS}.UsePrimitive" />
+    ///     material, and <see cref="MeshBuilder{TMaterial,TvG,TMaterial,TvS}.UsePrimitive" />
     ///     consequently coalesces every classification into one glTF primitive.
     ///     These ordered, zero-based ranges address that merged triangle stream.
     /// </summary>
@@ -1382,9 +1382,9 @@ public sealed class GltfModelExporter : IModelExporter
     ///     rounding artefact, and the mesh is left un-morphed rather than
     ///     silently tearing.
     /// </summary>
-    private static void AddMorphTargets<TvM>(
-        MeshBuilder<VertexPositionNormal, TvM, VertexEmpty> mesh, ModelMesh modelMesh)
-        where TvM : struct, IVertexMaterial
+    private static void AddMorphTargets<TMaterial>(
+        MeshBuilder<VertexPositionNormal, TMaterial, VertexEmpty> mesh, ModelMesh modelMesh)
+        where TMaterial : struct, IVertexMaterial
     {
         var targetCount = modelMesh.Primitives.Count > 0
             ? modelMesh.Primitives[0].MorphTargets?.Count ?? 0

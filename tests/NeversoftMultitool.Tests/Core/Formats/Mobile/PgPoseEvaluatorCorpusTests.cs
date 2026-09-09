@@ -58,10 +58,17 @@ public sealed class PgPoseEvaluatorCorpusTests(TestPaths paths)
         var text = new StringBuilder();
         Row(pose.ClipId, pose.RequestedPhase, pose.Mirror ? 1 : 0, pose.Phase, pose.FirstKeyIndex, pose.NextKeyIndex,
             pose.Wrap ? 1 : 0, pose.Fraction256, pose.OrderKey, pose.OrderIndex, string.Join(',', pose.Components));
-        foreach (var item in pose.PositionsQ8) Row(item.Joint, item.X, item.Y);
+        foreach (var item in pose.PositionsQ8)
+        {
+            Row(item.Joint, item.X, item.Y);
+        }
+
         foreach (var item in pose.Decisions)
+        {
             Row(item.Joint, item.Selector, item.SourceAngle, item.TargetAngle,
                 item.SourceRadius256, item.TargetRadius256, item.Fraction256, item.OffsetXQ8, item.OffsetYQ8);
+        }
+
         return Encoding.ASCII.GetBytes(text.ToString());
 
         void Row(params object[] values)

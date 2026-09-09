@@ -32,18 +32,18 @@ public sealed class Ps2WorldzoneArchiveTests(TestPaths paths)
         var backend = ArchiveAssetBackend.TryOpen(WadPath);
         Assert.SkipWhen(backend == null, "DATAP.WAD did not open as a WAD archive");
 
-        var entry = backend!.Entries.FirstOrDefault(e =>
+        var entry = backend.Entries.FirstOrDefault(e =>
             e.Name.Equals("z_bh.pak.ps2", StringComparison.OrdinalIgnoreCase));
         Assert.SkipWhen(entry == null, "z_bh.pak.ps2 not found inside DATAP.WAD");
 
-        var source = new ArchiveAssetSource(backend, entry!);
+        var source = new ArchiveAssetSource(backend, entry);
         Assert.True(Ps2WorldzoneDetection.IsWorldzonePak(source.ReadBytes()),
             "Nested z_bh.pak.ps2 should be detected as a worldzone PAK");
 
         var document = new MeshModelParser().Parse(new MeshImportRequest
         {
             Source = source,
-            FileName = entry!.Name,
+            FileName = entry.Name,
             OutputStem = "z_bh",
             SourceKind = ModelSourceKind.Ps2Worldzone,
             Ps2SubFormat = Ps2SceneSubFormat.PakWorldzone

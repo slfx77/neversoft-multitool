@@ -13,7 +13,7 @@ public sealed class GbcThps12AudioNativeDrainTests(TestPaths paths)
     {
         var source = paths.FindSampleFile(build, "game.gbc");
         Assert.SkipWhen(source == null, "GBC cartridge not available");
-        var catalog = GbcThps12AudioCatalog.Load(File.ReadAllBytes(source!));
+        var catalog = GbcThps12AudioCatalog.Load(File.ReadAllBytes(source), TestContext.Current.CancellationToken);
         using var golden = JsonDocument.Parse(File.ReadAllBytes(
             Path.Combine(paths.GoldenFilesDir!, "GbcThps12AudioDrains.json")));
         var comparisons = 0;
@@ -28,7 +28,7 @@ public sealed class GbcThps12AudioNativeDrainTests(TestPaths paths)
                 var expected = Convert.FromHexString(sample.GetProperty("afterHex").GetString()!);
                 var sequencer = GbcThps12AudioSequencer.Restore(catalog, sample.GetProperty("bank").GetInt32(),
                     before, sample.GetProperty("selectedBank").GetInt32());
-                var result = sequencer.DrainPendingWork();
+                var result = sequencer.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken);
                 var actual = sequencer.CaptureState().NativeBytes.ToArray();
                 var context = $"{profile}, {capture.GetProperty("sourceDirectory").GetString()}, "
                               + $"drain {sample.GetProperty("drain").GetInt32()}, frame {sample.GetProperty("frame").GetInt32()}";

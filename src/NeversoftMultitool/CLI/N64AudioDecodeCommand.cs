@@ -334,18 +334,19 @@ public static class N64AudioDecodeCommand
               $"[green]{cueReference.Cue.Index}[/] alias " +
               $"[green]0x{cueReference.Cue.AliasRaw:X8}[/] through fixed BFX effect " +
               $"[green]{effectIndex}[/]";
-        var cueSummary = cueReference == null
-            ? "cue/handle or later dynamic changes are not applied"
-            : cueReference.EffectScaleOverride == 0
-                ? $"aliasRaw selected the initial BFX target and the exact zero volumeRaw " +
+        var cueSummary = cueReference switch
+        {
+            null => "cue/handle or later dynamic changes are not applied",
+            { EffectScaleOverride: 0 } => $"aliasRaw selected the initial BFX target and the exact zero volumeRaw " +
                   $"set its Sound Tools effect scale to zero; compiled routing flags " +
                   $"0x{cueReference.AliasResolution.RoutingFlagsRaw!.Value:X8}, " +
                   $"{cueReference.UnappliedCueFields}, positional context, handle controls, and " +
-                  "later dynamic changes were not applied"
-                : $"only aliasRaw selected the initial BFX target; compiled routing flags " +
+                  "later dynamic changes were not applied",
+            _ => $"only aliasRaw selected the initial BFX target; compiled routing flags " +
                   $"0x{cueReference.AliasResolution.RoutingFlagsRaw!.Value:X8}, " +
                   $"{cueReference.UnappliedCueFields}, positional context, handle controls, and " +
-                  "later dynamic changes were not applied";
+                  "later dynamic changes were not applied"
+        };
         AnsiConsole.MarkupLine(
             $"Decoded {selectionSummary} via PTR wave " +
             $"[green]{playback.PointerWaveIndex}[/] to " +
@@ -398,7 +399,7 @@ public static class N64AudioDecodeCommand
             throw new InvalidDataException("decoded sample count exceeds the runtime array limit");
         }
 
-        if (dataSize > Array.MaxLength || dataSize > int.MaxValue || riffSize > int.MaxValue)
+        if (dataSize > Array.MaxLength || riffSize > int.MaxValue)
         {
             throw new InvalidDataException("decoded mono PCM16 wave exceeds the supported RIFF/array size");
         }

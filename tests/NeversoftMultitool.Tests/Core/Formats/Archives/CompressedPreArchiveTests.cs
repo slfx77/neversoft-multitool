@@ -26,9 +26,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
 
         var preFile = FindPlainPreFixture();
         Assert.SkipWhen(preFile == null, $"{Thps3PsxBuild}/CD/tricksel.pre not available");
-        AssertPlainPreFixture(preFile!);
+        AssertPlainPreFixture(preFile);
 
-        Assert.False(CompressedPreArchive.IsCompressedPre(preFile!));
+        Assert.False(CompressedPreArchive.IsCompressedPre(preFile));
     }
 
     /// <summary>
@@ -84,9 +84,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
 
         var preFile = FindCompressedPreFixture();
         Assert.SkipWhen(preFile == null, $"{Thps3Ps2Build}/SKATE3/pre/Ware.pre not available");
-        AssertCompressedPreFixture(preFile!);
+        AssertCompressedPreFixture(preFile);
 
-        Assert.True(CompressedPreArchive.IsCompressedPre(preFile!));
+        Assert.True(CompressedPreArchive.IsCompressedPre(preFile));
     }
 
     [Theory]
@@ -155,9 +155,13 @@ public class CompressedPreArchiveTests(TestPaths paths)
     {
         var data = BuildVersion2SingleEntry();
         if (fieldOffset == 20)
+        {
             BitConverter.TryWriteBytes(data.AsSpan(fieldOffset), (short)-1);
+        }
         else
+        {
             BitConverter.TryWriteBytes(data.AsSpan(fieldOffset), -1);
+        }
 
         var exception = Assert.Throws<InvalidDataException>(() => CompressedPreArchive.GetFileList(data));
         Assert.Contains(fieldName, exception.Message, StringComparison.Ordinal);
@@ -230,9 +234,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
 
         var preFile = FindCompressedPreFixture();
         Assert.SkipWhen(preFile == null, $"{Thps3Ps2Build}/SKATE3/pre/Ware.pre not available");
-        AssertCompressedPreFixture(preFile!);
+        AssertCompressedPreFixture(preFile);
 
-        var entries = CompressedPreArchive.GetFileList(preFile!);
+        var entries = CompressedPreArchive.GetFileList(preFile);
         Assert.Equal(33, entries.Count);
 
         // All entries should have non-empty names and positive sizes
@@ -281,22 +285,22 @@ public class CompressedPreArchiveTests(TestPaths paths)
 
         var preFile = FindCompressedPreFixture();
         Assert.SkipWhen(preFile == null, $"{Thps3Ps2Build}/SKATE3/pre/Ware.pre not available");
-        AssertCompressedPreFixture(preFile!);
+        AssertCompressedPreFixture(preFile);
 
-        var entries = CompressedPreArchive.GetFileList(preFile!);
+        var entries = CompressedPreArchive.GetFileList(preFile);
         Assert.Equal(33, entries.Count);
         var tempDir = Path.Combine(Path.GetTempPath(), "NsMultitool_Test_PreV2_" + Guid.NewGuid().ToString("N")[..8]);
 
         try
         {
             var extractedCount = 0;
-            CompressedPreArchive.ExtractFiles(preFile!, tempDir, (current, total) => { extractedCount = current; },
+            CompressedPreArchive.ExtractFiles(preFile, tempDir, (current, _) => { extractedCount = current; },
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(entries.Count, extractedCount);
 
             // Verify each extracted file exists and has correct decompressed size
-            var archiveName = Path.GetFileNameWithoutExtension(preFile!);
+            var archiveName = Path.GetFileNameWithoutExtension(preFile);
             foreach (var entry in entries)
             {
                 var extractedPath = Path.Combine(tempDir, archiveName, entry.FullName);
@@ -309,7 +313,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -333,7 +339,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
         finally
         {
             if (File.Exists(tempFile))
+            {
                 File.Delete(tempFile);
+            }
         }
     }
 
@@ -366,8 +374,8 @@ public class CompressedPreArchiveTests(TestPaths paths)
             .FirstOrDefault();
         Assert.SkipWhen(prdFile == null, "No .prd file found in THUG2 Xbox build");
 
-        Assert.True(CompressedPreArchive.IsCompressedPre(prdFile!));
-        var entries = CompressedPreArchive.GetFileList(prdFile!);
+        Assert.True(CompressedPreArchive.IsCompressedPre(prdFile));
+        var entries = CompressedPreArchive.GetFileList(prdFile);
         Assert.NotEmpty(entries);
 
         // Localized variants must extract to a full-name dir (anims.prd/) so they
@@ -375,10 +383,10 @@ public class CompressedPreArchiveTests(TestPaths paths)
         var tempDir = Path.Combine(Path.GetTempPath(), "NsMultitool_Test_Prd_" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
-            CompressedPreArchive.ExtractFiles(prdFile!, tempDir, null, TestContext.Current.CancellationToken);
+            CompressedPreArchive.ExtractFiles(prdFile, tempDir, null, TestContext.Current.CancellationToken);
 
-            var expectedDir = Path.Combine(tempDir, Path.GetFileName(prdFile!));
-            Assert.True(Directory.Exists(expectedDir), $"Expected extraction dir {Path.GetFileName(prdFile!)}/");
+            var expectedDir = Path.Combine(tempDir, Path.GetFileName(prdFile));
+            Assert.True(Directory.Exists(expectedDir), $"Expected extraction dir {Path.GetFileName(prdFile)}/");
             var extractedPath = Path.Combine(expectedDir, entries[0].FullName);
             Assert.True(File.Exists(extractedPath), $"Extracted file not found: {entries[0].FullName}");
             Assert.Equal(entries[0].Size, new FileInfo(extractedPath).Length);
@@ -386,7 +394,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -459,7 +469,10 @@ public class CompressedPreArchiveTests(TestPaths paths)
                 Assert.Equal(entry.Crc, QbKey.HashLower(canonical));
 
                 if (!entry.IsCompressed)
+                {
                     continue;
+                }
+
                 compressedEntries++;
                 var payload = data.AsSpan((int)entry.Offset, (int)entry.CompressedSize).ToArray();
                 var decoded = LzssDecoder.Decode(payload, (int)entry.Size);
@@ -527,7 +540,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
     private static byte[] BuildSyntheticPre(uint version)
     {
         if (version is not VersionV2 and not VersionV3 and not VersionV4)
+        {
             throw new ArgumentOutOfRangeException(nameof(version));
+        }
 
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.ASCII);
@@ -535,7 +550,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
         writer.Write(version);
         writer.Write(2);
         if (version == VersionV4)
+        {
             writer.Write(0xDEAD_BEEF); // v4 extension dword: unclaimed, must be skipped.
+        }
 
         WriteSyntheticEntry(writer, version, "folder\\raw.bin", [0x10, 0x20, 0x30], null, RawEntryChecksum);
         WriteSyntheticEntry(writer, version, "packed.bin", "Hello!!!"u8.ToArray(),
@@ -561,7 +578,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
         writer.Write(nameFieldSize);
         writer.Write((short)0);
         if (version is VersionV3 or VersionV4)
+        {
             writer.Write(checksum);
+        }
 
         writer.Write(nameBytes);
         writer.Write(new byte[nameFieldSize - nameBytes.Length]);
@@ -613,7 +632,10 @@ public class CompressedPreArchiveTests(TestPaths paths)
 
     private List<string> FindAllPs2PreFiles()
     {
-        if (paths.SampleBuildsDir == null) return [];
+        if (paths.SampleBuildsDir == null)
+        {
+            return [];
+        }
 
         return Directory.EnumerateDirectories(paths.SampleBuildsDir)
             .Select(Path.GetFileName)

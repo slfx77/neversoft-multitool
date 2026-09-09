@@ -24,17 +24,10 @@ internal static class PsxMeshGeometryReader
         // is a lower-detail duplicate and must be excluded from attachment collection,
         // otherwise sequential attachment indices get shifted by the extra type-1 vertices.
         var lodVariants = new HashSet<int>();
-        for (var mi = 0; mi < meshTopPointers.Length; mi++)
+        foreach (var meshPointer in meshTopPointers)
         {
-            reader.BaseStream.Seek(meshTopPointers[mi], SeekOrigin.Begin);
-            if (version == 0x03)
-            {
-                reader.ReadBytes(16);
-            }
-            else
-            {
-                reader.ReadBytes(8);
-            }
+            reader.BaseStream.Seek(meshPointer, SeekOrigin.Begin);
+            reader.ReadBytes(version == 0x03 ? 16 : 8);
 
             reader.ReadBytes(16); // bbox
             if (hasMeshLodField)
@@ -256,11 +249,11 @@ internal static class PsxMeshGeometryReader
                 $"but only {remainingPhysicalBytes} physical bytes remain");
         }
 
-        var hasTexturePayload = (faceFlags & 0x0003) != 0;
+        var hasTexturePayload = (faceFlags & PsxFaceFlags.TexturePayload) != 0;
         var isTextured = hasTexturePayload;
-        var quad = (faceFlags & 0x0010) == 0;
+        var quad = (faceFlags & PsxFaceFlags.TriangleBit) == 0;
         var semiTrans = (faceFlags & 0x0040) != 0;
-        var gouraud = (faceFlags & 0x0800) != 0;
+        var gouraud = (faceFlags & PsxFaceFlags.Gouraud) != 0;
 
         // Disc vs runtime: the render path (M3dAsm_ProcessPolys @0x800999F0)
         // skips faces with (flags & 0xC0) == 0 and never toggles bit 0x0080.

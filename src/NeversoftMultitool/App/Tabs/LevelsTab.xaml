@@ -292,8 +292,8 @@
                       VerticalAlignment="Center">
             <SelectorBar x:Name="ViewModeSelector"
                          SelectionChanged="ViewModeSelector_SelectionChanged">
-              <SelectorBarItem x:Name="View2dItem" Text="2D" />
-              <SelectorBarItem x:Name="View3dItem" Text="3D" />
+              <SelectorBarItem x:Name="View2DItem" Text="2D" />
+              <SelectorBarItem x:Name="View3DItem" Text="3D" />
             </SelectorBar>
             <ComboBox x:Name="LayerCombo"
                       MinWidth="180"

@@ -57,7 +57,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
 
         Assert.Equal(36, bank.SerializedSize);
         Assert.Equal(32, bank.TerminatorOffset);
-        Assert.Equal(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF }, bank.TerminatorRaw);
+        Assert.Equal([0xFF, 0xFF, 0xFF, 0xFF], bank.TerminatorRaw);
         Assert.Equal("E5A5BC7160439ED17F0600EF9D8CE6DF77B75DB5AA291EC3AA1116E6C0EC7D7E",
             bank.SerializedSha256);
         Assert.Equal(2, bank.Records.Count);
@@ -418,7 +418,7 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         Assert.Equal(expectedAssetCount, assets.Count);
 
         // Parse every asset independently rather than treating an extension as
@@ -428,7 +428,9 @@ public sealed class N64SfxCueBankTests(TestPaths paths)
         foreach (var asset in assets.OrderBy(static asset => asset.Path, StringComparer.Ordinal))
         {
             if (N64SfxCueBank.TryParse(asset.Data, out var bank))
+            {
                 banks.Add((asset.Path, bank!));
+            }
         }
 
         Assert.Equal(expectedBankCount, banks.Count);

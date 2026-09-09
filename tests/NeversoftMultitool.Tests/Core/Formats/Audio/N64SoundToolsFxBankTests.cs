@@ -156,15 +156,15 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         Assert.Equal(0x28, bank.ComponentDataOffset);
         Assert.Equal(0x2A, bank.WaveTableOffset);
         Assert.Equal(data.AsSpan(0x18, 16).ToArray(), bank.ComponentEntryTableRaw);
-        Assert.Equal(new byte[] { 0xAA, 0xBB }, bank.OpaqueComponentRegionRaw);
-        Assert.Equal(new byte[] { 0, 3, 0, 1 }, bank.LocalWaveMapRaw);
+        Assert.Equal([0xAA, 0xBB], bank.OpaqueComponentRegionRaw);
+        Assert.Equal([0, 3, 0, 1], bank.LocalWaveMapRaw);
 
         Assert.Equal(0x28, bank.Components[0].FxDataOffset);
         Assert.Equal(-1, bank.Components[0].DefaultPriority);
-        Assert.Equal(new byte[] { 0xAA }, bank.Components[0].OpaqueData);
+        Assert.Equal([0xAA], bank.Components[0].OpaqueData);
         Assert.Equal(0x29, bank.Components[1].FxDataOffset);
         Assert.Equal(100, bank.Components[1].DefaultPriority);
-        Assert.Equal(new byte[] { 0xBB }, bank.Components[1].OpaqueData);
+        Assert.Equal([0xBB], bank.Components[1].OpaqueData);
         Assert.Equal(new ushort[] { 3, 1 },
             bank.LocalWaveMap.Select(static binding => binding.PointerWaveIndex));
     }
@@ -211,7 +211,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             mutate(data);
             var exception = Record.Exception(() => N64SoundToolsFxBank.Parse(data, pointerBank));
             Assert.IsType<InvalidDataException>(exception);
-            Assert.False(string.IsNullOrWhiteSpace(exception!.Message), name);
+            Assert.False(string.IsNullOrWhiteSpace(exception.Message), name);
             Assert.False(N64SoundToolsFxBank.TryParse(data, pointerBank, out var rejected), name);
             Assert.Null(rejected);
         }
@@ -235,8 +235,8 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
 
         Assert.Equal(int.MinValue, bank.Components[0].DefaultPriority);
         Assert.Equal(int.MaxValue, bank.Components[1].DefaultPriority);
-        Assert.Equal(new byte[] { 0 }, bank.Components[0].OpaqueData);
-        Assert.Equal(new byte[] { 0xFF }, bank.Components[1].OpaqueData);
+        Assert.Equal([0], bank.Components[0].OpaqueData);
+        Assert.Equal([0xFF], bank.Components[1].OpaqueData);
         Assert.Equal(new ushort[] { 2, 2 },
             bank.LocalWaveMap.Select(static binding => binding.PointerWaveIndex));
     }
@@ -410,7 +410,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
             indefiniteContinuation.Classification);
         Assert.Equal(1, indefiniteContinuation.RecognizedByteLength);
         Assert.Equal(18, indefiniteContinuation.UninterpretedAfterStopOffset);
-        Assert.Equal(new byte[] { 0xE2 }, indefiniteContinuation.UninterpretedAfterStopRaw);
+        Assert.Equal([0xE2], indefiniteContinuation.UninterpretedAfterStopRaw);
 
         var infiniteContinuation = Assert.IsType<N64SoundToolsFxContinuation>(
             N64SoundToolsFxContinuationResolver.Resolve(
@@ -1152,7 +1152,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         {
             var romPath = paths.FindSampleFile(expected.BuildName, expected.RomName);
             Assert.SkipWhen(romPath == null, $"{expected.BuildName} ROM sample not available");
-            var rom = File.ReadAllBytes(romPath!);
+            var rom = File.ReadAllBytes(romPath);
             Assert.True(N64AssetCarver.TryCarve(rom, out var assets));
             Assert.Equal(expected.AssetCount, assets.Count);
             totalAssets += assets.Count;
@@ -1605,7 +1605,7 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
                 Assert.Equal(1, trailingE2.RecognizedByteLength);
                 Assert.Equal(initialEvents[^1].EndOffset + 1,
                     trailingE2.UninterpretedAfterStopOffset);
-                Assert.Equal(new byte[] { 0xE2 }, trailingE2.UninterpretedAfterStopRaw);
+                Assert.Equal([0xE2], trailingE2.UninterpretedAfterStopRaw);
             }
 
             totalComponents += bank.ComponentCount;
@@ -1682,14 +1682,14 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         Assert.NotNull(paritySources);
 
         using var temp = new TempDirectory();
-        var fxPath = Path.Combine(temp.Path, paritySources!.FxBankSource);
+        var fxPath = Path.Combine(temp.Path, paritySources.FxBankSource);
         var pointerPath = Path.Combine(temp.Path, paritySources.PointerSource);
         var romJsonPath = Path.Combine(temp.Path, "rom.json");
         var explicitJsonPath = Path.Combine(temp.Path, "explicit.json");
         File.WriteAllBytes(fxPath, paritySources.FxBankData);
         File.WriteAllBytes(pointerPath, paritySources.PointerData);
         Assert.Equal(0, N64AudioFxInspectCommand.Execute(
-            parityRomPath!, null, romJsonPath, TestContext.Current.CancellationToken));
+            parityRomPath, null, romJsonPath, TestContext.Current.CancellationToken));
         Assert.Equal(0,
             N64AudioFxInspectCommand.Execute(
                 fxPath,
@@ -1715,16 +1715,23 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
     internal static byte[] BuildFxData(byte[][] componentPayloads, ushort[] localWaveMap)
     {
         if (componentPayloads.Length == 0 || componentPayloads.Any(static payload => payload.Length == 0))
+        {
             throw new ArgumentException("Synthetic BFX components must be nonempty.", nameof(componentPayloads));
+        }
+
         if (localWaveMap.Length == 0)
+        {
             throw new ArgumentException("Synthetic BFX local-wave map must be nonempty.", nameof(localWaveMap));
+        }
 
         var componentDataOffset = N64SoundToolsFxBank.HeaderSize +
                                   componentPayloads.Length * N64SoundToolsFxBank.ComponentEntrySize;
         var waveTableOffset = componentDataOffset + componentPayloads.Sum(static payload => payload.Length);
         if ((waveTableOffset & 1) != 0)
+        {
             throw new ArgumentException("Synthetic BFX component region must have even length.",
                 nameof(componentPayloads));
+        }
 
         var data = new byte[waveTableOffset + localWaveMap.Length * 2];
         WriteI32(data, 0x00, componentPayloads.Length);
@@ -1744,7 +1751,9 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         }
 
         for (var i = 0; i < localWaveMap.Length; i++)
+        {
             WriteU16(data, waveTableOffset + i * 2, localWaveMap[i]);
+        }
 
         return data;
     }
@@ -1804,7 +1813,9 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         N64SoundToolsFxContinuation[] continuations)
     {
         if (initialEvents.Length != continuations.Length)
+        {
             throw new ArgumentException("Initial-event and continuation counts differ.");
+        }
 
         // Culture-free corpus contract: raw 32-byte whole-BFX SHA and u16 BE
         // component count, followed by a fixed 29-byte record per component
@@ -1871,7 +1882,10 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
     private static void AppendUInt16BigEndian(List<byte> destination, int value)
     {
         if ((uint)value > ushort.MaxValue)
+        {
             throw new ArgumentOutOfRangeException(nameof(value));
+        }
+
         destination.Add((byte)(value >> 8));
         destination.Add((byte)value);
     }
@@ -1891,7 +1905,10 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         Assert.InRange(offset, 0, data.Length - length);
         var slice = data.AsSpan(offset, length).ToArray();
         if (expectedHex != null)
+        {
             Assert.Equal(expectedHex, Convert.ToHexString(slice));
+        }
+
         Assert.Equal(expectedSha256, Hash(slice));
         return slice;
     }
@@ -1951,7 +1968,9 @@ public sealed class N64SoundToolsFxBankTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 

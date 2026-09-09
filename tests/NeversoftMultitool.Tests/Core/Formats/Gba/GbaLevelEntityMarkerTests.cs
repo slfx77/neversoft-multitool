@@ -32,7 +32,7 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var hangar = Convert(rom, carve[0].Data, "Hangar");
@@ -54,7 +54,7 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
         // One mesh per category the cartridge's own gap table names, plus the
         // collectibles the positive type words select.
         var names = hangar.Meshes
-            .Select(m => m.Name ?? string.Empty)
+            .Select(m => m.Name)
             .Where(n => n.StartsWith("entity__", StringComparison.Ordinal))
             .Order()
             .ToList();
@@ -77,7 +77,7 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
         var offset = GbaLevelCarver.FindRecordOffset(rom, carve[1].Data);
         var grid = GbaCollisionSurface.TryLoad(rom, offset);
@@ -87,11 +87,14 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
         Assert.NotNull(entities);
 
         var checkedCount = 0;
-        foreach (var entity in entities!)
+        foreach (var entity in entities)
         {
             var cellX = entity.WorldX / GbaLevelEntityTable.RawUnitsPerCell;
             var cellY = entity.WorldY / GbaLevelEntityTable.RawUnitsPerCell;
-            if (cellX >= grid!.Width || cellY >= grid.Height) continue;
+            if (cellX >= grid.Width || cellY >= grid.Height)
+            {
+                continue;
+            }
 
             var u = entity.WorldX % GbaLevelEntityTable.RawUnitsPerCell
                 * GbaCollisionSurface.CellSpan / GbaLevelEntityTable.RawUnitsPerCell;
@@ -103,11 +106,13 @@ public sealed class GbaLevelEntityMarkerTests(TestPaths paths)
             // coarse sample does not bracket it.)
             var samples = grid.SampleCell(rom, cellX, cellY, 5);
             for (var j = 0; j < 5; j++)
-            for (var i = 0; i < 5; i++)
             {
-                var su = Math.Min(i * GbaCollisionSurface.CellSpan / 4, GbaCollisionSurface.CellSpan - 1);
-                var sv = Math.Min(j * GbaCollisionSurface.CellSpan / 4, GbaCollisionSurface.CellSpan - 1);
-                Assert.Equal(samples[j * 5 + i], grid.HeightAt(rom, cellX, cellY, su, sv));
+                for (var i = 0; i < 5; i++)
+                {
+                    var su = Math.Min(i * GbaCollisionSurface.CellSpan / 4, GbaCollisionSurface.CellSpan - 1);
+                    var sv = Math.Min(j * GbaCollisionSurface.CellSpan / 4, GbaCollisionSurface.CellSpan - 1);
+                    Assert.Equal(samples[j * 5 + i], grid.HeightAt(rom, cellX, cellY, su, sv));
+                }
             }
 
             // And the marker's own point evaluates to a real height.

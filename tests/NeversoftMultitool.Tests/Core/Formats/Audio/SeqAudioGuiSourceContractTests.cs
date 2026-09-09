@@ -115,10 +115,10 @@ public sealed class SeqAudioGuiSourceContractTests
         var execute = Method(cli, "internal static int Execute(");
         Assert.Contains("CancellationToken cancellationToken = default", execute);
         Assert.Contains(
-            "outputStems[fileIndex],\n                output,\n                sampleRate,\n                cancellationToken,\n                midiOptions)",
+            "outputStems[fileIndex],\n                output,\n                sampleRate,\n                cancellationToken: cancellationToken,\n                midiOptions: midiOptions)",
             execute);
         var convert = Method(cli, "private static AudioConvertResult ConvertFile(");
-        Assert.Contains("CancellationToken cancellationToken,\n        MidiRenderOptions midiOptions)", convert);
+        Assert.Contains("MidiRenderOptions midiOptions,\n        CancellationToken cancellationToken)", convert);
         Assert.Contains(
             "\".seq\" => SeqExtractor.ConvertToWav(file, outputDirectory, cancellationToken: cancellationToken)",
             convert);
@@ -161,8 +161,8 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.DoesNotContain("File.Exists", failure);
 
         var loading = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async Task LoadAudioPreview(");
-        // The same guard appears inside the catch (16 spaces) and again after it
-        // (12 spaces); the indentation is what separates them.
+        // The same guard appears inside the exception handler with sixteen spaces of indentation
+        // and after the handler with twelve spaces. Indentation distinguishes the two guards.
         var ordinaryFailure = Between(loading, "catch (Exception ex)",
             "\n            if (!IsCurrentPreview(item, cts, token))");
         AssertBefore(ordinaryFailure, "if (!IsCurrentPreview(item, cts, token))",
@@ -283,7 +283,11 @@ public sealed class SeqAudioGuiSourceContractTests
              directory != null;
              directory = directory.Parent)
         {
-            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
+                continue;
+            }
+
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }

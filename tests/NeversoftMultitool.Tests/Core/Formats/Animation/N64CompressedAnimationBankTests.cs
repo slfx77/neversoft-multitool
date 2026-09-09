@@ -25,7 +25,7 @@ public sealed class N64CompressedAnimationBankTests
         var bank = N64CompressedAnimationBank.TryParse(bytes);
 
         Assert.NotNull(bank);
-        var entry = Assert.Single(bank!.Entries);
+        var entry = Assert.Single(bank.Entries);
         Assert.Equal(12, entry.PoolOffset);
         Assert.Equal(3, entry.FrameCount);
         var animation = bank.DecodeSlot(0, 1);
@@ -55,7 +55,7 @@ public sealed class N64CompressedAnimationBankTests
         var bank = N64CompressedAnimationBank.TryParse(bytes);
 
         Assert.NotNull(bank);
-        Assert.Equal(PsxMeshFile.HierChunkV1Tag, bank!.ChunkTag);
+        Assert.Equal(PsxMeshFile.HierChunkV1Tag, bank.ChunkTag);
         var entry = Assert.Single(bank.Entries);
         Assert.Equal(12, entry.PoolOffset);
         Assert.Equal(2, entry.FrameCount);
@@ -90,7 +90,7 @@ public sealed class N64CompressedAnimationBankTests
         var bank = N64CompressedAnimationBank.TryParse(bytes);
 
         Assert.NotNull(bank);
-        Assert.Equal(1, Assert.Single(bank!.Entries).TweenFlag);
+        Assert.Equal(1, Assert.Single(bank.Entries).TweenFlag);
         var animation = bank.DecodeSlot(0, 1);
 
         Assert.Equal(new short[] { 0, 5, 10, 15, 20 },
@@ -111,8 +111,8 @@ public sealed class N64CompressedAnimationBankTests
         var bank = N64CompressedAnimationBank.TryParse(bytes);
 
         Assert.NotNull(bank);
-        Assert.Throws<InvalidDataException>(() => bank!.DecodeSlot(0, 1));
-        var second = bank!.DecodeSlot(1, 1);
+        Assert.Throws<InvalidDataException>(() => bank.DecodeSlot(0, 1));
+        var second = bank.DecodeSlot(1, 1);
         Assert.Equal(7, second.Channels[0, 3, 0]);
     }
 
@@ -125,7 +125,7 @@ public sealed class N64CompressedAnimationBankTests
         var bank = N64CompressedAnimationBank.TryParse(bytes);
 
         Assert.NotNull(bank);
-        var animation = bank!.DecodeSlot(0, 1);
+        var animation = bank.DecodeSlot(0, 1);
 
         Assert.Equal(11, animation.Channels[0, 3, 0]);
         Assert.Equal(22, animation.Channels[0, 4, 0]);
@@ -139,7 +139,7 @@ public sealed class N64CompressedAnimationBankTests
             BuildDirectShell([(1, 0, DirectMatrix(1, 2, 3))]));
 
         Assert.NotNull(bank);
-        var error = Assert.Throws<InvalidDataException>(() => bank!.DecodeSlot(0, int.MaxValue));
+        var error = Assert.Throws<InvalidDataException>(() => bank.DecodeSlot(0, int.MaxValue));
         Assert.Contains("overflowing payload size", error.Message, StringComparison.Ordinal);
     }
 
@@ -157,10 +157,10 @@ public sealed class N64CompressedAnimationBankTests
             (PsxMeshFile.HierChunkV2Tag, compressed)));
 
         Assert.NotNull(directLast);
-        Assert.Equal(PsxMeshFile.HierChunkV1Tag, directLast!.ChunkTag);
+        Assert.Equal(PsxMeshFile.HierChunkV1Tag, directLast.ChunkTag);
         Assert.Equal(44, directLast.DecodeSlot(0, 1).Channels[0, 3, 0]);
         Assert.NotNull(compressedLast);
-        Assert.Equal(PsxMeshFile.HierChunkV2Tag, compressedLast!.ChunkTag);
+        Assert.Equal(PsxMeshFile.HierChunkV2Tag, compressedLast.ChunkTag);
         Assert.Equal(1, compressedLast.DecodeSlot(0, 1).Channels[0, 0, 0]);
     }
 
@@ -210,8 +210,8 @@ public sealed class N64CompressedAnimationBankTests
         var bank = N64CompressedAnimationBank.TryParse(bytes);
 
         Assert.NotNull(bank);
-        Assert.Throws<InvalidDataException>(() => bank!.DecodeSlot(0, 1));
-        var second = bank!.DecodeSlot(1, 1);
+        Assert.Throws<InvalidDataException>(() => bank.DecodeSlot(0, 1));
+        var second = bank.DecodeSlot(1, 1);
         Assert.Equal(7, second.Channels[0, 0, 0]);
     }
 
@@ -312,7 +312,10 @@ public sealed class N64CompressedAnimationBankTests
         ];
         var bytes = new byte[PsxAnimDecoder.DirectMatrixStrideBytes];
         for (var index = 0; index < cells.Length; index++)
+        {
             BinaryPrimitives.WriteInt16BigEndian(bytes.AsSpan(index * 2), cells[index]);
+        }
+
         return bytes;
     }
 

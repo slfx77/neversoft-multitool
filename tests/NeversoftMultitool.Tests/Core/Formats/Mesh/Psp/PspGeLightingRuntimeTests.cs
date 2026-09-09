@@ -15,7 +15,7 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
         Assert.SkipWhen(!File.Exists(path), "Remix BOOT.BIN unavailable");
         var boot = File.ReadAllBytes(path);
         // Same physical executable as PspGeTextureRuntimeTests. This pin proves
-        // only Remix's model-pass setup; neither P8 executable inherits it.
+        // only Remix's model-pass setup, neither P8 executable inherits it.
         Assert.Equal("4E364336019F3B561468935B0B5A2E58E30C5EABF6D912A680B67D730AB8FCB1", Hash(boot));
         Assert.Equal("3C660631706BBD8D0A649E2D916E6407835EFC38066D29CEA14CC5C679A8F65E",
             Hash(boot.AsSpan(0x80 + 0x78850, 0x35C)));
@@ -36,7 +36,7 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
         AssertEmission(boot, 0x789DC, 0x3C055300, 0x789E4, 0x24A50003, 0x789EC); // vertex ambient+diffuse
         AssertEmission(boot, 0x789F4, 0x3C055E00, 0x789FC, 0x24A50001, 0x78A04); // separate specular
 
-        // Per-light ambient RGB zero for all four lights; global ambient alpha
+        // Per-light ambient RGB zero for all four lights, global ambient alpha
         // FF. Lights0/1/2 are enabled, light3 is explicitly disabled.
         AssertEmission(boot, 0x78A0C, 0x3C058F00, null, null, 0x78A18);
         AssertEmission(boot, 0x78A20, 0x3C059200, null, null, 0x78A2C);
@@ -53,9 +53,9 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
         // 78AD8 with r_info 00010005/00010006/00010006 (segment 0 HI16/LO16
         // relative to segment 1). The encoded 61CB8 is therefore a segment-1
         // offset, not a runtime VA. Segment 1 has vaddr 2742D8, filesz 1A14,
-        // memsz 716C8; this offset lies in its non-file-backed BSS. Neither a
+        // memsz 716C8, this offset lies in its non-file-backed BSS. Neither a
         // resolved runtime address, state owner nor live values are proved.
-        // Runtime ambient RGB floats are scaled/truncated/packed into GE5C;
+        // Runtime ambient RGB floats are scaled/truncated/packed into GE5C,
         // source RGBA4444 is therefore not an already-lit primary color.
         (int Address, uint Instruction)[] runtimeAmbient =
         [
@@ -80,14 +80,17 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
             (0x78BA8, 0xAC850000) // sw a1,0(a0)
         ];
         foreach (var (address, instruction) in runtimeAmbient)
+        {
             Assert.Equal(instruction, Word(boot, address));
+        }
+
         Assert.Equal(128f, BitConverter.Int32BitsToSingle(0x43000000));
 
         // The following loop proves three directional diffuse+specular light
         // types (5F..61 = 1), diffuse RGB emitted at 90/93/96 from live floats
         // scaled by 128, and float24 directions at 63..6B in X,-Z,Y order.
         // It does not prove those runtime values, their asset ownership, or the
-        // separate specular-light colors; do not replace them with guessed defaults.
+        // separate specular-light colors, do not replace them with guessed defaults.
         // PSPSDK sceGuLight / PPSSPP GPUState decode type in bits 8..9 and
         // computation in bits 0..1. This pin is Remix-only, not a P8 promotion.
         (int Address, uint Instruction)[] runtimeLights =
@@ -138,7 +141,9 @@ public sealed class PspGeLightingRuntimeTests(TestPaths paths)
             (0x78D2C, 0x26940020) // delay slot: addiu s4,s4,20
         ];
         foreach (var (address, instruction) in runtimeLights)
+        {
             Assert.Equal(instruction, Word(boot, address));
+        }
     }
 
     private static void AssertPrxLightStateRelocations(byte[] boot)

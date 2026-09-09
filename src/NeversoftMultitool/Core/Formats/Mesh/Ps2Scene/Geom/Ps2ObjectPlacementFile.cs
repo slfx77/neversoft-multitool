@@ -25,7 +25,7 @@ public static class Ps2ObjectPlacementFile
     ///     <c>.rnb</c> payloads are expected to return false with a populated
     ///     <paramref name="skipReason" />.
     /// </summary>
-    public static bool TryParse(byte[] data, out ObjectPlacementFile? result, out string skipReason)
+    public static bool TryParse(byte[]? data, out ObjectPlacementFile? result, out string skipReason)
     {
         result = null;
         skipReason = string.Empty;
@@ -144,13 +144,6 @@ public static class Ps2ObjectPlacementFile
         public required int Offset { get; init; }
         public required uint Flag { get; init; }
         public required IReadOnlyList<PlacementItem> Items { get; init; }
-
-        /// <summary>
-        ///     Center derived under the legacy item-0 AABB interpretation. Empty when the block has no items.
-        /// </summary>
-        public Vector3 AabbCenter => Items.Count > 0
-            ? (Items[0].BboxMin + Items[0].BboxMax) * 0.5f
-            : Vector3.Zero;
     }
 
     public sealed record PlacementItem

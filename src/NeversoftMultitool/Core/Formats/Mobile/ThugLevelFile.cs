@@ -149,7 +149,9 @@ public sealed class ThugLevelFile
                 var paramC = (sbyte)objects[objectOffset++];
                 var flags = type switch
                 {
-                    0 => (byte)(rawFlags | 128), 33 or 35 => (byte)(rawFlags | 2), _ => rawFlags
+                    0 => (byte)(rawFlags | 128),
+                    33 or 35 => (byte)(rawFlags | 2),
+                    _ => rawFlags
                 };
                 var animation = type switch { 0 => 0, >= 27 and <= 31 => type + 10, _ => 1 };
                 if (animation >= sprites.AnimationOffsets.Count || type >= sprites.Sprites.Count)

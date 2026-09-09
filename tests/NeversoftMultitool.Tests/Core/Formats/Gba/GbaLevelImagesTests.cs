@@ -177,7 +177,7 @@ public sealed class GbaLevelImagesTests(TestPaths paths)
     {
         var path = paths.FindSampleFiles(build, "*.gba").FirstOrDefault();
         Assert.SkipWhen(path == null, $"{build} ROM sample not available");
-        var rom = File.ReadAllBytes(path!);
+        var rom = File.ReadAllBytes(path);
         Assert.Equal(expected, GbaLevelImages.FindLevels(rom).Count);
     }
 }

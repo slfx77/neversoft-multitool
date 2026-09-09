@@ -17,7 +17,10 @@ internal static class GsOracleGoldenData
     {
         var goldenRoot = new TestPaths().GoldenFilesDir;
         if (goldenRoot == null)
+        {
             return null;
+        }
+
         var dir = Path.Combine(goldenRoot, "GsOracle");
         return System.IO.Directory.Exists(dir) ? dir : null;
     });
@@ -35,7 +38,9 @@ internal static class GsOracleGoldenData
             var report = JsonSerializer.Deserialize(
                 File.ReadAllText(path), GsOracleJsonContext.Default.GsOracleReport);
             if (report != null)
+            {
                 yield return (Path.GetFileName(path).Split('.')[0], report);
+            }
         }
     }
 
@@ -48,7 +53,9 @@ internal static class GsOracleGoldenData
             var report = JsonSerializer.Deserialize(
                 File.ReadAllText(path), GsOracleJsonContext.Default.GsTextureOracleReport);
             if (report != null)
+            {
                 yield return (Path.GetFileName(path).Split('.')[0], report);
+            }
         }
     }
 }

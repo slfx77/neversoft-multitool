@@ -374,7 +374,7 @@ internal static class NdsAnimatedModelWriter
     }
 
     /// <summary>Conjugates a native (Z-up) transform into glTF's Y-up space.</summary>
-    private static Matrix4x4 Convert(in Matrix4x4 native)
+    private static Matrix4x4 Convert(Matrix4x4 native)
     {
         return BasisInverse * native * Basis;
     }

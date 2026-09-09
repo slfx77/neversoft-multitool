@@ -1,4 +1,4 @@
-﻿using System.CommandLine;
+using System.CommandLine;
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.GsDump;
 using Spectre.Console;
@@ -121,8 +121,7 @@ public static class GsDumpCommand
         command.Options.Add(dumpVerticesOption);
 
         command.SetAction((parseResult, cancellationToken) =>
-        {
-            return Task.FromResult(Execute(
+            Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(pngOption),
@@ -143,8 +142,7 @@ public static class GsDumpCommand
                 parseResult.GetValue(dumpVramRegionOption),
                 parseResult.GetValue(dumpFbpBuffersOption),
                 parseResult.GetValue(dumpVerticesOption),
-                cancellationToken));
-        });
+                cancellationToken)));
 
         return command;
     }
@@ -324,7 +322,7 @@ public static class GsDumpCommand
     {
         return paths
             .GroupBy(
-                static path => Path.GetFileNameWithoutExtension(path) ?? string.Empty,
+                static path => Path.GetFileNameWithoutExtension(path),
                 StringComparer.Ordinal)
             .Where(static group => group.Count() > 1)
             .Select(static group => group.Key)
@@ -394,8 +392,7 @@ public static class GsDumpCommand
                 $"nonblack={report.Render.PresentedFramebufferNonBlackPixels:N0}");
         }
 
-        if (report.Render.PresentationFitApplied &&
-            report.Render.PresentationReferenceBounds != null)
+        if (report.Render is { PresentationFitApplied: true, PresentationReferenceBounds: not null })
         {
             var bounds = report.Render.PresentationReferenceBounds;
             AnsiConsole.MarkupLine(

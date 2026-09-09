@@ -18,10 +18,10 @@ public sealed class ThugGameMidletSceneRendererTests
         Assert.Equal(80, view.Height);
         Assert.Equal(0, view.CameraX);
         Assert.Equal(0, view.PlayerInstanceIndex);
-        Assert.Equal(new[] { 1 }, view.CandidateOrder);
+        Assert.Equal([1], view.CandidateOrder);
         Assert.Equal(2, view.VisibleDraws.Count(item => item.Kind == "object"));
-        Assert.Single(view.VisibleDraws.Where(item => item.Kind == "player"));
-        Assert.Equal(new[] { 66, 68 },
+        Assert.Single(view.VisibleDraws, item => item.Kind == "player");
+        Assert.Equal([66, 68],
             view.VisibleDraws.Where(item => item.Kind == "object").Select(item => item.ClipX));
         AssertPixel(view, 64, 79, [0, 255, 37, 255]);
         AssertPixel(view, 65, 79, [1, 254, 37, 255]);
@@ -40,9 +40,9 @@ public sealed class ThugGameMidletSceneRendererTests
         var scene = ThugGameMidletSceneFile.Parse(fixture.Resource);
         var view = ThugGameMidletSceneRenderer.Render(scene,
             ThugGameMidletSpriteFile.Parse(skater.Box, skater.Seq, scene.ResourceFile), 0);
-        Assert.Equal(new[] { 1 }, view.HiddenInitialAlternates);
+        Assert.Equal([1], view.HiddenInitialAlternates);
         Assert.Equal(256, scene.Instances[1].StateBits);
-        Assert.Empty(view.VisibleDraws.Where(item => item.Kind == "object"));
+        Assert.DoesNotContain(view.VisibleDraws, item => item.Kind == "object");
         AssertPixel(view, 66, 79, [32, 32, 224, 255]);
     }
 
@@ -56,10 +56,21 @@ public sealed class ThugGameMidletSceneRendererTests
     {
         var (fixture, skater) = ViewFixture();
         if (kind == "player")
+        {
             BinaryPrimitives.WriteInt32LittleEndian(
                 fixture.Resource.AsSpan(4 + fixture.Offsets["definitions"] + 22 + 15), 4);
-        if (kind == "image") fixture.Write8("definitions", 3, 0);
-        if (kind == "stride") fixture.Write16("definitions", 3 + 9, 0);
+        }
+
+        if (kind == "image")
+        {
+            fixture.Write8("definitions", 3, 0);
+        }
+
+        if (kind == "stride")
+        {
+            fixture.Write16("definitions", 3 + 9, 0);
+        }
+
         var scene = ThugGameMidletSceneFile.Parse(fixture.Resource);
         var sprites = ThugGameMidletSpriteFile.Parse(skater.Box, skater.Seq, scene.ResourceFile);
         Assert.Throws<InvalidDataException>(() => ThugGameMidletSceneRenderer.Render(scene, sprites,
@@ -70,9 +81,17 @@ public sealed class ThugGameMidletSceneRendererTests
     {
         var fixture = GameMidletSceneFixture.Create();
         var skater = GameMidletFixture.Create();
-        for (var i = 0; i < 32; i++) skater.Box[1 + i * 10 + 5] = 20; // Native origin Y = 21-20 = 1.
+        for (var i = 0; i < 32; i++)
+        {
+            skater.Box[1 + i * 10 + 5] = 20; // Native origin Y = 21-20 = 1.
+        }
+
         fixture.Write8("definitions", 3, 1);
-        for (var i = 0; i < 7; i++) fixture.Write16("definitions", 4 + i * 2, new short[] { 0, 0, 2, 1, 2, 1, 1 }[i]);
+        for (var i = 0; i < 7; i++)
+        {
+            fixture.Write16("definitions", 4 + i * 2, new short[] { 0, 0, 2, 1, 2, 1, 1 }[i]);
+        }
+
         BinaryPrimitives.WriteInt32LittleEndian(fixture.Resource.AsSpan(4 + fixture.Offsets["definitions"] + 22 + 15),
             1);
         fixture.Write8("backgrounds", 3, 64); // Retained but explicitly suppressed by native flag.

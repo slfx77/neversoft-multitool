@@ -143,8 +143,11 @@ public sealed class ZodiacPedestrianBankTests(TestPaths paths)
             Assert.Equal(Int(row, "draws"), rendered.Draws.Count);
             using var stream = new MemoryStream();
             foreach (var draw in rendered.Draws)
+            {
                 Words(stream, draw.Component, draw.Row, draw.Column, draw.SourceOffset, draw.X, draw.Y,
                     draw.FlipX ? 1 : 0, draw.FlipY ? 1 : 0);
+            }
+
             Assert.Equal(row.GetProperty("drawSha256").GetString(), Hash(stream.ToArray()));
             views++;
             pixels += rendered.Bounds.Width * rendered.Bounds.Height;
@@ -163,28 +166,30 @@ public sealed class ZodiacPedestrianBankTests(TestPaths paths)
         using var golden = Golden();
         var total = 0;
         foreach (var row in golden.RootElement.GetProperty("configs").EnumerateArray())
-        foreach (var clip in row.GetProperty("clips").EnumerateArray())
         {
-            var count = Int(clip, "samples");
-            var updates = Enumerable.Range(0, count).ToArray();
-            var timeline = source.SampleClip(Int(row, "index"), Int(clip, "index"), updates,
-                token: TestContext.Current.CancellationToken);
-            Assert.False(timeline.StepOverridden);
-            Assert.Equal(Int(clip, "step"), timeline.Step);
-            Assert.Equal(ZodiacPedestrianBank.TimingPolicy, timeline.TimingPolicy);
-            using var stream = new MemoryStream();
-            foreach (var sample in timeline.Samples)
+            foreach (var clip in row.GetProperty("clips").EnumerateArray())
             {
-                Assert.Equal("selected", sample.Status);
-                Assert.True(sample.WithinClip);
-                Assert.Equal(clip.GetProperty("drawFlags").GetUInt32(), sample.DrawFlags);
-                Words(stream, sample.Update, sample.State.Cursor, sample.State.Step, sample.State.CrossedEnd ? 1 : 0,
-                    sample.Tick, sample.FrameReferenceIndex, sample.PhysicalFrameIndex!.Value,
-                    sample.FrameOffset!.Value);
-            }
+                var count = Int(clip, "samples");
+                var updates = Enumerable.Range(0, count).ToArray();
+                var timeline = source.SampleClip(Int(row, "index"), Int(clip, "index"), updates,
+                    token: TestContext.Current.CancellationToken);
+                Assert.False(timeline.StepOverridden);
+                Assert.Equal(Int(clip, "step"), timeline.Step);
+                Assert.Equal(ZodiacPedestrianBank.NativeTimingPolicy, timeline.TimingPolicy);
+                using var stream = new MemoryStream();
+                foreach (var sample in timeline.Samples)
+                {
+                    Assert.Equal("selected", sample.Status);
+                    Assert.True(sample.WithinClip);
+                    Assert.Equal(clip.GetProperty("drawFlags").GetUInt32(), sample.DrawFlags);
+                    Words(stream, sample.Update, sample.State.Cursor, sample.State.Step, sample.State.CrossedEnd ? 1 : 0,
+                        sample.Tick, sample.FrameReferenceIndex, sample.PhysicalFrameIndex!.Value,
+                        sample.FrameOffset!.Value);
+                }
 
-            Assert.Equal(clip.GetProperty("stateSha256").GetString(), Hash(stream.ToArray()));
-            total += timeline.Samples.Count;
+                Assert.Equal(clip.GetProperty("stateSha256").GetString(), Hash(stream.ToArray()));
+                total += timeline.Samples.Count;
+            }
         }
 
         Assert.Equal(46158, total);
@@ -199,21 +204,21 @@ public sealed class ZodiacPedestrianBankTests(TestPaths paths)
         var before = source.Render(0, 0);
         var pixelHash = Hash(before.Rgba);
         var configBytes = source.Configs[0].Source.Data;
-        prc.AsSpan().Fill(0);
-        bank.AsSpan().Fill(0);
-        before.Rgba.AsSpan().Fill(0);
-        configBytes.AsSpan().Fill(0);
+        prc.AsSpan().Clear();
+        bank.AsSpan().Clear();
+        before.Rgba.AsSpan().Clear();
+        configBytes.AsSpan().Clear();
         var exported = source.ReadBankBytes();
-        exported.AsSpan().Fill(0);
+        exported.AsSpan().Clear();
         Assert.Equal(pixelHash, Hash(source.Render(0, 0).Rgba));
         Assert.Equal(ZodiacPedestrianBank.SupportedBankSha256, Hash(source.ReadBankBytes()));
         Assert.NotEqual(configBytes, source.Configs[0].Source.Data);
         var configList = Assert.IsAssignableFrom<IList<ZodiacPedestrianBank.Config>>(source.Configs);
         Assert.True(configList.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => configList.Clear());
-        var componentList = Assert.IsAssignableFrom<IList<ZodiacPedestrianBank.Component>>(source.Frames[0].Components);
+        Assert.Throws<NotSupportedException>(configList.Clear);
+        var componentList = Assert.IsAssignableFrom<IList<ZodiacPedestrianBank.SpriteComponent>>(source.Frames[0].Components);
         Assert.True(componentList.IsReadOnly);
-        Assert.Throws<NotSupportedException>(() => componentList.Clear());
+        Assert.Throws<NotSupportedException>(componentList.Clear);
     }
 
     [CorpusFact]
@@ -266,8 +271,8 @@ public sealed class ZodiacPedestrianBankTests(TestPaths paths)
             ZodiacPedestrianBank.Advance(new ZodiacPedestrianBank.ClockState(int.MaxValue, 1, true), 7, 0));
         Assert.Equal(new ZodiacPedestrianBank.ClockState(11, 0, true),
             ZodiacPedestrianBank.Advance(new ZodiacPedestrianBank.ClockState(11, 0, true), 0, 0));
-        Assert.Throws<ArgumentNullException>(() => ZodiacPedestrianBank.Load(null!, []));
-        Assert.Throws<ArgumentNullException>(() => ZodiacPedestrianBank.Load([], null!));
+        Assert.Throws<ArgumentNullException>(() => ZodiacPedestrianBank.Load(null!, [], TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => ZodiacPedestrianBank.Load([], null!, TestContext.Current.CancellationToken));
         using var token = new CancellationTokenSource();
         token.Cancel();
         Assert.Throws<OperationCanceledException>(() => ZodiacPedestrianBank.Load([], [], token.Token));
@@ -330,6 +335,10 @@ public sealed class ZodiacPedestrianBankTests(TestPaths paths)
         public int Count => 1;
         public int this[int index] => 0;
 
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S2190",
+            Justification = "This hostile enumerator is intentionally unbounded to verify the operation's enumeration budget despite Count reporting one.")]
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "IteratorNeverReturns",
+            Justification = "The hostile infinite enumerator verifies that the operation enforces its enumeration budget despite Count reporting one.")]
         public IEnumerator<int> GetEnumerator()
         {
             while (true)

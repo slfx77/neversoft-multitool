@@ -2,7 +2,7 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 
 internal static class Ps2TexSwizzlePageMappingBuilder
 {
-    private static readonly bool[,] CanConv4to32Table =
+    private static readonly bool[,] CanConv4To32Table =
     {
         { false, false, false, false, false, false, false, false, false, false },
         { false, false, false, false, false, false, false, false, false, false },
@@ -18,7 +18,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
 
     // Decompiled from DAT_0049a968 / FUN_001c8ac8. THAW PS2 does not use the same
     // sparse eligibility gate for the 8-bit family as the 4-bit Conv4-to-32 path.
-    private static readonly bool[,] CanConv8to32Table =
+    private static readonly bool[,] CanConv8To32Table =
     {
         { false, false, false, false, false, false, false, false, false, false },
         { false, false, false, false, false, false, false, false, false, false },
@@ -32,21 +32,21 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         { false, false, false, false, false, false, false, true, true, true }
     };
 
-    internal static bool CanConv4to32(int width, int height)
+    internal static bool CanConv4To32(int width, int height)
     {
         var tw = NumBits(width) - 1;
         var th = NumBits(height) - 1;
-        return tw >= 0 && tw < 10 && th >= 0 && th < 10 && CanConv4to32Table[th, tw];
+        return tw is >= 0 and < 10 && th is >= 0 and < 10 && CanConv4To32Table[th, tw];
     }
 
-    internal static bool CanConv8to32(int width, int height)
+    internal static bool CanConv8To32(int width, int height)
     {
         var tw = NumBits(width) - 1;
         var th = NumBits(height) - 1;
-        return tw >= 0 && tw < 10 && th >= 0 && th < 10 && CanConv8to32Table[th, tw];
+        return tw is >= 0 and < 10 && th is >= 0 and < 10 && CanConv8To32Table[th, tw];
     }
 
-    internal static int[] BuildConv8to32Mapping(int width, int height)
+    internal static int[] BuildConv8To32Mapping(int width, int height)
     {
         const int psmt8PageW = 128;
         const int psmt8PageH = 64;
@@ -110,7 +110,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     }
                 }
 
-                var outputPage = PageConv8to32(inputPage);
+                var outputPage = PageConv8To32(inputPage);
 
                 for (var k = 0; k < nOutputHeight; k++)
                 {
@@ -132,7 +132,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         return output;
     }
 
-    internal static int[] BuildConv4to32Mapping(int width, int height)
+    internal static int[] BuildConv4To32Mapping(int width, int height)
     {
         const int psmt4PageW = 128;
         const int psmt4PageH = 128;
@@ -197,7 +197,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                     }
                 }
 
-                var outputPage = PageConv4to32(inputPage);
+                var outputPage = PageConv4To32(inputPage);
 
                 for (var k = 0; k < nOutputHeight; k++)
                 {
@@ -231,7 +231,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         return bits;
     }
 
-    private static int[] PageConv8to32(int[] inputPage)
+    private static int[] PageConv8To32(int[] inputPage)
     {
         const int psmt8BlockW = 16;
         const int psmt8BlockH = 16;
@@ -243,15 +243,15 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         const int nHeight = 4;
 
         int[] blockTable8 =
-        {
+        [
             0, 1, 4, 5, 16, 17, 20, 21, 2, 3, 6, 7, 18, 19, 22, 23, 8, 9, 12, 13, 24, 25, 28, 29, 10, 11, 14, 15, 26,
             27, 30, 31
-        };
+        ];
         int[] blockTable32 =
-        {
+        [
             0, 1, 4, 5, 16, 17, 20, 21, 2, 3, 6, 7, 18, 19, 22, 23, 8, 9, 12, 13, 24, 25, 28, 29, 10, 11, 14, 15, 26,
             27, 30, 31
-        };
+        ];
 
         var index32H = new int[32];
         var index32V = new int[32];
@@ -286,7 +286,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                 }
 
                 var inBlockNb = blockTable8[bi * nWidth + bj];
-                var outputBlock = BlockConv8to32(inputBlock);
+                var outputBlock = BlockConv8To32(inputBlock);
 
                 var outBaseRow = psmct32BlockH * index32V[inBlockNb];
                 var outBaseCol = index32H[inBlockNb] * psmct32BlockW * 4;
@@ -307,10 +307,10 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         return outputPage;
     }
 
-    private static int[] BlockConv8to32(int[] input)
+    private static int[] BlockConv8To32(int[] input)
     {
         int[] lut =
-        {
+        [
             0, 36, 8, 44, 1, 37, 9, 45, 2, 38, 10, 46, 3, 39, 11, 47,
             4, 32, 12, 40, 5, 33, 13, 41, 6, 34, 14, 42, 7, 35, 15, 43,
             16, 52, 24, 60, 17, 53, 25, 61, 18, 54, 26, 62, 19, 55, 27, 63,
@@ -319,7 +319,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
             0, 36, 8, 44, 1, 37, 9, 45, 2, 38, 10, 46, 3, 39, 11, 47,
             20, 48, 28, 56, 21, 49, 29, 57, 22, 50, 30, 58, 23, 51, 31, 59,
             16, 52, 24, 60, 17, 53, 25, 61, 18, 54, 26, 62, 19, 55, 27, 63
-        };
+        ];
 
         var output = new int[256];
         var index1 = 0;
@@ -339,7 +339,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         return output;
     }
 
-    private static int[] PageConv4to32(int[] inputPage)
+    private static int[] PageConv4To32(int[] inputPage)
     {
         const int psmt4BlockW = 32;
         const int psmt4BlockH = 16;
@@ -352,15 +352,15 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         const int outputBlockRowNibbles = psmct32BlockW * 4 * 2;
 
         int[] blockTable4 =
-        {
+        [
             0, 2, 8, 10, 1, 3, 9, 11, 4, 6, 12, 14, 5, 7, 13, 15, 16, 18, 24, 26, 17, 19, 25, 27, 20, 22, 28, 30, 21,
             23, 29, 31
-        };
+        ];
         int[] blockTable32 =
-        {
+        [
             0, 1, 4, 5, 16, 17, 20, 21, 2, 3, 6, 7, 18, 19, 22, 23, 8, 9, 12, 13, 24, 25, 28, 29, 10, 11, 14, 15, 26,
             27, 30, 31
-        };
+        ];
 
         var index32H = new int[32];
         var index32V = new int[32];
@@ -395,7 +395,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
                 }
 
                 var inBlockNb = blockTable4[bi * nWidth + bj];
-                var outputBlock = BlockConv4to32(inputBlock);
+                var outputBlock = BlockConv4To32(inputBlock);
 
                 var outBaseRow = psmct32BlockH * index32V[inBlockNb];
                 var outBaseCol = index32H[inBlockNb] * outputBlockRowNibbles;
@@ -416,10 +416,10 @@ internal static class Ps2TexSwizzlePageMappingBuilder
         return outputPage;
     }
 
-    private static int[] BlockConv4to32(int[] input)
+    private static int[] BlockConv4To32(int[] input)
     {
         int[] lut =
-        {
+        [
             0, 68, 8, 76, 16, 84, 24, 92,
             1, 69, 9, 77, 17, 85, 25, 93,
             2, 70, 10, 78, 18, 86, 26, 94,
@@ -452,7 +452,7 @@ internal static class Ps2TexSwizzlePageMappingBuilder
             33, 101, 41, 109, 49, 117, 57, 125,
             34, 102, 42, 110, 50, 118, 58, 126,
             35, 103, 43, 111, 51, 119, 59, 127
-        };
+        ];
 
         var output = new int[512];
         var outIdx = 0;

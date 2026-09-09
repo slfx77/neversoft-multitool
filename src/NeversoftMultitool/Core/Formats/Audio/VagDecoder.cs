@@ -267,7 +267,6 @@ public static class VagDecoder
             return false;
         }
 
-        var version = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
         var dataSize = BinaryPrimitives.ReadInt32BigEndian(data[12..]);
         var sampleRate = BinaryPrimitives.ReadInt32BigEndian(data[16..]);
 
@@ -284,11 +283,11 @@ public static class VagDecoder
             ? Encoding.ASCII.GetString(nameSpan[..nameEnd])
             : Encoding.ASCII.GetString(nameSpan).TrimEnd('\0');
 
-        header = new VagHeader(version, dataSize, sampleRate, name.Length > 0 ? name : null);
+        header = new VagHeader(dataSize, sampleRate, name.Length > 0 ? name : null);
         return true;
     }
 
-    private readonly record struct VagHeader(int Version, int DataSize, int SampleRate, string? Name);
+    private readonly record struct VagHeader(int DataSize, int SampleRate, string? Name);
 
     public sealed record VagProbeResult(
         int SampleRate,

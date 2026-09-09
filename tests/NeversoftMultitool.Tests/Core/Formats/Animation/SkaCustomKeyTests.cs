@@ -315,7 +315,9 @@ public class SkaCustomKeyTests
         foreach (var key in keys)
         {
             if ((key.Payload.Length & 3) != 0)
+            {
                 throw new ArgumentException("Synthetic custom-key payload must be four-byte aligned", nameof(keys));
+            }
 
             WriteU32(data, offset, key.Timestamp, bigEndian);
             WriteU32(data, offset + 4, key.Type, bigEndian);
@@ -342,17 +344,25 @@ public class SkaCustomKeyTests
     private static void WriteU16(byte[] data, int offset, ushort value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), value);
+        }
     }
 
     private static void WriteU32(byte[] data, int offset, uint value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+        }
     }
 
     private static void WriteF32(byte[] data, int offset, float value, bool bigEndian)

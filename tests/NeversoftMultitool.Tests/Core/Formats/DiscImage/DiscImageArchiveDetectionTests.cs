@@ -24,8 +24,6 @@ public sealed class DiscImageArchiveDetectionTests : IDisposable
         {
             /* best-effort test cleanup */
         }
-
-        GC.SuppressFinalize(this);
     }
 
     [Fact]

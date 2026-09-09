@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 public static class SmafPortableFmRenderer
 {
     public const int SampleRate = 48000;
-    public const string Model = "PortableSmafFm1";
+    public const string RenderModel = "PortableSmafFm1";
     public const string ExpectedTableSha256 = "7b45e7970e1a347a48819046e18f3dd070f515901f94724fd6cdaf5c237cf18e";
 
     public const string Notice =
@@ -52,14 +52,14 @@ public static class SmafPortableFmRenderer
     public static IReadOnlyList<int> AttackDurations { get; } = Array.AsReadOnly(AttackSamples);
     public static IReadOnlyList<int> DecayDurations { get; } = Array.AsReadOnly(DecaySamples);
     public static IReadOnlyList<int> ReleaseDurations { get; } = Array.AsReadOnly(ReleaseSamples);
-    public static string TableSha256 { get; } = HashTables();
+    public static string SynthesisTableSha256 { get; } = HashTables();
 
     public static Result Render(SmafFile file, Stream output, Limits? limits = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(output);
         token.ThrowIfCancellationRequested();
-        if (TableSha256 != ExpectedTableSha256)
+        if (SynthesisTableSha256 != ExpectedTableSha256)
         {
             throw new NotSupportedException("This runtime does not reproduce the declared portable FM lookup tables.");
         }
@@ -215,8 +215,8 @@ public static class SmafPortableFmRenderer
         }
 
         Flush();
-        return new Result(Model, SampleRate, 2, frames, timeline.DurationMilliseconds, frames - sourceFrames, steps,
-            Convert.ToHexStringLower(hash.GetHashAndReset()), TableSha256, timeline,
+        return new Result(RenderModel, SampleRate, 2, frames, timeline.DurationMilliseconds, frames - sourceFrames, steps,
+            Convert.ToHexStringLower(hash.GetHashAndReset()), SynthesisTableSha256, timeline,
             timeline.Commands.Where(c => c.Kind is "direct_on" or "direct_off")
                 .Select(c => ConvertPitch(c.Key, c.Order)).ToArray());
     }
@@ -247,16 +247,14 @@ public static class SmafPortableFmRenderer
                 throw Invalid("Portable model supports serial two-operator voices with basic octave1");
             }
 
-            foreach (var op in voice.Operators)
-            {
-                if (op.Multiplier is < 0 or > 15 || op.Waveform is < 0 or > 7 || op.TotalLevel is < 0 or > 63 ||
+            if (voice.Operators.Any(op =>
+                    op.Multiplier is < 0 or > 15 || op.Waveform is < 0 or > 7 || op.TotalLevel is < 0 or > 63 ||
                     op.KeyScaleLevel is < 0 or > 3 || op.KeyScaleRate is < 0 or > 1 || op.Vibrato is < 0 or > 1 ||
                     op.EnvelopeType is < 0 or > 1 || op.Sustain is < 0 or > 1 || op.AmplitudeModulation is < 0 or > 1 ||
                     op.AttackRate is < 0 or > 15 || op.DecayRate is < 0 or > 15 || op.ReleaseRate is < 0 or > 15 ||
-                    op.SustainLevel is < 0 or > 15 || op.VibratoDepth is < 0 or > 3 || op.AmplitudeDepth is < 0 or > 3)
-                {
-                    throw Invalid("Invalid authored operator parameter");
-                }
+                    op.SustainLevel is < 0 or > 15 || op.VibratoDepth is < 0 or > 3 || op.AmplitudeDepth is < 0 or > 3))
+            {
+                throw Invalid("Invalid authored operator parameter");
             }
         }
     }
@@ -399,76 +397,69 @@ public static class SmafPortableFmRenderer
         public int Volume = 100, Expression = 127, Pan = 64, Modulation;
     }
 
-    private sealed class Voice
+    private sealed class Voice(SmafFile.Voice patch, uint initialPitch)
     {
-        private readonly int feedback;
-        private readonly uint lfoStep;
-        private readonly Operator modulator, carrier;
-        private uint lfoPhase;
-        private int previous, prior;
+        private readonly int _feedback = patch.Feedback;
+        private readonly uint _lfoStep = (uint)(((long)(patch.Lfo + 1) * 2 * 4294967296 + SampleRate / 2) / SampleRate);
+        private readonly Operator _modulator = new(patch.Operators[0], initialPitch);
+        private readonly Operator _carrier = new(patch.Operators[1], initialPitch);
+        private uint _lfoPhase;
+        private int _previous, _prior;
 
-        public Voice(SmafFile.Voice patch, uint pitch)
-        {
-            feedback = patch.Feedback;
-            lfoStep = (uint)(((long)(patch.Lfo + 1) * 2 * 4294967296 + SampleRate / 2) / SampleRate);
-            modulator = new Operator(patch.Operators[0], pitch);
-            carrier = new Operator(patch.Operators[1], pitch);
-        }
-
-        public bool Active => carrier.Active;
+        public bool Active => _carrier.Active;
 
         public void SetPitch(uint pitch)
         {
-            modulator.SetPitch(pitch);
-            carrier.SetPitch(pitch);
+            _modulator.SetPitch(pitch);
+            _carrier.SetPitch(pitch);
         }
 
         public void KeyOff()
         {
-            modulator.KeyOff();
-            carrier.KeyOff();
+            _modulator.KeyOff();
+            _carrier.KeyOff();
         }
 
         public int Tick(int modulation)
         {
-            lfoPhase = unchecked(lfoPhase + lfoStep);
-            var lfo = Waves[0][lfoPhase >> 20];
-            var feedbackPhase = ((long)previous + prior) * feedback * 4294967296 / (2L * 32767 * 16);
-            var mod = modulator.Tick(feedbackPhase, lfo, modulation);
-            prior = previous;
-            previous = mod;
-            return carrier.Tick(mod * 2147483648 / 32767, lfo, modulation);
+            _lfoPhase = unchecked(_lfoPhase + _lfoStep);
+            var lfo = Waves[0][_lfoPhase >> 20];
+            var feedbackPhase = ((long)_previous + _prior) * _feedback * 4294967296 / (2L * 32767 * 16);
+            var mod = _modulator.Tick(feedbackPhase, lfo, modulation);
+            _prior = _previous;
+            _previous = mod;
+            return _carrier.Tick(mod * 2147483648 / 32767, lfo, modulation);
         }
     }
 
     private sealed class Operator
     {
-        private readonly SmafFile.Operator patch;
-        private long attackStep, decayStep, sustainStep, releaseStep, sustainLevel;
-        private int gain;
-        private long level;
-        private uint phase, pitch;
-        private int stage; // attack0, decay1, sustain2, release3, idle4
+        private readonly SmafFile.FmOperator _patch;
+        private long _attackStep, _decayStep, _sustainStep, _releaseStep, _sustainLevel;
+        private int _gain;
+        private long _level;
+        private uint _phase, _pitch;
+        private int _stage; // attack0, decay1, sustain2, release3, idle4
 
-        public Operator(SmafFile.Operator parameters, uint step)
+        public Operator(SmafFile.FmOperator parameters, uint step)
         {
-            patch = parameters;
+            _patch = parameters;
             SetPitch(step);
         }
 
-        public bool Active => stage != 4;
+        public bool Active => _stage != 4;
 
         public void KeyOff()
         {
-            if (stage != 4)
+            if (_stage != 4)
             {
-                stage = 3;
+                _stage = 3;
             }
         }
 
         public void SetPitch(uint step)
         {
-            pitch = step;
+            _pitch = step;
             long scaled = step;
             var octave = 0;
             while (scaled >= (long)NoteSteps[60] * 2 && octave < 8)
@@ -483,76 +474,84 @@ public static class SmafPortableFmRenderer
                 octave--;
             }
 
-            var rateShift = patch.KeyScaleRate == 0 ? 0 : Math.Clamp(octave / 2, -2, 2);
+            var rateShift = _patch.KeyScaleRate == 0 ? 0 : Math.Clamp(octave / 2, -2, 2);
 
             static long Rate(int duration, int shift)
             {
-                return duration == 0
-                    ? 0
-                    : (EnvelopeOne + (shift >= 0 ? Math.Max(1, duration >> shift) : duration << -shift) - 1) /
-                      (shift >= 0 ? Math.Max(1, duration >> shift) : duration << -shift);
+                if (duration == 0)
+                {
+                    return 0;
+                }
+
+                var shiftedDuration = shift >= 0 ? Math.Max(1, duration >> shift) : duration << -shift;
+                return (EnvelopeOne + shiftedDuration - 1) / shiftedDuration;
             }
 
-            attackStep = Rate(AttackSamples[patch.AttackRate], rateShift);
-            decayStep = Rate(DecaySamples[patch.DecayRate], rateShift);
-            sustainStep = patch.EnvelopeType != 0 || patch.ReleaseRate == 0
+            _attackStep = Rate(AttackSamples[_patch.AttackRate], rateShift);
+            _decayStep = Rate(DecaySamples[_patch.DecayRate], rateShift);
+            _sustainStep = _patch.EnvelopeType != 0 || _patch.ReleaseRate == 0
                 ? 0
-                : Rate(ReleaseSamples[patch.ReleaseRate], rateShift);
-            releaseStep = Rate(ReleaseSamples[patch.Sustain != 0 ? 4 : patch.ReleaseRate], rateShift);
-            sustainLevel = EnvelopeOne * Attenuation[patch.SustainLevel * 12] / GainOne;
-            var scale = patch.KeyScaleLevel switch { 0 => 0, 1 => 6, 2 => 12, _ => 24 };
-            gain = Attenuation[Math.Min(511, patch.TotalLevel * 3 + Math.Max(0, octave) * scale)];
+                : Rate(ReleaseSamples[_patch.ReleaseRate], rateShift);
+            _releaseStep = Rate(ReleaseSamples[_patch.Sustain != 0 ? 4 : _patch.ReleaseRate], rateShift);
+            _sustainLevel = EnvelopeOne * Attenuation[_patch.SustainLevel * 12] / GainOne;
+            var scale = _patch.KeyScaleLevel switch { 0 => 0, 1 => 6, 2 => 12, _ => 24 };
+            _gain = Attenuation[Math.Min(511, _patch.TotalLevel * 3 + Math.Max(0, octave) * scale)];
         }
 
         public int Tick(long modulationPhase, int lfo, int modulation)
         {
-            if (stage == 0)
+            if (_stage == 0)
             {
-                level = Math.Min(EnvelopeOne, level + attackStep);
-                if (level == EnvelopeOne)
+                _level = Math.Min(EnvelopeOne, _level + _attackStep);
+                if (_level == EnvelopeOne)
                 {
-                    stage = 1;
+                    _stage = 1;
                 }
             }
-            else if (stage == 1 && decayStep != 0)
+            else if (_stage == 1 && _decayStep != 0)
             {
-                level = Math.Max(sustainLevel, level - decayStep);
-                if (level == sustainLevel)
+                _level = Math.Max(_sustainLevel, _level - _decayStep);
+                if (_level == _sustainLevel)
                 {
-                    stage = 2;
+                    _stage = 2;
                 }
             }
-            else if (stage == 2)
+            else if (_stage == 2)
             {
-                level = Math.Max(0, level - sustainStep);
-                if (level == 0)
+                _level = Math.Max(0, _level - _sustainStep);
+                if (_level == 0)
                 {
-                    stage = 4;
+                    _stage = 4;
                 }
             }
-            else if (stage == 3)
+            else if (_stage == 3)
             {
-                level = Math.Max(0, level - releaseStep);
-                if (level == 0)
+                _level = Math.Max(0, _level - _releaseStep);
+                if (_level == 0)
                 {
-                    stage = 4;
+                    _stage = 4;
                 }
             }
 
             var channelDepth = modulation switch
             {
-                0 => 0, 1 => 4, 2 => 8, 3 => 16, 4 => 24, _ => throw Invalid("Invalid channel modulation")
+                0 => 0,
+                1 => 4,
+                2 => 8,
+                3 => 16,
+                4 => 24,
+                _ => throw Invalid("Invalid channel modulation")
             };
-            var voiceDepth = patch.Vibrato == 0 ? 0 : 2 << patch.VibratoDepth;
+            var voiceDepth = _patch.Vibrato == 0 ? 0 : 2 << _patch.VibratoDepth;
             var cents = lfo * (channelDepth + voiceDepth) / 32767;
-            var step = pitch * PitchRatios[cents + 64] / RatioOne;
-            step = patch.Multiplier == 0 ? step / 2 : step * patch.Multiplier;
-            phase = unchecked(phase + (uint)step);
-            var wave = Waves[patch.Waveform][unchecked(phase + (uint)modulationPhase) >> 20];
-            var value = wave * level / EnvelopeOne * gain / GainOne;
-            if (patch.AmplitudeModulation != 0)
+            var step = _pitch * PitchRatios[cents + 64] / RatioOne;
+            step = _patch.Multiplier == 0 ? step / 2 : step * _patch.Multiplier;
+            _phase = unchecked(_phase + (uint)step);
+            var wave = Waves[_patch.Waveform][unchecked(_phase + (uint)modulationPhase) >> 20];
+            var value = wave * _level / EnvelopeOne * _gain / GainOne;
+            if (_patch.AmplitudeModulation != 0)
             {
-                var attenuation = (lfo + 32767) * (4 << patch.AmplitudeDepth) / 65534;
+                var attenuation = (lfo + 32767) * (4 << _patch.AmplitudeDepth) / 65534;
                 value = value * Attenuation[attenuation] / GainOne;
             }
 

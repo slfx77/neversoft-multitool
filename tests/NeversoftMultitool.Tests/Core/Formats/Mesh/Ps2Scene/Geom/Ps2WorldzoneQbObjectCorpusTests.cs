@@ -19,7 +19,7 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_bh.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var resources = Ps2WorldzoneQbObjectResolver.Resolve(
             pakBytes,
             PakArchive.GetTypedEntries(pakBytes));
@@ -51,7 +51,7 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_bh.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_bh.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var document = new ModelDocument { Name = "z_bh_qb_objects" };
         Ps2WorldzoneGeometryWriter.PopulatePs2Worldzone(
             document,
@@ -98,7 +98,7 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_sr.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_sr.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var resources = Ps2WorldzoneQbObjectResolver.Resolve(
             pakBytes,
             PakArchive.GetTypedEntries(pakBytes));
@@ -238,7 +238,9 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
             foreach (var resource in resources.Values)
             {
                 if (resource.Instances.Count == 0)
+                {
                     continue;
+                }
 
                 var mdlEntry = resource.MdlEntry;
                 var mdlData = new byte[checked((int)mdlEntry.Size)];
@@ -314,7 +316,7 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         var pakPath = paths.FindSampleFile(ThawPs2Build, "z_ho.pak.ps2");
         Assert.SkipWhen(pakPath == null, "THAW PS2 z_ho.pak.ps2 sample not available");
 
-        var pakBytes = File.ReadAllBytes(pakPath!);
+        var pakBytes = File.ReadAllBytes(pakPath);
         var ownerByMdl = Ps2WorldzoneQbObjectResolver
             .Resolve(pakBytes, PakArchive.GetTypedEntries(pakBytes))
             .ToDictionary(
@@ -339,7 +341,10 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
         foreach (var node in document.Nodes)
         {
             if (node.MeshIndex is not { } meshIndex)
+            {
                 continue;
+            }
+
             var mesh = document.Meshes[meshIndex];
             if (mesh.Name.Contains("_world_leaf_", StringComparison.Ordinal))
             {
@@ -358,7 +363,9 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
             }
 
             if (!mesh.Name.Contains("_qb_leaf_", StringComparison.Ordinal))
+            {
                 continue;
+            }
 
             if (!props.TryGetValue(node.Name, out var points))
             {
@@ -369,7 +376,9 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
             foreach (var primitive in mesh.Primitives)
             {
                 foreach (var vertex in primitive.Vertices)
+                {
                     points.Add(Vector3.Transform(vertex.Position, node.Transform));
+                }
             }
         }
 
@@ -396,15 +405,25 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
             foreach (var (a, b, c) in floorTriangles)
             {
                 if (!TryGetTrianglePlaneY(a, b, c, sampleX, sampleZ, out var y))
+                {
                     continue;
+                }
+
                 if (y > centerY + 1f || y < baseY - 6f)
+                {
                     continue;
+                }
+
                 if (floorY == null || y < floorY.Value)
+                {
                     floorY = y;
+                }
             }
 
             if (floorY is not { } floor)
+            {
                 continue;
+            }
 
             measured++;
             var embed = floor - baseY;
@@ -451,13 +470,17 @@ public sealed class Ps2WorldzoneQbObjectCorpusTests(TestPaths paths, ITestOutput
 
         var denom = dot00 * dot11 - dot01 * dot01;
         if (Math.Abs(denom) < 1e-6f)
+        {
             return false;
+        }
 
         var inv = 1f / denom;
         var u = (dot11 * dot02 - dot01 * dot12) * inv;
         var v = (dot00 * dot12 - dot01 * dot02) * inv;
         if (u < -1e-4f || v < -1e-4f || u + v > 1f + 1e-4f)
+        {
             return false;
+        }
 
         y = a.Y + u * (c.Y - a.Y) + v * (b.Y - a.Y);
         return true;

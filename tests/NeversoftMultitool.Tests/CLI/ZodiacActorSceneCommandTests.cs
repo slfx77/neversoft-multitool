@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mobile;
@@ -7,6 +8,8 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class ZodiacActorSceneCommandTests(TestPaths paths)
 {
+    private static readonly string[] LayerNames = ["actor", "actor-visible", "occlusion", "background", "composite"];
+
     [CorpusFact]
     public void ActualSingleLevelExportsSourceMetadataSeparateLayersAndPreservesBothCarriers()
     {
@@ -40,16 +43,18 @@ public sealed class ZodiacActorSceneCommandTests(TestPaths paths)
             Assert.Equal(73, actor.GetProperty("occlusion").GetProperty("selectedObject").GetInt32());
             Assert.Contains(actor.GetProperty("occlusion").GetProperty("visited").EnumerateArray(),
                 decision => decision.GetProperty("lookahead").ValueKind == JsonValueKind.Object);
-            Assert.Equal(ZodiacActorScene.InitializerGates(),
+            Assert.Equal(ZodiacActorScene.CreateInitializerGates(),
                 actor.GetProperty("initializerGates").GetBytesFromBase64());
             var originalModel = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"))[0].Model.Data;
             Assert.Equal(originalModel, File.ReadAllBytes(Path.Combine(output, "model_00.s3d")));
             Assert.Equal(
                 originalModel.AsSpan(actor.GetProperty("pose").GetProperty("frameOffset").GetInt32(), 4).ToArray(),
                 actor.GetProperty("pose").GetProperty("frameHeader").GetBytesFromBase64());
-            foreach (var name in new[] { "actor", "actor-visible", "occlusion", "background", "composite" })
+            foreach (var name in LayerNames)
+            {
                 Assert.Equal(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 },
                     File.ReadAllBytes(Path.Combine(output, "cellblock", name + ".png"))[..8]);
+            }
         });
     }
 
@@ -109,15 +114,15 @@ public sealed class ZodiacActorSceneCommandTests(TestPaths paths)
             var first = Path.Combine(root, "first.bin");
             var last = Path.Combine(root, "last.json");
             Assert.Throws<NotSupportedException>(() => ZodiacActorSceneCommand.PublishOutputs(
-                [(first, () => new byte[] { 1, 2, 3 }), (last, () => throw new NotSupportedException("late manifest"))],
+                [(first, () => [1, 2, 3]), (last, () => throw new NotSupportedException("late manifest"))],
                 sources, CancellationToken.None));
             Assert.Throws<InvalidDataException>(() => ZodiacActorSceneCommand.PublishOutputs(
-                [(first, () => new byte[] { 1, 2, 3 }), (last, () => new byte[] { 4, 5, 6 })],
+                [(first, () => [1, 2, 3]), (last, () => [4, 5, 6])],
                 sources, CancellationToken.None, 5));
             Assert.False(File.Exists(first));
             Assert.False(File.Exists(last));
             Assert.Throws<InvalidDataException>(() => ZodiacActorSceneCommand.PublishOutputs(
-                [(first, () => new byte[] { 1, 2, 3 }), (source, () => new byte[] { 4, 5, 6 })],
+                [(first, () => [1, 2, 3]), (source, () => [4, 5, 6])],
                 sources, CancellationToken.None));
             Assert.False(File.Exists(first));
             Assert.Equal(original, File.ReadAllBytes(source));
@@ -130,19 +135,25 @@ public sealed class ZodiacActorSceneCommandTests(TestPaths paths)
         Assert.Equal(new ZodiacNativeData.Point(-2147483648, 17, 2147483647),
             ZodiacActorSceneCommand.ParsePosition("-2147483648,17,2147483647"));
         foreach (var value in new[] { "1,2", "1,2,3,4", "1,2,2147483648", "1,2,3.0" })
+        {
             Assert.Throws<ArgumentException>(() => ZodiacActorSceneCommand.ParsePosition(value));
+        }
+
         var gates = ZodiacActorSceneCommand.ParseGates("4=1,5=0");
         Assert.Equal(1, gates[4]);
         Assert.Equal(0, gates[5]);
         foreach (var value in new[] { "4=1,4=0", "32=0", "0=2", "1=1,", "1.0=0" })
+        {
             Assert.Throws<ArgumentException>(() => ZodiacActorSceneCommand.ParseGates(value));
+        }
+
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() =>
             ZodiacActorSceneCommand.Execute("absent", "absent", null, token: cancellation.Token));
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "zodiac-actor-scene-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -152,13 +163,7 @@ public sealed class ZodiacActorSceneCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("zodiac-actor-scene-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected actor test cleanup directory");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, Path.GetTempPath(), "zodiac-actor-scene-");
         }
     }
 }

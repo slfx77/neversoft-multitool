@@ -69,7 +69,8 @@ public static class NdsAudioDecoder
             {
                 return new AudioConvertResult
                 {
-                    Skipped = true, ErrorMessage = "Not a Nitro SWAV or STRM wave, or a .hwas stream"
+                    Skipped = true,
+                    ErrorMessage = "Not a Nitro SWAV or STRM wave, or a .hwas stream"
                 };
             }
 

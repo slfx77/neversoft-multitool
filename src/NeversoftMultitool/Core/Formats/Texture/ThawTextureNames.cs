@@ -24,7 +24,7 @@ public static class ThawTextureNames
     /// <summary>Source-art name for a texture checksum, or null if unknown.</summary>
     public static string? TryResolve(uint checksum)
     {
-        return Names.TryGetValue(checksum, out var name) ? name : null;
+        return Names.GetValueOrDefault(checksum);
     }
 
     private static FrozenDictionary<uint, string> Load()

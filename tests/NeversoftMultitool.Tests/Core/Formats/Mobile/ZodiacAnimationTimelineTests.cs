@@ -14,6 +14,7 @@ public sealed class ZodiacAnimationTimelineTests(TestPaths paths)
         var prc = ZodiacCorpus.ReadPrc(paths);
         var models = ZodiacModelBank.Parse(ZodiacCorpus.ReadMember(paths, "modldata.lvc"));
         var clocks = models.Select(model => ZodiacAnimationTimeline.Load(prc, model.Model.Data, token)).ToArray();
+        Assert.NotNull(paths.GoldenFilesDir);
         using var golden =
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir, "ZodiacAnimationTimeline.json")));
         var states = 0;
@@ -67,15 +68,23 @@ public sealed class ZodiacAnimationTimelineTests(TestPaths paths)
                              ("count", actual.State.Count), ("start", actual.State.Start), ("end", actual.State.End),
                              ("turn", actual.State.Turn), ("direction", actual.State.Direction)
                          })
+                {
                     Assert.Equal(sample.GetProperty(name).GetInt32(), value);
+                }
+
                 if (mode == 4)
+                {
                     foreach (var (name, value) in new[]
                              {
                                  ("counterStart", actual.State.CounterStart), ("counterEnd", actual.State.CounterEnd),
                                  ("counterOrigin", actual.State.CounterOrigin),
                                  ("counterDivisor", actual.State.CounterDivisor)
                              })
+                    {
                         Assert.Equal(sample.GetProperty(name).GetInt32(), value);
+                    }
+                }
+
                 states++;
             }
 
@@ -88,7 +97,7 @@ public sealed class ZodiacAnimationTimelineTests(TestPaths paths)
         var initial = clocks[0]
             .Evaluate(new ZodiacAnimationTimeline.Selection(146), [0, 1, 2, 73, 74, 75], token: token);
         Assert.Equal(4128, initial.Samples[0].PhysicalFrame);
-        Assert.Equal(new[] { 0, 0, 1, 36, 37, 37 }, initial.Samples.Select(sample => sample.Tick));
+        Assert.Equal([0, 0, 1, 36, 37, 37], initial.Samples.Select(sample => sample.Tick));
     }
 
     [CorpusFact]
@@ -106,18 +115,20 @@ public sealed class ZodiacAnimationTimelineTests(TestPaths paths)
                         2)))
                 .ToArray();
             foreach (var clip in GbaThps4RiderModel.ReadClips(entry.Model))
-            foreach (var step in new[] { 64, 128, 157, 256, 513 })
             {
-                var limit = (clip.TickCount * 256 + step - 1) / step + 3;
-                var updates = Enumerable.Range(0, limit + 1).ToArray();
-                var samples = clock.Evaluate(new ZodiacAnimationTimeline.Selection(clip.Index, Step: step), updates,
-                    token: token).Samples;
-                foreach (var sample in samples)
+                foreach (var step in new[] { 64, 128, 157, 256, 513 })
                 {
-                    var cursor = Math.Min(sample.Update * step, (clip.TickCount - 1) * 256);
-                    Assert.Equal(cursor, sample.State.Cursor);
-                    Assert.Equal(remap[clip.TickStart + (cursor >> 8)], sample.PhysicalFrame);
-                    count++;
+                    var limit = (clip.TickCount * 256 + step - 1) / step + 3;
+                    var updates = Enumerable.Range(0, limit + 1).ToArray();
+                    var samples = clock.Evaluate(new ZodiacAnimationTimeline.Selection(clip.Index, Step: step), updates,
+                        token: token).Samples;
+                    foreach (var sample in samples)
+                    {
+                        var cursor = Math.Min(sample.Update * step, (clip.TickCount - 1) * 256);
+                        Assert.Equal(cursor, sample.State.Cursor);
+                        Assert.Equal(remap[clip.TickStart + (cursor >> 8)], sample.PhysicalFrame);
+                        count++;
+                    }
                 }
             }
         }
@@ -139,8 +150,11 @@ public sealed class ZodiacAnimationTimelineTests(TestPaths paths)
                      new(0, Counter: new ZodiacAnimationTimeline.CounterTransition(0, 0)),
                      new(0, Step: 257, Counter: new ZodiacAnimationTimeline.CounterTransition(10, 0))
                  })
+        {
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 clock.Evaluate(selection, [0], selection.Counter == null ? null : [0], token));
+        }
+
         Assert.Throws<ArgumentException>(() =>
             clock.Evaluate(new ZodiacAnimationTimeline.Selection(0), [1, 0], token: token));
         Assert.Throws<ArgumentException>(() =>
@@ -168,8 +182,8 @@ public sealed class ZodiacAnimationTimelineTests(TestPaths paths)
     [Fact]
     public void NullAndCancellationChecksRunBeforeSourceWork()
     {
-        Assert.Throws<ArgumentNullException>(() => ZodiacAnimationTimeline.Load(null!, []));
-        Assert.Throws<ArgumentNullException>(() => ZodiacAnimationTimeline.Load([], null!));
+        Assert.Throws<ArgumentNullException>(() => ZodiacAnimationTimeline.Load(null!, [], TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>(() => ZodiacAnimationTimeline.Load([], null!, TestContext.Current.CancellationToken));
         using var source = new CancellationTokenSource();
         source.Cancel();
         Assert.Throws<OperationCanceledException>(() => ZodiacAnimationTimeline.Load([], [], source.Token));

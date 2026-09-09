@@ -9,14 +9,15 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 /// </summary>
 public sealed class GbcThps2SpriteSequencer
 {
-    public const int ObjectBytes = 39;
+    // The native object prefix occupies 39 bytes of the 43-byte contract.
     public const int NativeContractBytes = 43;
 
-    public const string StatePolicy =
-        "Native object bytes0..38 followed by C3FE busy flags, C3FF requested frame, C400 art mode and C629 request progress. Object location, art completion, physics, sound queues and controller scheduling are external";
+    // State policy: Native object bytes0..38 followed by C3FE busy flags, C3FF requested frame, C400 art mode
+    // and C629 request progress. Object location, art completion, physics, sound queues and controller
+    // scheduling are external
 
-    public const string TimingPolicy =
-        "One call executes original27B6 until its native return. Wait yields even when the counter reaches zero; zero duration wraps to256 calls. Calls have no assigned frame or cycle duration";
+    // Timing policy: One call executes original27B6 until its native return. Wait yields even when the counter
+    // reaches zero; zero duration wraps to256 calls. Calls have no assigned frame or cycle duration
 
     private readonly GbcThps2SpriteCatalog _catalog;
     private readonly Dictionary<ushort, Command> _commands;
@@ -278,15 +279,12 @@ public sealed class GbcThps2SpriteSequencer
             CommandOrdinal = ordinal;
         }
 
-        public string RomSha256 => GbcThps2SpriteCatalog.SupportedSha256;
         public IReadOnlyList<byte> NativeBytes { get; }
         public ulong CommandOrdinal { get; }
         public byte Phase => _bytes[18];
         public ushort ScriptAddressOrSelector => Word(_bytes, 19);
         public byte WaitCounter => _bytes[21];
         public byte ArtBusyFlags => _bytes[39];
-        public byte RequestedFrame => _bytes[40];
-        public byte ArtMode => _bytes[41];
         public byte ArtRequestProgress => _bytes[42];
 
         public byte[] CopyNativeBytes()

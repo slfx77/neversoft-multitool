@@ -46,7 +46,7 @@ public class QZipArchiveTests(TestPaths paths)
     {
         var tempZip = Path.Combine(Path.GetTempPath(),
             "NsMultitool_Test_" + Guid.NewGuid().ToString("N")[..8] + ".zip");
-        var storedContent = Encoding.ASCII.GetBytes("stored entry payload");
+        var storedContent = "stored entry payload"u8.ToArray();
         var deflateContent = Encoding.ASCII.GetBytes(new string('a', 4096)); // compressible
         try
         {
@@ -54,9 +54,16 @@ public class QZipArchiveTests(TestPaths paths)
             using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create))
             {
                 var stored = zip.CreateEntry("dir/stored.txt", CompressionLevel.NoCompression);
-                using (var s = stored.Open()) s.Write(storedContent);
+                using (var s = stored.Open())
+                {
+                    s.Write(storedContent);
+                }
+
                 var deflated = zip.CreateEntry("deflated.txt", CompressionLevel.Optimal);
-                using (var s = deflated.Open()) s.Write(deflateContent);
+                using (var s = deflated.Open())
+                {
+                    s.Write(deflateContent);
+                }
             }
 
             var entries = QZipArchive.GetFileList(tempZip);
@@ -83,13 +90,17 @@ public class QZipArchiveTests(TestPaths paths)
             finally
             {
                 if (Directory.Exists(tempDir))
+                {
                     Directory.Delete(tempDir, true);
+                }
             }
         }
         finally
         {
             if (File.Exists(tempZip))
+            {
                 File.Delete(tempZip);
+            }
         }
     }
 
@@ -116,11 +127,15 @@ public class QZipArchiveTests(TestPaths paths)
             {
                 var safe = zip.CreateEntry("safe.txt", CompressionLevel.NoCompression);
                 using (var stream = safe.Open())
+                {
                     stream.Write("safe"u8);
+                }
 
                 var traversal = zip.CreateEntry(maliciousEntry, CompressionLevel.NoCompression);
                 using (var stream = traversal.Open())
+                {
                     stream.Write("escaped"u8);
+                }
             }
 
             Assert.Throws<InvalidDataException>(() =>
@@ -139,7 +154,9 @@ public class QZipArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 
@@ -198,7 +215,9 @@ public class QZipArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempRoot))
+            {
                 Directory.Delete(tempRoot, true);
+            }
         }
     }
 
@@ -232,8 +251,8 @@ public class QZipArchiveTests(TestPaths paths)
             .FirstOrDefault();
         Assert.SkipWhen(zip == null, "No .zip.wpc found in THAW PC build");
 
-        Assert.True(QZipArchive.IsZip(zip!));
-        var entries = QZipArchive.GetFileList(zip!);
+        Assert.True(QZipArchive.IsZip(zip));
+        var entries = QZipArchive.GetFileList(zip);
         Assert.True(entries.Count >= 2, "QTex zips hold at least one image + debug.log");
         Assert.Equal("debug.log", entries[^1].Name);
         Assert.All(entries, e => Assert.False(e.IsCompressed)); // QTex writes STORE only
@@ -248,13 +267,13 @@ public class QZipArchiveTests(TestPaths paths)
             .FirstOrDefault();
         Assert.SkipWhen(zip == null, "No .zip.ngc found in THAW GC build");
 
-        var entries = QZipArchive.GetFileList(zip!);
+        var entries = QZipArchive.GetFileList(zip);
         var tempDir = Path.Combine(Path.GetTempPath(), "NsMultitool_Test_QZip_" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
-            QZipArchive.ExtractFiles(zip!, tempDir, null, TestContext.Current.CancellationToken);
+            QZipArchive.ExtractFiles(zip, tempDir, null, TestContext.Current.CancellationToken);
 
-            var stem = ArchiveNaming.GetExtractionStem(zip!);
+            var stem = ArchiveNaming.GetExtractionStem(zip);
             var image = entries.First(e => e.Name != "debug.log");
             var imagePath = Path.Combine(tempDir, stem, image.FullName);
             Assert.True(File.Exists(imagePath));
@@ -262,7 +281,11 @@ public class QZipArchiveTests(TestPaths paths)
 
             // Payloads are little-endian TIFF (II*\0) or PNG art sources
             var magic = new byte[4];
-            using (var s = File.OpenRead(imagePath)) s.ReadExactly(magic);
+            using (var s = File.OpenRead(imagePath))
+            {
+                s.ReadExactly(magic);
+            }
+
             var isTiff = magic is [0x49, 0x49, 0x2A, 0x00];
             var isPng = magic is [0x89, 0x50, 0x4E, 0x47];
             Assert.True(isTiff || isPng, $"Unexpected payload magic: {Convert.ToHexString(magic)}");
@@ -270,7 +293,9 @@ public class QZipArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

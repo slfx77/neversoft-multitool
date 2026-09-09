@@ -29,7 +29,11 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
                 file.Sprites.Where(sprite => sprite.PackedOffset != null).Sum(sprite => sprite.Width * sprite.Height));
             Assert.Equal(42, file.AnimationOffsets.Count);
             using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            foreach (var sprite in file.Sprites) digest.AppendData(sprite.Pixels);
+            foreach (var sprite in file.Sprites)
+            {
+                digest.AppendData(sprite.Pixels);
+            }
+
             var isLevelPack = path.Contains("Underground Level Pack", StringComparison.Ordinal);
             Assert.Equal(isLevelPack
                     ? "8a43db554519f736059b77b7c160d288ae488c3ec96f21b4c2add735b63d0216"
@@ -52,8 +56,10 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
                 Assert.NotNull(animation.CycleStartFrame);
                 var canvas = ThugSpriteRenderer.GetCanvas(file, animation);
                 foreach (var frame in animation.Frames)
+                {
                     Assert.Equal(canvas.Width * canvas.Height * 4,
                         ThugSpriteRenderer.RenderFrame(file, frame, canvas).Length);
+                }
             }
 
             AssertAnimationPixels(file, 8, new ThugAnimationCanvas(-13, -27, 21, 28), isLevelPack
@@ -67,8 +73,8 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
             Assert.True(mirrored.Frames[4].FlipHorizontal);
             Assert.Equal(0, mirrored.Frames[4].SpriteIndex);
             var moving = file.TraceAnimation(35);
-            Assert.Equal(new[] { 1, 3, 5, 7, 9, 10, 11, 12, 12, 12 }, moving.Frames.Select(frame => frame.X));
-            Assert.Equal(new[] { -2, -5, -6, -7, -7, -6, -3, 0, 0, 0 }, moving.Frames.Select(frame => frame.Y));
+            Assert.Equal([1, 3, 5, 7, 9, 10, 11, 12, 12, 12], moving.Frames.Select(frame => frame.X));
+            Assert.Equal([-2, -5, -6, -7, -7, -6, -3, 0, 0, 0], moving.Frames.Select(frame => frame.Y));
             Assert.Equal(32, file.TraceAnimation(17).Frames[5].EventFlags);
         }
     }
@@ -80,14 +86,22 @@ public sealed class ThugSpriteCorpusTests(TestPaths paths)
         var canvas = ThugSpriteRenderer.GetCanvas(file, animation);
         Assert.Equal(expectedCanvas, canvas);
         using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var frame in animation.Frames) digest.AppendData(ThugSpriteRenderer.RenderFrame(file, frame, canvas));
+        foreach (var frame in animation.Frames)
+        {
+            digest.AppendData(ThugSpriteRenderer.RenderFrame(file, frame, canvas));
+        }
+
         Assert.Equal(expectedHash, Convert.ToHexStringLower(digest.GetHashAndReset()));
     }
 
     private string[] FindPackages()
     {
         var root = paths.SampleBuildsDir;
-        if (root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json"))) return [];
+        if (root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")))
+        {
+            return [];
+        }
+
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         return catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&

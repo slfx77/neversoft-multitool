@@ -97,13 +97,15 @@ internal static class NextGenSceneAssetRouter
             }
         }
 
+        var displayFormat = (fileName.EndsWith(".ps3", StringComparison.OrdinalIgnoreCase), usesThawLayout) switch
+        {
+            (true, _) => "PS3 (Project 8/Proving Ground)",
+            (_, true) => "Xbox 360 (THAW)",
+            _ => "Xbox 360 (Project 8/Proving Ground)"
+        };
         return new NextGenSceneAssetRoute(
             NextGenSceneFile.Parse(data, vram),
-            fileName.EndsWith(".ps3", StringComparison.OrdinalIgnoreCase)
-                ? "PS3 (Project 8/Proving Ground)"
-                : usesThawLayout
-                    ? "Xbox 360 (THAW)"
-                    : "Xbox 360 (Project 8/Proving Ground)",
+            displayFormat,
             false,
             false,
             false);

@@ -47,9 +47,9 @@ public sealed class PsxColourPulseBakeTests(TestPaths paths)
         // keeps the blues; baking evaluates the pulse (entry 38 lands on the
         // red key) — which is what painted the marker rainbow before the
         // _o-bank gate.
-        AssertRgb(raw!.GouraudPalette![38], 15, 33, 42);
+        AssertRgb(raw.GouraudPalette![38], 15, 33, 42);
         AssertRgb(raw.GouraudPalette[42], 19, 34, 42);
-        AssertRgb(baked!.GouraudPalette![38], 255, 0, 0);
+        AssertRgb(baked.GouraudPalette![38], 255, 0, 0);
 
         // Pulse metadata stays available either way.
         Assert.Equal(6, raw.ColourPulses.Count);
@@ -69,8 +69,8 @@ public sealed class PsxColourPulseBakeTests(TestPaths paths)
 
         // Entry 19 is the webbing-pickup glow: serialized black, first pulse
         // key (50,100,255). Without the bake the pickup would export black.
-        AssertRgb(raw!.GouraudPalette![19], 0, 0, 0);
-        AssertRgb(baked!.GouraudPalette![19], 50, 100, 255);
+        AssertRgb(raw.GouraudPalette![19], 0, 0, 0);
+        AssertRgb(baked.GouraudPalette![19], 50, 100, 255);
     }
 
     private byte[] ReadSample(string fileName)

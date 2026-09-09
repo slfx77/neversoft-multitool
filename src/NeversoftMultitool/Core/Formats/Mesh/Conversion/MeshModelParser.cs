@@ -441,7 +441,7 @@ public sealed class MeshModelParser : IModelParser
 
         if (record.Length == GbaS3DModel.HeaderSize)
         {
-            return ParseGbaS3dModel(request, record, rom);
+            return ParseGbaS3DModel(request, record, rom);
         }
 
         var model = GbaSkaterModel.TryLocate(rom)
@@ -525,7 +525,7 @@ public sealed class MeshModelParser : IModelParser
     ///     companion. This generation has no directory, so the header is the
     ///     record and the writer re-locates the model by matching it.
     /// </summary>
-    private static ModelDocument ParseGbaS3dModel(MeshImportRequest request, byte[] record, byte[] rom)
+    private static ModelDocument ParseGbaS3DModel(MeshImportRequest request, byte[] record, byte[] rom)
     {
         var native = new GbaS3DNativeSource(record, rom);
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.GbaModel, native);
@@ -541,7 +541,7 @@ public sealed class MeshModelParser : IModelParser
 
     private static ModelDocument ParsePsx(MeshImportRequest request)
     {
-        if (request.NgageStartupSelection != null && !request.IncludeLevelObjects)
+        if (request is { NgageStartupSelection: not null, IncludeLevelObjects: false })
         {
             throw new ArgumentException("Explicit N-Gage startup selection requires level-object composition");
         }
@@ -1226,8 +1226,8 @@ public sealed class MeshModelParser : IModelParser
             // and items regions every frame with NO per-model gate — THPS2
             // proto jals at 0x80095740..70 and Spider-Man final at
             // 0x80076228..58 cover env, obj, and items regions alike. The
-            // earlier raw-palette rule mis-attributed the l1a1 "?"'s in-game
-            // dark blue to the bank copy — that colour is the ITEMS-region
+            // earlier raw-palette rule misattributed the in-game dark blue of l1a1's "?"
+            // to the bank copy — that colour is the ITEMS-region
             // copy's own staggered-blue pulse, and the bank duplicate never
             // reaches output (POWERUP suppression + items substitution).
             // Fire/star art serializes BLACK with the pulse as its only colour
@@ -1524,12 +1524,11 @@ public sealed class MeshModelParser : IModelParser
             return thugComposed;
         }
 
-        byte[]? companionTexData = null;
-        MeshChecksumTextureResolver? textureProvider = null;
-        Ps2Tex0ChecksumResolver? tex0Resolver = null;
+        MeshChecksumTextureResolver? textureProvider;
+        Ps2Tex0ChecksumResolver? tex0Resolver;
         try
         {
-            companionTexData = MeshCompanionResolver.ReadTextureCompanion(
+            var companionTexData = MeshCompanionResolver.ReadTextureCompanion(
                 request.Source,
                 request.OutputStem,
                 Ps2TexExtensions,
@@ -1639,7 +1638,7 @@ public sealed class MeshModelParser : IModelParser
                 return checksum;
             }
 
-            return byTbpCbp.TryGetValue((key.Tbp, key.Cbp), out var fallback) ? fallback : 0u;
+            return byTbpCbp.GetValueOrDefault((key.Tbp, key.Cbp));
         };
     }
 
@@ -2408,7 +2407,7 @@ public sealed class MeshModelParser : IModelParser
         MeshChecksumTextureResolver? textureProvider = null;
         Ps2TexaTextureResolver? texaTextureProvider = null;
         Ps2Tex0ChecksumResolver? tex0Resolver = null;
-        ZoneTextureCatalog? textureCatalog = null;
+        ZoneTextureCatalog? textureCatalog;
 
         if (texPath == null && request.Source is ArchiveAssetSource archiveSource)
         {
@@ -2435,7 +2434,7 @@ public sealed class MeshModelParser : IModelParser
         }
 
         var debugCollector = request.WorldzoneDebugDirectory != null
-            ? new Ps2GeomDebugCollector(request.OutputStem)
+            ? new Ps2GeomDebugCollector()
             : null;
 
         Ps2WorldzoneGeometryWriter.PopulatePs2Worldzone(
@@ -2497,25 +2496,26 @@ public sealed class MeshModelParser : IModelParser
             _ when ThawSceneFile.IsThawScene(data) => ThawSceneFile.Parse(data),
             _ => XbxSceneFile.Parse(data)
         };
-        var textureProvider = pspLevel != null
-            ? pspLevel.ResolveTexture
-            : pspMesh != null
-                ? new MeshChecksumTextureResolver(pspMesh.ResolveTexture)
-                : null;
+        MeshChecksumTextureResolver? textureProvider = (pspLevel, pspMesh) switch
+        {
+            ({ } level, _) => level.ResolveTexture,
+            (_, { } mesh) => mesh.ResolveTexture,
+            _ => null
+        };
         if (pspLevel == null && pspMesh == null)
         {
             var textureStem = isThps4PcDat
                 ? MeshTypeDetector.GetStem(request.FileName)
                 : request.OutputStem;
-            textureProvider = isThawXenSkin
-                ? MeshCompanionResolver.BuildThawXenSkinTextureProvider(
-                    request.Source,
-                    request.FileName)
-                : isNgc
-                    ? MeshCompanionResolver.BuildNgcSceneTextureProvider(request.Source, request.OutputStem,
-                        request.TexturePath)
-                    : MeshCompanionResolver.BuildXbxSceneTextureProvider(request.Source, textureStem,
-                        request.TexturePath);
+            textureProvider = (isThawXenSkin, isNgc) switch
+            {
+                (true, _) => MeshCompanionResolver.BuildThawXenSkinTextureProvider(
+                    request.Source, request.FileName),
+                (_, true) => MeshCompanionResolver.BuildNgcSceneTextureProvider(
+                    request.Source, request.OutputStem, request.TexturePath),
+                _ => MeshCompanionResolver.BuildXbxSceneTextureProvider(
+                    request.Source, textureStem, request.TexturePath)
+            };
         }
 
         if (isThps4PcDat
@@ -2570,15 +2570,7 @@ public sealed class MeshModelParser : IModelParser
 
         var isLaterXenSkin = nextGenRoute?.IsExactLaterXenSkin == true;
         var isLaterPs3Skin = nextGenRoute?.IsExactLaterPs3Skin == true;
-        var skeletonDomain = pspMesh != null
-            ? XbxMeshSkeletonDomain.Psp
-            : isThawXenSkin
-                ? XbxMeshSkeletonDomain.ThawXen
-                : isLaterXenSkin
-                    ? XbxMeshSkeletonDomain.LaterXen
-                    : isLaterPs3Skin
-                        ? XbxMeshSkeletonDomain.LaterPs3
-                        : XbxMeshSkeletonDomain.Legacy;
+        var skeletonDomain = ResolveSkeletonDomain(pspMesh, isThawXenSkin, isLaterXenSkin, isLaterPs3Skin);
         var explicitSkeleton = ResolveExplicitXbxSkeleton(request, skeletonDomain);
         PspCutAnimationImport.Prepared? pspAnimations = null;
         if (request.IncludeAllPspCutAnimations || request.PspCutAnimationIndices is { Count: > 0 })
@@ -2654,12 +2646,10 @@ public sealed class MeshModelParser : IModelParser
                                      && explicitSkeleton != null
                                      && laterBoneMap.MatchesTarget(explicitSkeleton)
                                      && (isLaterXenSkin
-                                         ? request.SkaSourceSkeletonIsExactLaterXen
-                                           && !request.SkaSourceSkeletonIsExactLaterPs3
+                                         ? request is { SkaSourceSkeletonIsExactLaterXen: true, SkaSourceSkeletonIsExactLaterPs3: false }
                                            && sourceName.EndsWith(
                                                ".ske.xen", StringComparison.OrdinalIgnoreCase)
-                                         : request.SkaSourceSkeletonIsExactLaterPs3
-                                           && !request.SkaSourceSkeletonIsExactLaterXen
+                                         : request is { SkaSourceSkeletonIsExactLaterPs3: true, SkaSourceSkeletonIsExactLaterXen: false }
                                            && sourceName.EndsWith(
                                                ".ske.ps3", StringComparison.OrdinalIgnoreCase));
                 if (!hasExactSource)
@@ -3152,9 +3142,12 @@ public sealed class MeshModelParser : IModelParser
 
         if (domain == XbxMeshSkeletonDomain.ThawXen)
         {
-            return request.PreparedSkeletonIsExactThawXen
-                   && !request.PreparedSkeletonIsExactLaterXen
-                   && !request.PreparedSkeletonIsExactLaterPs3
+            return request is
+                   {
+                       PreparedSkeletonIsExactThawXen: true,
+                       PreparedSkeletonIsExactLaterXen: false,
+                       PreparedSkeletonIsExactLaterPs3: false
+                   }
                    && isXen
                 ? request.PreparedSkeleton
                 : null;
@@ -3162,9 +3155,12 @@ public sealed class MeshModelParser : IModelParser
 
         if (domain == XbxMeshSkeletonDomain.LaterXen)
         {
-            return request.PreparedSkeletonIsExactLaterXen
-                   && !request.PreparedSkeletonIsExactThawXen
-                   && !request.PreparedSkeletonIsExactLaterPs3
+            return request is
+                   {
+                       PreparedSkeletonIsExactLaterXen: true,
+                       PreparedSkeletonIsExactThawXen: false,
+                       PreparedSkeletonIsExactLaterPs3: false
+                   }
                    && isXen
                 ? request.PreparedSkeleton
                 : null;
@@ -3172,9 +3168,12 @@ public sealed class MeshModelParser : IModelParser
 
         if (domain == XbxMeshSkeletonDomain.LaterPs3)
         {
-            return request.PreparedSkeletonIsExactLaterPs3
-                   && !request.PreparedSkeletonIsExactThawXen
-                   && !request.PreparedSkeletonIsExactLaterXen
+            return request is
+                   {
+                       PreparedSkeletonIsExactLaterPs3: true,
+                       PreparedSkeletonIsExactThawXen: false,
+                       PreparedSkeletonIsExactLaterXen: false
+                   }
                    && isPs3
                 ? request.PreparedSkeleton
                 : null;
@@ -3182,9 +3181,12 @@ public sealed class MeshModelParser : IModelParser
 
         if (domain == XbxMeshSkeletonDomain.Psp)
         {
-            return !request.PreparedSkeletonIsExactThawXen
-                   && !request.PreparedSkeletonIsExactLaterXen
-                   && !request.PreparedSkeletonIsExactLaterPs3
+            return request is
+                   {
+                       PreparedSkeletonIsExactThawXen: false,
+                       PreparedSkeletonIsExactLaterXen: false,
+                       PreparedSkeletonIsExactLaterPs3: false
+                   }
                    && SkeletonAssetLoader.IsExplicitPspMeshSkeletonFileName(sourceName)
                 ? request.PreparedSkeleton
                 : null;
@@ -3211,19 +3213,23 @@ public sealed class MeshModelParser : IModelParser
         // would turn the mesh stem into an ownership guess, which both corpora
         // disprove (including PSP containers with several skins and same-sized rigs,
         // and PG's live 104-bone cutscene false companion).
-        var resolvedPath = domain is XbxMeshSkeletonDomain.Psp
+        string? resolvedPath;
+        if (domain is XbxMeshSkeletonDomain.Psp
             or XbxMeshSkeletonDomain.LaterXen
-            or XbxMeshSkeletonDomain.LaterPs3
-            ? !string.IsNullOrWhiteSpace(skeletonPath) && File.Exists(skeletonPath)
+            or XbxMeshSkeletonDomain.LaterPs3)
+        {
+            resolvedPath = !string.IsNullOrWhiteSpace(skeletonPath) && File.Exists(skeletonPath)
                 ? skeletonPath
-                : null
-            : MeshCompanionResolver.ResolveExplicitPath(
-                skeletonPath,
-                meshStem,
-                domain == XbxMeshSkeletonDomain.ThawXen
-                    ? [".ske.xen"]
-                    : [".ske.ps2", ".ske.xbx", ".ske.ngc", ".ske"],
-                ["SKE", "Skeletons"]);
+                : null;
+        }
+        else
+        {
+            string[] extensions = domain == XbxMeshSkeletonDomain.ThawXen
+                ? [".ske.xen"]
+                : [".ske.ps2", ".ske.xbx", ".ske.ngc", ".ske"];
+            resolvedPath = MeshCompanionResolver.ResolveExplicitPath(
+                skeletonPath, meshStem, extensions, ["SKE", "Skeletons"]);
+        }
         if (resolvedPath == null)
         {
             return null;
@@ -3467,4 +3473,30 @@ public sealed class MeshModelParser : IModelParser
             }
         }
     }
+
+    /// <summary>
+    ///     Which skeleton family an Xbox-family scene belongs to. At most one route
+    ///     resolves exactly, so the first match is the answer.
+    /// </summary>
+    private static XbxMeshSkeletonDomain ResolveSkeletonDomain(
+        PspGeMeshFile? pspMesh, bool isThawXenSkin, bool isLaterXenSkin, bool isLaterPs3Skin)
+    {
+        if (pspMesh != null)
+        {
+            return XbxMeshSkeletonDomain.Psp;
+        }
+
+        if (isThawXenSkin)
+        {
+            return XbxMeshSkeletonDomain.ThawXen;
+        }
+
+        if (isLaterXenSkin)
+        {
+            return XbxMeshSkeletonDomain.LaterXen;
+        }
+
+        return isLaterPs3Skin ? XbxMeshSkeletonDomain.LaterPs3 : XbxMeshSkeletonDomain.Legacy;
+    }
+
 }

@@ -37,7 +37,7 @@ internal sealed class ThawAssetGraph(IReadOnlyList<ThawGraphFile> graphs)
     {
         if (!_fields.TryGetValue(binding, out var fields))
         {
-            fields = Node(binding).NativeFields.ToDictionary(field => field.Name);
+            fields = Node(binding).NativeFields.ToDictionary(nativeField => nativeField.Name);
             _fields.Add(binding, fields);
         }
 

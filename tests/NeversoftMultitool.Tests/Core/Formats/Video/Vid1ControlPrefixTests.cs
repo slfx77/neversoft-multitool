@@ -53,7 +53,7 @@ public class Vid1ControlPrefixTests
     }
 
     // NOTE: Integration-level tests over hand-constructed bitstreams are
-    // impractical for the non-gate-bit branches — multi-step VLC decode
+    // impractical for the non-gate-bit branches — multistep VLC decoding
     // makes bit layout fragile. Those paths are covered end-to-end by the
     // decoder integration tests in Stage 9 against real VID1 frames.
 }

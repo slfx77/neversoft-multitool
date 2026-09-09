@@ -12,7 +12,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "qb.pak.ps2");
         Assert.SkipWhen(pakPath is null, "qb.pak.ps2 not found");
 
-        Assert.True(PakArchive.IsPakArchive(pakPath!));
+        Assert.True(PakArchive.IsPakArchive(pakPath));
     }
 
     [CorpusFact]
@@ -21,7 +21,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "cap_shell2.pak.ps2");
         Assert.SkipWhen(pakPath is null, "cap_shell2.pak.ps2 not found");
 
-        Assert.True(PakArchive.IsPakArchive(pakPath!));
+        Assert.True(PakArchive.IsPakArchive(pakPath));
     }
 
     [CorpusFact]
@@ -30,7 +30,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "cap_shell1_sky.pak.ps2");
         Assert.SkipWhen(pakPath is null, "cap_shell1_sky.pak.ps2 not found");
 
-        Assert.True(PakArchive.IsPakArchive(pakPath!));
+        Assert.True(PakArchive.IsPakArchive(pakPath));
     }
 
     [CorpusFact]
@@ -39,7 +39,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "cap_assets_fast_particle_data.pak.ps2");
         Assert.SkipWhen(pakPath is null, "cap_assets_fast_particle_data.pak.ps2 not found");
 
-        Assert.False(PakArchive.IsPakArchive(pakPath!));
+        Assert.False(PakArchive.IsPakArchive(pakPath));
     }
 
     [CorpusFact]
@@ -48,7 +48,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "qb.pak.ps2");
         Assert.SkipWhen(pakPath is null, "qb.pak.ps2 not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.Equal(266, entries.Count);
         Assert.All(entries, e => Assert.True(e.Size > 0, $"Entry {e.Name} has zero size"));
 
@@ -66,7 +66,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "cap_shell1.pak.ps2");
         Assert.SkipWhen(pakPath is null, "cap_shell1.pak.ps2 not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.Equal(5, entries.Count);
 
         Assert.Contains(entries, e =>
@@ -83,7 +83,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "cap_shell1_sky.pak.ps2");
         Assert.SkipWhen(pakPath is null, "cap_shell1_sky.pak.ps2 not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
         Assert.Equal(4, entries.Count);
 
         Assert.Contains(entries, e =>
@@ -99,7 +99,7 @@ public class PakArchiveTests(TestPaths paths)
         var pakPath = paths.FindSampleFile(BuildName, "cap_shell1.pak.ps2");
         Assert.SkipWhen(pakPath is null, "cap_shell1.pak.ps2 not found");
 
-        var entries = PakArchive.GetFileList(pakPath!);
+        var entries = PakArchive.GetFileList(pakPath);
 
         var texEntry = Assert.Single(entries, e => e.Name.EndsWith(".tex", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(0x000009B0u, texEntry.Offset);
@@ -127,7 +127,7 @@ public class PakArchiveTests(TestPaths paths)
             Directory.CreateDirectory(tempDir);
 
             var extractedCount = 0;
-            PakArchive.ExtractFiles(pakPath!, tempDir, (current, total) => { extractedCount = current; },
+            PakArchive.ExtractFiles(pakPath, tempDir, (current, _) => { extractedCount = current; },
                 TestContext.Current.CancellationToken);
 
             var extractedFiles = Directory.GetFiles(
@@ -144,7 +144,9 @@ public class PakArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -293,14 +295,14 @@ public class NgcPakArchiveTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var file = paths.FindSampleFile(BuildName, "bh_11_main.apk.ngc");
         Assert.SkipWhen(file is null, "bh_11_main.apk.ngc not found");
-        Assert.SkipWhen(!File.Exists(PakArchive.GetPabPath(file!)), "companion .mpk.ngc not found");
+        Assert.SkipWhen(!File.Exists(PakArchive.GetPabPath(file)), "companion .mpk.ngc not found");
 
         var tempDir = Path.Combine(Path.GetTempPath(),
             "NsMultitool_Test_NgcPak_" + Guid.NewGuid().ToString("N")[..8]);
         try
         {
             Directory.CreateDirectory(tempDir);
-            PakArchive.ExtractFiles(file!, tempDir, token: TestContext.Current.CancellationToken);
+            PakArchive.ExtractFiles(file, tempDir, token: TestContext.Current.CancellationToken);
 
             var extracted = Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories);
             Assert.True(extracted.Length >= 60,
@@ -311,7 +313,9 @@ public class NgcPakArchiveTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(tempDir))
+            {
                 Directory.Delete(tempDir, true);
+            }
         }
     }
 

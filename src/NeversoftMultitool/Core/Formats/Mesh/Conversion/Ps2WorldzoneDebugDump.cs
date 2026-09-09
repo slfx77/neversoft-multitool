@@ -28,22 +28,6 @@ internal static class Ps2WorldzoneDebugDump
         textureCatalog?.WriteDebugDump(Path.Combine(directory, "texture_catalog"));
     }
 
-    /// <summary>One-line console summary: rejection counts grouped by stage/reason.</summary>
-    public static string Summarize(Ps2GeomDebugCollector collector)
-    {
-        if (collector.LeafRejections.Count == 0)
-        {
-            return $"{collector.Materials.Count} leaves emitted, 0 rejections";
-        }
-
-        var reasons = collector.LeafRejections
-            .GroupBy(static rejection => $"{rejection.Stage}/{rejection.Reason}")
-            .OrderByDescending(static group => group.Count())
-            .Select(static group => $"{group.Key}: {group.Count()}");
-        return $"{collector.Materials.Count} leaves emitted, " +
-               $"{collector.LeafRejections.Count} rejections ({string.Join(", ", reasons)})";
-    }
-
     private static void WriteRejections(string path, Ps2GeomDebugCollector collector)
     {
         var sb = new StringBuilder();

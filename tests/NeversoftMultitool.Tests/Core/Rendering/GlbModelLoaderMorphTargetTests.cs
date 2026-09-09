@@ -115,7 +115,10 @@ public sealed class GlbModelLoaderMorphTargetTests
         {
             for (var x = 0; x < first.Width; x++)
             {
-                if (first[x, y] != last[x, y]) differing++;
+                if (first[x, y] != last[x, y])
+                {
+                    differing++;
+                }
             }
         }
 

@@ -4,23 +4,6 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 
 internal static class ThawZoneTexHeaderSourceResolver
 {
-    public static Dictionary<(uint Tbp, uint Cbp), uint> BuildChecksumMapFromHeaders(
-        IEnumerable<ReadOnlyMemory<byte>> fileData)
-    {
-        var map = new Dictionary<(uint Tbp, uint Cbp), uint>();
-        foreach (var data in fileData)
-        {
-            foreach (var entry in ParseHeaderEntries(data.Span))
-            {
-                var tbp = (uint)(entry.Tex0 & 0x3FFF);
-                var cbp = (uint)((entry.Tex0 >> 37) & 0x3FFF);
-                map.TryAdd((tbp, cbp), entry.Checksum);
-            }
-        }
-
-        return map;
-    }
-
     public static Dictionary<ulong, ZoneTexHeaderSourceEntry> BuildHeaderSourceEntryMapByTex0FromHeaderLists(
         IEnumerable<IReadOnlyList<ZoneTexHeaderEntry>> headerLists)
     {
@@ -95,45 +78,6 @@ internal static class ThawZoneTexHeaderSourceResolver
         return true;
     }
 
-    public static Dictionary<(uint Tbp, uint Cbp), int> BuildSourceIndexMapFromHeaderLists(
-        IEnumerable<IReadOnlyList<ZoneTexHeaderEntry>> headerLists)
-    {
-        var map = new Dictionary<(uint Tbp, uint Cbp), int>();
-        var sourceIndex = 0;
-
-        foreach (var headers in headerLists)
-        {
-            foreach (var tex0 in headers.Select(static entry => entry.Tex0))
-            {
-                var tbp = (uint)(tex0 & 0x3FFF);
-                var cbp = (uint)((tex0 >> 37) & 0x3FFF);
-                map.TryAdd((tbp, cbp), sourceIndex);
-            }
-
-            sourceIndex++;
-        }
-
-        return map;
-    }
-
-    public static Dictionary<(uint Tbp, uint Cbp), ZoneTexHeaderEntry> BuildHeaderEntryMapFromHeaderLists(
-        IEnumerable<IReadOnlyList<ZoneTexHeaderEntry>> headerLists)
-    {
-        var map = new Dictionary<(uint Tbp, uint Cbp), ZoneTexHeaderEntry>();
-
-        foreach (var headers in headerLists)
-        {
-            foreach (var entry in headers)
-            {
-                var tbp = (uint)(entry.Tex0 & 0x3FFF);
-                var cbp = (uint)((entry.Tex0 >> 37) & 0x3FFF);
-                map.TryAdd((tbp, cbp), entry);
-            }
-        }
-
-        return map;
-    }
-
     internal static int ScoreHeaderCandidate(ulong tex0, ulong tex1, ZoneTexHeaderEntry entry)
     {
         var score = 0;
@@ -206,11 +150,6 @@ internal static class ThawZoneTexHeaderSourceResolver
     internal static int GetTex0Height(ulong tex0)
     {
         return 1 << (int)((tex0 >> 30) & 0xF);
-    }
-
-    internal static uint GetTex0Cbp(ulong tex0)
-    {
-        return (uint)((tex0 >> 37) & 0x3FFF);
     }
 
     internal static uint GetTex0Cpsm(ulong tex0)

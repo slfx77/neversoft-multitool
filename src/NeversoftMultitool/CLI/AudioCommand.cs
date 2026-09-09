@@ -47,9 +47,9 @@ public static class AudioCommand
             "audio",
             "Convert Neversoft, THPS4 PC DEE/SMO, PSP PMF, late PS3/X360, THAW XMA/FSB3, handheld (including Wii DSP), MIDI, SMAF, WAV, and WMA audio files to WAV");
         var midiLibrary = new Option<string?>("--midi-library")
-            { Description = "FluidSynth 2.x native library for MIDI audition (defaults to saved Settings path)" };
+        { Description = "FluidSynth 2.x native library for MIDI audition (defaults to saved Settings path)" };
         var midiFont = new Option<string?>("--midi-soundfont")
-            { Description = "SoundFont instrument bank for MIDI audition (defaults to saved Settings path)" };
+        { Description = "SoundFont instrument bank for MIDI audition (defaults to saved Settings path)" };
         command.Arguments.Add(inputArgument);
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
@@ -58,16 +58,14 @@ public static class AudioCommand
         command.Options.Add(midiFont);
 
         command.SetAction((parseResult, cancellationToken) =>
-        {
-            return Task.FromResult(Execute(
+            Task.FromResult(Execute(
                 parseResult.GetValue(inputArgument)!,
                 parseResult.GetValue(outputOption)!,
                 parseResult.GetValue(verboseOption),
                 parseResult.GetValue(sampleRateOption),
-                cancellationToken, new MidiRenderOptions(
+                cancellationToken: cancellationToken, midiOptions: new MidiRenderOptions(
                     parseResult.GetValue(midiLibrary) ?? MidiRenderOptions.FromSettings().LibraryPath,
-                    parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath)));
-        });
+                    parseResult.GetValue(midiFont) ?? MidiRenderOptions.FromSettings().SoundFontPath))));
 
         return command;
     }
@@ -77,8 +75,8 @@ public static class AudioCommand
         string output,
         bool verbose,
         int sampleRate,
-        CancellationToken cancellationToken = default,
-        MidiRenderOptions? midiOptions = null)
+        MidiRenderOptions? midiOptions = null,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -206,8 +204,8 @@ public static class AudioCommand
                 outputStems[fileIndex],
                 output,
                 sampleRate,
-                cancellationToken,
-                midiOptions);
+                cancellationToken: cancellationToken,
+                midiOptions: midiOptions);
             cancellationToken.ThrowIfCancellationRequested();
 
             if (result.Success)
@@ -265,8 +263,8 @@ public static class AudioCommand
         string outputStem,
         string outputDirectory,
         int sampleRate,
-        CancellationToken cancellationToken,
-        MidiRenderOptions midiOptions)
+        MidiRenderOptions midiOptions,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (SmafAudio.IsCandidate(file))

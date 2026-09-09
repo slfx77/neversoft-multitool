@@ -297,13 +297,13 @@ public static class PspImgFile
         for (var blockY = 0; blockY < rows; blockY += 8)
         {
             for (var blockX = 0; blockX < stride; blockX += 16)
-        {
-            for (var rowInBlock = 0; rowInBlock < 8; rowInBlock++)
             {
-                swizzled.Slice(source, 16).CopyTo(output.AsSpan((blockY + rowInBlock) * stride + blockX, 16));
-                source += 16;
+                for (var rowInBlock = 0; rowInBlock < 8; rowInBlock++)
+                {
+                    swizzled.Slice(source, 16).CopyTo(output.AsSpan((blockY + rowInBlock) * stride + blockX, 16));
+                    source += 16;
+                }
             }
-        }
         }
 
         return output;

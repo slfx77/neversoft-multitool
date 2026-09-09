@@ -29,7 +29,11 @@ public sealed class PgSceneRendererTests(TestPaths paths)
                 new PgSceneCamera(camera[0], camera[1]));
             var expectedCalls = view.GetProperty("calls").EnumerateArray().ToArray();
             Assert.Equal(expectedCalls.Length, plan.Calls.Count);
-            for (var index = 0; index < plan.Calls.Count; index++) CompareCall(expectedCalls[index], plan.Calls[index]);
+            for (var index = 0; index < plan.Calls.Count; index++)
+            {
+                CompareCall(expectedCalls[index], plan.Calls[index]);
+            }
+
             var rendered = PgSceneRenderer.Render(plan, TestContext.Current.CancellationToken);
             var png = view.GetProperty("referencePng").GetBytesFromBase64();
             Assert.Equal(view.GetProperty("referencePngSha256").GetString(), Hash(png));
@@ -41,7 +45,11 @@ public sealed class PgSceneRendererTests(TestPaths paths)
             var triangles = plan.Calls.Where(call => call.Kind == "fillTriangle").ToArray();
             for (var pixel = 0; pixel < viewport[0] * viewport[1]; pixel++)
             {
-                if (expected.AsSpan(pixel * 4, 4).SequenceEqual(rendered.Composite.AsSpan(pixel * 4, 4))) continue;
+                if (expected.AsSpan(pixel * 4, 4).SequenceEqual(rendered.Composite.AsSpan(pixel * 4, 4)))
+                {
+                    continue;
+                }
+
                 var x = pixel % viewport[0];
                 var y = pixel / viewport[0];
                 Assert.True(triangles.Any(call => NearEdge(x, y, call.Points)),
@@ -152,7 +160,10 @@ public sealed class PgSceneRendererTests(TestPaths paths)
 
             Assert.Equal(reference[1].GetInt32(), actual.Source.Index);
         }
-        else Assert.Equal(Ints(expected.GetProperty("color")), actual.Color.Select(value => (int)value));
+        else
+        {
+            Assert.Equal(Ints(expected.GetProperty("color")), actual.Color.Select(value => (int)value));
+        }
     }
 
     private static bool NearEdge(int x, int y, IReadOnlyList<PgSceneScreenPoint> points)
@@ -162,10 +173,17 @@ public sealed class PgSceneRendererTests(TestPaths paths)
             var a = points[i];
             var b = points[(i + 1) % 3];
             if (x < Math.Min(a.X, b.X) - 1 || x > Math.Max(a.X, b.X) + 1 || y < Math.Min(a.Y, b.Y) - 1 ||
-                y > Math.Max(a.Y, b.Y) + 1) continue;
+                y > Math.Max(a.Y, b.Y) + 1)
+            {
+                continue;
+            }
+
             var dx = (long)b.X - a.X;
             var dy = (long)b.Y - a.Y;
-            if (Math.Abs(dx * (y - a.Y) - dy * (x - a.X)) <= Math.Abs(dx) + Math.Abs(dy)) return true;
+            if (Math.Abs(dx * (y - a.Y) - dy * (x - a.X)) <= Math.Abs(dx) + Math.Abs(dy))
+            {
+                return true;
+            }
         }
 
         return false;

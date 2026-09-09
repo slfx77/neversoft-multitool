@@ -14,7 +14,11 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
         var count = 0;
         foreach (var sample in golden.RootElement.GetProperty("controlled").EnumerateArray())
         {
-            if (sample.GetProperty("kind").GetString() == "mask") continue;
+            if (sample.GetProperty("kind").GetString() == "mask")
+            {
+                continue;
+            }
+
             var raw = sample.GetProperty("rawReturn");
             var inputFlags = Flags(sample.GetProperty("inputFlags"));
             var preserved = inputFlags;
@@ -41,7 +45,11 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
         var flags = new HashSet<byte>();
         foreach (var sample in golden.RootElement.GetProperty("controlled").EnumerateArray())
         {
-            if (sample.GetProperty("kind").GetString() != "span") continue;
+            if (sample.GetProperty("kind").GetString() != "span")
+            {
+                continue;
+            }
+
             var input = sample.GetProperty("anchorEntry");
             var expected = sample.GetProperty("returned");
             var actual =
@@ -71,14 +79,13 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
     public void AllControlledAndNaturalRawQueriesMatchRomAndNativeProvenance()
     {
         var rom = Rom();
-        var collision = new GbcThps3Collision(GbcThps3LevelCatalog.Load(rom));
+        var collision = new GbcThps3Collision(GbcThps3LevelCatalog.Load(rom, token: TestContext.Current.CancellationToken));
         using var golden = Golden();
         var count = 0;
         foreach (var sample in golden.RootElement.GetProperty("controlled").EnumerateArray())
         {
             var input = sample.GetProperty("input");
-            var actual = collision.Query(I(sample, "level"), (ushort)I(input, "BC"), (ushort)I(input, "DE"),
-                (ushort)I(sample, "heightReductionD812"));
+            var actual = collision.Query(I(sample, "level"), (ushort)I(input, "BC"), (ushort)I(input, "DE"), (ushort)I(sample, "heightReductionD812"), TestContext.Current.CancellationToken);
             var expected = sample.GetProperty("sourceCell");
             Assert.Equal(I(sample, "maximumX"), actual.MaximumLookupX);
             Assert.Equal(I(sample, "maximumY"), actual.MaximumLookupY);
@@ -102,14 +109,17 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("sourceWordHex").GetString(), Convert.ToHexStringLower(rawWord));
             Assert.Equal(Hash(rawWord), actual.DictionaryWordSource.Sha256);
             Assert.Equal(BinaryPrimitives.ReadUInt16LittleEndian(rawWord), actual.HL);
-            if (sample.TryGetProperty("rawReturn", out var native)) Assert.Equal(I(native, "HL"), actual.HL);
+            if (sample.TryGetProperty("rawReturn", out var native))
+            {
+                Assert.Equal(I(native, "HL"), actual.HL);
+            }
+
             count++;
         }
 
         foreach (var sample in golden.RootElement.GetProperty("naturalQueries").EnumerateArray())
         {
-            var actual = collision.Query(I(sample, "level"), (ushort)I(sample, "inputX"), (ushort)I(sample, "inputY"),
-                (ushort)I(sample, "heightReductionD812"));
+            var actual = collision.Query(I(sample, "level"), (ushort)I(sample, "inputX"), (ushort)I(sample, "inputY"), (ushort)I(sample, "heightReductionD812"), TestContext.Current.CancellationToken);
             var expected = sample.GetProperty("returned");
             Assert.Equal(I(expected, "BC"), actual.BC);
             Assert.Equal(I(expected, "DE"), actual.DE);
@@ -124,14 +134,13 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
     public void NaturalHitRowsAndControlledEmptyColumnMatchEveryNativeReturnRegister()
     {
         var rom = Rom();
-        var collision = new GbcThps3Collision(GbcThps3LevelCatalog.Load(rom));
+        var collision = new GbcThps3Collision(GbcThps3LevelCatalog.Load(rom, token: TestContext.Current.CancellationToken));
         using var golden = Golden();
         var hitRows = new HashSet<int>();
         var count = 0;
         foreach (var sample in golden.RootElement.GetProperty("naturalColumns").EnumerateArray())
         {
-            var actual = collision.TestColumn((byte)I(sample, "shape"), (ushort)I(sample, "inputX"),
-                (ushort)I(sample, "inputY"));
+            var actual = collision.TestColumn((byte)I(sample, "shape"), (ushort)I(sample, "inputX"), (ushort)I(sample, "inputY"), TestContext.Current.CancellationToken);
             AssertColumn(sample.GetProperty("returned"), actual);
             Assert.True(actual.Hit);
             Assert.Equal(Hash(rom.AsSpan(actual.MaskSource.RomOffset, 16)), actual.MaskSource.Sha256);
@@ -141,9 +150,13 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
 
         foreach (var sample in golden.RootElement.GetProperty("controlled").EnumerateArray())
         {
-            if (sample.GetProperty("kind").GetString() != "mask") continue;
+            if (sample.GetProperty("kind").GetString() != "mask")
+            {
+                continue;
+            }
+
             var input = sample.GetProperty("input");
-            var actual = collision.TestColumn((byte)I(input, "A"), (ushort)I(input, "BC"), (ushort)I(input, "DE"));
+            var actual = collision.TestColumn((byte)I(input, "A"), (ushort)I(input, "BC"), (ushort)I(input, "DE"), TestContext.Current.CancellationToken);
             AssertColumn(sample.GetProperty("returned"), actual);
             Assert.False(actual.Hit);
             Assert.Equal(8, actual.Row);
@@ -158,7 +171,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
     [Fact]
     public void BoundedCompositionOfContractsMatchesFiveRetainedNaturalVerticalReturns()
     {
-        var collision = new GbcThps3Collision(GbcThps3LevelCatalog.Load(Rom()));
+        var collision = new GbcThps3Collision(GbcThps3LevelCatalog.Load(Rom(), token: TestContext.Current.CancellationToken));
         using var golden = Golden();
         var count = 0;
         foreach (var sample in golden.RootElement.GetProperty("naturalVertical").EnumerateArray())
@@ -196,16 +209,18 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
                 }
             }
             else if (value == 0)
+            {
                 while (value == 0)
                 {
                     y = unchecked((ushort)(y + 8));
                     value = Query();
                 }
+            }
 
             Assert.InRange(value, (byte)1, (byte)2);
             if (value == 2)
             {
-                var column = collision.TestColumn(value, x, y);
+                var column = collision.TestColumn(value, x, y, TestContext.Current.CancellationToken);
                 Assert.True(column.Hit);
                 y = column.DE;
             }
@@ -238,31 +253,31 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
     [Fact]
     public void LookupClampingKeepsCallerCoordinatesAndRejectsUnbackedCapsAndCancellation()
     {
-        var catalog = GbcThps3LevelCatalog.Load(Rom());
+        var catalog = GbcThps3LevelCatalog.Load(Rom(), TestContext.Current.CancellationToken);
         var collision = new GbcThps3Collision(catalog);
-        var high = collision.Query(1, 65535, 32768, 32);
+        var high = collision.Query(1, 65535, 32768, 32, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)65535, high.BC);
         Assert.Equal((ushort)32768, high.DE);
         Assert.Equal((ushort)0, high.LookupX);
         Assert.Equal((ushort)0, high.LookupY);
-        var capped = collision.Query(1, 32767, 32767, 32);
+        var capped = collision.Query(1, 32767, 32767, 32, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)2175, capped.LookupX);
         Assert.Equal((ushort)767, capped.LookupY);
         Assert.Equal((ushort)32767, capped.BC);
         Assert.Equal((ushort)32767, capped.DE);
-        var full = collision.Query(1, 0, 32767, 0);
+        var full = collision.Query(1, 0, 32767, 0, TestContext.Current.CancellationToken);
         Assert.Equal((ushort)799, full.LookupY);
-        var before = collision.Query(1, 2064, 664, 32);
-        Assert.Throws<ArgumentOutOfRangeException>(() => collision.Query(9, 0, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => collision.Query(-1, 0, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => collision.Query(1, 0, 0, 800));
-        Assert.Throws<ArgumentOutOfRangeException>(() => collision.TestColumn(62, 0, 0));
+        var before = collision.Query(1, 2064, 664, 32, TestContext.Current.CancellationToken);
+        Assert.Throws<ArgumentOutOfRangeException>(() => collision.Query(9, 0, 0, 0, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collision.Query(-1, 0, 0, 0, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collision.Query(1, 0, 0, 800, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => collision.TestColumn(62, 0, 0, TestContext.Current.CancellationToken));
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
         Assert.Throws<OperationCanceledException>(() => collision.Query(1, 0, 0, 0, cancelled.Token));
         Assert.Throws<OperationCanceledException>(() => collision.TestColumn(0, 0, 0, cancelled.Token));
         Assert.Throws<OperationCanceledException>(() => new GbcThps3Collision(catalog, cancelled.Token));
-        Assert.Equal(before, collision.Query(1, 2064, 664, 32));
+        Assert.Equal(before, collision.Query(1, 2064, 664, 32, token: TestContext.Current.CancellationToken));
     }
 
     private static void AssertColumn(JsonElement expected, GbcThps3Collision.ColumnResult actual)
@@ -285,7 +300,7 @@ public sealed class GbcThps3CollisionTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private static GbcThps3Collision.SearchFlags Flags(JsonElement value)

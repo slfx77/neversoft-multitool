@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
@@ -100,13 +101,13 @@ public sealed class ZodiacPedestriansCommandTests(TestPaths paths)
             Assert.Equal(42, timeline.GetProperty("step").GetInt32());
             Assert.False(timeline.GetProperty("stepOverridden").GetBoolean());
             var samples = timeline.GetProperty("samples").EnumerateArray().ToArray();
-            Assert.Equal(new[] { 0, 42, 19698, 256, 256, 298 },
+            Assert.Equal([0, 42, 19698, 256, 256, 298],
                 samples.Select(row => row.GetProperty("state").GetProperty("cursor").GetInt32()));
-            Assert.Equal(new[] { false, false, false, true, true, false },
+            Assert.Equal([false, false, false, true, true, false],
                 samples.Select(row => row.GetProperty("state").GetProperty("crossedEnd").GetBoolean()));
             Assert.All(samples, row => Assert.Equal(0x10000000U, row.GetProperty("drawFlags").GetUInt32()));
             // This source table aliases references 0, 1 and 76 to the same physical frame.
-            Assert.Equal(new[] { 0, 0, 76, 1, 1, 1 },
+            Assert.Equal([0, 0, 76, 1, 1, 1],
                 samples.Select(row => row.GetProperty("frameReferenceIndex").GetInt32()));
             Assert.Equal(1, manifest.GetProperty("images").GetArrayLength());
             var names = manifest.GetProperty("samples").EnumerateArray()
@@ -171,12 +172,12 @@ public sealed class ZodiacPedestriansCommandTests(TestPaths paths)
     [Fact]
     public void InvalidOptionCombinationsAndCancellationFailBeforeOpeningInputs()
     {
-        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, -1));
-        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, 31));
-        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, clipIndex: 0, updates: "0"));
-        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, 0, 0));
-        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, 0, updates: "0"));
-        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, step: 0));
+        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, -1, token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, 31, token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, clipIndex: 0, updates: "0", token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, 0, 0, token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, 0, updates: "0", token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, ZodiacPedestriansCommand.Execute("absent", "absent", null, step: 0, token: TestContext.Current.CancellationToken));
         using var token = new CancellationTokenSource();
         token.Cancel();
         Assert.Throws<OperationCanceledException>(() =>
@@ -206,7 +207,7 @@ public sealed class ZodiacPedestriansCommandTests(TestPaths paths)
         return Convert.ToHexStringLower(SHA256.HashData(bytes));
     }
 
-    private static void InTemporaryDirectory(Action<string> action)
+    private static void InTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var root = Path.Combine(Path.GetTempPath(), "zodiac-pedestrians-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -216,13 +217,7 @@ public sealed class ZodiacPedestriansCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full),
-                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),
-                    StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("zodiac-pedestrians-", StringComparison.Ordinal))
-                throw new InvalidOperationException("Unexpected pedestrian test cleanup directory");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, Path.GetTempPath(), "zodiac-pedestrians-");
         }
     }
 }

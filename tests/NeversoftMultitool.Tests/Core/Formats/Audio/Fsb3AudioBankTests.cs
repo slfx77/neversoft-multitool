@@ -20,7 +20,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
     {
         var data = BuildMixedBank();
 
-        var bank = Fsb3AudioBank.Probe(data);
+        var bank = Fsb3AudioBank.Probe(data, TestContext.Current.CancellationToken);
 
         Assert.NotNull(bank);
         Assert.Equal(0x00030001U, bank.Version);
@@ -61,7 +61,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         File.WriteAllBytes(bankPath, BuildMixedBank());
 
         Assert.True(Fsb3AudioBank.HasSupportedFileName(bankPath));
-        Assert.Equal([bankPath], AudioCommand.SelectNamedCandidatePaths([bankPath]));
+        Assert.Equal([bankPath], AudioCommand.SelectNamedCandidatePaths([bankPath], cancellationToken: TestContext.Current.CancellationToken));
 
         var result = FormatProbe.ProbeAudio(bankPath);
         Assert.Equal(FormatProbe.FormatSupport.Supported, result.Support);
@@ -114,7 +114,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
                 break;
         }
 
-        Assert.Null(Fsb3AudioBank.Probe(data));
+        Assert.Null(Fsb3AudioBank.Probe(data, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -122,8 +122,8 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
     {
         var bankData = BuildMixedBank();
 
-        var mp3 = Fsb3AudioBank.CreatePlayableStream(bankData, 0);
-        var xma = Fsb3AudioBank.CreatePlayableStream(bankData, 1);
+        var mp3 = Fsb3AudioBank.CreatePlayableStream(bankData, 0, TestContext.Current.CancellationToken);
+        var xma = Fsb3AudioBank.CreatePlayableStream(bankData, 1, TestContext.Current.CancellationToken);
 
         Assert.Equal(bankData.AsSpan(220, 16).ToArray(), mp3);
         Assert.Equal(4096 + Fsb3AudioBank.XmaWaveHeaderSize, xma.Length);
@@ -143,7 +143,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         Assert.Equal("data", Encoding.ASCII.GetString(xma, 72, 4));
         Assert.Equal(4096U, BinaryPrimitives.ReadUInt32LittleEndian(xma.AsSpan(76, 4)));
         Assert.Equal(bankData.AsSpan(236, 4096).ToArray(), xma.AsSpan(80).ToArray());
-        Assert.Empty(Fsb3AudioBank.CreatePlayableStream(bankData, 2));
+        Assert.Empty(Fsb3AudioBank.CreatePlayableStream(bankData, 2, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         using var temp = new TempDirectory();
         var data = BuildMixedBank();
 
-        var result = Fsb3AudioBank.ExtractEncoded(data, "bank", temp.Path);
+        var result = Fsb3AudioBank.ExtractEncoded(data, "bank", temp.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(2, result.SamplesWritten);
@@ -173,7 +173,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         File.WriteAllBytes(existingPath, sentinel);
         var invalid = BuildMixedBank()[..^1];
 
-        var result = Fsb3AudioBank.ExtractEncoded(invalid, "bank", temp.Path);
+        var result = Fsb3AudioBank.ExtractEncoded(invalid, "bank", temp.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.Skipped);
         Assert.Equal(sentinel, File.ReadAllBytes(existingPath));
@@ -186,17 +186,16 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         using var temp = new TempDirectory();
         var seenContainers = new List<string>();
 
-        var result = Fsb3AudioBank.ConvertToWav(
-            BuildMixedBank(),
-            "bank",
-            temp.Path,
-            Transcode);
+        var result = Fsb3AudioBank.ConvertToWav(BuildMixedBank(), "bank", temp.Path, Transcode, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(2, result.SamplesWritten);
         Assert.Equal(["MP3", "XMA"], seenContainers);
         foreach (var path in Directory.GetFiles(Path.Combine(temp.Path, "bank"), "*.wav"))
+        {
             Assert.True(RiffWaveReader.TryRead(File.ReadAllBytes(path), out _));
+        }
+
         Assert.Equal(2, Directory.GetFiles(Path.Combine(temp.Path, "bank"), "*.wav").Length);
         return;
 
@@ -226,11 +225,7 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
         File.WriteAllBytes(existingPath, sentinel);
         var calls = 0;
 
-        var result = Fsb3AudioBank.ConvertToWav(
-            BuildMixedBank(),
-            "bank",
-            temp.Path,
-            Transcode);
+        var result = Fsb3AudioBank.ConvertToWav(BuildMixedBank(), "bank", temp.Path, Transcode, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.False(result.Skipped);
@@ -311,8 +306,15 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
                         sample.HeaderSize);
                 }
 
-                if (sample.Channels == 1) monoSamples++;
-                else stereoSamples++;
+                if (sample.Channels == 1)
+                {
+                    monoSamples++;
+                }
+                else
+                {
+                    stereoSamples++;
+                }
+
                 Increment(sampleRates, sample.SampleRate);
                 Increment(modes, sample.Mode);
             }
@@ -474,7 +476,11 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
                  directory != null;
                  directory = directory.Parent)
             {
-                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                {
+                    continue;
+                }
+
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, $"nmt-fsb3-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(Path);
@@ -492,7 +498,9 @@ public sealed class Fsb3AudioBankTests(TestPaths paths)
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("nmt-fsb3-", System.IO.Path.GetFileName(target));
             if (Directory.Exists(target))
+            {
                 Directory.Delete(target, true);
+            }
         }
     }
 }

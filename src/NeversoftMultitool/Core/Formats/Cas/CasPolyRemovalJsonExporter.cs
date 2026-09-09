@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -84,6 +85,8 @@ public static class CasPolyRemovalJsonExporter
         return $"0x{value:X8}";
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -100,12 +103,16 @@ public static class CasPolyRemovalJsonExporter
         public required object[] Entries { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Ps2ManifestEntry
     {
         public required string Mask { get; init; }
         public required int VertexReference { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class XboxManifestEntry
     {
         public required string Mask { get; init; }

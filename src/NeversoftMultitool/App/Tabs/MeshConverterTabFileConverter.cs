@@ -288,7 +288,7 @@ internal static class MeshConverterTabFileConverter
 
         // THAW filesystem fallback: walk Builds/ tree for a humanoid-rig match when
         // the exact companion is missing. Only applies to filesystem-backed sources.
-        if (entry.Ps2SubFormat == Ps2SceneSubFormat.ThawSkin && entry.Source.FileSystemPath != null)
+        if (entry is { Ps2SubFormat: Ps2SceneSubFormat.ThawSkin, Source.FileSystemPath: not null })
         {
             var skeletonPath = ThawSkeletonDiscovery.FindSkeletonPath(
                 entry.Source.FileSystemPath, stem, isThawSkin: true);
@@ -310,7 +310,7 @@ internal static class MeshConverterTabFileConverter
         // Archive fallback: ThawSkeletonDiscovery scoring over the archive's own
         // entry list. Catches humanoid rigs that share a PAK but don't have an
         // exact-stem skeleton (e.g. character models reusing human.ske.ps2).
-        if (entry.Ps2SubFormat == Ps2SceneSubFormat.ThawSkin && entry.Source is ArchiveAssetSource archiveSource)
+        if (entry is { Ps2SubFormat: Ps2SceneSubFormat.ThawSkin, Source: ArchiveAssetSource archiveSource })
         {
             var archiveResult = ThawSkeletonDiscovery.FindInArchive(
                 archiveSource.Backend.Entries, archiveSource.Backend, stem, isThawSkin: true);

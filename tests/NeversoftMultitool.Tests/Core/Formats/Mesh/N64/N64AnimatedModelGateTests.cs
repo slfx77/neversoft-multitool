@@ -15,7 +15,7 @@ public sealed class N64AnimatedModelGateTests
         var plan = N64AnimatedModelGate.TryOpen(CreateAnimationBytes(), shell, meshes);
 
         Assert.NotNull(plan);
-        Assert.Single(plan!.Animations.Entries);
+        Assert.Single(plan.Animations.Entries);
         Assert.Equal(N64GeometryBindingMode.AnimatedGlobal, plan.Geometry.Mode);
         Assert.Equal(8f, plan.Geometry.VertexScaleFactor);
     }
@@ -43,7 +43,7 @@ public sealed class N64AnimatedModelGateTests
         var plan = N64AnimatedModelGate.TryOpen(CreateAnimationBytes(), shell, meshes);
 
         Assert.NotNull(plan);
-        Assert.Equal(N64GeometryBindingMode.AnimatedGlobal, plan!.Geometry.Mode);
+        Assert.Equal(N64GeometryBindingMode.AnimatedGlobal, plan.Geometry.Mode);
         Assert.Equal(1, plan.Geometry.ResolveOffsetObjectIndexOrDefault(1, 1));
         Assert.Equal(1, plan.Geometry.ResolveSkinJoint(1, 1));
     }
@@ -61,7 +61,7 @@ public sealed class N64AnimatedModelGateTests
         var plan = N64AnimatedModelGate.TryOpen(CreateAnimationBytes(), shell, meshes);
 
         Assert.NotNull(plan);
-        Assert.Equal(N64GeometryBindingMode.AnimatedGlobal, plan!.Geometry.Mode);
+        Assert.Equal(N64GeometryBindingMode.AnimatedGlobal, plan.Geometry.Mode);
         Assert.Equal(0, plan.Geometry.ResolveSkinJoint(1, 0));
     }
 

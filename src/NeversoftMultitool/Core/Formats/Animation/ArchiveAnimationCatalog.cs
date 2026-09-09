@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 /// </summary>
 internal sealed class ArchiveAnimationCatalog : IDisposable
 {
-    private readonly object _lifetimeLock = new();
+    private readonly Lock _lifetimeLock = new();
     private bool _disposeRequested;
     private int _leaseCount;
     private List<ArchiveAssetBackend>? _ownedBackends;

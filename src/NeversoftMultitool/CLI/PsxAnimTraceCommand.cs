@@ -1654,7 +1654,7 @@ public static class PsxAnimTraceCommand
         var bones = ResolveBones(bonesSpec, boneCount);
         return bones.Count == 0
             ? null
-            : new HashSet<int>(bones);
+            : [.. bones];
     }
 
     private static PsxRotationCompose ParseRotCompose(string s)
@@ -1772,8 +1772,8 @@ public static class PsxAnimTraceCommand
         };
 
         public int Count { get; private set; }
-        public Vector3 Min { get; private set; }
-        public Vector3 Max { get; private set; }
+        private Vector3 Min { get; set; }
+        private Vector3 Max { get; set; }
         public Vector3 Center => Count == 0 ? Vector3.Zero : (Min + Max) * 0.5f;
         public Vector3 Extents => Count == 0 ? Vector3.Zero : Max - Min;
 

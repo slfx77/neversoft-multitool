@@ -130,17 +130,12 @@ internal static partial class Thps4Ps2LevelManifest
 
         var parsed = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         var structures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var shared in sharedEntries.Values)
-        {
-            if (!structures.Add(shared.StructureName)
+        if (sharedEntries.Values.Any(shared =>
+                !structures.Add(shared.StructureName)
                 || !parsed.TryAdd(shared.LevelName, new Entry(
-                    shared.StructureName,
-                    shared.LevelName,
-                    shared.SkyName,
-                    shared.OuterShellName)))
-            {
-                return false;
-            }
+                    shared.StructureName, shared.LevelName, shared.SkyName, shared.OuterShellName))))
+        {
+            return false;
         }
 
         entries = parsed;

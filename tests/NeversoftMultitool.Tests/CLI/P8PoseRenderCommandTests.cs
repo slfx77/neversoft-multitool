@@ -88,8 +88,12 @@ public sealed class P8PoseRenderCommandTests(TestPaths paths)
             var directory = Path.GetDirectoryName(input)!;
             var missing = Path.Combine(directory, "missing.jar");
             P8SceneFileTests.WriteJar(missing, resources, canvasBytes: canvas);
-            using (var archive = ZipFile.Open(missing, ZipArchiveMode.Update)) archive.GetEntry("a.class")!.Delete();
-            Assert.Throws<InvalidDataException>(() => P8PoseAssemblyFile.Read(missing));
+            using (var archive = ZipFile.Open(missing, ZipArchiveMode.Update))
+            {
+                archive.GetEntry("a.class")!.Delete();
+            }
+
+            Assert.Throws<InvalidDataException>(() => P8PoseAssemblyFile.Read(missing, TestContext.Current.CancellationToken));
             Assert.Equal(1, P8PoseRenderCommand.Execute(missing, output, new P8PoseRenderRequest(3)));
             Assert.False(Directory.Exists(output));
             var changed = Path.Combine(directory, "changed.jar");
@@ -97,7 +101,7 @@ public sealed class P8PoseRenderCommandTests(TestPaths paths)
             bytes[^1] ^= 1;
             P8SceneFileTests.WriteJar(changed, resources, canvasBytes: bytes);
             Assert.Contains("source profile",
-                Assert.Throws<InvalidDataException>(() => P8PoseAssemblyFile.Read(changed)).Message);
+                Assert.Throws<InvalidDataException>(() => P8PoseAssemblyFile.Read(changed, TestContext.Current.CancellationToken)).Message);
             Assert.Equal(1, P8PoseRenderCommand.Execute(changed, output, new P8PoseRenderRequest(3)));
             Assert.False(Directory.Exists(output));
             var modeOne = Path.Combine(directory, "mode-one.jar");
@@ -107,7 +111,7 @@ public sealed class P8PoseRenderCommandTests(TestPaths paths)
             Assert.Equal(1, parsed.Poses.Clips[0].Mode);
             Assert.Contains("phase mode",
                 Assert.Throws<InvalidDataException>(() =>
-                    P8PoseAssemblyRenderer.Plan(parsed, new P8PoseRenderRequest(3))).Message);
+                    P8PoseAssemblyRenderer.Plan(parsed, new P8PoseRenderRequest(3), TestContext.Current.CancellationToken)).Message);
             Assert.Equal(1, P8PoseRenderCommand.Execute(modeOne, output, new P8PoseRenderRequest(3)));
             Assert.False(Directory.Exists(output));
         });
@@ -119,17 +123,26 @@ public sealed class P8PoseRenderCommandTests(TestPaths paths)
         WithJar((input, output, _, _) =>
         {
             Assert.Equal(0, P8PoseRenderCommand.Execute(input, output, new P8PoseRenderRequest(3)));
-            var before = Directory.GetFiles(output).ToDictionary(Path.GetFileName, File.ReadAllBytes);
+            var before = Directory.GetFiles(output).ToDictionary(
+                static path => Path.GetFileName(path),
+                File.ReadAllBytes);
             var file = P8PoseAssemblyFile.Read(input);
             Assert.Contains("zero denominator",
                 Assert.Throws<InvalidDataException>(() =>
-                    P8PoseAssemblyRenderer.Plan(file, new P8PoseRenderRequest(28, 65535))).Message);
+                    P8PoseAssemblyRenderer.Plan(file, new P8PoseRenderRequest(28, 65535), TestContext.Current.CancellationToken)).Message);
             foreach (var request in new[]
                          { new P8PoseRenderRequest(28, 65535), new(3, CameraX: int.MinValue), new(255) })
+            {
                 Assert.Equal(1, P8PoseRenderCommand.Execute(input, output, request));
+            }
+
             Assert.Equal(1,
                 P8PoseRenderCommand.Execute(input, output, new P8PoseRenderRequest(3), new CancellationToken(true)));
-            foreach (var pair in before) Assert.Equal(pair.Value, File.ReadAllBytes(Path.Combine(output, pair.Key!)));
+            foreach (var pair in before)
+            {
+                Assert.Equal(pair.Value, File.ReadAllBytes(Path.Combine(output, pair.Key!)));
+            }
+
             Assert.Equal(before.Count, Directory.GetFiles(output).Length);
         });
     }

@@ -34,11 +34,6 @@ public sealed class ThugGameMidletSceneFile
     public IReadOnlyList<ThugGameMidletAdjacencyList> Adjacency { get; private set; } = [];
     [JsonIgnore] public byte[] AdjacencyBytes { get; private set; } = [];
 
-    public static ThugGameMidletSceneFile Read(AssetSource source)
-    {
-        return Parse(ThugGameMidletFile.Read(source));
-    }
-
     public static ThugGameMidletSceneFile Parse(byte[] data)
     {
         return Parse(ThugGameMidletFile.Parse(data));

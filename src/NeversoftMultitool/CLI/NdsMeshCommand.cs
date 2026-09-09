@@ -206,9 +206,10 @@ public static class NdsMeshCommand
             var isLevel = setName != null
                 ? NdsSetNames.IsLevel(setName)
                 : NdsModelSetBounds.IsWorldScale(ReadGeometry(container, members));
+            var fallbackPrefix = isLevel ? "level" : "set";
             var name = setName != null
                 ? NdsSetNames.ToStem(NdsSetNames.DisplayName(setName))
-                : $"{(isLevel ? "level" : "set")}_{idA:x8}";
+                : $"{fallbackPrefix}_{idA:x8}";
 
             var composed = NdsLevelComposer.Compose(
                 container, idA, name, catalog, naming, isLevel, cancellationToken);
@@ -285,7 +286,7 @@ public static class NdsMeshCommand
             }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
             {
-                // A piece that will not read contributes nothing to the verdict.
+                // Unreadable pieces do not contribute to the verdict.
             }
         }
 

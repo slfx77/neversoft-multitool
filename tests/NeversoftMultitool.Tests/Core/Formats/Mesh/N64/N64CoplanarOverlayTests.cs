@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Numerics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -21,8 +22,8 @@ public sealed class N64CoplanarOverlayTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps1N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS1 N64 ROM sample not available");
-        fs = ArchiveFileSystem.TryOpen(romPath!)!;
-        var backend = ArchiveAssetBackend.TryOpen(romPath!)!;
+        fs = ArchiveFileSystem.TryOpen(romPath)!;
+        var backend = ArchiveAssetBackend.TryOpen(romPath)!;
         var entry = N64Bundles.FindBundle(backend, slot);
         var source = new ArchiveAssetSource(backend, entry);
 
@@ -40,13 +41,18 @@ public sealed class N64CoplanarOverlayTests(TestPaths paths)
         foreach (var mesh in document.Meshes)
         {
             if (!mesh.Name.Contains("__overlay", StringComparison.Ordinal))
+            {
                 continue;
+            }
+
             var order = mesh.Primitives
                 .SelectMany(static primitive => primitive.NativeMetadata)
                 .OfType<MeshDrawOrderMetadata>()
                 .FirstOrDefault();
             if (order != null)
+            {
                 yield return (mesh, order);
+            }
         }
     }
 
@@ -62,7 +68,9 @@ public sealed class N64CoplanarOverlayTests(TestPaths paths)
                 var c = primitive.Vertices[primitive.Indices[i + 2]].Position;
                 var normal = Vector3.Cross(b - a, c - a);
                 if (normal.Length() > 1e-5f)
+                {
                     return Vector3.Normalize(normal);
+                }
             }
         }
 

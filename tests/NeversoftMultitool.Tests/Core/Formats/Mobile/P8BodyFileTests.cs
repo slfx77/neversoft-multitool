@@ -21,7 +21,7 @@ public sealed class P8BodyFileTests(TestPaths paths)
     public void InclusiveCropsUseNativeFloorStrideAndRetainQuarterTurnAnchors()
     {
         var (lookup, metrics, data) = Fixture();
-        var file = P8BodyFile.Parse(lookup, metrics, data, 57);
+        var file = P8BodyFile.Parse(lookup, metrics, data, 57, token: TestContext.Current.CancellationToken);
         var atlas = Assert.Single(file.Data.Atlases);
         Assert.Equal((5, 3, 2, 8), (atlas.Width, atlas.Height, atlas.CellWidth, atlas.RotationCount));
         Assert.Equal((56, 0, 10, data.Length - 10),
@@ -38,11 +38,10 @@ public sealed class P8BodyFileTests(TestPaths paths)
         // The second crop starts at X=3. Ceil/rounded stride would incorrectly read padding at X=4.
         var cell = atlas.Cells[1];
         Assert.Equal(new byte[] { 0, 255, 0, 255, 0, 0, 255, 255 }, cell.Pixels);
-        Assert.Equal(new P8BodyOrientation[]
-        {
+        Assert.Equal([
             new(1, 0, 1, 2, 0, 0, 2, 3), new(3, 90, 2, 1, -1, 0, 3, 2),
             new(5, 180, 1, 2, -1, -1, 2, 3), new(7, 270, 2, 1, 0, -1, 3, 2)
-        }, cell.Orientations);
+       ], cell.Orientations);
         Assert.Equal(30, file.Data.Groups.Count);
         Assert.Equal(26, file.Data.Components.Count);
         var component = file.Data.Components[0];
@@ -55,7 +54,7 @@ public sealed class P8BodyFileTests(TestPaths paths)
     public void ExplicitEmptyAtlasRetainsRectanglesAndMetricsWithoutInventingCells()
     {
         var (lookup, metrics, _) = Fixture();
-        var file = P8BodyFile.Parse(lookup, metrics, [0, 0, 1, 2, 1, 1, 1, 2, 0, 0], 57);
+        var file = P8BodyFile.Parse(lookup, metrics, [0, 0, 1, 2, 1, 1, 1, 2, 0, 0], 57, token: TestContext.Current.CancellationToken);
         var atlas = Assert.Single(file.Data.Atlases);
         Assert.Equal(2, atlas.Rectangles.Count);
         Assert.Empty(atlas.Cells);
@@ -80,7 +79,7 @@ public sealed class P8BodyFileTests(TestPaths paths)
     public void MalformedReferencesCountsAndCropsReject(string problem)
     {
         var (lookup, metrics, data) = Fixture();
-        Assert.Single(P8BodyFile.Parse(lookup, metrics, data, 57).Data.Atlases);
+        Assert.Single(P8BodyFile.Parse(lookup, metrics, data, 57, token: TestContext.Current.CancellationToken).Data.Atlases);
         switch (problem)
         {
             case "lookup-truncated": lookup = lookup[..^1]; break;
@@ -99,7 +98,7 @@ public sealed class P8BodyFileTests(TestPaths paths)
             case "image-trailing": data = [.. data, 0]; break;
         }
 
-        Assert.Throws<InvalidDataException>(() => P8BodyFile.Parse(lookup, metrics, data, 57));
+        Assert.Throws<InvalidDataException>(() => P8BodyFile.Parse(lookup, metrics, data, 57, token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -112,7 +111,7 @@ public sealed class P8BodyFileTests(TestPaths paths)
         byte[] record = [0, 0, 0, 0, .. encoded];
         var data = Enumerable.Range(0, 30).SelectMany(_ => record).ToArray();
         var error = Assert.Throws<InvalidDataException>(() =>
-            P8BodyFile.Parse(lookup, [1, 4, 1, 0, 1, 0, 0], data, 57));
+            P8BodyFile.Parse(lookup, [1, 4, 1, 0, 1, 0, 0], data, 57, token: TestContext.Current.CancellationToken));
         Assert.Contains("pixel", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -130,7 +129,7 @@ public sealed class P8BodyFileTests(TestPaths paths)
         var modes = new Dictionary<string, int>();
         foreach (var path in Directory.EnumerateFiles(directory, "original.jar", SearchOption.AllDirectories))
         {
-            var file = P8BodyFile.Read(path);
+            var file = P8BodyFile.Read(path, TestContext.Current.CancellationToken);
             var data = file.Data;
             Assert.Equal(30, data.Groups.Count);
             Assert.Equal(26, data.Components.Count);
@@ -156,7 +155,11 @@ public sealed class P8BodyFileTests(TestPaths paths)
     {
         using var document = JsonDocument.Parse(JsonSerializer.Serialize(data, P8BodyJsonContext.Default.P8BodyData));
         using var buffer = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(buffer)) Write(document.RootElement, writer);
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            Write(document.RootElement, writer);
+        }
+
         return Convert.ToHexStringLower(SHA256.HashData(buffer.ToArray()));
 
         static void Write(JsonElement element, Utf8JsonWriter writer)
@@ -175,10 +178,17 @@ public sealed class P8BodyFileTests(TestPaths paths)
             else if (element.ValueKind == JsonValueKind.Array)
             {
                 writer.WriteStartArray();
-                foreach (var item in element.EnumerateArray()) Write(item, writer);
+                foreach (var item in element.EnumerateArray())
+                {
+                    Write(item, writer);
+                }
+
                 writer.WriteEndArray();
             }
-            else element.WriteTo(writer);
+            else
+            {
+                element.WriteTo(writer);
+            }
         }
     }
 
@@ -194,7 +204,10 @@ public sealed class P8BodyFileTests(TestPaths paths)
         for (var i = 0; i < 26; i++)
         {
             lookup.AddRange([0, i == 0 ? (byte)3 : (byte)0, 0, 1]);
-            if (i == 0) lookup.AddRange([2, 3, 4, 5]);
+            if (i == 0)
+            {
+                lookup.AddRange([2, 3, 4, 5]);
+            }
         }
 
         byte[] indices = [1, 2, 3, 0, 0, 2, 3, 1, 2, 0, 3, 1, 2, 3, 0];

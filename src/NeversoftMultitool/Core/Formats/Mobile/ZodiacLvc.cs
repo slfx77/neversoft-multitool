@@ -11,7 +11,7 @@ public static class ZodiacLvc
 {
     public const byte Type = 0x70;
     public const int HeaderSize = 4;
-    public const int MaxDecodedSize = 0xFFFFFF;
+    // The 24-bit decoded-length header caps each payload at 0xFFFFFF bytes.
 
     /// <summary>
     ///     Decodes one complete member. Both its declared output length and its

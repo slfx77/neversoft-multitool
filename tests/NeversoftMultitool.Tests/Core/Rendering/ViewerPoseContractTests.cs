@@ -214,7 +214,7 @@ public sealed class ViewerPoseContractTests
         {
             using var process = Process.Start(new ProcessStartInfo
             {
-                FileName = node!,
+                FileName = node,
                 ArgumentList = { "--check", path },
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
@@ -253,7 +253,9 @@ public sealed class ViewerPoseContractTests
             {
                 var candidate = Path.Combine(directory.Trim('"'), name);
                 if (File.Exists(candidate))
+                {
                     return candidate;
+                }
             }
             catch (ArgumentException)
             {
@@ -291,7 +293,9 @@ public sealed class ViewerPoseContractTests
             var candidate = Path.Combine(
                 directory, "src", "NeversoftMultitool", "Assets", "mesh-viewer.html");
             if (File.Exists(candidate))
+            {
                 return File.ReadAllText(candidate);
+            }
 
             directory = Path.GetDirectoryName(directory)!;
         }

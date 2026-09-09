@@ -30,7 +30,7 @@ public static partial class WadArchive
     /// </summary>
     public static List<ArchiveEntry> GetFileList(string wadPath)
     {
-        return GetFileList(wadPath, default);
+        return GetFileList(wadPath, CancellationToken.None);
     }
 
     public static List<ArchiveEntry> GetFileList(string wadPath, CancellationToken cancellationToken)
@@ -222,7 +222,7 @@ public static partial class WadArchive
     /// </summary>
     private static List<ArchiveEntry> ReadThugPlaintextEntries(BinaryReader reader, long fileSize)
     {
-        const uint NoWadFlag = 0x80000000;
+        const uint noWadFlag = 0x80000000;
         var entries = new List<ArchiveEntry>();
 
         while (reader.BaseStream.Position + 8 <= fileSize)
@@ -239,8 +239,8 @@ public static partial class WadArchive
             var name = ReadNullTerminatedString(reader);
             AlignStream(reader.BaseStream, 4);
 
-            var isNoWad = (rawSize & NoWadFlag) != 0;
-            var size = rawSize & ~NoWadFlag;
+            var isNoWad = (rawSize & noWadFlag) != 0;
+            var size = rawSize & ~noWadFlag;
 
             // Normalize path separators and strip leading slash
             name = name.Replace('\\', '/').TrimStart('/');
@@ -269,9 +269,9 @@ public static partial class WadArchive
         // Convert those sector-addressed offsets into byte offsets when the table layout matches.
         if (IsSectorBased(entries))
         {
-            for (var i = 0; i < entries.Count; i++)
+            foreach (var entry in entries)
             {
-                entries[i].Offset = (entries[i].Offset & 0x00FFFFFF) * 2048;
+                entry.Offset = (entry.Offset & 0x00FFFFFF) * 2048;
             }
         }
 

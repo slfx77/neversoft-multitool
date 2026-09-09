@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 ///     the closure ladder that locates them, the per-cart census, and the export.
 ///     Every number was derived by closure arithmetic (see <see cref="GbaS3DModel" />).
 /// </summary>
-public sealed class GbaS3dModelTests(TestPaths paths)
+public sealed class GbaS3DModelTests(TestPaths paths)
 {
     private byte[]? Thug => Load(
         "Tony Hawk's Underground (2003-10-27, GBA - Final)", "Tony Hawk's Underground (USA, Europe).gba");
@@ -39,7 +39,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var models = GbaS3DModel.FindModels(rom!);
+        var models = GbaS3DModel.FindModels(rom);
         Assert.Equal(expectedModels, models.Count);
 
         var rider = Assert.Single(models, m => m.Offset == riderOffset);
@@ -90,7 +90,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        Assert.All(GbaS3DModel.FindModels(rom!), model =>
+        Assert.All(GbaS3DModel.FindModels(rom), model =>
             Assert.Equal("S3D", Encoding.ASCII.GetString(rom.AsSpan(model.Offset, 3))));
     }
 
@@ -103,7 +103,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     {
         var rom = Load(build, file);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
-        Assert.Empty(GbaS3DModel.FindModels(rom!));
+        Assert.Empty(GbaS3DModel.FindModels(rom));
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     ///     THPS3's skateboard deck.
     /// </summary>
     [CorpusFact]
-    public void TheRiderIsSharedAndItsDeckIsThps3s()
+    public void TheRiderIsSharedAndUsesTheThps3Deck()
     {
         var thug = Thug;
         var sk8 = Load(
@@ -121,8 +121,8 @@ public sealed class GbaS3dModelTests(TestPaths paths)
             "Tony Hawk's Pro Skater 3 (2002-3-15, GBA - Final)", "Tony Hawk's Pro Skater 3 (USA, Europe).gba");
         Assert.SkipWhen(thug == null || sk8 == null || thps3 == null, "GBA ROM samples not available");
 
-        var thugRider = GbaS3DModel.FindModels(thug!).Single(m => m.Offset == 0x4A53C4);
-        var sk8Rider = GbaS3DModel.FindModels(sk8!).Single(m => m.Offset == 0x4135E4);
+        var thugRider = GbaS3DModel.FindModels(thug).Single(m => m.Offset == 0x4A53C4);
+        var sk8Rider = GbaS3DModel.FindModels(sk8).Single(m => m.Offset == 0x4135E4);
         Assert.Equal(thugRider.TotalBytes, sk8Rider.TotalBytes);
         Assert.True(
             thug.AsSpan(thugRider.Offset, thugRider.TotalBytes)
@@ -131,12 +131,14 @@ public sealed class GbaS3dModelTests(TestPaths paths)
 
         // Part 2 is 24 vertices and is THPS3's deck.
         var deck = GbaS3DModel.ReadPartVertices(thugRider, 2, 0);
-        var thps3Model = GbaThps3RiderModel.TryLocate(thps3!)!;
-        var thps3Deck = GbaThps3RiderModel.ReadDeckVertices(thps3!, thps3Model);
+        var thps3Model = GbaThps3RiderModel.TryLocate(thps3)!;
+        var thps3Deck = GbaThps3RiderModel.ReadDeckVertices(thps3, thps3Model);
         Assert.Equal(24, deck.Length);
         Assert.Equal(thps3Deck.Length, deck.Length);
         for (var i = 0; i < deck.Length; i++)
+        {
             Assert.Equal(thps3Deck[i], deck[i]);
+        }
     }
 
     /// <summary>
@@ -149,7 +151,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     {
         var rom = Thug;
         Assert.SkipWhen(rom == null, "THUG GBA ROM sample not available");
-        var rider = GbaS3DModel.FindModels(rom!).Single(m => m.Offset == 0x4A53C4);
+        var rider = GbaS3DModel.FindModels(rom).Single(m => m.Offset == 0x4A53C4);
 
         // Colours 142/143 belong to the cart alone.
         var faces = GbaS3DModel.ReadFaces(rider);
@@ -193,9 +195,9 @@ public sealed class GbaS3dModelTests(TestPaths paths)
     {
         var rom = Thug;
         Assert.SkipWhen(rom == null, "THUG GBA ROM sample not available");
-        var rider = GbaS3DModel.FindModels(rom!).Single(m => m.Offset == 0x4A53C4);
+        var rider = GbaS3DModel.FindModels(rom).Single(m => m.Offset == 0x4A53C4);
         var record = rom.AsSpan(rider.Offset, GbaS3DModel.HeaderSize).ToArray();
-        var native = new GbaS3DNativeSource(record, rom!);
+        var native = new GbaS3DNativeSource(record, rom);
 
         var document = ModelDocument.CreateNative("00_rider", ModelSourceKind.GbaModel, native);
         GbaS3DGeometryWriter.Populate(document, native);
@@ -231,7 +233,7 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         Assert.SkipWhen(romPath == null, "THUG GBA ROM sample not available");
 
         using var temp = new TempDirectory();
-        GbaLevelCarver.ExtractFiles(romPath!, temp.Path);
+        GbaLevelCarver.ExtractFiles(romPath, temp.Path);
         var models = Directory.GetFiles(Path.Combine(temp.Path, "models"), "*.chr.gba");
         Assert.Equal(9, models.Length);
         Assert.All(models, m => Assert.Equal(GbaS3DModel.HeaderSize, new FileInfo(m).Length));
@@ -263,7 +265,9 @@ public sealed class GbaS3dModelTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

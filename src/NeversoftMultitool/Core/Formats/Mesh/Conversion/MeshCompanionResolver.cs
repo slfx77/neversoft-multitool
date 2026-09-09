@@ -275,9 +275,7 @@ internal static class MeshCompanionResolver
             .Where(static node => node.Commands != null)
             .SelectMany(static node => node.Commands!)
             .Any(command =>
-                command.Opcode == spoolEnvironmentOpcode
-                && command.Args is { Count: > 0 }
-                && command.Args[0] is string registeredStem
+                command is { Opcode: spoolEnvironmentOpcode, Args: [string registeredStem, ..] }
                 && registeredStem.Equals(sourceStem, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -850,12 +848,9 @@ internal static class MeshCompanionResolver
         }
 
         var lookup = new Dictionary<string, Ps2Texture>(StringComparer.OrdinalIgnoreCase);
-        foreach (var tex in txdResult.Textures)
+        foreach (var tex in txdResult.Textures.Where(static tex => tex is { Pixels: not null, Name: not null }))
         {
-            if (tex.Pixels != null && tex.Name != null)
-            {
-                lookup.TryAdd(tex.Name, tex);
-            }
+            lookup.TryAdd(tex.Name!, tex);
         }
 
         return textureName =>
@@ -914,7 +909,7 @@ internal static class MeshCompanionResolver
         string? explicitTexturePath = null)
     {
         var isThps4PcDat = Thps4PcDatSceneFile.IsCandidateFileName(source.EntryName);
-        var extensions = isThps4PcDat ? new[] { Thps4PcDatTextureFile.Suffix } : XbxTexExtensions;
+        string[] extensions = isThps4PcDat ? [Thps4PcDatTextureFile.Suffix] : XbxTexExtensions;
         var texBytes = ReadTextureCompanion(source, stem, extensions, XbxTexSubdirs, explicitTexturePath);
         if (texBytes == null)
         {
@@ -966,9 +961,9 @@ internal static class MeshCompanionResolver
         AssetSource source,
         string skinFileName)
     {
-        var selectedName = GetAssetBasename(skinFileName);
+        var selectedName = ArchiveEntryBasename(skinFileName);
         if (!selectedName.Equals(
-                GetAssetBasename(source.EntryName),
+                ArchiveEntryBasename(source.EntryName),
                 StringComparison.OrdinalIgnoreCase)
             || !TryGetThawXenSkinTextureCompanionName(
                 selectedName,
@@ -1051,7 +1046,7 @@ internal static class MeshCompanionResolver
         const string looseSkinSuffix = ".skin.xen";
 
         companionName = string.Empty;
-        var name = GetAssetBasename(skinFileName);
+        var name = ArchiveEntryBasename(skinFileName);
         if (name.EndsWith(packagedSkinSuffix, StringComparison.OrdinalIgnoreCase))
         {
             if (name.Length == packagedSkinSuffix.Length)
@@ -1071,12 +1066,6 @@ internal static class MeshCompanionResolver
 
         companionName = name[..^looseSkinSuffix.Length] + ".tex.xen";
         return true;
-    }
-
-    private static string GetAssetBasename(string name)
-    {
-        var separator = name.LastIndexOfAny(['/', '\\']);
-        return separator < 0 ? name : name[(separator + 1)..];
     }
 
     internal static MeshChecksumTextureResolver BuildPsxTextureProvider(

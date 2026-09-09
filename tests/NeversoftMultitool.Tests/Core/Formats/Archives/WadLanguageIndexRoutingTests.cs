@@ -23,7 +23,11 @@ public sealed class WadLanguageIndexRoutingTests
         var indexBytes = WadLanguageIndexFixture.BuildIndex(
             (@"\streams\ambiences\pigeons_cooing", 0, (uint)encoded.Length),
             (@"\streams\animals\growl", 1, (uint)encoded.Length));
-        foreach (var indexName in LanguageIndexes) fixture.Write(indexName, indexBytes);
+        foreach (var indexName in LanguageIndexes)
+        {
+            fixture.Write(indexName, indexBytes);
+        }
+
         Assert.False(File.Exists(WadArchive.GetHedPath(wadPath)));
 
         Assert.Equal(ArchiveAssetType.Wad, ArchiveTypeDetector.DetectAssetType(wadPath));
@@ -34,7 +38,7 @@ public sealed class WadLanguageIndexRoutingTests
         {
             Assert.Equal(ArchiveAssetType.Wad, backend.Type);
             Assert.Equal(wadPath, backend.ArchivePath);
-            Assert.Equal(new[] { "streams/ambiences/pigeons_cooing", "streams/animals/growl" },
+            Assert.Equal(["streams/ambiences/pigeons_cooing", "streams/animals/growl"],
                 backend.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
             foreach (var entry in backend.Entries)
             {
@@ -45,7 +49,7 @@ public sealed class WadLanguageIndexRoutingTests
                 Assert.Equal(Path.GetFileName(wadPath) + "::" + entry.FullName, source.DisplayName);
                 var bytes = source.ReadBytes();
                 Assert.Equal(encoded, bytes);
-                Assert.NotNull(WiiDspAudio.Probe(bytes));
+                Assert.NotNull(WiiDspAudio.Probe(bytes, cancellationToken: TestContext.Current.CancellationToken));
             }
         }
         finally
@@ -55,7 +59,10 @@ public sealed class WadLanguageIndexRoutingTests
 
         Assert.Equal(wad, File.ReadAllBytes(wadPath));
         foreach (var indexName in LanguageIndexes)
+        {
             Assert.Equal(indexBytes, File.ReadAllBytes(Path.Combine(fixture.Path, indexName)));
+        }
+
         Assert.Equal(6, Directory.GetFiles(fixture.Path).Length);
         Assert.Empty(Directory.GetDirectories(fixture.Path));
     }
@@ -92,10 +99,18 @@ public sealed class WadLanguageIndexRoutingTests
         using var fixture = new WadLanguageIndexTestDirectory();
         var wadPath = fixture.CreateWad(variant == "different-carrier" ? "other.wad" : "streamsn.wad");
         var indexBytes = WadLanguageIndexFixture.BuildIndex((@"\streams\first", 0, 16));
-        if (variant == "unknown-suffix") fixture.Write("streamsnx.hed", indexBytes);
+        if (variant == "unknown-suffix")
+        {
+            fixture.Write("streamsnx.hed", indexBytes);
+        }
+
         if (variant == "different-carrier")
+        {
             foreach (var indexName in LanguageIndexes)
+            {
                 fixture.Write(indexName, indexBytes);
+            }
+        }
 
         Assert.Null(ArchiveTypeDetector.DetectAssetType(wadPath));
         var probe = FormatProbeArchive.Probe(wadPath);
@@ -157,7 +172,11 @@ public sealed class WadLanguageIndexRoutingTests
              directory != null;
              directory = directory.Parent)
         {
-            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+            if (!File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
+                continue;
+            }
+
             return File.ReadAllText(Path.Combine(directory.FullName, "src", "NeversoftMultitool", relativePath))
                 .Replace("\r\n", "\n", StringComparison.Ordinal);
         }

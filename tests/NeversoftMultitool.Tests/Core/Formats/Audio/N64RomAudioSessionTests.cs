@@ -75,12 +75,16 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
         {
             Assert.Same(source, receivedSource);
             Assert.False(token.IsCancellationRequested);
-            if (++loads == 1) throw new IOException("first attempt");
+            if (++loads == 1)
+            {
+                throw new IOException("first attempt");
+            }
+
             throw new InvalidDataException("fresh second attempt");
         });
 
-        Assert.Equal("first attempt", Assert.Throws<IOException>(() => session.GetCatalog()).Message);
-        Assert.Equal("fresh second attempt", Assert.Throws<InvalidDataException>(() => session.Enumerate()).Message);
+        Assert.Equal("first attempt", Assert.Throws<IOException>(() => session.GetCatalog(TestContext.Current.CancellationToken)).Message);
+        Assert.Equal("fresh second attempt", Assert.Throws<InvalidDataException>(() => session.Enumerate(TestContext.Current.CancellationToken)).Message);
         Assert.Equal(2, loads);
         Assert.Equal(0, source.ReadCount);
     }
@@ -105,19 +109,19 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
             throw new InvalidDataException("uncanceled retry");
         });
         using var caller = new CancellationTokenSource();
-        var active = Task.Run(() => Record.Exception(() => session.GetCatalog(caller.Token)));
+        var active = Task.Run(() => Record.Exception(() => session.GetCatalog(caller.Token)), CancellationToken.None);
         try
         {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "Loader was not entered");
-            caller.Cancel();
-            Assert.IsAssignableFrom<OperationCanceledException>(await active.WaitAsync(TimeSpan.FromSeconds(5)));
-            Assert.Equal("uncanceled retry", Assert.Throws<InvalidDataException>(() => session.GetCatalog()).Message);
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken), "Loader was not entered");
+            await caller.CancelAsync();
+            Assert.IsAssignableFrom<OperationCanceledException>(await active.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.Equal("uncanceled retry", Assert.Throws<InvalidDataException>(() => session.GetCatalog(TestContext.Current.CancellationToken)).Message);
             Assert.Equal(2, loads);
         }
         finally
         {
             release.Set();
-            await active.WaitAsync(TimeSpan.FromSeconds(5));
+            await active.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
         }
     }
 
@@ -136,14 +140,14 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
             token.ThrowIfCancellationRequested();
             throw new InvalidDataException("Loader escaped lifetime cancellation");
         });
-        var active = Task.Run(() => Record.Exception(() => session.Enumerate()));
+        var active = Task.Run(() => Record.Exception(() => session.Enumerate(TestContext.Current.CancellationToken)));
         Task? disposal = null;
         try
         {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "Loader was not entered");
-            disposal = Task.Run(session.Dispose);
-            await disposal.WaitAsync(TimeSpan.FromSeconds(5));
-            Assert.IsAssignableFrom<OperationCanceledException>(await active.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken), "Loader was not entered");
+            disposal = Task.Run(session.Dispose, CancellationToken.None);
+            await disposal.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.IsAssignableFrom<OperationCanceledException>(await active.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             AssertStopped(() => session.GetCatalog());
             AssertStopped(() => session.Render(default));
             Assert.Equal(1, loads);
@@ -153,8 +157,12 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
             // A broken lock/cancellation implementation must not strand a test
             // worker after the assertion deadline has reported its failure.
             release.Set();
-            await active.WaitAsync(TimeSpan.FromSeconds(5));
-            if (disposal != null) await disposal.WaitAsync(TimeSpan.FromSeconds(5));
+            await active.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+            if (disposal != null)
+            {
+                await disposal.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
+            }
+
             session.Dispose();
         }
     }
@@ -174,23 +182,23 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
             Assert.False(token.IsCancellationRequested);
             throw new IOException("active load finished independently");
         });
-        var active = Task.Run(() => Record.Exception(() => session.GetCatalog()));
+        var active = Task.Run(() => Record.Exception(() => session.GetCatalog(TestContext.Current.CancellationToken)));
         try
         {
-            Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "Loader was not entered");
+            Assert.True(entered.Wait(TimeSpan.FromSeconds(5), cancellationToken: TestContext.Current.CancellationToken), "Loader was not entered");
             using var caller = new CancellationTokenSource();
-            var waiting = Task.Run(() => Record.Exception(() => session.Enumerate(caller.Token)));
-            caller.Cancel();
-            Assert.IsAssignableFrom<OperationCanceledException>(await waiting.WaitAsync(TimeSpan.FromSeconds(5)));
+            var waiting = Task.Run(() => Record.Exception(() => session.Enumerate(caller.Token)), CancellationToken.None);
+            await caller.CancelAsync();
+            Assert.IsAssignableFrom<OperationCanceledException>(await waiting.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             Assert.False(active.IsCompleted);
             Assert.Equal(1, loads);
             release.Set();
-            Assert.IsType<IOException>(await active.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.IsType<IOException>(await active.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
         }
         finally
         {
             release.Set();
-            await active.WaitAsync(TimeSpan.FromSeconds(5));
+            await active.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
         }
     }
 
@@ -199,11 +207,13 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
     {
         var source = new CountingSource(() => new byte[64]);
         using var session = new N64RomAudioSession(source);
-        Assert.Throws<InvalidDataException>(() => session.Enumerate());
+        Assert.Throws<InvalidDataException>(() => session.Enumerate(TestContext.Current.CancellationToken));
         Assert.Equal(1, source.ReadCount);
     }
 
     [CorpusFact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+        Justification = "Early session disposal verifies post-dispose rejection and cancellation of stale publication; the late loader is joined before scope cleanup.")]
     public async Task RealRom_ConcurrentMetadataEnumerationAndRenderReuseOneOwnedCatalog()
     {
         var romPath = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)",
@@ -211,7 +221,7 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
         Assert.SkipWhen(romPath == null, "THPS2 final N64 ROM is unavailable");
         // No FileSystemPath: this also checks the full-ROM archive-backed route,
         // rather than accidentally taking a loose-file-only shortcut.
-        var source = new CountingSource(() => File.ReadAllBytes(romPath!));
+        var source = new CountingSource(() => File.ReadAllBytes(romPath));
         using var session = new N64RomAudioSession(source);
         var catalogs = await Task.WhenAll(Enumerable.Range(0, 4)
             .Select(_ => Task.Run(() => session.GetCatalog(TestContext.Current.CancellationToken))));
@@ -231,7 +241,7 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
         Assert.Equal(1, source.ReadCount);
 
         using var canceled = new CancellationTokenSource();
-        canceled.Cancel();
+        await canceled.CancelAsync();
         Assert.ThrowsAny<OperationCanceledException>(() => session.GetCatalog(canceled.Token));
         session.Dispose();
         AssertStopped(() => session.GetCatalog());
@@ -245,27 +255,27 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
         using var lateSession = new N64RomAudioSession(source, (_, _) =>
         {
             entered.Set();
-            release.Wait();
+            release.Wait(CancellationToken.None);
             return catalogs[0];
         });
-        var late = Task.Run(() => Record.Exception(() => lateSession.GetCatalog()));
+        var late = Task.Run(() => Record.Exception(() => lateSession.GetCatalog()), CancellationToken.None);
         try
         {
             Assert.True(entered.Wait(TimeSpan.FromSeconds(5)), "Late loader was not entered");
             lateSession.Dispose();
             release.Set();
-            Assert.IsAssignableFrom<OperationCanceledException>(await late.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.IsAssignableFrom<OperationCanceledException>(await late.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
             AssertStopped(() => lateSession.Enumerate());
             Assert.Equal(1, source.ReadCount);
         }
         finally
         {
             release.Set();
-            await late.WaitAsync(TimeSpan.FromSeconds(5));
+            await late.WaitAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
         }
     }
 
-    private static void AssertStopped(Action action)
+    private static void AssertStopped([JetBrains.Annotations.InstantHandle] Action action)
     {
         var error = Record.Exception(action);
         Assert.True(error is ObjectDisposedException or OperationCanceledException,
@@ -290,12 +300,12 @@ public sealed class N64RomAudioSessionTests(TestPaths paths)
             throw new InvalidOperationException("Full-ROM session must not search for companion banks");
         }
 
-        public override byte[]? TryReadCompanion(string nameWithExtension)
+        public override byte[] TryReadCompanion(string nameWithExtension)
         {
             throw new InvalidOperationException("Full-ROM session must not search for companion banks");
         }
 
-        public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
+        public override byte[] TryReadCompanion(string stem, IReadOnlyList<string> extensions,
             IReadOnlyList<string>? subdirs = null)
         {
             throw new InvalidOperationException("Full-ROM session must not search for companion banks");

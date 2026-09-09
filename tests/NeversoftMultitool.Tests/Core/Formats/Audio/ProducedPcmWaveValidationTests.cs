@@ -19,7 +19,7 @@ public sealed class ProducedPcmWaveValidationTests
         using var directory = new TempDirectory();
         var path = Path.Combine(directory.Path, "output.wav");
         WavWriter.WritePcm16(path, sampleRate, channels, new short[channels * 3]);
-        Assert.True(XmaRiffAudio.IsPcm16WaveFile(path, sampleRate, channels));
+        Assert.True(XmaRiffAudio.IsPcm16WaveFile(path, sampleRate, channels, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class ProducedPcmWaveValidationTests
         using var directory = new TempDirectory();
         var path = Path.Combine(directory.Path, "output.wav");
         WavWriter.WritePcm16(path, 44100, 2, [0, 1, 2, 3, 4, 5], new Pcm16WavLoop(0, 2, 0));
-        Assert.True(XmaRiffAudio.IsPcm16WaveFile(path, 44100, 2));
+        Assert.True(XmaRiffAudio.IsPcm16WaveFile(path, 44100, 2, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -74,7 +74,9 @@ public sealed class ProducedPcmWaveValidationTests
         var complete = Wave(("JUNK", new byte[3]), ("fmt ", Format()), ("data", new byte[8]),
             ("JUNK", new byte[3]));
         for (var length = 0; length < complete.Length; length++)
+        {
             Assert.False(Validate(complete[..length]));
+        }
     }
 
     [Theory]
@@ -128,8 +130,15 @@ public sealed class ProducedPcmWaveValidationTests
     public void InvalidPcmHeaderFields_AreRejected(int offset, uint value, int width)
     {
         var format = Format();
-        if (width == 2) BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(offset), (ushort)value);
-        else BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(offset), value);
+        if (width == 2)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(offset), (ushort)value);
+        }
+        else
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(offset), value);
+        }
+
         Assert.False(Validate(Wave(("fmt ", format), ("data", new byte[8]))));
     }
 
@@ -165,12 +174,32 @@ public sealed class ProducedPcmWaveValidationTests
     public void CorruptTrailingChunkAfterData_IsRejected(string kind)
     {
         var bytes = Wave(("fmt ", Format()), ("data", new byte[8]));
-        if (kind == "partial-header") bytes = [.. bytes, 1, 2, 3];
-        else if (kind == "oversized-chunk") bytes = [.. bytes, .. "JUNK"u8.ToArray(), 255, 255, 255, 255];
-        else if (kind == "missing-odd-pad") bytes = [.. bytes, .. "JUNK"u8.ToArray(), 1, 0, 0, 0, 7];
-        else if (kind == "unclaimed-trailer") bytes = [.. bytes, 0, 0];
-        else throw new ArgumentOutOfRangeException(nameof(kind));
-        if (kind != "unclaimed-trailer") SetRiffSize(bytes);
+        if (kind == "partial-header")
+        {
+            bytes = [.. bytes, 1, 2, 3];
+        }
+        else if (kind == "oversized-chunk")
+        {
+            bytes = [.. bytes, .. "JUNK"u8.ToArray(), 255, 255, 255, 255];
+        }
+        else if (kind == "missing-odd-pad")
+        {
+            bytes = [.. bytes, .. "JUNK"u8.ToArray(), 1, 0, 0, 0, 7];
+        }
+        else if (kind == "unclaimed-trailer")
+        {
+            bytes = [.. bytes, 0, 0];
+        }
+        else
+        {
+            throw new ArgumentOutOfRangeException(nameof(kind));
+        }
+
+        if (kind != "unclaimed-trailer")
+        {
+            SetRiffSize(bytes);
+        }
+
         Assert.True(RiffWaveReader.TryRead(bytes, out _)); // Authored reader stops at data.
         Assert.False(Validate(bytes));
     }
@@ -188,7 +217,7 @@ public sealed class ProducedPcmWaveValidationTests
         Array.Resize(ref damaged, damaged.Length - 4);
         SetRiffSize(damaged);
         string? staged = null;
-        AudioPcmTranscoder transcoder = (inputPath, outputPath, out error, token) =>
+        AudioPcmTranscoder transcoder = (inputPath, outputPath, out error, _) =>
         {
             Assert.Equal(input, inputPath);
             Assert.NotEqual(destination, outputPath);
@@ -197,8 +226,7 @@ public sealed class ProducedPcmWaveValidationTests
             error = "";
             return true; // A successful child exit must not legitimize damaged output.
         };
-        var result = StrictFfmpegAudioConverter.ConvertPath(input, "output", directory.Path,
-            44100, 2, "test", transcoder);
+        var result = StrictFfmpegAudioConverter.ConvertPath(input, "output", directory.Path, 44100, 2, "test", transcoder, TestContext.Current.CancellationToken);
         Assert.False(result.Success);
         Assert.Equal(original, File.ReadAllBytes(destination));
         Assert.NotNull(staged);
@@ -210,9 +238,9 @@ public sealed class ProducedPcmWaveValidationTests
     public void MissingDirectoryOrInvalidPath_ReturnFalse()
     {
         using var directory = new TempDirectory();
-        Assert.False(XmaRiffAudio.IsPcm16WaveFile(Path.Combine(directory.Path, "missing.wav"), 44100, 2));
-        Assert.False(XmaRiffAudio.IsPcm16WaveFile(directory.Path, 44100, 2));
-        Assert.False(XmaRiffAudio.IsPcm16WaveFile("\0", 44100, 2));
+        Assert.False(XmaRiffAudio.IsPcm16WaveFile(Path.Combine(directory.Path, "missing.wav"), 44100, 2, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(XmaRiffAudio.IsPcm16WaveFile(directory.Path, 44100, 2, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(XmaRiffAudio.IsPcm16WaveFile("\0", 44100, 2, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private static bool Validate(byte[] data, int sampleRate = 44100, int channels = 2)
@@ -232,7 +260,11 @@ public sealed class ProducedPcmWaveValidationTests
         BinaryPrimitives.WriteUInt32LittleEndian(format.AsSpan(8), 176400);
         BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(12), 4);
         BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(14), 16);
-        if (size >= 18) BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(16), (ushort)(size - 18));
+        if (size >= 18)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(format.AsSpan(16), (ushort)(size - 18));
+        }
+
         return format;
     }
 
@@ -248,7 +280,10 @@ public sealed class ProducedPcmWaveValidationTests
             writer.Write(Encoding.ASCII.GetBytes(id));
             writer.Write((uint)data.Length);
             writer.Write(data);
-            if ((data.Length & 1) != 0) writer.Write((byte)0);
+            if ((data.Length & 1) != 0)
+            {
+                writer.Write((byte)0);
+            }
         }
 
         var result = output.ToArray();

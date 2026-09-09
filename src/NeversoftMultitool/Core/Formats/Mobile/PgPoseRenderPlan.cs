@@ -16,12 +16,9 @@ public sealed class PgPoseRenderPlan
         Components = components;
         Draws = draws;
         var cells = new HashSet<PgBodyCell>(ReferenceEqualityComparer.Instance);
-        foreach (var draw in draws)
+        foreach (var cell in draws.Select(draw => draw.Cell).Where(cells.Add))
         {
-            if (cells.Add(draw.Cell))
-            {
-                RetainedCellPixels = checked(RetainedCellPixels + (long)draw.Cell.Width * draw.Cell.Height);
-            }
+            RetainedCellPixels = checked(RetainedCellPixels + (long)cell.Width * cell.Height);
         }
 
         RetainedCellBytes = checked(RetainedCellPixels * 4);

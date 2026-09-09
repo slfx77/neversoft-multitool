@@ -15,6 +15,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
 {
+    private static readonly char[] PathSeparators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
+
     private const string Build = "Spider-Man (2001-9-17, PC - Final)";
 
     [Fact]
@@ -54,7 +56,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             variantPath == null || ordinaryPath == null || residuePath == null,
             "Spider-Man Windows L1A2/L1A2a/zArt fixtures are unavailable");
 
-        var variantSource = new FileSystemAssetSource(variantPath!);
+        var variantSource = new FileSystemAssetSource(variantPath);
         Assert.True(MeshCompanionResolver.TryResolvePsxLevelCompanions(
             variantSource, variantSource.EntryName, out var variantCompanions));
         Assert.True(MeshCompanionResolver.TryResolvePsxAlternateAuthoredSkyBank(
@@ -77,7 +79,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             out _,
             TestContext.Current.CancellationToken));
 
-        var ordinarySource = new FileSystemAssetSource(ordinaryPath!);
+        var ordinarySource = new FileSystemAssetSource(ordinaryPath);
         Assert.False(MeshCompanionResolver.TryResolvePsxAlternateAuthoredSkyBank(
             ordinarySource,
             ordinarySource.EntryName,
@@ -85,7 +87,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             out _,
             TestContext.Current.CancellationToken));
 
-        var residueSource = new FileSystemAssetSource(residuePath!);
+        var residueSource = new FileSystemAssetSource(residuePath);
         Assert.False(MeshCompanionResolver.TryResolvePsxAlternateAuthoredSkyBank(
             residueSource,
             residueSource.EntryName,
@@ -111,8 +113,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         Assert.SkipWhen(path == null, "Spider-Man Windows L1A2a_G.psx is unavailable");
 
         var parser = new MeshModelParser();
-        var main = Parse(parser, path!, false);
-        var composed = Parse(parser, path!, true);
+        var main = Parse(parser, path, false);
+        var composed = Parse(parser, path, true);
         var skyMeshes = SkyMeshes(composed);
         var skyTriangles = TriangleCount(skyMeshes);
 
@@ -131,7 +133,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         var (glbBytes, triangles) = ModelExportService.BuildGlbBytes(composed);
         Assert.NotNull(glbBytes);
         Assert.Equal(composed.TriangleCount, triangles);
-        Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes!, 0, 4));
+        Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes, 0, 4));
         var glb = ModelRoot.ReadGLB(new MemoryStream(glbBytes));
         Assert.Equal(3, glb.LogicalMeshes.Count(static mesh =>
             mesh.Name?.StartsWith("sky__", StringComparison.Ordinal) == true));
@@ -151,9 +153,9 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
 
         using var temp = new TempDirectory();
         var copiedMain = Path.Combine(temp.Path, "L1A2a_G.psx");
-        Copy(mainPath!, copiedMain);
-        Copy(triggerPath!, Path.Combine(temp.Path, "L1A2a_T.trg"));
-        Copy(textureLibraryPath!, Path.Combine(temp.Path, "L1A2a_L.psx"));
+        Copy(mainPath, copiedMain);
+        Copy(triggerPath, Path.Combine(temp.Path, "L1A2a_T.trg"));
+        Copy(textureLibraryPath, Path.Combine(temp.Path, "L1A2a_L.psx"));
 
         var parser = new MeshModelParser();
         var missing = Parse(parser, copiedMain, true);
@@ -186,19 +188,19 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         // so ownership is ambiguous and the optional sky must fail open.
         var wadPath = BuildWadOnDisk(
             temp.Path,
-            ("L1A2a_G.psx", File.ReadAllBytes(mainPath!)),
-            ("L1A2a_T.trg", File.ReadAllBytes(triggerPath!)),
-            ("L1A2a_L.psx", File.ReadAllBytes(textureLibraryPath!)),
-            ("L1A2_O.psx", File.ReadAllBytes(alternateBankPath!)),
-            ("l1a2_o.PSX", File.ReadAllBytes(alternateBankPath!)));
+            ("L1A2a_G.psx", File.ReadAllBytes(mainPath)),
+            ("L1A2a_T.trg", File.ReadAllBytes(triggerPath)),
+            ("L1A2a_L.psx", File.ReadAllBytes(textureLibraryPath)),
+            ("L1A2_O.psx", File.ReadAllBytes(alternateBankPath)),
+            ("l1a2_o.PSX", File.ReadAllBytes(alternateBankPath)));
         var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        using var archive = backend!.FileSystem;
+        using var archive = backend.FileSystem;
         var mainEntry = backend.FindEntry("L1A2a_G.psx");
         Assert.NotNull(mainEntry);
         var ambiguous = Parse(
             parser,
-            new ArchiveAssetSource(backend, mainEntry!),
+            new ArchiveAssetSource(backend, mainEntry),
             true);
         Assert.Equal(missing.TriangleCount, ambiguous.TriangleCount);
         Assert.Empty(SkyMeshes(ambiguous));
@@ -260,7 +262,9 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             skyTriangles += TriangleCount(skies);
             skyMeshCount += skies.Length;
             if (skies.Length > 0)
+            {
                 skyDocuments++;
+            }
 
             var backdrops = composed.NativeMetadata.OfType<PsxSkyBackdropMetadata>().Count();
             Assert.InRange(backdrops, 0, 1);
@@ -286,7 +290,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             var (glbBytes, glbTriangles) = ModelExportService.BuildGlbBytes(composed);
             Assert.NotNull(glbBytes);
             Assert.Equal(composed.TriangleCount, glbTriangles);
-            Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes!, 0, 4));
+            Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes, 0, 4));
         }
 
         Assert.Equal(11, alternateBankOwners);
@@ -310,7 +314,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
         var (zArtGlb, zArtTriangles) = ModelExportService.BuildGlbBytes(zArtWithObjects);
         Assert.NotNull(zArtGlb);
         Assert.Equal(zArtWithObjects.TriangleCount, zArtTriangles);
-        Assert.Equal("glTF", Encoding.ASCII.GetString(zArtGlb!, 0, 4));
+        Assert.Equal("glTF", Encoding.ASCII.GetString(zArtGlb, 0, 4));
     }
 
     [CorpusFact]
@@ -357,7 +361,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             {
                 var relative = Path.GetRelativePath(paths.SampleBuildsDir!, path);
                 qualified.Add((
-                    relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0],
+                    relative.Split(PathSeparators)[0],
                     Path.GetFileName(path),
                     path));
             }
@@ -398,7 +402,9 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             var triangleDelta = TriangleCount(composedSky) - TriangleCount(ordinarySky);
             Assert.Equal(triangleDelta, composed.TriangleCount - ordinary.TriangleCount);
             if (meshDelta == 0 && triangleDelta == 0)
+            {
                 continue;
+            }
 
             Assert.True(meshDelta > 0);
             Assert.True(triangleDelta > 0);
@@ -411,8 +417,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
             Assert.NotNull(glbBytes);
             Assert.Equal(ordinary.TriangleCount, ordinaryGlbTriangles);
             Assert.Equal(composed.TriangleCount, glbTriangles);
-            Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes!, 0, 4));
-            var ordinaryGlb = ModelRoot.ReadGLB(new MemoryStream(ordinaryGlbBytes!));
+            Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes, 0, 4));
+            var ordinaryGlb = ModelRoot.ReadGLB(new MemoryStream(ordinaryGlbBytes));
             var composedGlb = ModelRoot.ReadGLB(new MemoryStream(glbBytes));
             Assert.Equal(3, composedGlb.LogicalMeshes.Count - ordinaryGlb.LogicalMeshes.Count);
             Assert.Equal(3, composedGlb.LogicalMeshes.Count(static mesh =>

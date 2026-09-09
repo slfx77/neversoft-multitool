@@ -345,9 +345,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
         for (var i = 0; i < _file.Frames.Count; i++)
         {
             var frame = _file.Frames[i];
-            if (frame.PreambleClass == 0 &&
-                !frame.IsPartial &&
-                frame.CodedPayload.Length > 0)
+            if (frame is { PreambleClass: 0, IsPartial: false, CodedPayload.Length: > 0 })
             {
                 var followedByBFrame = i + 1 < _file.Frames.Count &&
                                        _file.Frames[i + 1].PreambleClass == 2;

@@ -20,10 +20,12 @@ public sealed class PakArchiveExtractionIntegrityTests
             var pakPath = Path.Combine(tempRoot, "bundle.pak");
             WriteLittleEndianPak(
                 pakPath,
-                ("safe/first.bin", new byte[] { 0x11 }),
-                ("safe/second.bin", new byte[] { 0x22 }));
+                ("safe/first.bin", [0x11]),
+                ("safe/second.bin", [0x22]));
             using (var stream = File.Open(pakPath, FileMode.Open, FileAccess.Write, FileShare.None))
+            {
                 stream.SetLength(stream.Length - 1);
+            }
 
             Assert.Equal(2, PakArchive.GetFileList(pakPath).Count);
             var output = Path.Combine(tempRoot, "output");
@@ -59,7 +61,10 @@ public sealed class PakArchiveExtractionIntegrityTests
             var pakPath = Path.Combine(tempRoot, "bundle.apk.ngc");
             WriteBigEndianCompanionPak(pakPath, "safe/companion.bin", 4);
             if (createPlaceholder)
+            {
                 File.WriteAllBytes(PakArchive.GetPabPath(pakPath), new byte[SentinelSize]);
+            }
+
             var entry = Assert.Single(PakArchive.GetFileList(pakPath));
             Assert.True(entry.InCompanion);
             Assert.Equal(0, entry.Offset);
@@ -179,7 +184,9 @@ public sealed class PakArchiveExtractionIntegrityTests
         writer.Write(LastSentinel);
         writer.Write(new byte[SentinelSize - sizeof(uint)]);
         foreach (var entry in entries)
+        {
             writer.Write(entry.Data);
+        }
     }
 
     private static void WriteBigEndianCompanionPak(string path, string name, uint payloadSize)

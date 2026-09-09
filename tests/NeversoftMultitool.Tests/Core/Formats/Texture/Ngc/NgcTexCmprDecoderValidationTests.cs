@@ -30,6 +30,8 @@ public sealed class NgcTexCmprDecoderValidationTests
 
         Assert.Equal(9 * 4, pixels.Length);
         for (var offset = 0; offset < pixels.Length; offset += 4)
+        {
             Assert.Equal(new byte[] { 0, 0, 0, 255 }, pixels.AsSpan(offset, 4).ToArray());
+        }
     }
 }

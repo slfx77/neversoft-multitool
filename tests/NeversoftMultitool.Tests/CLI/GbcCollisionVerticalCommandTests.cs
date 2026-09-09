@@ -5,6 +5,8 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed partial class GbcCollisionCommandTests
 {
+    private static readonly string[] RegisterFields = ["A", "F", "BC", "DE", "HL"];
+
     [Fact]
     public void VerticalExportsMatchFiveNaturalReturnsAndAnOriginalLargerClass()
     {
@@ -25,11 +27,17 @@ public sealed partial class GbcCollisionCommandTests
                     json.GetProperty("sourceSha256").GetString());
                 Assert.Empty(json.GetProperty("defaultedOptions").EnumerateArray());
                 var search = json.GetProperty("search");
-                foreach (var field in new[] { "A", "F", "BC", "DE", "HL" })
+                foreach (var field in RegisterFields)
+                {
                     Assert.Equal(I(sample.GetProperty("returned"), field), I(search, field.ToLowerInvariant()));
-                foreach (var field in new[] { "D7CC", "D7CD", "D7CE", "D7D1" })
+                }
+
+                foreach (var field in StickyFlagFields)
+                {
                     Assert.Equal(I(sample.GetProperty("returnedFlags"), field),
                         I(search.GetProperty("flags"), "d" + field[1..]));
+                }
+
                 var steps = search.GetProperty("steps").EnumerateArray().ToArray();
                 Assert.Equal(
                     sample.GetProperty("queries").GetArrayLength() + sample.GetProperty("columns").GetArrayLength(),
@@ -89,12 +97,14 @@ public sealed partial class GbcCollisionCommandTests
                 row.GetProperty("bounded").GetBoolean() && I(row, "plane") == 0 && I(row, "heightReduction") == 0);
             var options = VerticalOptions(sample) with
             {
-                HeightReduction = null, ActivePlane = null, MaximumSteps = null
+                HeightReduction = null,
+                ActivePlane = null,
+                MaximumSteps = null
             };
             var output = Path.Combine(root, "export", "defaults.json");
             Assert.Equal(0, GbcCollisionCommand.Execute(input, options, output));
             using var result = JsonDocument.Parse(File.ReadAllBytes(output));
-            Assert.Equal(new[] { "height-reduction", "active-plane", "max-steps" },
+            Assert.Equal(["height-reduction", "active-plane", "max-steps"],
                 result.RootElement.GetProperty("defaultedOptions").EnumerateArray().Select(value => value.GetString()));
             Assert.Equal(512, I(result.RootElement.GetProperty("search"), "maximumSteps"));
         });

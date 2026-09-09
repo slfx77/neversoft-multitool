@@ -37,7 +37,11 @@ public sealed class ThawGraphNativeObjectTests
             Short(stream, 2);
             ThawGraphFixture.Node(stream, 11);
             Short(stream, 1);
-            for (short index = 0; index < 8; index++) Short(stream, index);
+            for (short index = 0; index < 8; index++)
+            {
+                Short(stream, index);
+            }
+
             ThawGraphFixture.Node(stream, 22);
             Short(stream, 1);
             ThawGraphFixture.I32(stream, int.MinValue);
@@ -87,11 +91,25 @@ public sealed class ThawGraphNativeObjectTests
             field => Assert.Equal(255, field.Value));
         Assert.All(node.NativeFields.Where(field => field.Storage == "object reference"),
             field => Assert.Null(field.NodeIndex));
-        if (type == 9) Assert.Equal(new[] { -32768, 0, 0 }, node.IntegerValues);
-        if (type == 11) Assert.Equal(new[] { -32768, -1, 0, 1, 2, 3, 4, 32767 }, node.IntegerValues);
-        if (type == 21) Assert.Equal(new[] { -32768, 32767 }, node.IntegerValues);
+        if (type == 9)
+        {
+            Assert.Equal(new[] { -32768, 0, 0 }, node.IntegerValues);
+        }
+
+        if (type == 11)
+        {
+            Assert.Equal(new[] { -32768, -1, 0, 1, 2, 3, 4, 32767 }, node.IntegerValues);
+        }
+
+        if (type == 21)
+        {
+            Assert.Equal(new[] { -32768, 32767 }, node.IntegerValues);
+        }
+
         for (var length = 0; length < bytes.Length; length++)
+        {
             Assert.Throws<InvalidDataException>(() => ThawGraphFile.Parse(bytes[..length]));
+        }
     }
 
     [Fact]
@@ -116,12 +134,12 @@ public sealed class ThawGraphNativeObjectTests
         });
         var graph = ThawGraphFile.Parse(bytes);
         Assert.True(graph.Complete);
-        var children = graph.Nodes[0].NativeFields.Where(field => field.Name.StartsWith("h.children[")).ToArray();
-        Assert.Equal(new int?[] { 1, 1, null }, children.Select(field => field.NodeIndex));
-        Assert.Equal(new[] { "new", "new", "local", "null" }, graph.References.Select(reference => reference.Scope));
+        var children = graph.Nodes[0].NativeFields.Where(field => field.Name.StartsWith("h.children[", StringComparison.Ordinal)).ToArray();
+        Assert.Equal([1, 1, null], children.Select(field => field.NodeIndex));
+        Assert.Equal(["new", "new", "local", "null"], graph.References.Select(reference => reference.Scope));
         Assert.Equal(children.Select(field => field.Offset),
             graph.References.Skip(1).Select(reference => reference.Offset));
-        Assert.Equal(new int?[] { 9, 8, 7 }, graph.Nodes[1].NativeFields.TakeLast(3).Select(field => field.Value));
+        Assert.Equal([9, 8, 7], graph.Nodes[1].NativeFields.TakeLast(3).Select(field => field.Value));
     }
 
     [Theory]
@@ -191,7 +209,11 @@ public sealed class ThawGraphNativeObjectTests
                     break;
                 case 11:
                     Short(stream, 1);
-                    foreach (var value in new short[] { -32768, -1, 0, 1, 2, 3, 4, 32767 }) Short(stream, value);
+                    foreach (var value in new short[] { -32768, -1, 0, 1, 2, 3, 4, 32767 })
+                    {
+                        Short(stream, value);
+                    }
+
                     break;
                 case 14:
                     Image();
@@ -273,7 +295,11 @@ public sealed class ThawGraphNativeObjectTests
 
     private static void Base(MemoryStream stream)
     {
-        foreach (var value in new short[] { -32768, -1, 1, 32767 }) Short(stream, value);
+        foreach (var value in new short[] { -32768, -1, 1, 32767 })
+        {
+            Short(stream, value);
+        }
+
         stream.WriteByte(254);
     }
 

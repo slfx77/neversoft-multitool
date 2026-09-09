@@ -418,7 +418,10 @@ public sealed class N64SoundToolsEffectPcmRendererTests
 
         bytes.Add(infiniteRepeat ? (byte)0x96 : (byte)0x80);
         if (infiniteRepeat)
+        {
             bytes.Add(0x80);
+        }
+
         return bytes.ToArray();
     }
 

@@ -5,8 +5,8 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>
 ///     PSX-era per-vertex UV motion retained alongside the static, frame-zero UV.
 ///     Velocities and frequency use the game's native fixed-point contract;
-///     amplitudes are expressed in texels and phases select one of 16 quarter-
-///     turn offsets in the 64-sample sine table.
+///     amplitudes are expressed in texels and phases select one of 16
+///     quarter-turn offsets in the 64-sample sine table.
 /// </summary>
 public readonly record struct ModelTextureWibble(
     int UVelocity,

@@ -45,7 +45,7 @@ public sealed class ScriptArchiveCatalogTests
         child.Add("ignored.trg.n64.bak", BuildTerminatorTrg());
         root.AddNested(innerEntry, child);
 
-        var catalog = ScriptArchiveCatalog.Open(root);
+        var catalog = ScriptArchiveCatalog.Open(root, TestContext.Current.CancellationToken);
         try
         {
             Assert.Equal(4, catalog.Candidates.Count);
@@ -144,7 +144,7 @@ public sealed class ScriptArchiveCatalogTests
 
         AssetSource bufferedQb;
         AssetSource bufferedTrg;
-        using (var catalog = ScriptArchiveCatalog.Open(root))
+        using (var catalog = ScriptArchiveCatalog.Open(root, TestContext.Current.CancellationToken))
         {
             bufferedQb = ScriptAssetParser.Materialize(
                 Assert.Single(catalog.Candidates,
@@ -175,34 +175,24 @@ public sealed class ScriptArchiveCatalogTests
         return data;
     }
 
-    private sealed class MemoryArchiveFileSystem : IArchiveFileSystem
+    private sealed class MemoryArchiveFileSystem(
+        string displayPath,
+        ArchiveAssetType type,
+        List<string> disposalOrder,
+        IArchiveFileSystem? parent = null) : IArchiveFileSystem
     {
         private readonly Dictionary<ArchiveEntry, byte[]> _bytes = new();
-        private readonly List<string> _disposalOrder;
+        private readonly List<string> _disposalOrder = disposalOrder;
         private readonly List<ArchiveEntry> _entries = [];
         private readonly Dictionary<ArchiveEntry, (IArchiveFileSystem Child, Action? OnOpen)> _nested = new();
 
-        public MemoryArchiveFileSystem(
-            string displayPath,
-            ArchiveAssetType type,
-            List<string> disposalOrder,
-            IArchiveFileSystem? parent = null)
-        {
-            DisplayPath = displayPath;
-            ContainerPath = "memory";
-            Type = type;
-            NestingDepth = parent == null ? 0 : parent.NestingDepth + 1;
-            Parent = parent;
-            _disposalOrder = disposalOrder;
-        }
-
         public bool IsDisposed { get; private set; }
 
-        public string DisplayPath { get; }
-        public string ContainerPath { get; }
-        public ArchiveAssetType Type { get; }
-        public int NestingDepth { get; }
-        public IArchiveFileSystem? Parent { get; }
+        public string DisplayPath { get; } = displayPath;
+        public string ContainerPath { get; } = "memory";
+        public ArchiveAssetType Type { get; } = type;
+        public int NestingDepth { get; } = parent == null ? 0 : parent.NestingDepth + 1;
+        public IArchiveFileSystem? Parent { get; } = parent;
         public IReadOnlyList<ArchiveEntry> Entries => _entries;
 
         public byte[] ReadEntry(ArchiveEntry entry)
@@ -220,7 +210,8 @@ public sealed class ScriptArchiveCatalogTests
 
         public ArchiveEntry? FindByName(string basename)
         {
-            return FindAllByName(basename).FirstOrDefault();
+            var matches = FindAllByName(basename);
+            return matches.Count == 0 ? null : matches[0];
         }
 
         public IReadOnlyList<ArchiveEntry> FindAllByName(string basename)
@@ -233,7 +224,9 @@ public sealed class ScriptArchiveCatalogTests
         public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)
         {
             if (!_nested.TryGetValue(entry, out var nested))
+            {
                 return null;
+            }
 
             nested.OnOpen?.Invoke();
             return nested.Child;
@@ -242,7 +235,9 @@ public sealed class ScriptArchiveCatalogTests
         public void Dispose()
         {
             if (IsDisposed)
+            {
                 return;
+            }
 
             IsDisposed = true;
             _disposalOrder.Add(DisplayPath);

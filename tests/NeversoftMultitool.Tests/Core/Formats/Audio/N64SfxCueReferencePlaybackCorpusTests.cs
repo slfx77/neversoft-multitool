@@ -65,7 +65,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(build, romName);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         Assert.True(N64AssetCarver.TryCarve(rom, out var assets));
         var boot = Assert.Single(
             assets,
@@ -157,7 +157,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                 item => item.Source == exact.CueSource);
             var missingHandoffEvidence = aliasMap! with
             {
-                PinnedEvidenceRanges = aliasMap!.PinnedEvidenceRanges
+                PinnedEvidenceRanges = aliasMap.PinnedEvidenceRanges
                     .Where(static item => item.Offset !=
                                           N64CompiledSfxAliasMapResolver.SpiderManHandleVolumeSetterOffset)
                     .ToArray()
@@ -175,7 +175,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                 source.Source.ToUpperInvariant(),
                 source.Bank,
                 exact.Cue.Index,
-                aliasMap!);
+                aliasMap);
             Assert.Null(wrongSource.EffectScaleOverride);
         }
 
@@ -214,7 +214,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         var cueOutput = Path.Combine(temp.Path, "cue.wav");
         var effectOutput = Path.Combine(temp.Path, "effect.wav");
         Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelectionWithCue(
-            romPath!,
+            romPath,
             null,
             null,
             null,
@@ -224,7 +224,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
             cueOutput,
             TestContext.Current.CancellationToken));
         Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(
-            romPath!,
+            romPath,
             null,
             null,
             representative.Reference.RequireEffectIndex(),
@@ -259,7 +259,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                     temp.Path,
                     $"zero-cue-{expected.CueIndex}-direct.wav");
                 Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelectionWithCue(
-                    romPath!,
+                    romPath,
                     null,
                     null,
                     null,
@@ -269,7 +269,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                     zeroCueOutput,
                     TestContext.Current.CancellationToken));
                 Assert.Equal(0, N64AudioDecodeCommand.ExecuteSelection(
-                    romPath!,
+                    romPath,
                     null,
                     null,
                     reference.RequireEffectIndex(),
@@ -295,7 +295,9 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                     var sample = BinaryPrimitives.ReadInt16LittleEndian(pcm[offset..]);
                     Assert.InRange(sample, -1, 1);
                     if (sample != 0)
+                    {
                         nonzeroSamples++;
+                    }
                 }
 
                 Assert.Equal(expected.NonzeroPcmSamples, nonzeroSamples);
@@ -304,7 +306,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
 
         var wrongCaseOutput = Path.Combine(temp.Path, "wrong-case.wav");
         Assert.Equal(1, N64AudioDecodeCommand.ExecuteSelectionWithCue(
-            romPath!,
+            romPath,
             null,
             null,
             null,
@@ -320,7 +322,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
             N64CompiledSfxAliasMapResolver.ExplicitlyUnmappedStatus);
         var noPlayOutput = Path.Combine(temp.Path, "no-play.wav");
         Assert.Equal(1, N64AudioDecodeCommand.ExecuteSelectionWithCue(
-            romPath!,
+            romPath,
             null,
             null,
             null,
@@ -345,7 +347,7 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
                     temp.Path,
                     $"live-state-{liveState.Cue.Index}.wav");
                 Assert.Equal(1, N64AudioDecodeCommand.ExecuteSelectionWithCue(
-                    romPath!,
+                    romPath,
                     null,
                     null,
                     null,
@@ -392,7 +394,9 @@ public sealed class N64SfxCueReferencePlaybackCorpusTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

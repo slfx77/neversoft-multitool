@@ -80,7 +80,10 @@ internal static class SmafFixture
         foreach (var value in bytes.AsSpan(0, bytes.Length - 2))
         {
             crc ^= value << 8;
-            for (var b = 0; b < 8; b++) crc = ((crc << 1) ^ ((crc & 32768) == 0 ? 0 : 0x1021)) & 65535;
+            for (var b = 0; b < 8; b++)
+            {
+                crc = ((crc << 1) ^ ((crc & 32768) == 0 ? 0 : 0x1021)) & 65535;
+            }
         }
 
         BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(bytes.Length - 2), (ushort)(crc ^ 65535));

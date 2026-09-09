@@ -7,17 +7,29 @@ public class MdecDecoderTests(TestPaths paths)
 {
     private string? FindStrFile(string buildPattern, string fileName)
     {
-        if (!paths.HasSampleBuilds) return null;
+        if (!paths.HasSampleBuilds)
+        {
+            return null;
+        }
+
         var buildDir = Directory.GetDirectories(paths.SampleBuildsDir!)
             .FirstOrDefault(d => Path.GetFileName(d).Contains(buildPattern, StringComparison.OrdinalIgnoreCase));
-        if (buildDir == null) return null;
+        if (buildDir == null)
+        {
+            return null;
+        }
+
         return Directory.GetFiles(buildDir, "*", SearchOption.AllDirectories)
             .FirstOrDefault(f => Path.GetFileName(f).Equals(fileName, StringComparison.OrdinalIgnoreCase));
     }
 
     private string[] GetAllStrFiles()
     {
-        if (!paths.HasSampleBuilds) return [];
+        if (!paths.HasSampleBuilds)
+        {
+            return [];
+        }
+
         return Directory.GetDirectories(paths.SampleBuildsDir!)
             .SelectMany(build =>
             {
@@ -32,7 +44,11 @@ public class MdecDecoderTests(TestPaths paths)
                 {
                     var header = new byte[4];
                     using var fs = File.OpenRead(f);
-                    if (fs.Read(header, 0, 4) < 4) return false;
+                    if (fs.Read(header, 0, 4) < 4)
+                    {
+                        return false;
+                    }
+
                     return !(header[0] == 'A' && header[1] == 'F' && header[2] == 'S' && header[3] == 0);
                 }
                 catch
@@ -52,7 +68,7 @@ public class MdecDecoderTests(TestPaths paths)
         file ??= FindStrFile("Spider-Man (2000-9-1", "ATTRACT.STR");
         Assert.SkipWhen(file == null, "No STR file found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         Assert.True(StrDemuxer.IsStrFile(data));
     }
 
@@ -60,16 +76,22 @@ public class MdecDecoderTests(TestPaths paths)
     public void IsStrFile_AfsArchive_ReturnsFalse()
     {
         // DC SPEECH.STR is actually an AFS archive
-        if (!paths.HasSampleBuilds) Assert.Skip("Sample builds not available");
+        if (!paths.HasSampleBuilds)
+        {
+            Assert.Skip("Sample builds not available");
+        }
 
         var dcBuild = Directory.GetDirectories(paths.SampleBuildsDir!)
             .FirstOrDefault(d => Path.GetFileName(d).Contains("DC", StringComparison.OrdinalIgnoreCase));
         Assert.SkipWhen(dcBuild == null, "No DC build found");
 
-        var speechStr = Directory.GetFiles(dcBuild!, "SPEECH.STR",
+        var speechStr = Directory.GetFiles(dcBuild, "SPEECH.STR",
             SearchOption.AllDirectories).FirstOrDefault();
 
-        if (speechStr == null) Assert.Skip("DC SPEECH.STR not found");
+        if (speechStr == null)
+        {
+            Assert.Skip("DC SPEECH.STR not found");
+        }
 
         var data = File.ReadAllBytes(speechStr);
         Assert.False(StrDemuxer.IsStrFile(data));
@@ -93,7 +115,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var frames = StrDemuxer.EnumerateFrames(data).Take(5).ToList();
 
         Assert.NotEmpty(frames);
@@ -146,7 +168,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var count = StrDemuxer.CountFrames(data);
 
         // This stream numbers its 1,960 frames 1..1,960. max+1 therefore
@@ -160,7 +182,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         Assert.True(StrDemuxer.HasAudio(data));
     }
 
@@ -170,7 +192,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var audio = StrDemuxer.ExtractAudioSectors(data);
 
         Assert.True(audio.Length > 0, "Expected audio sectors");
@@ -186,7 +208,7 @@ public class MdecDecoderTests(TestPaths paths)
         file ??= FindStrFile("Spider-Man (2000-9-1", "ATTRACT.STR");
         Assert.SkipWhen(file == null, "No STR file found for decode test");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var frame = StrDemuxer.EnumerateFrames(data).First();
 
         var rgb = MdecDecoder.DecodeFrame(frame.Data, frame.Width, frame.Height);
@@ -195,9 +217,13 @@ public class MdecDecoderTests(TestPaths paths)
 
         // Verify not all black (at least some non-zero pixels)
         var nonZero = 0;
-        for (var i = 0; i < rgb.Length; i++)
-            if (rgb[i] != 0)
+        foreach (var sampleByte in rgb)
+        {
+            if (sampleByte != 0)
+            {
                 nonZero++;
+            }
+        }
 
         Assert.True(nonZero > rgb.Length / 10,
             $"Expected >10% non-zero pixels, got {nonZero}/{rgb.Length} ({100.0 * nonZero / rgb.Length:F1}%)");
@@ -209,7 +235,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var frame = StrDemuxer.EnumerateFrames(data).First();
 
         var rgb = MdecDecoder.DecodeFrame(frame.Data, frame.Width, frame.Height);
@@ -224,7 +250,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var errors = new List<string>();
         var decoded = 0;
 
@@ -253,7 +279,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var frame = StrDemuxer.EnumerateFrames(data).Single(candidate => candidate.FrameNumber == 101);
 
         Assert.Equal(18144, frame.Data.Length);
@@ -336,7 +362,7 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Spider-Man 2 - Enter Electro (2001-8-15", "E5M6.STR");
         Assert.SkipWhen(file == null, "SM2 Final E5M6.STR not found");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         var frame = StrDemuxer.EnumerateFrames(data).First();
 
         // Header frames 1 and 2 are both withheld; 3 is the first the demuxer
@@ -360,10 +386,10 @@ public class MdecDecoderTests(TestPaths paths)
         var file = FindStrFile("Apocalypse", "INTRO.STR");
         Assert.SkipWhen(file == null, "Apocalypse INTRO.STR not found");
 
-        var result = StrConverter.Probe(file!);
+        var result = StrConverter.Probe(file);
 
         Assert.NotNull(result);
-        Assert.Equal(320, result!.Width);
+        Assert.Equal(320, result.Width);
         Assert.Equal(240, result.Height);
         Assert.True(result.FrameCount > 0);
         Assert.True(result.FileSize > 0);
@@ -419,7 +445,7 @@ public class MdecDecoderTests(TestPaths paths)
                 // Decode first frame to verify decode pipeline
                 var firstFrame = StrDemuxer.EnumerateFrames(data).FirstOrDefault();
                 Assert.NotNull(firstFrame);
-                Assert.True(firstFrame!.Width > 0 && firstFrame.Width % 16 == 0,
+                Assert.True(firstFrame.Width > 0 && firstFrame.Width % 16 == 0,
                     $"{Path.GetFileName(file)} has invalid width {firstFrame.Width}");
                 Assert.True(firstFrame.Height > 0 && firstFrame.Height % 16 == 0,
                     $"{Path.GetFileName(file)} has invalid height {firstFrame.Height}");

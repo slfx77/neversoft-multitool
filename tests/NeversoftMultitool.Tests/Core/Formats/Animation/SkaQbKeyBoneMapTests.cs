@@ -132,8 +132,7 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
     [Fact]
     public void Cli_AnimationSkeletonWithoutTargetSkeleton_IsRejected()
     {
-        var exitCode = SkaCommand.Execute(
-            "missing.ska", "unused", false, null, null, null, null, "source.ske");
+        var exitCode = SkaCommand.Execute("missing.ska", "unused", false, null, null, null, null, "source.ske", cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(1, exitCode);
     }
@@ -244,7 +243,9 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temp))
+            {
                 Directory.Delete(temp, true);
+            }
         }
     }
 
@@ -321,7 +322,9 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(temp))
+            {
                 Directory.Delete(temp, true);
+            }
         }
     }
 
@@ -335,19 +338,25 @@ public class SkaQbKeyBoneMapTests(TestPaths paths)
         var sourceNames = new uint[52];
         var targetNames = new uint[50];
         for (var i = 0; i < 15; i++)
+        {
             sourceNames[i] = targetNames[i] = 0x1000u + (uint)i;
+        }
 
         sourceNames[15] = 0xE015;
         sourceNames[16] = 0xE016;
         targetNames[15] = 0xF015;
         for (var source = 17; source <= 26; source++)
+        {
             sourceNames[source] = targetNames[source - 1] = 0x1000u + (uint)source;
+        }
 
         sourceNames[27] = 0xE027;
         sourceNames[28] = 0xE028;
         targetNames[26] = 0xF026;
         for (var source = 29; source < sourceNames.Length; source++)
+        {
             sourceNames[source] = targetNames[source - 2] = 0x1000u + (uint)source;
+        }
 
         return (BuildSkeleton(sourceNames), BuildSkeleton(targetNames));
     }

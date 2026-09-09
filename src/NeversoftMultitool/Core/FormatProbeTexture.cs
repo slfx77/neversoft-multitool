@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
 using NeversoftMultitool.Core.Formats.Texture;
@@ -175,16 +175,19 @@ internal static class FormatProbeTexture
         }
 
         var parsed = Thps4PcDatTextureFile.Parse(data);
-        return parsed.Success
-            ? new FormatProbe.FormatProbeResult(
-                FormatProbe.FormatSupport.Supported,
-                parsed.Textures.Count == 0
-                    ? "THPS4 PC TEX (empty dictionary)"
-                    : $"THPS4 PC TEX ({parsed.Textures.Count} textures)")
-            : new FormatProbe.FormatProbeResult(
+        if (!parsed.Success)
+        {
+            return new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,
                 "THPS4 PC TEX",
                 parsed.ErrorMessage ?? "Not a complete THPS4 PC TEX dictionary");
+        }
+
+        return new FormatProbe.FormatProbeResult(
+            FormatProbe.FormatSupport.Supported,
+            parsed.Textures.Count == 0
+                ? "THPS4 PC TEX (empty dictionary)"
+                : $"THPS4 PC TEX ({parsed.Textures.Count} textures)");
     }
 
     private static FormatProbe.FormatProbeResult ProbeThps4PcDatImageFile(string filePath)
@@ -282,7 +285,7 @@ internal static class FormatProbeTexture
             }
 
             const int pvrtHeaderSize = 16;
-            if (pvrtOffset < 0 || pvrtOffset > stream.Length - pvrtHeaderSize)
+            if (pvrtOffset > stream.Length - pvrtHeaderSize)
             {
                 return MalformedPvrHeader();
             }
@@ -655,9 +658,7 @@ internal static class FormatProbeTexture
             }
 
             var parsed = PspImgFile.Parse(pspData);
-            return parsed.Success
-                   && parsed.Textures.Count == 1
-                   && parsed.Textures[0].Pixels != null
+            return parsed is { Success: true, Textures: [{ Pixels: not null }] }
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, formatName)
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
@@ -678,7 +679,7 @@ internal static class FormatProbeTexture
         if (version16 == 6 && bytesRead >= 12)
         {
             var numTex = BinaryProbeReader.ReadUInt32(header, 4);
-            if (numTex > 0 && numTex <= 100)
+            if (numTex is > 0 and <= 100)
             {
                 return new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "THAW Scene TEX (v6)");
             }

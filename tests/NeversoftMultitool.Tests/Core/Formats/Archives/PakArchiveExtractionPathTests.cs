@@ -18,8 +18,8 @@ public class PakArchiveExtractionPathTests
         {
             var pakPath = Path.Combine(tempRoot, "bundle.pak");
             WritePak(pakPath,
-                ("safe/first.bin", new byte[] { 0x11 }),
-                ("../../escaped.bin", new byte[] { 0x22 }));
+                ("safe/first.bin", [0x11]),
+                ("../../escaped.bin", [0x22]));
             var escapedPath = Path.Combine(tempRoot, "escaped.bin");
             File.WriteAllBytes(escapedPath, [0xCC]);
             var output = Path.Combine(tempRoot, "output");
@@ -46,7 +46,7 @@ public class PakArchiveExtractionPathTests
         try
         {
             var pakPath = Path.Combine(tempRoot, "...pak");
-            WritePak(pakPath, ("safe/first.bin", new byte[] { 0x11 }));
+            WritePak(pakPath, ("safe/first.bin", [0x11]));
             Assert.Equal("..", Path.GetFileNameWithoutExtension(pakPath));
             var output = Path.Combine(tempRoot, "output");
 
@@ -76,8 +76,8 @@ public class PakArchiveExtractionPathTests
         {
             var pakPath = Path.Combine(tempRoot, "bundle.pak");
             WritePak(pakPath,
-                ("safe/first.bin", new byte[] { 0x11 }),
-                (entryName, new byte[] { 0x22 }));
+                ("safe/first.bin", [0x11]),
+                (entryName, [0x22]));
             var output = Path.Combine(tempRoot, "output");
             var callbacks = 0;
 
@@ -188,6 +188,8 @@ public class PakArchiveExtractionPathTests
         writer.Write(LastSentinel);
         writer.Write(new byte[SentinelSize - sizeof(uint)]);
         foreach (var entry in entries)
+        {
             writer.Write(entry.Data);
+        }
     }
 }

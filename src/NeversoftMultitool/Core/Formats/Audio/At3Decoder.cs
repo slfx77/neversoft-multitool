@@ -148,7 +148,7 @@ public static class At3Decoder
         // Use authored layout fields, not a codec/rate/channel allowlist.
         // ffmpeg remains responsible for recognizing and decoding the codec.
         return RiffWaveReader.TryRead(data, out wave)
-               && wave.SampleRate > 0 && wave.Channels > 0 && wave.DataLength > 0;
+               && wave is { SampleRate: > 0, Channels: > 0, DataLength: > 0 };
     }
 
     private static byte[] ReadHeader(Stream stream)

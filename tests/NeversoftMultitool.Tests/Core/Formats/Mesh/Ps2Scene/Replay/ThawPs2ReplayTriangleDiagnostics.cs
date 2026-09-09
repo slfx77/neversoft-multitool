@@ -40,7 +40,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
                     }
 
                     if (!seen.Add(GetTriangleKey(mesh.MaterialChecksum, triangle.A, triangle.B, triangle.C)))
+                    {
                         continue;
+                    }
 
                     triangles.Add(triangle);
                 }
@@ -67,10 +69,14 @@ internal static class ThawPs2ReplayTriangleDiagnostics
                 for (var i = 0; i < verts.Length; i++)
                 {
                     if (verts[i].IsStripRestart)
+                    {
                         continue;
+                    }
 
                     if (i - stripStart < 2)
+                    {
                         continue;
+                    }
 
                     Vector3 a;
                     Vector3 b;
@@ -105,7 +111,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
                     }
 
                     if (!seen.Add(GetTriangleKey(mesh.MaterialChecksum, triangle.A, triangle.B, triangle.C)))
+                    {
                         continue;
+                    }
 
                     triangles.Add(triangle);
                 }
@@ -139,13 +147,17 @@ internal static class ThawPs2ReplayTriangleDiagnostics
     {
         var clusters = new List<List<TriangleMatchResult>>();
         if (matches.Count == 0)
+        {
             return clusters;
+        }
 
         var visited = new bool[matches.Count];
         for (var i = 0; i < matches.Count; i++)
         {
             if (visited[i])
+            {
                 continue;
+            }
 
             var cluster = new List<TriangleMatchResult>();
             var queue = new Queue<int>();
@@ -184,7 +196,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
     {
         using var enumerator = triangles.GetEnumerator();
         if (!enumerator.MoveNext())
+        {
             return new TriangleBounds(Vector3.Zero, Vector3.Zero);
+        }
 
         var first = enumerator.Current;
         var min = Vector3.Min(first.A, Vector3.Min(first.B, first.C));
@@ -217,9 +231,21 @@ internal static class ThawPs2ReplayTriangleDiagnostics
 
     internal static (Vector3, Vector3, Vector3) SortedTriKey(Vector3 a, Vector3 b, Vector3 c)
     {
-        if (Compare(a, b) > 0) (a, b) = (b, a);
-        if (Compare(b, c) > 0) (b, c) = (c, b);
-        if (Compare(a, b) > 0) (a, b) = (b, a);
+        if (Compare(a, b) > 0)
+        {
+            (a, b) = (b, a);
+        }
+
+        if (Compare(b, c) > 0)
+        {
+            (b, c) = (c, b);
+        }
+
+        if (Compare(a, b) > 0)
+        {
+            (a, b) = (b, a);
+        }
+
         return (a, b, c);
     }
 
@@ -235,7 +261,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
             var currentTarget = candidates[i];
             var currentMetrics = MeasureTriangleMatch(source, currentTarget);
             if (!IsBetterMatch(currentMetrics, currentTarget, bestMetrics, bestTarget))
+            {
                 continue;
+            }
 
             bestTarget = currentTarget;
             bestMetrics = currentMetrics;
@@ -254,7 +282,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
         var centroidDistance = PointTriangleDistance(source.Centroid, target.A, target.B, target.C);
         var normalDot = Math.Abs(Vector3.Dot(source.Normal, target.Normal));
         if (float.IsNaN(normalDot))
+        {
             normalDot = 0f;
+        }
 
         var areaRatio = source.Area <= 0f || target.Area <= 0f
             ? 0f
@@ -277,21 +307,44 @@ internal static class ThawPs2ReplayTriangleDiagnostics
         DiagnosticTriangle bestTarget)
     {
         if (currentMetrics.Score < bestMetrics.Score - 1e-5f)
+        {
             return true;
+        }
+
         if (currentMetrics.Score > bestMetrics.Score + 1e-5f)
+        {
             return false;
+        }
+
         if (currentMetrics.MaxVertexDistance < bestMetrics.MaxVertexDistance - 1e-5f)
+        {
             return true;
+        }
+
         if (currentMetrics.MaxVertexDistance > bestMetrics.MaxVertexDistance + 1e-5f)
+        {
             return false;
+        }
+
         if (currentMetrics.NormalDot > bestMetrics.NormalDot + 1e-5f)
+        {
             return true;
+        }
+
         if (currentMetrics.NormalDot < bestMetrics.NormalDot - 1e-5f)
+        {
             return false;
+        }
+
         if (currentMetrics.AreaRatio > bestMetrics.AreaRatio + 1e-5f)
+        {
             return true;
+        }
+
         if (currentMetrics.AreaRatio < bestMetrics.AreaRatio - 1e-5f)
+        {
             return false;
+        }
 
         return Compare(currentTarget.Centroid, bestTarget.Centroid) < 0;
     }
@@ -299,7 +352,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
     private static bool AreAdjacentTriangles(DiagnosticTriangle left, DiagnosticTriangle right)
     {
         if (left.MaterialChecksum != right.MaterialChecksum)
+        {
             return false;
+        }
 
         return SharesVertex(left, right) ||
                Vector3.DistanceSquared(left.Centroid, right.Centroid) <= 1.0f;
@@ -349,14 +404,18 @@ internal static class ThawPs2ReplayTriangleDiagnostics
         int entryIndex,
         out DiagnosticTriangle triangle)
     {
-        triangle = default!;
+        triangle = null!;
         if (a == b || b == c || a == c)
+        {
             return false;
+        }
 
         var cross = Vector3.Cross(b - a, c - a);
         var crossLength = cross.Length();
         if (crossLength <= 1e-6f)
+        {
             return false;
+        }
 
         var sorted = SortedTriKey(a, b, c);
         triangle = new DiagnosticTriangle(
@@ -384,13 +443,17 @@ internal static class ThawPs2ReplayTriangleDiagnostics
         var d1 = Vector3.Dot(ab, ap);
         var d2 = Vector3.Dot(ac, ap);
         if (d1 <= 0f && d2 <= 0f)
+        {
             return Vector3.Distance(point, a);
+        }
 
         var bp = point - b;
         var d3 = Vector3.Dot(ab, bp);
         var d4 = Vector3.Dot(ac, bp);
         if (d3 >= 0f && d4 <= d3)
+        {
             return Vector3.Distance(point, b);
+        }
 
         var vc = d1 * d4 - d3 * d2;
         if (vc <= 0f && d1 >= 0f && d3 <= 0f)
@@ -403,7 +466,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
         var d5 = Vector3.Dot(ab, cp);
         var d6 = Vector3.Dot(ac, cp);
         if (d6 >= 0f && d5 <= d6)
+        {
             return Vector3.Distance(point, c);
+        }
 
         var vb = d5 * d2 - d1 * d6;
         if (vb <= 0f && d2 >= 0f && d6 <= 0f)
@@ -427,7 +492,9 @@ internal static class ThawPs2ReplayTriangleDiagnostics
     {
         var cmp = x.X.CompareTo(y.X);
         if (cmp != 0)
+        {
             return cmp;
+        }
 
         cmp = x.Y.CompareTo(y.Y);
         return cmp != 0 ? cmp : x.Z.CompareTo(y.Z);

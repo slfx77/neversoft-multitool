@@ -25,7 +25,7 @@ public sealed class PsxN64ShellTailBoundaryTests
         var shell = PsxN64ShellFile.Parse(data);
 
         Assert.NotNull(shell);
-        Assert.Equal([MeshNameHash], shell!.MeshNameHashes);
+        Assert.Equal([MeshNameHash], shell.MeshNameHashes);
         Assert.Equal([0u], shell.TextureHashes);
     }
 
@@ -48,7 +48,7 @@ public sealed class PsxN64ShellTailBoundaryTests
         var shell = PsxN64ShellFile.Parse(data);
 
         Assert.NotNull(shell);
-        Assert.Equal([MeshNameHash], shell!.MeshNameHashes);
+        Assert.Equal([MeshNameHash], shell.MeshNameHashes);
         Assert.Equal(expectedValueBytes / sizeof(uint), shell.TextureHashes.Length);
         Assert.All(shell.TextureHashes, hash => Assert.Equal(0u, hash));
     }
@@ -65,7 +65,7 @@ public sealed class PsxN64ShellTailBoundaryTests
         var shell = PsxN64ShellFile.Parse(data);
 
         Assert.NotNull(shell);
-        Assert.Equal([MeshNameHash], shell!.MeshNameHashes);
+        Assert.Equal([MeshNameHash], shell.MeshNameHashes);
         Assert.Empty(shell.TextureHashes);
     }
 
@@ -136,7 +136,7 @@ public sealed class PsxN64ShellTailBoundaryTests
         var shell = PsxN64ShellFile.Parse(data);
 
         Assert.NotNull(shell);
-        Assert.Equal([MeshNameHash], shell!.MeshNameHashes);
+        Assert.Equal([MeshNameHash], shell.MeshNameHashes);
         Assert.Equal([textureHash], shell.TextureHashes);
     }
 

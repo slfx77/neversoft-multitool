@@ -60,7 +60,7 @@ public static class ZodiacProjection
         unchecked
         {
             var sum = point.X + point.Y;
-            var half = (sum + (int)((uint)sum >> 31)) >> 1;
+            var half = (sum + (sum >>> 31)) >> 1;
             return new ProjectedPoint(originU + (point.Y - point.X), originV + (half - point.Z), -point.X - point.Y);
         }
     }
@@ -222,7 +222,8 @@ public static class ZodiacProjection
         // ARM 0x5FCF0..0x5FD78. These are actor state bytes, not rail enable indices.
         public int RiderOcclusionDepth(byte actorState)
         {
-            return unchecked(OcclusionDepth - (actorState == 3 ? 3 : actorState == 5 ? 9 : 0));
+            var adjustment = actorState switch { 3 => 3, 5 => 9, _ => 0 };
+            return unchecked(OcclusionDepth - adjustment);
         }
     }
 

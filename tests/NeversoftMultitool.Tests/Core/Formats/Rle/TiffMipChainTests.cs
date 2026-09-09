@@ -27,7 +27,7 @@ public class TiffMipChainTests(TestPaths paths)
 
         Assert.False(TiffMipChain.IsTiff([0x49, 0x49, 43, 0, 8, 0, 0, 0])); // wrong magic number
         Assert.False(TiffMipChain.IsTiff("BM\0\0\0\0\0\0"u8));
-        Assert.False(TiffMipChain.IsTiff([0x49, 0x49]));
+        Assert.False(TiffMipChain.IsTiff("II"u8));
         Assert.False(TiffMipChain.IsTiff(ReadOnlySpan<byte>.Empty));
     }
 
@@ -65,7 +65,7 @@ public class TiffMipChainTests(TestPaths paths)
         var file = paths.FindSampleFile(PgWiiBuild, "Houses_Nixon.tif");
         Assert.SkipWhen(file == null, "Houses_Nixon.tif not present");
 
-        var data = File.ReadAllBytes(file!);
+        var data = File.ReadAllBytes(file);
         Assert.Equal(5, TiffMipChain.GetLevelCount(data));
         Assert.Equal(5, BitmapFile.GetStandardLevelCount(data, "Houses_Nixon.tif"));
 
@@ -93,13 +93,13 @@ public class TiffMipChainTests(TestPaths paths)
             .FirstOrDefault(data => TiffMipChain.GetLevelCount(data) == 1);
         Assert.SkipWhen(single == null, "No single-page TIFF present");
 
-        Assert.Same(single, TiffMipChain.ExtractLevel(single!, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TiffMipChain.ExtractLevel(single!, 1));
+        Assert.Same(single, TiffMipChain.ExtractLevel(single, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TiffMipChain.ExtractLevel(single, 1));
     }
 
     /// <summary>
     ///     Whole-build sweep: every stored level of every shipped TIFF decodes,
-    ///     and every multi-page chain is an exact floor-halved mip chain — which
+    ///     and every multipage chain is an exact floor-halved mip chain — which
     ///     is what justifies exporting the extra pages as <c>_mipN.png</c>
     ///     rather than as unrelated pages.
     /// </summary>
@@ -124,9 +124,16 @@ public class TiffMipChainTests(TestPaths paths)
         {
             var data = File.ReadAllBytes(file);
             var levels = TiffMipChain.GetLevelCount(data);
-            if (levels == 0) continue; // 96 zero-byte files
+            if (levels == 0)
+            {
+                continue; // 96 zero-byte files
+            }
+
             withIfds++;
-            if (levels > 1) multiPage++;
+            if (levels > 1)
+            {
+                multiPage++;
+            }
 
             var previous = (Width: 0, Height: 0);
             for (var level = 0; level < levels; level++)

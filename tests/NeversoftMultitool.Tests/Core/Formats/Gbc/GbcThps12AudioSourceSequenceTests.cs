@@ -16,7 +16,7 @@ public sealed class GbcThps12AudioSourceSequenceTests(TestPaths paths)
     {
         var source = paths.FindSampleFile(build, "game.gbc");
         Assert.SkipWhen(source == null, "GBC cartridge not available");
-        var catalog = GbcThps12AudioCatalog.Load(File.ReadAllBytes(source!));
+        var catalog = GbcThps12AudioCatalog.Load(File.ReadAllBytes(source), TestContext.Current.CancellationToken);
         using var golden = JsonDocument.Parse(File.ReadAllBytes(
             Path.Combine(paths.GoldenFilesDir!, "GbcThps12AudioSequences.json")));
         var record = golden.RootElement.GetProperty("profiles").EnumerateArray()
@@ -42,7 +42,7 @@ public sealed class GbcThps12AudioSourceSequenceTests(TestPaths paths)
             foreach (var step in steps.EnumerateArray())
             {
                 sequencer.EnqueueVBlank();
-                var result = sequencer.DrainPendingWork();
+                var result = sequencer.DrainPendingWork(cancellationToken: TestContext.Current.CancellationToken);
                 var stateHash = Hash(sequencer.CaptureState().NativeBytes.ToArray());
                 var context = $"{profile} {scenario.GetProperty("kind").GetString()} "
                               + $"slot {scenario.GetProperty("slot").GetInt32()}, step {step.GetProperty("step").GetInt32()}";

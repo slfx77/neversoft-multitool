@@ -126,7 +126,9 @@ public sealed class BuildTreeCompanionLocatorTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

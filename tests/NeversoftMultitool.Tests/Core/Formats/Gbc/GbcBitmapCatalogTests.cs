@@ -12,8 +12,8 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS1 GBC cartridge not available");
-        var rom = File.ReadAllBytes(path!);
-        var catalog = GbcBitmapCatalog.Load(rom);
+        var rom = File.ReadAllBytes(path);
+        var catalog = GbcBitmapCatalog.Load(rom, TestContext.Current.CancellationToken);
         using var golden =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps1Screens.json")));
         var expected = golden.RootElement.GetProperty("screens").EnumerateArray()
@@ -21,7 +21,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
         Assert.Equal(expected.Count, catalog.Entries.Count);
         Assert.NotNull(catalog.Thps1);
         Assert.Null(catalog.Thps3);
-        var probe = FormatProbe.ProbeTexture(path!);
+        var probe = FormatProbe.ProbeTexture(path);
         Assert.Equal(FormatProbe.FormatSupport.PartiallySupported, probe.Support);
         // Texture probing intentionally includes verified sprites; this test
         // still checks every bitmap-only catalog image against its old golden.
@@ -31,7 +31,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
             var map = catalog.Thps1.Maps[entry.SourceIndex];
             Assert.Equal(map.XTiles, entry.TilemapX);
             Assert.Equal(map.YTiles, entry.TilemapY);
-            using var image = catalog.Render(entry.Index);
+            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
             Assert.Equal(entry.Width, image.Width);
             Assert.Equal(entry.Height, image.Height);
             var rgba = new byte[image.Width * image.Height * 4];
@@ -41,7 +41,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
         }
 
         Assert.DoesNotContain(catalog.Entries, entry => entry.SourceIndex == 2);
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS2 GBC cartridge not available");
-        var catalog = GbcBitmapCatalog.Load(File.ReadAllBytes(path!));
+        var catalog = GbcBitmapCatalog.Load(File.ReadAllBytes(path), TestContext.Current.CancellationToken);
         using var golden =
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps2Screens.json")));
         var expected = golden.RootElement.GetProperty("screens").EnumerateArray()
@@ -64,7 +64,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
             var map = catalog.Thps2.Maps[entry.SourceIndex];
             Assert.Equal(map.XTiles, entry.TilemapX);
             Assert.Equal(map.YTiles, entry.TilemapY);
-            using var image = catalog.Render(entry.Index);
+            using var image = catalog.Render(entry.Index, TestContext.Current.CancellationToken);
             var rgba = new byte[image.Width * image.Height * 4];
             image.CopyPixelDataTo(rgba);
             Assert.Equal(expected[entry.SourceIndex].GetProperty("rgbaSha256").GetString(),
@@ -77,20 +77,20 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
         var highColor = Assert.Single(catalog.Entries, entry => entry.SourceKind == "high-color");
         Assert.Equal(0, highColor.SourceIndex);
         Assert.Equal("highcolor_title", highColor.Name);
-        using var highImage = catalog.Render(highColor.Index);
+        using var highImage = catalog.Render(highColor.Index, TestContext.Current.CancellationToken);
         var highRgba = new byte[highImage.Width * highImage.Height * 4];
         highImage.CopyPixelDataTo(highRgba);
         // Independent source/native framebuffer hash, recorded before Core promotion.
         Assert.Equal("d39db4fdd86c2c6b762c5758b74e7be7550088339a5d465fd0af25f4c0d0d11a",
             Convert.ToHexStringLower(SHA256.HashData(highRgba)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void UnknownIdentityAndCancellationCannotConstructImages()
     {
         Assert.False(GbcBitmapCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcBitmapCatalog.Load([]));
+        Assert.Throws<InvalidDataException>(() => GbcBitmapCatalog.Load([], TestContext.Current.CancellationToken));
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => GbcBitmapCatalog.Load([], cancellation.Token));

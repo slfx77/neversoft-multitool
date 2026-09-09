@@ -14,13 +14,13 @@ public sealed class ThawSceneAnimationFileTests
         var graphs = Fixture();
         var originalFields = graphs[0].Nodes[1].NativeFields.ToArray();
         var originalTable = graphs[0].Nodes[6].IntegerValues!.ToArray();
-        var file = ThawSceneAnimationFile.Parse(graphs, [0]);
+        var file = ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken);
         var clock = Assert.Single(file.Clocks);
         Assert.Equal(new ThawGraphNodeBinding(0, 4), clock.Clock);
         Assert.Equal(0, clock.InitialMilliseconds);
         Assert.Equal(0, clock.RawPaused);
         Assert.Equal(65536, clock.SpeedFixedPoint);
-        var timed = file.Render(0, time);
+        var timed = file.Render(0, time, TestContext.Current.CancellationToken);
         var action = Assert.Single(timed.Timing.Actions);
         Assert.Equal(time, timed.Timing.ClockMilliseconds);
         Assert.Equal(position, action.Sample.PeriodMillisecondsPosition);
@@ -38,10 +38,10 @@ public sealed class ThawSceneAnimationFileTests
     [Fact]
     public void TwoActionsOnOneTarget_KeepClockOrderAndLastFrameWins()
     {
-        var file = ThawSceneAnimationFile.Parse(Fixture(true), [0]);
-        var timed = file.Render(0, 0);
-        Assert.Equal(new[] { 0, 1 }, timed.Timing.Actions.Select(item => item.Order));
-        Assert.Equal(new[] { 0, 1 }, timed.Timing.Actions.Select(item => item.Frame.Index));
+        var file = ThawSceneAnimationFile.Parse(Fixture(true), [0], token: TestContext.Current.CancellationToken);
+        var timed = file.Render(0, 0, TestContext.Current.CancellationToken);
+        Assert.Equal([0, 1], timed.Timing.Actions.Select(item => item.Order));
+        Assert.Equal([0, 1], timed.Timing.Actions.Select(item => item.Frame.Index));
         Assert.Single(file.Tables);
         Assert.Equal(new byte[] { 0, 255, 0, 255 }, timed.View.Pixels.AsSpan(0, 4).ToArray());
     }
@@ -51,8 +51,8 @@ public sealed class ThawSceneAnimationFileTests
     {
         var graphs =
             ThawSceneRendererTests.Scene(1, 1, stream => ThawSceneRendererTests.Fill(stream, 0, 0, 1, 1, 1, 2, 3));
-        var file = ThawSceneAnimationFile.Parse(graphs, [0]);
-        var timed = file.Render(0, int.MinValue);
+        var file = ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken);
+        var timed = file.Render(0, int.MinValue, TestContext.Current.CancellationToken);
         Assert.Null(Assert.Single(file.Clocks).Clock);
         Assert.Empty(file.Tables);
         Assert.Null(timed.Timing.ClockMilliseconds);
@@ -68,7 +68,7 @@ public sealed class ThawSceneAnimationFileTests
     {
         var graphs = Fixture();
         ThawSceneRendererTests.Replace(graphs[0].Nodes[4], name, value);
-        Assert.Throws<NotSupportedException>(() => ThawSceneAnimationFile.Parse(graphs, [0]));
+        Assert.Throws<NotSupportedException>(() => ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -78,7 +78,7 @@ public sealed class ThawSceneAnimationFileTests
     {
         var graphs = Fixture();
         ThawSceneRendererTests.Replace(graphs[0].Nodes[5], name, value);
-        Assert.Throws<NotSupportedException>(() => ThawSceneAnimationFile.Parse(graphs, [0]));
+        Assert.Throws<NotSupportedException>(() => ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -86,25 +86,25 @@ public sealed class ThawSceneAnimationFileTests
     {
         var graphs = Fixture();
         ThawSceneRendererTests.Replace(graphs[0].Nodes[5], "a.e", 1);
-        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0]));
+        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken));
         graphs = Fixture();
         graphs[0].Nodes[5].NativeFields = graphs[0].Nodes[5].NativeFields
             .Select(field => field.Name == "e.b" ? field with { NodeIndex = 0 } : field).ToArray();
-        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0]));
+        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken));
         graphs = Fixture();
         graphs[0].Nodes[6].IntegerValues![9] = -1;
-        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0]).Sample(0, 0));
+        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0], token: TestContext.Current.CancellationToken).Sample(0, 0, TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public void TinyAggregateActionLimit_RejectsBeforeActionRetention()
     {
         var graphs = Fixture(true);
-        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0], maximumActions: 1));
+        Assert.Throws<InvalidDataException>(() => ThawSceneAnimationFile.Parse(graphs, [0], maximumActions: 1, token: TestContext.Current.CancellationToken));
         Assert.Equal(2,
-            Assert.Single(ThawSceneAnimationFile.Parse(graphs, [0], maximumActions: 2).Clocks).Actions.Count);
+            Assert.Single(ThawSceneAnimationFile.Parse(graphs, [0], maximumActions: 2, token: TestContext.Current.CancellationToken).Clocks).Actions.Count);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ThawSceneAnimationFile.Parse(graphs, [0], maximumActions: 10_001));
+            ThawSceneAnimationFile.Parse(graphs, [0], maximumActions: 10_001, token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -112,10 +112,10 @@ public sealed class ThawSceneAnimationFileTests
     {
         Assert.Throws<OperationCanceledException>(() =>
             ThawSceneAnimationFile.Parse([], [0], token: new CancellationToken(true)));
-        var file = ThawSceneAnimationFile.Parse(Fixture(), [0]);
+        var file = ThawSceneAnimationFile.Parse(Fixture(), [0], token: TestContext.Current.CancellationToken);
         Assert.Throws<OperationCanceledException>(() => file.Sample(0, 0, new CancellationToken(true)));
         Assert.Throws<OperationCanceledException>(() => file.Render(0, 0, new CancellationToken(true)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => file.Render(1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => file.Render(1, 0, TestContext.Current.CancellationToken));
     }
 
     private static ThawGraphFile[] Fixture(bool twoActions = false)
@@ -131,7 +131,11 @@ public sealed class ThawSceneAnimationFileTests
             ThawGraphFixture.Node(stream, 10);
             C(0);
             C(2);
-            foreach (var value in new short[] { 0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 1, 1, 0, 0, 2, 1 }) C(value);
+            foreach (var value in new short[] { 0, 0, 1, 1, 0, 0, 2, 1, 1, 0, 1, 1, 0, 0, 2, 1 })
+            {
+                C(value);
+            }
+
             C(2);
             ThawGraphFixture.I32(stream, 0);
             ThawGraphFixture.Node(stream, 19);
@@ -144,7 +148,11 @@ public sealed class ThawSceneAnimationFileTests
             short[] values =
                 twoActions ? [2, 2, 1, 2, 0, 0, 20, 0, 10, 0, 1, 1, 0] : [2, 1, 1, 2, 0, 0, 20, 0, 10, 0, 1];
             C((short)values.Length);
-            foreach (var value in values) C(value);
+            foreach (var value in values)
+            {
+                C(value);
+            }
+
             if (twoActions)
             {
                 Action(1);

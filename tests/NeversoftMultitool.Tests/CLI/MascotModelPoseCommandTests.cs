@@ -10,7 +10,10 @@ public sealed class MascotModelPoseCommandTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, true);
+        }
     }
 
     [Fact]
@@ -20,7 +23,7 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         var action = Source("source/model.mtra", MascotPoseFixture.Build());
         var output = Path.Combine(_root, "output");
         Assert.Equal(0,
-            MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action, Frame: 5.5)));
+            MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action, Frame: 5.5), token: TestContext.Current.CancellationToken));
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "model.json")));
         var root = json.RootElement;
         Assert.Equal(2u, root.GetProperty("patternMask").GetUInt32());
@@ -48,7 +51,7 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         var model = Source("source/model.mbac", MascotModelFixture.Build());
         var action = Source("source/model.mtra", MascotPoseFixture.Build(true));
         var output = Path.Combine(_root, "output");
-        Assert.Equal(0, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action)));
+        Assert.Equal(0, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action), token: TestContext.Current.CancellationToken));
         using var stream = File.OpenRead(Path.Combine(output, "model.glb"));
         Assert.Empty(ModelRoot.ReadGLB(stream).LogicalMeshes);
         using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(output, "model.json")));
@@ -66,7 +69,7 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         var model = Source("source/model.mbac", MascotModelFixture.Build());
         var action = Source("external/model.json", MascotPoseFixture.Build());
         var output = Path.GetDirectoryName(action)!;
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action)));
+        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action), token: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(output, "model.glb")));
         Assert.Equal(MascotPoseFixture.Build(), File.ReadAllBytes(action));
     }
@@ -80,15 +83,15 @@ public sealed class MascotModelPoseCommandTests : IDisposable
         var output = Path.Combine(_root, "output");
         Assert.Equal(1,
             MascotModelCommand.Execute(Path.GetDirectoryName(model)!, output,
-                pose: new MascotModelCommand.PoseOptions(action)));
+                pose: new MascotModelCommand.PoseOptions(action), token: TestContext.Current.CancellationToken));
         Assert.Equal(1,
             MascotModelCommand.Execute(model, output,
-                pose: new MascotModelCommand.PoseOptions(action, Frame: double.PositiveInfinity)));
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action, 1)));
+                pose: new MascotModelCommand.PoseOptions(action, Frame: double.PositiveInfinity), token: TestContext.Current.CancellationToken));
+        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(action, 1), token: TestContext.Current.CancellationToken));
         Assert.Equal(1,
-            MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions("", Frame: 1)));
+            MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions("", Frame: 1), token: TestContext.Current.CancellationToken));
         var bad = Source("external/bad.mtra", [0]);
-        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(bad)));
+        Assert.Equal(1, MascotModelCommand.Execute(model, output, pose: new MascotModelCommand.PoseOptions(bad), token: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(output));
     }
 

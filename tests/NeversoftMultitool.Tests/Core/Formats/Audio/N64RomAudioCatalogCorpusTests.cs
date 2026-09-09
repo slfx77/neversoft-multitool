@@ -9,6 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
 {
+    private static readonly char[] PathSeparators = ['/', '\\'];
     private static readonly BuildExpected[] Builds =
     [
         new("thps1", "Tony Hawk's Pro Skater (2000-2-29, N64 - Final)", "Tony Hawk's Pro Skater (USA).z64",
@@ -49,7 +50,7 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
             {
                 Assert.Equal(catalog.Identity.RomSha256, entry.Id.RomSha256);
                 Assert.False(Path.IsPathRooted(entry.OutputRelativePath));
-                Assert.DoesNotContain("..", entry.OutputRelativePath.Split('/', '\\'));
+                Assert.DoesNotContain("..", entry.OutputRelativePath.Split(PathSeparators));
             });
 
             // Independently select and parse the existing raw banks. This gate
@@ -84,7 +85,10 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
                 Assert.Equal(checked((int)wave.WaveLength), entry.EncodedBytes);
                 Assert.Equal(2, entry.ChannelCount);
                 Assert.Equal((double)plan.OutputSampleFrameCount / playback.NearestWavRateHz, entry.DurationSeconds);
-                if (plan.Loop != null) totalLoopPlans++;
+                if (plan.Loop != null)
+                {
+                    totalLoopPlans++;
+                }
             }
 
             var cueSources = N64SfxInspectCommand.SelectCarvedBanks(assets);
@@ -232,7 +236,7 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(expected.Build, expected.Rom);
         Assert.SkipWhen(romPath == null, $"{expected.Build} ROM sample not available");
-        return romPath!;
+        return romPath;
     }
 
     private static string WriteServiceWav(string directory, N64RomAudioRenderResult result)
@@ -247,7 +251,10 @@ public sealed class N64RomAudioCatalogCorpusTests(TestPaths paths)
     {
         var bytes = new byte[checked(pcm.Length * 2)];
         for (var index = 0; index < pcm.Length; index++)
+        {
             BinaryPrimitives.WriteInt16LittleEndian(bytes.AsSpan(index * 2), pcm[index]);
+        }
+
         return Hash(bytes);
     }
 

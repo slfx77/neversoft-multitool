@@ -73,11 +73,11 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ("park_o.ddm", [0]));
 
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-            complete, complete.EntryName, ModelSourceKind.Ddm));
+            complete, complete.EntryName, ModelSourceKind.Ddm, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            missingObjects, missingObjects.EntryName, ModelSourceKind.Ddm));
+            missingObjects, missingObjects.EntryName, ModelSourceKind.Ddm, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            missingTrigger, missingTrigger.EntryName, ModelSourceKind.Ddm));
+            missingTrigger, missingTrigger.EntryName, ModelSourceKind.Ddm, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -94,11 +94,11 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ("park.col.psp", [0]));
 
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-            exact, exact.EntryName, ModelSourceKind.XbxScene));
+            exact, exact.EntryName, ModelSourceKind.XbxScene, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            wrongStem, wrongStem.EntryName, ModelSourceKind.XbxScene));
+            wrongStem, wrongStem.EntryName, ModelSourceKind.XbxScene, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            wrongPlatformSuffix, wrongPlatformSuffix.EntryName, ModelSourceKind.XbxScene));
+            wrongPlatformSuffix, wrongPlatformSuffix.EntryName, ModelSourceKind.XbxScene, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
 
             var placed = CreateLevelDocument(ModelSourceKind.DdmPlacedLevel);
             Assert.False(CollisionOverlayResolver.TryPopulate(
-                placed, source, source.EntryName, ModelSourceKind.Ddm));
+                placed, source, source.EntryName, ModelSourceKind.Ddm, cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(1, placed.TriangleCount);
             Assert.DoesNotContain(placed.Meshes,
                 static mesh => mesh.Name == "collision_overlay");
@@ -200,7 +200,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ("park_t.trg", [0]));
         var standalone = CreateLevelDocument(ModelSourceKind.Ddm);
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            standalone, validNameOnly, validNameOnly.EntryName, ModelSourceKind.Ddm));
+            standalone, validNameOnly, validNameOnly.EntryName, ModelSourceKind.Ddm, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, standalone.TriangleCount);
     }
 
@@ -216,9 +216,9 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ("park.col", CreateTriangleCol()));
 
         Assert.True(CollisionOverlayResolver.HasSupportedCompanion(
-            one, one.EntryName, ModelSourceKind.Ps2Geom));
+            one, one.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-            ambiguous, ambiguous.EntryName, ModelSourceKind.Ps2Geom));
+            ambiguous, ambiguous.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -238,7 +238,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         {
             var source = new FileSystemAssetSource(scenePath);
             Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-                source, source.EntryName, ModelSourceKind.Ps2Geom));
+                source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -254,8 +254,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ("park.col.ps2", CreateTriangleCol()));
         var document = CreateLevelDocument();
 
-        var populated = CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Ps2Geom);
+        var populated = CollisionOverlayResolver.TryPopulate(document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(populated);
         Assert.Equal(2, document.TriangleCount);
@@ -284,7 +283,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             source,
             source.EntryName,
             ModelSourceKind.XbxScene,
-            xbxCoordinateScale: 0.25f));
+            xbxCoordinateScale: 0.25f, cancellationToken: TestContext.Current.CancellationToken));
 
         var overlay = Assert.Single(
             document.Meshes, static mesh => mesh.Name == "collision_overlay");
@@ -308,9 +307,14 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
     {
         var bytes = new byte[32];
         if (bigEndian)
+        {
             BinaryPrimitives.WriteInt32BigEndian(bytes, 10);
+        }
         else
+        {
             BinaryPrimitives.WriteInt32LittleEndian(bytes, 10);
+        }
+
         var source = new MemoryAssetSource(sceneName, (collisionName, bytes));
         var document = CreateLevelDocument();
         var sourceKind = sceneName.EndsWith(".geom.ps2", StringComparison.Ordinal)
@@ -318,7 +322,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             : ModelSourceKind.XbxScene;
 
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, sourceKind));
+            document, source, source.EntryName, sourceKind, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, document.TriangleCount);
         Assert.DoesNotContain(document.Meshes, static mesh => mesh.Name == "collision_overlay");
     }
@@ -336,9 +340,9 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             ("Alccol.dat", wrongVersion));
 
         Assert.True(CollisionOverlayResolver.TryPopulate(
-            CreateLevelDocument(), valid, valid.EntryName, ModelSourceKind.XbxScene));
+            CreateLevelDocument(), valid, valid.EntryName, ModelSourceKind.XbxScene, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            CreateLevelDocument(), rejected, rejected.EntryName, ModelSourceKind.XbxScene));
+            CreateLevelDocument(), rejected, rejected.EntryName, ModelSourceKind.XbxScene, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -353,7 +357,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             var document = CreateLevelDocument();
 
             Assert.False(CollisionOverlayResolver.TryPopulate(
-                document, source, source.EntryName, ModelSourceKind.Ps2Geom));
+                document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(1, document.TriangleCount);
             Assert.Single(document.Meshes);
             Assert.Single(document.Materials);
@@ -369,7 +373,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         var document = CreateLevelDocument();
 
         Assert.False(CollisionOverlayResolver.TryPopulate(
-            document, source, source.EntryName, ModelSourceKind.Ps2Geom));
+            document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, document.TriangleCount);
         Assert.Single(document.Meshes);
         Assert.Single(document.Materials);
@@ -390,7 +394,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
     public void ArchiveLookup_UsesTheSelectedEntryDirectory()
     {
         var (wadPath, tempDirectory) = BuildWadOnDisk(
-            ("levels/a/park.geom.ps2", new byte[] { 1 }),
+            ("levels/a/park.geom.ps2", [1]),
             ("levels/a/park.col.ps2", CreateTriangleCol()),
             ("levels/b/park.col.ps2", new byte[32]));
         ArchiveAssetBackend? backend = null;
@@ -399,13 +403,13 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("levels/a/park.geom.ps2");
+            var entry = backend.FindByPath("levels/a/park.geom.ps2");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
             var document = CreateLevelDocument();
 
             Assert.True(CollisionOverlayResolver.TryPopulate(
-                document, source, source.EntryName, ModelSourceKind.Ps2Geom));
+                document, source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(2, document.TriangleCount);
         }
         finally
@@ -419,7 +423,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
     public void ArchiveLookup_DoesNotUseAUniqueRemoteDirectoryFallback()
     {
         var (wadPath, tempDirectory) = BuildWadOnDisk(
-            ("levels/a/park.geom.ps2", new byte[] { 1 }),
+            ("levels/a/park.geom.ps2", [1]),
             ("levels/b/park.col.ps2", CreateTriangleCol()));
         ArchiveAssetBackend? backend = null;
 
@@ -427,14 +431,14 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         {
             backend = ArchiveAssetBackend.TryOpen(wadPath);
             Assert.NotNull(backend);
-            var entry = backend!.FindByPath("levels/a/park.geom.ps2");
+            var entry = backend.FindByPath("levels/a/park.geom.ps2");
             Assert.NotNull(entry);
-            var source = new ArchiveAssetSource(backend, entry!);
+            var source = new ArchiveAssetSource(backend, entry);
 
             Assert.False(CollisionOverlayResolver.HasSupportedCompanion(
-                source, source.EntryName, ModelSourceKind.Ps2Geom));
+                source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
             Assert.False(CollisionOverlayResolver.TryPopulate(
-                CreateLevelDocument(), source, source.EntryName, ModelSourceKind.Ps2Geom));
+                CreateLevelDocument(), source, source.EntryName, ModelSourceKind.Ps2Geom, cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -474,7 +478,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
                     source, source.EntryName, sourceKind);
             });
         Assert.SkipWhen(file is null, $"{fileName} with an exact-stem COL companion not found");
-        var source = new FileSystemAssetSource(file!);
+        var source = new FileSystemAssetSource(file);
         var parser = new MeshModelParser();
         var outputStem = Path.GetFileNameWithoutExtension(fileName);
         var isPlacedDdm = sourceKind == ModelSourceKind.Ddm;
@@ -563,10 +567,10 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
                 source, source.EntryName, ModelSourceKind.Ddm));
             supportedLevelFamilies++;
 
-            var collision = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(psxPath!));
+            var collision = Assert.IsType<PsxMeshFile>(PsxMeshFile.Parse(psxPath));
             Assert.Equal(0x06, collision.Version);
             Assert.False(collision.IsSuperModel);
-            collisionBytes += new FileInfo(psxPath!).Length;
+            collisionBytes += new FileInfo(psxPath).Length;
             objects += collision.Objects.Count;
             meshes += collision.Meshes.Count;
             declaredFaces += collision.Meshes.Sum(static mesh => mesh.FaceReadInfos.Count);
@@ -748,7 +752,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
 
         public override byte[]? TryReadCompanion(string nameWithExtension)
         {
-            return _companions.TryGetValue(nameWithExtension, out var bytes) ? bytes : null;
+            return _companions.GetValueOrDefault(nameWithExtension);
         }
 
         public override byte[]? TryReadCompanion(
@@ -759,7 +763,9 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
             foreach (var extension in extensions)
             {
                 if (_companions.TryGetValue(stem + extension, out var bytes))
+                {
                     return bytes;
+                }
             }
 
             return null;

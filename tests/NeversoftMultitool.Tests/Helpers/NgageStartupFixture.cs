@@ -10,12 +10,12 @@ internal static class NgageStartupFixture
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var variant = catalog.RootElement.GetProperty("variants").EnumerateArray().FirstOrDefault(item =>
             item.GetProperty("status").GetString() == "imported" &&
             item.GetProperty("title").GetProperty("platform").GetString() == "N-Gage");
         Assert.SkipWhen(variant.ValueKind == JsonValueKind.Undefined, "Imported N-Gage corpus unavailable.");
-        var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!);
+        var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
         return Directory.GetFiles(directory, "game_data.dz", SearchOption.AllDirectories).Single();
     }
 

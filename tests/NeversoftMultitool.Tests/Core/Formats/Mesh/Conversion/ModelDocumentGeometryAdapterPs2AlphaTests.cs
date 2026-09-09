@@ -122,7 +122,7 @@ public sealed class ModelDocumentGeometryAdapterPs2AlphaTests
     public void PopulatePs2Geom_SourceAlphaBlendWithTranslucentVertexAlpha_StaysBlend()
     {
         var document = new ModelDocument
-            { Name = "translucent_source_alpha_geom", SourceKind = ModelSourceKind.Ps2Geom };
+        { Name = "translucent_source_alpha_geom", SourceKind = ModelSourceKind.Ps2Geom };
         var scene = new Ps2GeomScene
         {
             Leaves =

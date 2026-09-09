@@ -68,7 +68,7 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
         var path = paths.FindSampleFile(FinalBuild, "l1a1_g.psx");
         Assert.SkipWhen(path == null, "Spider-Man final l1a1_g.psx sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         // Pinned 2026-08-03 (flag-0x2000 sky claim): sky meshes 2 -> 3,
         // world-scene meshes 143 -> 142 (the 264-tri skyline moved from a
@@ -107,7 +107,7 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
         var path = paths.FindSampleFile(FinalBuild, fileName);
         Assert.SkipWhen(path == null, $"Spider-Man final {fileName} sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         Assert.Equal(expectedTriangles, document.TriangleCount);
         Assert.Equal(expectedSkyMeshes, document.Meshes.Count(static mesh =>
@@ -131,7 +131,7 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
         var path = paths.FindSampleFile(FinalBuild, "l2a1_g.psx");
         Assert.SkipWhen(path == null, "Spider-Man final l2a1_g.psx sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         var layers = document.Meshes
             .Where(static mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal))
@@ -164,7 +164,7 @@ public sealed class PsxSkyDomeClassifierTests(TestPaths paths)
         var path = paths.FindSampleFile(FinalBuild, "l1a1_g.psx");
         Assert.SkipWhen(path == null, "Spider-Man final l1a1_g.psx sample not available");
 
-        var document = ParseDocument(path!);
+        var document = ParseDocument(path);
 
         var byName = document.Meshes
             .Where(static mesh => mesh.Name.StartsWith("sky__", StringComparison.Ordinal))

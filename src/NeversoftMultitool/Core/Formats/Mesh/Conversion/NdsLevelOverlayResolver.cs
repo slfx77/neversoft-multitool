@@ -36,31 +36,31 @@ internal static class NdsLevelOverlayResolver
         foreach (var mesh in document.Meshes)
         {
             foreach (var primitive in mesh.Primitives)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!pieceOf.TryGetValue(primitive, out var piece))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!pieceOf.TryGetValue(primitive, out var piece))
                 {
                     continue;
                 }
 
                 for (var i = 0; i + 2 < primitive.Indices.Length; i += 3)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var face = Describe(primitive, piece, i);
-                if (face == null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var face = Describe(primitive, piece, i);
+                    if (face == null)
                     {
                         continue;
                     }
 
                     var key = KeyOf(face);
-                if (!planes.TryGetValue(key, out var list))
+                    if (!planes.TryGetValue(key, out var list))
                     {
                         planes[key] = list = [];
                     }
 
                     list.Add(face);
+                }
             }
-        }
         }
 
         var liftedVertices = new HashSet<(ModelPrimitive, int)>();
@@ -76,11 +76,11 @@ internal static class NdsLevelOverlayResolver
             for (var i = 0; i < list.Count; i++)
             {
                 for (var j = i + 1; j < list.Count; j++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var a = list[i];
-                var b = list[j];
-                if (a.PieceTag == b.PieceTag)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var a = list[i];
+                    var b = list[j];
+                    if (a.PieceTag == b.PieceTag)
                     {
                         continue;
                     }
@@ -91,26 +91,26 @@ internal static class NdsLevelOverlayResolver
                     }
 
                     var (decal, other) = a.Area <= b.Area ? (a, b) : (b, a);
-                if (decal.Area > other.Area * SizeBranch)
+                    if (decal.Area > other.Area * SizeBranch)
                     {
                         continue;
                     }
 
                     liftedFaces.Add(decal);
-                foreach (var index in (ReadOnlySpan<int>)[decal.I0, decal.I1, decal.I2])
-                {
-                    if (!liftedVertices.Add((decal.Primitive, index)))
+                    foreach (var index in (ReadOnlySpan<int>)[decal.I0, decal.I1, decal.I2])
+                    {
+                        if (!liftedVertices.Add((decal.Primitive, index)))
                         {
                             continue;
                         }
 
                         var vertex = decal.Primitive.Vertices[index];
-                    decal.Primitive.Vertices[index] = vertex with
-                    {
-                        Position = vertex.Position + decal.Normal * Lift
-                    };
+                        decal.Primitive.Vertices[index] = vertex with
+                        {
+                            Position = vertex.Position + decal.Normal * Lift
+                        };
+                    }
                 }
-            }
             }
         }
 

@@ -48,7 +48,10 @@ public sealed class PsxLibraryFormatTests(TestPaths paths)
         var diagnostics = new List<string>();
         foreach (var (header, nameHash) in textures)
         {
-            if (nameHash == 0) continue;
+            if (nameHash == 0)
+            {
+                continue;
+            }
 
             var result = PsxLibrary.ExtractTextureByHash(inputFile, nameHash, diagnostics);
             Assert.True(result != null,
@@ -77,7 +80,10 @@ public sealed class PsxLibraryFormatTests(TestPaths paths)
         var diagnostics = new List<string>();
         foreach (var (header, nameHash) in textures)
         {
-            if (nameHash == 0) continue;
+            if (nameHash == 0)
+            {
+                continue;
+            }
 
             var result = PsxLibrary.ExtractTextureByHash(inputFile, nameHash, diagnostics);
             Assert.True(result != null,

@@ -52,7 +52,7 @@ public sealed class GlbRenderCommandTests
         File.WriteAllBytes(Path.Combine(input, "[good].glb"), BuildEmptySceneGlb());
         File.WriteAllBytes(Path.Combine(input, "[bad].glb"), "NOPE"u8.ToArray());
 
-        Assert.Equal(1, Execute(input, output));
+        Assert.Equal(1, Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
 
         var goodPng = Path.Combine(output, "[good].png");
         AssertPngSet(output, goodPng);
@@ -73,7 +73,7 @@ public sealed class GlbRenderCommandTests
         File.WriteAllBytes(Path.Combine(right, "shared.glb"), BuildEmptySceneGlb());
 
         var relativeInput = Path.GetRelativePath(Directory.GetCurrentDirectory(), input);
-        Assert.Equal(0, Execute(relativeInput, output));
+        Assert.Equal(0, Execute(relativeInput, output, cancellationToken: TestContext.Current.CancellationToken));
 
         AssertPngSet(
             output,
@@ -92,13 +92,13 @@ public sealed class GlbRenderCommandTests
         Directory.CreateDirectory(nested);
         File.WriteAllBytes(Path.Combine(nested, "unique.glb"), BuildEmptySceneGlb());
 
-        Assert.Equal(0, Execute(input, output));
+        Assert.Equal(0, Execute(input, output, cancellationToken: TestContext.Current.CancellationToken));
         AssertPngSet(output, Path.Combine(output, "unique.png"));
         Assert.False(Directory.Exists(Path.Combine(output, "nested")));
 
         var direct = Path.Combine(temp.Path, "[direct].bin");
         File.WriteAllBytes(direct, BuildEmptySceneGlb());
-        Assert.Equal(0, Execute(direct, null));
+        Assert.Equal(0, Execute(direct, null, cancellationToken: TestContext.Current.CancellationToken));
         AssertPng(Path.Combine(temp.Path, "[direct].png"));
     }
 
@@ -116,9 +116,9 @@ public sealed class GlbRenderCommandTests
         Directory.CreateDirectory(ignored);
         File.WriteAllBytes(Path.Combine(ignored, "[ignored].bin"), BuildEmptySceneGlb());
 
-        Assert.Equal(1, Execute(missing, missingOutput));
-        Assert.Equal(0, Execute(empty, emptyOutput));
-        Assert.Equal(0, Execute(ignored, ignoredOutput));
+        Assert.Equal(1, Execute(missing, missingOutput, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(0, Execute(empty, emptyOutput, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(0, Execute(ignored, ignoredOutput, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(missingOutput));
         Assert.False(Directory.Exists(emptyOutput));
         Assert.False(Directory.Exists(ignoredOutput));
@@ -154,13 +154,12 @@ public sealed class GlbRenderCommandTests
             null,
             null,
             true,
-            cancellationToken);
+            cancellationToken: cancellationToken);
     }
 
     private static byte[] BuildEmptySceneGlb()
     {
-        var json = Encoding.UTF8.GetBytes(
-            "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{}]}");
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{}]}"u8.ToArray();
         var paddedJsonLength = (json.Length + 3) & ~3;
         var data = new byte[12 + 8 + paddedJsonLength];
 
@@ -204,7 +203,9 @@ public sealed class GlbRenderCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

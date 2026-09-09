@@ -103,7 +103,10 @@ public sealed class GbaOcclusionChainTests
 
         var rom = output.ToArray();
         for (var index = 0; index < offsets.Length; index++)
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(rom.AsSpan(index * 4), (uint)(0x08000000 + offsets[index]));
+        }
+
         rom[25] = compressedObjects ? (byte)1 : (byte)0;
         return (rom, new GbaLaterLevelArt.LaterLevel(0, 0, 0, map.Length * 64, 64, map.Length, 1, 27));
     }
@@ -112,7 +115,10 @@ public sealed class GbaOcclusionChainTests
     {
         var result = new byte[values.Length * 2];
         for (var index = 0; index < values.Length; index++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(index * 2), values[index]);
+        }
+
         return result;
     }
 

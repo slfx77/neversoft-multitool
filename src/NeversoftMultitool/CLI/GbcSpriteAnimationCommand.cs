@@ -12,35 +12,35 @@ namespace NeversoftMultitool.CLI;
 /// <summary>Explicit untimed THPS3 clip calls with source-bound, consistently anchored rasters.</summary>
 public static class GbcSpriteAnimationCommand
 {
-    internal const int MaximumSteps = 4096;
-    internal const int MaximumOutputBytes = 32 * 1024 * 1024;
-    internal const int MaximumRasterBytes = 128 * 1024 * 1024;
+    internal const int ExportStepLimit = 4096;
+    internal const int ExportByteLimit = 32 * 1024 * 1024;
+    internal const int ExportRasterByteLimit = 128 * 1024 * 1024;
 
-    internal const string InputPolicy =
+    internal const string ExportInputPolicy =
         "Isolated explicit 27-byte object: selected group at byte 12, every other input byte zero, external slope-root shadow 0. Original 37A9 installs the requested clip/rate before step 0. This is not a native controller default or character selection.";
 
-    internal const string TimingPolicy =
+    internal const string ExportTimingPolicy =
         "Each ordered step is one explicit original 37BE call. Rate is the raw unsigned 8.8 counter increment per call (default 256); no frame duration, FPS, game controller schedule or hardware clock is inferred.";
 
-    internal const string CanvasPolicy =
+    internal const string ExportCanvasPolicy =
         "All selected unique source frames share the union of their transformed source-origin bounds. The object origin remains fixed; raster placement uses each original origin minus the common canvas origin. PNGs are deduplicated by source frame/orientation/default group palette; updates retain their original order.";
 
     public static Command Create()
     {
         var input = new Argument<string>("input") { Description = "Verified THPS3 GBC cartridge" };
         var clip = new Option<string>("--clip")
-            { Required = true, Description = "Registered bank 5 clip address, decimal or 0x-prefixed hexadecimal" };
+        { Required = true, Description = "Registered bank 5 clip address, decimal or 0x-prefixed hexadecimal" };
         var context = new Option<int>("--context")
-            { Required = true, Description = "Explicit source artwork group 0..4; uses its default palette" };
+        { Required = true, Description = "Explicit source artwork group 0..4; uses its default palette" };
         var rate = new Option<int>("--rate")
         {
             DefaultValueFactory = _ => 256,
             Description = "Raw unsigned 8.8 increment 0..65535 per explicit update (default 256); no time unit implied"
         };
         var steps = new Option<int>("--steps")
-            { DefaultValueFactory = _ => 120, Description = "1..4096 explicit updates (default 120)" };
+        { DefaultValueFactory = _ => 120, Description = "1..4096 explicit updates (default 120)" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory (default TestOutput/gbc-sprite-animation)" };
+        { Description = "Output directory (default TestOutput/gbc-sprite-animation)" };
         var command = new Command("gbc-sprite-animation",
             "Export untimed THPS3 sprite updates and source PNGs on a fixed canvas");
         command.Arguments.Add(input);
@@ -71,7 +71,7 @@ public static class GbcSpriteAnimationCommand
                 throw new ArgumentOutOfRangeException(nameof(rate), "Rate must be 0..65535");
             }
 
-            if (steps is < 1 or > MaximumSteps)
+            if (steps is < 1 or > ExportStepLimit)
             {
                 throw new ArgumentOutOfRangeException(nameof(steps));
             }
@@ -120,7 +120,7 @@ public static class GbcSpriteAnimationCommand
             }
 
             var rasterBytes = checked((long)canvas.Width * canvas.Height * 4 * keys.Length);
-            if (rasterBytes > MaximumRasterBytes)
+            if (rasterBytes > ExportRasterByteLimit)
             {
                 throw new InvalidDataException("THPS3 animation raster plan exceeds 128 MiB");
             }
@@ -140,7 +140,7 @@ public static class GbcSpriteAnimationCommand
 
             foreach (var key in keys)
             {
-                Preflight(RasterPath(key.Frame, key.Flip));
+                Preflight(GetRasterPath(key.Frame, key.Flip));
             }
 
             Preflight("gbc-sprite-animation-manifest.json");
@@ -149,7 +149,7 @@ public static class GbcSpriteAnimationCommand
             var rasters = new List<Raster>();
             var total = 0;
             var paletteBytes = sprites.ReadPalette(context);
-            var palette = new Palette(Source(sprites.Contexts[context].Palette.StoredSource!), "palette.rgb555.bin",
+            var palette = new Palette(DescribeSource(sprites.Contexts[context].Palette.StoredSource!), "palette.rgb555.bin",
                 paletteBytes.Length, Hash(paletteBytes), Convert.ToHexStringLower(paletteBytes));
             Add("clip.bin", "originalCountAndFrameWords", clips.ReadClipSource(clipAddress));
             Add(palette.Path, "packedDefaultGroupPalette", paletteBytes);
@@ -179,11 +179,11 @@ public static class GbcSpriteAnimationCommand
                 var png = encoded.ToArray();
                 var template = frame.Reference.Template!;
                 var art = frame.Reference.Art!;
-                var path = RasterPath(key.Frame, key.Flip);
+                var path = GetRasterPath(key.Frame, key.Flip);
                 rasters.Add(new Raster(key.Frame, key.Flip, context, path, layout, x, y,
-                    new FrameSource(Source(frame.Reference.Pointer), Source(template.Source), template.BoundsBytes,
+                    new FrameSource(DescribeSource(frame.Reference.Pointer), DescribeSource(template.Source), template.BoundsBytes,
                         template.Pieces,
-                        art.IsCompressed, Source(art.StoredSource), art.DecodedBytes, art.DecodedSha256),
+                        art.IsCompressed, DescribeSource(art.StoredSource), art.DecodedBytes, art.DecodedSha256),
                     Hash(small), Hash(rgba), Hash(png)));
                 Add(path, "sourceFrameOnUnionCanvas", png);
             }
@@ -192,20 +192,20 @@ public static class GbcSpriteAnimationCommand
                 clip.Frames[step.PreviousFrameIndex].RawWord, step.SourceFrameIndex, step.Orientation,
                 step.PreviousAccumulator,
                 step.Accumulator, step.CounterWrapped, step.Carry, step.Looped, step.Clamped,
-                RasterPath(step.SourceFrameIndex, step.Orientation), State(step.State))).ToArray();
-            var clipMetadata = new ClipRecord(Source(clip.Source), clip.Loop, clip.Frames,
+                GetRasterPath(step.SourceFrameIndex, step.Orientation), State(step.State))).ToArray();
+            var clipMetadata = new ClipRecord(DescribeSource(clip.Source), clip.Loop, clip.Frames,
                 Array.AsReadOnly(clip.Owners.Select(owner =>
-                        new Owner(owner.Role, Source(owner.Source), owner.Index, owner.Field, owner.RamAddress))
+                        new Owner(owner.Role, DescribeSource(owner.Source), owner.Index, owner.Field, owner.RamAddress))
                     .ToArray()));
             var manifest = new Manifest(1, "thps3-gbc", Path.GetFileName(input), clips.RomSha256,
                 GbcCartridgeHeader.Read(rom),
-                InputPolicy, TimingPolicy, CanvasPolicy, GbcThps3SpriteClipCatalog.GroupPolicy,
+                ExportInputPolicy, ExportTimingPolicy, ExportCanvasPolicy, GbcThps3SpriteClipCatalog.GroupPolicy,
                 new Selection(context, clipAddress, (ushort)rate, steps, GbcThps3SpriteCatalog.PalettePolicy),
                 clipMetadata,
                 State(initial), State(initialized), State(advanced.State), canvas, palette, rasters, updates,
-                MaximumSteps, MaximumOutputBytes, MaximumRasterBytes, rasterBytes, artifacts.ToArray());
+                ExportStepLimit, ExportByteLimit, ExportRasterByteLimit, rasterBytes, artifacts.ToArray());
             Add("gbc-sprite-animation-manifest.json", "manifest", GbcAudioEventsCommand.SerializeBounded(manifest,
-                GbcSpriteAnimationJsonContext.Default.Manifest, MaximumOutputBytes - total));
+                GbcSpriteAnimationJsonContext.Default.Manifest, ExportByteLimit - total));
             foreach (var file in files)
             {
                 token.ThrowIfCancellationRequested();
@@ -250,7 +250,7 @@ public static class GbcSpriteAnimationCommand
             void Add(string name, string kind, byte[] bytes)
             {
                 token.ThrowIfCancellationRequested();
-                if (bytes.Length > MaximumOutputBytes - total)
+                if (bytes.Length > ExportByteLimit - total)
                 {
                     throw new InvalidDataException("THPS3 animation export exceeds 32 MiB");
                 }
@@ -287,17 +287,17 @@ public static class GbcSpriteAnimationCommand
         return address;
     }
 
-    private static string RasterPath(int frame, byte flip)
+    private static string GetRasterPath(int frame, byte flip)
     {
         return $"frames/frame_{frame:D4}_flip_{flip:x2}.png";
     }
 
-    private static SourceRecord Source(GbcThps3SpriteClipCatalog.Source source)
+    private static SourceRecord DescribeSource(GbcThps3SpriteClipCatalog.Source source)
     {
         return new SourceRecord(source.Bank, source.Address, source.RomOffset, source.Bytes, source.Sha256);
     }
 
-    private static SourceRecord Source(GbcThps3SpriteCatalog.Source source)
+    private static SourceRecord DescribeSource(GbcThps3SpriteCatalog.Source source)
     {
         return new SourceRecord(source.Bank, source.Address, source.RomOffset, source.Bytes, source.Sha256);
     }

@@ -314,7 +314,7 @@ internal static class GlbModelLoader
                 if (tex != null)
                 {
                     var imgContent = tex.PrimaryImage?.Content;
-                    if (imgContent != null && !imgContent.Value.Content.IsEmpty)
+                    if (imgContent is { Content.IsEmpty: false })
                     {
                         using var img = Image.Load<Rgba32>(imgContent.Value.Content.Span);
                         textureWidth = img.Width;
@@ -523,29 +523,29 @@ internal static class GlbModelLoader
                 switch (channel.TargetNodePath)
                 {
                     case PropertyPath.rotation:
-                    {
-                        var sampler = channel.GetRotationSampler();
-                        cache._rotations[nodeIdx] = new RotationTrack(
-                            sampler.GetLinearKeys().ToArray(),
-                            sampler.InterpolationMode == AnimationInterpolationMode.STEP);
-                        break;
-                    }
+                        {
+                            var sampler = channel.GetRotationSampler();
+                            cache._rotations[nodeIdx] = new RotationTrack(
+                                sampler.GetLinearKeys().ToArray(),
+                                sampler.InterpolationMode == AnimationInterpolationMode.STEP);
+                            break;
+                        }
                     case PropertyPath.translation:
-                    {
-                        var sampler = channel.GetTranslationSampler();
-                        cache._translations[nodeIdx] = new VectorTrack(
-                            sampler.GetLinearKeys().ToArray(),
-                            sampler.InterpolationMode == AnimationInterpolationMode.STEP);
-                        break;
-                    }
+                        {
+                            var sampler = channel.GetTranslationSampler();
+                            cache._translations[nodeIdx] = new VectorTrack(
+                                sampler.GetLinearKeys().ToArray(),
+                                sampler.InterpolationMode == AnimationInterpolationMode.STEP);
+                            break;
+                        }
                     case PropertyPath.scale:
-                    {
-                        var sampler = channel.GetScaleSampler();
-                        cache._scales[nodeIdx] = new VectorTrack(
-                            sampler.GetLinearKeys().ToArray(),
-                            sampler.InterpolationMode == AnimationInterpolationMode.STEP);
-                        break;
-                    }
+                        {
+                            var sampler = channel.GetScaleSampler();
+                            cache._scales[nodeIdx] = new VectorTrack(
+                                sampler.GetLinearKeys().ToArray(),
+                                sampler.InterpolationMode == AnimationInterpolationMode.STEP);
+                            break;
+                        }
                 }
             }
 

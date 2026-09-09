@@ -12,7 +12,7 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
     [Fact]
     public void AllNineBackgroundsAndNativeCollisionDiagnosticRastersMatchIndependentGolden()
     {
-        var catalog = GbcThps3LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps3LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         Assert.Equal(9, catalog.Levels.Count);
         foreach (var level in catalog.Levels)
@@ -23,11 +23,11 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
             Assert.Equal(expected.GetProperty("pixelWidth").GetInt32(), level.PixelWidth);
             Assert.Equal(expected.GetProperty("pixelHeight").GetInt32(), level.PixelHeight);
             Assert.Equal(expected.GetProperty("tileCount").GetInt32(), level.TileCount);
-            using var background = catalog.RenderBackground(level.Index);
+            using var background = catalog.RenderBackground(level.Index, TestContext.Current.CancellationToken);
             Assert.Equal(level.PixelWidth, background.Width);
             Assert.Equal(level.PixelHeight, background.Height);
             Assert.Equal(expected.GetProperty("backgroundRgbaSha256").GetString(), Hash(Pixels(background)));
-            using var collision = catalog.RenderCollisionDiagnostic(level.Index);
+            using var collision = catalog.RenderCollisionDiagnostic(level.Index, TestContext.Current.CancellationToken);
             Assert.Equal(expected.GetProperty("diagnosticRgbaSha256").GetString(), Hash(Pixels(collision)));
         }
     }
@@ -35,7 +35,7 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
     [Fact]
     public void AllStreamsAndDictionaryPrefixesMatchIndependentlyDecodedSourceBounds()
     {
-        var catalog = GbcThps3LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps3LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         var streamCount = 0;
         foreach (var level in catalog.Levels)
@@ -95,7 +95,7 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
     [Fact]
     public void ConditionalPlacementExtentsAndFieldsMatchNativeSetupRecords()
     {
-        var catalog = GbcThps3LevelCatalog.Load(LoadRom());
+        var catalog = GbcThps3LevelCatalog.Load(LoadRom(), TestContext.Current.CancellationToken);
         using var golden = LoadGolden();
         var count = 0;
         foreach (var level in catalog.Levels)
@@ -134,8 +134,8 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
     public void SourceAndReturnedBufferMutationsCannotChangeLevelImagesOrRawMaps()
     {
         var rom = LoadRom();
-        var catalog = GbcThps3LevelCatalog.Load(rom);
-        using var before = catalog.RenderBackground(1);
+        var catalog = GbcThps3LevelCatalog.Load(rom, TestContext.Current.CancellationToken);
+        using var before = catalog.RenderBackground(1, TestContext.Current.CancellationToken);
         var expected = Hash(Pixels(before));
         var mapHash = Hash(LittleEndian(catalog.ReadVisualMap(1)));
         Array.Fill(rom, (byte)0);
@@ -146,14 +146,17 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
                      catalog.ReadCollisionMap(1), catalog.ReadDescriptor(1), catalog.ReadSetup(1),
                      catalog.ReadPalette(1), catalog.ReadCollisionMasks(), catalog.ReadCollisionDiagnosticPalette()
                  })
+        {
             Array.Fill(bytes, (byte)0);
+        }
+
         for (var slot = 0; slot < 8; slot++)
         {
             Array.Fill(catalog.ReadStoredStream(1, slot), (byte)0);
             Array.Fill(catalog.ReadDecodedStream(1, slot), (byte)0);
         }
 
-        using var after = catalog.RenderBackground(1);
+        using var after = catalog.RenderBackground(1, TestContext.Current.CancellationToken);
         Assert.Equal(expected, Hash(Pixels(after)));
         Assert.Equal(mapHash, Hash(LittleEndian(catalog.ReadVisualMap(1))));
     }
@@ -162,14 +165,14 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
     public void CartridgeIdentityIndicesAndCancellationAreBounded()
     {
         Assert.False(GbcThps3LevelCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcThps3LevelCatalog.Load(new byte[100]));
+        Assert.Throws<InvalidDataException>(() => GbcThps3LevelCatalog.Load(new byte[100], TestContext.Current.CancellationToken));
         var rom = LoadRom();
-        var catalog = GbcThps3LevelCatalog.Load(rom);
+        var catalog = GbcThps3LevelCatalog.Load(rom, TestContext.Current.CancellationToken);
         rom[^1] ^= 1;
         Assert.False(GbcThps3LevelCatalog.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps3LevelCatalog.Load(rom));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderBackground(9));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderCollisionDiagnostic(-1));
+        Assert.Throws<InvalidDataException>(() => GbcThps3LevelCatalog.Load(rom, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderBackground(9, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.RenderCollisionDiagnostic(-1, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDecodedStream(0, 8));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadVisualMap(9));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadCollisionDictionary(-1));
@@ -204,14 +207,17 @@ public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private static byte[] LittleEndian(ushort[] values)
     {
         var bytes = new byte[values.Length * 2];
         for (var index = 0; index < values.Length; index++)
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(index * 2, 2), values[index]);
+        }
+
         return bytes;
     }
 

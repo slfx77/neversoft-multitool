@@ -16,7 +16,7 @@ public sealed class RwTxdArchiveQualityTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(Thps3Build, "SKATE3.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 SKATE3.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
 
@@ -76,7 +76,7 @@ public sealed class RwTxdArchiveQualityTests(TestPaths paths)
         var wadPath = paths.FindSampleFile(Thps3Build, "SKATE3.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 SKATE3.WAD not found in sample builds");
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
         using var fileSystem = backend.FileSystem;
 

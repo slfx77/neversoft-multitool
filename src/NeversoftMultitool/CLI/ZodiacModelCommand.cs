@@ -24,20 +24,20 @@ public static class ZodiacModelCommand
     {
         var input = new Argument<string>("input") { Description = "THSL.dat, modldata.lvc or its decoded .bin bank" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory for GLB, S3D payloads and manifest" };
+        { Description = "Output directory for GLB, S3D payloads and manifest" };
         var index = new Option<int?>("--index") { Description = "One model index; default exports every model" };
         var clip = new Option<int?>("--clip")
-            { Description = "Export one animation clip; defaults to model 0 when --index is omitted" };
+        { Description = "Export one animation clip; defaults to model 0 when --index is omitted" };
         var fps = new Option<float>("--fps")
-            { Description = "Animation ticks per second (export policy; default 60)", DefaultValueFactory = _ => 60f };
+        { Description = "Animation ticks per second (export policy; default 60)", DefaultValueFactory = _ => 60f };
         var textures = new Option<string?>("--textures")
-            { Description = "Companion textures.lvc or decoded bank; THSL.dat supplies it automatically" };
+        { Description = "Companion textures.lvc or decoded bank; THSL.dat supplies it automatically" };
         var outfit = new Option<int?>("--outfit")
-            { Description = "Native full-outfit record 0..35 for rider model 0; default 0 (Hawk)" };
+        { Description = "Native full-outfit record 0..35 for rider model 0; default 0 (Hawk)" };
         var board = new Option<int?>("--board")
-            { Description = "Native board record 0..189 (owner*10 + local index); default 0 (Hawk board 1)" };
+        { Description = "Native board record 0..189 (owner*10 + local index); default 0 (Hawk board 1)" };
         var pages = new Option<bool>("--texture-pages")
-            { Description = "Also export 64x64 indexed pages and 128x128 direct-colour overlays as PNG" };
+        { Description = "Also export 64x64 indexed pages and 128x128 direct-colour overlays as PNG" };
         var command = new Command("zodiac-model", "Export Zodiac THPS4 models and morph animation clips to GLB");
         command.Arguments.Add(input);
         command.Options.Add(output);
@@ -50,15 +50,22 @@ public static class ZodiacModelCommand
         command.Options.Add(board);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!,
             result.GetValue(output), result.GetValue(index), result.GetValue(clip), result.GetValue(fps),
-            result.GetValue(textures), result.GetValue(pages), token, result.GetValue(outfit),
-            result.GetValue(board))));
+            result.GetValue(textures), result.GetValue(pages), token: token, outfitIndex: result.GetValue(outfit),
+            boardIndex: result.GetValue(board))));
         return command;
     }
 
-    internal static int Execute(string input, string? outputDirectory, int? selectedIndex = null,
-        int? clipIndex = null, float ticksPerSecond = 60, string? textureInput = null,
-        bool exportTexturePages = false, CancellationToken token = default, int? outfitIndex = null,
-        int? boardIndex = null)
+    internal static int Execute(
+        string input,
+        string? outputDirectory,
+        int? selectedIndex = null,
+        int? clipIndex = null,
+        float ticksPerSecond = 60,
+        string? textureInput = null,
+        bool exportTexturePages = false,
+        int? outfitIndex = null,
+        int? boardIndex = null,
+        CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -94,7 +101,7 @@ public static class ZodiacModelCommand
                 throw new ArgumentException($"--index must be in 0..{models.Count - 1}");
             }
 
-            var selected = index.HasValue ? new[] { models[index.Value] } : models.ToArray();
+            ZodiacModelBank.Entry[] selected = index.HasValue ? [models[index.Value]] : models.ToArray();
             if (clipIndex.HasValue)
             {
                 var model = selected[0].Model;
@@ -120,9 +127,11 @@ public static class ZodiacModelCommand
                 throw new ArgumentException("Native appearance selectors require the exact audited rider model 0");
             }
 
-            GbaRiderPage? riderPage = textureBank == null || rider == null ? null
-                : appearance != null ? appearance.BuildPage(textureBank)
-                : ZodiacTextureBank.BuildPage(textures, HawkParts);
+            GbaRiderPage? riderPage = null;
+            if (textureBank != null && rider != null)
+            {
+                riderPage = appearance?.BuildPage(textureBank) ?? ZodiacTextureBank.BuildPage(textures, HawkParts);
+            }
             var root = Path.GetFullPath(outputDirectory ??
                                         Path.Combine("TestOutput",
                                             Path.GetFileNameWithoutExtension(input) + "-zodiac-models"));
@@ -134,7 +143,7 @@ public static class ZodiacModelCommand
                 var name = $"model_{entry.Index:D2}";
                 var stem = clipIndex.HasValue ? name + $"_anim_{clipIndex.Value:D3}" : name;
                 var document = BuildDocument(entry.Model, clipIndex, ticksPerSecond,
-                    entry.Index == 0 ? riderPage : null, token, outfitIndex ?? 0, boardIndex ?? 0);
+                    entry.Index == 0 ? riderPage : null, token: token, outfitIndex: outfitIndex ?? 0, boardIndex: boardIndex ?? 0);
                 var (bytes, _) = ModelExportService.BuildGlbBytes(document);
                 if (bytes == null || bytes.Length == 0)
                 {
@@ -161,14 +170,14 @@ public static class ZodiacModelCommand
                 modelBank, textureBank, models, textures, selected, clipIndex, ticksPerSecond, riderPage != null,
                 exportTexturePages, appearance)));
             var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in planned)
+            foreach (var path in planned.Select(item => item.Path))
             {
-                if (!destinations.Add(item.Path))
+                if (!destinations.Add(path))
                 {
                     throw new InvalidDataException("Zodiac exports resolve to duplicate output paths");
                 }
 
-                SourceSafeOutputFile.RejectSourceAliases(item.Path, sources);
+                SourceSafeOutputFile.RejectSourceAliases(path, sources);
             }
 
             foreach (var item in planned)
@@ -193,9 +202,14 @@ public static class ZodiacModelCommand
         }
     }
 
-    internal static ModelDocument BuildDocument(GbaThps4RiderModel.ModelInfo model, int? clip,
-        float ticksPerSecond = 60, GbaRiderPage? page = null, CancellationToken token = default, int outfitIndex = 0,
-        int boardIndex = 0)
+    internal static ModelDocument BuildDocument(
+        GbaThps4RiderModel.ModelInfo model,
+        int? clip,
+        float ticksPerSecond = 60,
+        GbaRiderPage? page = null,
+        int outfitIndex = 0,
+        int boardIndex = 0,
+        CancellationToken token = default)
     {
         var document = new ModelDocument { Name = $"zodiac_model_{model.Index:D2}" };
         var appearance = model.Index == 0 ? ZodiacRiderAppearance.TryCreate(model.Data, outfitIndex, boardIndex) : null;
@@ -268,11 +282,13 @@ public static class ZodiacModelCommand
                 "S3D stores no normals; static facets and animation base-pose normals are generated from corrected geometry. Morph targets contain position deltas only");
             writer.WriteString("limitations",
                 "Rigid rotations and XYZ frame anchors are applied only to exact known Zodiac payloads; unknown payloads retain translation-only geometry. The fourth frame byte remains opaque; individual clothing/decal combinations and scene placement remain unresolved; the alternate extra face block is used only by its two source-defined full outfits. Morph normals stay at their generated base pose");
-            writer.WriteString("riderTextureSelection", textured
-                ? appearance != null
-                    ? $"Native full-outfit record {appearance.SelectedOutfit.Index}, board record {appearance.SelectedBoard.Index}; explicit selection"
-                    : "GBA-compatible Hawk fallback for unknown model payload"
-                : "None; diagnostic material colours");
+            var riderTextureSelection = (textured, appearance) switch
+            {
+                (false, _) => "None; diagnostic material colours",
+                (_, null) => "GBA-compatible Hawk fallback for unknown model payload",
+                _ => $"Native full-outfit record {appearance.SelectedOutfit.Index}, board record {appearance.SelectedBoard.Index}; explicit selection"
+            };
+            writer.WriteString("riderTextureSelection", riderTextureSelection);
             WriteAppearance(writer, appearance, models);
             writer.WriteStartArray("models");
             foreach (var entry in models)
@@ -345,9 +361,13 @@ public static class ZodiacModelCommand
                 writer.WriteString("artSha256", Hash(texture.Art));
                 writer.WriteNumber("codec", texture.Codec);
                 writer.WriteNumber("decodedBytes", texture.DecodedSize);
-                writer.WriteString("status", texture.IsGbaPage ? "64x64 indexed BGR555 page"
-                    : texture.IsOverlay ? "128x128 direct BGR555 overlay; 0x7C1F transparent key"
-                    : "Unsupported representation");
+                var status = (texture.IsGbaPage, texture.IsOverlay) switch
+                {
+                    (true, _) => "64x64 indexed BGR555 page",
+                    (_, true) => "128x128 direct BGR555 overlay; 0x7C1F transparent key",
+                    _ => "Unsupported representation"
+                };
+                writer.WriteString("status", status);
                 writer.WriteBoolean("pngExported", pages && (texture.IsGbaPage || texture.IsOverlay));
                 writer.WriteEndObject();
             }

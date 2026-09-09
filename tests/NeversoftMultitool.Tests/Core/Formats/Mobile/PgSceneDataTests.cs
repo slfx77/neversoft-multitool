@@ -73,7 +73,11 @@ public sealed class PgSceneDataTests(TestPaths paths)
         var (resources, bindings) = Read(golden.RootElement.GetProperty("variants")[0]);
         var actual = PgSceneData.Parse(resources, bindings);
         var before = CanonicalHash(actual);
-        foreach (var raw in resources.Values) raw.AsSpan().Fill(0xff);
+        foreach (var raw in resources.Values)
+        {
+            raw.AsSpan().Fill(0xff);
+        }
+
         Assert.Equal(before, CanonicalHash(actual));
         Assert.All(actual.Resources, resource => Assert.Equal(resource.Sha256,
             Convert.ToHexStringLower(SHA256.HashData(resource.Bytes))));
@@ -137,7 +141,10 @@ public sealed class PgSceneDataTests(TestPaths paths)
         {
             text.Append(role);
             foreach (var field in fields)
+            {
                 text.Append('|').Append(field == null ? "-" : Convert.ToString(field, CultureInfo.InvariantCulture));
+            }
+
             text.Append('\n');
         }
 
@@ -163,7 +170,10 @@ public sealed class PgSceneDataTests(TestPaths paths)
             {
                 Add("definition", record.Index, record.Offset, record.Flags, record.Placeholder ? 1 : 0,
                     Hex(record.RawBytes), Hex(record.Color), record.SlopeRun, record.SlopeRise, record.Points.Count);
-                foreach (var point in record.Points) Add("point", point.X, point.Y);
+                foreach (var point in record.Points)
+                {
+                    Add("point", point.X, point.Y);
+                }
             }
         }
 
@@ -174,9 +184,11 @@ public sealed class PgSceneDataTests(TestPaths paths)
             {
                 Add("layer", layer.Index, layer.ResourceId, layer.Placements.Count);
                 foreach (var p in layer.Placements)
+                {
                     Add("placement", p.Index, p.Offset, p.End, p.Flags, p.Definition, p.DefinitionOffset, p.RawX24,
                         p.RawY24,
                         p.X, p.Y, p.ExtentX, p.ExtentY, Hex(p.RawBytes));
+                }
             }
         }
 
@@ -184,13 +196,19 @@ public sealed class PgSceneDataTests(TestPaths paths)
         {
             Add("backdrop", backdrop.Index, Hex(backdrop.UpperColor), Hex(backdrop.LowerColor),
                 backdrop.Image == null ? 0 : 1);
-            if (backdrop.Image != null) Image(backdrop.Image);
+            if (backdrop.Image != null)
+            {
+                Image(backdrop.Image);
+            }
         }
 
         foreach (var bank in data.ImageBanks)
         {
             Add("bank", bank.Slot, bank.AtlasResource, bank.OffsetsResource, bank.Images.Count);
-            foreach (var image in bank.Images) Image(image);
+            foreach (var image in bank.Images)
+            {
+                Image(image);
+            }
         }
 
         foreach (var item in data.Collectibles)
@@ -200,7 +218,10 @@ public sealed class PgSceneDataTests(TestPaths paths)
         }
 
         foreach (var resource in data.Resources)
+        {
             Add("resource", resource.ResourceId, resource.Bytes.Length, resource.Sha256);
+        }
+
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.ASCII.GetBytes(text.ToString())));
     }
 }

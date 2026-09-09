@@ -27,14 +27,14 @@ public static class N64SoundToolsFxInitialWaveResolver
         ArgumentNullException.ThrowIfNull(component);
 
         var data = component.OpaqueData;
-        var operandOffset = 0;
+        int operandOffset;
         string basis;
-        if (data.Count >= 1 && data[0] == 0x81)
+        if (data is [0x81, ..])
         {
             operandOffset = 1;
             basis = LeadingOpcode81Basis;
         }
-        else if (data.Count >= 3 && data[0] == 0x95 && data[2] == 0x81)
+        else if (data is [0x95, _, 0x81, ..])
         {
             operandOffset = 3;
             basis = LeadingOpcode95OneByteThen81Basis;

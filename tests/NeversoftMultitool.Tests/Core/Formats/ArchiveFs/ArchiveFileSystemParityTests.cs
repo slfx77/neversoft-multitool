@@ -36,7 +36,10 @@ public class ArchiveFileSystemParityTests(TestPaths paths)
                 // The factory refuses what the legacy path also refuses (raw paks,
                 // WADs without .HED, unparseable tables).
                 if (legacy is { Count: > 0 })
+                {
                     mismatches.Add($"{path}: factory refused but legacy listed {legacy.Count}");
+                }
+
                 continue;
             }
 
@@ -83,15 +86,15 @@ public class ArchiveFileSystemParityTests(TestPaths paths)
         Assert.SkipWhen(wadPath == null, "No >2GB DATAP.WAD in sample builds");
 
         // The old backend's File.ReadAllBytes threw for this container.
-        using var fs = ArchiveFileSystem.TryOpen(wadPath!);
+        using var fs = ArchiveFileSystem.TryOpen(wadPath);
         Assert.NotNull(fs);
-        Assert.NotEmpty(fs!.Entries);
+        Assert.NotEmpty(fs.Entries);
 
         // The deepest addressable entry in this dump sits at ~2.145 GB — past
         // anything File.ReadAllBytes could have served (the old backend threw on
         // OPEN for this container), proving the long-offset RandomAccess path.
         var tail = fs.Entries
-            .Where(e => e.Size > 0 && !e.IsCompressed && e.Offset + e.Size <= new FileInfo(wadPath!).Length)
+            .Where(e => e is { Size: > 0, IsCompressed: false } && e.Offset + e.Size <= new FileInfo(wadPath).Length)
             .OrderByDescending(e => e.Offset)
             .First();
         Assert.True(tail.Offset > 1_500_000_000, $"Expected a deep tail entry, got offset {tail.Offset}");
@@ -99,9 +102,9 @@ public class ArchiveFileSystemParityTests(TestPaths paths)
         var bytes = fs.ReadEntry(tail);
         Assert.Equal(tail.Size, bytes.Length);
 
-        var backend = ArchiveAssetBackend.TryOpen(wadPath!);
+        var backend = ArchiveAssetBackend.TryOpen(wadPath);
         Assert.NotNull(backend);
-        Assert.Equal(fs.Entries.Count, backend!.Entries.Count);
+        Assert.Equal(fs.Entries.Count, backend.Entries.Count);
     }
 
     [CorpusFact]
@@ -114,19 +117,23 @@ public class ArchiveFileSystemParityTests(TestPaths paths)
             .FirstOrDefault(f => File.Exists(WadArchive.GetHedPath(f)));
         Assert.SkipWhen(wadPath == null, "No SKATE3.WAD in sample builds");
 
-        using var fs = ArchiveFileSystem.TryOpen(wadPath!);
+        using var fs = ArchiveFileSystem.TryOpen(wadPath);
         Assert.NotNull(fs);
 
         var nestedBsps = 0;
         var nestedSkns = 0;
-        foreach (var entry in fs!.Entries)
+        foreach (var entry in fs.Entries)
         {
             if (ArchiveTypeDetector.GetArchiveExtension(entry.Name) is not (".pre" or ".prx"))
+            {
                 continue;
+            }
 
             using var nested = fs.TryOpenNested(entry);
             if (nested == null)
+            {
                 continue;
+            }
 
             foreach (var inner in nested.Entries)
             {

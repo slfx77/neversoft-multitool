@@ -7,19 +7,21 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class ZodiacNativeDataTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedCellRails = [0x100];
+
     [Fact]
     public void PalmResource_IsReadFromDirectoryButUnknownExecutableTablesAreRejected()
     {
         var payload = ZodiacNativeFixture.Image();
         var prc = ZodiacNativeFixture.Prc(payload);
-        var resource = ZodiacNativeData.ReadArmResource(prc);
+        var resource = ZodiacNativeData.ReadArmResource(prc, TestContext.Current.CancellationToken);
         Assert.Equal(payload, resource.Image);
         Assert.Equal(90, resource.Offset);
         Assert.Equal(prc.Length - 90, resource.Size);
-        Assert.Throws<NotSupportedException>(() => ZodiacNativeData.Parse(prc));
-        Assert.Throws<InvalidDataException>(() => ZodiacNativeData.ReadArmResource(prc[..88]));
+        Assert.Throws<NotSupportedException>(() => ZodiacNativeData.Parse(prc, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => ZodiacNativeData.ReadArmResource(prc.AsSpan(0, 88), TestContext.Current.CancellationToken));
         BinaryPrimitives.WriteUInt32BigEndian(prc.AsSpan(84, 4), uint.MaxValue);
-        Assert.Throws<InvalidDataException>(() => ZodiacNativeData.ReadArmResource(prc));
+        Assert.Throws<InvalidDataException>(() => ZodiacNativeData.ReadArmResource(prc, TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => ZodiacNativeData.Parse([], new CancellationToken(true)));
     }
 
@@ -27,14 +29,14 @@ public sealed class ZodiacNativeDataTests(TestPaths paths)
     public void NativeLevel_PreservesCellAliasesSignedCoordinatesAndHandlerProvenance()
     {
         var image = ZodiacNativeFixture.Image();
-        var level = ZodiacNativeData.ReadLevel(image, 0, 0x40);
+        var level = ZodiacNativeData.ReadLevel(image, 0, 0x40, token: TestContext.Current.CancellationToken);
         Assert.Equal(2, level.Width);
         Assert.Equal(1, level.Height);
         var rail = Assert.Single(level.Rails);
         Assert.Equal("line", rail.Kind);
         Assert.Equal(new ZodiacNativeData.Point(-10, 20, 30), rail.P0);
         Assert.Equal(0x203u, rail.Flags);
-        Assert.Equal(new[] { 0x100 }, level.CellRails[0]);
+        Assert.Equal(ExpectedCellRails, level.CellRails[0]);
         Assert.Equal(level.CellRails[0], level.CellRails[1]);
         Assert.Equal(image.AsSpan(0x100, 48).ToArray(), rail.Data);
         Assert.Null(level.Mask);
@@ -50,7 +52,7 @@ public sealed class ZodiacNativeDataTests(TestPaths paths)
     {
         var image = ZodiacNativeFixture.Image();
         ZodiacCorpus.Word(image, offset, value);
-        Assert.Throws<InvalidDataException>(() => ZodiacNativeData.ReadLevel(image, 0, 0x40));
+        Assert.Throws<InvalidDataException>(() => ZodiacNativeData.ReadLevel(image, 0, 0x40, token: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -75,11 +77,14 @@ public sealed class ZodiacNativeDataTests(TestPaths paths)
             Block("map", [0, 0]), Block("objects", objects), Block("grids", [0, 0]),
             Block("metas", [1, 0, 1, 0, 1, 0, 1, 0]), Block("elements", elements)
         ]);
-        var rgba = ZodiacNativeData.RenderOcclusion(mask);
+        var rgba = ZodiacNativeData.RenderOcclusion(mask, TestContext.Current.CancellationToken);
         int[] covered = [0, 15 * 64 + 15, 16, 15 * 64 + 31, 16 * 64, 31 * 64 + 15, 16 * 64 + 16, 31 * 64 + 31];
         Assert.Equal(8, Enumerable.Range(0, 4096).Count(i => rgba[i * 4 + 3] == 255));
         foreach (var pixel in covered)
+        {
             Assert.Equal(new byte[] { 255, 255, 255, 255 }, rgba.AsSpan(pixel * 4, 4).ToArray());
+        }
+
         Assert.Throws<OperationCanceledException>(() =>
             ZodiacNativeData.RenderOcclusion(mask, new CancellationToken(true)));
     }
@@ -100,7 +105,10 @@ public sealed class ZodiacNativeDataTests(TestPaths paths)
         var elements = new byte[64];
         elements.AsSpan(32).Fill(255);
         var metas = new byte[16];
-        for (var i = 8; i < 16; i += 2) metas[i] = 1;
+        for (var i = 8; i < 16; i += 2)
+        {
+            metas[i] = 1;
+        }
 
         ZodiacNativeData.Block Block(string name, byte[] data)
         {
@@ -112,13 +120,13 @@ public sealed class ZodiacNativeDataTests(TestPaths paths)
             Block("map", [0, 0]), Block("objects", objects), Block("grids", [0, 0, 1, 0, 1, 0]), Block("metas", metas),
             Block("elements", elements)
         ]);
-        var rgba = ZodiacNativeData.RenderOcclusion(mask);
+        var rgba = ZodiacNativeData.RenderOcclusion(mask, TestContext.Current.CancellationToken);
         Assert.Equal((byte)0, rgba[(0 * 64 + 0) * 4 + 3]);
         Assert.Equal((byte)255, rgba[(32 * 64 + 0) * 4 + 3]);
         Assert.Equal((byte)0, rgba[(0 * 64 + 32) * 4 + 3]);
         Assert.Equal(1024, Enumerable.Range(0, 4096).Count(i => rgba[i * 4 + 3] == 255));
         var negative = mask with { Blocks = [Block("map", [0, 128]), .. mask.Blocks.Skip(1)] };
-        Assert.All(ZodiacNativeData.RenderOcclusion(negative), value => Assert.Equal((byte)0, value));
+        Assert.All(ZodiacNativeData.RenderOcclusion(negative, token: TestContext.Current.CancellationToken), value => Assert.Equal((byte)0, value));
     }
 
     [Fact]
@@ -169,17 +177,27 @@ public sealed class ZodiacNativeDataTests(TestPaths paths)
                     var node = Offset(gba, header + 28) + first * 8;
                     do
                     {
-                        if (Word(gba, node) != 0) expected.Add(gba.AsSpan(Offset(gba, node) + 8, 40).ToArray());
+                        if (Word(gba, node) != 0)
+                        {
+                            expected.Add(gba.AsSpan(Offset(gba, node) + 8, 40).ToArray());
+                        }
+
                         node = Word(gba, node + 4) == 0 ? 0 : Offset(gba, node + 4);
                     } while (node != 0);
                 }
 
                 Assert.Equal(expected.Count, level.CellRails[cell].Length);
                 for (var i = 0; i < expected.Count; i++)
+                {
                     Assert.Equal(expected[i], byOffset[level.CellRails[cell][i]].Data.AsSpan(8, 40).ToArray());
+                }
             }
 
-            foreach (var rail in level.Rails) digest.AppendData(rail.Data.AsSpan(8));
+            foreach (var rail in level.Rails)
+            {
+                digest.AppendData(rail.Data.AsSpan(8));
+            }
+
             cells += level.Width * level.Height;
             nodes += level.RailNodes.Data.Length / 8;
             rails += level.Rails.Count;

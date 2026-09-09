@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Text.Json;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Gbc;
@@ -6,6 +7,9 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed partial class GbcCollisionCommandTests(TestPaths paths)
 {
+    private static readonly string[] GoldenCaseIds = ["plane-3-mismatch", "marker-3d", "anchor-48-1-2d"];
+    private static readonly string[] StickyFlagFields = ["D7CC", "D7CD", "D7CE", "D7D1"];
+
     [Fact]
     public void ExplicitPlaneMarkerAndAnchorInspectionsMatchIndependentNativeGolden()
     {
@@ -14,7 +18,7 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
             using var golden =
                 JsonDocument.Parse(
                     File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps3CollisionNative.json")));
-            foreach (var id in new[] { "plane-3-mismatch", "marker-3d", "anchor-48-1-2d" })
+            foreach (var id in GoldenCaseIds)
             {
                 var sample = golden.RootElement.GetProperty("controlled").EnumerateArray()
                     .Single(value => value.GetProperty("id").GetString() == id);
@@ -42,9 +46,12 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
                 var expected = sample.GetProperty("classified");
                 Assert.Equal(I(expected, "A"), I(classified, "a"));
                 Assert.Equal(I(expected, "F"), I(classified, "f"));
-                foreach (var field in new[] { "D7CC", "D7CD", "D7CE", "D7D1" })
+                foreach (var field in StickyFlagFields)
+                {
                     Assert.Equal(I(sample.GetProperty("classifiedFlags"), field),
                         I(classified.GetProperty("flags"), "d" + field[1..]));
+                }
+
                 if (sample.GetProperty("kind").GetString() == "span")
                 {
                     var anchor = actual.GetProperty("anchor");
@@ -56,7 +63,10 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
                     Assert.Equal(sample.GetProperty("nativeAnchorBytesHex").GetString(),
                         anchor.GetProperty("nativeAnchorBytesHex").GetString());
                 }
-                else Assert.Equal(JsonValueKind.Null, actual.GetProperty("anchor").ValueKind);
+                else
+                {
+                    Assert.Equal(JsonValueKind.Null, actual.GetProperty("anchor").ValueKind);
+                }
             }
 
             Assert.Equal(original, File.ReadAllBytes(input));
@@ -154,11 +164,11 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
         ]).Errors);
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var source = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(source == null, "THPS3 GBC cartridge not available");
-        var original = File.ReadAllBytes(source!);
+        var original = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-collision-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -170,14 +180,7 @@ public sealed partial class GbcCollisionCommandTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-collision-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected collision test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-collision-test-");
         }
     }
 

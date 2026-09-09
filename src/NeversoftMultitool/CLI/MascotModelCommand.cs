@@ -17,19 +17,20 @@ public static class MascotModelCommand
         var input = new Argument<string>("input") { Description = "An MBAC model or a directory of extracted models" };
         var output = new Option<string>("-o", "--output")
         {
-            DefaultValueFactory = _ => "TestOutput/mascot-models", Description = "GLB and raw source metadata directory"
+            DefaultValueFactory = _ => "TestOutput/mascot-models",
+            Description = "GLB and raw source metadata directory"
         };
         var texture = new Option<string?>("--texture")
-            { Description = "Explicit 8-bit BMP texture for one model; no filename binding is inferred" };
+        { Description = "Explicit 8-bit BMP texture for one model; no filename binding is inferred" };
         var mask = new Option<uint>("--pattern-mask")
         {
             DefaultValueFactory = _ => 0,
             Description = "Visible pattern bits; 0 keeps the unconditional pattern, bit i enables pattern i"
         };
         var action = new Option<string?>("--action")
-            { Description = "Explicit MTRA binding for one model; export one source-frame pose" };
+        { Description = "Explicit MTRA binding for one model; export one source-frame pose" };
         var actionIndex = new Option<int>("--action-index")
-            { DefaultValueFactory = _ => 0, Description = "MTRA action index (default 0)" };
+        { DefaultValueFactory = _ => 0, Description = "MTRA action index (default 0)" };
         var frame = new Option<double?>("--frame")
         {
             Description = "Inclusive MTRA source-frame position, including fractions (default 0); this is not seconds"
@@ -50,13 +51,18 @@ public static class MascotModelCommand
                 ? new PoseOptions(actionPath ?? "", result.GetValue(actionIndex), sourceFrame ?? 0)
                 : null;
             return Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-                result.GetValue(texture), result.GetValue(mask), token, selected));
+                result.GetValue(texture), result.GetValue(mask), token: token, pose: selected));
         });
         return command;
     }
 
-    internal static int Execute(string input, string output, string? textureInput = null,
-        uint patternMask = 0, CancellationToken token = default, PoseOptions? pose = null)
+    internal static int Execute(
+        string input,
+        string output,
+        string? textureInput = null,
+        uint patternMask = 0,
+        PoseOptions? pose = null,
+        CancellationToken token = default)
     {
         try
         {
@@ -142,7 +148,7 @@ public static class MascotModelCommand
                 var data = File.ReadAllBytes(file);
                 var model = MascotCapsuleModel.Parse(data, token);
                 var relative = Path.GetRelativePath(directory, file).Replace('\\', '/');
-                var stem = Path.ChangeExtension(relative, null)!;
+                var stem = Path.ChangeExtension(relative, null);
                 var selectedMask = poseInput == null
                     ? patternMask
                     : poseInput.Table.PatternAt(

@@ -42,53 +42,53 @@ internal static class ArchiveEntryDecoder
                 return LzssDecoder.Decode(stored, checked((int)entry.Size));
 
             case ArchiveAssetType.Pkr when entry.IsCompressed:
-            {
-                using var input = new MemoryStream(stored, false);
-                using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-                var output = new byte[entry.Size];
-                try
                 {
-                    zlib.ReadExactly(output);
-                }
-                catch (EndOfStreamException ex)
-                {
-                    throw new InvalidDataException(
-                        $"Decompressed PKR entry is shorter than its declared size of {entry.Size} bytes.", ex);
-                }
+                    using var input = new MemoryStream(stored, false);
+                    using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+                    var output = new byte[entry.Size];
+                    try
+                    {
+                        zlib.ReadExactly(output);
+                    }
+                    catch (EndOfStreamException ex)
+                    {
+                        throw new InvalidDataException(
+                            $"Decompressed PKR entry is shorter than its declared size of {entry.Size} bytes.", ex);
+                    }
 
-                if (zlib.ReadByte() != -1)
+                    if (zlib.ReadByte() != -1)
                     {
                         throw new InvalidDataException(
                         $"Decompressed PKR entry exceeds its declared size of {entry.Size} bytes.");
                     }
 
                     return output;
-            }
+                }
 
             case ArchiveAssetType.Zip when entry.IsCompressed:
             case ArchiveAssetType.Dtrz when entry.IsCompressed:
-            {
-                using var input = new MemoryStream(stored, false);
-                using var deflate = new DeflateStream(input, CompressionMode.Decompress);
-                var output = new byte[entry.Size];
-                try
                 {
-                    deflate.ReadExactly(output);
-                }
-                catch (EndOfStreamException ex)
-                {
-                    throw new InvalidDataException(
-                        $"Decompressed ZIP entry is shorter than its declared size of {entry.Size} bytes.", ex);
-                }
+                    using var input = new MemoryStream(stored, false);
+                    using var deflate = new DeflateStream(input, CompressionMode.Decompress);
+                    var output = new byte[entry.Size];
+                    try
+                    {
+                        deflate.ReadExactly(output);
+                    }
+                    catch (EndOfStreamException ex)
+                    {
+                        throw new InvalidDataException(
+                            $"Decompressed ZIP entry is shorter than its declared size of {entry.Size} bytes.", ex);
+                    }
 
-                if (deflate.ReadByte() != -1)
+                    if (deflate.ReadByte() != -1)
                     {
                         throw new InvalidDataException(
                         $"Decompressed ZIP entry exceeds its declared size of {entry.Size} bytes.");
                     }
 
                     return output;
-            }
+                }
 
             default:
                 return stored;

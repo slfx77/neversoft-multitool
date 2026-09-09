@@ -49,7 +49,8 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var script = Path.Combine(output, "compare.mjs");
         var cases = times.Select(time => new
         {
-            time, matrices = native.Evaluate(time).Select(m => new[]
+            time,
+            matrices = native.Evaluate(time).Select(m => new[]
             {
                 m.M11, m.M12, m.M13, m.M14, m.M21, m.M22, m.M23, m.M24,
                 m.M31, m.M32, m.M33, m.M34, m.M41, m.M42, m.M43, m.M44
@@ -57,7 +58,8 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         }).ToArray();
         await File.WriteAllTextAsync(payload, JsonSerializer.Serialize(new
         {
-            descriptor = native.ToJson(Enumerable.Range(0, native.BoneCount).ToArray()), cases
+            descriptor = native.ToJson(Enumerable.Range(0, native.BoneCount).ToArray()),
+            cases
         }, BlendPackageManifest.JsonOptions), TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(script, """
                                              import fs from 'node:fs';
@@ -78,23 +80,26 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
                                              }
                                              console.log(JSON.stringify({cases:data.cases.length,values,maximum}));
                                              """, TestContext.Current.CancellationToken);
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo(node!)
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo(node)
             {
-                UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            }
-        };
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
         foreach (var argument in new[]
                  {
                      script,
                      Path.Combine(root, "src", "NeversoftMultitool", "Assets", "psp-native-pose.js"), payload
                  })
+        {
             process.StartInfo.ArgumentList.Add(argument);
+        }
+
         Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(45));
         try
@@ -103,7 +108,11 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         }
         catch (OperationCanceledException)
         {
-            if (!process.HasExited) process.Kill(true);
+            if (!process.HasExited)
+            {
+                process.Kill(true);
+            }
+
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await process.WaitForExitAsync(cleanup.Token);
             await Task.WhenAll(stdout, stderr).WaitAsync(cleanup.Token);
@@ -135,35 +144,43 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var locals = native.Evaluate(0);
         for (var bone = 0; bone < locals.Length; bone++)
         {
-            if (native.Parents[bone] >= 0) locals[bone] *= locals[native.Parents[bone]];
+            if (native.Parents[bone] >= 0)
+            {
+                locals[bone] *= locals[native.Parents[bone]];
+            }
+
             Assert.All(model.LogicalSkins, skin => Assert.Equal(nodes[bone], skin.GetJoint(bone).Joint.LogicalIndex));
         }
 
         var rendered = GlbModelLoader.Load(model, animation, 0);
         var submeshIndex = 0;
         foreach (var node in model.LogicalNodes.Where(node => node.Mesh != null))
-        foreach (var primitive in node.Mesh!.Primitives)
         {
-            var submesh = rendered.Submeshes[submeshIndex++];
-            var positions = primitive.GetVertexAccessor("POSITION").AsVector3Array();
-            var joints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
-            var weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
-            for (var vertex = 0; vertex < positions.Count; vertex++)
+            foreach (var primitive in node.Mesh!.Primitives)
             {
-                var js = joints[vertex];
-                var ws = weights[vertex];
-                var expected = Vector3.Zero;
-                for (var lane = 0; lane < 4; lane++)
+                var submesh = rendered.Submeshes[submeshIndex++];
+                var positions = primitive.GetVertexAccessor("POSITION").AsVector3Array();
+                var joints = primitive.GetVertexAccessor("JOINTS_0").AsVector4Array();
+                var weights = primitive.GetVertexAccessor("WEIGHTS_0").AsVector4Array();
+                for (var vertex = 0; vertex < positions.Count; vertex++)
                 {
-                    var bone = (int)js[lane];
-                    if (ws[lane] > 0)
-                        expected += Vector3.Transform(positions[vertex],
+                    var js = joints[vertex];
+                    var ws = weights[vertex];
+                    var expected = Vector3.Zero;
+                    for (var lane = 0; lane < 4; lane++)
+                    {
+                        var bone = (int)js[lane];
+                        if (ws[lane] > 0)
+                        {
+                            expected += Vector3.Transform(positions[vertex],
                             fixture.Rig.Bones[bone].InverseBindMatrix * locals[bone]) * ws[lane];
-                }
+                        }
+                    }
 
-                var actual = new Vector3(submesh.Positions[3 * vertex], submesh.Positions[3 * vertex + 1],
-                    submesh.Positions[3 * vertex + 2]);
-                Assert.InRange(Vector3.Distance(expected, actual), 0, .004f);
+                    var actual = new Vector3(submesh.Positions[3 * vertex], submesh.Positions[3 * vertex + 1],
+                        submesh.Positions[3 * vertex + 2]);
+                    Assert.InRange(Vector3.Distance(expected, actual), 0, .004f);
+                }
             }
         }
 
@@ -173,9 +190,9 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         animation.Extras = null;
         var portable = GlbModelLoader.Load(model, animation, 0);
         Assert.Equal(bind.Submeshes.Count, portable.Submeshes.Count);
-        Assert.True(rendered.Submeshes.Zip(portable.Submeshes).Any(pair =>
+        Assert.Contains(rendered.Submeshes.Zip(portable.Submeshes), pair =>
             pair.First.Positions.Zip(pair.Second.Positions)
-                .Any(values => Math.Abs(values.First - values.Second) > .01f)));
+                .Any(values => Math.Abs(values.First - values.Second) > .01f));
         animation.Extras = new JsonObject
         {
             [PspNativePoseAnimation.MetadataKey] = null
@@ -345,7 +362,11 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             for (var bone = 0; bone < expected.Length; bone++)
             {
                 var expectedLocal = SourceLocalMatrix(source.Animation.BoneTracks[bone], globalTime);
-                if (bone == 0) expectedLocal = expected[0];
+                if (bone == 0)
+                {
+                    expectedLocal = expected[0];
+                }
+
                 AssertRigidPoseNear(expectedLocal, PortableLocalMatrix(animation, bone, localTime),
                     0.00013f, 0.005f);
                 // Hierarchy propagation can accumulate the bounded local
@@ -387,7 +408,9 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         {
             Assert.Equal(skin.JointsCount, candidate.JointsCount);
             for (var bone = 0; bone < skin.JointsCount; bone++)
+            {
                 Assert.Equal(skin.GetJoint(bone), candidate.GetJoint(bone));
+            }
         });
         var source = ReadPoseSources(fixture, clip.Segment.Index);
         for (var sample = 0; sample <= 32; sample++)
@@ -465,7 +488,9 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         };
         var changedRig = new Ps2Skeleton
         {
-            Version = fixture.Rig.Version, Flags = fixture.Rig.Flags, Bones = changedBones
+            Version = fixture.Rig.Version,
+            Flags = fixture.Rig.Flags,
+            Bones = changedBones
         };
         var parser = new MeshModelParser();
         Assert.Throws<InvalidDataException>(() => parser.Parse(
@@ -572,11 +597,18 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             Assert.Equal(channel.KeyCount * channel.ValueStride, channel.Values.Length);
             Assert.All(channel.Values, value => Assert.True(float.IsFinite(value)));
             for (var index = 1; index < channel.Times.Length; index++)
+            {
                 Assert.True(channel.Times[index] > channel.Times[index - 1]);
+            }
+
             if (channel.Property == ModelAnimationProperty.Rotation)
+            {
                 for (var index = 0; index < channel.Values.Length; index += 4)
+                {
                     Assert.InRange(new Quaternion(channel.Values[index], channel.Values[index + 1],
                         channel.Values[index + 2], channel.Values[index + 3]).Length(), 0.99999f, 1.00001f);
+                }
+            }
         }
     }
 
@@ -605,7 +637,10 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         var objects = SkaFile.ParseLegacyExact(fixture.Backend.ReadEntryBytes(oba));
         var world = Assert.Single(objects.BoneTracks, track =>
             track.BoneNameChecksum == (parentBodyKey == 0 ? fixture.Source.Entry.Crc : parentBodyKey));
-        if (parentBodyKey == 0) return new PoseSources(animation, world, null, null);
+        if (parentBodyKey == 0)
+        {
+            return new PoseSources(animation, world, null, null);
+        }
 
         var parentOwner = Assert.Single(fixture.Map.SkinRigs.Bindings,
             binding => binding.SkinNameChecksum == parentBodyKey);
@@ -621,7 +656,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
     private static Matrix4x4[] SourceGlobalMatrices(PoseSources source, Ps2Skeleton rig, float time)
     {
         var actor = SourceLocalMatrix(source.World, time);
-        if (source.ParentRig is { } parent && source.ParentAnimation is { } parentAnimation)
+        if (source is { ParentRig: { } parent, ParentAnimation: { } parentAnimation })
         {
             var parentPose = GlobalMatrices(parent,
                 bone => SourceLocalMatrix(parentAnimation.BoneTracks[bone], time));
@@ -647,7 +682,11 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
         }
 
         var result = GlobalMatrices(rig, bone => SourceLocalMatrix(source.Animation.BoneTracks[bone], time));
-        for (var bone = 0; bone < result.Length; bone++) result[bone] *= actor;
+        for (var bone = 0; bone < result.Length; bone++)
+        {
+            result[bone] *= actor;
+        }
+
         return result;
     }
 
@@ -675,12 +714,18 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
             var neutral = Matrix4x4.CreateFromQuaternion(bone.LocalRotation)
                           * Matrix4x4.CreateTranslation(bone.LocalTranslation);
             if (bone.ParentIndex >= 0)
+            {
                 neutral *= RuntimeUniformInverse(bones[bone.ParentIndex].InverseBindMatrix);
+            }
+
             bones[index] = new Ps2Bone
             {
-                NameChecksum = bone.NameChecksum, ParentChecksum = bone.ParentChecksum,
-                FlipChecksum = bone.FlipChecksum, ParentIndex = bone.ParentIndex,
-                LocalRotation = bone.LocalRotation, LocalTranslation = bone.LocalTranslation,
+                NameChecksum = bone.NameChecksum,
+                ParentChecksum = bone.ParentChecksum,
+                FlipChecksum = bone.FlipChecksum,
+                ParentIndex = bone.ParentIndex,
+                LocalRotation = bone.LocalRotation,
+                LocalTranslation = bone.LocalTranslation,
                 InverseBindMatrix = RuntimeUniformInverse(neutral)
             };
         }
@@ -709,16 +754,31 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
 
     private static Quaternion SourceRotation(SkaRotationKey[] keys, float time)
     {
-        if (keys.Length == 0) return Quaternion.Identity;
-        if (time <= keys[0].Time) return Quaternion.Normalize(keys[0].Rotation);
+        if (keys.Length == 0)
+        {
+            return Quaternion.Identity;
+        }
+
+        if (time <= keys[0].Time)
+        {
+            return Quaternion.Normalize(keys[0].Rotation);
+        }
+
         for (var index = 1; index < keys.Length; index++)
         {
-            if (time > keys[index].Time) continue;
+            if (time > keys[index].Time)
+            {
+                continue;
+            }
+
             var left = keys[index - 1];
             var right = keys[index];
             var fraction = (time - left.Time) / (right.Time - left.Time);
             var q = right.Rotation;
-            if (Quaternion.Dot(left.Rotation, q) < 0) q = Quaternion.Negate(q);
+            if (Quaternion.Dot(left.Rotation, q) < 0)
+            {
+                q = Quaternion.Negate(q);
+            }
             // Do not normalize the quantized endpoints before interpolating.
             // The runtime blends their original components then normalizes.
             return Quaternion.Normalize(left.Rotation * (1 - fraction) + q * fraction);
@@ -730,10 +790,18 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
     private static Vector3 SourceTranslation(SkaTranslationKey[] keys, float time)
     {
         Assert.NotEmpty(keys);
-        if (time <= keys[0].Time) return keys[0].Translation;
+        if (time <= keys[0].Time)
+        {
+            return keys[0].Translation;
+        }
+
         for (var index = 1; index < keys.Length; index++)
         {
-            if (time > keys[index].Time) continue;
+            if (time > keys[index].Time)
+            {
+                continue;
+            }
+
             var left = keys[index - 1];
             var right = keys[index];
             return Vector3.Lerp(left.Translation, right.Translation,
@@ -753,11 +821,23 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
 
     private static (int Left, int Right, float Fraction) PortableSpan(ModelAnimationChannel channel, float time)
     {
-        if (time <= channel.Times[0]) return (0, 0, 0);
+        if (time <= channel.Times[0])
+        {
+            return (0, 0, 0);
+        }
+
         var index = Array.BinarySearch(channel.Times, time);
-        if (index >= 0) return (index, index, 0);
+        if (index >= 0)
+        {
+            return (index, index, 0);
+        }
+
         index = ~index;
-        if (index == channel.Times.Length) return (index - 1, index - 1, 0);
+        if (index == channel.Times.Length)
+        {
+            return (index - 1, index - 1, 0);
+        }
+
         return (index - 1, index,
             (time - channel.Times[index - 1]) / (channel.Times[index] - channel.Times[index - 1]));
     }
@@ -791,7 +871,7 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
     {
         Vector3 Contribution(int bone, float weight)
         {
-            return weight == 0
+            return weight.Equals(0f)
                 ? Vector3.Zero
                 : Vector3.Transform(point, rig.Bones[bone].InverseBindMatrix * pose[bone]) * weight;
         }
@@ -814,7 +894,11 @@ public sealed class PspCutAnimationImportTests(TestPaths paths)
     {
         expected = Quaternion.Normalize(expected);
         actual = Quaternion.Normalize(actual);
-        if (Quaternion.Dot(expected, actual) < 0) actual = Quaternion.Negate(actual);
+        if (Quaternion.Dot(expected, actual) < 0)
+        {
+            actual = Quaternion.Negate(actual);
+        }
+
         Assert.InRange((expected - actual).Length(), 0, tolerance);
     }
 

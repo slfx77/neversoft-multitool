@@ -9,11 +9,13 @@ public sealed class GbcThps1SpriteSequencer
     public const int GlobalBytes = 152;
     public const int NativeContractBytes = ObjectBytes + GlobalBytes;
 
-    public const string StatePolicy =
-        "35 native object bytes followed by 152 global bytes in GlobalAddresses order. Artwork application, palette consumption, physics, sound queues, object placement and controller scheduling are external";
+    // State policy: 35 native object bytes followed by 152 global bytes in GlobalAddresses order. Artwork
+    // application, palette consumption, physics, sound queues, object placement and controller scheduling are
+    // external
 
-    public const string TimingPolicy =
-        "One call executes source-owned commands from original 2C7C until its native return. Wait yields even on decrement to zero; a zero duration wraps to 256 calls. No frame or cycle duration is assigned";
+    // Timing policy: One call executes source-owned commands from original 2C7C until its native return. Wait
+    // yields even on decrement to zero; a zero duration wraps to 256 calls. No frame or cycle duration is
+    // assigned
 
     private readonly GbcThps1SpriteProgramCatalog _catalog;
     private readonly Dictionary<ushort, byte[]> _commands;
@@ -331,7 +333,6 @@ public sealed class GbcThps1SpriteSequencer
             CommandOrdinal = ordinal;
         }
 
-        public string RomSha256 => GbcThps1SpriteProgramCatalog.SupportedSha256;
         public IReadOnlyList<byte> NativeBytes { get; }
         public ulong CommandOrdinal { get; }
         public byte Phase => _bytes[14];

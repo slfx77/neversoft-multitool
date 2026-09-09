@@ -52,7 +52,9 @@ internal static class SkaAnimationWriter
 
             var modelAnimation = new ModelAnimation
             {
-                Name = name, NativePspPose = animation.NativePspPose, NativePspSkeletonIndex = skeletonIndex
+                Name = name,
+                NativePspPose = animation.NativePspPose,
+                NativePspSkeletonIndex = skeletonIndex
             };
             for (var trackIndex = 0; trackIndex < animation.BoneTracks.Length; trackIndex++)
             {
@@ -75,7 +77,8 @@ internal static class SkaAnimationWriter
                     // matrix, including non-unit authored SKE quaternions.
                     modelAnimation.Channels.Add(new ModelAnimationChannel
                     {
-                        SkeletonIndex = skeletonIndex, BoneIndex = boneIndex,
+                        SkeletonIndex = skeletonIndex,
+                        BoneIndex = boneIndex,
                         Property = ModelAnimationProperty.Scale,
                         Times = animation.Duration > 0 ? [0, animation.Duration] : [0],
                         Values = animation.Duration > 0 ? [1, 1, 1, 1, 1, 1] : [1, 1, 1]

@@ -35,7 +35,7 @@ public sealed class NdsSingularTopologyTests(TestPaths paths)
         File.WriteAllBytes(Path.Combine(output, "appearing.glb"), bytes);
         using var stream = new MemoryStream(bytes, false);
         var model = ModelRoot.ReadGLB(stream);
-        Assert.Equal(1, Assert.Single(Assert.Single(model.LogicalMeshes).Primitives).GetTriangleIndices().Count());
+        Assert.Single(Assert.Single(Assert.Single(model.LogicalMeshes).Primitives).GetTriangleIndices());
         var (joint, _) = Assert.Single(model.LogicalSkins).GetJoint(0);
         Assert.Equal(0f, joint.LocalTransform.Scale.X);
         var frameOne = joint.GetCurveSamplers(Assert.Single(model.LogicalAnimations))

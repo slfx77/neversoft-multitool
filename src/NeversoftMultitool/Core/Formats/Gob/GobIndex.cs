@@ -24,8 +24,8 @@ namespace NeversoftMultitool.Core.Formats.Gob;
 ///     <c>chunkCount * 4</c> checksum array (<c>0x020B899C</c>) and the
 ///     <c>fileCount * 0xC</c> file array (<c>0x020B8A68</c>). A further
 ///     <c>fileCount * 0x108</c> debug array (a 256-byte name plus two u32s) is read
-///     only when its pointer is non-null, which it never is in retail — which is
-///     exactly why the tail is <c>4*chunkCount + 12*fileCount</c> and nothing more.
+///     only when its pointer is non-null. Retail builds always use a null pointer,
+///     so the tail is <c>4*chunkCount + 12*fileCount</c> and nothing more.
 ///     Parsing is strict: unknown codecs, non-zero reserved fields, out-of-range
 ///     offsets, and chains that revisit a chunk are all rejected rather than
 ///     garbage-parsed, so a look-alike file errors with a reason instead of
@@ -82,20 +82,6 @@ public sealed class GobIndex
         long chunkCount = BinaryPrimitives.ReadUInt32BigEndian(header[8..]);
         long fileCount = BinaryPrimitives.ReadUInt32BigEndian(header[12..]);
         return HeaderSize + chunkCount * (ChunkRecordSize + 4) + fileCount * FileRecordSize;
-    }
-
-    public static bool TryParse(ReadOnlySpan<byte> data, out GobIndex? index)
-    {
-        try
-        {
-            index = Parse(data);
-            return true;
-        }
-        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or OverflowException)
-        {
-            index = null;
-            return false;
-        }
     }
 
     public static GobIndex Parse(ReadOnlySpan<byte> data)

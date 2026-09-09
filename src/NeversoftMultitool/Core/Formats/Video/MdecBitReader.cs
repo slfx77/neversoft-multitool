@@ -4,17 +4,10 @@ namespace NeversoftMultitool.Core.Formats.Video;
 ///     Reads bits MSB-first from data stored in 16-bit little-endian word order.
 ///     STR v2 convention: bytes are read as 16-bit LE words, bits within each word are MSB-first.
 /// </summary>
-internal ref struct MdecBitReader
+internal ref struct MdecBitReader(ReadOnlySpan<byte> data)
 {
-    private readonly ReadOnlySpan<byte> _data;
-    private readonly int _totalBits;
-
-    public MdecBitReader(ReadOnlySpan<byte> data)
-    {
-        _data = data;
-        BitsRead = 0;
-        _totalBits = data.Length * 8;
-    }
+    private readonly ReadOnlySpan<byte> _data = data;
+    private readonly int _totalBits = data.Length * 8;
 
     public int BitsRemaining => Math.Max(0, _totalBits - BitsRead);
 

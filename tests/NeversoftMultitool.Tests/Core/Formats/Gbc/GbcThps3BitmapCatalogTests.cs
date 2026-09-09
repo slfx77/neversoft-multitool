@@ -12,7 +12,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
     public void EveryAuthoredBitmapAndSourceStreamMatchesIndependentReference()
     {
         var rom = LoadRom();
-        var catalog = GbcThps3BitmapCatalog.Load(rom);
+        var catalog = GbcThps3BitmapCatalog.Load(rom, TestContext.Current.CancellationToken);
         Assert.Equal(9, catalog.Bitmaps.Count);
         using var golden =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps3Bitmaps.json")));
@@ -49,7 +49,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
 
             Assert.Equal(expected.GetProperty("palette").GetProperty("sha256").GetString(),
                 Hash(catalog.ReadPalette(bitmap.Index)));
-            using var image = catalog.Render(bitmap.Index);
+            using var image = catalog.Render(bitmap.Index, TestContext.Current.CancellationToken);
             Assert.Equal(160, image.Width);
             Assert.Equal(144, image.Height);
             Assert.Equal(expected.GetProperty("rgba_sha256").GetString(), Hash(Pixels(image)));
@@ -63,8 +63,8 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
     public void SourceAndReturnedBufferMutationsCannotChangeRendering()
     {
         var rom = LoadRom();
-        var catalog = GbcThps3BitmapCatalog.Load(rom);
-        using var before = catalog.Render(6);
+        var catalog = GbcThps3BitmapCatalog.Load(rom, TestContext.Current.CancellationToken);
+        using var before = catalog.Render(6, TestContext.Current.CancellationToken);
         var hash = Hash(Pixels(before));
         Array.Fill(rom, (byte)0);
         Array.Fill(catalog.ReadPalette(6), (byte)0);
@@ -75,7 +75,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
             Array.Fill(catalog.ReadStoredStream(6, slot), (byte)0);
         }
 
-        using var after = catalog.Render(6);
+        using var after = catalog.Render(6, TestContext.Current.CancellationToken);
         Assert.Equal(hash, Hash(Pixels(after)));
     }
 
@@ -83,13 +83,13 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
     public void IdentityBoundsAndCancellationRejectBeforeReturningAssets()
     {
         Assert.False(GbcThps3BitmapCatalog.IsSupported([]));
-        Assert.Throws<InvalidDataException>(() => GbcThps3BitmapCatalog.Load(new byte[1048576]));
+        Assert.Throws<InvalidDataException>(() => GbcThps3BitmapCatalog.Load(new byte[1048576], TestContext.Current.CancellationToken));
         var rom = LoadRom();
-        var catalog = GbcThps3BitmapCatalog.Load(rom);
-        rom[rom.Length - 1] ^= 1;
+        var catalog = GbcThps3BitmapCatalog.Load(rom, TestContext.Current.CancellationToken);
+        rom[^1] ^= 1;
         Assert.False(GbcThps3BitmapCatalog.IsSupported(rom));
-        Assert.Throws<InvalidDataException>(() => GbcThps3BitmapCatalog.Load(rom));
-        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(9));
+        Assert.Throws<InvalidDataException>(() => GbcThps3BitmapCatalog.Load(rom, TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(9, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadDecodedStream(0, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.ReadPalette(-1));
         using var cancellation = new CancellationTokenSource();
@@ -102,7 +102,7 @@ public sealed class GbcThps3BitmapCatalogTests(TestPaths paths)
     {
         var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(path == null, "THPS3 GBC cartridge not available");
-        return File.ReadAllBytes(path!);
+        return File.ReadAllBytes(path);
     }
 
     private static byte[] Pixels(Image<Rgba32> image)

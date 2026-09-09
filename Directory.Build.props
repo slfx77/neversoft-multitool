@@ -36,6 +36,7 @@
 
   <!-- Code analysis packages applied to NeversoftMultitool projects -->
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('NeversoftMultitool'))">
+    <PackageReference Include="JetBrains.Annotations" Version="2025.2.4" PrivateAssets="all" />
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.27.0.140913">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

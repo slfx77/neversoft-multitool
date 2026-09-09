@@ -29,7 +29,7 @@ public sealed class N64TexFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(Thps2N64Build, RomName);
         Assert.SkipWhen(romPath == null, "THPS2 N64 ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
         return assets.ToDictionary(static asset => asset.Path, static asset => asset.Data);
     }
 
@@ -83,7 +83,7 @@ public sealed class N64TexFileTests(TestPaths paths)
     public void DictionaryRecord_DoesNotPublishAPartialMipChain()
     {
         var data = new byte[0x3F + 36];
-        Encoding.ASCII.GetBytes("partial").CopyTo(data, 0);
+        "partial"u8.ToArray().CopyTo(data, 0);
         data[0x21] = 4;
         data[0x23] = 4;
         data[0x27] = 0x10;
@@ -249,7 +249,7 @@ public sealed class N64TexFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         var textures = 0;
         var images = 0;
@@ -264,7 +264,10 @@ public sealed class N64TexFileTests(TestPaths paths)
                 Assert.All(texture.MipLevels, static mip =>
                     Assert.Equal(mip.Width * mip.Height * 4, mip.Rgba.Length));
                 if (texture.MipLevels.Count > 1)
+                {
                     texturesWithMips++;
+                }
+
                 if (texture.HasAuxiliaryPlane)
                 {
                     var auxiliaryStride = ((texture.Width * 4 + 7) / 8 + 7) & ~7;
@@ -323,12 +326,16 @@ public sealed class N64TexFileTests(TestPaths paths)
     {
         var romPath = paths.FindSampleFile(buildName, romName);
         Assert.SkipWhen(romPath == null, $"{buildName} ROM sample not available");
-        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath!), out var assets));
+        Assert.True(N64AssetCarver.TryCarve(File.ReadAllBytes(romPath), out var assets));
 
         var histogram = new SortedDictionary<(byte S, byte T), int>();
         foreach (var asset in assets)
         {
-            if (!asset.Path.EndsWith(".tex.n64", StringComparison.Ordinal)) continue;
+            if (!asset.Path.EndsWith(".tex.n64", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             histogram.TryGetValue((asset.Data[0x2C], asset.Data[0x2D]), out var count);
             histogram[(asset.Data[0x2C], asset.Data[0x2D])] = count + 1;
         }
@@ -371,7 +378,9 @@ internal static class N64TexTestBuilder
     public static byte[] CreateIntensityRecord(int bitsPerTexel, uint renderFlags)
     {
         if (bitsPerTexel is not (4 or 8))
+        {
             throw new ArgumentOutOfRangeException(nameof(bitsPerTexel));
+        }
 
         const int dataSize = 8; // One 64-bit TMEM row.
         var data = new byte[0x3F + dataSize];
@@ -384,14 +393,17 @@ internal static class N64TexTestBuilder
         BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(0x2F), renderFlags);
         data[0x3F] = bitsPerTexel == 4 ? (byte)0x0F : (byte)0x00;
         if (bitsPerTexel == 8)
+        {
             data[0x40] = 0x80;
+        }
+
         return data;
     }
 
     public static byte[] CreateDictionaryWithCompleteStoredMipChain()
     {
         var data = new byte[0x3F + 48];
-        Encoding.ASCII.GetBytes("mips").CopyTo(data, 0);
+        "mips"u8.ToArray().CopyTo(data, 0);
         data[0x21] = 4;
         data[0x23] = 4;
         data[0x27] = 0x10;

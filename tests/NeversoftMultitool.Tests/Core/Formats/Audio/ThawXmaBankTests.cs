@@ -22,7 +22,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
     {
         var pair = BuildPair();
 
-        var bank = ThawXmaBank.Probe(pair.Wad, pair.Index);
+        var bank = ThawXmaBank.Probe(pair.Wad, pair.Index, TestContext.Current.CancellationToken);
 
         Assert.NotNull(bank);
         Assert.Equal(44, bank.IndexSize);
@@ -62,7 +62,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
 
         Assert.True(ThawXmaBank.HasSupportedFileName(wadPath));
         Assert.False(ThawXmaBank.HasSupportedFileName(indexPath));
-        Assert.Equal([wadPath], AudioCommand.SelectNamedCandidatePaths([wadPath, indexPath]));
+        Assert.Equal([wadPath], AudioCommand.SelectNamedCandidatePaths([wadPath, indexPath], cancellationToken: TestContext.Current.CancellationToken));
 
         var probe = FormatProbe.ProbeAudio(wadPath);
         Assert.Equal(FormatProbe.FormatSupport.Supported, probe.Support);
@@ -133,7 +133,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
                 break;
         }
 
-        Assert.Null(ThawXmaBank.Probe(wad, index));
+        Assert.Null(ThawXmaBank.Probe(wad, index, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
     {
         var pair = BuildPair();
 
-        var stream = ThawXmaBank.CreatePlayableStream(pair.Wad, pair.Index, 0);
+        var stream = ThawXmaBank.CreatePlayableStream(pair.Wad, pair.Index, 0, TestContext.Current.CancellationToken);
 
         Assert.Equal(2128, stream.Length);
         Assert.Equal("RIFF", Encoding.ASCII.GetString(stream, 0, 4));
@@ -157,7 +157,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         Assert.Equal("data", Encoding.ASCII.GetString(stream, 72, 4));
         Assert.Equal(2048U, BinaryPrimitives.ReadUInt32LittleEndian(stream.AsSpan(76, 4)));
         Assert.Equal(pair.Wad.AsSpan(2048, 2048).ToArray(), stream.AsSpan(80).ToArray());
-        Assert.Empty(ThawXmaBank.CreatePlayableStream(pair.Wad, pair.Index, 2));
+        Assert.Empty(ThawXmaBank.CreatePlayableStream(pair.Wad, pair.Index, 2, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         using var temp = new TempDirectory();
         var pair = BuildPair();
 
-        var result = ThawXmaBank.ExtractEncoded(pair.Wad, pair.Index, "bank", temp.Path);
+        var result = ThawXmaBank.ExtractEncoded(pair.Wad, pair.Index, "bank", temp.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(2, result.SamplesWritten);
@@ -191,7 +191,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         var invalid = new byte[pair.Index.Length + 1];
         pair.Index.CopyTo(invalid, 0);
 
-        var result = ThawXmaBank.ExtractEncoded(pair.Wad, invalid, "bank", temp.Path);
+        var result = ThawXmaBank.ExtractEncoded(pair.Wad, invalid, "bank", temp.Path, TestContext.Current.CancellationToken);
 
         Assert.True(result.Skipped);
         Assert.Equal(sentinel, File.ReadAllBytes(existingPath));
@@ -205,12 +205,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         var pair = BuildPair();
         var calls = 0;
 
-        var result = ThawXmaBank.ConvertToWav(
-            pair.Wad,
-            pair.Index,
-            "bank",
-            temp.Path,
-            Transcode);
+        var result = ThawXmaBank.ConvertToWav(pair.Wad, pair.Index, "bank", temp.Path, Transcode, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(2, result.SamplesWritten);
@@ -245,12 +240,7 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         File.WriteAllBytes(existingPath, sentinel);
         var pair = BuildPair();
 
-        var result = ThawXmaBank.ConvertToWav(
-            pair.Wad,
-            pair.Index,
-            "bank",
-            temp.Path,
-            Fail);
+        var result = ThawXmaBank.ConvertToWav(pair.Wad, pair.Index, "bank", temp.Path, Fail, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.False(result.Skipped);
@@ -365,7 +355,9 @@ public sealed class ThawXmaBankTests(TestPaths paths)
         for (var hash = uint.MaxValue; hash > KnownHash; hash--)
         {
             if (QbKeyLookup.TryResolve(hash) == null)
+            {
                 return hash;
+            }
         }
 
         throw new InvalidOperationException("Could not find an unused test QBKey");
@@ -383,7 +375,11 @@ public sealed class ThawXmaBankTests(TestPaths paths)
                  directory != null;
                  directory = directory.Parent)
             {
-                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx"))) continue;
+                if (!File.Exists(System.IO.Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+                {
+                    continue;
+                }
+
                 _outputRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory.FullName, "TestOutput"));
                 Path = System.IO.Path.Combine(_outputRoot, $"nmt-thaw-xma-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(Path);
@@ -401,7 +397,9 @@ public sealed class ThawXmaBankTests(TestPaths paths)
             Assert.Equal(_outputRoot, System.IO.Path.GetDirectoryName(target));
             Assert.StartsWith("nmt-thaw-xma-", System.IO.Path.GetFileName(target));
             if (Directory.Exists(target))
+            {
                 Directory.Delete(target, true);
+            }
         }
     }
 }

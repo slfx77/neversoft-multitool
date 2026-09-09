@@ -29,23 +29,27 @@ public sealed class DhjTrackTransformsTests(TestPaths paths)
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "DhjTrackTransforms.json")));
         var count = 0;
         foreach (var track in golden.RootElement.GetProperty("tracks").EnumerateArray())
-        foreach (var cell in track.GetProperty("cells").EnumerateArray())
-        foreach (var item in cell.GetProperty("models").EnumerateArray())
         {
-            var xy = cell.GetProperty("xy");
-            var placement = new DhjTrackFile.Placement(item.GetProperty("offset").GetInt32(), 0, 0,
-                V(item.GetProperty("translation")), V(item.GetProperty("rotationRaw")), null);
-            var matrix = DhjTrackTransforms.Build(new DhjTrackFile.Pair(xy[0].GetInt32(), xy[1].GetInt32()), placement);
-            var basis = item.GetProperty("basisFixed12");
-            var p = item.GetProperty("worldTranslation");
-            Assert.Equal(new Matrix4x4(
-                F(0, 0), F(1, 0), F(2, 0), 0, F(0, 1), F(1, 1), F(2, 1), 0,
-                F(0, 2), F(1, 2), F(2, 2), 0, p[0].GetInt32(), p[1].GetInt32(), p[2].GetInt32(), 1), matrix);
-            count++;
-
-            float F(int row, int col)
+            foreach (var cell in track.GetProperty("cells").EnumerateArray())
             {
-                return basis[row][col].GetInt32() / 4096f;
+                foreach (var item in cell.GetProperty("models").EnumerateArray())
+                {
+                    var xy = cell.GetProperty("xy");
+                    var placement = new DhjTrackFile.Placement(item.GetProperty("offset").GetInt32(), 0, 0,
+                        V(item.GetProperty("translation")), V(item.GetProperty("rotationRaw")), null);
+                    var matrix = DhjTrackTransforms.Build(new DhjTrackFile.Pair(xy[0].GetInt32(), xy[1].GetInt32()), placement);
+                    var basis = item.GetProperty("basisFixed12");
+                    var p = item.GetProperty("worldTranslation");
+                    Assert.Equal(new Matrix4x4(
+                        F(0, 0), F(1, 0), F(2, 0), 0, F(0, 1), F(1, 1), F(2, 1), 0,
+                        F(0, 2), F(1, 2), F(2, 2), 0, p[0].GetInt32(), p[1].GetInt32(), p[2].GetInt32(), 1), matrix);
+                    count++;
+
+                    float F(int row, int col)
+                    {
+                        return basis[row][col].GetInt32() / 4096f;
+                    }
+                }
             }
         }
 

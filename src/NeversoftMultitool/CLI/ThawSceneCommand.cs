@@ -13,7 +13,7 @@ public static class ThawSceneCommand
     public static Command Create()
     {
         var input = new Argument<string>("input")
-            { Description = "THAW game.0 with every numeric companion and audited i.class alongside it" };
+        { Description = "THAW game.0 with every numeric companion and audited i.class alongside it" };
         var output = new Option<string>("-o", "--output")
         {
             Description =
@@ -22,7 +22,8 @@ public static class ThawSceneCommand
         };
         var language = new Option<int>("--language-code")
         {
-            Description = "Native language selector 3–8 (7 selects members 10/11)", DefaultValueFactory = _ => 7
+            Description = "Native language selector 3–8 (7 selects members 10/11)",
+            DefaultValueFactory = _ => 7
         };
         var time = new Option<int?>("--milliseconds")
         {
@@ -36,12 +37,16 @@ public static class ThawSceneCommand
         command.Options.Add(language);
         command.Options.Add(time);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output)!,
-            result.GetValue(language), token, result.GetValue(time))));
+            result.GetValue(language), token: token, milliseconds: result.GetValue(time))));
         return command;
     }
 
-    internal static int Execute(string input, string output, int languageCode = 7, CancellationToken token = default,
-        int? milliseconds = null)
+    internal static int Execute(
+        string input,
+        string output,
+        int languageCode = 7,
+        int? milliseconds = null,
+        CancellationToken token = default)
     {
         try
         {

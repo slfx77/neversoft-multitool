@@ -8,35 +8,38 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mobile;
 
 public sealed class PgBodyFileTests(TestPaths paths)
 {
+    private static readonly int[] ExpectedOrderTransition = [2, 0];
+    private static readonly int[] ExpectedComponentPair = [4, 5];
+
     [Theory]
     [InlineData(5, 28, 20)]
     [InlineData(6, 31, 40)]
     [InlineData(8, 36, 160)]
     public void AllThreePackedLayoutsRetainTwoRootsCodesAndPgClipHeaders(int bits, int stride, int angle)
     {
-        var file = PgBodyFile.Parse(Fixture(bits, stride), 95, bits, stride);
+        var file = PgBodyFile.Parse(Fixture(bits, stride), 95, bits, stride, TestContext.Current.CancellationToken);
         var data = file.Data;
-        Assert.Equal(new[] { 0, 2 }, data.Joints.Where(joint => joint.Parent == -1).Select(joint => joint.Index));
+        Assert.Equal([0, 2], data.Joints.Where(joint => joint.Parent == -1).Select(joint => joint.Index));
         Assert.Equal((25, 23, 102), (data.Joints.Count, data.Poses[0].Codes.Count, data.RadialBits));
         Assert.Equal((399, 599), (data.Joints[0].Maximum, data.Joints[2].Maximum));
         Assert.Equal((angle, 128), (data.Poses[0].Codes[0].Angle, data.Poses[0].Codes[0].Radial));
         var clip = data.Clips[0];
         Assert.Equal((2, -7, -257), (clip.Mode, clip.DurationUnits50Ms, clip.SpeedCoefficient));
-        Assert.Equal(new[] { 0, 65535, 29125, 29125 }, clip.Keys.Select(key => key.Phase));
+        Assert.Equal([0, 65535, 29125, 29125], clip.Keys.Select(key => key.Phase));
         Assert.True(clip.Nonmonotonic);
         Assert.Equal(5, clip.Keys[0].Offset);
         Assert.Equal("a5a5a5a5a5a5a5a5a5a5a5a5", clip.Keys[0].Selectors);
         Assert.Empty(clip.Keys[^1].Selectors);
         Assert.Equal(24, data.Clips[1].Keys[0].Selectors.Length);
-        Assert.Equal(new[] { 1, 0 }, data.Orders.Select(order => order.Index));
-        Assert.Equal(new[] { 2, 0 }, data.OrderTransitions[0].Records[1]);
+        Assert.Equal([1, 0], data.Orders.Select(order => order.Index));
+        Assert.Equal(ExpectedOrderTransition, data.OrderTransitions[0].Records[1]);
         Assert.Equal(9, data.Resources.Count);
     }
 
     [Fact]
     public void PgMetricsRetainMirrorAndIndependentRotationCountsWithInclusiveFloorStrideCrops()
     {
-        var file = PgBodyFile.Parse(Fixture(), 95, 8, 36);
+        var file = PgBodyFile.Parse(Fixture(), 95, 8, 36, TestContext.Current.CancellationToken);
         var atlas = Assert.Single(file.Data.Atlases);
         Assert.Equal((12, 18), (file.Data.Groups.Count, file.Data.Components.Count));
         Assert.Equal((5, 3, 2, 6, 2), (atlas.Width, atlas.Height, atlas.CellWidth, atlas.Rotations, atlas.CellCount));
@@ -47,7 +50,7 @@ public sealed class PgBodyFileTests(TestPaths paths)
         // The second cell starts at x=3; rounding the stride reads authored padding at x=4.
         Assert.Equal(new byte[] { 0, 255, 0, 255, 0, 0, 255, 255 }, atlas.Cells[1].Pixels);
         Assert.Equal((0, 10), (atlas.RecordOffset, atlas.ImageOffset));
-        Assert.Equal(new[] { 4, 5 }, file.Data.Components[0].Pairs[2]);
+        Assert.Equal(ExpectedComponentPair, file.Data.Components[0].Pairs[2]);
     }
 
     [Theory]
@@ -71,7 +74,7 @@ public sealed class PgBodyFileTests(TestPaths paths)
     public void MalformedResourceBoundariesAndReferencesRejectWithControlledErrors(string problem)
     {
         var resources = Fixture();
-        Assert.Equal(2, PgBodyFile.Parse(resources, 95, 8, 36).Data.Clips.Count);
+        Assert.Equal(2, PgBodyFile.Parse(resources, 95, 8, 36, TestContext.Current.CancellationToken).Data.Clips.Count);
         switch (problem)
         {
             case "joint-truncated": resources[95] = resources[95][..^1]; break;
@@ -96,7 +99,7 @@ public sealed class PgBodyFileTests(TestPaths paths)
             case "transition-count": resources[103][40] = 3; break;
         }
 
-        Assert.Throws<InvalidDataException>(() => PgBodyFile.Parse(resources, 95, 8, 36));
+        Assert.Throws<InvalidDataException>(() => PgBodyFile.Parse(resources, 95, 8, 36, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -109,7 +112,7 @@ public sealed class PgBodyFileTests(TestPaths paths)
             [255, 0, 0], [0, .. Enumerable.Repeat((byte)127, 8192)]));
         byte[] record = [0, 0, 0, 0, .. encoded];
         resources[102] = Enumerable.Range(0, 24).SelectMany(_ => record).ToArray();
-        var exception = Assert.Throws<InvalidDataException>(() => PgBodyFile.Parse(resources, 95, 8, 36));
+        var exception = Assert.Throws<InvalidDataException>(() => PgBodyFile.Parse(resources, 95, 8, 36, TestContext.Current.CancellationToken));
         Assert.Contains("pixel", exception.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Throws<OperationCanceledException>(() => PgBodyFile.Read("unopened.jar", new CancellationToken(true)));
         Assert.Throws<OperationCanceledException>(() =>
@@ -136,11 +139,18 @@ public sealed class PgBodyFileTests(TestPaths paths)
                 TestContext.Current.CancellationToken);
             Assert.Equal(row.GetProperty("package").GetString(), file.Data.Package);
             Assert.Equal(row.GetProperty("typedSha256").GetString(), CanonicalHash(file.Data));
-            foreach (var resource in file.Data.Resources) Assert.Equal(resource.Sha256, Hash(resource.Bytes));
+            foreach (var resource in file.Data.Resources)
+            {
+                Assert.Equal(resource.Sha256, Hash(resource.Bytes));
+            }
+
             foreach (var atlas in file.Data.Atlases)
             {
                 Assert.Equal(atlas.RgbaSha256, Hash(atlas.Pixels));
-                foreach (var cell in atlas.Cells) Assert.Equal(cell.RgbaSha256, Hash(cell.Pixels));
+                foreach (var cell in atlas.Cells)
+                {
+                    Assert.Equal(cell.RgbaSha256, Hash(cell.Pixels));
+                }
             }
 
             var data = file.Data;
@@ -163,7 +173,11 @@ public sealed class PgBodyFileTests(TestPaths paths)
         using var document =
             JsonDocument.Parse(JsonSerializer.SerializeToUtf8Bytes(data, PgBodyJsonContext.Default.PgBodyData));
         using var buffer = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(buffer)) Write(document.RootElement, writer);
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            Write(document.RootElement, writer);
+        }
+
         return Hash(buffer.ToArray());
 
         static void Write(JsonElement element, Utf8JsonWriter writer)
@@ -182,10 +196,17 @@ public sealed class PgBodyFileTests(TestPaths paths)
             else if (element.ValueKind == JsonValueKind.Array)
             {
                 writer.WriteStartArray();
-                foreach (var item in element.EnumerateArray()) Write(item, writer);
+                foreach (var item in element.EnumerateArray())
+                {
+                    Write(item, writer);
+                }
+
                 writer.WriteEndArray();
             }
-            else element.WriteTo(writer);
+            else
+            {
+                element.WriteTo(writer);
+            }
         }
     }
 
@@ -207,7 +228,10 @@ public sealed class PgBodyFileTests(TestPaths paths)
         {
             Word(clips, pose);
             Word(clips, phase);
-            if (index != 3) clips.AddRange(Enumerable.Repeat((byte)0xa5, 12));
+            if (index != 3)
+            {
+                clips.AddRange(Enumerable.Repeat((byte)0xa5, 12));
+            }
         }
 
         var offsets = new List<byte>();
@@ -227,7 +251,10 @@ public sealed class PgBodyFileTests(TestPaths paths)
         for (var index = 0; index < 18; index++)
         {
             lookup.AddRange([0, index == 0 ? (byte)3 : (byte)0, 0, 1]);
-            if (index == 0) lookup.AddRange([2, 3, 4, 5]);
+            if (index == 0)
+            {
+                lookup.AddRange([2, 3, 4, 5]);
+            }
         }
 
         byte[] indices = [1, 2, 3, 0, 0, 2, 3, 1, 2, 0, 3, 1, 2, 3, 0];
@@ -241,8 +268,15 @@ public sealed class PgBodyFileTests(TestPaths paths)
         orders.AddRange([2, 2, 0, 1, 2, 0, 0]);
         return new Dictionary<int, byte[]>
         {
-            [95] = hierarchy, [96] = lengths, [97] = lookup.ToArray(), [98] = [1, 6, 2, 0, 42, 255, 7, 255, 0],
-            [99] = poses, [100] = offsets.ToArray(), [101] = clips.ToArray(), [102] = atlas, [103] = orders.ToArray()
+            [95] = hierarchy,
+            [96] = lengths,
+            [97] = lookup.ToArray(),
+            [98] = [1, 6, 2, 0, 42, 255, 7, 255, 0],
+            [99] = poses,
+            [100] = offsets.ToArray(),
+            [101] = clips.ToArray(),
+            [102] = atlas,
+            [103] = orders.ToArray()
         };
     }
 

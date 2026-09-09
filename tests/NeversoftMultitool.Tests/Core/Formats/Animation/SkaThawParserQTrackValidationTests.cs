@@ -149,9 +149,14 @@ public sealed class SkaThawParserQTrackValidationTests
         BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x30), (ushort)qSize);
 
         if (qSize > 0)
+        {
             data[QDataOffset] = (byte)header;
+        }
+
         if (qSize > 1)
+        {
             data[QDataOffset + 1] = (byte)(header >> 8);
+        }
 
         return data;
     }
@@ -179,24 +184,36 @@ public sealed class SkaThawParserQTrackValidationTests
     private static void WriteUInt16(byte[] data, int offset, ushort value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), value);
+        }
     }
 
     private static void WriteUInt32(byte[] data, int offset, uint value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(offset), value);
+        }
     }
 
     private static void WriteSingle(byte[] data, int offset, float value, bool bigEndian)
     {
         if (bigEndian)
+        {
             BinaryPrimitives.WriteSingleBigEndian(data.AsSpan(offset), value);
+        }
         else
+        {
             BinaryPrimitives.WriteSingleLittleEndian(data.AsSpan(offset), value);
+        }
     }
 }

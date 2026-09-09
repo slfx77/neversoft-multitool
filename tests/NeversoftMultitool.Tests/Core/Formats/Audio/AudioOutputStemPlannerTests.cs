@@ -41,7 +41,9 @@ public class AudioOutputStemPlannerTests
         Assert.All(forward, static stem => Assert.Matches("^[^/\\\\]+_[0-9a-f]{8}$", stem));
         Assert.Equal(2, new HashSet<string>(forward, StringComparer.OrdinalIgnoreCase).Count);
         for (var i = 0; i < inputs.Length; i++)
+        {
             Assert.Equal(forward[i], reverseByPath[inputs[i].RelativePath]);
+        }
     }
 
     [Fact]
@@ -110,18 +112,10 @@ public class AudioOutputStemPlannerTests
     [InlineData("COM¹.snd", "_COM¹")]
     [InlineData("lPt².vag", "_lPt²")]
     [InlineData("CoM³.track.snd", "_CoM³.track")]
-    public void Plan_WindowsDeviceNamesAreMadeSafe(string fileName, string expectedStem)
-    {
-        var stems = AudioOutputStemPlanner.Plan([new AudioOutputStemInput(fileName, "Sounds/" + fileName)]);
-
-        Assert.Equal([expectedStem], stems);
-    }
-
-    [Theory]
     [InlineData("COM0.snd", "COM0")]
     [InlineData("LPT10.vag", "LPT10")]
     [InlineData("COM⁴.snd", "COM⁴")]
-    public void Plan_NonDeviceNamesRemainUnchanged(string fileName, string expectedStem)
+    public void Plan_WindowsDeviceNamesAreEscapedAndLookalikesRemainUnchanged(string fileName, string expectedStem)
     {
         var stems = AudioOutputStemPlanner.Plan([new AudioOutputStemInput(fileName, "Sounds/" + fileName)]);
 
@@ -193,7 +187,9 @@ public class AudioOutputStemPlannerTests
         });
         Assert.Equal(2, new HashSet<string>(forward, StringComparer.OrdinalIgnoreCase).Count);
         for (var i = 0; i < inputs.Length; i++)
+        {
             Assert.Equal(forward[i], reverseByPath[inputs[i].RelativePath]);
+        }
     }
 
     [Fact]
@@ -270,7 +266,9 @@ public class AudioOutputStemPlannerTests
         finally
         {
             if (Directory.Exists(outputDir))
+            {
                 Directory.Delete(outputDir, true);
+            }
         }
     }
 }

@@ -21,7 +21,9 @@ public sealed class WavWriterTests
         finally
         {
             if (Directory.Exists(outputDirectory))
+            {
                 Directory.Delete(outputDirectory, true);
+            }
         }
     }
 
@@ -41,7 +43,9 @@ public sealed class WavWriterTests
         finally
         {
             if (Directory.Exists(outputDirectory))
+            {
                 Directory.Delete(outputDirectory, true);
+            }
         }
     }
 
@@ -84,7 +88,9 @@ public sealed class WavWriterTests
         finally
         {
             if (Directory.Exists(outputDirectory))
+            {
                 Directory.Delete(outputDirectory, true);
+            }
         }
     }
 
@@ -174,7 +180,9 @@ public sealed class WavWriterTests
         finally
         {
             if (Directory.Exists(outputDirectory))
+            {
                 Directory.Delete(outputDirectory, true);
+            }
         }
     }
 

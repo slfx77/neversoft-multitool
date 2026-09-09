@@ -125,7 +125,7 @@ public static class N64BundleNames
     ///         agrees on rather than a pick among them.
     ///     </para>
     ///     <para>
-    ///         Otherwise it returns null and the bundle keeps its slot. That
+    ///         Otherwise, it returns null and the bundle keeps its slot. That
     ///         matters: content identity CANNOT separate characters built on a
     ///         shared rig — every THPS2 skater has the same 19 part names AND
     ///         the same part positions, so one key covers up to 10 unrelated

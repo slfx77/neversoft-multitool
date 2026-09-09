@@ -385,7 +385,7 @@ internal static class Ps2WorldzoneGeometryWriter
                 }
             }
 
-            seated.Add(bestLift is { } lift && lift > 0f && lift <= maxLift
+            seated.Add(bestLift is > 0f and var lift && lift <= maxLift
                 ? (position with { Y = position.Y + lift }, rotation)
                 : (position, rotation));
         }
@@ -757,11 +757,11 @@ internal static class Ps2WorldzoneGeometryWriter
         foreach (var variant in variants)
         {
             var resolved = QbKey.QbKey.TryResolve(variant.Key);
-            var label = resolved != null
-                ? resolved.StartsWith("NODEFLAG_", StringComparison.OrdinalIgnoreCase)
-                    ? resolved["NODEFLAG_".Length..]
-                    : resolved
-                : $"0x{variant.Key:X8}";
+            var label = resolved ?? $"0x{variant.Key:X8}";
+            if (label.StartsWith("NODEFLAG_", StringComparison.OrdinalIgnoreCase))
+            {
+                label = label["NODEFLAG_".Length..];
+            }
             var id = $"thaw.variant.{(resolved ?? variant.Key.ToString("X8")).ToLowerInvariant()}";
             var isEnabled = visibilityOverrides?.TryGetValue(id, out var selected) == true && selected;
             document.VisibilityGroups.Add(new ModelVisibilityGroup
@@ -867,11 +867,8 @@ internal static class Ps2WorldzoneGeometryWriter
     {
         var min = new Vector3(float.MaxValue);
         var max = new Vector3(float.MinValue);
-        // Single-pass indexed min/max — a Select(v => v.Position) projection would
-        // allocate an enumerator and still need this same reduction.
-        for (var i = 0; i < vertices.Length; i++)
+        foreach (var position in vertices.Select(static vertex => vertex.Position))
         {
-            var position = vertices[i].Position;
             min = Vector3.Min(min, position);
             max = Vector3.Max(max, position);
         }

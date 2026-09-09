@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Gba;
 ///     cart's own precomputed base table, whole-page RLE parts, and one pro's
 ///     outfit plus deck.
 /// </summary>
-public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
+public sealed class GbaS3DRiderTexturePageTests(TestPaths paths)
 {
     public static TheoryData<string, string, int[], int[], int[], int, int> Carts => new()
     {
@@ -37,7 +37,7 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
 
     /// <summary>
     ///     Each cart's profile closes on its own image — the bases are the
-    ///     seed-160 prefix sums of the sizes and they fill the palette exactly —
+    ///     seed-160 prefix sums of the sizes, and they fill the palette exactly —
     ///     and every art stream any option or deck names is one whole RLE page.
     /// </summary>
     [CorpusTheory]
@@ -48,63 +48,71 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var profile = GbaS3DRiderTexturePage.Locate(rom!);
+        var profile = GbaS3DRiderTexturePage.Locate(rom);
         Assert.NotNull(profile);
-        Assert.Equal(code, profile!.GameCode);
-        Assert.Equal(sizes, GbaS3DRiderTexturePage.Sizes(rom!, profile));
-        Assert.Equal(bases, GbaS3DRiderTexturePage.Bases(rom!, profile).Take(6));
+        Assert.Equal(code, profile.GameCode);
+        Assert.Equal(sizes, GbaS3DRiderTexturePage.Sizes(rom, profile));
+        Assert.Equal(bases, GbaS3DRiderTexturePage.Bases(rom, profile).Take(6));
         Assert.Equal(256, bases[5] + sizes[5]);
 
         // The other two profiles do not close on this image.
         foreach (var other in GbaS3DRiderTexturePage.Profiles.Where(p => p != profile))
-            Assert.False(GbaS3DRiderTexturePage.ClosureHolds(rom!, other), other.GameCode);
+        {
+            Assert.False(GbaS3DRiderTexturePage.ClosureHolds(rom, other), other.GameCode);
+        }
 
         Assert.Equal(
             options,
-            Enumerable.Range(0, profile.SlotCount).Select(s => GbaS3DRiderTexturePage.OptionCount(rom!, profile, s)));
+            Enumerable.Range(0, profile.SlotCount).Select(s => GbaS3DRiderTexturePage.OptionCount(rom, profile, s)));
 
         var arts = new HashSet<uint>();
         for (var slot = 0; slot < profile.SlotCount; slot++)
         {
-            for (var i = 0; i < GbaS3DRiderTexturePage.OptionCount(rom!, profile, slot); i++)
+            for (var i = 0; i < GbaS3DRiderTexturePage.OptionCount(rom, profile, slot); i++)
             {
-                var option = GbaS3DRiderTexturePage.ReadOption(rom!, profile, slot, i);
+                var option = GbaS3DRiderTexturePage.ReadOption(rom, profile, slot, i);
                 Assert.NotNull(option);
                 foreach (var part in option.Value.Parts)
+                {
                     arts.Add(part.Art);
+                }
             }
         }
 
         for (var i = 0; i < profile.DeckCount; i++)
         {
-            if (GbaS3DRiderTexturePage.ReadDeckEntry(rom!, profile, i) is { } deck)
+            if (GbaS3DRiderTexturePage.ReadDeckEntry(rom, profile, i) is { } deck)
+            {
                 arts.Add(deck.Art);
+            }
         }
 
         Assert.Equal(distinctArts, arts.Count);
         Assert.All(arts, art =>
         {
-            var pixels = GbaS3DRiderTexturePage.TryReadPartPixels(rom!, art);
+            var pixels = GbaS3DRiderTexturePage.TryReadPartPixels(rom, art);
             Assert.NotNull(pixels);
-            Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, pixels!.Length);
+            Assert.Equal(GbaRiderPage.Size * GbaRiderPage.Size, pixels.Length);
         });
 
         // The first pro's page: body parts in the roster's order plus the deck.
-        var page = GbaS3DRiderTexturePage.TryBuildRider(rom!);
+        var page = GbaS3DRiderTexturePage.TryBuildRider(rom);
         Assert.NotNull(page);
-        Assert.Equal([0, 3, 2, 1, 5], page!.Value.Parts.Select(p => p.PartId));
+        Assert.Equal([0, 3, 2, 1, 5], page.Value.Parts.Select(p => p.PartId));
         Assert.Equal(painted, page.Value.Indices.Count(v => v != 0));
 
         // Every painted texel lies in its own part's palette window, and the
         // window's colours are present.
-        var sizeList = GbaS3DRiderTexturePage.Sizes(rom!, profile);
+        var sizeList = GbaS3DRiderTexturePage.Sizes(rom, profile);
         foreach (var part in page.Value.Parts)
         {
             Assert.Equal(sizeList[part.PartId], part.Colours.Count);
-            for (var i = 0; i < part.Pixels.Length; i++)
+            foreach (var pixel in part.Pixels)
             {
-                if (part.Pixels[i] != 0)
-                    Assert.InRange(part.Pixels[i], 1, sizeList[part.PartId]);
+                if (pixel != 0)
+                {
+                    Assert.InRange(pixel, 1, sizeList[part.PartId]);
+                }
             }
         }
     }
@@ -118,11 +126,11 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
         var rom = Load(build);
         Assert.SkipWhen(rom == null, $"{build} ROM sample not available");
 
-        var models = GbaS3DModel.FindModels(rom!);
+        var models = GbaS3DModel.FindModels(rom);
         var rider = models.First(m => m.Parts.Count > 1);
         var single = models.First(m => m.Parts.Count == 1);
 
-        var textured = Export(rom!, rider);
+        var textured = Export(rom, rider);
         Assert.Single(textured.Textures);
         Assert.All(textured.Materials, m =>
         {
@@ -130,7 +138,7 @@ public sealed class GbaS3dRiderTexturePageTests(TestPaths paths)
             Assert.DoesNotContain("_debug", m.Name, StringComparison.Ordinal);
         });
 
-        var plain = Export(rom!, single);
+        var plain = Export(rom, single);
         Assert.Empty(plain.Textures);
         Assert.All(plain.Materials, m => Assert.EndsWith("_debug", m.Name, StringComparison.Ordinal));
     }

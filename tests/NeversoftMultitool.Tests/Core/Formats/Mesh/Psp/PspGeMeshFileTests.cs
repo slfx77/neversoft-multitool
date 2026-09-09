@@ -168,6 +168,8 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
             Assert.Single(document.Materials);
 
             var (glbBytes, triangleCount) = new GltfModelExporter().BuildGlbBytes(document);
+
+            Assert.NotNull(glbBytes);
             Assert.Equal(1, triangleCount);
             Assert.True(glbBytes.Length > 12);
             Assert.Equal("glTF", Encoding.ASCII.GetString(glbBytes, 0, 4));
@@ -198,7 +200,7 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
             Assert.Single(document.Skeletons);
             var skin = Assert.Single(Assert.Single(document.Meshes).Primitives).Skin;
             Assert.NotNull(skin);
-            var influence = skin!.Influences[0];
+            var influence = skin.Influences[0];
             Assert.Equal(2, influence.Joint0);
             Assert.Equal(3, influence.Joint1);
             Assert.Equal(34, influence.Joint2);
@@ -209,9 +211,11 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
             Assert.Equal(0f, influence.Weight3);
 
             var (glbBytes, triangleCount) = new GltfModelExporter().BuildGlbBytes(document);
+
+            Assert.NotNull(glbBytes);
             Assert.Equal(1, triangleCount);
             Assert.NotNull(glbBytes);
-            var json = ReadGlbJson(glbBytes!);
+            var json = ReadGlbJson(glbBytes);
             using var gltf = JsonDocument.Parse(json);
             var attributes = gltf.RootElement.GetProperty("meshes")[0]
                 .GetProperty("primitives")[0]
@@ -381,9 +385,14 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
 
             supported++;
             if (summary.VertexCount == 0)
+            {
                 validEmpty++;
+            }
             else
+            {
                 nonempty++;
+            }
+
             vertices += summary.VertexCount;
             weightedVertices += summary.WeightedVertexCount;
             primitives += summary.PrimitiveCount;
@@ -422,7 +431,7 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
     {
         var path = paths.FindSampleFile(build, fileName);
         Assert.SkipWhen(path == null, $"{build}/{fileName} not present");
-        var parsed = PspGeMeshFile.Parse(File.ReadAllBytes(path!));
+        var parsed = PspGeMeshFile.Parse(File.ReadAllBytes(path));
 
         Assert.True(parsed.Summary.VertexCount > 0);
         Assert.NotEmpty(parsed.Scene.Sectors);
@@ -523,7 +532,9 @@ public sealed class PspGeMeshFileTests(TestPaths paths)
         ArgumentNullException.ThrowIfNull(joints);
         ArgumentNullException.ThrowIfNull(rawWeights);
         if (joints.Length is < 1 or > 8 || rawWeights.Length != joints.Length)
+        {
             throw new ArgumentException("PSP weighted fixture needs one to eight joint/weight lanes");
+        }
 
         const int displayListOffset = 0x60;
         var displayListCommandCount = joints.Length + 5 + (addUnrelatedCalls ? 2 : 0);

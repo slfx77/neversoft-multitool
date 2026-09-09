@@ -24,7 +24,7 @@ public sealed class PgPoseRendererTests
         var plan = new PgPoseRenderPlan(template.Profile, template.Pose, template.State, view, view,
             template.WorldBounds,
             [], [new PgPoseDraw(0, 0, width, height, cell, turn, mirror, 0, true)]);
-        var pixels = PgPoseRenderer.Render(plan);
+        var pixels = PgPoseRenderer.Render(plan, TestContext.Current.CancellationToken);
         Assert.Equal(expected,
             new string(Enumerable.Range(0, width * height).Select(i => (char)pixels[i * 4]).ToArray()));
     }
@@ -50,9 +50,9 @@ public sealed class PgPoseRendererTests
         }
 
         Assert.Equal(new byte[] { 1, 2, 3, 255, 9, 8, 7, 255, 0x44, 0x55, 0x66, 255, 0x44, 0x55, 0x66, 255 },
-            PgPoseRenderer.Render(Plan(false)));
+            PgPoseRenderer.Render(Plan(false), token: TestContext.Current.CancellationToken));
         Assert.Equal(new byte[] { 1, 2, 3, 255, 9, 8, 7, 255, 9, 8, 7, 255, 9, 8, 7, 255 },
-            PgPoseRenderer.Render(Plan(true)));
+            PgPoseRenderer.Render(Plan(true), token: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -63,14 +63,13 @@ public sealed class PgPoseRendererTests
     {
         var data = PgPoseEvaluatorTests.Fixture(0);
         var profile = Profile();
-        var plan = PgPoseRenderer.Plan(data, profile, new PgPoseState(0, 0, false, x, y, cx, cy), true);
+        var plan = PgPoseRenderer.Plan(data, profile, new PgPoseState(0, 0, false, x, y, cx, cy), true, TestContext.Current.CancellationToken);
         var ordinary = plan.Components.Single(c => c.Component == 0);
-        Assert.Equal(new[] { x, 3990 - y }, ordinary.World);
-        Assert.Equal(new[] { centerX, centerY }, ordinary.Center);
+        Assert.Equal([x, 3990 - y], ordinary.World);
+        Assert.Equal([centerX, centerY], ordinary.Center);
         Assert.Equal(footY, plan.Components.Single(c => c.Component == 8).Center[1]);
         Assert.Equal(boardY, plan.Components.Single(c => c.Component == 14).Center[1]);
-        var reduced = PgPoseRenderer.Plan(data, profile with { FootCenterOffset = 0, Component10Y = 2, OtherY = 1 },
-            new PgPoseState(0, 0, false, x, y, cx, cy), true);
+        var reduced = PgPoseRenderer.Plan(data, profile with { FootCenterOffset = 0, Component10Y = 2, OtherY = 1 }, new PgPoseState(0, 0, false, x, y, cx, cy), true, TestContext.Current.CancellationToken);
         Assert.Equal(centerY + 2, reduced.Components.Single(c => c.Component == 10).Center[1]);
         Assert.Equal(centerY + 1, reduced.Components.Single(c => c.Component == 0).Center[1]);
         Assert.Equal(boardY + 1, reduced.Components.Single(c => c.Component == 8).Center[1]);
@@ -80,7 +79,7 @@ public sealed class PgPoseRendererTests
     public void PlansRetainValidatedCellSnapshotsAndExposeCompleteBounds()
     {
         var data = PgPoseEvaluatorTests.Fixture(0);
-        var plan = PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0));
+        var plan = PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0), token: TestContext.Current.CancellationToken);
         Assert.Equal(plan.Bounds, plan.View);
         Assert.Equal(18, plan.Components.Count);
         var cells = plan.Draws.Select(draw => draw.Cell).Distinct(ReferenceEqualityComparer.Instance).Cast<PgBodyCell>()
@@ -88,15 +87,26 @@ public sealed class PgPoseRendererTests
         Assert.Equal(cells.Sum(cell => (long)cell.Width * cell.Height), plan.RetainedCellPixels);
         Assert.Equal(plan.RetainedCellPixels * 4, plan.RetainedCellBytes);
         Assert.True(plan.Draws.Count > cells.Length); // Repeated components share one owned cell snapshot.
-        var before = PgPoseRenderer.Render(plan);
+        var before = PgPoseRenderer.Render(plan, TestContext.Current.CancellationToken);
         foreach (var atlas in data.Atlases)
         {
-            foreach (var cell in atlas.Cells) Array.Clear(cell.Pixels);
-            foreach (var rectangle in atlas.Rectangles) Array.Clear(rectangle);
+            foreach (var cell in atlas.Cells)
+            {
+                Array.Clear(cell.Pixels);
+            }
+
+            foreach (var rectangle in atlas.Rectangles)
+            {
+                Array.Clear(rectangle);
+            }
         }
 
-        foreach (var resource in data.Resources) Array.Clear(resource.Bytes);
-        Assert.Equal(before, PgPoseRenderer.Render(plan));
+        foreach (var resource in data.Resources)
+        {
+            Array.Clear(resource.Bytes);
+        }
+
+        Assert.Equal(before, PgPoseRenderer.Render(plan, token: TestContext.Current.CancellationToken));
         Assert.Throws<OperationCanceledException>(() => PgPoseRenderer.Render(plan, new CancellationToken(true)));
     }
 
@@ -104,10 +114,8 @@ public sealed class PgPoseRendererTests
     public void RetainedCellsStayCountedOutsideTinyViewportAndUnselectedCellsAreNotCopied()
     {
         var data = PgPoseEvaluatorTests.Fixture(0);
-        var plan = PgPoseRenderer.Plan(data,
-            Profile() with { NativeWidth = 1, NativeHeight = 1, CenterX = 0, CenterY = 0 },
-            new PgPoseState(0, X: 1000, Y: 1000), true);
-        Assert.Equal(4, PgPoseRenderer.Render(plan).Length);
+        var plan = PgPoseRenderer.Plan(data, Profile() with { NativeWidth = 1, NativeHeight = 1, CenterX = 0, CenterY = 0 }, new PgPoseState(0, X: 1000, Y: 1000), true, TestContext.Current.CancellationToken);
+        Assert.Equal(4, PgPoseRenderer.Render(plan, TestContext.Current.CancellationToken).Length);
         Assert.True(plan.RetainedCellPixels > 1);
         Assert.All(plan.Draws, draw => Assert.DoesNotContain(data.Atlases.SelectMany(atlas => atlas.Cells),
             cell => ReferenceEquals(cell.Pixels, draw.Cell.Pixels)));
@@ -123,31 +131,31 @@ public sealed class PgPoseRendererTests
     {
         var data = PgPoseEvaluatorTests.Fixture(0);
         Assert.Throws<InvalidDataException>(() =>
-            PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0, X: 1_000_001)));
+            PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0, X: 1_000_001), token: TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            PgPoseRenderer.Plan(data, Profile() with { Scale = 207 }, new PgPoseState(0)));
+            PgPoseRenderer.Plan(data, Profile() with { Scale = 207 }, new PgPoseState(0), token: TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            PgPoseRenderer.Plan(data, Profile() with { Mode = (PgBodyDrawMode)100 }, new PgPoseState(0)));
+            PgPoseRenderer.Plan(data, Profile() with { Mode = (PgBodyDrawMode)100 }, new PgPoseState(0), token: TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() =>
-            PgPoseRenderer.Plan(data with { Atlases = [] }, Profile(), new PgPoseState(0)));
+            PgPoseRenderer.Plan(data with { Atlases = [] }, Profile(), new PgPoseState(0), token: TestContext.Current.CancellationToken));
         var duplicate = data.Atlases.Concat(data.Atlases).ToArray();
         Assert.Throws<InvalidDataException>(() =>
-            PgPoseRenderer.Plan(data with { Atlases = duplicate }, Profile(), new PgPoseState(0)));
+            PgPoseRenderer.Plan(data with { Atlases = duplicate }, Profile(), new PgPoseState(0), token: TestContext.Current.CancellationToken));
         var atlas = data.Atlases[0];
         atlas.Cells[0].Pixels[3] = 127;
-        var alpha = Assert.Throws<InvalidDataException>(() => PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0)));
+        var alpha = Assert.Throws<InvalidDataException>(() => PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0), token: TestContext.Current.CancellationToken));
         Assert.Contains("transparency", alpha.Message);
         data = PgPoseEvaluatorTests.Fixture(0);
         var joints = data.Joints.ToArray();
         joints[0] = joints[0] with { Maximum = 65535 };
         var bounds = Assert.Throws<InvalidDataException>(() =>
-            PgPoseRenderer.Plan(data with { Joints = joints }, Profile(), new PgPoseState(0)));
+            PgPoseRenderer.Plan(data with { Joints = joints }, Profile(), new PgPoseState(0), token: TestContext.Current.CancellationToken));
         Assert.Contains("image exceeds", bounds.Message);
         Assert.Throws<OperationCanceledException>(() =>
             PgPoseRenderer.Plan(data, Profile(), new PgPoseState(0), token: new CancellationToken(true)));
-        var standalone = PgBodyFile.Parse(PgBodyFileTests.Fixture(), 95, 8, 36);
+        var standalone = PgBodyFile.Parse(PgBodyFileTests.Fixture(), 95, 8, 36, TestContext.Current.CancellationToken);
         Assert.Contains("audited",
-            Assert.Throws<InvalidDataException>(() => PgPoseRenderer.Plan(standalone, new PgPoseState(0))).Message);
+            Assert.Throws<InvalidDataException>(() => PgPoseRenderer.Plan(standalone, new PgPoseState(0), token: TestContext.Current.CancellationToken)).Message);
     }
 
     internal static PgPoseRenderProfile Profile()

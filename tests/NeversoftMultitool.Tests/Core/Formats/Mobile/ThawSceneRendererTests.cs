@@ -12,9 +12,9 @@ public sealed class ThawSceneRendererTests
             stream => Fill(stream, 1, 0, 2, 1, 40, 50, 60, false),
             stream => Fill(stream, 2, 1, 2, 1, 70, 80, 90));
         var view = Render(graphs);
-        Assert.Equal(new[] { 0, 1, 2, 3 }, view.Placements.Select(item => item.Binding.NodeIndex));
+        Assert.Equal([0, 1, 2, 3], view.Placements.Select(item => item.Binding.NodeIndex));
         Assert.False(view.Placements[2].Visible);
-        Assert.Equal(new[] { 1, 3 }, view.Draws.Select(item => item.Placement.NodeIndex));
+        Assert.Equal([1, 3], view.Draws.Select(item => item.Placement.NodeIndex));
         Assert.Equal(new byte[] { 10, 20, 30, 255 }, Pixel(view, 1, 0));
         Assert.Equal(new byte[] { 70, 80, 90, 255 }, Pixel(view, 2, 1));
     }
@@ -39,7 +39,7 @@ public sealed class ThawSceneRendererTests
     {
         var graphs = Scene(6, 1, stream => Image(stream, -2, 0, 5, 1, true));
         var view = Render(graphs);
-        Assert.Equal(new[] { new ThawSceneRectangle(0, 0, 2, 1), new ThawSceneRectangle(2, 0, 2, 1) },
+        Assert.Equal([new ThawSceneRectangle(0, 0, 2, 1), new ThawSceneRectangle(2, 0, 2, 1)],
             view.Draws.Select(item => item.Destination));
         // Native progress restarts at zero after culling a complete column,
         // so the last tile reaches one pixel past the widget's authored edge.
@@ -69,8 +69,7 @@ public sealed class ThawSceneRendererTests
     {
         var graphs = Scene(2, 1, stream => Fill(stream, 1, 0, 1, 1, 9, 8, 7));
         Replace(graphs[0].Nodes[0], "m.ab", 32767);
-        var view = ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0),
-            new ThawSceneRectangle(-32768, 0, 2, 1));
+        var view = ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), new ThawSceneRectangle(-32768, 0, 2, 1), token: TestContext.Current.CancellationToken);
         Assert.Equal(new ThawSceneRectangle(0, 0, 1, 1), Assert.Single(view.Draws).Destination);
         Assert.Equal(new byte[] { 9, 8, 7, 255 }, Pixel(view, 0, 0));
     }
@@ -132,8 +131,7 @@ public sealed class ThawSceneRendererTests
     public void TestLimits_CannotDisableOrRaiseProductionBounds(int canvas, int operations, long raster)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ThawSceneRenderer.Render(Scene(1, 1), new ThawGraphNodeBinding(0, 0),
-                limits: new ThawRenderLimits(canvas, operations, raster)));
+            ThawSceneRenderer.Render(Scene(1, 1), new ThawGraphNodeBinding(0, 0), limits: new ThawRenderLimits(canvas, operations, raster), token: TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -151,10 +149,9 @@ public sealed class ThawSceneRendererTests
             _ => new ThawRenderLimits(2, 100, 3)
         };
         Assert.Throws<InvalidDataException>(() =>
-            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), limits: limits));
+            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), limits: limits, token: TestContext.Current.CancellationToken));
         Assert.Equal(2,
-            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), limits: new ThawRenderLimits(2, 100, 4))
-                .Draws.Count);
+            ThawSceneRenderer.Render(graphs, new ThawGraphNodeBinding(0, 0), limits: new ThawRenderLimits(2, 100, 4), token: TestContext.Current.CancellationToken).Draws.Count);
     }
 
     [Fact]
@@ -177,7 +174,7 @@ public sealed class ThawSceneRendererTests
         Assert.Equal(new ThawGraphNodeBinding(1, 0), draw.Source);
         Assert.Equal(new ThawSceneRectangle(x, y, 1, 1), draw.Destination);
         Assert.Equal(new ThawSceneRectangle(sourceX, 0, 1, 1), draw.SourceRectangle);
-        Assert.Equal(sourceX == 0 ? new byte[] { 255, 0, 0, 255 } : [0, 255, 0, 255], Pixel(view, x, y));
+        Assert.Equal(sourceX == 0 ? [255, 0, 0, 255] : [0, 255, 0, 255], Pixel(view, x, y));
         Assert.Equal(new ThawSceneRectangle(2, 0, 100, 100), view.Placements[1].Rectangle);
     }
 
@@ -201,7 +198,10 @@ public sealed class ThawSceneRendererTests
             Compact(stream, 0);
             Compact(stream, 2);
             foreach (var value in new short[] { 0, 0, 1, 1, 0, 0, 5, 6, 1, 0, 1, 1, -1, 1, 8, 9 })
+            {
                 Compact(stream, value);
+            }
+
             Compact(stream, 2);
             ThawGraphFixture.I32(stream, authoredFrame);
         }, [0]));
@@ -212,7 +212,10 @@ public sealed class ThawSceneRendererTests
         return Pair(ThawGraphFixture.Graph(1, children.Length + 1, stream =>
         {
             Container(stream, 0, 0, width, height, (short)children.Length);
-            foreach (var child in children) child(stream);
+            foreach (var child in children)
+            {
+                child(stream);
+            }
         }, [0]));
     }
 

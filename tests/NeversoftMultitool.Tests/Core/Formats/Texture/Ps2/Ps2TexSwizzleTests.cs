@@ -12,7 +12,7 @@ public class Ps2TexSwizzleTests
     [InlineData(8, 8, false)]
     public void CanConv8to32_UsesDecompiledEligibilityMatrix(int width, int height, bool expected)
     {
-        Assert.Equal(expected, Ps2TexSwizzle.CanConv8to32(width, height));
+        Assert.Equal(expected, Ps2TexSwizzle.CanConv8To32(width, height));
     }
 
     [Theory]
@@ -26,7 +26,9 @@ public class Ps2TexSwizzleTests
         var size = width * height;
         var input = new byte[size];
         for (var i = 0; i < size; i++)
+        {
             input[i] = (byte)(i % 256);
+        }
 
         var result = Ps2TexSwizzle.UnswizzlePsmt8(input, width, height);
 
@@ -51,7 +53,9 @@ public class Ps2TexSwizzleTests
         var bytes = nibbles / 2;
         var input = new byte[bytes];
         for (var i = 0; i < bytes; i++)
+        {
             input[i] = (byte)(i % 256);
+        }
 
         var result = Ps2TexSwizzle.UnswizzlePsmt4(input, width, height);
 
@@ -66,7 +70,9 @@ public class Ps2TexSwizzleTests
         var bytes = width * height / 2;
         var input = new byte[bytes];
         for (var i = 0; i < bytes; i++)
+        {
             input[i] = (byte)(i + 1);
+        }
 
         var result = Ps2TexSwizzle.UnswizzlePsmt4(input, width, height);
 
@@ -82,7 +88,7 @@ public class Ps2TexSwizzleTests
         var rng = new Random(42);
         rng.NextBytes(input);
 
-        // Call twice — second call should use cached mapping
+        // Call twice â€” second call should use cached mapping
         var result1 = Ps2TexSwizzle.UnswizzlePsmt8(input, width, height);
         var result2 = Ps2TexSwizzle.UnswizzlePsmt8(input, width, height);
 
@@ -121,14 +127,14 @@ public class Ps2TexSwizzleTests
     public void UnswizzlePsmt8_DifferentDimensions_ProduceDifferentResults()
     {
         // Ensure different dimensions don't interfere via cache
-        var input128x64 = new byte[128 * 64];
-        var input256x256 = new byte[256 * 256];
+        var input128X64 = new byte[128 * 64];
+        var input256X256 = new byte[256 * 256];
         var rng = new Random(42);
-        rng.NextBytes(input128x64);
-        rng.NextBytes(input256x256);
+        rng.NextBytes(input128X64);
+        rng.NextBytes(input256X256);
 
-        var result1 = Ps2TexSwizzle.UnswizzlePsmt8(input128x64, 128, 64);
-        var result2 = Ps2TexSwizzle.UnswizzlePsmt8(input256x256, 256, 256);
+        var result1 = Ps2TexSwizzle.UnswizzlePsmt8(input128X64, 128, 64);
+        var result2 = Ps2TexSwizzle.UnswizzlePsmt8(input256X256, 256, 256);
 
         Assert.Equal(128 * 64, result1.Length);
         Assert.Equal(256 * 256, result2.Length);
@@ -141,15 +147,21 @@ public class Ps2TexSwizzleTests
         const int width = 128, height = 64;
         var input = new byte[width * height];
         for (var i = 0; i < input.Length; i++)
+        {
             input[i] = (byte)(i % 251); // Use prime to avoid patterns
+        }
 
         var result = Ps2TexSwizzle.UnswizzlePsmt8(input, width, height);
 
         // The result should differ from the input (the swizzle should change positions)
         var differences = 0;
         for (var i = 0; i < input.Length; i++)
+        {
             if (input[i] != result[i])
+            {
                 differences++;
+            }
+        }
 
         Assert.True(differences > input.Length / 2,
             $"Expected significant reordering, but only {differences}/{input.Length} bytes changed");
@@ -162,14 +174,20 @@ public class Ps2TexSwizzleTests
         var bytes = width * height / 2;
         var input = new byte[bytes];
         for (var i = 0; i < bytes; i++)
+        {
             input[i] = (byte)(i % 251);
+        }
 
         var result = Ps2TexSwizzle.UnswizzlePsmt4(input, width, height);
 
         var differences = 0;
         for (var i = 0; i < bytes; i++)
+        {
             if (input[i] != result[i])
+            {
                 differences++;
+            }
+        }
 
         Assert.True(differences > bytes / 2,
             $"Expected significant reordering, but only {differences}/{bytes} bytes changed");

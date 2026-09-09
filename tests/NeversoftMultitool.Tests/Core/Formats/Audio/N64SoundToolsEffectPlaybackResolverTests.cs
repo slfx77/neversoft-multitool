@@ -130,7 +130,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         {
             var romPath = paths.FindSampleFile(expected.Build, expected.Rom);
             Assert.SkipWhen(romPath == null, $"{expected.Build} ROM sample not available");
-            var rom = File.ReadAllBytes(romPath!);
+            var rom = File.ReadAllBytes(romPath);
             Assert.True(N64AssetCarver.TryCarve(rom, out var assets));
             Assert.Equal(expected.Assets, assets.Count);
 
@@ -186,8 +186,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
 
             var cueBanks = N64SfxInspectCommand.SelectCarvedBanks(assets);
             var cues = cueBanks.SelectMany(static source => source.Bank.Records).ToArray();
-            if (expected.ResolvedCueTargets == 0 && expected.ExplicitNoTargetCues == 0 &&
-                expected.DynamicCueTargets == 0)
+            if (expected is { ResolvedCueTargets: 0, ExplicitNoTargetCues: 0, DynamicCueTargets: 0 })
             {
                 Assert.False(N64CompiledSfxAliasMapResolver.TryResolve(
                     boot, fxSources.FxBank.EffectCount, out var absentMap));
@@ -207,7 +206,7 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                             "0E13279B2E559FD1EA027CC8B6E289E0B5FAF3190777B2897E8BCDAFAFDB2378",
                         _ => "871E6AF76CEAAB13E49DA0B826C8890DC48353E4FC7870BF4D3AE9CFF81912B5"
                     },
-                    map!.LookupRoutineSha256);
+                    map.LookupRoutineSha256);
                 Assert.Equal(
                     expected.Rom switch
                     {
@@ -229,13 +228,20 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                 }
 
                 if (expected.Rom == "Tony Hawk's Pro Skater 2 (USA).z64")
+                {
                     AssertThps2RuntimeCueRules(map, cueBanks);
+                }
                 else if (expected.Rom == "Tony Hawk's Pro Skater 3 (USA).z64")
+                {
                     AssertThps3NoTargetCells(map, cueBanks);
+                }
                 else
+                {
                     AssertSpiderManPackedAliasMap(map);
+                }
+
                 var resolutions = cueBanks.SelectMany(source =>
-                    source.Bank.Records.Select(record => map!.Resolve(
+                    source.Bank.Records.Select(record => map.Resolve(
                         record.AliasRaw,
                         source.Source,
                         source.Bank.SerializedSha256))).ToArray();
@@ -461,7 +467,10 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
         Assert.Equal(tableSha256, table.Sha256);
 
         if (cueBanks == null || expectedCueCount == null)
+        {
             return;
+        }
+
         var targetStateCues = cueBanks
             .SelectMany(static source => source.Bank.Records.Select(record => (source, record)))
             .Select(item => map.Resolve(
@@ -469,11 +478,12 @@ public sealed class N64SoundToolsEffectPlaybackResolverTests(TestPaths paths)
                 item.source.Source,
                 item.source.Bank.SerializedSha256))
             .Where(static resolution =>
-                resolution.Status == N64CompiledSfxAliasMapResolver.DynamicOverrideStatus &&
-                resolution.ResolutionBasis ==
-                N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis &&
-                resolution.CompiledTargetRaw.HasValue &&
-                (resolution.CompiledTargetRaw.Value & 0x8000) != 0)
+                resolution is
+                {
+                    Status: N64CompiledSfxAliasMapResolver.DynamicOverrideStatus,
+                    ResolutionBasis: N64CompiledSfxAliasMapResolver.ExecutableTargetStateBranchBasis,
+                    CompiledTargetRaw: { } compiledTarget
+                } && (compiledTarget & 0x8000) != 0)
             .ToArray();
         Assert.Equal(expectedCueCount.Value, targetStateCues.Length);
         Assert.All(targetStateCues, static resolution =>

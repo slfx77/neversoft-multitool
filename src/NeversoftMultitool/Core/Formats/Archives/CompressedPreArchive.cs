@@ -214,15 +214,9 @@ public static class CompressedPreArchive
             var rawData = new byte[actualDataSize];
             stream.ReadExactly(rawData);
 
-            byte[] outputData;
-            if (entry.IsCompressed)
-            {
-                outputData = LzssDecoder.Decode(rawData, (int)entry.Size);
-            }
-            else
-            {
-                outputData = rawData;
-            }
+            var outputData = entry.IsCompressed
+                ? LzssDecoder.Decode(rawData, (int)entry.Size)
+                : rawData;
 
             var exportPath = exportPaths[i];
             var exportDir = Path.GetDirectoryName(exportPath);

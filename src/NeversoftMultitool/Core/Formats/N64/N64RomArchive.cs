@@ -444,10 +444,7 @@ public static class N64RomArchive
         }
     }
 
-    public readonly record struct SubFileTable(int Offset, IReadOnlyList<(int Offset, int Length)> Blocks)
-    {
-        public int DataLength => Blocks.Count == 0 ? 0 : Blocks[^1].Offset + Blocks[^1].Length - Blocks[0].Offset;
-    }
+    public readonly record struct SubFileTable(int Offset, IReadOnlyList<(int Offset, int Length)> Blocks);
 
     public readonly record struct StreamGroup(
         int Index,

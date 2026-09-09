@@ -32,7 +32,9 @@ public sealed class GlbRendererTests
         {
             File.Delete(outputPath);
             if (Directory.Exists(temp))
+            {
                 Directory.Delete(temp, true);
+            }
         }
     }
 
@@ -65,8 +67,7 @@ public sealed class GlbRendererTests
 
     private static byte[] BuildEmptySceneGlb()
     {
-        var json = Encoding.UTF8.GetBytes(
-            "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{}]}");
+        var json = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{}]}"u8.ToArray();
         var paddedJsonLength = (json.Length + 3) & ~3;
         var data = new byte[12 + 8 + paddedJsonLength];
 

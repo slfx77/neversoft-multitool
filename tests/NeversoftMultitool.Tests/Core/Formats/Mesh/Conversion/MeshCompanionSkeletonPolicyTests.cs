@@ -121,7 +121,7 @@ public sealed class MeshCompanionSkeletonPolicyTests
         return stream.ToArray();
     }
 
-    private static void WithTemporaryDirectory(Action<string> action)
+    private static void WithTemporaryDirectory([JetBrains.Annotations.InstantHandle] Action<string> action)
     {
         var directory = Path.Combine(
             Path.GetTempPath(), "nmt-skeleton-policy-" + Guid.NewGuid().ToString("N"));

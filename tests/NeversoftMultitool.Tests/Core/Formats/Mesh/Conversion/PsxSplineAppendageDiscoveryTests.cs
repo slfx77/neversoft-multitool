@@ -47,7 +47,9 @@ public sealed class PsxSplineAppendageDiscoveryTests
         }
 
         if (scenario == "translation-diverges")
+        {
             animation.Channels[0, 3, 1]++;
+        }
 
         var evidence = scenario == "no-animation"
             ? Array.Empty<PsxAnimation>()
@@ -107,11 +109,15 @@ public sealed class PsxSplineAppendageDiscoveryTests
             {
                 channels[tip, 0, frame] = (short)(frame + 1);
                 for (var channel = 3; channel < PsxAnimation.ChannelsPerBone; channel++)
+                {
                     channels[tip, channel, frame] = (short)(100 * channel + frame);
+                }
             }
 
             for (var channel = 3; channel < PsxAnimation.ChannelsPerBone; channel++)
+            {
                 channels[endpointIndex, channel, frame] = (short)(100 * channel + frame);
+            }
         }
 
         return (file, new PsxAnimation

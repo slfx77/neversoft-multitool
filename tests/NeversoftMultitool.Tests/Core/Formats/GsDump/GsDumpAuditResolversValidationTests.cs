@@ -25,7 +25,7 @@ public sealed class GsDumpAuditResolversValidationTests
         Assert.True(GsDumpAuditResolvers.HasEmbeddedScreenshot(dump));
         var reference = GsDumpAuditResolvers.LoadReferencePixels(dump, null);
         Assert.NotNull(reference);
-        Assert.Equal(1, reference!.Width);
+        Assert.Equal(1, reference.Width);
         Assert.Equal(1, reference.Height);
         Assert.Equal(new byte[] { 1, 2, 3, 255 }, reference.Pixels);
     }

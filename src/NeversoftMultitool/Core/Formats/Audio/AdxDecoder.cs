@@ -21,6 +21,7 @@ public static class AdxDecoder
             var header = ReadHeader(reader);
             if (header == null ||
                 header.Encoding != 3 ||
+                header.BitsPerSample != 4 ||
                 header.BlockSize <= 2 ||
                 header.ChannelCount == 0 ||
                 header.SampleRate <= 0 ||
@@ -94,6 +95,14 @@ public static class AdxDecoder
         if (header.Encoding != 3)
         {
             return new AudioConvertResult { ErrorMessage = $"Unsupported ADX encoding type: {header.Encoding}" };
+        }
+
+        if (header.BitsPerSample != 4)
+        {
+            return new AudioConvertResult
+            {
+                ErrorMessage = $"Unsupported ADX bits per sample: {header.BitsPerSample}"
+            };
         }
 
         if (header.BlockSize <= 2)

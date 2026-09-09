@@ -1,4 +1,4 @@
-﻿namespace NeversoftMultitool.Core.Formats.Texture.Ngc;
+namespace NeversoftMultitool.Core.Formats.Texture.Ngc;
 
 internal readonly record struct NgcTexEntry(
     uint Magic,

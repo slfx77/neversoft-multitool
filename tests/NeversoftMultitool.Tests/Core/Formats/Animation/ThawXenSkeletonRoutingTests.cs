@@ -208,7 +208,9 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 
@@ -266,7 +268,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         Assert.Equal(xenClipData, File.ReadAllBytes(ps3ClipPath));
 
         // CAS_BODY owns the model→target-rig edge on both platforms. This is a
-        // direct serialized association, not a basename or bone-count guess.
+        // direct association serialized in the source, not a basename or bone-count guess.
         var meshName = "models/Skater_Pro/pro_hawk.skin"u8;
         ReadOnlySpan<byte> targetRigKey = [0x00, 0x59, 0xB5, 0x61];
         foreach (var casPath in new[] { xenCasPath, ps3CasPath })
@@ -490,7 +492,9 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 
@@ -545,7 +549,9 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 
@@ -581,7 +587,6 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
                     skinPath,
                     null,
                     null,
-                    null,
                     cancellationToken: TestContext.Current.CancellationToken);
                 Assert.Equal(1, exitCode);
                 Assert.False(Directory.Exists(output));
@@ -589,7 +594,9 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             finally
             {
                 if (Directory.Exists(output))
+                {
                     Directory.Delete(output, true);
+                }
             }
         }
     }
@@ -604,7 +611,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
 
         SkaAnimationSourceRig sourceRig;
         using (var catalog = ArchiveSourceRigCatalog.Open(
-                   archivePath!, TestContext.Current.CancellationToken))
+                   archivePath, TestContext.Current.CancellationToken))
         {
             Assert.Equal(10, catalog.Candidates.Count);
             var candidate = Assert.Single(catalog.Candidates, static item =>
@@ -676,7 +683,9 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         finally
         {
             if (Directory.Exists(output))
+            {
                 Directory.Delete(output, true);
+            }
         }
     }
 

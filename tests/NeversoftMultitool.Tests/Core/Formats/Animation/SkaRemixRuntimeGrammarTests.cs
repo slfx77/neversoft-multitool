@@ -99,7 +99,7 @@ public sealed class SkaRemixRuntimeGrammarTests(TestPaths paths)
 
         // The consumer reloads each component with signed LH, converts to float,
         // multiplies by IEEE 0x38800000 (=1/16384), and reconstructs W with the
-        // header's sign. Thus high-bit compact bytes are negative components.
+        // header's sign. Thus, high-bit compact bytes are negative components.
         AssertInstructions(data, "signed component expansion and W sign",
             (0x16B64, 0x84A70002u), // lh a3,2(a1)
             (0x16B68, 0x84A60004u), // lh a2,4(a1)

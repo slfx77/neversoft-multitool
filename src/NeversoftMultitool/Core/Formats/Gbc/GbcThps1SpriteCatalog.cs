@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using JetBrains.Annotations;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -13,7 +14,7 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 public sealed class GbcThps1SpriteCatalog
 {
     public const string SupportedSha256 = GbcThps1ScreenCatalog.SupportedSha256;
-    public const int ContextCount = 7;
+    // The source ROM contains seven sprite contexts.
     public const int RenderableFrameCount = 386;
 
     public const string RasterPolicy =
@@ -132,7 +133,13 @@ public sealed class GbcThps1SpriteCatalog
             {
                 token.ThrowIfCancellationRequested();
                 var offset = At(offsets.RomOffset + index * 2, 2);
-                var bank = mode < 2 ? 16 : (mode == 2 ? 0x1D : 0x1F) + (index >= 64 ? 1 : 0);
+                var modeBank = mode == 2 ? 0x1D : 0x1F;
+                var bank = (mode, index) switch
+                {
+                    ( < 2, _) => 16,
+                    (_, >= 64) => modeBank + 1,
+                    _ => modeBank
+                };
                 var data = Far((byte)bank, U16(basePointer.RomOffset) + U16(offset.RomOffset), mode < 2 ? 192 : 256);
                 art[index] = new ArtRecord(index, data, null, basePointer, offset, destination, 0, 0x8000);
                 frames[index] = BoundFrame(index, group, index, 0, art[index], 1);
@@ -183,7 +190,7 @@ public sealed class GbcThps1SpriteCatalog
             var at = descriptor.RomOffset;
             var data = Far((byte)(rom[at + 1] & 127), U16(at + 2), rom[at] * 16);
             var art = new ArtRecord(menu.Transfer, data, descriptor, null, null, null, rom[at + 1] >> 7, U16(at + 4));
-            var table = new ArtTable(contextIndex, descriptor, Array.AsReadOnly(new[] { art }));
+            var table = new ArtTable(contextIndex, descriptor, Array.AsReadOnly<ArtRecord>([art]));
             artTables.Add(table);
             var frames = menu.Selectors
                 .Select((selector, index) => BoundFrame(index, 1, selector, menu.PaletteAdds[index], art, 8)).ToArray();
@@ -193,11 +200,11 @@ public sealed class GbcThps1SpriteCatalog
             AddPalette(palettes, contextIndex, 0, raw, menu.Repack);
             contexts.Add(new Context(contextIndex, $"menu_map_{menu.Map:D2}", null, null, 1, table,
                 Array.AsReadOnly(frames), 1,
-                Array.AsReadOnly(new[]
-                {
+                Array.AsReadOnly<SourceEvidence>(
+                [
                     new SourceEvidence("transferCommand", command),
                     new SourceEvidence("paletteCommand", paletteCommand), new SourceEvidence("palettePointer", pointer)
-                }),
+                ]),
                 "Only source frame/palette-add pairs independently observed in this natural menu context; appearance selector0 means its one bound source palette"));
         }
 
@@ -210,16 +217,16 @@ public sealed class GbcThps1SpriteCatalog
         }
 
         ScriptClips = Array.AsReadOnly(BuildClips());
-        SourceTables = Array.AsReadOnly(new[]
-        {
+        SourceTables = Array.AsReadOnly<SourceTable>(
+        [
             new SourceTable("groupRoots", At(0x81FB, 16), 2, 8),
             new SourceTable("objectTemplatePointers", At(0x91EF, 100), 2, 50),
             new SourceTable("objectTemplates", At(0x9253, 550), 11, 50),
             new SourceTable("smallAppearancePalettes", At(0x118B1, 80), 8, 10),
             new SourceTable("largeAppearancePalettes", At(0x1781C, 80), 8, 10)
-        });
-        Evidence = Array.AsReadOnly(new[]
-        {
+        ]);
+        Evidence = Array.AsReadOnly<SourceEvidence>(
+        [
             new SourceEvidence("cgbAssembler", At(0x8000, 0x16F)),
             new SourceEvidence("frameLoopAndDmaOrdering", At(0x26C, 0x307 - 0x26C)),
             new SourceEvidence("objectTemplateConsumer", At(0x3179, 0x31D0 - 0x3179)),
@@ -227,7 +234,7 @@ public sealed class GbcThps1SpriteCatalog
             new SourceEvidence("largeMode2Request", At(0x177A0, 0x58)),
             new SourceEvidence("paletteRepackAndDirectCopy", At(0x10710, 0x9A)),
             new SourceEvidence("generalScriptDispatcher", At(0x2C7C, 0x2D24 - 0x2C7C))
-        });
+        ]);
     }
 
     public string RomSha256 => SupportedSha256;
@@ -302,16 +309,16 @@ public sealed class GbcThps1SpriteCatalog
                 for (var y = 0; y < 16; y++)
                 {
                     for (var x = 0; x < 8; x++)
-                {
-                    var color = indices[((flags & 64) != 0 ? 15 - y : y) * 8 + ((flags & 32) != 0 ? 7 - x : x)];
-                    if (color == 0)
+                    {
+                        var color = indices[((flags & 64) != 0 ? 15 - y : y) * 8 + ((flags & 32) != 0 ? 7 - x : x)];
+                        if (color == 0)
                         {
                             continue;
                         }
 
                         image[x0 + x, y0 + y] = GbcGraphics.DecodeColor(
                         BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan((flags & 7) * 8 + color * 2, 2)));
-                }
+                    }
                 }
             }
 
@@ -458,7 +465,12 @@ public sealed class GbcThps1SpriteCatalog
                 }
 
                 commands.Add(new ScriptCommand(opcode, value, At(at, size),
-                    opcode == 0 ? "stop" : opcode == 2 ? "waitObjectUpdates" : "requestArtFrame"));
+                    opcode switch
+                    {
+                        0 => "stop",
+                        2 => "waitObjectUpdates",
+                        _ => "requestArtFrame"
+                    }));
                 at += size;
             }
 
@@ -544,6 +556,7 @@ public sealed class GbcThps1SpriteCatalog
 
     public sealed record Group(int Index, Source RootPointer, Source Source, IReadOnlyList<FrameReference> Frames)
     {
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public string ExtentPolicy =>
             "Structural pointer partition, not a count of reachable animations; groups4..7 share a table";
     }
@@ -566,6 +579,7 @@ public sealed class GbcThps1SpriteCatalog
     {
         public int Group => Flags & 15;
 
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public string InitializationPolicy =>
             "Native 11-byte constructor fields only; unspecified object bytes are not assumed cleared";
     }
@@ -581,8 +595,11 @@ public sealed class GbcThps1SpriteCatalog
         ushort VramAddress)
     {
         public int DecodedBytes => StoredSource.Bytes;
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public int UploadedBytes => StoredSource.Bytes;
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public string StoredKind => "rawTiles";
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public string DecodedSha256 => StoredSource.Sha256;
     }
 
@@ -602,11 +619,13 @@ public sealed class GbcThps1SpriteCatalog
         int PixelWidth,
         int PixelHeight)
     {
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public int PieceFrameAddress => Template.Address;
         public int PixelOriginOffsetX => MinimumOamOffsetX - 8;
         public int PixelOriginOffsetY => MinimumOamOffsetY - 16;
         public int ObjectAnchorX => -PixelOriginOffsetX;
         public int ObjectAnchorY => -PixelOriginOffsetY;
+        [UsedImplicitly] // Serialized by GbcSpritesThps1JsonContext.
         public string CoordinatePolicy => AnchorPolicy;
         public string Identifier => $"group{Group}_frame{SourceFrameIndex:D3}_palette{PaletteAdd}";
     }
@@ -617,7 +636,6 @@ public sealed class GbcThps1SpriteCatalog
         public int PixelOriginOffsetY => MinimumOamOffsetY - 16;
         public int ObjectAnchorX => -PixelOriginOffsetX;
         public int ObjectAnchorY => -PixelOriginOffsetY;
-        public string CoordinatePolicy => AnchorPolicy;
     }
 
     public sealed record Context(

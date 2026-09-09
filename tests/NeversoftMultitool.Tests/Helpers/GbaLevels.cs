@@ -32,12 +32,12 @@ internal static class GbaLevels
 
     private static bool IsEntityLayer(ModelMesh mesh)
     {
-        return (mesh.Name ?? string.Empty).StartsWith("entity__", StringComparison.Ordinal);
+        return mesh.Name.StartsWith("entity__", StringComparison.Ordinal);
     }
 
     private static bool IsRailLayer(ModelMesh mesh)
     {
-        return (mesh.Name ?? string.Empty).StartsWith("rails__", StringComparison.Ordinal);
+        return mesh.Name.StartsWith("rails__", StringComparison.Ordinal);
     }
 
     /// <summary>The visibility group with this id.</summary>

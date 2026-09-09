@@ -9,8 +9,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Nds;
 ///     effects inside the GOB container and <c>STRM</c> music inside the cart's
 ///     <c>SDAT</c> sound archive.
 ///     The corpus checks lean on an identity the format itself asserts — a STRM's
-///     block table has to reproduce its declared sample count, and a decode has to
-///     produce exactly that many frames — so a mis-read field cannot pass.
+///     block table has to reproduce its declared sample count, and a decoder has to
+///     produce exactly that many frames — so a misread field cannot pass.
 /// </summary>
 public sealed class NdsAudioTests(TestPaths paths)
 {
@@ -80,16 +80,19 @@ public sealed class NdsAudioTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Sk8landBuild, Sk8landRom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath("vvobj/generated/gob/main.gob")!);
         Assert.NotNull(gob);
 
         var waves = 0;
         var samples = 0L;
-        foreach (var entry in gob!.Entries)
+        foreach (var entry in gob.Entries)
         {
             if (!entry.Name.EndsWith(".swav", StringComparison.Ordinal))
+            {
                 continue;
+            }
+
             var swav = SwavFile.Parse(gob.ReadEntry(entry));
             // The whole corpus is wave type 2 at a sane rate.
             Assert.Equal(NitroWaveType.Adpcm, swav.WaveType);
@@ -110,11 +113,11 @@ public sealed class NdsAudioTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Sk8landBuild, Sk8landRom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         var sdatEntry = cart!.FindByPath(SdatPath);
         Assert.NotNull(sdatEntry);
 
-        var sdat = cart.ReadEntry(sdatEntry!);
+        var sdat = cart.ReadEntry(sdatEntry);
         Assert.True(SdatArchive.IsSdat(sdat));
 
         var members = SdatArchive.BuildFileList(sdat);
@@ -153,22 +156,29 @@ public sealed class NdsAudioTests(TestPaths paths)
         var romPath = paths.FindSampleFile(Sk8landBuild, Sk8landRom);
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         Assert.NotNull(cart);
 
         var waves = 0;
         var tracks = 0;
-        foreach (var entry in cart!.Entries)
+        foreach (var entry in cart.Entries)
         {
             using var nested = cart.TryOpenNested(entry);
             if (nested == null)
+            {
                 continue;
+            }
+
             foreach (var member in nested.Entries)
             {
                 if (member.Name.EndsWith(".swav", StringComparison.Ordinal))
+                {
                     waves++;
+                }
                 else if (member.Name.EndsWith(".strm", StringComparison.Ordinal))
+                {
                     tracks++;
+                }
             }
         }
 

@@ -1,3 +1,4 @@
+using JetBrains.Annotations;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
@@ -117,6 +118,8 @@ internal static class N64SoundToolsBankJsonExporter
         return bytes.Select(static value => (int)value).ToArray();
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class Manifest
     {
         public required string Schema { get; init; }
@@ -133,6 +136,8 @@ internal static class N64SoundToolsBankJsonExporter
         public required WaveManifest[] Waves { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class PointerBankManifest
     {
         public required int SerializedSize { get; init; }
@@ -148,6 +153,8 @@ internal static class N64SoundToolsBankJsonExporter
         public required int[] OuterTrailingPadding { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class BaseNoteManifest
     {
         public required byte Raw { get; init; }
@@ -155,18 +162,24 @@ internal static class N64SoundToolsBankJsonExporter
         public required sbyte RuntimeBasePitchOffsetSemitones { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class FineTuneManifest
     {
         public required int[] Raw { get; init; }
         public required sbyte FineTuneCents { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class WaveBankManifest
     {
         public required int SerializedSize { get; init; }
         public required int[] TrailingPadding { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class WaveManifest
     {
         public required int Index { get; init; }
@@ -192,6 +205,8 @@ internal static class N64SoundToolsBankJsonExporter
         public required LoopManifest? Loop { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class BookManifest
     {
         public required int Order { get; init; }
@@ -199,6 +214,8 @@ internal static class N64SoundToolsBankJsonExporter
         public required short[] Coefficients { get; init; }
     }
 
+    // Public getters form the JSON manifest and are read by System.Text.Json.
+    [UsedImplicitly(ImplicitUseKindFlags.Access, ImplicitUseTargetFlags.Members)]
     private sealed class LoopManifest
     {
         public required uint Start { get; init; }

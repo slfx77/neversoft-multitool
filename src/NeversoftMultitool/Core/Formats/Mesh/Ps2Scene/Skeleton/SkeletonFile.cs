@@ -316,6 +316,6 @@ public static class SkeletonFile
             return -1;
         }
 
-        return nameToIndex.TryGetValue(parentChecksum, out var pi) ? pi : -1;
+        return nameToIndex.GetValueOrDefault(parentChecksum, -1);
     }
 }

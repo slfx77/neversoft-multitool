@@ -158,13 +158,20 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
         var root = RequireRoot();
         var expected = new Dictionary<string, (int Empty, int Exact, int Half, int Full, int Missing)>
         {
-            ["alc"] = (166, 160, 361, 361, 54), ["cnv"] = (270, 193, 478, 478, 1),
-            ["hof"] = (151, 126, 397, 398, 0), ["jnk"] = (471, 624, 767, 767, 10),
-            ["kon"] = (471, 212, 527, 527, 0), ["lon"] = (366, 305, 732, 732, 7),
-            ["motox"] = (0, 77, 368, 368, 0), ["sch"] = (275, 219, 675, 675, 2),
-            ["sf2"] = (218, 323, 728, 728, 4), ["sk4ed2_shell"] = (337, 3, 3, 3, 0),
-            ["sk4ed2"] = (0, 160, 175, 175, 40), ["sk4ed_shell"] = (113, 96, 128, 128, 0),
-            ["sk4ed"] = (0, 160, 175, 175, 40), ["skateshop"] = (26, 61, 231, 231, 0),
+            ["alc"] = (166, 160, 361, 361, 54),
+            ["cnv"] = (270, 193, 478, 478, 1),
+            ["hof"] = (151, 126, 397, 398, 0),
+            ["jnk"] = (471, 624, 767, 767, 10),
+            ["kon"] = (471, 212, 527, 527, 0),
+            ["lon"] = (366, 305, 732, 732, 7),
+            ["motox"] = (0, 77, 368, 368, 0),
+            ["sch"] = (275, 219, 675, 675, 2),
+            ["sf2"] = (218, 323, 728, 728, 4),
+            ["sk4ed2_shell"] = (337, 3, 3, 3, 0),
+            ["sk4ed2"] = (0, 160, 175, 175, 40),
+            ["sk4ed_shell"] = (113, 96, 128, 128, 0),
+            ["sk4ed"] = (0, 160, 175, 175, 40),
+            ["skateshop"] = (26, 61, 231, 231, 0),
             ["zoo"] = (237, 207, 538, 538, 2)
         };
         foreach (var fixture in Fixtures)
@@ -194,24 +201,49 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
                 {
                     var cell = Cell(vertex);
                     for (var x = -1; x <= 1; x++)
-                    for (var y = -1; y <= 1; y++)
-                    for (var z = -1; z <= 1; z++)
                     {
-                        if (!grid.TryGetValue((cell.X + x, cell.Y + y, cell.Z + z), out var points)) continue;
-                        foreach (var point in points)
+                        for (var y = -1; y <= 1; y++)
                         {
-                            var delta = Vector3.Abs(vertex - point);
-                            closest = MathF.Min(closest, MathF.Max(MathF.Max(delta.X, delta.Y), delta.Z));
+                            for (var z = -1; z <= 1; z++)
+                            {
+                                if (!grid.TryGetValue((cell.X + x, cell.Y + y, cell.Z + z), out var points))
+                                {
+                                    continue;
+                                }
+
+                                foreach (var point in points)
+                                {
+                                    var delta = Vector3.Abs(vertex - point);
+                                    closest = MathF.Min(closest, MathF.Max(MathF.Max(delta.X, delta.Y), delta.Z));
+                                }
+                            }
                         }
                     }
 
-                    if (closest == 0) break;
+                    if (closest.Equals(0f))
+                    {
+                        break;
+                    }
                 }
 
-                if (closest == 0) observed.Exact++;
-                if (closest <= 1f / 32) observed.Half++;
-                if (closest <= 1f / 16) observed.Full++;
-                else observed.Missing++;
+                if (closest.Equals(0f))
+                {
+                    observed.Exact++;
+                }
+
+                if (closest <= 1f / 32)
+                {
+                    observed.Half++;
+                }
+
+                if (closest <= 1f / 16)
+                {
+                    observed.Full++;
+                }
+                else
+                {
+                    observed.Missing++;
+                }
             }
 
             Assert.Equal(expected[fixture.Owner], observed);
@@ -275,7 +307,10 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
                 Assert.Equal(fixture.EmittedTriangles, CountEmitted(component.Scene));
                 Assert.Equal(entry.OuterShellName != null && component.OwnerName.Equals(entry.LevelName,
                     StringComparison.OrdinalIgnoreCase), component.IsDictionary);
-                if (component.IsDictionary) dictionaryCount++;
+                if (component.IsDictionary)
+                {
+                    dictionaryCount++;
+                }
             }
 
             componentCount += components.Count;
@@ -345,15 +380,19 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
             var data = File.ReadAllBytes(ScenePath(root, owner));
             var render = Ps2GeomFile.Parse(data);
             var collision = ColFile.Parse(ReadCollision(root, fixture));
-            Assert.True(Thps4Ps2CollisionAlignment.Matches(data, render, collision, out var matched));
+            Assert.True(Thps4Ps2CollisionAlignment.Matches(data, render, collision, out var matched, cancellationToken: TestContext.Current.CancellationToken));
             Assert.Equal(collision.Objects.Length, matched);
             // The four editor assets contain no collision-only objects. Unlike
             // several ordinary levels' source objects, their raw COL
             // vertices stay within half a 1/16-unit quantization step of the
             // authored object boxes. This is evidence, not a universal gate.
             foreach (var obj in collision.Objects)
-            foreach (var position in obj.Vertices)
-                AssertContained(position, obj.BBoxMin, obj.BBoxMax, 1f / 32f);
+            {
+                foreach (var position in obj.Vertices)
+                {
+                    AssertContained(position, obj.BBoxMin, obj.BBoxMax, 1f / 32f);
+                }
+            }
         }
     }
 
@@ -361,12 +400,12 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
     public void Alignment_AcceptsExactIdentityAndOneUlpButNotTwoUlps()
     {
         var (raw, render, collision) = Synthetic();
-        Assert.True(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count));
+        Assert.True(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(1, count);
         Assert.True(Thps4Ps2CollisionAlignment.Matches(raw, render,
-            SyntheticCollision(new Vector3(-MathF.BitIncrement(1f), -1, -1)), out _));
+            SyntheticCollision(new Vector3(-MathF.BitIncrement(1f), -1, -1)), out _, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render,
-            SyntheticCollision(new Vector3(-MathF.BitIncrement(MathF.BitIncrement(1f)), -1, -1)), out count));
+            SyntheticCollision(new Vector3(-MathF.BitIncrement(MathF.BitIncrement(1f)), -1, -1)), out count, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, count);
     }
 
@@ -387,7 +426,7 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
     {
         var (raw, render, collision) = Synthetic();
         BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(offset), value);
-        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count));
+        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, count);
     }
 
@@ -396,14 +435,14 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
     {
         var (raw, render, collision) = Synthetic();
         var duplicate = new ColScene { Version = 8, Objects = [collision.Objects[0], collision.Objects[0]] };
-        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, duplicate, out _));
+        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, duplicate, out _, cancellationToken: TestContext.Current.CancellationToken));
         var empty = new Ps2GeomScene { Leaves = [] };
-        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, empty, collision, out _));
+        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, empty, collision, out _, cancellationToken: TestContext.Current.CancellationToken));
         render.Leaves[0].Vertices[0] = Vertex(new Vector3(float.NaN, 0, 0));
-        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out _));
+        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out _, cancellationToken: TestContext.Current.CancellationToken));
         (raw, render, collision) = Synthetic();
         collision.Objects[0].Vertices[0] = new Vector3(float.PositiveInfinity, 0, 0);
-        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out _));
+        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out _, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -425,8 +464,11 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
     {
         var (raw, render, collision) = Synthetic();
         for (var index = 0; index < collision.Objects[0].Vertices.Length; index++)
+        {
             collision.Objects[0].Vertices[index] += new Vector3(offset, 0, 0);
-        Assert.Equal(accepted, Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count));
+        }
+
+        Assert.Equal(accepted, Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(accepted ? 1 : 0, count);
     }
 
@@ -435,9 +477,12 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
     {
         var (raw, render, collision) = Synthetic();
         for (var index = 0; index < render.Leaves[0].Vertices.Length; index++)
+        {
             render.Leaves[0].Vertices[index] =
                 Vertex(render.Leaves[0].Vertices[index].Position + new Vector3(100, 0, 0));
-        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count));
+        }
+
+        Assert.False(Thps4Ps2CollisionAlignment.Matches(raw, render, collision, out var count, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Equal(0, count);
     }
 
@@ -457,11 +502,23 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
             var child = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset + 32));
             var sibling = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset + 40));
             var lod = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(offset + 76));
-            if (lod != -1) pending.Push((lod, current.Owner));
-            if (sibling != -1) pending.Push((sibling, current.Owner));
+            if (lod != -1)
+            {
+                pending.Push((lod, current.Owner));
+            }
+
+            if (sibling != -1)
+            {
+                pending.Push((sibling, current.Owner));
+            }
+
             if ((flags & 2) == 0)
             {
-                if (child != -1) pending.Push((child, owner));
+                if (child != -1)
+                {
+                    pending.Push((child, owner));
+                }
+
                 continue;
             }
 
@@ -499,7 +556,9 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
                 var offset = vertexBase + (firstVertex + vertex) * 16;
                 Assert.Equal(ReadVector(data, offset), obj.Vertices[vertex]);
                 for (var channel = 0; channel < 4; channel++)
+                {
                     Assert.Equal(data[offset + 12 + channel], obj.VertexColorsRgba[vertex * 4 + channel]);
+                }
             }
 
             var small = data[header + 10] == 1;
@@ -641,7 +700,10 @@ public sealed class Thps4Ps2PackagedCollisionCorpusTests(TestPaths paths)
         {
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(offset + 12), 2);
             for (var axis = 0; axis < 3; axis++)
+            {
                 BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(offset + 16 + axis * 4), 1);
+            }
+
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(offset + 40), -1);
             BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(offset + 76), -1);
         }

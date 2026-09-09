@@ -16,7 +16,7 @@ public static class ZodiacNativeCommand
     {
         var input = new Argument<string>("input") { Description = "Tony Hawk 4.prc from the Zodiac release" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "Output directory for native records, masks and source manifest" };
+        { Description = "Output directory for native records, masks and source manifest" };
         var sceneArt = new Option<string?>("--scene-art")
         {
             Description = "Optional matching THSL.dat: export eight original scene PNGs with source-projected rail SVGs"
@@ -27,12 +27,15 @@ public static class ZodiacNativeCommand
         command.Options.Add(output);
         command.Options.Add(sceneArt);
         command.SetAction((result, token) => Task.FromResult(Execute(result.GetValue(input)!, result.GetValue(output),
-            token, result.GetValue(sceneArt))));
+            token: token, sceneArt: result.GetValue(sceneArt))));
         return command;
     }
 
-    internal static int Execute(string input, string? outputDirectory, CancellationToken token = default,
-        string? sceneArt = null)
+    internal static int Execute(
+        string input,
+        string? outputDirectory,
+        string? sceneArt = null,
+        CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -421,9 +424,9 @@ public static class ZodiacNativeCommand
         foreach (var directory in directories)
         {
             foreach (var path in Directory.EnumerateFiles(directory))
-        {
-            token.ThrowIfCancellationRequested();
-            if (!files.Add(path))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!files.Add(path))
                 {
                     continue;
                 }
@@ -434,7 +437,7 @@ public static class ZodiacNativeCommand
                 }
 
                 totalBytes += new FileInfo(path).Length;
-            if (totalBytes > 512L * 1024 * 1024)
+                if (totalBytes > 512L * 1024 * 1024)
                 {
                     throw new InvalidDataException("Zodiac adjacent-source inventory exceeds 512 MiB");
                 }

@@ -3,12 +3,12 @@ namespace NeversoftMultitool.Core.Formats.Texture.Ps2;
 internal static class Ps2GsVramTables
 {
     internal static readonly int[] Block32 =
-    {
+    [
         0, 1, 4, 5, 16, 17, 20, 21,
         2, 3, 6, 7, 18, 19, 22, 23,
         8, 9, 12, 13, 24, 25, 28, 29,
         10, 11, 14, 15, 26, 27, 30, 31
-    };
+    ];
 
     internal static readonly int[,] ColumnOffset32 =
     {
@@ -23,7 +23,7 @@ internal static class Ps2GsVramTables
     };
 
     internal static readonly int[] Block16 =
-    {
+    [
         0, 2, 8, 10,
         1, 3, 9, 11,
         4, 6, 12, 14,
@@ -32,10 +32,10 @@ internal static class Ps2GsVramTables
         17, 19, 25, 27,
         20, 22, 28, 30,
         21, 23, 29, 31
-    };
+    ];
 
     internal static readonly int[] Block16S =
-    {
+    [
         0, 2, 16, 18,
         1, 3, 17, 19,
         8, 10, 24, 26,
@@ -44,22 +44,22 @@ internal static class Ps2GsVramTables
         5, 7, 21, 23,
         12, 14, 28, 30,
         13, 15, 29, 31
-    };
+    ];
 
     internal static readonly int[] ColumnWord16 =
-    {
+    [
         0, 1, 4, 5, 8, 9, 12, 13, 0, 1, 4, 5, 8, 9, 12, 13,
         2, 3, 6, 7, 10, 11, 14, 15, 2, 3, 6, 7, 10, 11, 14, 15
-    };
+    ];
 
     internal static readonly int[] ColumnHalf16 =
-    {
+    [
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1
-    };
+    ];
 
     internal static readonly int[] Block4 =
-    {
+    [
         0, 2, 8, 10,
         1, 3, 9, 11,
         4, 6, 12, 14,
@@ -68,7 +68,7 @@ internal static class Ps2GsVramTables
         17, 19, 25, 27,
         20, 22, 28, 30,
         21, 23, 29, 31
-    };
+    ];
 
     internal static readonly ushort[,] ColumnOffset4 =
     {
@@ -139,12 +139,12 @@ internal static class Ps2GsVramTables
     };
 
     internal static readonly int[] Block8 =
-    {
+    [
         0, 1, 4, 5, 16, 17, 20, 21,
         2, 3, 6, 7, 18, 19, 22, 23,
         8, 9, 12, 13, 24, 25, 28, 29,
         10, 11, 14, 15, 26, 27, 30, 31
-    };
+    ];
 
     internal static readonly byte[,] ColumnOffset8 =
     {

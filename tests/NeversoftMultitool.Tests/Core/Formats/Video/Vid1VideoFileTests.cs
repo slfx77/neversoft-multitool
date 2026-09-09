@@ -48,7 +48,7 @@ public sealed class Vid1VideoFileTests(TestPaths paths)
 
         Assert.True(success, error);
         Assert.NotNull(file);
-        Assert.Equal(512, file!.Width);
+        Assert.Equal(512, file.Width);
         Assert.Equal(384, file.Height);
         Assert.Equal(2, file.FrameCount);
         Assert.Equal(2, file.Frames.Count);

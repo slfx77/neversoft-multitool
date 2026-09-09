@@ -1,3 +1,4 @@
+using NeversoftMultitool.Tests.Helpers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core;
@@ -12,7 +13,7 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
     [Fact]
     public void ProbeNamesOnlyTheVerifiedBitmapSubsetAndAcceptsMixedCaseExtension()
     {
-        WithSource((root, input, rom) =>
+        WithSource((_, input, rom) =>
         {
             var probe = FormatProbe.ProbeTexture(input);
             Assert.Equal(FormatProbe.FormatSupport.PartiallySupported, probe.Support);
@@ -29,7 +30,7 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
     {
         var input = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(input == null, "GBC cartridge not available");
-        var result = FormatProbe.ProbeTexture(input!);
+        var result = FormatProbe.ProbeTexture(input);
         Assert.Equal(FormatProbe.FormatSupport.PartiallySupported, result.Support);
         Assert.Equal("THPS2 GBC images (37 backgrounds, 5275 sprite frames)", result.FormatName);
     }
@@ -41,9 +42,13 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
         var probe = FormatProbe.ProbeTexture(missing);
         Assert.Equal(FormatProbe.FormatSupport.Unsupported, probe.Support);
         Assert.Equal("Failed to read file header", probe.UnsupportedReason);
-        WithSource((root, input, _) =>
+        WithSource((_, input, _) =>
         {
-            using (var file = File.OpenWrite(input)) file.SetLength(1048577);
+            using (var file = File.OpenWrite(input))
+            {
+                file.SetLength(1048577);
+            }
+
             Assert.Equal(FormatProbe.FormatSupport.Unsupported, FormatProbe.ProbeTexture(input).Support);
         });
     }
@@ -91,12 +96,12 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
             var catalog = GbcBitmapCatalog.Load(rom);
             var output = Path.Combine(root, "conflict");
             Directory.CreateDirectory(Path.Combine(output, "highcolor_02.png"));
-            Assert.Throws<InvalidDataException>(() => GbcBitmapTextureOutput.WritePngs(catalog, output, [input]));
+            Assert.Throws<InvalidDataException>(() => GbcBitmapTextureOutput.WritePngs(catalog, output, [input], TestContext.Current.CancellationToken));
             Assert.Empty(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
             var protectedPath = Path.Combine(root, "highcolor_02.png");
             File.WriteAllBytes(protectedPath, [3, 1, 4]);
             Assert.Throws<InvalidDataException>(() =>
-                GbcBitmapTextureOutput.WritePngs(catalog, root, [input, protectedPath]));
+                GbcBitmapTextureOutput.WritePngs(catalog, root, [input, protectedPath], TestContext.Current.CancellationToken));
             Assert.Equal(2, Directory.GetFiles(root).Length);
             Assert.Equal(new byte[] { 3, 1, 4 }, File.ReadAllBytes(protectedPath));
             Assert.Equal(rom, File.ReadAllBytes(input));
@@ -126,16 +131,16 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
             cancellation.Cancel();
             var output = Path.Combine(root, "cancelled");
             Assert.Throws<OperationCanceledException>(() => GbcBitmapTextureOutput.WritePngs(
-                GbcBitmapCatalog.Load(rom), output, [input], cancellation.Token));
+                GbcBitmapCatalog.Load(rom, token: TestContext.Current.CancellationToken), output, [input], cancellation.Token));
             Assert.False(Directory.Exists(output));
         });
     }
 
-    private void WithSource(Action<string, string, byte[]> action)
+    private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var source = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
         Assert.SkipWhen(source == null, "THPS3 GBC cartridge not available");
-        var rom = File.ReadAllBytes(source!);
+        var rom = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");
         var root = Path.Combine(parent, "gbc-texture-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -147,14 +152,7 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
         }
         finally
         {
-            var full = Path.GetFullPath(root);
-            if (!string.Equals(Path.GetDirectoryName(full), parent, StringComparison.OrdinalIgnoreCase)
-                || !Path.GetFileName(full).StartsWith("gbc-texture-test-", StringComparison.Ordinal)
-                || (File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0
-                || Directory.EnumerateDirectories(full, "*", SearchOption.AllDirectories)
-                    .Any(directory => (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0))
-                throw new InvalidOperationException("Unexpected GBC texture test cleanup path");
-            Directory.Delete(full, true);
+            TestDirectoryCleanup.Delete(root, parent, "gbc-texture-test-");
         }
     }
 }

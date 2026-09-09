@@ -33,11 +33,11 @@ public static class GbcCollisionCommand
                 "Evaluate original span position from the vertical-search anchor and explicit world x/y; requires --vertical, does not advance movement"
         };
         var maxSteps = new Option<int?>("--max-steps")
-            { Description = "Vertical search lookup/mask limit, 1..4096 (default 512); requires --vertical" };
+        { Description = "Vertical search lookup/mask limit, 1..4096 (default 512); requires --vertical" };
         var height = new Option<int?>("--height-reduction")
-            { Description = "Native D812 u16: lookup ymax=height*16-1-D812; default 0 queries the full initial map" };
+        { Description = "Native D812 u16: lookup ymax=height*16-1-D812; default 0 queries the full initial map" };
         var plane = new Option<int?>("--active-plane")
-            { Description = "Native D7D0 byte, 0..255; classifier compares its low 2 bits; default 0" };
+        { Description = "Native D7D0 byte, 0..255; classifier compares its low 2 bits; default 0" };
         var cc = new Option<int?>("--flag-cc") { Description = "Input sticky D7CC byte, 0..255; default 0" };
         var cd = new Option<int?>("--flag-cd") { Description = "Input sticky D7CD byte, 0..255; default 0" };
         var ce = new Option<int?>("--flag-ce")
@@ -47,7 +47,7 @@ public static class GbcCollisionCommand
         };
         var d1 = new Option<int?>("--flag-d1") { Description = "Input sticky D7D1 byte, 0..255; default 0" };
         var output = new Option<string?>("-o", "--output")
-            { Description = "JSON output file (default TestOutput/gbc-collision/gbc-collision.json)" };
+        { Description = "JSON output file (default TestOutput/gbc-collision/gbc-collision.json)" };
         var command = new Command("gbc-collision",
             "Inspect THPS3 GBC collision queries or vertical searches with source metadata and span anchors");
         command.Arguments.Add(input);
@@ -72,12 +72,12 @@ public static class GbcCollisionCommand
         try
         {
             ArgumentNullException.ThrowIfNull(options);
-            if (!options.Vertical && options.MaximumSteps.HasValue)
+            if (options is { Vertical: false, MaximumSteps: not null })
             {
                 throw new ArgumentException("--max-steps requires --vertical");
             }
 
-            if (options.SpanPosition && !options.Vertical)
+            if (options is { SpanPosition: true, Vertical: false })
             {
                 throw new ArgumentException("--span-position requires --vertical");
             }
@@ -154,7 +154,7 @@ public static class GbcCollisionCommand
                 }
 
                 GbcThps3Collision.AnchorResult? verticalAnchor =
-                    !search.RestoredWorldYOffset && search.A is >= 0x10 and <= 0x35
+                    search is { RestoredWorldYOffset: false, A: >= 0x10 and <= 0x35 }
                         ? GbcThps3Collision.ReconstructAnchor(search.A, search.BC, search.DE)
                         : null;
                 SpanInspection? spanInspection = null;
@@ -163,7 +163,7 @@ public static class GbcCollisionCommand
                     var math = GbcThps3SpanPosition.Load(rom, token);
                     spanInspection = new SpanInspection(verticalAnchor.HasValue ? "evaluated" : "noLargerClassAnchor",
                         GbcThps3SpanPosition.CoordinatePolicy, GbcThps3SpanPosition.ResultPolicy,
-                        Array.AsReadOnly(new[] { math.TableSource, math.MathSource, math.ConsumerSource }),
+                        Array.AsReadOnly<GbcThps3SpanPosition.Source>([math.TableSource, math.MathSource, math.ConsumerSource]),
                         verticalAnchor.HasValue ? math.Evaluate(verticalAnchor.Value, mapX, mapY, token) : null);
                 }
 

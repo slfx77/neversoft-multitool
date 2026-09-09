@@ -1,6 +1,6 @@
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 
-namespace NeversoftMultitool.Tests.Core.Formats.XbxScene;
+namespace NeversoftMultitool.Tests.Core.Formats.Texture.XbxScene;
 
 public sealed class ThawImgFileTests(TestPaths paths)
 {

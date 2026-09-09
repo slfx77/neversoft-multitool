@@ -113,7 +113,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
         Assert.Equal(FormatProbe.FormatSupport.Unsupported, unsupported.Support);
         Assert.Contains("BIKi DEE", unsupported.UnsupportedReason ?? "", StringComparison.Ordinal);
 
-        Assert.Equal([valid], AudioCommand.SelectNamedCandidatePaths([valid, foreign]));
+        Assert.Equal([valid], AudioCommand.SelectNamedCandidatePaths([valid, foreign], cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -133,8 +133,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             return true;
         }
 
-        var result = Thps4PcDeeAudio.ConvertToWav(
-            data, "voice", temp.Path, Transcode);
+        var result = Thps4PcDeeAudio.ConvertToWav(data, "voice", temp.Path, Transcode, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal(1, result.SamplesWritten);
@@ -159,8 +158,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             return false;
         }
 
-        var result = Thps4PcDeeAudio.ConvertToWav(
-            BuildDee(), "voice", temp.Path, FailAfterPartialWrite);
+        var result = Thps4PcDeeAudio.ConvertToWav(BuildDee(), "voice", temp.Path, FailAfterPartialWrite, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("decode failed", result.ErrorMessage);
@@ -181,8 +179,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             return false;
         }
 
-        var result = Thps4PcDeeAudio.ConvertToWav(
-            "foreign"u8.ToArray(), "foreign", temp.Path, Transcode);
+        var result = Thps4PcDeeAudio.ConvertToWav("foreign"u8.ToArray(), "foreign", temp.Path, Transcode, TestContext.Current.CancellationToken);
 
         Assert.True(result.Skipped);
         Assert.False(called);
@@ -326,7 +323,7 @@ public sealed class Thps4PcDeeAudioTests(TestPaths paths)
             using var process = new Process();
             process.StartInfo = new ProcessStartInfo
             {
-                FileName = ffmpeg!,
+                FileName = ffmpeg,
                 UseShellExecute = false,
                 RedirectStandardInput = true,
                 RedirectStandardOutput = true,

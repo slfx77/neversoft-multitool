@@ -19,7 +19,11 @@ public sealed class ThawSceneCommandTests
             var output = Path.Combine(root, "output");
             ThawGraphFixture.WriteBundle(source, ThawGraphFixture.Images());
             var loader = Path.Combine(source, "i.class");
-            if (error == "unknown-loader") File.WriteAllBytes(loader, [0, 1, 2]);
+            if (error == "unknown-loader")
+            {
+                File.WriteAllBytes(loader, [0, 1, 2]);
+            }
+
             if (error == "oversized-loader")
             {
                 using var stream = File.Create(loader);
@@ -35,7 +39,10 @@ public sealed class ThawSceneCommandTests
         }
         finally
         {
-            if (Directory.Exists(root)) Directory.Delete(root, true);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 }

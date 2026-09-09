@@ -57,7 +57,7 @@ public sealed class GbaLevelGrazedFaceTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var withGrazed = 0;
@@ -77,7 +77,11 @@ public sealed class GbaLevelGrazedFaceTests(TestPaths paths)
                 .SelectMany(m => m.Primitives)
                 .Where(p => p.Name.EndsWith(GbaLevelGeometryWriter.GrazedSuffix, StringComparison.Ordinal))
                 .Sum(p => p.TriangleCount);
-            if (grazed > 0) withGrazed++;
+            if (grazed > 0)
+            {
+                withGrazed++;
+            }
+
             totalGrazed += grazed;
         }
 
@@ -96,7 +100,7 @@ public sealed class GbaLevelGrazedFaceTests(TestPaths paths)
     {
         var romPath = RomPath;
         Assert.SkipWhen(romPath == null, "THPS2 GBA ROM sample not available");
-        var rom = File.ReadAllBytes(romPath!);
+        var rom = File.ReadAllBytes(romPath);
         var carve = GbaLevelCarver.Carve(rom);
 
         var rec = GbaLevelCarver.FindRecordOffset(rom, carve[0].Data);

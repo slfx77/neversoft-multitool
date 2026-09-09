@@ -22,11 +22,14 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
         Assert.Equal(0, Execute(pak, output));
 
         var glbs = Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories);
-        Assert.Equal(new[] { "0000D9C0.glb", "0001B010.glb" }, glbs
+        Assert.Equal(["0000D9C0.glb", "0001B010.glb"], glbs
             .Select(static file => Path.GetFileName(file))
             .Order(StringComparer.OrdinalIgnoreCase));
         foreach (var glb in glbs)
+        {
             AssertWeightedSkin(glb, 52);
+        }
+
         AssertReleased(pak);
     }
 
@@ -231,9 +234,15 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
         {
             var root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root != null && !File.Exists(System.IO.Path.Combine(root.FullName, "NeversoftMultitool.slnx")))
+            {
                 root = root.Parent;
+            }
+
             if (root == null)
+            {
                 throw new InvalidOperationException("Repository root not found for test output.");
+            }
+
             Path = System.IO.Path.Combine(root.FullName, "TestOutput", $"mesh-psp-pak-{Guid.NewGuid():N}");
             Directory.CreateDirectory(Path);
         }
@@ -243,7 +252,9 @@ public sealed class MeshCommandPspPakTests(TestPaths paths)
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

@@ -23,7 +23,7 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
         var token = TestContext.Current.CancellationToken;
         var romPath = paths.FindSampleFile(build, romName);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
-        using var session = new N64RomAudioSession(new FileSystemAssetSource(romPath!));
+        using var session = new N64RomAudioSession(new FileSystemAssetSource(romPath));
         var catalog = session.GetCatalog(token);
         var entries = session.Enumerate(token);
         Assert.Equal(expectedRows, entries.Count);
@@ -65,12 +65,15 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
             token.ThrowIfCancellationRequested();
             var wavPath = N64AudioOutput.ResolveOutputPath(destination, entry.OutputRelativePath);
             Assert.Equal(entry.IsPlayable, File.Exists(wavPath));
-            if (entry.IsPlayable) AssertWav(wavPath, entry);
+            if (entry.IsPlayable)
+            {
+                AssertWav(wavPath, entry);
+            }
         }
 
         Assert.Equal(expectedWritten, Directory.GetFiles(destination, "*.wav", SearchOption.AllDirectories).Length);
         Assert.Empty(Directory.GetFiles(destination, ".*.tmp", SearchOption.AllDirectories));
-        using var source = File.OpenRead(romPath!);
+        using var source = File.OpenRead(romPath);
         Assert.Equal(catalog.Identity.RomSha256, Convert.ToHexString(SHA256.HashData(source)));
         output.WriteLine(
             $"Verified {expectedWritten} complete WAVs; {expectedUnavailable} unavailable rows; source SHA unchanged.");
@@ -84,7 +87,9 @@ public sealed class N64AudioOutputCorpusTests(TestPaths paths, ITestOutputHelper
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
         }
 
         throw new DirectoryNotFoundException("Could not locate repository solution for retained N64 audio exports.");

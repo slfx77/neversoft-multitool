@@ -36,13 +36,10 @@ public static class PgPoseRenderer
 
         var pose = PgPoseEvaluator.Sample(data, state.ClipId, state.Phase, state.Mirror, token);
         var atlases = new Dictionary<(int Part, int Variant), PgBodyAtlas>();
-        foreach (var atlas in data.Atlases)
+        if (data.Atlases.Any(atlas => atlas.Part is < 0 or >= 12 || atlas.Variant is < 0 or >= 64 ||
+                                     !atlases.TryAdd((atlas.Part, atlas.Variant), atlas)))
         {
-            if (atlas.Part is < 0 or >= 12 || atlas.Variant is < 0 or >= 64 ||
-                !atlases.TryAdd((atlas.Part, atlas.Variant), atlas))
-            {
-                throw Invalid("Atlas identity is invalid or duplicated");
-            }
+            throw Invalid("Atlas identity is invalid or duplicated");
         }
 
         for (var part = 0; part < 12; part++)
@@ -214,14 +211,22 @@ public static class PgPoseRenderer
                 var y = checked(centerY + offsetY - (logicalHeight >> 1));
                 selection = selection with
                 {
-                    Orientation = orientation, Cell = cellIndex, Turn = turn, VariantMirror = flip,
-                    X = x, Y = y, Width = width, Height = height, Transform = transform
+                    Orientation = orientation,
+                    Cell = cellIndex,
+                    Turn = turn,
+                    VariantMirror = flip,
+                    X = x,
+                    Y = y,
+                    Width = width,
+                    Height = height,
+                    Transform = transform
                 };
                 if (profile.Mode == PgBodyDrawMode.CachedSheet)
                 {
                     selection = selection with
                     {
-                        NativeSheetX = cache.Offsets[orientation], NativeSheetWidth = cache.SheetWidth,
+                        NativeSheetX = cache.Offsets[orientation],
+                        NativeSheetWidth = cache.SheetWidth,
                         NativeSheetHeight = cache.SheetHeight
                     };
                 }
@@ -422,8 +427,10 @@ public static class PgPoseRenderer
 
                     var (sx, sy) = draw.Turn switch
                     {
-                        1 => (ty, cell.Height - 1 - tx), 2 => (cell.Width - 1 - tx, cell.Height - 1 - ty),
-                        3 => (cell.Width - 1 - ty, tx), _ => (tx, ty)
+                        1 => (ty, cell.Height - 1 - tx),
+                        2 => (cell.Width - 1 - tx, cell.Height - 1 - ty),
+                        3 => (cell.Width - 1 - ty, tx),
+                        _ => (tx, ty)
                     };
                     var source = (sy * cell.Width + sx) * 4;
                     if (cell.Pixels[source + 3] != 0)

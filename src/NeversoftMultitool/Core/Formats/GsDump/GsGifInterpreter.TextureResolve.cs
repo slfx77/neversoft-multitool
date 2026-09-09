@@ -23,16 +23,16 @@ internal sealed partial class GsGifInterpreter
         // PSMT8-family decodes consume the on-chip CLUT snapshot; a palette reload must
         // produce a distinct cache entry even though TEX0 is byte-identical (the THAW
         // palette pool cycles several LUTs through one CBP).
-        var usesClutSnapshot = psm is Ps2TexPixelDecoder.PSMT8 or 0x1B && state.ClutSnapshot != null &&
-                               state.ClutSnapshotCpsm == cpsm;
-        var cacheKey = new GsTextureCacheKey(tex0, texaSensitive ? state.Texa : 0,
-            usesClutSnapshot ? state.ClutGeneration : 0);
+        var usesClutSnapshot = psm is Ps2TexPixelDecoder.PSMT8 or 0x1B && _state.ClutSnapshot != null &&
+                               _state.ClutSnapshotCpsm == cpsm;
+        var cacheKey = new GsTextureCacheKey(tex0, texaSensitive ? _state.Texa : 0,
+            usesClutSnapshot ? _state.ClutGeneration : 0);
 
-        if (textureCache.TryGetValue(cacheKey, out var cached))
+        if (_textureCache.TryGetValue(cacheKey, out var cached))
         {
             if (cached != null)
             {
-                renderAudit.TextureCacheHits++;
+                _renderAudit.TextureCacheHits++;
             }
 
             return cached;
@@ -41,7 +41,7 @@ internal sealed partial class GsGifInterpreter
         if (width <= 0 || height <= 0 || width > 4096 || height > 4096)
         {
             NoteUnsupported("texture_dimensions_out_of_range");
-            textureCache[cacheKey] = null;
+            _textureCache[cacheKey] = null;
             return null;
         }
 
@@ -75,7 +75,7 @@ internal sealed partial class GsGifInterpreter
             // covers (see TryComposeSample).
             var tbpForCache = (uint)(tex0 & 0x3FFF);
             var tbwForCache = (uint)((tex0 >> 14) & 0x3F);
-            var rgbaFromCache = renderTargetCache.TryComposeSample(tbpForCache, tbwForCache, width, height, psm);
+            var rgbaFromCache = _renderTargetCache.TryComposeSample(tbpForCache, tbwForCache, width, height, psm);
             if (rgbaFromCache != null)
             {
                 texture = new GsTexture(width, height, rgbaFromCache);
@@ -86,12 +86,12 @@ internal sealed partial class GsGifInterpreter
             if (texture == null)
             {
                 var pixelsFromVram = ThawZoneTexVramSupport.DecodeFromTex0(
-                    vram,
+                    _vram,
                     tex0,
                     false,
                     false,
-                    texaSensitive ? state.Texa : null,
-                    usesClutSnapshot ? state.ClutSnapshot : null,
+                    texaSensitive ? _state.Texa : null,
+                    usesClutSnapshot ? _state.ClutSnapshot : null,
                     true); // GS blend math consumes raw GS alpha (/128), not PNG-scaled.
                 // Use VRAM decode whenever any pixel has RGB or alpha data. A fully
                 // empty upload falls through to an external resolver, while RGB with
@@ -113,9 +113,9 @@ internal sealed partial class GsGifInterpreter
             NoteUnsupported($"texture_psm_0x{psm:X2}");
         }
 
-        if (texture == null && options.TextureResolver != null)
+        if (texture == null && _options.TextureResolver != null)
         {
-            var resolved = options.TextureResolver(tex0);
+            var resolved = _options.TextureResolver(tex0);
             if (resolved != null)
             {
                 texture = new GsTexture(resolved.Width, resolved.Height, resolved.Rgba);
@@ -132,11 +132,11 @@ internal sealed partial class GsGifInterpreter
 
         if (texture != null)
         {
-            RecordTextureDump(tex0, cacheKey.Texa, state.Context.Clamp, texture, textureSource ?? "unknown",
+            RecordTextureDump(tex0, cacheKey.Texa, _state.Context.Clamp, texture, textureSource ?? "unknown",
                 sourceChecksum);
         }
 
-        textureCache[cacheKey] = texture;
+        _textureCache[cacheKey] = texture;
         return texture;
     }
 
@@ -148,7 +148,7 @@ internal sealed partial class GsGifInterpreter
         string source,
         uint? sourceChecksum)
     {
-        if (options.TextureDumpSink == null)
+        if (_options.TextureDumpSink == null)
         {
             return;
         }
@@ -160,7 +160,7 @@ internal sealed partial class GsGifInterpreter
         var contentHash = ComputeFnv1A32(dumpPixels);
         var key =
             $"{tex0:X16}|{texa:X16}|{classifiedSource}|{sourceKey}|{region.X},{region.Y},{region.Width}x{region.Height}|{contentHash:X8}";
-        if (!dumpedTextureKeys.Add(key))
+        if (!_dumpedTextureKeys.Add(key))
         {
             return;
         }
@@ -176,8 +176,8 @@ internal sealed partial class GsGifInterpreter
             sourceChecksum,
             region,
             dumpPixels);
-        audit.Path = options.TextureDumpSink(new GsRuntimeTextureDump(audit, dumpPixels));
-        renderAudit.TextureDumps.Add(audit);
+        audit.Path = _options.TextureDumpSink(new GsRuntimeTextureDump(audit, dumpPixels));
+        _renderAudit.TextureDumps.Add(audit);
     }
 
     private string? ResolveTextureDumpSourceKey(ulong tex0, string source, out string classifiedSource)
@@ -209,7 +209,7 @@ internal sealed partial class GsGifInterpreter
         var tbw = (uint)((tex0 >> 14) & 0x3F);
         var psm = (uint)((tex0 >> 20) & 0x3F);
 
-        var row = renderAudit.FramebufferTargets.Values
+        var row = _renderAudit.FramebufferTargets.Values
             .Where(row => row.Fbp == tbp
                           && row.Fbw == tbw
                           && HasCompatibleFrameTextureLayout(row.Psm, psm))
@@ -231,7 +231,7 @@ internal sealed partial class GsGifInterpreter
         var tbw = (uint)((tex0 >> 14) & 0x3F);
         var psm = (uint)((tex0 >> 20) & 0x3F);
 
-        var row = renderAudit.ImageTransferTargets.Values
+        var row = _renderAudit.ImageTransferTargets.Values
             .Where(row => row.Dbp == tbp
                           && row.Dbw == tbw
                           && HasCompatibleFrameTextureLayout(row.Dpsm, psm))
@@ -405,33 +405,25 @@ internal sealed partial class GsGifInterpreter
 
     private static bool IsAllPixelsZero(byte[] rgba)
     {
-        for (var i = 0; i < rgba.Length; i++)
-        {
-            if (rgba[i] != 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return Array.TrueForAll(rgba, static channel => channel == 0);
     }
 
     private void WriteImageData(ReadOnlySpan<byte> data)
     {
-        var xdir = (int)(state.Trxdir & 0x3);
+        var xdir = (int)(_state.Trxdir & 0x3);
         if (xdir != 0)
         {
             NoteUnsupported($"image_transfer_xdir_{xdir}");
             return;
         }
 
-        var dbp = (uint)((state.Bitbltbuf >> 32) & 0x3FFF);
-        var dbw = (uint)((state.Bitbltbuf >> 48) & 0x3F);
-        var dpsm = (uint)((state.Bitbltbuf >> 56) & 0x3F);
-        var rrw = (int)(state.Trxreg & 0xFFF);
-        var rrh = (int)((state.Trxreg >> 32) & 0xFFF);
-        var dsax = (int)((state.Trxpos >> 32) & 0x7FF);
-        var dsay = (int)((state.Trxpos >> 48) & 0x7FF);
+        var dbp = (uint)((_state.Bitbltbuf >> 32) & 0x3FFF);
+        var dbw = (uint)((_state.Bitbltbuf >> 48) & 0x3F);
+        var dpsm = (uint)((_state.Bitbltbuf >> 56) & 0x3F);
+        var rrw = (int)(_state.Trxreg & 0xFFF);
+        var rrh = (int)((_state.Trxreg >> 32) & 0xFFF);
+        var dsax = (int)((_state.Trxpos >> 32) & 0x7FF);
+        var dsay = (int)((_state.Trxpos >> 48) & 0x7FF);
         if (rrw <= 0 || rrh <= 0)
         {
             NoteUnsupported("image_transfer_missing_trxreg");
@@ -446,24 +438,24 @@ internal sealed partial class GsGifInterpreter
         }
 
         var descriptor = new GsImageTransferDescriptor(dbp, dbw, dpsm, rrw, rrh, dsax, dsay, expectedBytes);
-        if (activeImageTransfer == null || activeImageTransfer.Descriptor != descriptor)
+        if (_activeImageTransfer == null || _activeImageTransfer.Descriptor != descriptor)
         {
-            if (activeImageTransfer is { BytesWritten: > 0 } interrupted)
+            if (_activeImageTransfer is { BytesWritten: > 0 } interrupted)
             {
                 NoteUnsupported(
                     $"image_transfer_interrupted_{interrupted.BytesWritten}_of_{interrupted.ExpectedBytes}");
             }
 
-            activeImageTransfer = new GsImageTransfer(descriptor);
-            renderAudit.ImageTransfersStarted++;
+            _activeImageTransfer = new GsImageTransfer(descriptor);
+            _renderAudit.ImageTransfersStarted++;
         }
 
-        var transfer = activeImageTransfer;
+        var transfer = _activeImageTransfer;
         var remaining = transfer.ExpectedBytes - transfer.BytesWritten;
         var bytesToCopy = Math.Min(remaining, data.Length);
         data[..bytesToCopy].CopyTo(transfer.Buffer.AsSpan(transfer.BytesWritten));
         transfer.BytesWritten += bytesToCopy;
-        renderAudit.ImageTransferBytes += bytesToCopy;
+        _renderAudit.ImageTransferBytes += bytesToCopy;
 
         if (data.Length > bytesToCopy)
         {
@@ -475,10 +467,10 @@ internal sealed partial class GsGifInterpreter
             return;
         }
 
-        vram.WriteRect(dbp, dbw, dpsm, rrw, rrh, transfer.Buffer, dsax, dsay);
+        _vram.WriteRect(dbp, dbw, dpsm, rrw, rrh, transfer.Buffer, dsax, dsay);
         RecordImageTransfer(descriptor);
-        renderAudit.ImageTransfersCompleted++;
-        activeImageTransfer = null;
-        textureCache.Clear();
+        _renderAudit.ImageTransfersCompleted++;
+        _activeImageTransfer = null;
+        _textureCache.Clear();
     }
 }

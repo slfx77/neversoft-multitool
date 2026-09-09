@@ -57,7 +57,9 @@ public sealed class Ps2SceneCommandTests
         public void Dispose()
         {
             if (Directory.Exists(Path))
+            {
                 Directory.Delete(Path, true);
+            }
         }
     }
 }

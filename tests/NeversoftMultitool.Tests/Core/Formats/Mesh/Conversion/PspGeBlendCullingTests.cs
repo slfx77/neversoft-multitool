@@ -48,29 +48,35 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
 
         var result = ModelExportService.Export(document, new MeshExportRequest
         {
-            OutputDirectory = output, Format = MeshOutputFormat.Blend, BlenderHelperPath = helper
+            OutputDirectory = output,
+            Format = MeshOutputFormat.Blend,
+            BlenderHelperPath = helper
         });
         var blend = Assert.Single(result.OutputPaths);
         var script = Path.Combine(output, "inspect_culling.py");
         var report = Path.Combine(output, "culling.json");
-        await File.WriteAllTextAsync(script, InspectScript);
-        using var process = new Process
-        {
-            StartInfo = new ProcessStartInfo
+        await File.WriteAllTextAsync(script, InspectScript, TestContext.Current.CancellationToken);
+        using var process = new Process();
+        process.StartInfo = new ProcessStartInfo
             {
-                FileName = helper!, UseShellExecute = false, CreateNoWindow = true,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            }
-        };
+                FileName = helper,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
         foreach (var arg in new[]
                  {
                      "-b", "--factory-startup", "--python-exit-code", "1", "--python",
                      script, "--", blend, report
                  })
+        {
             process.StartInfo.ArgumentList.Add(arg);
+        }
+
         Assert.True(process.Start());
-        var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var stderr = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         try
         {
@@ -83,7 +89,7 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
         }
 
         Assert.True(process.ExitCode == 0, await stdout + await stderr);
-        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report));
+        using var json = JsonDocument.Parse(await File.ReadAllTextAsync(report, TestContext.Current.CancellationToken));
         var rows = json.RootElement;
         Assert.Equal(5, rows.EnumerateObject().Count());
         foreach (var name in new[] { "psp_ccw", "psp_cw", "psp_disabled", "psp_unknown", "non_psp" })
@@ -113,7 +119,9 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
              directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "NeversoftMultitool.slnx")))
+            {
                 return Path.Combine(directory.FullName, "TestOutput");
+            }
         }
 
         return paths.TestOutputDir ?? Path.Combine(AppContext.BaseDirectory, "TestOutput");
@@ -124,13 +132,17 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
     {
         var material = new RenderMaterial { Name = name, DoubleSided = doubleSided };
         if (metadata != null)
+        {
             material.NativeMetadata.Add(metadata);
+        }
+
         var index = document.Materials.Count;
         document.Materials.Add(material);
         var mesh = new ModelMesh { Name = name };
         mesh.Primitives.Add(new ModelPrimitive
         {
-            Name = name, MaterialIndex = index,
+            Name = name,
+            MaterialIndex = index,
             Vertices =
             [
                 new ModelVertex(Vector3.Zero, Vector3.UnitZ, Vector4.One, Vector2.Zero),
@@ -141,7 +153,10 @@ public sealed class PspGeBlendCullingTests(TestPaths paths)
         });
         document.Nodes.Add(new ModelNode { Name = name, MeshIndex = document.Meshes.Count });
         if (document.Scenes.Count == 0)
+        {
             document.Scenes.Add(new ModelScene { Name = document.Name });
+        }
+
         document.Scenes[0].RootNodeIndices.Add(document.Nodes.Count - 1);
         document.Meshes.Add(mesh);
         document.TriangleCount++;

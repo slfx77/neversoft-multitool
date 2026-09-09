@@ -170,12 +170,11 @@
     <Grid Grid.Row="1">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="1*" MinWidth="200" />
-        <ColumnDefinition x:Name="SplitterColumn" Width="8" />
-        <ColumnDefinition x:Name="PreviewColumn" Width="1*" MinWidth="220" />
+        <ColumnDefinition Width="8" />
+        <ColumnDefinition Width="1*" MinWidth="220" />
       </Grid.ColumnDefinitions>
 
       <controls:GridSplitter
-        x:Name="PreviewSplitter"
         Grid.Column="1"
         Width="8"
         ResizeBehavior="PreviousAndNext"
@@ -305,7 +304,6 @@
 
       <!-- Audio preview panel -->
       <Border
-        x:Name="PreviewPanel"
         Grid.Column="2"
         VerticalAlignment="Stretch"
         Style="{StaticResource CardBorderStyle}">

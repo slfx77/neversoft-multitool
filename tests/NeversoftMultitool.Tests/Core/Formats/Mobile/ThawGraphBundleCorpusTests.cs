@@ -20,7 +20,7 @@ public sealed class ThawGraphBundleCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         using var golden =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "ThawGraphResolved.json")));
         var seen = new HashSet<string>();
@@ -30,17 +30,21 @@ public sealed class ThawGraphBundleCorpusTests(TestPaths paths)
                          item.GetProperty("status").GetString() == "imported" &&
                          item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me"))
         {
-            var directory = Path.Combine(root!, variant.GetProperty("outputPath").GetString()!, "Contents");
+            var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "Contents");
             var loader = File.ReadAllBytes(Path.Combine(directory, "i.class"));
             var loaderSha = Hash(loader);
-            if (!seen.Add(loaderSha) && language != 7) continue;
+            if (!seen.Add(loaderSha) && language != 7)
+            {
+                continue;
+            }
+
             var joined = JamdatArchive.ReadData(Path.Combine(directory, "game.0"));
             var before = Hash(joined);
             var bundle = ThawGraphBundleFile.Parse(joined, loader, language);
             var profile = Assert.Single(golden.RootElement.EnumerateArray()
-                .Where(item => item.GetProperty("loaderSha256").GetString() == loaderSha));
+, item => item.GetProperty("loaderSha256").GetString() == loaderSha);
             var selected = Assert.Single(profile.GetProperty("languages").EnumerateArray()
-                .Where(item => item.GetProperty("code").GetInt32() == language));
+, item => item.GetProperty("code").GetInt32() == language);
             Assert.Equal(profile.GetProperty("joinedSha256").GetString(), before);
             Assert.Equal(loaderSha, bundle.LoaderSha256);
             Assert.Equal(language, bundle.LanguageCode);
@@ -80,11 +84,11 @@ public sealed class ThawGraphBundleCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Imported mobile corpus unavailable.");
-        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!, "mobile-catalog.json")));
+        using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var representatives = catalog.RootElement.GetProperty("variants").EnumerateArray()
             .Where(item => item.GetProperty("status").GetString() == "imported" &&
                            item.GetProperty("title").GetProperty("id").GetString() == "thaw-j2me")
-            .Select(item => Path.Combine(root!, item.GetProperty("outputPath").GetString()!, "Contents"))
+            .Select(item => Path.Combine(root, item.GetProperty("outputPath").GetString()!, "Contents"))
             .GroupBy(directory => Hash(File.ReadAllBytes(Path.Combine(directory, "i.class"))))
             .Select(group => group.First()).ToArray();
         Assert.Equal(2, representatives.Length);
@@ -111,11 +115,16 @@ public sealed class ThawGraphBundleCorpusTests(TestPaths paths)
             Integer(node.PaletteNode.HasValue ? node.PaletteMemberIndex ?? member : -1);
             Integer(node.TemplateNode.HasValue ? node.TemplateMemberIndex ?? member : -1);
             foreach (var field in node.NativeFields)
+            {
                 Integer(field.NodeIndex.HasValue ? field.MemberIndex ?? member : -1);
+            }
         }
 
         foreach (var reference in graph.References)
+        {
             Integer(reference.MemberIndex ?? (reference.NodeIndex.HasValue ? member : -1));
+        }
+
         Integer(graph.ExternalTables.Count);
         foreach (var table in graph.ExternalTables)
         {

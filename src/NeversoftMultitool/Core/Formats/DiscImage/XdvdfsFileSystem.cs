@@ -13,7 +13,7 @@ namespace NeversoftMultitool.Core.Formats.DiscImage;
 public static class XdvdfsFileSystem
 {
     private const int SectorSize = 2048;
-    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("MICROSOFT*XBOX*MEDIA");
+    private static readonly byte[] Magic = "MICROSOFT*XBOX*MEDIA"u8.ToArray();
 
     /// <summary>
     ///     Known game-partition base sectors: XISO-only rips, XGD2 redump

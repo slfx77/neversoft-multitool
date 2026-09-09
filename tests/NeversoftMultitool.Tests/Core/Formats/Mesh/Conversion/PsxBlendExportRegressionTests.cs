@@ -106,9 +106,11 @@ public sealed class PsxBlendExportRegressionTests
         var helperPath = Environment.GetEnvironmentVariable("NEVERSOFT_BLENDER_HELPER");
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "BlenderExporter", "import_package.py");
         if (string.IsNullOrWhiteSpace(helperPath) || !File.Exists(helperPath) || !File.Exists(scriptPath))
+        {
             Assert.Skip(
                 "Set NEVERSOFT_BLENDER_HELPER to blender.exe (and ensure BlenderExporter/import_package.py " +
                 "is copied next to the test binary) to run this Blender round-trip smoke test.");
+        }
 
         using var temp = new TempDirectory();
         var document = CreatePsxSkinnedAnimatedDocument();
@@ -125,7 +127,7 @@ public sealed class PsxBlendExportRegressionTests
         var blendPath = Assert.Single(result.OutputPaths);
         Assert.True(File.Exists(blendPath));
 
-        var report = InspectBlend(helperPath!, blendPath, temp.Path);
+        var report = InspectBlend(helperPath, blendPath, temp.Path);
 
         // Bug 3 — every selected animation must persist in the saved .blend
         // (previously only the last-assigned action survived the save).
@@ -271,7 +273,9 @@ public sealed class PsxBlendExportRegressionTests
         process.StartInfo.RedirectStandardError = true;
         process.StartInfo.CreateNoWindow = true;
         foreach (var arg in new[] { "-b", "--factory-startup", "--python", scriptPath, "--", blendPath, reportPath })
+        {
             process.StartInfo.ArgumentList.Add(arg);
+        }
 
         Assert.True(process.Start(), "Failed to start Blender for .blend inspection.");
         var stderr = process.StandardError.ReadToEnd();
@@ -325,7 +329,9 @@ public sealed class PsxBlendExportRegressionTests
             try
             {
                 if (Directory.Exists(Path))
+                {
                     Directory.Delete(Path, true);
+                }
             }
             catch
             {

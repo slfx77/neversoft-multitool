@@ -60,11 +60,6 @@ public static class NdsTextureBank
         };
     }
 
-    public static bool IsTextureBank(ReadOnlySpan<byte> data)
-    {
-        return TryParse(data, out var entries) && entries!.Count > 0;
-    }
-
     /// <summary>
     ///     Parses a bank and confirms it against the container it came from: every
     ///     record's texel blob must exist AND be exactly the declared length.
@@ -79,7 +74,7 @@ public static class NdsTextureBank
         Func<uint, long?> pixelLength,
         [NotNullWhen(true)] out IReadOnlyList<NdsTextureEntry>? entries)
     {
-        if (!TryParse(data, out entries) || entries!.Count == 0)
+        if (!TryParse(data, out entries) || entries.Count == 0)
         {
             entries = null;
             return false;

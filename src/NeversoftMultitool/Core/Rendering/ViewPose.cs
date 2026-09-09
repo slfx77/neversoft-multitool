@@ -20,7 +20,7 @@ namespace NeversoftMultitool.Core.Rendering;
 ///         control mode: fly and walk build the camera quaternion from a
 ///         <c>THREE.Euler(pitch, yaw, 0, 'YXZ')</c> that forces roll to zero, and
 ///         OrbitControls never rolls either. Yaw 0 / pitch 0 looks down -Z, matching
-///         three.js's default camera; positive pitch looks up.
+///         the three.js default camera; positive pitch looks up.
 ///     </para>
 ///     <para>
 ///         Both the formatter and the parser live here so the GUI, <c>glb-render</c> and
@@ -54,6 +54,7 @@ public readonly record struct ViewPose(
     public const int MaxImageEdge = 8192;
 
     private const float PitchLimitDegrees = 89.9f;
+    private static readonly char[] SizeSeparators = ['x', 'X'];
 
     /// <summary>A float option that was never supplied on the command line.</summary>
     public static float Unsupplied => float.NaN;
@@ -162,7 +163,7 @@ public readonly record struct ViewPose(
 
         // A pitch of exactly ±90° makes the up vector degenerate. The viewer clamps to
         // the same limit while looking around (PITCH_LIMIT), so a copied pose can never
-        // exceed it; clamping here only guards hand-written values.
+        // exceed it; clamping here only guards handwritten values.
         pitch = Math.Clamp(pitch, -PitchLimitDegrees, PitchLimitDegrees);
 
         pose = new ViewPose(eyePoint, yaw, pitch, fov, width, height);
@@ -215,7 +216,7 @@ public readonly record struct ViewPose(
         width = 0;
         height = 0;
 
-        var parts = text.Split(['x', 'X']);
+        var parts = text.Split(SizeSeparators);
         if (parts.Length != 2 ||
             !int.TryParse(parts[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture,
                 out width) ||
@@ -241,7 +242,7 @@ public readonly record struct ViewPose(
     ///     The camera's world-space basis: where right, up and forward point.
     /// </summary>
     /// <remarks>
-    ///     Derived from R = Ry(yaw)·Rx(pitch) applied to three.js's camera axes, so it
+    ///     Derived from R = Ry(yaw)·Rx(pitch) applied to the three.js camera axes, so it
     ///     reproduces <c>perspCamera.quaternion.setFromEuler(flyEuler)</c> exactly.
     ///     Forward is the viewing direction (three.js cameras look down local -Z).
     /// </remarks>

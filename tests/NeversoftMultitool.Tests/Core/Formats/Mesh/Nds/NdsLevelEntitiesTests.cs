@@ -41,7 +41,7 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
         var romPath = paths.FindSampleFile(build, rom);
         Assert.SkipWhen(romPath == null, $"{build} ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath(gobPath)!);
         var naming = NdsModelNaming.For(gob!);
         var setIds = naming.Sets.Keys.ToHashSet();
@@ -51,7 +51,10 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
         foreach (var (idA, setName) in naming.Sets)
         {
             if (!NdsSetNames.IsLevel(setName))
+            {
                 continue;
+            }
+
             var min = new Vector3(float.MaxValue);
             var max = new Vector3(float.MinValue);
             var any = false;
@@ -87,7 +90,9 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
             }
 
             if (any)
+            {
                 boxes[setName] = (min, max);
+            }
         }
 
         var perLevel = new List<string>();
@@ -99,7 +104,10 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
         {
             var entry = gob!.FindByPath(NdsLevelEntities.DataFileFor(setName)!);
             if (entry == null)
+            {
                 continue;
+            }
+
             var parsed = NdsLevelEntities.Parse(gob.ReadEntry(entry), setIds);
             placements += parsed.Count;
             perLevel.Add($"{setName}={parsed.Count}");
@@ -110,14 +118,22 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
                 Assert.Equal(placement.SetId, NdsSetNames.Hash(placement.ModelName));
                 Assert.Contains(placement.SetId, setIds);
                 if (Within(placement.Position, box))
+                {
                     inOwn++;
+                }
+
                 foreach (var (otherName, otherBox) in boxes)
                 {
                     if (otherName == setName)
+                    {
                         continue;
+                    }
+
                     otherTests++;
                     if (Within(placement.Position, otherBox))
+                    {
                         inOther++;
+                    }
                 }
             }
         }
@@ -150,7 +166,7 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
             "Tony Hawk's American Sk8land (USA).nds");
         Assert.SkipWhen(romPath == null, "Sk8land ROM sample not available");
 
-        using var cart = ArchiveFileSystem.TryOpen(romPath!);
+        using var cart = ArchiveFileSystem.TryOpen(romPath);
         using var gob = cart!.TryOpenNested(cart.FindByPath("vvobj/generated/gob/main.gob")!);
         var naming = NdsModelNaming.For(gob!);
         var setIds = naming.Sets.Keys.ToHashSet();
@@ -161,17 +177,23 @@ public sealed class NdsLevelEntitiesTests(TestPaths paths)
         {
             var entry = gob!.FindByPath(NdsLevelEntities.DataFileFor(setName)!);
             if (entry == null)
+            {
                 continue;
+            }
+
             var parsed = NdsLevelEntities.Parse(gob.ReadEntry(entry), setIds);
             var found = letters.Select(l => parsed.Count(p => p.ModelName == l)).ToArray();
             if (found.All(c => c == 0))
+            {
                 continue;
+            }
+
             levelsWithLetters++;
             // The signature is BALANCE, not a fixed number: a level places the same
             // count of every one of the five letters. Three Sk8land levels place two
             // full sets and four place one, so asserting a constant would be wrong —
             // and asserting balance is what a mis-parse could not satisfy.
-            Assert.Equal(1, found.Distinct().Count());
+            Assert.Single(found.Distinct());
             Assert.InRange(found[0], 1, 2);
             // And they stand apart, not stacked on one spot.
             var positions = parsed.Where(p => letters.Contains(p.ModelName))

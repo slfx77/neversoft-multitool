@@ -10,13 +10,13 @@ namespace NeversoftMultitool.Core.Formats.Mobile;
 /// </summary>
 public sealed class ThugSpriteFile
 {
-    private readonly byte[] body;
-    private readonly int commandStart;
+    private readonly byte[] _body;
+    private readonly int _commandStart;
 
     private ThugSpriteFile(byte[] body, int commandStart, IReadOnlyList<ThugSprite> sprites, int[] animationOffsets)
     {
-        this.body = body;
-        this.commandStart = commandStart;
+        _body = body;
+        _commandStart = commandStart;
         Sprites = sprites;
         AnimationOffsets = animationOffsets;
     }
@@ -51,14 +51,14 @@ public sealed class ThugSpriteFile
         var tableStart = Read16(anm, 4);
         var commandStart = Read16(anm, 6);
         var body = anm.AsSpan(8).ToArray();
-        if (spriteStart != 0 || tableStart <= spriteStart || (tableStart - spriteStart) % 7 != 0 ||
+        if (spriteStart != 0 || tableStart <= spriteStart || tableStart % 7 != 0 ||
             commandStart <= tableStart || (commandStart - tableStart) % 2 != 0 ||
             commandStart >= body.Length || (body.Length - commandStart) % 4 != 0)
         {
             throw new InvalidDataException("THUG ANM sprite, animation table or command ranges are invalid.");
         }
 
-        var spriteCount = (tableStart - spriteStart) / 7;
+        var spriteCount = tableStart / 7;
         var animationCount = (commandStart - tableStart) / 2;
         if (spriteCount > 128 || animationCount > 128)
         {
@@ -130,15 +130,15 @@ public sealed class ThugSpriteFile
                 for (var row = 0; row < height; row++)
                 {
                     for (var column = 0; column < width; column++)
-                {
-                    var pixel = ((y + row) * image.Width + x + column) * 4;
-                    // Screen.a(String,short,int,int) reads Nokia RGB444 and
-                    // makes every word except the 0x0F0F magenta key opaque.
-                    var rgb = ((image.Pixels![pixel] >> 4) << 8) |
-                              ((image.Pixels[pixel + 1] >> 4) << 4) | (image.Pixels[pixel + 2] >> 4);
-                    var color = rgb == 0x0F0F ? rgb : rgb | 0xF000;
-                    Expand4444(color, pixels.AsSpan((row * width + column) * 4, 4));
-                }
+                    {
+                        var pixel = ((y + row) * image.Width + x + column) * 4;
+                        // Screen.a(String,short,int,int) reads Nokia RGB444 and
+                        // makes every word except the 0x0F0F magenta key opaque.
+                        var rgb = ((image.Pixels![pixel] >> 4) << 8) |
+                                  ((image.Pixels[pixel + 1] >> 4) << 4) | (image.Pixels[pixel + 2] >> 4);
+                        var color = rgb == 0x0F0F ? rgb : rgb | 0xF000;
+                        Expand4444(color, pixels.AsSpan((row * width + column) * 4, 4));
+                    }
                 }
             }
             else if (source != 0 || width != 0 || height != 0)
@@ -212,22 +212,22 @@ public sealed class ThugSpriteFile
             visited.Add(key, (frames.Count, x, y));
             var cursor = pc;
             ValidateCommandOffset(cursor);
-            if (body[cursor] == 0xFB)
+            if (_body[cursor] == 0xFB)
             {
-                flags = (byte)(((flags & body[cursor + 1]) | body[cursor + 2]) ^ body[cursor + 3]);
+                flags = (byte)(((flags & _body[cursor + 1]) | _body[cursor + 2]) ^ _body[cursor + 3]);
                 cursor += 4;
                 ValidateCommandOffset(cursor);
             }
 
-            if (body[cursor] == 0xFF)
+            if (_body[cursor] == 0xFF)
             {
-                cursor = Read16(body, cursor + 1);
+                cursor = Read16(_body, cursor + 1);
                 ValidateCommandOffset(cursor);
             }
 
-            if (body[cursor] == 0xFE)
+            if (_body[cursor] == 0xFE)
             {
-                var target = (int)(sbyte)body[cursor + 1];
+                var target = (int)(sbyte)_body[cursor + 1];
                 if (target != activeAnimation)
                 {
                     activeAnimation = target;
@@ -236,33 +236,33 @@ public sealed class ThugSpriteFile
 
                 // n(int,int) is a no-op when the animation is already active:
                 // then the increment applies to the previous stored PC.
-                pc += body[cursor + 2] * 4;
+                pc += _body[cursor + 2] * 4;
                 cursor = pc;
                 ValidateCommandOffset(cursor);
             }
 
-            if (body[cursor] == 0xFD)
+            if (_body[cursor] == 0xFD)
             {
                 return new ThugAnimation(animationIndex, frames, "deleted", null, 0, 0);
             }
 
-            var keep = body[cursor] == 0xFC;
+            var keep = _body[cursor] == 0xFC;
             if (!keep)
             {
-                if (body[cursor] >= Sprites.Count)
+                if (_body[cursor] >= Sprites.Count)
                 {
                     throw new NotSupportedException(
                         $"THUG animation {animationIndex} reaches unsupported control ordering at 0x{cursor:X}.");
                 }
 
-                sprite = body[cursor];
-                x += ((flags & 4) == 0 ? 1 : -1) * (sbyte)body[cursor + 1];
-                y += (sbyte)body[cursor + 2];
+                sprite = _body[cursor];
+                x += ((flags & 4) == 0 ? 1 : -1) * (sbyte)_body[cursor + 1];
+                y += (sbyte)_body[cursor + 2];
             }
 
             pc = cursor + 4;
             frames.Add(new ThugAnimationFrame(frames.Count, cursor, activeAnimation, sprite, x, y, flags,
-                body[cursor + 3], keep));
+                _body[cursor + 3], keep));
         }
 
         throw new InvalidDataException(
@@ -271,9 +271,9 @@ public sealed class ThugSpriteFile
 
     private void ValidateCommands()
     {
-        for (var offset = commandStart; offset < body.Length; offset += 4)
+        for (var offset = _commandStart; offset < _body.Length; offset += 4)
         {
-            var opcode = body[offset];
+            var opcode = _body[offset];
             if (opcode < Sprites.Count || opcode is 0xFB or 0xFC or 0xFD)
             {
                 continue;
@@ -281,17 +281,17 @@ public sealed class ThugSpriteFile
 
             if (opcode == 0xFF)
             {
-                ValidateCommandOffset(Read16(body, offset + 1));
+                ValidateCommandOffset(Read16(_body, offset + 1));
             }
             else if (opcode == 0xFE)
             {
-                var index = (int)(sbyte)body[offset + 1];
+                var index = (int)(sbyte)_body[offset + 1];
                 if (index < 0 || index >= AnimationOffsets.Count)
                 {
                     throw new InvalidDataException($"THUG animation transfer at 0x{offset:X} has an invalid target.");
                 }
 
-                ValidateCommandOffset(AnimationOffsets[index] + body[offset + 2] * 4);
+                ValidateCommandOffset(AnimationOffsets[index] + _body[offset + 2] * 4);
             }
             else
             {
@@ -302,7 +302,7 @@ public sealed class ThugSpriteFile
 
     private void ValidateCommandOffset(int offset)
     {
-        if (offset < commandStart || offset > body.Length - 4 || (offset - commandStart) % 4 != 0)
+        if (offset < _commandStart || offset > _body.Length - 4 || (offset - _commandStart) % 4 != 0)
         {
             throw new InvalidDataException(
                 $"THUG animation command offset 0x{offset:X} is outside the command region.");

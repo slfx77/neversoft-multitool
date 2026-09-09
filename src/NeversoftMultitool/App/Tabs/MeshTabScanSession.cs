@@ -57,12 +57,9 @@ internal sealed class MeshTabScanSession
     public void FillSlice(MeshScanSlice slice, ObservableCollection<MeshFileEntry> target)
     {
         target.Clear();
-        foreach (var entry in _entries)
+        foreach (var entry in _entries.Where(entry => MeshScanSlicing.Includes(slice, entry.LevelFacts)))
         {
-            if (MeshScanSlicing.Includes(slice, entry.LevelFacts))
-            {
-                target.Add(entry);
-            }
+            target.Add(entry);
         }
     }
 
