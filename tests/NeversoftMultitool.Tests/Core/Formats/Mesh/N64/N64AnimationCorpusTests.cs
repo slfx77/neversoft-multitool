@@ -329,7 +329,7 @@ public sealed class N64AnimationCorpusTests(TestPaths paths)
     public void SpiderMap_ExactPayloadAdmitsRelativeK1AndRejectsGlobalInterpretation()
     {
         const string n64Build = "Spider-Man (2000-11-21, N64 - Final)";
-        const string pcBuild = "Spider-Man (2001-9-17, PC - Final)";
+        const string pcBuild = "Spider-Man (2001-8-20, PC - Final)";
         var romPath = paths.FindSampleFile(n64Build, "Spider-Man (USA).z64");
         var pcPath = paths.FindSampleFile(pcBuild, "map.psx");
         Assert.SkipWhen(romPath == null || pcPath == null,

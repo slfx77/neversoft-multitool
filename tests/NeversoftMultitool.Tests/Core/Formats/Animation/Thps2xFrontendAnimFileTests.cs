@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
 public sealed class Thps2XFrontendAnimFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
+    private const string BuildName = "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)";
 
     [Fact]
     public void Parse_NestedForest_PreservesRawFieldsAndConsumesExactBytes()

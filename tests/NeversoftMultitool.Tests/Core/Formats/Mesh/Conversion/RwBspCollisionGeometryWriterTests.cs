@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class RwBspCollisionGeometryWriterTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+    private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     [Fact]
     public void PopulateOverlay_GroupsEveryUsableTriangleByExactRawFlag()

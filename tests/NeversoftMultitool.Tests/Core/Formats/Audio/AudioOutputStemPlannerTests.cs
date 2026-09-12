@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public class AudioOutputStemPlannerTests
 {
-    private const string WindowsBuild = "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
+    private const string WindowsBuild = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
 
     private readonly TestPaths _paths = new();
 

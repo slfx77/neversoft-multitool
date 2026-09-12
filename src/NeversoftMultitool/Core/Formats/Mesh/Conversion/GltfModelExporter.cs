@@ -12,6 +12,8 @@ using SharpGLTF.Memory;
 using SharpGLTF.Scenes;
 using SharpGLTF.Schema2;
 using SharpGLTF.Transforms;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Media.Models;
 using AlphaMode = SharpGLTF.Materials.AlphaMode;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -38,9 +40,10 @@ public sealed class GltfModelExporter : IModelExporter
     }
 
 #pragma warning disable CA1822, S2325 // Preserve the public instance API used alongside Export.
+    /// <summary>Builds the native viewer graph and encodes it through the shared GLB boundary.</summary>
     public (byte[]? GlbBytes, int Triangles) BuildGlbBytes(ModelDocument document)
     {
-        var (model, triangles) = BuildGenericModel(document);
+        var (model, triangles, usesNeutralDdm) = BuildGenericModel(document, GltfExportIntent.Viewer, CancellationToken.None);
         if (model == null)
         {
             return (null, 0);
@@ -48,31 +51,45 @@ public sealed class GltfModelExporter : IModelExporter
 
         if (triangles > 0 && !document.PreserveVertexNormals)
         {
-            GltfNormalSmoother.SmoothNormals(model);
+            if (usesNeutralDdm)
+            {
+                DdmNeutralSceneAdapter.ApplyNativeNormalSmoothing(model, document, CancellationToken.None);
+            }
+            else
+            {
+                GltfNormalSmoother.SmoothNormals(model);
+            }
         }
 
-        using var ms = new MemoryStream();
-        model.WriteGLB(ms);
-        return (ms.ToArray(), triangles);
+        var intermediate = new GltfDocument(model, document.SourceKind.ToString(), document.Name, GltfExportIntent.Viewer);
+        return (GltfExporter.Encode(intermediate), triangles);
     }
 #pragma warning restore CA1822, S2325
 
     private static MeshExportResult ExportGeneric(ModelDocument document, MeshExportRequest request)
     {
-        var (model, triangles) = BuildGenericModel(document);
+        var (model, triangles, usesNeutralDdm) = BuildGenericModel(document, GltfExportIntent.Interchange, request.CancellationToken);
         Directory.CreateDirectory(request.OutputDirectory);
         if (model == null)
         {
             return MeshExportResult.Empty;
         }
 
-        var outputPath = Path.Combine(request.OutputDirectory, (request.OutputStem ?? document.Name) + ".glb");
         if (triangles > 0 && !document.PreserveVertexNormals)
         {
-            GltfNormalSmoother.SmoothNormals(model);
+            if (usesNeutralDdm)
+            {
+                DdmNeutralSceneAdapter.ApplyNativeNormalSmoothing(model, document, request.CancellationToken);
+            }
+            else
+            {
+                GltfNormalSmoother.SmoothNormals(model);
+            }
         }
 
-        model.SaveGLB(outputPath);
+        var intermediate = new GltfDocument(model, document.SourceKind.ToString(), document.Name, GltfExportIntent.Interchange);
+        var outputPath = GltfExporter.Save(intermediate, request.OutputDirectory, request.OutputStem ?? document.Name,
+            overwrite: true, request.CancellationToken);
         return new MeshExportResult
         {
             OutputPaths = [outputPath],
@@ -82,8 +99,16 @@ public sealed class GltfModelExporter : IModelExporter
         };
     }
 
-    private static (ModelRoot? Model, int Triangles) BuildGenericModel(ModelDocument document)
+    /// <summary>Uses the neutral ordinary-DDM adapter when its full feature gate passes, retaining every other native path.</summary>
+    private static (ModelRoot? Model, int Triangles, bool UsesNeutralDdm) BuildGenericModel(ModelDocument document,
+        GltfExportIntent intent, CancellationToken cancellationToken)
     {
+        if (DdmNeutralSceneAdapter.TryAdapt(document, out var neutral, out _, cancellationToken))
+        {
+            var graph = SceneGltfBuilder.Build(neutral, intent, cancellationToken);
+            return (graph.Model, SceneValidation.CountSceneTriangles(neutral, cancellationToken), true);
+        }
+
         var scene = new SceneBuilder();
         var materials = document.Materials.Select(material => BuildMaterial(material, document.Textures)).ToArray();
         var (skeletonJoints, skeletonRoots) = BuildSkeletonJointTrees(document.Skeletons);
@@ -130,7 +155,7 @@ public sealed class GltfModelExporter : IModelExporter
         }
         else if (totalTriangles == 0 && document.Animations.Count == 0 && cameraSkeletons.Count == 0)
         {
-            return (null, 0);
+            return (null, 0, false);
         }
 
         var model = scene.ToGltf2();
@@ -142,7 +167,7 @@ public sealed class GltfModelExporter : IModelExporter
         ApplyMorphAnimations(model, document);
         ApplyNativePoseAnimations(model, document);
         ApplySceneExtras(model, document);
-        return (model, totalTriangles);
+        return (model, totalTriangles, false);
     }
 
     private static void MarkNativePoseJoints((NodeBuilder Node, Matrix4x4 InverseBindMatrix)[][] joints,

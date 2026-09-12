@@ -1,7 +1,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
-using static SampleGenerator.SampleGeneratorBuildOperations;
+using static SampleGenerator.SampleGeneratorFileOperations;
 using static SampleGenerator.SampleGeneratorConfig;
 
 namespace SampleGenerator;

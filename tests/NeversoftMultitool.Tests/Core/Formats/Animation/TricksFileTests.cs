@@ -18,8 +18,8 @@ public sealed class TricksFileTests(TestPaths paths)
 {
     private const string Thps2Proto = "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)";
     private const string Thps2Final = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
-    private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)";
-    private const string Thps2X = "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
+    private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)";
+    private const string Thps2X = "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)";
     private const string Thps3Ps1 = "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)";
     private const string Thps4Ps1 = "Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)";
     private const string Thps2N64Build = "Tony Hawk's Pro Skater 2 (2001-8-21, N64 - Final)";

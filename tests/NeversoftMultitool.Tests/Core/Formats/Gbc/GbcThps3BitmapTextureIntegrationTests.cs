@@ -32,7 +32,7 @@ public sealed class GbcThps3BitmapTextureIntegrationTests(TestPaths paths)
         Assert.SkipWhen(input == null, "GBC cartridge not available");
         var result = FormatProbe.ProbeTexture(input);
         Assert.Equal(FormatProbe.FormatSupport.PartiallySupported, result.Support);
-        Assert.Equal("THPS2 GBC images (37 backgrounds, 5275 sprite frames)", result.FormatName);
+        Assert.Equal("THPS2 GBC images (37 backgrounds, 5362 sprite frames)", result.FormatName);
     }
 
     [Fact]

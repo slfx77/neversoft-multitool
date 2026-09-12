@@ -212,7 +212,25 @@ independent verification of all 17,318 files, 3,392 PNGs / 2,610,608 pixels,
 17,317 artifact hashes and 59,320,195 total bytes. Cartridge and CLI hashes
 remained unchanged. Its report is
 `TestOutput/gbc-thps3-sprites/production-runs/balance-default-01-verification.json`.
-The selected balance-frame export and actual Windows routes remain in progress.
+The selected context-5/frame-1 export also passed: all 13,927 files,
+13,926 artifact hashes, one 384-pixel PNG and 55,496,145 total bytes match.
+It retains all 1,493,554 binary bytes and the complete source inventory.
+Its report is `production-runs/balance-frame1-01-verification.json` beside
+the default report; both original input hashes stayed unchanged.
+The actual compiled Windows direct-cartridge, folder and archive routes also
+passed: each lists, previews and exports all 3,412 images. Independent PNG
+decoding matches all 10,236 files and 8,759,568 pixels. Every route checks
+3,392 sprite anchors, 78,476 facade fields and 47,768 child-row fields, including
+the nullable font sheet/style metadata. Cache identity, preview cancellation,
+changed-source rejection and the archive's two invalid-cartridge rejections
+also pass. Original cartridge, archive, reference, application and harness
+hashes stay unchanged. These are compiled operation calls, without visible
+GUI automation.
+
+The reports are `ui-route-verification.json` and `png-verification.json` in
+`TestOutput/gbc-integration/windows-thps3-images-02`. The exact command, inputs,
+process output and verification hash are retained in
+`TestOutput/gbc-integration/windows-image-runs/thps3-images-02.json`.
 The completed 9,151-image baseline and its byte-exact input/golden chain remain
 in `TestOutput/gbc-integration/reference-baseline-9151`; historical reports above
 retain their original counts and hashes.

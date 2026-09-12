@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Collision;
 public sealed class XenColFileTests(TestPaths paths)
 {
     private const string XenBuild = "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
-    private const string PcBuild = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string PcBuild = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     [Fact]
     public void Parse_BigEndianV10_DecodesTypedVertexPoolsIntensitiesAndFaces()

@@ -14,7 +14,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxPlacedTrafficParserTests(TestPaths paths)
 {
     private const string Thps1FinalBuild =
-        "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+        "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
 
     [CorpusFact]
     public void FinalTrafficSources_AreHierModelsDrivenByAbsoluteV1Clips()

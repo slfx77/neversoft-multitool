@@ -33,48 +33,48 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         accepted|Bik/BinkFourCc=1688|BikXen/BinkFourCc=1062|Pmf/PsmfExactSizeIdentity=334|Pss/MpegProgramStreamPackHeader=147|Sfd/MpegProgramStreamPackHeader=63|Smo/Thps4PcSmoProfile=47|Str/StrCompleteFrameProbe=331|Tgr/BinkFourCc=27|Vid1/Vid1Parser=270|total=3969
         rejected|Bik/InvalidBinkFourCc=1|Str/DreamcastAfsArchive=1|Str/NonVideoOrUnrecognizedStr=3|total=5
         excluded|Ppv/ForeignDemoDiscWtcPpv=14|Vlc/ForeignDemoDiscVlc=5|total=19
-        build|Apocalypse (1998-11-17, PSX - Final)|A:Str=33
-        build|Spider-Man (2000-2-18, PSX - Prototype)|A:Str=7
+        build|Apocalypse (1998-10-13, PSX - Final)|A:Str=33
+        build|Spider-Man (1999-12-15, PSX - Prototype)|A:Str=7
         build|Spider-Man (2000-2-4, PSX - Prototype)|A:Str=6|R:Str=1|X:Ppv=14,Vlc=5
         build|Spider-Man (2000-4-29, PSX - Prototype)|A:Str=12
         build|Spider-Man (2000-6-12, PSX - Prototype)|A:Str=23
         build|Spider-Man (2000-9-1, PSX - Final)|A:Str=23
-        build|Spider-Man (2001-2-14, DC - Prototype)|A:Sfd=28|R:Str=1
-        build|Spider-Man (2001-9-17, PC - Final)|A:Bik=997
-        build|Spider-Man 2 - Enter Electro (2001-8-14, PSX - Prototype)|A:Str=39
+        build|Spider-Man (2001-1-16, DC - Prototype)|A:Sfd=28|R:Str=1
+        build|Spider-Man (2001-8-20, PC - Final)|A:Bik=997
+        build|Spider-Man 2 - Enter Electro (2001-8-13, PSX - Prototype)|A:Str=39
         build|Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)|A:Str=38
         build|Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)|A:Str=39
         build|Tony Hawk's American Wasteland (2005-10-29, X360 - Final)|A:BikXen=26
         build|Tony Hawk's American Wasteland (2005-8-22, GC - Final)|A:Vid1=8
         build|Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)|A:Pss=27
-        build|Tony Hawk's American Wasteland (2006-2-6, PC - Final)|A:Bik=27|R:Bik=1
+        build|Tony Hawk's American Wasteland (2006-3-1, PC - Final)|A:Bik=27|R:Bik=1
         build|Tony Hawk's Downhill Jam (2006-11-19, Wii - Final)|A:Vid1=261
-        build|Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)|A:Str=1
-        build|Tony Hawk's Pro Skater (1999-9-29, PSX - Final)|A:Str=26
-        build|Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)|A:Sfd=35
+        build|Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)|A:Str=1
+        build|Tony Hawk's Pro Skater (1999-8-22, PSX - Final)|A:Str=26
+        build|Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)|A:Sfd=35
         build|Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)|A:Str=3
         build|Tony Hawk's Pro Skater 2 (2000-5-9, PSX - Demo)|A:Str=8
         build|Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)|A:Str=33|R:Str=1
-        build|Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)|A:Bik=58
-        build|Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)|A:Pss=28
+        build|Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)|A:Bik=58
+        build|Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)|A:Pss=28
         build|Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)|A:Str=19
         build|Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)|A:Str=21
         build|Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)|A:Pss=26
         build|Tony Hawk's Pro Skater 4 (2003-7-18, PC - Final)|A:Smo=47,Tgr=27
-        build|Tony Hawk's Project 8 (2006-10-14, PSP - Final)|A:Pmf=155
-        build|Tony Hawk's Project 8 (2006-10-5, PS3 - Final)|A:BikXen=169
+        build|Tony Hawk's Project 8 (2006-10-15, PSP - Final)|A:Pmf=155
+        build|Tony Hawk's Project 8 (2006-10-6, PS3 - Final)|A:BikXen=169
         build|Tony Hawk's Project 8 (2006-11-7, X360 - Final)|A:BikXen=169
-        build|Tony Hawk's Project 8 (2006-9-21, PS2 - Final)|A:Bik=183
-        build|Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)|A:Pmf=155
+        build|Tony Hawk's Project 8 (2006-9-22, PS2 - Final)|A:Bik=183
+        build|Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)|A:Pmf=155
         build|Tony Hawk's Proving Ground (2007-10-16, Wii - Final)|A:Bik=120,Vid1=1
         build|Tony Hawk's Proving Ground (2007-8-30, X360 - Final)|A:BikXen=344
         build|Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)|A:BikXen=354
-        build|Tony Hawk's Proving Ground (2007-9-3, PS2 - Final)|A:Bik=120
+        build|Tony Hawk's Proving Ground (2007-9-2, PS2 - Final)|A:Bik=120
         build|Tony Hawk's Underground (2003-10-2, PS2 - Final)|A:Pss=45
-        build|Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)|A:Bik=22
+        build|Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)|A:Bik=22
         build|Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)|A:Pss=21|R:Str=1
         build|Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)|A:Pmf=24
-        build|Tony Hawks Underground 2 (2004-10-4, Windows - Final)|A:Bik=161
+        build|Tony Hawk's Underground 2 (2004-10-5, PC - Final)|A:Bik=161
         exclude|Spider-Man (2000-2-4, PSX - Prototype)|DD/QUITSCRN.VLC|Vlc|ForeignDemoDiscVlc
         exclude|Spider-Man (2000-2-4, PSX - Prototype)|DD/RESET.VLC|Vlc|ForeignDemoDiscVlc
         exclude|Spider-Man (2000-2-4, PSX - Prototype)|MOVIES/COVDISC.VLC|Vlc|ForeignDemoDiscVlc
@@ -95,8 +95,8 @@ public sealed class VideoCorpusRecognitionTests(TestPaths paths, ITestOutputHelp
         exclude|Spider-Man (2000-2-4, PSX - Prototype)|WTC/SOUNDS/PITSND_S.PPV|Ppv|ForeignDemoDiscWtcPpv
         exclude|Spider-Man (2000-2-4, PSX - Prototype)|WTC/SOUNDS/SPOTC/GTO.PPV|Ppv|ForeignDemoDiscWtcPpv
         exclude|Spider-Man (2000-2-4, PSX - Prototype)|WTC/SOUNDS/TOURC/156.PPV|Ppv|ForeignDemoDiscWtcPpv
-        reject|Spider-Man (2001-2-14, DC - Prototype)|SPEECH.STR|Str|DreamcastAfsArchive
-        reject|Tony Hawk's American Wasteland (2006-2-6, PC - Final)|Installed/program files/Aspyr Media, Inc/THAW/Game/data/streams/bik/mad.bik|Bik|InvalidBinkFourCc
+        reject|Spider-Man (2001-1-16, DC - Prototype)|SPEECH.STR|Str|DreamcastAfsArchive
+        reject|Tony Hawk's American Wasteland (2006-3-1, PC - Final)|Installed/program files/Aspyr Media, Inc/THAW/Game/data/streams/bik/mad.bik|Bik|InvalidBinkFourCc
         reject|Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)|BMX/FE.STR|Str|NonVideoOrUnrecognizedStr
         reject|Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)|DATAP/anims/anl_bat.anr.str|Str|NonVideoOrUnrecognizedStr
         """;

@@ -18,7 +18,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps1Screens.json")));
         var expected = golden.RootElement.GetProperty("screens").EnumerateArray()
             .ToDictionary(screen => screen.GetProperty("mapIndex").GetInt32());
-        Assert.Equal(expected.Count, catalog.Entries.Count);
+        Assert.Equal(expected.Count + 3, catalog.Entries.Count);
         Assert.NotNull(catalog.Thps1);
         Assert.Null(catalog.Thps3);
         var probe = FormatProbe.ProbeTexture(path);
@@ -26,7 +26,7 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
         // Texture probing intentionally includes verified sprites; this test
         // still checks every bitmap-only catalog image against its old golden.
         Assert.Equal(GbcTextureCatalog.Describe(rom), probe.FormatName);
-        foreach (var entry in catalog.Entries)
+        foreach (var entry in catalog.Entries.Where(entry => entry.SourceKind == "static-map"))
         {
             var map = catalog.Thps1.Maps[entry.SourceIndex];
             Assert.Equal(map.XTiles, entry.TilemapX);
@@ -40,8 +40,39 @@ public sealed class GbcBitmapCatalogTests(TestPaths paths)
                 Convert.ToHexStringLower(SHA256.HashData(rgba)));
         }
 
-        Assert.DoesNotContain(catalog.Entries, entry => entry.SourceIndex == 2);
+        Assert.DoesNotContain(catalog.Entries, entry => entry.SourceKind == "static-map" && entry.SourceIndex == 2);
         Assert.Throws<ArgumentOutOfRangeException>(() => catalog.Render(catalog.Entries.Count, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void Thps1ScrollingBackgroundsKeepNativeMapIdsAndAppendAfterExistingImageIndices()
+    {
+        var path = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
+        Assert.SkipWhen(path is null, "THPS1 GBC cartridge not available");
+        var textures = GbcTextureCatalog.Load(File.ReadAllBytes(path), TestContext.Current.CancellationToken);
+        using var golden = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "GbcThps1ExtraScrolling.json")));
+        var bitmaps = textures.Bitmaps;
+        var added = bitmaps.Entries.Where(entry => entry.SourceKind == "extra-scrolling").ToArray();
+        Assert.Equal(new[] { 52, 53, 54 }, added.Select(entry => entry.Index));
+        Assert.Equal(new[] { 6, 7, 8 }, added.Select(entry => entry.SourceIndex));
+        Assert.All(textures.Entries.Skip(52).Take(386), entry => Assert.Equal("sprite", entry.Kind));
+        foreach (var bitmap in added)
+        {
+            var index = bitmap.Index - 52;
+            var texture = textures.Entries[438 + index];
+            Assert.Equal(bitmap.Index, texture.BitmapIndex);
+            Assert.Equal(bitmap.SourceIndex, texture.SourceMapIndex);
+            Assert.Equal("extra-scrolling", texture.SourceKind);
+            using var direct = bitmaps.Render(bitmap.Index, TestContext.Current.CancellationToken);
+            using var combined = textures.Render(texture.Index, TestContext.Current.CancellationToken);
+            var rgba = new byte[512 * 512 * 4];
+            var actual = new byte[rgba.Length];
+            direct.CopyPixelDataTo(rgba);
+            combined.CopyPixelDataTo(actual);
+            Assert.Equal(rgba, actual);
+            Assert.Equal(golden.RootElement.GetProperty("contexts")[index].GetProperty("rgbaSha256").GetString(),
+                Convert.ToHexStringLower(SHA256.HashData(rgba)));
+        }
     }
 
     [Fact]

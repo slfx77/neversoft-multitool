@@ -13,7 +13,7 @@ public class ThawSkeletonFileTests(TestPaths paths)
 {
     private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
     private const string ThawGcBuild = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
-    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     private static string ExtractPak(string pakPath, string tag)
     {

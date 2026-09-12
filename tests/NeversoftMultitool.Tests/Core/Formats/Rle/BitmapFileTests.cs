@@ -11,7 +11,7 @@ public class BitmapFileTests(TestPaths paths)
 {
     private static readonly string[] ImagePatterns = ["*.png", "*.jpg", "*.jpeg", "*.gif"];
 
-    private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)";
+    private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)";
     private const string Thug2Ps2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
     [CorpusFact]

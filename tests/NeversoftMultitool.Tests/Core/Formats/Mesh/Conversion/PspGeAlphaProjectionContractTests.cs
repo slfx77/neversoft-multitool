@@ -17,10 +17,10 @@ public sealed class PspGeAlphaProjectionContractTests(TestPaths paths)
     [InlineData("Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)",
         "models/gameobjects/projectiles/shrimp/shrimp.mdl.psp",
         "5F2641C9B6D64AFFE8C4D7AB10D25012B45CF6FEC2480F05814240F3842F542F", 150u, 5, 0)]
-    [InlineData("Tony Hawk's Project 8 (2006-10-14, PSP - Final)",
+    [InlineData("Tony Hawk's Project 8 (2006-10-15, PSP - Final)",
         "pak/multiplayer/multiplayer.pak/00011D90.mdl",
         "406E45C0D66344C46C7FBBEDA8EC1BDCBE6DDD403B1B9F789CB29961588736C1", 198u, 2, 6)]
-    [InlineData("Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)",
+    [InlineData("Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)",
         "pak/multiplayer/multiplayer.pak/00011D90.mdl",
         "406E45C0D66344C46C7FBBEDA8EC1BDCBE6DDD403B1B9F789CB29961588736C1", 198u, 2, 6)]
     public void AuthoredCombinedTests_RetainTheirRawBoundaryAndPortableBlendFallback(

@@ -2,12 +2,12 @@ using System.Collections.ObjectModel;
 using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Layout;
 
 namespace NeversoftMultitool;
 
@@ -21,16 +21,17 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     private readonly ObservableCollection<SfdFileEntry> _items = [];
     private readonly DebouncedAction? _persistVolume;
     private readonly VideoConverterTabPreviewController _previewController;
+    private bool _disposed;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
     private string _outputDir = string.Empty;
     private bool _outputManuallySet;
     private CancellationTokenSource? _probeCts;
-    private bool _suppressVolumeEvents;
     private bool _videoDragging;
     private Point _videoDragStart;
     private double _videoDragStartH;
     private double _videoDragStartV;
+    private readonly IDisposable _roundedClip;
 
     public VideoConverterTab()
     {
@@ -38,19 +39,10 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         FilesListView.ItemsSource = _items;
         Unloaded += VideoConverterTab_Unloaded;
 
-        // Applying the persisted volume fires ValueChanged; it must not write
-        // the same value straight back (Changed listeners re-probe Blender).
-        _suppressVolumeEvents = true;
-        VolumeSlider.Value = UserSettings.PlayerVolume * 100;
-        _suppressVolumeEvents = false;
-
-        // One settings write per gesture: every UserSettings write fires the
-        // global Changed event, whose listeners re-probe Blender and rebuild
-        // the Meshes tab's animation list — per-tick writes stutter the drag.
-        _persistVolume = new DebouncedAction(
-            DispatcherQueue,
-            TimeSpan.FromMilliseconds(400),
-            () => UserSettings.PlayerVolume = VolumeSlider.Value / 100.0);
+        VideoPlayer.Volume = UserSettings.PlayerVolume;
+        _persistVolume = new DebouncedAction(DispatcherQueue, TimeSpan.FromMilliseconds(400),
+            () => UserSettings.PlayerVolume = VideoPlayer.Volume);
+        VideoPlayer.VolumeChanged += OnPlaybackVolumeChanged;
 
         _previewController = new VideoConverterTabPreviewController(new VideoPreviewView
         {
@@ -59,21 +51,13 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
             PreviewFileNameText = PreviewFileNameText,
             PreviewInfoText = PreviewInfoText,
             PreviewErrorText = PreviewErrorText,
-            PlayPauseButton = PlayPauseButton,
-            StopButton = StopButton,
-            PlaybackSlider = PlaybackSlider,
-            VolumeSlider = VolumeSlider,
-            CurrentTimeText = CurrentTimeText,
-            TotalTimeText = TotalTimeText,
             VideoPlayer = VideoPlayer,
-            PlayPauseIcon = PlayPauseIcon,
-            PlaybackTooltipConverter = (TimeSliderValueConverter)Resources["PlaybackTooltipConverter"],
             TempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "VideoPreview")
         });
         // 100% zoom needs the opened stream's natural size, so re-apply
         // whenever a new source finishes opening.
         _previewController.MediaOpened = ApplyVideoZoom;
-        RoundedClipHelper.Apply(VideoPlayer, 8);
+        _roundedClip = RoundedClipHelper.Apply(VideoPlayer, 8);
         CheckFfmpeg();
     }
 
@@ -81,13 +65,38 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private bool IsVideoActualSize => VideoZoomCombo.SelectedIndex == 1;
 
+    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    internal Task ResetExploreAsync()
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        _probeCts?.Cancel();
+        _previewController.ClearPreview();
+        _items.Clear();
+        UpdateUiState();
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
+        _roundedClip.Dispose();
         Unloaded -= VideoConverterTab_Unloaded;
         _probeCts?.Cancel();
         _probeCts?.Dispose();
         _probeCts = null;
         _previewController.Dispose();
+        VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
+        VideoPlayer.Dispose();
         _conversionController.Dispose();
     }
 
@@ -97,14 +106,19 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         FfmpegWarning.IsOpen = !_ffmpegAvailable;
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (path is not null && MainWindow.Instance is { } window)
         {
-            return;
+            await window.OpenExploreSourceAsync(path, false);
         }
+    }
 
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreFolderAsync(string path)
+    {
         _inputDir = path;
         InputPathText.Text = _inputDir;
         DefaultOutputToInput(path);
@@ -127,14 +141,19 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         StartBackgroundProbe();
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path == null)
+        if (path is not null && MainWindow.Instance is { } window)
         {
-            return;
+            await window.OpenExploreSourceAsync(path, true);
         }
+    }
 
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreArchiveAsync(string path)
+    {
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
@@ -286,6 +305,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         if (FilesListView.SelectedItem is SfdFileEntry entry)
         {
             await _previewController.ShowPreviewAsync(entry, _ffmpegAvailable);
@@ -295,32 +319,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         _previewController.ClearPreview();
     }
 
-    private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
-    {
-        _previewController.TogglePlayPause();
-    }
-
-    private void StopButton_Click(object sender, RoutedEventArgs e)
-    {
-        _previewController.Stop();
-    }
-
-    private void PlaybackSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        _previewController.Seek(e.NewValue);
-    }
-
-    private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        // Fires during InitializeComponent, before the controller exists.
-        _previewController?.SetVolume(e.NewValue / 100.0);
-
-        // Applying the persisted value at startup must not write it back.
-        if (!_suppressVolumeEvents)
-        {
-            _persistVolume?.Invoke();
-        }
-    }
+    /// <summary>Preserves the existing debounced workflow preference for explicit shared transport volume gestures.</summary>
+    private void OnPlaybackVolumeChanged(object? sender, double volume) => _persistVolume?.Invoke();
 
     private void VideoZoomCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -341,7 +341,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
             // 1:1 pixels — size the player to the stream, scrollbars when larger.
             VideoPlayer.Stretch = Stretch.None;
             VideoPlayer.Width = size.Width;
-            VideoPlayer.Height = size.Height;
+            VideoPlayer.ClearValue(HeightProperty);
+            VideoPlayer.VideoContentHeight = size.Height;
             VideoScroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
             VideoScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             VideoScroller.HorizontalScrollMode = ScrollMode.Enabled;
@@ -352,6 +353,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
             VideoPlayer.Stretch = Stretch.Uniform;
             VideoPlayer.ClearValue(WidthProperty);
             VideoPlayer.ClearValue(HeightProperty);
+            VideoPlayer.VideoContentHeight = double.NaN;
             VideoScroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
             VideoScroller.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             VideoScroller.HorizontalScrollMode = ScrollMode.Disabled;
@@ -364,7 +366,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     private void VideoHost_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!IsVideoActualSize)
+        if (!IsVideoActualSize || IsTransportPointer(e.OriginalSource as DependencyObject))
         {
             return;
         }
@@ -375,6 +377,20 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         _videoDragStartV = VideoScroller.VerticalOffset;
         VideoHost.CapturePointer(e.Pointer);
         e.Handled = true;
+    }
+
+    /// <summary>Leaves native transport gestures to WinUI while retaining drag-to-pan on the video surface.</summary>
+    private static bool IsTransportPointer(DependencyObject? element)
+    {
+        while (element is not null)
+        {
+            if (element is MediaTransportControls)
+            {
+                return true;
+            }
+            element = VisualTreeHelper.GetParent(element);
+        }
+        return false;
     }
 
     private void VideoHost_PointerMoved(object sender, PointerRoutedEventArgs e)

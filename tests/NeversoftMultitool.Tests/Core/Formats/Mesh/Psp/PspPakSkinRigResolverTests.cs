@@ -10,8 +10,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psp;
 
 public sealed class PspPakSkinRigResolverTests(TestPaths paths)
 {
-    private const string FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
-    private const string Rev1Build = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+    private const string FinalBuild = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
+    private const string Rev1Build = "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)";
 
     private const string DriverPackage =
         "cutscenes/cf_legarage/psp/cf_legarage_main/cf_legarage_main.pak.psp";

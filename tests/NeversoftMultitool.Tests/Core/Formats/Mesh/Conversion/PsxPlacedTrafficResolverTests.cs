@@ -10,10 +10,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxPlacedTrafficResolverTests(TestPaths paths)
 {
     private const string Thps1FinalBuild =
-        "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+        "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
 
     private const string Thps1ProtoBuild =
-        "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)";
+        "Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)";
 
     [Fact]
     public void Resolve_MapsExactConstructorNames_AndCachesRepeatedSources()

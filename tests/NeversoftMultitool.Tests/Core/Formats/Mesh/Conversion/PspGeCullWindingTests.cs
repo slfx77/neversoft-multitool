@@ -217,8 +217,8 @@ public sealed class PspGeCullWindingTests(TestPaths paths)
         Assert.SkipUnless(paths.SampleBuildsDir != null, "Sample builds unavailable");
         string[] builds =
         [
-            Remix, "Tony Hawk's Project 8 (2006-10-14, PSP - Final)",
-            "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)"
+            Remix, "Tony Hawk's Project 8 (2006-10-15, PSP - Final)",
+            "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)"
         ];
         string[] suffixes = [".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl"];
         var pairs = new Dictionary<(uint? Enable, uint? Mode), int>();

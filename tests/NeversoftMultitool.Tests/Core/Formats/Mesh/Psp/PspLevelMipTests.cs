@@ -144,8 +144,8 @@ public sealed class PspLevelMipTests(TestPaths paths)
         var builds = new[]
         {
             ("Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)", "levels/tr/tr.psp_level"),
-            ("Tony Hawk's Project 8 (2006-10-14, PSP - Final)", "worlds/worldzones/z_dj/z_dj.psp_level"),
-            ("Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)", "worlds/worldzones/z_dj/z_dj.psp_level")
+            ("Tony Hawk's Project 8 (2006-10-15, PSP - Final)", "worlds/worldzones/z_dj/z_dj.psp_level"),
+            ("Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)", "worlds/worldzones/z_dj/z_dj.psp_level")
         };
         foreach (var (build, relative) in builds)
         {
@@ -189,7 +189,7 @@ public sealed class PspLevelMipTests(TestPaths paths)
     public void RealProject8ShortWideImages_MatchIndependentFixedTileBaseAndLowerGoldens()
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "PSP source images unavailable");
-        const string build = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+        const string build = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
         (string Zone, int Resource, int Format, string SourceSha, (int Width, int Height)[] Shapes, string[] Hashes)[] cases =
         [
             (Zone: "z_hi", Resource: 653, Format: 4,
@@ -243,9 +243,9 @@ public sealed class PspLevelMipTests(TestPaths paths)
         // decimal integers, uppercase SHA256 and LF/tab delimiters.
         var builds = new[]
         {
-            (Name: "Tony Hawk's Project 8 (2006-10-14, PSP - Final)", Count: 294,
+            (Name: "Tony Hawk's Project 8 (2006-10-15, PSP - Final)", Count: 294,
                 Hash: "0008BC291664DDE223CCD758545244034267B3397AF3AF63B08AFCC12DA8B596"),
-            (Name: "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)", Count: 294,
+            (Name: "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)", Count: 294,
                 Hash: "EEF1D6950F16CCB7175F985ADCD112D1ABEB42B793448360A136C06891E35110"),
             (Name: "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)", Count: 80,
                 Hash: "053BEC92115B9EE09503A74016610746EB9AAD48AACC84E419DF04A7DB84B56E")

@@ -542,7 +542,7 @@ public sealed class NextGenXenSkinTests(TestPaths paths)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
-        const string build = "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+        const string build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
         var files = 0;
         long meshes = 0;
         long vertices = 0;

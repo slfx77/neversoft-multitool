@@ -3,7 +3,9 @@
 <UserControl
   x:Class="NeversoftMultitool.BitmapConverterTab"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:images="using:Slfx77.Multitool.WinUI.Images"
   xmlns:local="using:NeversoftMultitool"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -17,15 +19,13 @@
     </Grid.RowDefinitions>
 
     <!-- Header row -->
-    <Grid Grid.Row="0"
+    <Grid x:Name="BrowseHeader" Grid.Row="0"
           Margin="0,0,0,8">
       <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
         <TextBlock
-          Text="Bitmap Conversion"
-          Style="{StaticResource SubtitleTextBlockStyle}" />
+          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.BitmapConversion" />
         <TextBlock
-          Text="View and convert Neversoft RLE/BMR/ZLB, N64 fullscreen images, and standard BMP/TGA/TIFF/PNG/JPEG/GIF bitmaps"
-          Style="{StaticResource TabSubtitleStyle}" />
+          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.ViewAndConvertNeversoftRLEBMRZLBN64FullscreenImagesAndStandardBMPTGATIFF" />
       </StackPanel>
     </Grid>
 
@@ -39,9 +39,8 @@
 
       <controls:GridSplitter
         Grid.Column="1"
-        Width="8"
-        ResizeBehavior="PreviousAndNext"
-        ResizeDirection="Columns" />
+        Style="{StaticResource MultitoolColumnSplitterStyle}"
+        AutomationProperties.AutomationId="BitmapConverterTab.PaneSplitter1" />
 
       <!-- File list card -->
       <Border
@@ -67,21 +66,17 @@
               <ColumnDefinition Width="90" />
             </Grid.ColumnDefinitions>
             <Button Grid.Column="0"
-                    Content="File Name"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FileName" />
+                    local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
             <Button Grid.Column="1"
-                    Content="Folder"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FolderDisplay" />
+                    local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
             <Button Grid.Column="2"
-                    Content="Width"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="EffectiveWidth" />
+                    local:FileTableBehavior.SortProperty="EffectiveWidth"  loc:LiveText.Keys="Content=UI.Width" />
             <Button Grid.Column="3"
-                    Content="Status"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="Status" />
+                    local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
           </Grid>
 
           <!-- Files ListView -->
@@ -143,27 +138,14 @@
                     Glyph="&#xE8B9;"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           <TextBlock
-            Text="No directory selected"
             FontSize="18"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextAlignment="Center" />
+            TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
           <TextBlock
-            Text="Select a folder of .rle/.bmr/.zlb/.bmp/.tga/.img.n64 files or a game archive (WAD/PRE/PKR/Z64/...)"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
             TextAlignment="Center"
             TextWrapping="Wrap"
-            MaxWidth="420" />
-          <StackPanel Orientation="Horizontal"
-                      HorizontalAlignment="Center"
-                      Spacing="8">
-            <Button
-              Content="Browse folder..."
-              Click="InputBrowse_Click"
-              Style="{StaticResource AccentButtonStyle}" />
-            <Button
-              Content="Select archive..."
-              Click="SelectArchive_Click" />
-          </StackPanel>
+            MaxWidth="420"  loc:LiveText.Keys="Text=UI.SelectAFolderOfRleBmrZlbBmpTgaImgN64FilesOrAGameArchiveWADPREPKRZ64" />
         </StackPanel>
       </Border>
 
@@ -177,7 +159,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
-          <local:ImagePreviewControl x:Name="BitmapPreview"
+          <images:ImagePreviewControl FilteringEnabled="True" x:Name="BitmapPreview"
                                      Grid.Row="0" />
           <TextBlock x:Name="PreviewInfoText"
                      Grid.Row="1"
@@ -196,7 +178,6 @@
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
@@ -205,46 +186,45 @@
       </Grid.ColumnDefinitions>
 
       <TextBlock Grid.Row="0" Grid.Column="0"
-                 Text="Input:"
-                 Style="{StaticResource IoLabelStyle}" />
+                 Style="{StaticResource IoLabelStyle}"
+                 Visibility="Collapsed"  loc:LiveText.Keys="Text=UI.Input" />
       <TextBox x:Name="InputPathText"
+               Grid.Row="0" Grid.Column="1"
+               IsReadOnly="True"
+               Style="{StaticResource IoTextBoxStyle}"
+               Visibility="Collapsed" />
+      <StackPanel Grid.Row="0" Grid.Column="2"
+                  Style="{StaticResource IoButtonsPanelStyle}"
+                  Visibility="Collapsed">
+        <Button
+                MinWidth="120"
+                Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
+        <Button
+                MinWidth="120"
+                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectArchive" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="0" Grid.Column="0"
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Output" />
+      <TextBox x:Name="OutputPathText"
                Grid.Row="0" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
       <StackPanel Grid.Row="0" Grid.Column="2"
                   Style="{StaticResource IoButtonsPanelStyle}">
-        <Button Content="Browse folder..."
+        <Button
                 MinWidth="120"
-                Click="InputBrowse_Click" />
-        <Button Content="Select archive..."
-                MinWidth="120"
-                Click="SelectArchive_Click" />
-      </StackPanel>
-
-      <TextBlock Grid.Row="1" Grid.Column="0"
-                 Text="Output:"
-                 Style="{StaticResource IoLabelStyle}" />
-      <TextBox x:Name="OutputPathText"
-               Grid.Row="1" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
-      <StackPanel Grid.Row="1" Grid.Column="2"
-                  Style="{StaticResource IoButtonsPanelStyle}">
-        <Button Content="Browse folder..."
-                MinWidth="120"
-                Click="OutputBrowse_Click" />
+                Click="OutputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <Button x:Name="ConvertButton"
-                Content="Convert"
                 Click="ConvertButton_Click"
                 IsEnabled="False"
                 MinWidth="120"
-                Style="{StaticResource AccentButtonStyle}" />
+                Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
       </StackPanel>
 
-      <TextBlock Grid.Row="2" Grid.Column="0"
-                 Text="Width:"
-                 Style="{StaticResource IoLabelStyle}" />
-      <StackPanel Grid.Row="2" Grid.Column="1"
+      <TextBlock Grid.Row="1" Grid.Column="0"
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Width.70071bce" />
+      <StackPanel Grid.Row="1" Grid.Column="1"
                   Orientation="Horizontal" Spacing="8"
                   HorizontalAlignment="Left" VerticalAlignment="Center">
         <NumberBox x:Name="WidthNumberBox"
@@ -257,11 +237,10 @@
                    IsEnabled="False"
                    ValueChanged="WidthNumberBox_ValueChanged" />
         <CheckBox x:Name="AutoWidthCheckbox"
-                  Content="Auto"
                   IsChecked="True"
                   MinWidth="0"
                   Checked="AutoWidthCheckbox_Changed"
-                  Unchecked="AutoWidthCheckbox_Changed" />
+                  Unchecked="AutoWidthCheckbox_Changed"  loc:LiveText.Keys="Content=UI.Auto" />
       </StackPanel>
     </Grid>
 

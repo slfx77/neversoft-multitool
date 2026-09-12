@@ -5,7 +5,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class SeqSynthesizerTests(TestPaths paths)
 {
-    private const string ApocalypseBuild = "Apocalypse (1998-11-17, PSX - Final)";
+    private const string ApocalypseBuild = "Apocalypse (1998-10-13, PSX - Final)";
 
     // ------------------------------------------------------------- SeqFile
 

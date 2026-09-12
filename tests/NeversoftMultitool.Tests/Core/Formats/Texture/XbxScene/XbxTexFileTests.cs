@@ -5,7 +5,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.XbxScene;
 
 public sealed class XbxTexFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+    private const string BuildName = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     // ── IsTexFile ──
 

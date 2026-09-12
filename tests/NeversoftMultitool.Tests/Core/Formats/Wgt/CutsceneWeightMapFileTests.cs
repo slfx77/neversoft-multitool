@@ -11,7 +11,7 @@ public sealed class CutsceneWeightMapFileTests(TestPaths paths)
 {
     private const string ThugPs2Build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string Thug2Ps2Build = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
-    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     private static readonly byte[] SyntheticV1 = Convert.FromHexString(
         "0100000002000000" +

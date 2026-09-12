@@ -1,0 +1,2034 @@
+{
+  "schemaVersion": 1,
+  "project": "NeversoftMultitool",
+  "roots": {
+    "repo": "${configDir}/../..",
+    "sample": "${roots.repo}/Sample",
+    "builds": "${roots.sample}/Builds",
+    "media": "${roots.sample}/Media",
+    "catalog": "${roots.sample}/Catalog",
+    "research": "${env:LOCALAPPDATA}/Temp/CorpusTool/NeversoftMultitool"
+  },
+  "search": {
+    "media": [
+      "${env:USERPROFILE}/Desktop/Games/TCRF/Spider-Man Research/Media",
+      "${env:USERPROFILE}/Downloads/Games",
+      "${env:USERPROFILE}/Downloads",
+      "${env:USERPROFILE}/Desktop/sigh/digitoxin_20260111_164642/CD"
+    ],
+    "depth": 2,
+    "steamLibraries": "auto"
+  },
+  "tools": {
+    "sevenZip": "7z",
+    "chdman": "C:/dev/mame-src/chdman.exe",
+    "nsCli": "${roots.repo}/src/NeversoftMultitool/bin/Release/net10.0/NeversoftMultitool.exe",
+    "pwsh": "pwsh",
+    "nsGenerator": "${roots.repo}/tools/corpus/SampleGenerator/bin/Release/net10.0/SampleGenerator.exe"
+  },
+  "extractors": {
+    "sevenZip": {
+      "builtin": "sevenZip",
+      "acceptExit": [
+        0
+      ]
+    },
+    "nsArchive": {
+      "exe": "${tools.nsCli}",
+      "args": [
+        "archive",
+        "{input}",
+        "-o",
+        "{output}"
+      ],
+      "acceptExit": [
+        0
+      ]
+    },
+    "nsUnpack": {
+      "exe": "${tools.nsCli}",
+      "args": [
+        "unpack",
+        "{input}"
+      ],
+      "acceptExit": [
+        0
+      ]
+    },
+    "nsMsiExpand": {
+      "exe": "${tools.pwsh}",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${roots.repo}/tools/corpus/expand-msi.ps1",
+        "{input}",
+        "{output}"
+      ],
+      "acceptExit": [
+        0
+      ]
+    },
+    "nsChkRename": {
+      "exe": "${tools.nsGenerator}",
+      "args": [
+        "--p8-chk-rename",
+        "{input}"
+      ],
+      "acceptExit": [
+        0
+      ]
+    }
+  },
+  "defaultExtractors": {
+    "iso9660": "sevenZip",
+    "udf": "sevenZip",
+    "umd": "sevenZip",
+    "zip": "sevenZip",
+    "sevenZip": "sevenZip",
+    "rar": "sevenZip",
+    "cueBin": "nsArchive",
+    "gdi": "nsArchive",
+    "ccd": "nsArchive",
+    "xdvdfs": "nsArchive",
+    "gcm": "nsArchive",
+    "wii": "nsArchive"
+  },
+  "naming": {
+    "dated": "{game} ({date}, {platform} - {kind})",
+    "undated": "{game} ({platform} - {kind})",
+    "dateRange": [
+      1993,
+      2027
+    ]
+  },
+  "vocabulary": {
+    "platforms": [
+      "PSX",
+      "N64",
+      "DC",
+      "PC",
+      "GBC",
+      "GBA",
+      "DS",
+      "N-Gage",
+      "J2ME",
+      "Zodiac",
+      "PS2",
+      "GC",
+      "Xbox",
+      "X360",
+      "PS3",
+      "PSP",
+      "Wii"
+    ],
+    "kinds": [
+      "Final",
+      "Prototype",
+      "Demo",
+      "Rev1",
+      "Variants"
+    ]
+  },
+  "storePolicy": {
+    "optical": "chd",
+    "zip": "keep",
+    "jar": "keep",
+    "fatImage": "keep",
+    "cartridge": "keep",
+    "verifyAfterStore": true,
+    "deleteOriginalAfterVerify": true
+  },
+  "auditRules": {
+    "orphanFiles": [
+      "*.dmp"
+    ],
+    "largeAddressAware": "record"
+  },
+  "postExpand": [
+    {
+      "extractor": "nsUnpack",
+      "input": "{buildDir}"
+    }
+  ],
+  "claimed": [
+    "Builds/mobile-catalog.json",
+    "Builds/mobile-catalog.md",
+    "Builds/gbc-catalog.json",
+    "Builds/gbc-catalog.md"
+  ],
+  "builds": [
+    {
+      "id": "apocalypse-1998-11-17-psx-final",
+      "game": "Apocalypse",
+      "date": "1998-10-13",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 1998-10-13 19:55:24 +09:00 = 1998-10-13 10:55:24 UTC, volume '', raw sector 16 (+24, MODE2 form 1). Measured 2026-09-09 from Apocalypse (USA) (Track 1).bin.",
+      "platform": "PSX",
+      "kind": "Final",
+      "previousNames": [
+        "Apocalypse (1998-11-17, PSX - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Apocalypse (USA).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2000-2-4-psx-prototype",
+      "game": "Spider-Man",
+      "date": "2000-2-4",
+      "dateSource": "unverified",
+      "dateEvidence": "PVD creation record is mastered with year 0000 (0000-06-23 09:27 +09:00), volume 'SCED_02636'. The old generator took the build from the disc's SPIDEY subdirectory (searchSubdir); a regeneration lands the whole disc at the root.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "SCED_02636.CUE"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2000-2-18-psx-prototype",
+      "game": "Spider-Man",
+      "date": "1999-12-15",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 1999-12-15 15:22:15 +09:00 = 1999-12-15 06:22:15 UTC, volume '', raw sector 16 (+24, MODE2 form 1). Measured 2026-09-09 from PSX - Spider-Man Preview 2-18-2K.img.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "previousNames": [
+        "Spider-Man (2000-2-18, PSX - Prototype)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "PSX - Spider-Man Preview 2-18-2K.cue"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "PSX - Spider-Man Preview 2-18-2K.ccd"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "PSX - Spider-Man Preview 2-18-2K.sub"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "PSX - Spider-Man Preview 2-18-2K.jpeg"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "PSX - Spider-Man Preview 2-18-2K.ccd",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "PSX - Spider-Man Preview 2-18-2K.sub",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "PSX - Spider-Man Preview 2-18-2K.jpeg",
+          "format": "other",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2000-4-29-psx-prototype",
+      "game": "Spider-Man",
+      "date": "2000-4-29",
+      "dateSource": "buildLabel",
+      "dateEvidence": "Label date 2000-4-29 from the collection. Both Spider-Man PSX prototype discs carry the identical PVD creation record 1999-06-16 14:56:52 +09:00, volume 'SLUS-00875', yet differ from sector 16 on (402,561,264 vs 685,542,144 bytes; 499 vs 642 extracted files): a stale mastering-project stamp, not a build date, so the leak label dates the build. The Desktop original was a raw 2352-byte MODE2 image misnamed .iso; renamed SLUS-00875.bin with a single-track cue written beside it 2026-09-09.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "SLUS-00875.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2000-6-12-psx-prototype",
+      "game": "Spider-Man",
+      "date": "2000-6-12",
+      "dateSource": "buildLabel",
+      "dateEvidence": "Disc labelled 'Spider-Man Almost Final', label date 2000-6-12 from the collection. Both Spider-Man PSX prototype discs carry the identical PVD creation record 1999-06-16 14:56:52 +09:00, volume 'SLUS-00875', yet differ from sector 16 on (402,561,264 vs 685,542,144 bytes; 499 vs 642 extracted files): a stale mastering-project stamp, not a build date, so the leak label dates the build. CloneCD set plus .cue and scan.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "PSX - Spider-Man Almost Final.cue"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "PSX - Spider-Man Almost Final.ccd"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "PSX - Spider-Man Almost Final.sub"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "PSX - Spider-Man Almost Final.jpeg"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "PSX - Spider-Man Almost Final.ccd",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "PSX - Spider-Man Almost Final.sub",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "PSX - Spider-Man Almost Final.jpeg",
+          "format": "other",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2000-9-1-psx-final",
+      "game": "Spider-Man",
+      "date": "2000-9-1",
+      "dateSource": "unverified",
+      "dateEvidence": "PVD creation record is mastered with year 0000 (0000-08-04 00:41 +09:00), volume id empty.",
+      "platform": "PSX",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Spider-Man.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2001-2-14-dc-prototype",
+      "game": "Spider-Man",
+      "date": "2001-1-16",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2001-01-16 13:52:33 -08:00 = 2001-01-16 21:52:33 UTC, volume 'SMDC1', raw sector 16 (+16, MODE1). Measured 2026-09-09 from track03.bin.",
+      "platform": "DC",
+      "kind": "Prototype",
+      "previousNames": [
+        "Spider-Man (2001-2-14, DC - Prototype)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "disc.gdi"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "ip.bin"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "info.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "track.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "Spiderman.jpeg"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "gdi",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "ip.bin",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "info.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "track.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "Spiderman.jpeg",
+          "format": "other",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2001-9-17-pc-final",
+      "game": "Spider-Man",
+      "date": "2001-8-20",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2001-08-20 11:32:09 +00:00 = 2001-08-20 11:32:09 UTC, volume 'SPIDERMAN', raw sector 16 (+16, MODE1). Measured 2026-09-09 from Spiderman (Track 1).bin.",
+      "platform": "PC",
+      "kind": "Final",
+      "previousNames": [
+        "Spider-Man (2001-9-17, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Spiderman.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2-enter-electro-2001-8-14-psx-prototype",
+      "game": "Spider-Man 2 - Enter Electro",
+      "date": "2001-8-13",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 1901-08-13 17:41:48 +09:00 = 1901-08-13 08:41:48 UTC, volume 'SLUS_03178', raw sector 16 (+24, MODE2 form 1). The year field reads 1901: a two-digit year + 1900 (Y2K-era mastering bug), taken as 2001; month and day are as written. Measured 2026-09-09 from Spider-Man 2 - Enter Electro (2001-8-14 - Prototype).bin.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "previousNames": [
+        "Spider-Man 2 - Enter Electro (2001-8-14, PSX - Prototype)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Spider-Man 2 - Enter Electro (2001-8-14 - Prototype).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2-enter-electro-2001-8-15-psx-final",
+      "game": "Spider-Man 2 - Enter Electro",
+      "date": "2001-8-15",
+      "dateSource": "unverified",
+      "dateEvidence": "The pre-9/11 revision. PVD creation record 2015-07-24 02:29 (-03:00), volume 'A': re-mastered by whoever dumped it. Ships with a .mds descriptor.",
+      "platform": "PSX",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Spiderman 2 Enter Electro Pre 911 Version.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "Spiderman 2 Enter Electro Pre 911 Version.mds"
+        }
+      ],
+      "media": [
+        {
+          "path": "Spiderman 2 Enter Electro Pre 911 Version.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "Spiderman 2 Enter Electro Pre 911 Version.mds",
+          "format": "other",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2-enter-electro-2001-9-28-psx-rev1",
+      "game": "Spider-Man 2 - Enter Electro",
+      "date": "2001-9-28",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2001-09-28 10:54:09 +09:00 = 2001-09-28 01:54:09 UTC, volume 'SLUS_01378', raw sector 16 (+24, MODE2 form 1). Measured 2026-09-09 from Spider-Man 2 - Enter - Electro (USA).bin.",
+      "platform": "PSX",
+      "kind": "Rev1",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Spider-Man 2 - Enter - Electro (USA).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-1999-4-9-psx-prototype",
+      "game": "Tony Hawk's Pro Skater",
+      "date": "1999-1-4",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 1999-01-04 11:43:24 +09:00 = 1999-01-04 02:43:24 UTC, volume 'SKAT0409', raw sector 16 (+24, MODE2 form 1). Measured 2026-09-09 from Tony Hawk's Pro Skater (USA) (Beta 1999-04-09).bin.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "previousNames": [
+        "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Tony Hawk's Pro Skater (USA) (Beta 1999-04-09).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-1999-9-29-psx-final",
+      "game": "Tony Hawk's Pro Skater",
+      "date": "1999-8-22",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 1999-08-22 12:17:25 +09:00 = 1999-08-22 03:17:25 UTC, volume '', raw sector 16 (+24, MODE2 form 1). Measured 2026-09-09 from Tony Hawk's Pro Skater (USA).bin.",
+      "platform": "PSX",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Tony Hawk's Pro Skater (USA).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2000-3-29-psx-prototype",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2000-3-29",
+      "dateSource": "unverified",
+      "dateEvidence": "PVD creation record is mastered with year 0000 (0000-06-16 14:02 +09:00), volume 'SLUS90086'.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "SLUS90086.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2000-5-9-psx-demo",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2000-5-9",
+      "dateSource": "buildLabel",
+      "dateEvidence": "E3 2000 kiosk demo labelled 'May 09 2000'; the PVD is mastered with year 0000, month/day 05-09, volume SK20509E. Sourced from the intact 7z in Downloads/Games (its .cue and .bin names agree); the Desktop copy's .cue names a track '(E3 beta)' that does not exist beside it.",
+      "platform": "PSX",
+      "kind": "Demo",
+      "sources": [
+        {
+          "kind": "mediaArchive",
+          "hint": "Tony Hawk's Pro Skater 2 (E3 Demo) (May 09 2000).7z"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2000-6-2-psx-prototype",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2000-6-2",
+      "dateSource": "unverified",
+      "dateEvidence": "Not a disc: a loose SLUS_900.86 executable and its MAIN.SYM symbol file. No descriptor to read.",
+      "platform": "PSX",
+      "kind": "Prototype",
+      "sources": [
+        {
+          "kind": "mediaDir",
+          "hint": "Tony Hawk's Pro Skater 2 (2000-6-2, PSX - Prototype)"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2000-9-19-psx-final",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2000-9-19",
+      "dateSource": "unverified",
+      "dateEvidence": "PVD creation record is mastered with year 0000 (0000-08-12 19:42 +09:00), volume id empty.",
+      "platform": "PSX",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "THPS2.cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2000-11-15-dc-final",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2000-10-11",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2000-10-11 15:32:13 -08:00 = 2000-10-11 23:32:13 UTC, volume 'THDC1', raw sector 16 (+16, MODE1). Measured 2026-09-09 from track03.bin.",
+      "platform": "DC",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Tony Hawk's Pro Skater 2 v1.001 (2000)(Activision)(NTSC)(US)[!].gdi"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "gdi",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2x-2001-11-15-xbox-final",
+      "game": "Tony Hawk's Pro Skater 2X",
+      "date": "2001-11-3",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "xdvdfs volume descriptor FILETIME 0x01C16404A61C16B0 = 2001-11-03 01:12:47 UTC, partition base 0x0. Measured 2026-09-09 from Tony Hawk's Pro Skater 2x (USA).iso.",
+      "platform": "Xbox",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater 2x (USA).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater 2x (USA).iso",
+          "format": "xdvdfs",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-3-2001-10-3-psx-final",
+      "game": "Tony Hawk's Pro Skater 3",
+      "date": "2001-10-3",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2001-10-03 17:56:07 +09:00 = 2001-10-03 08:56:07 UTC, volume 'SLUS_01419', raw sector 16 (+24, MODE2 form 1). Measured 2026-09-09 from Tony Hawk's Pro Skater 3 (USA).bin.",
+      "platform": "PSX",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Tony Hawk's Pro Skater 3 (USA).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-4-2002-9-28-psx-final",
+      "game": "Tony Hawk's Pro Skater 4",
+      "date": "2002-9-28",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 1902-09-28 16:50:05 +09:00 = 1902-09-28 07:50:05 UTC, volume 'SLUS_01485', raw sector 16 (+24, MODE2 form 1). The year field reads 1902: a two-digit year + 1900 (Y2K-era mastering bug), taken as 2002; month and day are as written. Measured 2026-09-09 from Tony Hawk's Pro Skater 4 (USA).bin.",
+      "platform": "PSX",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "Tony Hawk's Pro Skater 4 (USA).cue"
+        }
+      ],
+      "media": [
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2000-2-29-n64-final",
+      "game": "Tony Hawk's Pro Skater",
+      "date": "2000-2-29",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .z64 ROM header carries no date. The cart is the build (kept in Builds and stored in Media).",
+      "platform": "N64",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater (USA).z64"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater (USA).z64",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2001-8-21-n64-final",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2001-8-21",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .z64 ROM header carries no date. The cart is the build (kept in Builds and stored in Media).",
+      "platform": "N64",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater 2 (USA).z64"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater 2 (USA).z64",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-3-2002-8-20-n64-final",
+      "game": "Tony Hawk's Pro Skater 3",
+      "date": "2002-8-20",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .z64 ROM header carries no date. The cart is the build (kept in Builds and stored in Media).",
+      "platform": "N64",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater 3 (USA).z64"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater 3 (USA).z64",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "spider-man-2000-11-21-n64-final",
+      "game": "Spider-Man",
+      "date": "2000-11-21",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .z64 ROM header carries no date. The cart is the build (kept in Builds and stored in Media).",
+      "platform": "N64",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Spider-Man (USA).z64"
+        }
+      ],
+      "media": [
+        {
+          "path": "Spider-Man (USA).z64",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-3-2001-10-22-ps2-final",
+      "game": "Tony Hawk's Pro Skater 3",
+      "date": "2001-10-25",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2001-10-25 11:44:22 +09:00 = 2001-10-25 02:44:22 UTC, volume 'SLUS_20013', logical sector 16. Measured 2026-09-09 from SLUS_20013.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS_20013.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS_20013_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "SLUS_20013.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "SLUS_20013_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-4-2002-9-30-ps2-final",
+      "game": "Tony Hawk's Pro Skater 4",
+      "date": "2002-9-30",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2002-10-01 01:23:30 +09:00 = 2002-09-30 16:23:30 UTC, volume 'SLUS_20504', logical sector 16. Measured 2026-09-09 from SLUS_20504.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS_20504.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS_20504_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "SLUS_20504.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "SLUS_20504_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2003-10-2-ps2-final",
+      "game": "Tony Hawk's Underground",
+      "date": "2003-10-2",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2003-10-02 21:44:50 +09:00 = 2003-10-02 12:44:50 UTC, volume '', logical sector 16. Measured 2026-09-09 from SLUS-20731.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS-20731.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS-20731_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "SLUS-20731.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "SLUS-20731_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2-2004-8-22-ps2-final",
+      "game": "Tony Hawk's Underground 2",
+      "date": "2004-8-22",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2004-08-22 22:40:31 +09:00 = 2004-08-22 13:40:31 UTC, volume '', logical sector 16. Measured 2026-09-09 from SLUS-20965.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS-20965.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS-20965_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "SLUS-20965.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "SLUS-20965_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-american-wasteland-2005-8-22-ps2-final",
+      "game": "Tony Hawk's American Wasteland",
+      "date": "2005-8-22",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2005-08-22 18:50:15 +09:00 = 2005-08-22 09:50:15 UTC, volume 'THAW', logical sector 16. Measured 2026-09-09 from THAW.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "THAW.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "THAW_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "THAW.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "THAW_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-project-8-2006-9-21-ps2-final",
+      "game": "Tony Hawk's Project 8",
+      "date": "2006-9-22",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2006-09-22 20:55:59 +09:00 = 2006-09-22 11:55:59 UTC, volume '', logical sector 16. Measured 2026-09-09 from SLUS-21444.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Project 8 (2006-9-21, PS2 - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS-21444.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "SLUS-21444_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "SLUS-21444.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "SLUS-21444_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-proving-ground-2007-9-3-ps2-final",
+      "game": "Tony Hawk's Proving Ground",
+      "date": "2007-9-2",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2007-09-03 00:35:59 +09:00 = 2007-09-02 15:35:59 UTC, volume 'TONYHAWKSPROVINGGROUND', logical sector 16. Measured 2026-09-09 from TONYHAWKSPROVINGGROUND.iso.",
+      "platform": "PS2",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Proving Ground (2007-9-3, PS2 - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "TONYHAWKSPROVINGGROUND.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "!submissionInfo.txt"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "TONYHAWKSPROVINGGROUND_logs.zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "TONYHAWKSPROVINGGROUND.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "!submissionInfo.txt",
+          "format": "other",
+          "extract": "keepPacked"
+        },
+        {
+          "path": "TONYHAWKSPROVINGGROUND_logs.zip",
+          "format": "zip",
+          "extract": "keepPacked"
+        }
+      ]
+    },
+    {
+      "id": "kelly-slater-s-pro-surfer-2002-8-8-ps2-final",
+      "game": "Kelly Slater's Pro Surfer",
+      "date": "2002-8-8",
+      "dateSource": "directoryRecord",
+      "dateEvidence": "ISO 9660 directory record of the executable SLUS_203.34: 2002-08-08 15:07:50 +09:00 = 2002-08-08 06:07:50 UTC. The disc's directories were written 2002-08-10 04:09 UTC (the mastering session) and the PVD creation record says 2002-06-30 15:40:37 +09:00, EARLIER than every file on it: a stale project stamp, so the PVD does not date this build. Every record carries zone +09:00.",
+      "platform": "PS2",
+      "kind": "Final",
+      "notes": "Treyarch's surfing title on the Neversoft (THPS3-era) engine, sourced from Downloads/Kelly Slaters Pro Surfer (USA).zip (redump, single 4,599,513,088-byte ISO, volume 'KSPS'). Kept for the Tony Hawk's Pro Skater 4 demo it carries at THPS4/ (28 files, 223 MB: SLUS_205.04 dated 2002-07-28 11:06 UTC, SKATE4.HED/WAD, MUSIC, STREAMS, MOVIES/NSLOGO.PSS and its own IOP drivers).",
+      "sources": [
+        {
+          "kind": "mediaArchive",
+          "hint": "Kelly Slaters Pro Surfer (USA).zip"
+        }
+      ],
+      "media": [
+        {
+          "path": "Kelly Slater's Pro Surfer (USA).iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd",
+          "expectedSha1": "7d5cb0ff171310e51d04dfafe91389d3b9502e1d"
+        }
+      ],
+      "dateFile": "SLUS_203.34"
+    },
+    {
+      "id": "tony-hawk-s-american-wasteland-2005-8-22-gc-final",
+      "game": "Tony Hawk's American Wasteland",
+      "date": "2005-8-22",
+      "dateSource": "unverified",
+      "dateEvidence": "Name carries the US release date; a GCM image has no volume descriptor date. Raw disc layout preserved (System/ etc.).",
+      "platform": "GC",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "THAW.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "THAW.iso",
+          "format": "gcm",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2-2004-10-4-xbox-final",
+      "game": "Tony Hawk's Underground 2",
+      "date": "2004-8-25",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "xdvdfs volume descriptor FILETIME 0x01C48A60622BD5F0 = 2004-08-25 05:00:04 UTC, partition base 0x0. Measured 2026-09-09 from Tony Hawk's Underground 2 (USA, Europe) (En,Fr,De).iso.",
+      "platform": "Xbox",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Underground 2 (USA, Europe) (En,Fr,De).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Underground 2 (USA, Europe) (En,Fr,De).iso",
+          "format": "xdvdfs",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2-2004-10-4-pc-final",
+      "game": "Tony Hawk's Underground 2",
+      "date": "2004-10-5",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2004-10-05 20:53:52 +02:00 = 2004-10-05 18:53:52 UTC, volume 'THUG2_1', raw sector 16 (+16, MODE1). Measured 2026-09-09 from RLD-THUA.BIN.",
+      "platform": "PC",
+      "kind": "Final",
+      "notes": "Installer discs: the MSI + cabinets expand into Installed/ (nsMsiExpand), then the in-place unpacker runs.",
+      "previousNames": [
+        "Tony Hawks Underground 2 (2004-10-4, Windows - Final)",
+        "Tony Hawk's Underground 2 (2004-10-4, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaSet",
+          "hint": "rld-thua.cue",
+          "to": "CD1"
+        },
+        {
+          "kind": "mediaSet",
+          "hint": "rld-thub.cue",
+          "to": "CD2"
+        },
+        {
+          "kind": "mediaSet",
+          "hint": "rld-thuc.cue",
+          "to": "CD3"
+        }
+      ],
+      "media": [
+        {
+          "path": "CD1",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": "CD1",
+          "store": "chd"
+        },
+        {
+          "path": "CD2",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": "CD2",
+          "store": "chd"
+        },
+        {
+          "path": "CD3",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": "CD3",
+          "store": "chd"
+        }
+      ],
+      "postExpand": [
+        {
+          "extractor": "nsMsiExpand",
+          "input": "{buildDir}",
+          "output": "{buildDir}/Installed"
+        },
+        {
+          "extractor": "nsUnpack",
+          "input": "{buildDir}"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-american-wasteland-2006-2-6-pc-final",
+      "game": "Tony Hawk's American Wasteland",
+      "date": "2006-3-1",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2006-03-01 21:47:39 +02:00 = 2006-03-01 19:47:39 UTC, volume 'Disk1', logical sector 16. Measured 2026-09-09 from Disk1.iso.",
+      "platform": "PC",
+      "kind": "Final",
+      "notes": "Five install CDs; contents merge at the root, then the MSI expands into Installed/ and the in-place unpacker runs.",
+      "previousNames": [
+        "Tony Hawk's American Wasteland (2006-2-6, PC - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Disk1.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "Disk2.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "Disk3.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "Disk4.iso"
+        },
+        {
+          "kind": "mediaFile",
+          "hint": "Disk5.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Disk1.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "Disk2.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "Disk3.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "Disk4.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": "Disk5.iso",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ],
+      "postExpand": [
+        {
+          "extractor": "nsMsiExpand",
+          "input": "{buildDir}",
+          "output": "{buildDir}/Installed"
+        },
+        {
+          "extractor": "nsUnpack",
+          "input": "{buildDir}"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-gbc-variants",
+      "game": "Tony Hawk's Pro Skater",
+      "dateSource": "none",
+      "platform": "GBC",
+      "kind": "Variants",
+      "notes": "CURATED until the GBC importer is wired as a variantSet: populated by the old generator's --gbc-archive route from the redump ZIPs in Downloads, catalogued in Sample/Builds/gbc-catalog.json. No date is invented from headers or filenames.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-gbc-variants",
+      "game": "Tony Hawk's Pro Skater 2",
+      "dateSource": "none",
+      "platform": "GBC",
+      "kind": "Variants",
+      "notes": "CURATED until the GBC importer is wired as a variantSet: populated by the old generator's --gbc-archive route from the redump ZIPs in Downloads, catalogued in Sample/Builds/gbc-catalog.json. No date is invented from headers or filenames.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-3-gbc-variants",
+      "game": "Tony Hawk's Pro Skater 3",
+      "dateSource": "none",
+      "platform": "GBC",
+      "kind": "Variants",
+      "notes": "CURATED until the GBC importer is wired as a variantSet: populated by the old generator's --gbc-archive route from the redump ZIPs in Downloads, catalogued in Sample/Builds/gbc-catalog.json. No date is invented from headers or filenames.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-2-2001-6-11-gba-final",
+      "game": "Tony Hawk's Pro Skater 2",
+      "date": "2001-6-11",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater 2 (USA, Europe).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater 2 (USA, Europe).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-3-2002-3-15-gba-final",
+      "game": "Tony Hawk's Pro Skater 3",
+      "date": "2002-3-15",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater 3 (USA, Europe).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater 3 (USA, Europe).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-4-2002-10-23-gba-final",
+      "game": "Tony Hawk's Pro Skater 4",
+      "date": "2002-10-23",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Pro Skater 4 (USA, Europe).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Pro Skater 4 (USA, Europe).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2003-10-27-gba-final",
+      "game": "Tony Hawk's Underground",
+      "date": "2003-10-27",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Underground (USA, Europe).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Underground (USA, Europe).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2-2004-10-4-gba-final",
+      "game": "Tony Hawk's Underground 2",
+      "date": "2004-10-4",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Underground 2 (USA, Europe).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Underground 2 (USA, Europe).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-american-sk8land-2005-10-18-gba-final",
+      "game": "Tony Hawk's American Sk8land",
+      "date": "2005-10-18",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's American Sk8land (USA).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's American Sk8land (USA).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-downhill-jam-2006-11-7-gba-final",
+      "game": "Tony Hawk's Downhill Jam",
+      "date": "2006-11-7",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .gba ROM header carries no date. The cart is the build (kept in Builds and stored in Media). Vicarious Visions handheld line.",
+      "platform": "GBA",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Downhill Jam (USA).gba"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Downhill Jam (USA).gba",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-american-sk8land-2005-11-15-ds-final",
+      "game": "Tony Hawk's American Sk8land",
+      "date": "2005-11-15",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .nds header carries no date. The cart is the build (kept in Builds and stored in Media); assets live in main.gob/main.gfc until the NitroFS route lands.",
+      "platform": "DS",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's American Sk8land (USA).nds"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's American Sk8land (USA).nds",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-downhill-jam-2006-10-24-ds-final",
+      "game": "Tony Hawk's Downhill Jam",
+      "date": "2006-10-24",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .nds header carries no date. The cart is the build (kept in Builds and stored in Media); assets live in main.gob/main.gfc until the NitroFS route lands.",
+      "platform": "DS",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Downhill Jam (USA).nds"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Downhill Jam (USA).nds",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-proving-ground-2007-10-15-ds-final",
+      "game": "Tony Hawk's Proving Ground",
+      "date": "2007-10-15",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date; the .nds header carries no date. The cart is the build (kept in Builds and stored in Media); assets live in main.gob/main.gfc until the NitroFS route lands.",
+      "platform": "DS",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Proving Ground (USA).nds"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Proving Ground (USA).nds",
+          "format": "cartridge",
+          "extract": "keepPacked",
+          "keepInBuild": true
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-4-2003-7-18-pc-final",
+      "game": "Tony Hawk's Pro Skater 4",
+      "date": "2003-7-18",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2003-07-18 13:57:29 +07:00 = 2003-07-18 06:57:29 UTC, volume 'THPS4CD1', logical sector 16. Measured 2026-09-09 from THPS4 CD1.ISO.",
+      "platform": "PC",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "THPS4 CD1.ISO"
+        },
+        {
+          "kind": "mediaSet",
+          "hint": "THPS4 CD2.CUE"
+        }
+      ],
+      "media": [
+        {
+          "path": "THPS4 CD1.ISO",
+          "format": "iso9660",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        },
+        {
+          "path": ".",
+          "format": "cueBin",
+          "extract": "rawDisc",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-underground-2-remix-2005-2-15-psp-final",
+      "game": "Tony Hawk's Underground 2 Remix",
+      "date": "2005-2-15",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2005-02-15 13:18:16 +09:00 = 2005-02-15 04:18:16 UTC, volume '', logical sector 16. Measured 2026-09-09 from Tony Hawk's Underground 2 Remix (USA).iso.",
+      "platform": "PSP",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Underground 2 Remix (USA).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Underground 2 Remix (USA).iso",
+          "format": "umd",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-project-8-2006-10-14-psp-final",
+      "game": "Tony Hawk's Project 8",
+      "date": "2006-10-15",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2006-10-14 22:42:11 -08:00 = 2006-10-15 06:42:11 UTC, volume 'TONYHAWKPROJECT8', logical sector 16. Measured 2026-09-09 from Tony Hawk's Project 8 (USA) (v1.00).iso.",
+      "platform": "PSP",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Project 8 (2006-10-14, PSP - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Project 8 (USA) (v1.00).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Project 8 (USA) (v1.00).iso",
+          "format": "umd",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-project-8-2007-2-16-psp-rev1",
+      "game": "Tony Hawk's Project 8",
+      "date": "2007-2-17",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "iso9660-pvd creation record 2007-02-16 17:29:53 -08:00 = 2007-02-17 01:29:53 UTC, volume 'TONYHAWKPROJECT8', logical sector 16. Measured 2026-09-09 from Tony Hawk's Project 8 (USA) (v2.03).iso.",
+      "platform": "PSP",
+      "kind": "Rev1",
+      "previousNames": [
+        "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Project 8 (USA) (v2.03).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Project 8 (USA) (v2.03).iso",
+          "format": "umd",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-american-wasteland-2005-10-29-x360-final",
+      "game": "Tony Hawk's American Wasteland",
+      "date": "2005-10-29",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "xdvdfs volume descriptor FILETIME 0x01C5DC3933B36A90 = 2005-10-29 03:31:08 UTC, partition base 0x0. Measured 2026-09-09 from THAW_X360_GamePartition.iso.",
+      "platform": "X360",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "THAW_X360_GamePartition.iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "THAW_X360_GamePartition.iso",
+          "format": "xdvdfs",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-project-8-2006-11-7-x360-final",
+      "game": "Tony Hawk's Project 8",
+      "date": "2006-11-7",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date. Ships as a pre-extracted disc tree (default.xex + $SYSTEMUPDATE); the rar it came in preserved no timestamps and there is no disc image to read.",
+      "platform": "X360",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaDir",
+          "hint": "Tony Hawk's Project 8 (2006-11-7, X360 - Final)"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-proving-ground-2007-8-30-x360-final",
+      "game": "Tony Hawk's Proving Ground",
+      "date": "2007-8-30",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "xdvdfs volume descriptor FILETIME 0x01C7EB0772F4E920 = 2007-08-30 13:12:42 UTC, partition base 0xFD90000. Measured 2026-09-09 from Tony Hawk's Proving Ground (USA, Europe).iso.",
+      "platform": "X360",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Proving Ground (USA, Europe).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Proving Ground (USA, Europe).iso",
+          "format": "xdvdfs",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-project-8-2006-10-5-ps3-final",
+      "game": "Tony Hawk's Project 8",
+      "date": "2006-10-6",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "udf-bridge-pvd creation record 2006-10-06 03:28:00 +00:00 = 2006-10-06 03:28:00 UTC, volume 'PS3VOLUME', logical sector 16. Measured 2026-09-09 from Tony Hawk's Project 8 (USA).iso.",
+      "platform": "PS3",
+      "kind": "Final",
+      "previousNames": [
+        "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)"
+      ],
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Project 8 (USA).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Project 8 (USA).iso",
+          "format": "udf",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ],
+      "postExpand": [
+        {
+          "extractor": "nsChkRename",
+          "input": "{buildDir}"
+        },
+        {
+          "extractor": "nsUnpack",
+          "input": "{buildDir}"
+        }
+      ],
+      "notes": "Shipped as hash-named .CHK files in a real directory tree; every stem is QbKey(lowercased filename) and P8Ps3ChkNames re-hash-proves 4,826 of 4,835, so the build is renamed at corpus generation by the nsChkRename post-expand step (SampleGenerator --p8-chk-rename) before the in-place unpack."
+    },
+    {
+      "id": "tony-hawk-s-proving-ground-2007-8-31-ps3-final",
+      "game": "Tony Hawk's Proving Ground",
+      "date": "2007-8-31",
+      "dateSource": "volumeDescriptor",
+      "dateEvidence": "udf-bridge-pvd creation record 2007-08-31 16:13:05 +00:00 = 2007-08-31 16:13:05 UTC, volume 'TONY_HAWK_S_PROVING_GROUND', logical sector 16. Measured 2026-09-09 from Tony Hawk's Proving Ground (USA).iso.",
+      "platform": "PS3",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Proving Ground (USA).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Proving Ground (USA).iso",
+          "format": "udf",
+          "extract": "package",
+          "extractTo": ".",
+          "store": "chd"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-downhill-jam-2006-11-19-wii-final",
+      "game": "Tony Hawk's Downhill Jam",
+      "date": "2006-11-19",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date. Encrypted Wii image (RVZ converted to ISO with DolphinTool); no plaintext descriptor to read. Kept as-is: RVZ already beats CHD on encrypted data, and createdvd on a Wii image is unmeasured. Extraction needs NEVERSOFT_WII_COMMON_KEY in the environment (never in this file). Toys for Bob port.",
+      "platform": "Wii",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Downhill Jam (USA).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Downhill Jam (USA).iso",
+          "format": "wii",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "keep"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-proving-ground-2007-10-16-wii-final",
+      "game": "Tony Hawk's Proving Ground",
+      "date": "2007-10-16",
+      "dateSource": "releaseDate",
+      "dateEvidence": "US release date. Encrypted Wii image (RVZ converted to ISO with DolphinTool); no plaintext descriptor to read. Kept as-is: RVZ already beats CHD on encrypted data, and createdvd on a Wii image is unmeasured. Extraction needs NEVERSOFT_WII_COMMON_KEY in the environment (never in this file). Page 44 port.",
+      "platform": "Wii",
+      "kind": "Final",
+      "sources": [
+        {
+          "kind": "mediaFile",
+          "hint": "Tony Hawk's Proving Ground (USA).iso"
+        }
+      ],
+      "media": [
+        {
+          "path": "Tony Hawk's Proving Ground (USA).iso",
+          "format": "wii",
+          "extract": "package",
+          "extractTo": ".",
+          "extractor": "nsArchive",
+          "store": "keep"
+        }
+      ]
+    },
+    {
+      "id": "tony-hawk-s-american-wasteland-j2me-variants",
+      "game": "Tony Hawk's American Wasteland",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-downhill-jam-j2me-variants",
+      "game": "Tony Hawk's Downhill Jam",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-n-gage-variants",
+      "game": "Tony Hawk's Pro Skater",
+      "dateSource": "none",
+      "platform": "N-Gage",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-4-j2me-variants",
+      "game": "Tony Hawk's Pro Skater 4",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-pro-skater-4-zodiac-variants",
+      "game": "Tony Hawk's Pro Skater 4",
+      "dateSource": "none",
+      "platform": "Zodiac",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-project-8-j2me-variants",
+      "game": "Tony Hawk's Project 8",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-proving-ground-j2me-variants",
+      "game": "Tony Hawk's Proving Ground",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-underground-j2me-variants",
+      "game": "Tony Hawk's Underground",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    },
+    {
+      "id": "tony-hawk-s-underground-level-pack-j2me-variants",
+      "game": "Tony Hawk's Underground Level Pack",
+      "dateSource": "none",
+      "platform": "J2ME",
+      "kind": "Variants",
+      "notes": "CURATED until the mobile importer is wired as a variantSet: populated by the old generator's --mobile-root route (one subdirectory per JAR/N-Gage/Zodiac variant), catalogued in Sample/Builds/mobile-catalog.json.",
+      "curated": true
+    }
+  ]
+}

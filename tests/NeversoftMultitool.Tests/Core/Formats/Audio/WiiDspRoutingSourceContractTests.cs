@@ -103,10 +103,10 @@ public sealed class WiiDspRoutingSourceContractTests
     public void GuiRowsAndDuration_AvoidPhysicalDspByteReadsAndRetainStalePublicationGuard()
     {
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
-        var folder = Method(source, "private async void InputBrowse_Click(");
+        var folder = Method(source, "internal async Task LoadExploreFolderAsync(");
         Assert.Contains("FindAudioFiles(_inputDir, token)", folder);
         Assert.Contains("}), token);", folder);
-        var archive = Method(source, "private async void SelectArchive_Click(");
+        var archive = Method(source, "internal async Task LoadExploreArchiveAsync(");
         Assert.Contains("BuildAudioScan(assets, token)", archive);
         var scan = Method(source, "private static AudioScanResult BuildAudioScan(");
         Assert.Contains("CancellationToken cancellationToken = default", scan);
@@ -131,7 +131,7 @@ public sealed class WiiDspRoutingSourceContractTests
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
         foreach (var declaration in new[]
                  {
-                     "private async void InputBrowse_Click(", "private async void SelectArchive_Click("
+                     "internal async Task LoadExploreFolderAsync(", "internal async Task LoadExploreArchiveAsync("
                  })
         {
             var scan = Method(source, declaration);
@@ -139,8 +139,8 @@ public sealed class WiiDspRoutingSourceContractTests
         }
 
         Assert.Contains("foreach (var entry in scan.Entries)",
-            Method(source, "private async void InputBrowse_Click("));
-        Assert.Contains("pendingPublication.Dispose()", Method(source, "private async void SelectArchive_Click("));
+            Method(source, "internal async Task LoadExploreFolderAsync("));
+        Assert.Contains("pendingPublication.Dispose()", Method(source, "internal async Task LoadExploreArchiveAsync("));
         var build = Method(source, "private static AudioScanResult BuildAudioScan(");
         var failure = build[build.IndexOf("catch\n", StringComparison.Ordinal)..];
         AssertBefore(failure, "foreach (var entry in entries)", "throw;");
@@ -150,7 +150,7 @@ public sealed class WiiDspRoutingSourceContractTests
     public void ArchiveScan_TracksUnpublishedBackendsAndClaimsOwnershipBeforePublishingRows()
     {
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
-        var scan = Method(source, "private async void SelectArchive_Click(");
+        var scan = Method(source, "internal async Task LoadExploreArchiveAsync(");
         scan = scan[scan.IndexOf("await Task.Run(", StringComparison.Ordinal)..];
         AssertBefore(scan, "openedBackends.Add(backend)", "pending.Enqueue(backend)");
         AssertBefore(scan, "openedBackends.Add(nested)", "pending.Enqueue(nested)");

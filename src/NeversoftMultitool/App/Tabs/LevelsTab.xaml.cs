@@ -1,3 +1,5 @@
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Xaml;
@@ -113,6 +115,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             ? v
             : LevelExportProjections.Directions(SelectedProjection)[0];
 
+    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    internal Task ResetExploreAsync()
+    {
+        _scanCts?.Cancel();
+        return _preview?.ClearAsync() ?? Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         _scan.Changed -= OnScanSessionChanged;
@@ -132,18 +141,24 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     // ---- Scanning ----
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (path is not null && MainWindow.Instance is { } window)
         {
-            return;
+            await window.OpenExploreSourceAsync(path, false);
         }
+    }
 
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreFolderAsync(string path)
+    {
         InputPathText.Text = path;
         await RunRecursiveScan(path);
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(
@@ -151,11 +166,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz",
             ".jar"
         ]);
-        if (path == null)
+        if (path is not null && MainWindow.Instance is { } window)
         {
-            return;
+            await window.OpenExploreSourceAsync(path, true);
         }
+    }
 
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreArchiveAsync(string path)
+    {
         InputPathText.Text = path;
         await CancelInFlightScan();
         _scan.Clear();

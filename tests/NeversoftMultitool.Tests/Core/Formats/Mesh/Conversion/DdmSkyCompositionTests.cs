@@ -17,7 +17,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class DdmSkyCompositionTests(TestPaths paths)
 {
-    private const string Build = "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
+    private const string Build = "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)";
 
     [Fact]
     public void Classify_ExactRegistrationsCarryLayerOrderAnchorAndBackdrop()

@@ -25,7 +25,7 @@ public sealed class N64CollisionTriggerGeometryWriterTests(
     private const string Thps1N64Rom = "Tony Hawk's Pro Skater (USA).z64";
 
     private const string Thps1PsxBuild =
-        "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+        "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
 
     private static readonly (string Build, string Rom, int WorldBundles,
         int SupportedBundles, long PlacedTriangles, long ParticipatingTriangles,

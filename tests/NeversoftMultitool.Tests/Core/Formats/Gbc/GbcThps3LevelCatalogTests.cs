@@ -7,7 +7,7 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
-public sealed class GbcThps3LevelCatalogTests(TestPaths paths)
+public sealed partial class GbcThps3LevelCatalogTests(TestPaths paths)
 {
     [Fact]
     public void AllNineBackgroundsAndNativeCollisionDiagnosticRastersMatchIndependentGolden()

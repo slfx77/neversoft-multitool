@@ -279,7 +279,7 @@ internal static class MeshConverterTabFileScanner
             ".cut.psp", StringComparison.OrdinalIgnoreCase);
         var backend = isPhysicalPspCut
             ? ArchiveAssetBackend.TryOpenIncludingCut(archivePath)
-            : ArchiveAssetBackend.TryOpen(archivePath);
+            : ArchiveAssetBackend.TryOpenIncludingZip(archivePath);
         if (backend == null)
         {
             return [];

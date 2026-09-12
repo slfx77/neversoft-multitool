@@ -11,7 +11,7 @@ public sealed class ArchiveRwDffCopyDeduplicatorTests(TestPaths paths)
     [CorpusFact]
     public void PedProMuska_Skate3Wad_SelectsOnlyRootExactCopy()
     {
-        const string buildName = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+        const string buildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
         var wadPath = paths.FindSampleFile(buildName, "SKATE3.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 SKATE3.WAD not found in sample builds");
 

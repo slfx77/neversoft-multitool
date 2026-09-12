@@ -80,7 +80,7 @@ public sealed class PsxItemsBankSubstitutionTests(TestPaths paths)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var buildDir = Path.Combine(
-            paths.SampleBuildsDir!, "Spider-Man (2000-2-18, PSX - Prototype)", "CD");
+            paths.SampleBuildsDir!, "Spider-Man (1999-12-15, PSX - Prototype)", "CD");
         var geometryPath = Path.Combine(buildDir, "l1a1_g.psx");
         Assert.SkipWhen(!File.Exists(geometryPath), "l1a1_g.psx not present");
 

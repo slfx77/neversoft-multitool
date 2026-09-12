@@ -13,7 +13,7 @@ public class ThawSkaFileTests(TestPaths paths)
 {
     private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
     private const string ThawGcBuild = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
-    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     private const string StorySelectPs2 =
         "DATAP/worlds/worldzones/z_storyselect/z_storyselect.pak/00000310.ska";

@@ -11,8 +11,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Skin;
 /// </summary>
 public sealed class ThpgQ412UnwrapTests(TestPaths paths)
 {
-    private const string P8Build = "Tony Hawk's Project 8 (2006-9-21, PS2 - Final)";
-    private const string ThpgBuild = "Tony Hawk's Proving Ground (2007-9-3, PS2 - Final)";
+    private const string P8Build = "Tony Hawk's Project 8 (2006-9-22, PS2 - Final)";
+    private const string ThpgBuild = "Tony Hawk's Proving Ground (2007-9-2, PS2 - Final)";
 
     [CorpusFact]
     public void ThpgGpedBam_UnwrapsToMatchP8Oracle()

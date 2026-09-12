@@ -41,7 +41,7 @@ def default_skn(repo_root: Path) -> Path:
         repo_root
         / "Sample"
         / "Builds"
-        / "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)"
+        / "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)"
         / "Extracted"
         / "SKATE3"
         / "pre"

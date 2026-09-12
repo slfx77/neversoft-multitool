@@ -184,7 +184,7 @@ contains 951 rows and ends exactly at the `0xBABEFACE` sentinel at `0x44F10`.
 Baseline command:
 
 ```powershell
-dotnet run --framework net10.0 --project src\NeversoftMultitool\NeversoftMultitool.csproj -- mesh "Sample\Builds\Tony Hawk's American Wasteland (2006-2-6, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\007858E0.mdl" --tex "Sample\Builds\Tony Hawk's American Wasteland (2006-2-6, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\00319D60.tex" --scale 0.01 --format blend --blender-helper "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -o TestOutput\audit_z_sm_pc_baseline_mesh_scaled_v2 -v
+dotnet run --framework net10.0 --project src\NeversoftMultitool\NeversoftMultitool.csproj -- mesh "Sample\Builds\Tony Hawk's American Wasteland (2006-3-1, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\007858E0.mdl" --tex "Sample\Builds\Tony Hawk's American Wasteland (2006-3-1, PC - Final)\Installed\program files\Aspyr Media, Inc\THAW\Game\data\worlds\worldzones\Z_SM\z_sm.pak\00319D60.tex" --scale 0.01 --format blend --blender-helper "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -o TestOutput\audit_z_sm_pc_baseline_mesh_scaled_v2 -v
 ```
 
 Current PC baseline result:

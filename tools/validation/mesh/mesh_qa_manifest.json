@@ -27,13 +27,13 @@
         "xbx-scene",
         "rosetta"
       ],
-      "input": "${sampleBuilds}/Tony Hawks Underground 2 (2004-10-4, Windows - Final)/Installed/Tony Hawk's Underground 2/Game/Data/models/Animals/Anl_Pigeon/Anl_Pigeon.skin.xbx",
+      "input": "${sampleBuilds}/Tony Hawk's Underground 2 (2004-10-5, PC - Final)/Installed/Tony Hawk's Underground 2/Game/Data/models/Animals/Anl_Pigeon/Anl_Pigeon.skin.xbx",
       "meshArgs": [
         "--tex",
-        "${sampleBuilds}/Tony Hawks Underground 2 (2004-10-4, Windows - Final)/Installed/Tony Hawk's Underground 2/Game/Data/models/Animals/Anl_Pigeon/Anl_Pigeon.tex.xbx"
+        "${sampleBuilds}/Tony Hawk's Underground 2 (2004-10-5, PC - Final)/Installed/Tony Hawk's Underground 2/Game/Data/models/Animals/Anl_Pigeon/Anl_Pigeon.tex.xbx"
       ],
       "companions": [
-        "${sampleBuilds}/Tony Hawks Underground 2 (2004-10-4, Windows - Final)/Installed/Tony Hawk's Underground 2/Game/Data/models/Animals/Anl_Pigeon/Anl_Pigeon.tex.xbx"
+        "${sampleBuilds}/Tony Hawk's Underground 2 (2004-10-5, PC - Final)/Installed/Tony Hawk's Underground 2/Game/Data/models/Animals/Anl_Pigeon/Anl_Pigeon.tex.xbx"
       ]
     },
     {

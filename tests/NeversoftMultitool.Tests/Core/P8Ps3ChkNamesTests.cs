@@ -14,7 +14,7 @@ namespace NeversoftMultitool.Tests.Core;
 /// </summary>
 public class P8Ps3ChkNamesTests(TestPaths paths)
 {
-    private const string P8Ps3Build = "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+    private const string P8Ps3Build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
 
     [Fact]
     public void Resource_EveryPairRehashesToItsKey()

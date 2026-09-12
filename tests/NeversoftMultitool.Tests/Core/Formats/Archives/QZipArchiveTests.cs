@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
 public class QZipArchiveTests(TestPaths paths)
 {
-    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
     private const string ThawGcBuild = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
 
     [Fact]

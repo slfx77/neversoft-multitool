@@ -20,11 +20,11 @@ from thps12_audio_instruction_probe import Cpu
 
 COMMANDS=[('stop',0),('wait',1),('call',2),('return',0),('jump',2),('loopBegin',1),('loopEnd',0),('deleteObject',0),
     ('timedVelocityY',3),('timedVelocityX',3),('timedVelocityXY',5),('stopVelocity',0),('setFrame',1),('incrementFrame',0),
-    ('decrementFrame',0),('xorFlags',1),('toggleVisible',0),('selectPhysicsScript',1),('selectMovementCallback',1),
+    ('decrementFrame',0),('xorFlags',1),('toggleVisible',0),('selectFrameProgram',1),('selectMovementCallback',1),
     ('addY16',2),('addX16',2),('submitTransfer',1),('setFrameBase',1),('requestSkaterArt',1),('setObject22',1),
     ('setObject10',1),('requestSound',1),('clearVelocityYHigh',0),('show',0),('hide',0),('soundIfVisible',1),
     ('nullDispatch',None),('setPaletteAddend',1),('setSkaterArtMode',1),('flashObjectPalette',0),('restoreObjectPalette',0),
-    ('selectPhysicsFromFrame',1)]
+    ('selectFrameProgramFromFrame',1)]
 
 
 def script_census(rom: bytes) -> dict:

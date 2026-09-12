@@ -22,12 +22,17 @@ public sealed class ProgramCommandRegistryTests
         "zodiac-fonts",
         "gbc-bitmaps",
         "gbc-sprites",
+        "gbc-generic-sprites",
         "gbc-sprite-animation",
+        "gbc-sprite-oam",
         "gbc-text",
         "gbc-levels",
+        "gbc-map-copies",
         "gbc-audio-events",
+        "gbc-audio-program",
         "gbc-audio-streams",
         "gbc-collision",
+        "gbc-terrain",
         "thug-sprites",
         "thug-scene",
         "thps4-j2me-sprites",
@@ -106,7 +111,7 @@ public sealed class ProgramCommandRegistryTests
             .Select(static command => command.Name)
             .ToArray();
 
-        Assert.Equal(92, actualNames.Length);
+        Assert.Equal(97, actualNames.Length);
         Assert.Equal(ExpectedCommandNames, actualNames);
         Assert.Equal(
             actualNames.Length,

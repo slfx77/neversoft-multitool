@@ -206,10 +206,8 @@ public sealed class FileTableBehavior : DependencyObject
 
             _started = true;
             RegisterHeaders();
-            if (_sortProperty != null)
-            {
-                UpdateHeaderIndicators();
-            }
+            LiveText.Strings.Changed += DisplayLanguage_Changed;
+            UpdateHeaderIndicators();
 
             if (_rowFilter != null)
             {
@@ -233,6 +231,7 @@ public sealed class FileTableBehavior : DependencyObject
             }
 
             _started = false;
+            LiveText.Strings.Changed -= DisplayLanguage_Changed;
 
             if (_header != null)
             {
@@ -275,14 +274,12 @@ public sealed class FileTableBehavior : DependencyObject
                     continue;
                 }
 
-                var label = (button.Content?.ToString() ?? property)
+                var label = LiveText.ResolveEnglish(button, ContentControl.ContentProperty, button.Content?.ToString() ?? property)
                     .TrimEnd()
                     .TrimEnd('▲', '▼')
                     .TrimEnd();
                 _headers.Add(new HeaderRegistration(button, label, property));
                 button.Click += Header_Click;
-                ToolTipService.SetToolTip(button, $"Sort by {label}");
-                AutomationProperties.SetHelpText(button, $"Sort by {label}");
             }
         }
 
@@ -693,19 +690,23 @@ public sealed class FileTableBehavior : DependencyObject
             return _sortedView;
         }
 
+        /// <summary>Refreshes header text and accessibility descriptions without changing sort keys or rows.</summary>
+        private void DisplayLanguage_Changed(object? sender, EventArgs args) => UpdateHeaderIndicators();
+
+        /// <summary>Decorates current localized labels using invariant sort state.</summary>
         private void UpdateHeaderIndicators()
         {
             foreach (var registration in _headers)
             {
                 var active = string.Equals(registration.Property, _sortProperty, StringComparison.Ordinal);
-                var direction = _ascending ? "ascending" : "descending";
                 var glyph = _ascending ? "▲" : "▼";
-                registration.Button.Content = active ? $"{registration.Label} {glyph}" : registration.Label;
-                AutomationProperties.SetHelpText(
-                    registration.Button,
-                    active
-                        ? $"Sorted {direction}; activate to reverse"
-                        : $"Sort by {registration.Label}");
+                var label = LiveText.Resolve(registration.Button, ContentControl.ContentProperty, registration.Label);
+                registration.Button.Content = active ? $"{label} {glyph}" : label;
+                ToolTipService.SetToolTip(registration.Button, LiveText.Strings.Format("Table.SortBy", label));
+                var sortedDescriptionKey = _ascending ? "Table.SortedAscending" : "Table.SortedDescending";
+                AutomationProperties.SetHelpText(registration.Button, active
+                    ? LiveText.Strings.GetString(sortedDescriptionKey)
+                    : LiveText.Strings.Format("Table.SortBy", label));
             }
         }
 

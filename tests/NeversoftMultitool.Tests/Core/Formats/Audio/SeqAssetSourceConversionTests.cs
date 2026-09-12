@@ -122,7 +122,7 @@ public sealed class SeqAssetSourceConversionTests(TestPaths paths)
     {
         Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds are unavailable");
         var input = Path.Combine(paths.SampleBuildsDir!,
-            "Spider-Man (2001-2-14, DC - Prototype)", "COST99.SEQ");
+            "Spider-Man (2001-1-16, DC - Prototype)", "COST99.SEQ");
         Assert.SkipWhen(!File.Exists(input), "The exact Dreamcast COST99.SEQ fixture is unavailable");
         var data = File.ReadAllBytes(input);
         var original = data.ToArray();

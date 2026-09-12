@@ -5,7 +5,7 @@ using Art = NeversoftMultitool.Core.Formats.Gbc.GbcThps2SpriteArtService;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
-public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
+public sealed partial class GbcThps2SpriteArtServiceTests(TestPaths paths)
 {
     private static readonly int[] ExpectedDecodedBytes = [88, 88, 89, 102, 103, 42];
 

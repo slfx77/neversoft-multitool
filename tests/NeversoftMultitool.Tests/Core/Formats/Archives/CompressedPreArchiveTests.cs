@@ -14,9 +14,9 @@ public class CompressedPreArchiveTests(TestPaths paths)
     private const uint CompressedEntryChecksum = 0x55667788;
 
     private const string Thps3PsxBuild = "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)";
-    private const string Thps3Ps2Build = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
-    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
-    private const string Thug2WindowsBuild = "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
+    private const string Thps3Ps2Build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
+    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
+    private const string Thug2WindowsBuild = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
     private const string RemixPspBuild = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
 
     [CorpusFact]

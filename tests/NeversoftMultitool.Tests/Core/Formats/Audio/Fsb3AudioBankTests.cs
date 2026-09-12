@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class Fsb3AudioBankTests(TestPaths paths)
 {
-    private const string Project8Ps3Build = "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+    private const string Project8Ps3Build = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
     private const string Project8XenBuild = "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
     private const string ProvingGroundPs3Build = "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";
     private const string ProvingGroundXenBuild = "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)";

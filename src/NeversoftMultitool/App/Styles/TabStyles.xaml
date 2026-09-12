@@ -5,25 +5,13 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <!-- Standard card container style -->
-  <Style x:Key="CardBorderStyle"
-         TargetType="Border">
-    <Setter Property="Padding"
-            Value="8" />
-    <Setter Property="Background"
-            Value="{ThemeResource CardBackgroundBrush}" />
-    <Setter Property="CornerRadius"
-            Value="8" />
+  <Style x:Key="CardBorderStyle" TargetType="Border" BasedOn="{StaticResource MultitoolCardBorderStyle}">
+    <Setter Property="Padding" Value="8" />
   </Style>
 
   <!-- Dark card style -->
-  <Style x:Key="DarkCardBorderStyle"
-         TargetType="Border">
-    <Setter Property="Padding"
-            Value="8" />
-    <Setter Property="Background"
-            Value="#FF1E1E1E" />
-    <Setter Property="CornerRadius"
-            Value="8" />
+  <Style x:Key="DarkCardBorderStyle" TargetType="Border" BasedOn="{StaticResource MultitoolCardBorderStyle}">
+    <Setter Property="Padding" Value="8" />
   </Style>
 
   <!-- Column header container style -->
@@ -167,10 +155,7 @@
 
   <!-- I/O text box style -->
   <Style x:Key="IoTextBoxStyle"
-         TargetType="TextBox">
-    <Setter Property="Margin"
-            Value="0,0,8,0" />
-  </Style>
+         TargetType="TextBox" BasedOn="{StaticResource MultitoolIoTextBoxStyle}" />
 
   <!-- Action bar container style -->
   <Style x:Key="ActionBarGridStyle"
@@ -191,12 +176,9 @@
             Value="8" />
   </Style>
 
-  <!-- I/O grid buttons set MinWidth=120 directly on the element (plus
-       AccentButtonStyle for primary actions). Do NOT reintroduce a keyed
-       Button style here: without BasedOn it silently drops the default
-       style's CornerRadius (square buttons), and BasedOn on system styles
-       can't resolve from a merged dictionary (it doesn't see sibling
-       XamlControlsResources) — it crashes at parse time. -->
+  <!-- I/O grid buttons set MinWidth=120 directly on the element and use
+       AccentButtonStyle for primary actions. Shared native styles resolve
+       their default templates within the same resource dictionary. -->
 
   <!-- Tab header with title and subtitle -->
   <Style x:Key="TabHeaderStackPanelStyle"
