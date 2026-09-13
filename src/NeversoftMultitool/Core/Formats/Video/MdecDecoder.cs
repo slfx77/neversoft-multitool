@@ -15,10 +15,23 @@ public static class MdecDecoder
     /// <param name="width">Frame width in pixels</param>
     /// <param name="height">Frame height in pixels</param>
     /// <returns>RGB24 pixel data (width * height * 3 bytes)</returns>
-    public static byte[] DecodeFrame(byte[] frameData, int width, int height)
+    public static byte[] DecodeFrame(byte[] frameData, int width, int height) =>
+        DecodeFrame(frameData, width, height, CancellationToken.None);
+
+    /// <summary>Decodes the same strict STR v2 pixels while allowing cancellation between macroblocks and output rows.</summary>
+    /// <param name="frameData">The caller-owned complete MDEC frame, unchanged throughout the call.</param>
+    /// <param name="width">Positive output width in pixels, already admitted by the calling workflow.</param>
+    /// <param name="height">Positive output height in pixels, already admitted by the calling workflow.</param>
+    /// <param name="cancellationToken">Cancels before allocation, between macroblocks and during RGB conversion.</param>
+    /// <returns>Owned RGB24 pixels using the existing quantization, transform and color arithmetic.</returns>
+    /// <exception cref="InvalidDataException">The header or compressed frame is unsupported, truncated or corrupt.</exception>
+    /// <exception cref="OperationCanceledException">The caller requested cancellation.</exception>
+    public static byte[] DecodeFrame(byte[] frameData, int width, int height, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (frameData.Length < 8)
         {
@@ -64,6 +77,7 @@ public static class MdecDecoder
         {
             for (var mbY = 0; mbY < mbHeight; mbY++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 // Each macroblock: Cr, Cb, Y0, Y1, Y2, Y3
                 for (var blockIdx = 0; blockIdx < 6; blockIdx++)
                 {
@@ -102,7 +116,7 @@ public static class MdecDecoder
         }
 
         // Convert YCbCr to RGB24
-        return YCbCrToRgb(lumaBuffer, crBuffer, cbBuffer, width, height, mbWidth * 8);
+        return YCbCrToRgb(lumaBuffer, crBuffer, cbBuffer, width, height, mbWidth * 8, cancellationToken);
     }
 
     /// <summary>
@@ -292,12 +306,21 @@ public static class MdecDecoder
 
     // ── YCbCr -> RGB ──────────────────────────────────────────────────────
 
-    private static byte[] YCbCrToRgb(int[] luma, int[] cr, int[] cb, int width, int height, int chromaStride)
+    /// <summary>Converts the decoded planes with the existing fixed-point rounding and observes cancellation per row.</summary>
+    /// <param name="luma">Full-resolution decoded luma.</param><param name="cr">Half-resolution red chroma.</param>
+    /// <param name="cb">Half-resolution blue chroma.</param><param name="width">Positive output width.</param>
+    /// <param name="height">Positive output height.</param><param name="chromaStride">Chroma plane row stride.</param>
+    /// <param name="cancellationToken">Cancels before output allocation, at each row and before return.</param>
+    /// <returns>Owned RGB24 output with the same clipping and rounding as legacy decoding.</returns>
+    private static byte[] YCbCrToRgb(int[] luma, int[] cr, int[] cb, int width, int height, int chromaStride,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var rgb = new byte[width * height * 3];
 
         for (var y = 0; y < height; y++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (var x = 0; x < width; x++)
             {
                 var lumaVal = luma[y * width + x];
@@ -322,6 +345,7 @@ public static class MdecDecoder
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return rgb;
     }
 

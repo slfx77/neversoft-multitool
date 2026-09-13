@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using NeversoftMultitool.Core.Formats.Vid1;
+using Slfx77.Multitool.Media.Video;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Video;
 
@@ -10,12 +10,12 @@ public sealed class Vid1PosterContentHashTests
     [Fact]
     public async Task ShortReadsProduceExactDigestAndRewoundSnapshot()
     {
-        var data = new byte[Vid1PosterContentHash.BufferBytes + 19];
+        var data = new byte[VideoPosterContentHash.BufferBytes + 19];
         for (var index = 0; index < data.Length; index++) data[index] = (byte)index;
         using var input = new Vid1PosterTestStream(data) { MaximumRead = 101 };
         using var snapshot = new MemoryStream();
 
-        var digest = await Vid1PosterContentHash.ReadAsync(input, snapshot, TestContext.Current.CancellationToken);
+        var digest = await VideoPosterContentHash.ReadAsync(input, snapshot, TestContext.Current.CancellationToken);
 
         Assert.Equal(SHA256.HashData(data), digest);
         Assert.Equal(data, snapshot.ToArray());
@@ -34,7 +34,7 @@ public sealed class Vid1PosterContentHashTests
         using var snapshot = new MemoryStream();
 
         var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Vid1PosterContentHash.ReadAsync(input, snapshot, cancellation.Token).AsTask());
+            VideoPosterContentHash.ReadAsync(input, snapshot, cancellation.Token).AsTask());
 
         Assert.Equal(cancellation.Token, error.CancellationToken);
         Assert.Equal(0, snapshot.Length);
@@ -45,11 +45,11 @@ public sealed class Vid1PosterContentHashTests
     [Fact]
     public async Task SnapshotBoundRejectsBeforeReadingSparseTail()
     {
-        using var input = new Vid1PosterTestStream([], Vid1PosterContentHash.MaximumSnapshotBytes + 1) { ReadLimit = 0 };
+        using var input = new Vid1PosterTestStream([], VideoPosterContentHash.MaximumSnapshotBytes + 1) { ReadLimit = 0 };
         using var snapshot = new MemoryStream();
 
         await Assert.ThrowsAsync<NotSupportedException>(() =>
-            Vid1PosterContentHash.ReadAsync(input, snapshot, TestContext.Current.CancellationToken).AsTask());
+            VideoPosterContentHash.ReadAsync(input, snapshot, TestContext.Current.CancellationToken).AsTask());
 
         Assert.Equal(0, input.BytesRead);
         Assert.Equal(0, snapshot.Length);
@@ -62,7 +62,7 @@ public sealed class Vid1PosterContentHashTests
         using var input = new Vid1PosterTestStream(new byte[8], 100) { EofAt = 8 };
 
         await Assert.ThrowsAsync<EndOfStreamException>(() =>
-            Vid1PosterContentHash.ReadAsync(input, null, TestContext.Current.CancellationToken).AsTask());
+            VideoPosterContentHash.ReadAsync(input, null, TestContext.Current.CancellationToken).AsTask());
 
         Assert.False(input.WasDisposed);
     }

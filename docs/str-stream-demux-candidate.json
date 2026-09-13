@@ -1,0 +1,349 @@
+{
+  "schemaVersion": 1,
+  "baseCommit": "75840e23e63f11ba863551312ff6d1cf7905d698",
+  "scope": "Streaming sector/frame parser extraction; shared-poster adapter, MDEC cancellation and GUI adoption belong to separate source reviews.",
+  "status": "SOURCE REVIEW ONLY; new and existing runtime tests UNRUN by this worker",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "length": 4219,
+      "workingTreeSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "candidateGitBlob": "c96044ccd2ede3c53544dd812d4758ac9f802bf9",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "length": 5492,
+      "workingTreeSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "candidateGitBlob": "b0b7c7e74b70405f5ee54737dc1e0790eb76130c",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameChunk.cs",
+      "length": 394,
+      "workingTreeSha256": "317950fc665dd2e003c2f037bd1c9ccbf5f596025521898d17ee3c2a5c255b3c",
+      "lfNormalizedSourceSha256": "317950fc665dd2e003c2f037bd1c9ccbf5f596025521898d17ee3c2a5c255b3c",
+      "candidateGitBlob": "ac0339d96d54b93f081627843d7de11f6209650c",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameInfo.cs",
+      "length": 700,
+      "workingTreeSha256": "364329077cd7c96eecd9aba7b35b5798710407547380c7a953a9bee7c42d3a28",
+      "lfNormalizedSourceSha256": "364329077cd7c96eecd9aba7b35b5798710407547380c7a953a9bee7c42d3a28",
+      "candidateGitBlob": "eefe298f48069a9387036aec10285f966ec9eeaa",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameCursor.cs",
+      "length": 4782,
+      "workingTreeSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "lfNormalizedSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "candidateGitBlob": "7d5fa4f4cb47dc64dd73ff4a15c428a29e60c061",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamMetadata.cs",
+      "length": 936,
+      "workingTreeSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "lfNormalizedSourceSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "candidateGitBlob": "a0a8c70a59c3c57f9a7295b8532a3e62e13668ba",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "length": 9405,
+      "workingTreeSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "candidateGitBlob": "cb2c62671b569aa5f650ebfeb71ae1d78ce9360b",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+      "length": 3343,
+      "workingTreeSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "lfNormalizedSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "candidateGitBlob": "754fce6709e2ae85b207e8ebd897085bce8fb170",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "length": 3248,
+      "workingTreeSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "candidateGitBlob": "6938d6930cb3d7bcad7c3efb86e8f32cd257f1e9",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "length": 11046,
+      "workingTreeSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "candidateGitBlob": "20af14b0336f80e487039b6153386b3913d2d242",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "review": {
+    "path": "docs/complexity/str-stream-demux-v1.json",
+    "sha256": "b4d39e23c3e9260dede2b46ac51f0c1e509567ffcbd6a81ca856f5b8e3cd64ab"
+  },
+  "callableCounts": {
+    "production": 30,
+    "testHelper": 28,
+    "total": 58
+  },
+  "newTests": {
+    "facts": 8,
+    "inlineTheoryCases": 5,
+    "totalCases": 13,
+    "status": "UNRUN"
+  },
+  "priorVideoTestsUnchanged": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoTempFileTests.cs",
+      "preservedGitBlob": "6b65c653446b79d26ab144ac60406c4f03b5f1e6"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegVideoFormatsTests.cs",
+      "preservedGitBlob": "ac9df5b2751dec2f0fc81f8db90751d028a57410"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCorruptionRejectionTests.cs",
+      "preservedGitBlob": "93293f5a4e49d5e8abd6fd3c8a9cf48ece500962"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderQuantizationScaleTests.cs",
+      "preservedGitBlob": "fec26a835c3b6364203d132668372d71257e4c55"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderTests.cs",
+      "preservedGitBlob": "8f4f5debbde83887179cf99136a7d5b0da4ea277"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MpegProgramStreamProbeTests.cs",
+      "preservedGitBlob": "c0fb4740652bc39f8202c88d539d1533384d4167"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterMultiAudioTests.cs",
+      "preservedGitBlob": "49153d29c08786d9b76f6827a888a006eb432c86"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterProbeTests.cs",
+      "preservedGitBlob": "f76f6150b693cd5c7a707a300c31519b82ae2202"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterRunnerTests.cs",
+      "preservedGitBlob": "14fad1931ff95a6d104c596b0d0066554465bb8f"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "preservedGitBlob": "6a5bf21d77a6f949d7833ca9c7b2deb013899107"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrConverterTests.cs",
+      "preservedGitBlob": "d980994a7ee7db96efdb3eaf1e264011c68440a9"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrDemuxerValidationTests.cs",
+      "preservedGitBlob": "a092f927829e5eb955e84597f9be7623842d955f"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrMediaSourceSeekAlignmentTests.cs",
+      "preservedGitBlob": "ddc4764d2631dfbbb533b302520f6a04fd58ca68"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1BitReaderTests.cs",
+      "preservedGitBlob": "88779c906a54df50064c0c5d2a41b7c2709d79b5"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterFixture.cs",
+      "preservedGitBlob": "5fc94c5d10a4dc41d4bf5f02439dd341ea909141"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CoefficientOptionsTests.cs",
+      "preservedGitBlob": "73db77f1979c0008c0e7ff9c59881304d9b0bf9b"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1ControlPrefixTests.cs",
+      "preservedGitBlob": "c122b8329726e5673cd713b5cb22441c1d13c885"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderDiagnosticTest.cs",
+      "preservedGitBlob": "848f66e4d6bfa60ab8bc3fb2146fac2e9ba3ac11"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderOptionsIdentityTests.cs",
+      "preservedGitBlob": "c4779add06af585e14437c90bdde24207843f3da"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderOptionsNormalizationTests.cs",
+      "preservedGitBlob": "5764d71846b80f87962d9210787153e2c3e54d1a"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderTests.cs",
+      "preservedGitBlob": "05bbb67326ca4f464aac92477ffc6e8986735cf4"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DequantTests.cs",
+      "preservedGitBlob": "52fee9238b96026d1c217881a624bb860163105f"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1IdctTests.cs",
+      "preservedGitBlob": "275fd39a7f92f6861727bd4d3006c246b5f1cf92"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1MotionCompTests.cs",
+      "preservedGitBlob": "9977034dad89e08250a36bd5e4b9c113460347ac"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1NativeConvertSmokeTest.cs",
+      "preservedGitBlob": "1f10f3763104bb1057e9db86180df1983d371b20"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCompositionTests.cs",
+      "preservedGitBlob": "8275f660612c0faf352d2dd8ef5f430b662890fa"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterMalformedTests.cs",
+      "preservedGitBlob": "7b6ef80c37f7f44ec88a21ff87b1ba9b92984968"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterOptionsFixture.cs",
+      "preservedGitBlob": "27629dad73b7242060c2d8ce29e12c3d1f8dff70"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterOptionsIntegrationTests.cs",
+      "preservedGitBlob": "af1e47ab4ca460b4158bbff7b16432dde8af5acf"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterReaderTests.cs",
+      "preservedGitBlob": "5ba69e7830c9f0612236b400857ac27c38e89729"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterSourceTests.cs",
+      "preservedGitBlob": "efb0d3cfd3912730b33a1c40efc9f60e71811c4a"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTestStream.cs",
+      "preservedGitBlob": "108ece1dfbf654922c776d13447f87042670f69b"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingBoundsTests.cs",
+      "preservedGitBlob": "4718cf3ed945f8e89939243396f2f72c6cd39bfc"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingFixture.cs",
+      "preservedGitBlob": "4fb3c7be5a738f28d80343e7809e0da864576e4e"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingLifecycleTests.cs",
+      "preservedGitBlob": "c550549001799db4e05c717b626eb84cd0d5d5cb"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingTests.cs",
+      "preservedGitBlob": "0ad4b25e86aeb68f09b0bed81776d9100f8b53ba"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterCancellationTests.cs",
+      "preservedGitBlob": "57f1204e87d2fceac667954e7dcbd9d2382686c7"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterTests.cs",
+      "preservedGitBlob": "9772f7cd0b45cf0afc75cf9ef2c934e272ba71a7"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileChunkValidationTests.cs",
+      "preservedGitBlob": "854eaccb013cddfa966b0dad0891b4eeca931343"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileTests.cs",
+      "preservedGitBlob": "d2c4616a19efcf661821914a8a11fd9169c6cc43"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoRebuilderTests.cs",
+      "preservedGitBlob": "e25e4816d13c25e3bf07b93857ad8fc171baf6e7"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoTestBuilder.cs",
+      "preservedGitBlob": "784ef7bbd6d80fcb61b690a10538381325fd7eb8"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VlcDecoderTests.cs",
+      "preservedGitBlob": "bfa7a94b1155efb0d474065fbdfe73017017ff76"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoCorpusRecognitionTests.cs",
+      "preservedGitBlob": "2adea8f172bedd85e6f4c8edce023e1d316d380e"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoOutputStemPlannerTests.cs",
+      "preservedGitBlob": "066fb2eb5634fd257eb72ffa69c1e18f67fcffe8"
+    }
+  ],
+  "parallelTestChangesOutsideScope": [
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "baselineGitBlob": "cdf4299643bc9c1cb046ee4d7e6542397e1e466b",
+      "candidateGitBlob": "eda2905af62f246e61b427b6d8d398b54dc13694",
+      "owner": "Root cache generalization; outside this parser extraction scope."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+      "baselineGitBlob": "70ca9ccaaeb71b1e83e4d7ddb23f2574115b8965",
+      "candidateGitBlob": "01411dcd8d1ad2d5bd009f5c06b56e6ba8b81d44",
+      "owner": "Root cache generalization; outside this parser extraction scope."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+      "baselineGitBlob": "43e9c02cc7826ac2fc312d50b518c8ca6dc0a12a",
+      "candidateGitBlob": "0cc1e75be346e0cfe5c51c516deccb432b715839",
+      "owner": "Root cache generalization; outside this parser extraction scope."
+    }
+  ],
+  "sourceCorrespondence": [
+    {
+      "legacy": "NormalizeToSectors",
+      "current": "StrSectorReader constructor/GetOffset/Read",
+      "evidence": "The 44-byte RIFF header and sixteen sync bytes per raw 2352-byte sector map to origin 60 and stride 2352. Standard sectors map to origin zero and stride 2336. Recognition still requires valid alignment; data APIs retain the complete raw-sector prefix fallback. No normalization payload array is allocated."
+    },
+    {
+      "legacy": "EnumerateFrames, CountFrames, HasCompleteChunkSet",
+      "current": "StrFrameCursor.ReadNext/Complete",
+      "evidence": "One parser retains first recognized dimensions, signed frame IDs, nonnegative complete groups, consistent declared counts, exact index-set completeness and final duplicate occurrence ownership. Audio and invalid video headers remain skipped. Metadata-only counting replaces duplicated grouping code; sorted-dictionary costs are recorded explicitly."
+    },
+    {
+      "legacy": "AssembleFrame and per-sector extraction",
+      "current": "StrFrameChunk, StrFrameInfo, StrStreamReader.ReadNextFrame",
+      "evidence": "Form 1 contributes exactly 2016 bytes and Form 2 contributes 2292 bytes beginning at normalized offset forty. Sorted final chunk occurrences preserve allocation padding and quantization bytes four/five. The previous end clamp cannot truncate one of these pieces inside an admitted complete 2336-byte sector. The stream path assembles only the selected next complete frame."
+    },
+    {
+      "legacy": "GetFrameRate",
+      "current": "StrStreamReader.GetSectorsPerFrame/GetFrameRate and StrStreamMetadata",
+      "evidence": "The existing first signed frame-region scan, declared chunk count and qualifying audio count are preserved. Negative first IDs retain the previous reassignment behavior. Positive long sectors-per-frame denominator gives the same 150.0 division; fallback is ten sectors, or 15 fps. Metadata preserves the exact denominator for poster timestamps."
+    },
+    {
+      "legacy": "ExtractAudioSectors and HasAudio",
+      "current": "StrStreamReader.ExtractAudioSectors/HasAudio",
+      "evidence": "The same submode bit selects audio; complete normalized sectors retain their original order. Whole-audio byte output remains a legacy API, separate from metadata-only poster census."
+    }
+  ],
+  "limits": [
+    "No SDK, decoder, native player or private corpus was executed by this worker.",
+    "The stream must remain stable and serialized; changing its contents is not made atomic by this parser.",
+    "Strict profile admission is an explicit new poster capability boundary and does not restrict legacy byte APIs.",
+    "Existing STR test source blobs match the baseline. Three explicitly listed VID1 cache test changes belong to the parallel cache generalization. Source correspondence does not establish unchanged behavior without execution.",
+    "No CLI, StrConverter or player implementation was changed in this scope."
+  ]
+}

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Settings;
 using NeversoftMultitool.Core.Formats.Vid1;
+using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
@@ -81,7 +82,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         _cache = cache;
     }
 
-    /// <summary>Replaces presentation adapters and retains the actual folder snapshot for lazy VID1 posters.</summary>
+    /// <summary>Replaces presentation adapters and retains the actual folder snapshot for lazy managed video posters.</summary>
     /// <param name="entries">The original operation entries in their existing scan order.</param>
     /// <param name="snapshot">The source being scanned, or null for a legacy or archive scan without streaming admission.</param>
     /// <returns>Completion after obsolete thumbnail workers release their source and new tiles are published.</returns>
@@ -108,7 +109,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         var shared = SharedStrings.Create(culture, pseudo);
         foreach (var entry in entries)
             _tiles.Add(new VideoBrowserTile(entry, catalog, shared, _loader is not null &&
-                entry.Source.FileSystemPath is not null && Path.GetExtension(entry.FileName).Equals(".vid", StringComparison.OrdinalIgnoreCase)));
+                entry.Source.FileSystemPath is not null && SupportsPoster(entry.FileName)));
         _tileMembership.UnionWith(_tiles);
         _filter.ReplaceItems(_tiles);
         _gallery.ResetScrollPositions();
@@ -127,11 +128,24 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     {
         try
         {
-            return Vid1CachedPoster.ReadAsync(source, new AssetReference(source.Id, entry.RelativePath),
-                entry.FileName, size, options, cache, token).AsTask().GetAwaiter().GetResult();
+            var reference = new AssetReference(source.Id, entry.RelativePath);
+            return (Path.GetExtension(entry.FileName).Equals(".str", StringComparison.OrdinalIgnoreCase)
+                ? StrCachedPoster.ReadAsync(source, reference, entry.FileName, size, cache, token)
+                : Vid1CachedPoster.ReadAsync(source, reference, entry.FileName, size, options, cache, token))
+                .AsTask().GetAwaiter().GetResult();
         }
         catch (NotSupportedException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Admits only the managed poster adapters implemented for retained loose-file sources.</summary>
+    /// <param name="fileName">The original filename, without performing a payload read on the UI thread.</param>
+    /// <returns>Whether realization can request VID1 or STR decoding; worker validation checks the actual content.</returns>
+    private static bool SupportsPoster(string fileName)
+    {
+        var extension = Path.GetExtension(fileName);
+        return extension.Equals(".vid", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".str", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Queues only realized, admitted tiles belonging to the current source projection.</summary>

@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Media.Video;
 using System.Security.Cryptography;
 using NeversoftMultitool.Core.Formats.Vid1;
 using Slfx77.Multitool.Core.Assets;
@@ -15,7 +16,7 @@ public sealed class Vid1CachedPosterTests
         await using var fixture = new Vid1CachedPosterFixture();
         var options = Vid1PosterOptionsFixture.Options();
         var content = await File.ReadAllBytesAsync(fixture.InputPath, TestContext.Current.CancellationToken);
-        var key = Vid1PosterCacheIdentity.Create(fixture.Reference, "atvi.vid", SHA256.HashData(content), 7, options);
+        var key = VideoPosterCacheIdentity.Create(fixture.Reference, "atvi.vid", SHA256.HashData(content), 7, 7, Vid1CachedPoster.CreatePolicy(options));
         var cached = new DecodedImage(1, 1, new byte[] { 3, 5, 7, 255 });
         var storage = fixture.Cache.TryOpen(TestContext.Current.CancellationToken);
         Assert.NotNull(storage);
