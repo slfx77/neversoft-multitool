@@ -149,6 +149,8 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         _localization = null;
         PreviewRequested = null;
         FileTableBehavior.SetIsEnabled(_tableHost, false);
+        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);
+        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(_tableHost, null);
         _gallery.ItemsView.ItemsSource = null;
         _filter.Dispose();
         _gallery.Dispose();

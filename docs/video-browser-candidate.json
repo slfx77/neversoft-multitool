@@ -15,10 +15,10 @@
     },
     {
       "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
-      "length": 8251,
-      "workingTreeSha256": "13a1c0b0f8d78538e48ee443848e4961cfa6186dc2d99eb469e42b79e9c08451",
-      "lfNormalizedSourceSha256": "13a1c0b0f8d78538e48ee443848e4961cfa6186dc2d99eb469e42b79e9c08451",
-      "candidateGitBlob": "9f1c556fa6cbaf9fc396cc8353de59f07393e616",
+      "length": 8424,
+      "workingTreeSha256": "ce0c78e36fff917a79d7a7cf8f6ea57cec20bd8e2976c368f9b462e279c1ab29",
+      "lfNormalizedSourceSha256": "ce0c78e36fff917a79d7a7cf8f6ea57cec20bd8e2976c368f9b462e279c1ab29",
+      "candidateGitBlob": "aa3f9fafc5c894c876b4f60d2b419586281ff6f5",
       "parserFlags": [
         {
           "node": "identifier",

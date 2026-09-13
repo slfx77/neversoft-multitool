@@ -49,7 +49,8 @@ Window shutdown starts video cleanup and stops the other panes before awaiting
 accepted browser-preference writes. The shared native playback lifecycle still stops
 media on pane departure. Actual unloading initiates final cleanup; navigation retains
 the pane. Browser teardown detaches the shared table, source observers, custom header
-and template before draining preferences.
+and template before draining preferences. It also clears its explicit table-host
+composition references after retiring the shared table owner.
 
 The separate table extraction preserves 55 mapped donor method bodies and explicitly
 reviews its native adaptations. It records three inherited limitations: default
