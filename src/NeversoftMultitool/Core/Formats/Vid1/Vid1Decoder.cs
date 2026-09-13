@@ -49,28 +49,40 @@ public sealed class Vid1Decoder
         (1, 2)
     ];
 
-    private readonly Vid1VideoFile _container;
+    private readonly int _width;
+    private readonly int _height;
     private readonly Vid1FrameContext _context;
     private readonly byte[] _defaultInterMatrix;
     private readonly byte[] _defaultIntraMatrix;
     private readonly FrameDecodeSnapshot _recoverySnapshot;
 
+    /// <summary>Creates decoder state for the validated dimensions of an existing container.</summary>
+    /// <param name="container">The parsed video's dimensions; compressed frames are not retained by this decoder.</param>
+    /// <exception cref="ArgumentNullException">The container is null.</exception>
     public Vid1Decoder(Vid1VideoFile container)
+        : this(container?.Width ?? throw new ArgumentNullException(nameof(container)), container.Height)
     {
-        ArgumentNullException.ThrowIfNull(container);
-        _container = container;
+    }
+
+    /// <summary>Creates the same decoder state for a streaming caller that has already admitted its dimensions.</summary>
+    /// <param name="width">Validated positive coded width.</param>
+    /// <param name="height">Validated positive coded height.</param>
+    internal Vid1Decoder(int width, int height)
+    {
+        _width = width;
+        _height = height;
 
         _defaultIntraMatrix = BuildDefaultIntraMatrix();
         _defaultInterMatrix = BuildDefaultInterMatrix();
 
-        _context = new Vid1FrameContext(container.Width, container.Height, _defaultIntraMatrix, _defaultInterMatrix);
+        _context = new Vid1FrameContext(width, height, _defaultIntraMatrix, _defaultInterMatrix);
         _recoverySnapshot = new FrameDecodeSnapshot(RecoveryLookaheadMacroblocks);
         Reset();
     }
 
-    public int Width => _container.Width;
+    public int Width => _width;
 
-    public int Height => _container.Height;
+    public int Height => _height;
 
     internal Vid1FrameDecodeStats LastFrameStats { get; private set; }
 

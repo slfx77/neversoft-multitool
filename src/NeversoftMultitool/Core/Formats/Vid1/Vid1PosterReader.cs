@@ -3,10 +3,10 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
-/// <summary>Reads a bounded first-frame decode document without buffering a complete VID1 file.</summary>
+/// <summary>Inspects bounded VID1 poster input without buffering the complete video.</summary>
 /// <remarks>
 /// Scans chunk extents and every frame tag for legacy variant classification and count validation.
-/// Only the first VIDD bitstream is parsed. Later compressed bitstreams are not validated or decoded.
+/// Read parses only the first VIDD bitstream; Scan retains no compressed payloads for later sequential decoding.
 /// The caller owns the stream and must prevent concurrent access or mutation throughout this operation.
 /// </remarks>
 internal static class Vid1PosterReader
@@ -31,7 +31,12 @@ internal static class Vid1PosterReader
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return ReadCore(source, sourceName, cancellationToken);
+            var scan = ScanCore(source, sourceName, cancellationToken);
+            var firstFrame = new byte[scan.FirstVideoChunk.Size];
+            ReadAt(source, scan.FirstVideoChunk.Offset, firstFrame, cancellationToken);
+            var file = Vid1VideoFile.CreatePosterFrame(scan.Header, firstFrame, scan.Variant);
+            cancellationToken.ThrowIfCancellationRequested();
+            return file;
         }
         catch (EndOfStreamException error)
         {
@@ -41,6 +46,23 @@ internal static class Vid1PosterReader
         {
             throw new InvalidDataException("VID1 poster header contains an out-of-range value.", error);
         }
+    }
+
+    /// <summary>Checks the complete chunk/tag census without retaining compressed payloads.</summary>
+    /// <param name="source">Borrowed readable seekable input protected from mutation by its owner.</param>
+    /// <param name="sourceName">Original filename for variant precedence.</param>
+    /// <param name="cancellationToken">Cancels bounded source reads and census iterations.</param>
+    /// <returns>Metadata and extents for a later bounded sequential decoder.</returns>
+    /// <exception cref="InvalidDataException">The container is malformed or truncated.</exception>
+    /// <exception cref="NotSupportedException">Coded dimensions or the first frame exceed admission limits.</exception>
+    internal static Vid1PosterScan Scan(Stream source, string? sourceName, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek) throw new ArgumentException("A readable, seekable VID1 stream is required.", nameof(source));
+        cancellationToken.ThrowIfCancellationRequested();
+        try { return ScanCore(source, sourceName, cancellationToken); }
+        catch (EndOfStreamException error) { throw new InvalidDataException("VID1 poster input is truncated.", error); }
+        catch (OverflowException error) { throw new InvalidDataException("VID1 poster header contains an out-of-range value.", error); }
     }
 
     /// <summary>Checks allocation limits before allocating compressed payloads or decoder state.</summary>
@@ -54,12 +76,12 @@ internal static class Vid1PosterReader
             throw new NotSupportedException("VID1 dimensions exceed the bounded poster profile.");
     }
 
-    /// <summary>Scans one stable source extent and retains only the first compressed frame.</summary>
+    /// <summary>Scans one stable source extent and retains metadata without compressed frames.</summary>
     /// <param name="source">Borrowed seekable input.</param>
     /// <param name="sourceName">Original filename for variant precedence.</param>
     /// <param name="token">Cancellation checked by every read and frame iteration.</param>
-    /// <returns>A bounded first-frame document.</returns>
-    private static Vid1VideoFile ReadCore(Stream source, string? sourceName, CancellationToken token)
+    /// <returns>Validated metadata and source extents for bounded frame reads.</returns>
+    private static Vid1PosterScan ScanCore(Stream source, string? sourceName, CancellationToken token)
     {
         var length = source.Length;
         var root = ReadChunk(source, 0, length, token);
@@ -69,7 +91,7 @@ internal static class Vid1PosterReader
         var header = ReadHeader(source, head, token);
         AdmitDimensions(header.Width, header.Height);
         var classifier = new Vid1VariantClassifier(sourceName);
-        byte[]? firstFrame = null;
+        Vid1PosterChunk? firstFrame = null;
         var count = 0L;
         var offset = head.End;
         while (length - offset >= 8)
@@ -92,8 +114,7 @@ internal static class Vid1PosterReader
                 classifier.Add(BinaryPrimitives.ReadUInt16BigEndian(prefix.AsSpan(6)));
                 if (++count > header.FrameCount) throw new InvalidDataException("VID1 frame count does not match its header.");
                 if (firstFrame is not null) continue;
-                firstFrame = new byte[child.Size];
-                ReadAt(source, child.Offset, firstFrame, token);
+                firstFrame = child;
             }
             if (childOffset < frame.End && !IsZeroRange(source, childOffset, frame.End, token))
                 throw new InvalidDataException("VID1 FRAM child header is truncated.");
@@ -102,9 +123,7 @@ internal static class Vid1PosterReader
         if (firstFrame is null || count != header.FrameCount)
             throw new InvalidDataException("VID1 frame count does not match its header.");
         token.ThrowIfCancellationRequested();
-        var result = Vid1VideoFile.CreatePosterFrame(header, firstFrame, classifier.Variant);
-        token.ThrowIfCancellationRequested();
-        return result;
+        return new Vid1PosterScan(header, classifier.Variant, head.End, length, firstFrame.Value);
     }
 
     /// <summary>Finds the first VIDH and passes its fixed prefix through the existing header parser.</summary>
@@ -136,7 +155,7 @@ internal static class Vid1PosterReader
     /// <param name="limit">Exclusive parent extent.</param>
     /// <param name="token">Cancellation before reading.</param>
     /// <returns>The checked chunk descriptor.</returns>
-    private static Vid1PosterChunk ReadChunk(Stream source, long offset, long limit, CancellationToken token)
+    internal static Vid1PosterChunk ReadChunk(Stream source, long offset, long limit, CancellationToken token)
     {
         if (offset < 0 || offset > limit || limit - offset < 8) throw new InvalidDataException("VID1 chunk header is truncated.");
         Span<byte> bytes = stackalloc byte[8];
@@ -167,7 +186,7 @@ internal static class Vid1PosterReader
     /// <param name="end">Exclusive extent.</param>
     /// <param name="token">Cancellation between blocks.</param>
     /// <returns>Whether all bytes in the extent are zero.</returns>
-    private static bool IsZeroRange(Stream source, long offset, long end, CancellationToken token)
+    internal static bool IsZeroRange(Stream source, long offset, long end, CancellationToken token)
     {
         Span<byte> buffer = stackalloc byte[4096];
         while (offset < end)
@@ -185,7 +204,7 @@ internal static class Vid1PosterReader
     /// <param name="offset">Absolute position to read.</param>
     /// <param name="destination">Caller-owned bounded destination.</param>
     /// <param name="token">Cancellation before each underlying read and after completion.</param>
-    private static void ReadAt(Stream source, long offset, Span<byte> destination, CancellationToken token)
+    internal static void ReadAt(Stream source, long offset, Span<byte> destination, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         source.Position = offset;

@@ -201,14 +201,28 @@ public sealed class Vid1VideoFile
     /// <exception cref="InvalidDataException">The first frame chunk is invalid.</exception>
     internal static Vid1VideoFile CreatePosterFrame(Vid1VideoHeader header, byte[] frameChunk, Vid1VideoVariant variant)
     {
-        if (!TryReadChunk(frameChunk, 0, frameChunk.Length, out var chunk, out var error)) throw new InvalidDataException(error);
-        if (chunk.Tag != "VIDD") throw new InvalidDataException("VIDD chunk is missing.");
         int? spritePointCount = null;
         int? spriteWarpAccuracy = null;
-        if (!TryParseVideoFrame(frameChunk, chunk, 0, ref spritePointCount, ref spriteWarpAccuracy,
-                out var frame, out error)) throw new InvalidDataException(error);
+        var frame = ReadPosterFrame(frameChunk, 0, ref spritePointCount, ref spriteWarpAccuracy);
         return new Vid1VideoFile(null, header.Width, header.Height, 1, header.FrameRateNumerator,
             header.FrameRateDenominator, variant, [frame]);
+    }
+
+    /// <summary>Parses a bounded sequential frame with the existing parser and persistent sprite-header state.</summary>
+    /// <param name="frameChunk">Complete extent-checked VIDD bytes within the caller's allocation limit.</param>
+    /// <param name="frameIndex">Original decode-order index.</param>
+    /// <param name="spritePointCount">Sprite-point state retained across preceding frames.</param>
+    /// <param name="spriteWarpAccuracy">Sprite-warp state retained across preceding frames.</param>
+    /// <returns>The same metadata and compressed windows used by the complete reader.</returns>
+    /// <exception cref="InvalidDataException">The VIDD extent or header is invalid.</exception>
+    internal static Vid1VideoFrame ReadPosterFrame(byte[] frameChunk, int frameIndex,
+        ref int? spritePointCount, ref int? spriteWarpAccuracy)
+    {
+        if (!TryReadChunk(frameChunk, 0, frameChunk.Length, out var chunk, out var error)) throw new InvalidDataException(error);
+        if (chunk.Tag != "VIDD") throw new InvalidDataException("VIDD chunk is missing.");
+        if (!TryParseVideoFrame(frameChunk, chunk, frameIndex, ref spritePointCount, ref spriteWarpAccuracy,
+                out var frame, out error)) throw new InvalidDataException(error);
+        return frame;
     }
 
     private static bool TryParseVideoHeader(

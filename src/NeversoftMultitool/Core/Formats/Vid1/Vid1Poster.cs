@@ -3,10 +3,10 @@ using Slfx77.Multitool.Media.Video;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
-/// <summary>Connects bounded game decoding to the shared portable poster recipe without a playback session.</summary>
+/// <summary>Connects bounded game decoding to the shared timed poster recipe without a playback session.</summary>
 internal static class Vid1Poster
 {
-    /// <summary>Reads one bounded VID1 poster while retaining ownership of the borrowed input with its caller.</summary>
+    /// <summary>Reads the poster at ten percent of the duration capped at one second, retaining input ownership with its caller.</summary>
     /// <param name="input">Readable, seekable input protected from concurrent reads and mutation by its owner.</param>
     /// <param name="sourceName">Original entry name used by VID1 variant interpretation.</param>
     /// <param name="maximumWidth">Positive poster width, at most the shared recipe's maximum dimension.</param>
@@ -25,8 +25,7 @@ internal static class Vid1Poster
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumWidth, VideoPoster.MaximumDimension);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumHeight);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumHeight, VideoPoster.MaximumDimension);
-        var file = Vid1PosterReader.Read(input, sourceName, cancellationToken);
-        await using var source = new Vid1PosterSource(file);
-        return await VideoPoster.ReadFirstAsync(source, maximumWidth, maximumHeight, cancellationToken).ConfigureAwait(false);
+        await using var source = new Vid1PosterStreamSource(input, sourceName, cancellationToken);
+        return await VideoPoster.ReadDefaultAsync(source, maximumWidth, maximumHeight, cancellationToken).ConfigureAwait(false);
     }
 }
