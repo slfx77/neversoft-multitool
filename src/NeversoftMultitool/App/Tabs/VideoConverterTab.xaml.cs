@@ -25,6 +25,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private readonly DebouncedAction? _persistVolume;
     private readonly VideoConverterTabPreviewController _previewController;
     private readonly VideoBrowserPresentation _browser;
+    private BrowserSnapshot? _conversionSnapshot;
     private Task? _disposeTask;
     private bool _disposed;
     private bool _ffmpegAvailable;
@@ -86,6 +87,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
 
         _probeCts?.Cancel();
+        _conversionSnapshot = null;
         _previewController.ClearPreview();
         await _browser.ClearAsync();
         if (_disposed) return;
@@ -96,7 +98,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Initiates retained shutdown for legacy synchronous owners and reports asynchronous failures.</summary>
     public void Dispose() => _ = DisposeAndReportAsync();
 
-    /// <summary>Stops media immediately and drains accepted browser preference writes once.</summary>
+    /// <summary>Stops media immediately and drains conversion work and accepted browser preference writes once.</summary>
     /// <returns>The retained cleanup task awaited by the window owner.</returns>
     public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
 
@@ -108,8 +110,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video browser shutdown failed: {0}", exception); }
     }
 
-    /// <summary>Detaches native observers and stops existing playback before draining browser settings.</summary>
-    /// <returns>Completion of the shared toolbar's queued workflow writes.</returns>
+    /// <summary>Detaches native observers, stops playback and cancels conversion before draining jobs and browser settings.</summary>
+    /// <returns>Completion after accepted conversions release their source leases and queued workflow writes finish.</returns>
     private async Task DisposeCoreAsync()
     {
         if (_disposed)
@@ -122,6 +124,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _browser.PreviewRequested -= OnBrowserPreviewRequested;
         VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
         var browserDisposal = _browser.DisposeAsync();
+        var conversionDisposal = _conversionController.DisposeAsync();
         try
         {
             _roundedClip.Dispose();
@@ -132,9 +135,12 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             _previewController.Dispose();
             VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
             VideoPlayer.Dispose();
-            _conversionController.Dispose();
         }
-        finally { await browserDisposal; }
+        finally
+        {
+            try { await conversionDisposal; }
+            finally { await browserDisposal; }
+        }
     }
 
     /// <summary>Refreshes the existing executable availability gate and conversion warning.</summary>
@@ -169,6 +175,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion after scan and publication, without waiting for lazy posters.</returns>
     internal async Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot)
     {
+        _conversionSnapshot = null;
         _inputDir = path;
         InputPathText.Text = _inputDir;
         DefaultOutputToInput(path);
@@ -194,6 +201,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
 
         await _browser.ReplaceItemsAsync(_items, snapshot);
+        _conversionSnapshot = snapshot;
         UpdateUiState();
         StartBackgroundProbe();
     }
@@ -213,6 +221,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion of prior source retirement, archive discovery and metadata publication.</returns>
     internal async Task LoadExploreArchiveAsync(string path)
     {
+        _conversionSnapshot = null;
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
@@ -356,7 +365,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Runs the existing conversion controller over its original checked source entries.</summary>
+    /// <summary>Runs the shared batch operation over captured checked entries while retaining the matching loose source.</summary>
     /// <param name="sender">The workflow's conversion button.</param>
     /// <param name="e">The native activation notification.</param>
     private async void ConvertButton_Click(object sender, RoutedEventArgs e)
@@ -367,7 +376,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             DispatcherQueue,
             ConvertButton,
             CancelButton,
-            ConversionProgress);
+            ConversionProgress,
+            _conversionSnapshot);
     }
 
     /// <summary>Requests cancellation through the existing conversion controller.</summary>
@@ -375,7 +385,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="e">The native activation notification.</param>
     private async void CancelButton_Click(object sender, RoutedEventArgs e)
     {
-        await _conversionController.CancelAsync(ConvertButton, CancelButton);
+        await _conversionController.CancelAsync();
     }
 
     /// <summary>Passes explicit browser focus to the existing video preparation and native playback pipeline.</summary>
