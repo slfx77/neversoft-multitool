@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "createdUtc": "2026-09-13T21:29:48.928597+00:00",
+  "createdUtc": "2026-09-13T21:44:01.612360+00:00",
   "baseCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
   "sourceFiles": [
     {
@@ -67,7 +67,7 @@
       "reviewStatus": "source-reviewed; compilation, tests and native application adoption UNRUN"
     }
   ],
-  "preservedCallableCount": 15,
+  "preservedCallableCount": 16,
   "preservedCallables": [
     {
       "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
@@ -128,6 +128,24 @@
       "priorLfNormalizedCallableSha256": "1b3c7474f437814dc468b0db7ffb2ec2d85aac5a9f07ec73ce6db9a7fd1455cb",
       "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
       "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "lambda_expression",
+      "kind": "lambda_expression",
+      "line": 103,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "11b2b35c81dd7a440bf479f1396ac867c4828085ffe9f2d3dc92ef4538eacf8b",
+      "xmlDocumentation": "Inline source-session callback belongs to the documented ReplaceItemsAsync operation; it has no independent XML declaration.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "11b2b35c81dd7a440bf479f1396ac867c4828085ffe9f2d3dc92ef4538eacf8b",
+      "reviewStatus": "Exact anonymous declaration preserved from the prior source; current transitive dispatch/cancellation costs reviewed; runtime UNRUN.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash.",
+      "time": "O(L) + selected adapter cost",
+      "auxiliarySpace": "O(L) + selected adapter space",
+      "assumptionsAndExternalCosts": "Passes the retained folder, source entry, device-pixel bound, captured VID1 options, cache owner and source-lifetime token to ReadPoster. The callback runs on the existing dedicated thumbnail worker; decoding and cancellation cleanup never require UI dispatch. Format dispatch is reviewed separately in the changed ReadPoster method, including the new FFmpeg processing costs. This unchanged declaration does not imply unchanged transitive decoder cost; no additional source, cache or cancellation owner is created."
     },
     {
       "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
@@ -351,7 +369,7 @@
       "supports": "RGBA output emits the five WIDTH/HEIGHT/DEPTH/MAXVAL/TUPLTYPE fields, RGB_ALPHA tuple type and tightly packed row payload."
     }
   ],
-  "reviewGeneratorSha256": "2e5e4548a7e2681975cae13c983393de1bca29d9aaf813b0dd2c59d4a0014bf8",
+  "reviewGeneratorSha256": "1726c22a97010ea9fb92622be6a77aedd12bdcbc27ca8150dec71c1932d07fe5",
   "validation": {
     "status": "UNRUN",
     "sdkInvocations": 0,
@@ -368,5 +386,13 @@
       "No clean consumer build/publish, final adoption or repository-wide quality closure follows from this review."
     ]
   },
-  "scope": "New FfmpegPoster adapter and the two changed VideoBrowserPresentation routing/admission methods; all unchanged GUI declarations are separately bound to the prior commit."
+  "scope": "New FfmpegPoster adapter and the two changed VideoBrowserPresentation routing/admission methods; all unchanged GUI declarations are separately bound to the prior commit.",
+  "coverageAmendment": {
+    "priorReviewSha256": "aaeaedbeb4b361083538a689b8c3d95d1e66942c17de29b333556d09b5243755",
+    "retainedChangedCallableCount": 3,
+    "retainedPreservedOuterCallableCount": 15,
+    "addedPreservedAnonymousCallableCount": 1,
+    "productionAndTestBytesUnchanged": true,
+    "reason": "Accounts separately for the unchanged source-session callback and its current decoder/cancellation delegation costs."
+  }
 }
