@@ -141,7 +141,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         NativeContentGrid.Loaded -= OnExploreLoaded;
         NavView.SelectionChanged -= NavView_SelectionChanged;
         List<Exception> failures = [];
-        IDisposable[] panes = [AudioConverterTabContent, VideoConverterTabContent, TextureTabContent,
+        var videoDisposal = VideoConverterTabContent.DisposeAsync();
+        IDisposable[] panes = [AudioConverterTabContent, TextureTabContent,
             RleBitmapTabContent, MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
             ArchiveExtractorTabContent, UnpackTabContent];
         foreach (var pane in panes)
@@ -149,6 +150,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             try { pane.Dispose(); }
             catch (Exception exception) { failures.Add(exception); }
         }
+        try { await videoDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
         if (_exploreWorkspace is not null)
         {
             try { await _exploreWorkspace.DisposeAsync(); }

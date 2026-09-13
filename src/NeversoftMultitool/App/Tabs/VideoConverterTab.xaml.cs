@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats;
@@ -11,7 +12,7 @@ using Slfx77.Multitool.WinUI.Layout;
 
 namespace NeversoftMultitool;
 
-public sealed partial class VideoConverterTab : UserControl, IDisposable
+public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsyncDisposable
 {
     // .nds is included so the Proving Ground DS cart's bink/*.bik interview
     // videos can be browsed and played straight from the ROM.
@@ -21,6 +22,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     private readonly ObservableCollection<SfdFileEntry> _items = [];
     private readonly DebouncedAction? _persistVolume;
     private readonly VideoConverterTabPreviewController _previewController;
+    private readonly VideoBrowserPresentation _browser;
+    private Task? _disposeTask;
     private bool _disposed;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
@@ -33,10 +36,15 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
     private double _videoDragStartV;
     private readonly IDisposable _roundedClip;
 
+    /// <summary>Creates the retained shared browser beside the existing native preview and conversion workflow.</summary>
     public VideoConverterTab()
     {
         InitializeComponent();
-        FilesListView.ItemsSource = _items;
+        _browser = new VideoBrowserPresentation(VideoGallery, VideoSearchToolbar, VideoTableHost);
+        _browser.PreviewRequested += OnBrowserPreviewRequested;
+        VideoSearchToolbar.SettingsFailed += OnBrowserSettingsFailed;
+        AutomationProperties.SetAutomationId(VideoGallery.ItemsView, "FilesListView");
+        Loaded += OnBrowserLoaded;
         Unloaded += VideoConverterTab_Unloaded;
 
         VideoPlayer.Volume = UserSettings.PlayerVolume;
@@ -63,6 +71,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     // ─── Zoom (fit / 100%) ────────────────────────────────────────────────
 
+    /// <summary>Whether the current workflow selection presents one decoded pixel per screen pixel.</summary>
     private bool IsVideoActualSize => VideoZoomCombo.SelectedIndex == 1;
 
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
@@ -75,12 +84,30 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
         _probeCts?.Cancel();
         _previewController.ClearPreview();
+        _browser.Clear();
         _items.Clear();
         UpdateUiState();
         return Task.CompletedTask;
     }
 
-    public void Dispose()
+    /// <summary>Initiates retained shutdown for legacy synchronous owners and reports asynchronous failures.</summary>
+    public void Dispose() => _ = DisposeAndReportAsync();
+
+    /// <summary>Stops media immediately and drains accepted browser preference writes once.</summary>
+    /// <returns>The retained cleanup task awaited by the window owner.</returns>
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+
+    /// <summary>Observes asynchronous cleanup from the legacy unload notification.</summary>
+    /// <returns>Completion after any failure has been recorded in the existing diagnostic stream.</returns>
+    private async Task DisposeAndReportAsync()
+    {
+        try { await DisposeAsync(); }
+        catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video browser shutdown failed: {0}", exception); }
+    }
+
+    /// <summary>Detaches native observers and stops existing playback before draining browser settings.</summary>
+    /// <returns>Completion of the shared toolbar's queued workflow writes.</returns>
+    private async Task DisposeCoreAsync()
     {
         if (_disposed)
         {
@@ -88,18 +115,26 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         }
 
         _disposed = true;
-        FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
-        _roundedClip.Dispose();
-        Unloaded -= VideoConverterTab_Unloaded;
-        _probeCts?.Cancel();
-        _probeCts?.Dispose();
-        _probeCts = null;
-        _previewController.Dispose();
-        VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
-        VideoPlayer.Dispose();
-        _conversionController.Dispose();
+        Loaded -= OnBrowserLoaded;
+        _browser.PreviewRequested -= OnBrowserPreviewRequested;
+        VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
+        var browserDisposal = _browser.DisposeAsync();
+        try
+        {
+            _roundedClip.Dispose();
+            Unloaded -= VideoConverterTab_Unloaded;
+            _probeCts?.Cancel();
+            _probeCts?.Dispose();
+            _probeCts = null;
+            _previewController.Dispose();
+            VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
+            VideoPlayer.Dispose();
+            _conversionController.Dispose();
+        }
+        finally { await browserDisposal; }
     }
 
+    /// <summary>Refreshes the existing executable availability gate and conversion warning.</summary>
     private void CheckFfmpeg()
     {
         _ffmpegAvailable = SfdConverter.FindFfmpeg() != null;
@@ -123,6 +158,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         InputPathText.Text = _inputDir;
         DefaultOutputToInput(path);
         _previewController.ClearPreview();
+        _browser.Clear();
         _items.Clear();
 
         // The recursive scan sniffs headers per file — keep it off the UI thread.
@@ -132,11 +168,14 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
                 .Select(filePath => VideoConverterTabOperations.CreateEntry(filePath, inputDir))
                 .ToList());
 
+        if (_disposed) return;
+
         foreach (var entry in entries)
         {
             _items.Add(entry);
         }
 
+        _browser.ReplaceItems(_items);
         UpdateUiState();
         StartBackgroundProbe();
     }
@@ -162,23 +201,18 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         }
 
         _previewController.ClearPreview();
+        _browser.Clear();
         _items.Clear();
 
-        await Task.Run(() =>
+        var entries = await Task.Run(() =>
         {
             var backend = ArchiveAssetBackend.TryOpen(path);
             if (backend == null)
             {
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    MainWindow.Instance?.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
-                    UpdateUiState();
-                });
-                return;
+                return null;
             }
 
-            var archiveName = Path.GetFileName(path);
-            var entries = new List<SfdFileEntry>();
+            var found = new List<SfdFileEntry>();
             foreach (var archiveEntry in backend.Entries)
             {
                 var source = new ArchiveAssetSource(backend, archiveEntry);
@@ -187,25 +221,32 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
                     continue;
                 }
 
-                entries.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(backend, archiveEntry));
+                found.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(backend, archiveEntry));
             }
 
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                foreach (var entry in entries.OrderBy(en => en.RelativePath, StringComparer.OrdinalIgnoreCase))
-                {
-                    _items.Add(entry);
-                }
-
-                MainWindow.Instance?.SetStatus(entries.Count == 0
-                    ? $"{archiveName}: no video entries."
-                    : $"Found {entries.Count} video entrie(s) in {archiveName}.");
-
-                UpdateUiState();
-            });
+            return found;
         });
+
+        // Publish before returning to the serialized workspace loader and releasing its source lease.
+        if (_disposed) return;
+        if (entries is null)
+        {
+            MainWindow.Instance?.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
+            UpdateUiState();
+            return;
+        }
+        foreach (var entry in entries.OrderBy(en => en.RelativePath, StringComparer.OrdinalIgnoreCase)) _items.Add(entry);
+        _browser.ReplaceItems(_items);
+        var archiveName = Path.GetFileName(path);
+        MainWindow.Instance?.SetStatus(entries.Count == 0
+            ? $"{archiveName}: no video entries."
+            : $"Found {entries.Count} video entrie(s) in {archiveName}.");
+        UpdateUiState();
     }
 
+    /// <summary>Records an explicitly selected output folder independently of later source changes.</summary>
+    /// <param name="sender">The workflow's output picker button.</param>
+    /// <param name="e">The native activation notification.</param>
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
@@ -220,6 +261,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         UpdateUiState();
     }
 
+    /// <summary>Uses the current input folder until the user explicitly chooses another output folder.</summary>
+    /// <param name="dir">The source folder or archive's containing directory.</param>
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
@@ -261,6 +304,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
                 var (duration, resolution) = VideoConverterTabOperations.ProbeFile(filePath);
                 DispatcherQueue.TryEnqueue(() =>
                 {
+                    if (_disposed || token.IsCancellationRequested) return;
                     entry.DurationDisplay = duration;
                     entry.ResolutionDisplay = resolution;
                 });
@@ -268,6 +312,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         }, token);
     }
 
+    /// <summary>Shows loaded or empty browser content and retains the existing output and ffmpeg conversion gates.</summary>
     private void UpdateUiState()
     {
         var hasFiles = _items.Count > 0;
@@ -278,6 +323,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         ConvertButton.IsEnabled = hasFiles && hasOutput && _ffmpegAvailable;
     }
 
+    /// <summary>Applies the existing batch check to every source entry, including entries hidden by search.</summary>
+    /// <param name="sender">The list header's check-all control.</param>
+    /// <param name="e">The native activation notification.</param>
     private void CheckAll_Click(object sender, RoutedEventArgs e)
     {
         var isChecked = CheckAllBox.IsChecked == true;
@@ -287,6 +335,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Runs the existing conversion controller over its original checked source entries.</summary>
+    /// <param name="sender">The workflow's conversion button.</param>
+    /// <param name="e">The native activation notification.</param>
     private async void ConvertButton_Click(object sender, RoutedEventArgs e)
     {
         await _conversionController.ConvertAsync(
@@ -298,35 +349,59 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
             ConversionProgress);
     }
 
+    /// <summary>Requests cancellation through the existing conversion controller.</summary>
+    /// <param name="sender">The active operation's cancellation button.</param>
+    /// <param name="e">The native activation notification.</param>
     private async void CancelButton_Click(object sender, RoutedEventArgs e)
     {
         await _conversionController.CancelAsync(ConvertButton, CancelButton);
     }
 
-    private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Passes explicit browser focus to the existing video preparation and native playback pipeline.</summary>
+    /// <param name="sender">The application adapter over the shared browser.</param>
+    /// <param name="entry">The original loose-file or archive occurrence.</param>
+    private async void OnBrowserPreviewRequested(object? sender, SfdFileEntry entry)
     {
-        if (_disposed)
-        {
-            return;
-        }
+        if (_disposed) return;
+        await _previewController.ShowPreviewAsync(entry, _ffmpegAvailable);
+    }
 
-        if (FilesListView.SelectedItem is SfdFileEntry entry)
+    /// <summary>Attaches the mounted window's existing language owner and restores this browser's layout.</summary>
+    /// <param name="sender">The retained native video pane.</param>
+    /// <param name="args">Its first loaded notification.</param>
+    private async void OnBrowserLoaded(object sender, RoutedEventArgs args)
+    {
+        Loaded -= OnBrowserLoaded;
+        try
         {
-            await _previewController.ShowPreviewAsync(entry, _ffmpegAvailable);
-            return;
+            var localization = Slfx77.Multitool.WinUI.Localization.Localization.GetContext(this)
+                ?? throw new InvalidOperationException("The video browser has no mounted localization owner.");
+            await _browser.InitializeAsync(localization);
         }
+        catch (Exception exception) { OnBrowserSettingsFailed(this, exception); }
+    }
 
-        _previewController.ClearPreview();
+    /// <summary>Reports preference failures without undoing the user's browser layout.</summary>
+    /// <param name="sender">The shared toolbar or initial browser binding.</param>
+    /// <param name="exception">The recoverable preference or initialization failure.</param>
+    private void OnBrowserSettingsFailed(object? sender, Exception exception)
+    {
+        System.Diagnostics.Trace.TraceError("Video browser preferences failed: {0}", exception);
+        if (!_disposed) MainWindow.Instance?.SetLocalizedStatus("VideoBrowser.SettingsError", exception.Message);
     }
 
     /// <summary>Preserves the existing debounced workflow preference for explicit shared transport volume gestures.</summary>
     private void OnPlaybackVolumeChanged(object? sender, double volume) => _persistVolume?.Invoke();
 
+    /// <summary>Applies the selected fit or actual-size presentation without recreating playback.</summary>
+    /// <param name="sender">The workflow's zoom selector.</param>
+    /// <param name="e">The native selection notification.</param>
     private void VideoZoomCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         ApplyVideoZoom();
     }
 
+    /// <summary>Sets decoded-pixel sizing and scroll modes after opening media or changing zoom.</summary>
     private void ApplyVideoZoom()
     {
         // SelectedIndex="0" raises SelectionChanged during InitializeComponent,
@@ -364,6 +439,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
 
     // ─── Drag-to-pan (100% mode) ──────────────────────────────────────────
 
+    /// <summary>Begins actual-size panning on the video surface while leaving native transport gestures alone.</summary>
+    /// <param name="sender">The video surface's input host.</param>
+    /// <param name="e">The pointer press and capture identity.</param>
     private void VideoHost_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!IsVideoActualSize || IsTransportPointer(e.OriginalSource as DependencyObject))
@@ -393,6 +471,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         return false;
     }
 
+    /// <summary>Moves the existing scroll viewport while an actual-size pan gesture is captured.</summary>
+    /// <param name="sender">The video surface's input host.</param>
+    /// <param name="e">The current pointer position.</param>
     private void VideoHost_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         if (!_videoDragging)
@@ -409,6 +490,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         e.Handled = true;
     }
 
+    /// <summary>Ends captured panning on release, cancellation or capture loss.</summary>
+    /// <param name="sender">The video surface's input host.</param>
+    /// <param name="e">The native gesture termination notification.</param>
     private void VideoHost_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         if (!_videoDragging)
@@ -420,6 +504,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable
         VideoHost.ReleasePointerCaptures();
     }
 
+    /// <summary>Initiates final cleanup on actual unloading; navigation retains this pane and stops playback through Shared.</summary>
+    /// <param name="sender">The retained video pane.</param>
+    /// <param name="e">The native unload notification.</param>
     private void VideoConverterTab_Unloaded(object sender, RoutedEventArgs e)
     {
         Dispose();

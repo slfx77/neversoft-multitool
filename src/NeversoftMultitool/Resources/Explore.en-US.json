@@ -261,13 +261,17 @@
   "UI.CheckUncheckAll": "Check / uncheck all",
   "UI.Resolution": "Resolution",
   "UI.SelectAFolderOfVideoFilesOrAGameArchiveWADPREPKRPAK": "Select a folder of video files or a game archive (WAD/PRE/PKR/PAK/...)",
-  "Table.SortBy": "Sort by {0}",
-  "Table.SortedAscending": "Sorted ascending; activate to reverse",
-  "Table.SortedDescending": "Sorted descending; activate to reverse",
   "Viewer.Loading": "Loading model...",
   "Viewer.LoadFailed": "Failed to load model",
   "Viewer.Error": "Error: {0}",
   "Viewer.LoadFailedDetail": "Failed to load model: {0}",
   "Viewer.Play": "Play",
-  "Viewer.Pause": "Pause"
+  "Viewer.Pause": "Pause",
+  "VideoBrowser.ValueUnknown": "Unknown",
+  "VideoBrowser.Pending": "Pending",
+  "VideoBrowser.Selection": "Conversion",
+  "VideoBrowser.Included": "Included",
+  "VideoBrowser.Excluded": "Excluded",
+  "VideoBrowser.Fact": "{0}: {1}",
+  "VideoBrowser.SettingsError": "Could not load or save browser preferences: {0}"
 }

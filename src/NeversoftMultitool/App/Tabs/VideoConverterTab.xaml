@@ -7,6 +7,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
   <UserControl.Resources>
@@ -52,15 +53,18 @@
         VerticalAlignment="Stretch"
         Style="{StaticResource CardBorderStyle}"
         Visibility="Collapsed">
-        <Grid VerticalAlignment="Stretch"
-              local:FileTableBehavior.IsEnabled="True">
+        <Grid RowSpacing="8">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
-
-          <!-- Column headers -->
-          <Grid Grid.Row="0"
+          <browsing:BrowserFilterToolbar x:Name="VideoSearchToolbar"
+                                        AutomationProperties.AutomationId="Video.BrowserToolbar" />
+          <Grid x:Name="VideoTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
+            <browsing:ThumbnailGallery x:Name="VideoGallery"
+                                      AutomationProperties.AutomationId="Video.Browser">
+              <browsing:ThumbnailGallery.ListHeader>
+          <Grid
                 Style="{StaticResource ColumnHeaderGridStyle}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="32" />
@@ -99,16 +103,9 @@
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
                     local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
           </Grid>
-
-          <!-- Files ListView -->
-          <ListView
-            x:Name="FilesListView"
-            Grid.Row="1"
-            SelectionMode="Single"
-            Style="{StaticResource FileListViewStyle}"
-            SelectionChanged="FilesListView_SelectionChanged">
-            <ListView.ItemTemplate>
-              <DataTemplate x:DataType="local:SfdFileEntry">
+              </browsing:ThumbnailGallery.ListHeader>
+              <browsing:ThumbnailGallery.ListItemTemplate>
+              <DataTemplate x:DataType="local:VideoBrowserTile">
                 <Grid Style="{StaticResource ListItemRowGridStyle}"
                       local:FileTableBehavior.IsRow="True">
                   <Grid.ColumnDefinitions>
@@ -125,7 +122,10 @@
                     MinWidth="0"
                     Padding="0"
                     VerticalAlignment="Center"
-                    IsChecked="{x:Bind IsChecked, Mode=TwoWay}" />
+                    IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                    AutomationProperties.AutomationId="Video.Check"
+                    AutomationProperties.Name="{x:Bind DisplayName}"
+                    AutomationProperties.HelpText="{x:Bind Metadata, Mode=OneWay}" />
                   <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -161,8 +161,9 @@
                     Text="{x:Bind StatusDisplay, Mode=OneWay}" />
                 </Grid>
               </DataTemplate>
-            </ListView.ItemTemplate>
-          </ListView>
+              </browsing:ThumbnailGallery.ListItemTemplate>
+            </browsing:ThumbnailGallery>
+          </Grid>
         </Grid>
       </Border>
 
