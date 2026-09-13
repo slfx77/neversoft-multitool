@@ -48,9 +48,20 @@ Validation is split deliberately. Ten new Shared and six new NMT portable cases 
 ordered execution, exact-token cancellation, request/result identities and
 retained successful outputs. Existing CLI, converter cancellation and output-stem
 regression tests remain unchanged. Source/callable reviews accompany the changes.
-Current SDK execution and native GUI cancellation, reentrancy, source replacement,
-queued progress and shutdown checks remain unrun until build admission succeeds.
-No GUI or release readiness is claimed from source review.
+The portable application and test project compiled at
+`bd7d7c0eae5d2a8269285bb6dfc6ffa125be6aaf` with Shared
+`99a2568e726a92b16b4f4efdcd4b794cd90bb45c`: zero errors and 772 warnings.
+That build used locked restore, the maintained coordinator and isolated compilation
+on September 13, 2026. Fourteen findings in the new adapter/test files have been
+corrected in source; the corresponding new GUI controller statements also use
+braces. Current source requires a fresh build. The retained earlier payload does
+not verify these corrections. Other actionable warnings remain outstanding.
+
+Both focused test requests timed out below the coordinator's 4 GiB free-memory
+admission threshold; no tests ran. Native GUI cancellation, reentrancy, source
+replacement, queued progress and shutdown checks also remain unrun. The portable
+target does not compile the GUI. No GUI or release readiness is claimed from
+source review or the portable build.
 
 Separate retained native command checks produced bounded posters from real SFD,
 Bink and PSMF fixtures. Their exact source/profile evidence is in Shared's

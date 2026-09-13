@@ -43,13 +43,17 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
         bool previewQuality = false, string? outputStem = null, CancellationToken cancellationToken = default)
     {
         if (OrdinalFileName.HasExtension(path, ".str"))
+        {
             return outputStem == null
                 ? StrConverter.ConvertToMp4(path, outputDir, progress, cancellationToken)
                 : StrConverter.ConvertToMp4WithStem(path, outputDir, outputStem, progress, cancellationToken);
+        }
         if (OrdinalFileName.HasExtension(path, ".vid"))
+        {
             return outputStem == null
                 ? Vid1VideoConverter.ConvertToMp4(path, outputDir, progress, cancellationToken)
                 : Vid1VideoConverter.ConvertToMp4WithStem(path, outputDir, outputStem, progress, cancellationToken);
+        }
         return outputStem == null
             ? SfdConverter.ConvertToMp4(path, outputDir, progress, previewQuality, cancellationToken)
             : SfdConverter.ConvertToMp4WithStem(path, outputDir, outputStem, progress, previewQuality, cancellationToken);
@@ -68,12 +72,16 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (source.FileSystemPath is { } filePath)
+        {
             return ConvertFile(filePath, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
+        }
         var stem = outputStem ?? FfmpegVideoFormats.GetOutputStem(fileName);
         var data = source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         if (OrdinalFileName.HasExtension(fileName, ".sfd") || OrdinalFileName.HasExtension(fileName, ".bik"))
+        {
             return SfdConverter.ConvertToMp4(data, stem, outputDir, progress, cancellationToken: cancellationToken);
+        }
         using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, data);
         return ConvertFile(staged.Path, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
     }

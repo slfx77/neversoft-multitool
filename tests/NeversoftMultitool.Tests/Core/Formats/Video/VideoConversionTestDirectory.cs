@@ -8,7 +8,9 @@ internal sealed class VideoConversionTestDirectory : IDisposable
     {
         var repository = new DirectoryInfo(AppContext.BaseDirectory);
         while (repository is not null && !File.Exists(System.IO.Path.Combine(repository.FullName, "NeversoftMultitool.slnx")))
+        {
             repository = repository.Parent;
+        }
         Assert.NotNull(repository);
         Path = System.IO.Path.Combine(repository.FullName, "TestOutput", "video-conversion-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path);
@@ -20,7 +22,10 @@ internal sealed class VideoConversionTestDirectory : IDisposable
     /// <summary>Deletes only files directly inside the owned directory, then requires the directory to be empty.</summary>
     public void Dispose()
     {
-        foreach (var file in Directory.EnumerateFiles(Path, "*", SearchOption.TopDirectoryOnly)) File.Delete(file);
+        foreach (var file in Directory.EnumerateFiles(Path, "*", SearchOption.TopDirectoryOnly))
+        {
+            File.Delete(file);
+        }
         Directory.Delete(Path, recursive: false);
     }
 }

@@ -46,7 +46,7 @@ public sealed class VideoConversionOperationTests
     {
         using var source = new VideoConversionTestSource("not-opened.bik");
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancellation.Cancel();
+        await cancellation.CancelAsync();
         var calls = 0;
         var operation = new VideoConversionOperation((_, _, _) =>
         {
@@ -110,7 +110,10 @@ public sealed class VideoConversionOperationTests
             Assert.Equal(directory.Path, destination);
             Assert.Equal(TestContext.Current.CancellationToken, token);
             var result = expected[index];
-            if (result.Success) File.WriteAllBytes(result.OutputPath!, new byte[] { checked((byte)(31 + index)), 0, 255 });
+            if (result.Success)
+            {
+                File.WriteAllBytes(result.OutputPath!, new byte[] { checked((byte)(31 + index)), 0, 255 });
+            }
             return result;
         });
         Assert.Equal(VideoConversionOperations.BatchId, Assert.Single(registry.ListExecutable()).Id);
@@ -131,8 +134,8 @@ public sealed class VideoConversionOperationTests
             Assert.Equal(0, sources[index].Reads);
             Assert.Equal(0, sources[index].Disposals);
         }
-        Assert.Equal(new byte[] { 31, 0, 255 }, File.ReadAllBytes(successA.OutputPath!));
-        Assert.Equal(new byte[] { 33, 0, 255 }, File.ReadAllBytes(successC.OutputPath!));
+        Assert.Equal(new byte[] { 31, 0, 255 }, await File.ReadAllBytesAsync(successA.OutputPath!, TestContext.Current.CancellationToken));
+        Assert.Equal(new byte[] { 33, 0, 255 }, await File.ReadAllBytesAsync(successC.OutputPath!, TestContext.Current.CancellationToken));
         Assert.Equal(2, Directory.GetFiles(directory.Path).Length);
     }
 
@@ -163,8 +166,14 @@ public sealed class VideoConversionOperationTests
             Assert.Equal(directory.Path, destination);
             var index = calls++;
             Assert.InRange(index, 0, 2);
-            if (index != 1) File.WriteAllBytes(expected[index].OutputPath!, new byte[] { checked((byte)(81 + index)) });
-            if (index == 2) cancellation.Cancel();
+            if (index != 1)
+            {
+                File.WriteAllBytes(expected[index].OutputPath!, new byte[] { checked((byte)(81 + index)) });
+            }
+            if (index == 2)
+            {
+                cancellation.Cancel();
+            }
             return expected[index];
         });
 
@@ -177,8 +186,8 @@ public sealed class VideoConversionOperationTests
         Assert.Same(expected[1], observed[1].Result);
         Assert.Same(plans[0], observed[0].Input);
         Assert.Same(plans[1], observed[1].Input);
-        Assert.Equal(new byte[] { 81 }, File.ReadAllBytes(earlyPath));
-        Assert.Equal(new byte[] { 83 }, File.ReadAllBytes(latePath));
+        Assert.Equal(new byte[] { 81 }, await File.ReadAllBytesAsync(earlyPath, TestContext.Current.CancellationToken));
+        Assert.Equal(new byte[] { 83 }, await File.ReadAllBytesAsync(latePath, TestContext.Current.CancellationToken));
         Assert.Equal(2, Directory.GetFiles(directory.Path).Length);
         Assert.Equal(0, source.Reads);
         Assert.Equal(0, source.Disposals);

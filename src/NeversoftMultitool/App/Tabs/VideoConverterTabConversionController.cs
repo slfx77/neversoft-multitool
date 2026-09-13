@@ -39,8 +39,14 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     public Task ConvertAsync(IReadOnlyList<SfdFileEntry> entries, string outputDir, DispatcherQueue dispatcher,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot = null)
     {
-        if (!_activeTask.IsCompleted) return _activeTask;
-        if (entries.Count == 0 || string.IsNullOrEmpty(outputDir)) return Task.CompletedTask;
+        if (!_activeTask.IsCompleted)
+        {
+            return _activeTask;
+        }
+        if (entries.Count == 0 || string.IsNullOrEmpty(outputDir))
+        {
+            return Task.CompletedTask;
+        }
         var items = entries.Where(static entry => entry.IsChecked).ToArray();
         if (items.Length == 0)
         {
@@ -114,11 +120,17 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                     {
                         operation.TryApplyUnlessCancellationRequested(() =>
                         {
-                            if (Volatile.Read(ref completedIndex) < index) scope.Report((index + progress) / items.Length);
+                            if (Volatile.Read(ref completedIndex) < index)
+                            {
+                                scope.Report((index + progress) / items.Length);
+                            }
                         });
                         dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
                         {
-                            if (Volatile.Read(ref completedIndex) < index) entry.ConvertProgress = progress * 100;
+                            if (Volatile.Read(ref completedIndex) < index)
+                            {
+                                entry.ConvertProgress = progress * 100;
+                            }
                         }));
                     }))),
                 starting: (index, _) => dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
@@ -156,9 +168,14 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             // The worker has terminated. Reconcile delivered results even when queued callbacks have not run.
             operation.Complete(() =>
             {
-                foreach (var entry in items) entry.Status = ExtractionStatus.Pending;
+                foreach (var entry in items)
+                {
+                    entry.Status = ExtractionStatus.Pending;
+                }
                 foreach (var completed in completedItems)
+                {
                     items[completed.Index].Status = completed.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                }
                 cancelButton.Visibility = Visibility.Collapsed;
                 convertButton.Visibility = Visibility.Visible;
             });
