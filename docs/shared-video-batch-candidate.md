@@ -1,8 +1,10 @@
 # Shared video batch execution
 
-This candidate pins Shared `99a2568e726a92b16b4f4efdcd4b794cd90bb45c`.
-It includes the reviewed 0BSD change for the owner's image-buffer helper while
-retaining other scoped and third-party notices pending their respective audits.
+This candidate pins Shared `e283a950bf815dab3d2ba297095da350cb2e01f1`.
+It includes the reviewed 0BSD changes for the owner's image-buffer helper and
+native image/thumbnail controls. Other scoped and third-party notices retain
+their terms pending their respective audits. Implementation bodies are unchanged
+by the licensing edits.
 
 The video conversion pane and existing `sfd` command execute the same registered
 `SequentialOperation` from Shared. NMT supplies the game-specific converter
