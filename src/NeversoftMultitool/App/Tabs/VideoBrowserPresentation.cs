@@ -82,7 +82,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         _cache = cache;
     }
 
-    /// <summary>Replaces presentation adapters and retains the actual folder snapshot for lazy managed video posters.</summary>
+    /// <summary>Replaces presentation adapters and retains the actual folder snapshot for lazy video posters.</summary>
     /// <param name="entries">The original operation entries in their existing scan order.</param>
     /// <param name="snapshot">The source being scanned, or null for a legacy or archive scan without streaming admission.</param>
     /// <returns>Completion after obsolete thumbnail workers release their source and new tiles are published.</returns>
@@ -129,23 +129,26 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         try
         {
             var reference = new AssetReference(source.Id, entry.RelativePath);
-            return (Path.GetExtension(entry.FileName).Equals(".str", StringComparison.OrdinalIgnoreCase)
+            var extension = Path.GetExtension(entry.FileName);
+            var operation = extension.Equals(".str", StringComparison.OrdinalIgnoreCase)
                 ? StrCachedPoster.ReadAsync(source, reference, entry.FileName, size, cache, token)
-                : Vid1CachedPoster.ReadAsync(source, reference, entry.FileName, size, options, cache, token))
-                .AsTask().GetAwaiter().GetResult();
+                : extension.Equals(".vid", StringComparison.OrdinalIgnoreCase)
+                    ? Vid1CachedPoster.ReadAsync(source, reference, entry.FileName, size, options, cache, token)
+                    : FfmpegPoster.ReadAsync(source, reference, entry.FileName, size, token);
+            return operation.AsTask().GetAwaiter().GetResult();
         }
         catch (NotSupportedException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Admits only the managed poster adapters implemented for retained loose-file sources.</summary>
+    /// <summary>Admits the poster adapters implemented for retained loose-file sources without reading media on the UI thread.</summary>
     /// <param name="fileName">The original filename, without performing a payload read on the UI thread.</param>
-    /// <returns>Whether realization can request VID1 or STR decoding; worker validation checks the actual content.</returns>
+    /// <returns>Whether realization can request managed or external decoding; worker validation checks tools and content.</returns>
     private static bool SupportsPoster(string fileName)
     {
         var extension = Path.GetExtension(fileName);
         return extension.Equals(".vid", StringComparison.OrdinalIgnoreCase) ||
-            extension.Equals(".str", StringComparison.OrdinalIgnoreCase);
+            extension.Equals(".str", StringComparison.OrdinalIgnoreCase) || FfmpegVideoFormats.HasVideoSuffix(fileName);
     }
 
     /// <summary>Queues only realized, admitted tiles belonging to the current source projection.</summary>
