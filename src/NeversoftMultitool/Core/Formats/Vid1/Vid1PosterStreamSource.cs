@@ -10,6 +10,7 @@ internal sealed class Vid1PosterStreamSource : IVideoSource
     private Vid1PosterFrames? _frames;
     private Vid1BgraPresentationFrameProvider? _provider;
     private readonly Vid1VideoHeader _header;
+    private readonly Vid1DecoderOptions _options;
     private readonly TimeSpan _duration;
     private byte[]? _rgba;
     private int _nextOrdinal;
@@ -20,9 +21,13 @@ internal sealed class Vid1PosterStreamSource : IVideoSource
     /// <param name="input">Borrowed readable, seekable input, protected from concurrent access and mutation.</param>
     /// <param name="sourceName">Original filename for variant classification.</param>
     /// <param name="cancellationToken">Cancels the bounded chunk/tag census.</param>
+    /// <param name="options">The cache caller's fixed settings, or null to capture effective settings once before scanning.</param>
     /// <exception cref="InvalidDataException">The source metadata is malformed or its duration is outside TimeSpan range.</exception>
-    internal Vid1PosterStreamSource(Stream input, string? sourceName, CancellationToken cancellationToken = default)
+    internal Vid1PosterStreamSource(Stream input, string? sourceName, CancellationToken cancellationToken = default,
+        Vid1DecoderOptions? options = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        _options = options ?? Vid1DecoderOptions.Capture();
         var scan = Vid1PosterReader.Scan(input, sourceName, cancellationToken);
         _header = scan.Header;
         _duration = GetTime(_header.FrameCount);
@@ -124,7 +129,7 @@ internal sealed class Vid1PosterStreamSource : IVideoSource
     /// <summary>Allocates admitted decoder/reorder buffers lazily without retaining previously parsed frames.</summary>
     private void EnsureProvider()
     {
-        _provider ??= new Vid1BgraPresentationFrameProvider(_header, _frames!.Read);
+        _provider ??= new Vid1BgraPresentationFrameProvider(_header, _frames!.Read, _options);
         _rgba ??= new byte[checked(_header.Width * _header.Height * 4)];
     }
 

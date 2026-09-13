@@ -67,7 +67,8 @@ public sealed class Vid1Decoder
     /// <summary>Creates the same decoder state for a streaming caller that has already admitted its dimensions.</summary>
     /// <param name="width">Validated positive coded width.</param>
     /// <param name="height">Validated positive coded height.</param>
-    internal Vid1Decoder(int width, int height)
+    /// <param name="options">Fixed decoder settings, or null to retain the existing environment read points.</param>
+    internal Vid1Decoder(int width, int height, Vid1DecoderOptions? options = null)
     {
         _width = width;
         _height = height;
@@ -75,7 +76,7 @@ public sealed class Vid1Decoder
         _defaultIntraMatrix = BuildDefaultIntraMatrix();
         _defaultInterMatrix = BuildDefaultInterMatrix();
 
-        _context = new Vid1FrameContext(width, height, _defaultIntraMatrix, _defaultInterMatrix);
+        _context = new Vid1FrameContext(width, height, _defaultIntraMatrix, _defaultInterMatrix, options);
         _recoverySnapshot = new FrameDecodeSnapshot(RecoveryLookaheadMacroblocks);
         Reset();
     }
@@ -206,7 +207,7 @@ public sealed class Vid1Decoder
         // The validated decoder reads macroblock controls and VLC tokens from the
         // payload after its header. Alternative reader layouts remain diagnostic
         // until their decoding scores match.
-        var readerMode = Environment.GetEnvironmentVariable("VID1_READER_MODE");
+        var readerMode = _context.Options?.ReaderMode ?? Environment.GetEnvironmentVariable("VID1_READER_MODE");
         var skipFlagBitOffset = true;
         byte[]? legacyHeaderPayload = null;
 
@@ -674,8 +675,12 @@ public sealed class Vid1Decoder
         return frame.PreambleClass != 2;
     }
 
-    private static int GetRoundingBias(Vid1VideoFrame frame)
+    /// <summary>Resolves an explicit fixed bias or the frame-derived automatic bias, preserving legacy reads when unset.</summary>
+    /// <param name="frame">The current frame's caller-gate state.</param><returns>A zero-or-one subpixel bias.</returns>
+    private int GetRoundingBias(Vid1VideoFrame frame)
     {
+        if (_context.Options is { } options)
+            return options.RoundingBias ?? (frame.HasSpecialCallerGate ? 1 : 0);
         var overrideValue = Environment.GetEnvironmentVariable("VID1_ROUNDING_BIAS");
         if (int.TryParse(overrideValue, out var bias))
         {
@@ -685,8 +690,11 @@ public sealed class Vid1Decoder
         return frame.HasSpecialCallerGate ? 1 : 0;
     }
 
-    private static bool ShouldLogFrame(int frameIndex)
+    /// <summary>Uses the fixed diagnostic limit when provided, otherwise the existing per-call environment limit.</summary>
+    /// <param name="frameIndex">The current decode index.</param><returns>Whether its diagnostic messages are enabled.</returns>
+    private bool ShouldLogFrame(int frameIndex)
     {
+        if (_context.Options is { } options) return frameIndex < options.LogFramesLimit;
         var value = Environment.GetEnvironmentVariable("VID1_LOG_FRAMES");
         if (int.TryParse(value, out var frameLimit))
         {

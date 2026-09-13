@@ -34,7 +34,9 @@ internal sealed class Vid1BgraPresentationFrameProvider
     /// <summary>Retains the existing random-access compressed frames and optional seek anchors.</summary>
     /// <param name="file">The complete parsed video.</param>
     /// <param name="enableSeekAnchors">Whether to retain bounded seek-state anchors.</param>
-    public Vid1BgraPresentationFrameProvider(Vid1VideoFile file, bool enableSeekAnchors = false)
+    /// <param name="options">Fixed decoder settings, or null for existing playback and conversion behavior.</param>
+    public Vid1BgraPresentationFrameProvider(Vid1VideoFile file, bool enableSeekAnchors = false,
+        Vid1DecoderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(file);
         _width = file.Width;
@@ -43,16 +45,17 @@ internal sealed class Vid1BgraPresentationFrameProvider
         _readFrame = (index, _) => file.Frames[index];
         _randomAccess = true;
         _frameByteLength = file.Width * file.Height * 4;
-        _decoder = new Vid1Decoder(file);
+        _decoder = options is null ? new Vid1Decoder(file) : new Vid1Decoder(file.Width, file.Height, options);
         _anchors = enableSeekAnchors ? new Vid1SeekAnchorIndex() : null;
     }
 
     /// <summary>Uses the same presentation ordering with a caller-owned sequential frame reader.</summary>
     /// <param name="header">Validated dimensions and count, admitted before decoder allocation.</param>
     /// <param name="readFrame">Reads the requested increasing decode index with cancellation; the caller resets it before resetting this provider.</param>
+    /// <param name="options">Fixed decoder settings retained through every reset and presentation step.</param>
     /// <remarks>Random-access anchor seeking is unavailable; the owner may reset and advance sequentially.</remarks>
     internal Vid1BgraPresentationFrameProvider(Vid1VideoHeader header,
-        Func<int, CancellationToken, Vid1VideoFrame> readFrame)
+        Func<int, CancellationToken, Vid1VideoFrame> readFrame, Vid1DecoderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(header);
         ArgumentNullException.ThrowIfNull(readFrame);
@@ -62,7 +65,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
         _frameCount = header.FrameCount;
         _readFrame = readFrame;
         _frameByteLength = checked(header.Width * header.Height * 4);
-        _decoder = new Vid1Decoder(header.Width, header.Height);
+        _decoder = new Vid1Decoder(header.Width, header.Height, options);
     }
 
     /// <summary>Emits the next presentation frame in its own BGRA buffer, retaining reference-frame reordering.</summary>

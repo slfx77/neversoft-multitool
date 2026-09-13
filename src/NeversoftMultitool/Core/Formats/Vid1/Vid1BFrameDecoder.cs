@@ -506,6 +506,11 @@ internal static class Vid1BFrameDecoder
             0);
     }
 
+    /// <summary>Builds one B-frame residual block with the context's fixed coefficient settings when supplied.</summary>
+    /// <param name="vlcReader">Residual bit cursor.</param><param name="ctx">Quantization state and optional fixed settings.</param>
+    /// <param name="cbp">Coded-block pattern.</param><param name="block">Block index from zero through five.</param>
+    /// <param name="residual">The 64-sample destination, cleared when this block is not coded.</param>
+    /// <exception cref="InvalidDataException">A coded residual cannot be decoded.</exception>
     private static void DecodeResidualBlock(
         Vid1BitReader vlcReader,
         Vid1FrameContext ctx,
@@ -518,7 +523,7 @@ internal static class Vid1BFrameDecoder
 
         if ((cbp & (1 << (5 - block))) != 0)
         {
-            Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant);
+            Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant, ctx.Options);
         }
 
         if (ctx.UseIntraDequant)
