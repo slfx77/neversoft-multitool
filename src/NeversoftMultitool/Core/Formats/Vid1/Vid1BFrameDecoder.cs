@@ -15,12 +15,21 @@ internal static class Vid1BFrameDecoder
 
     private static readonly byte[] ZigzagScan = Vid1CoefficientDecoder.GetScanTable("zigzag");
 
+    /// <summary>Decodes class-2 macroblocks while preserving existing unsupported-branch fallbacks.</summary>
+    /// <param name="frame">Compressed frame metadata.</param>
+    /// <param name="vlcReader">Borrowed coefficient and control reader.</param>
+    /// <param name="flagReader">Borrowed flag reader, which may alias the coefficient reader.</param>
+    /// <param name="ctx">Mutable decoder planes and reference state.</param>
+    /// <param name="cancellationToken">Cancels between macroblocks; fallback copying is a bounded external step.</param>
+    /// <returns>Existing decoded and fallback macroblock statistics.</returns>
     public static DecodeStats DecodeFrame(
         Vid1VideoFrame frame,
         Vid1BitReader vlcReader,
         Vid1BitReader flagReader,
-        Vid1FrameContext ctx)
+        Vid1FrameContext ctx,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var decoded = 0;
         var fallback = 0;
         var unsupportedBranches = 0;
@@ -37,6 +46,7 @@ internal static class Vid1BFrameDecoder
 
             for (var mbX = 0; mbX < ctx.MbCols; mbX++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
                     var control = ReadControl(vlcReader, flagReader, ctx, mbX, mbY, quantizer);

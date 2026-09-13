@@ -104,10 +104,16 @@ public sealed class Vid1Decoder
         return new Vid1DecodedFrame(frame.Index, Width, Height, rgb);
     }
 
-    internal void DecodeFrameToBgra(Vid1VideoFrame frame, Span<byte> destination)
+    /// <summary>Decodes into caller-owned BGRA storage with optional cancellation between macroblocks.</summary>
+    /// <param name="frame">Compressed frame using the current reference state.</param>
+    /// <param name="destination">Storage for Width times Height straight BGRA pixels.</param>
+    /// <param name="cancellationToken">Cancels decoding; a canceled decoder must be reset or discarded.</param>
+    internal void DecodeFrameToBgra(Vid1VideoFrame frame, Span<byte> destination, CancellationToken cancellationToken = default)
     {
-        DecodeFrameToPlanes(frame);
+        DecodeFrameToPlanes(frame, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         Vid1YuvToRgb.ConvertToBgra(_context.OutputY, _context.OutputCb, _context.OutputCr, Width, Height, destination);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     internal void DecodeFrameToRgb(Vid1VideoFrame frame, Span<byte> destination)
@@ -148,9 +154,13 @@ public sealed class Vid1Decoder
             destination);
     }
 
-    private void DecodeFrameToPlanes(Vid1VideoFrame frame)
+    /// <summary>Updates decoded planes and references, retaining existing recovery and fallback behavior.</summary>
+    /// <param name="frame">The next compressed frame.</param>
+    /// <param name="cancellationToken">Cancels at macroblock boundaries; each recovery probe remains bounded.</param>
+    private void DecodeFrameToPlanes(Vid1VideoFrame frame, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        cancellationToken.ThrowIfCancellationRequested();
         // Reset output planes to neutral YUV so that macroblocks the decoder
         // bails on fall back to mid-gray rather than black or green.
         Array.Fill(_context.OutputY, (byte)128);
@@ -249,7 +259,7 @@ public sealed class Vid1Decoder
         var spriteWarpMacroblocks = 0;
         if (frame.PreambleClass == 2)
         {
-            var stats = Vid1BFrameDecoder.DecodeFrame(frame, vlcReader, flagReader, _context);
+            var stats = Vid1BFrameDecoder.DecodeFrame(frame, vlcReader, flagReader, _context, cancellationToken);
             mbOk = stats.DecodedMacroblocks;
             implicitSkips = stats.FallbackMacroblocks;
             unsupportedClass2Branches = stats.UnsupportedBranches;
@@ -259,6 +269,7 @@ public sealed class Vid1Decoder
         {
             for (var mbIndex = 0; mbIndex < totalMacroblocks;)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var mbX = mbIndex % mbCols;
                 var mbY = mbIndex / mbCols;
                 CaptureSnapshot(mbIndex, totalMacroblocks, vlcReader, flagReader);
