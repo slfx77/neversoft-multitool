@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
 
     private ExploreWorkspace? _exploreWorkspace;
+    private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
 
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(ExploreStrings.Create);
@@ -92,12 +93,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Creates the shared shell around the existing app-local browse and export controls.</summary>
     private void InitializeExploreWorkspace()
     {
+        VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
         {
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync),
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync),
             ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync),
-            ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync),
+            ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync, VideoConverterTabContent.LoadExploreFolderAsync),
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync),
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync),
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync)

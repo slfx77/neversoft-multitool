@@ -356,7 +356,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         }
 
         var view = _views[tag];
-        await (_archive ? view.LoadArchive(_path) : view.LoadFolder(_path));
+        await (_archive ? view.LoadArchive(_path) : view.LoadFolderWithSnapshot is { } loadWithSnapshot
+            ? loadWithSnapshot(_path, lease.Snapshot) : view.LoadFolder(_path));
         if (!_disposed)
         {
             _loaded.Add(group);
@@ -379,4 +380,4 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
 
 /// <summary>Preserves an existing native view and its folder/archive discovery entry points.</summary>
 internal sealed record ExploreView(UserControl Content, Func<string, Task> LoadFolder, Func<string, Task> LoadArchive,
-    Func<Task> ResetAsync);
+    Func<Task> ResetAsync, Func<string, BrowserSnapshot, Task>? LoadFolderWithSnapshot = null);

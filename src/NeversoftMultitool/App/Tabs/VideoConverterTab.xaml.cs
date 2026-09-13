@@ -9,6 +9,8 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 
 namespace NeversoftMultitool;
 
@@ -74,20 +76,21 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Whether the current workflow selection presents one decoded pixel per screen pixel.</summary>
     private bool IsVideoActualSize => VideoZoomCombo.SelectedIndex == 1;
 
-    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
-    internal Task ResetExploreAsync()
+    /// <summary>Stops the old preview and drains its thumbnail worker before resetting the displayed source entries.</summary>
+    /// <returns>Completion after old poster source leases have been released and the empty state is displayed.</returns>
+    internal async Task ResetExploreAsync()
     {
         if (_disposed)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         _probeCts?.Cancel();
         _previewController.ClearPreview();
-        _browser.Clear();
+        await _browser.ClearAsync();
+        if (_disposed) return;
         _items.Clear();
         UpdateUiState();
-        return Task.CompletedTask;
     }
 
     /// <summary>Initiates retained shutdown for legacy synchronous owners and reports asynchronous failures.</summary>
@@ -151,17 +154,31 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreFolderAsync(string path)
+    /// <summary>Preserves the legacy folder entry point without admitting posters that lack a retained Explore snapshot.</summary>
+    /// <param name="path">The loose folder to scan and display.</param>
+    /// <returns>Completion of source scanning and metadata publication.</returns>
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Passes the window's lazy cache owner to the shared video gallery without creating storage.</summary>
+    /// <param name="cache">The application cache owner belonging to this window.</param>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache) => _browser.ConfigureThumbnailCache(cache);
+
+    /// <summary>Scans the current folder and lets lazy posters retain their own source lease.</summary>
+    /// <param name="path">The folder selected by the window's Explore session.</param>
+    /// <param name="snapshot">The matching source snapshot; null retains the legacy metadata-only presentation.</param>
+    /// <returns>Completion after scan and publication, without waiting for lazy posters.</returns>
+    internal async Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot)
     {
         _inputDir = path;
         InputPathText.Text = _inputDir;
         DefaultOutputToInput(path);
         _previewController.ClearPreview();
-        _browser.Clear();
+        await _browser.ClearAsync();
+        if (_disposed) return;
         _items.Clear();
 
         // The recursive scan sniffs headers per file — keep it off the UI thread.
+        snapshot?.CancellationToken.ThrowIfCancellationRequested();
         var inputDir = _inputDir;
         var entries = await Task.Run(() =>
             VideoConverterTabOperations.FindVideoFiles(inputDir)
@@ -169,13 +186,14 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
                 .ToList());
 
         if (_disposed) return;
+        snapshot?.CancellationToken.ThrowIfCancellationRequested();
 
         foreach (var entry in entries)
         {
             _items.Add(entry);
         }
 
-        _browser.ReplaceItems(_items);
+        await _browser.ReplaceItemsAsync(_items, snapshot);
         UpdateUiState();
         StartBackgroundProbe();
     }
@@ -190,7 +208,9 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    /// <summary>Drains prior loose posters, then publishes the existing archive scan without enabling archive poster reads.</summary>
+    /// <param name="path">The archive opened through Explore.</param>
+    /// <returns>Completion of prior source retirement, archive discovery and metadata publication.</returns>
     internal async Task LoadExploreArchiveAsync(string path)
     {
         _inputDir = Path.GetDirectoryName(path) ?? "";
@@ -201,7 +221,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
 
         _previewController.ClearPreview();
-        _browser.Clear();
+        await _browser.ClearAsync();
+        if (_disposed) return;
         _items.Clear();
 
         var entries = await Task.Run(() =>
@@ -236,7 +257,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             return;
         }
         foreach (var entry in entries.OrderBy(en => en.RelativePath, StringComparer.OrdinalIgnoreCase)) _items.Add(entry);
-        _browser.ReplaceItems(_items);
+        await _browser.ReplaceItemsAsync(_items);
         var archiveName = Path.GetFileName(path);
         MainWindow.Instance?.SetStatus(entries.Count == 0
             ? $"{archiveName}: no video entries."

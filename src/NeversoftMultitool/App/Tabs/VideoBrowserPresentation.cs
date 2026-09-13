@@ -1,6 +1,11 @@
 using System.Globalization;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Settings;
+using NeversoftMultitool.Core.Formats.Vid1;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
@@ -18,10 +23,15 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private readonly Grid _tableHost;
     private readonly BrowserFilterController<VideoBrowserTile> _filter = new(SearchFields);
     private readonly List<VideoBrowserTile> _tiles = [];
+    private readonly HashSet<VideoBrowserTile> _tileMembership = new(ReferenceEqualityComparer.Instance);
     private LocalizationController? _localization;
     private VideoBrowserTile? _focused;
     private bool _disposed;
     private Task? _disposeTask;
+    private Task _retirement = Task.CompletedTask;
+    private ThumbnailLoader<SfdFileEntry>? _loader;
+    private BrowserLease? _lease;
+    private ApplicationThumbnailCache? _cache;
 
     /// <summary>Creates one retained projection without changing the entries used by conversion.</summary>
     /// <param name="gallery">The shared native browser retaining its list schema and thumbnail layout.</param>
@@ -39,6 +49,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
         gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         toolbar.SearchChanged += OnSearchChanged;
+        gallery.ThumbnailRequested += OnThumbnailRequested;
     }
 
     /// <summary>Requests the existing preview pipeline only for a newly focused occurrence.</summary>
@@ -59,31 +70,125 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Video"));
     }
 
-    /// <summary>Replaces only presentation adapters after the application publishes a complete source scan.</summary>
+    /// <summary>Receives the window's lazy shared cache owner without opening storage on the UI thread.</summary>
+    /// <param name="cache">The single cache owner shared by this window's applicable producers.</param>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_cache is not null && !ReferenceEquals(_cache, cache))
+            throw new InvalidOperationException("The video browser already has a thumbnail cache owner.");
+        _cache = cache;
+    }
+
+    /// <summary>Replaces presentation adapters and retains the actual folder snapshot for lazy VID1 posters.</summary>
     /// <param name="entries">The original operation entries in their existing scan order.</param>
-    internal void ReplaceItems(IEnumerable<SfdFileEntry> entries)
+    /// <param name="snapshot">The source being scanned, or null for a legacy or archive scan without streaming admission.</param>
+    /// <returns>Completion after obsolete thumbnail workers release their source and new tiles are published.</returns>
+    internal async Task ReplaceItemsAsync(IEnumerable<SfdFileEntry> entries, BrowserSnapshot? snapshot = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        Clear();
+        await ClearAsync();
+        if (_disposed) return;
+        snapshot?.CancellationToken.ThrowIfCancellationRequested();
+        if (snapshot?.Source is FolderAssetSource folder && _cache is { } cache)
+        {
+            _lease = snapshot.AcquireLease();
+            var options = Vid1DecoderOptions.Capture();
+            var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
+            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
+                1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
+            _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale);
+            _loader.BeginSession((entry, size, token) => ReadPoster(folder, entry, size, options, cache, token),
+                snapshot.CancellationToken);
+        }
         var culture = _localization?.Language.Culture ?? CultureInfo.GetCultureInfo("en-US");
         var pseudo = _localization?.Language.IsPseudoLocalized == true;
         var catalog = _localization?.Language.Catalog ?? ExploreStrings.Create(culture);
         var shared = SharedStrings.Create(culture, pseudo);
-        foreach (var entry in entries) _tiles.Add(new VideoBrowserTile(entry, catalog, shared));
+        foreach (var entry in entries)
+            _tiles.Add(new VideoBrowserTile(entry, catalog, shared, _loader is not null &&
+                entry.Source.FileSystemPath is not null && Path.GetExtension(entry.FileName).Equals(".vid", StringComparison.OrdinalIgnoreCase)));
+        _tileMembership.UnionWith(_tiles);
         _filter.ReplaceItems(_tiles);
         _gallery.ResetScrollPositions();
     }
 
-    /// <summary>Retires source adapters and preview focus while retaining search text, layout and column widths.</summary>
-    internal void Clear()
+    /// <summary>Runs the portable cached producer on the dedicated worker; unsupported profiles report unavailable artwork.</summary>
+    /// <param name="source">The folder retained by this session's lease.</param>
+    /// <param name="entry">The exact original file occurrence.</param>
+    /// <param name="size">The requested device-pixel bound.</param>
+    /// <param name="options">The fixed decoder settings for this source session.</param>
+    /// <param name="cache">The window's optional persistent storage owner.</param>
+    /// <param name="token">The worker token canceled with the source or gallery.</param>
+    /// <returns>An owned fitted poster, or null when this adapter cannot produce one.</returns>
+    private static DecodedImage? ReadPoster(FolderAssetSource source, SfdFileEntry entry, int size,
+        Vid1DecoderOptions options, ApplicationThumbnailCache cache, CancellationToken token)
     {
-        if (_disposed) return;
+        try
+        {
+            return Vid1CachedPoster.ReadAsync(source, new AssetReference(source.Id, entry.RelativePath),
+                entry.FileName, size, options, cache, token).AsTask().GetAwaiter().GetResult();
+        }
+        catch (NotSupportedException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Queues only realized, admitted tiles belonging to the current source projection.</summary>
+    /// <param name="sender">The shared native gallery.</param>
+    /// <param name="tile">The realized item, whose export check remains independent.</param>
+    private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
+    {
+        if (!_disposed && tile is VideoBrowserTile video && video.CanRequestThumbnail && _tileMembership.Contains(video))
+            _loader?.Request(video);
+    }
+
+    /// <summary>Detaches tiles immediately, then drains all obsolete decoders before releasing their source leases.</summary>
+    /// <returns>Completion shared with overlapping source replacement and window shutdown.</returns>
+    internal Task ClearAsync()
+    {
+        if (_disposed) return _retirement;
+        var loader = _loader;
+        var lease = _lease;
+        _loader = null;
+        _lease = null;
         _focused = null;
         _gallery.ItemsView.SelectedItem = null;
         _filter.ReplaceItems([]);
         foreach (var tile in _tiles) tile.Dispose();
         _tiles.Clear();
+        _tileMembership.Clear();
         _gallery.ResetScrollPositions();
+        if (loader is not null || lease is not null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _retirement = Task.WhenAll(_retirement, completion.Task);
+            _ = RetireSourceAsync(loader, lease, completion);
+        }
+        return _retirement;
+    }
+
+    /// <summary>Retains the source even while an asynchronous decoder or filesystem operation is finishing.</summary>
+    /// <param name="loader">The detached source worker and bounded memory cache.</param>
+    /// <param name="lease">The source ownership released only after that worker stops.</param>
+    /// <param name="completion">The completion published before invoking any cancellation callbacks.</param>
+    /// <returns>Completion after worker and source cleanup have been reported to the retained owner.</returns>
+    private static async Task RetireSourceAsync(ThumbnailLoader<SfdFileEntry>? loader, BrowserLease? lease,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            try
+            {
+                if (loader is not null) await loader.DisposeAsync();
+            }
+            finally
+            {
+                if (lease is not null) await lease.DisposeAsync();
+            }
+            completion.TrySetResult();
+        }
+        catch (Exception error) { completion.TrySetException(error); }
     }
 
     /// <summary>Searches stable source names and paths without reading media or changing operation checks.</summary>
@@ -117,7 +222,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
         if (_disposed || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not VideoBrowserTile tile ||
-            ReferenceEquals(tile, _focused) || !_tiles.Contains(tile)) return;
+            ReferenceEquals(tile, _focused) || !_tileMembership.Contains(tile)) return;
         _focused = tile;
         PreviewRequested?.Invoke(this, tile.Reference);
     }
@@ -135,16 +240,33 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
 
     /// <summary>Detaches presentation immediately and drains accepted workflow-preference writes once.</summary>
     /// <returns>The retained shutdown task; original operation entries remain caller-owned.</returns>
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is not null) return new(_disposeTask);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposeTask = completion.Task;
+        _ = CompleteDisposalAsync(completion);
+        return new(_disposeTask);
+    }
+
+    /// <summary>Reports cleanup through the completion published before source cancellation can reenter disposal.</summary>
+    /// <param name="completion">The window's retained shutdown completion.</param>
+    /// <returns>Completion after either success or cleanup failure has been recorded.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try { await DisposeCoreAsync(); completion.TrySetResult(); }
+        catch (Exception error) { completion.TrySetException(error); }
+    }
 
     /// <summary>Retires table observers before disposing its source projection and the native gallery.</summary>
     /// <returns>Completion of queued toolbar preference writes.</returns>
     private async Task DisposeCoreAsync()
     {
-        Clear();
+        var retirement = ClearAsync();
         _disposed = true;
         _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
         _toolbar.SearchChanged -= OnSearchChanged;
+        _gallery.ThumbnailRequested -= OnThumbnailRequested;
         if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
         _localization = null;
         PreviewRequested = null;
@@ -154,6 +276,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         _gallery.ItemsView.ItemsSource = null;
         _filter.Dispose();
         _gallery.Dispose();
-        await _toolbar.DisposeAsync();
+        try { await retirement; }
+        finally { await _toolbar.DisposeAsync(); }
     }
 }

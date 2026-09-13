@@ -12,14 +12,17 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     private IStringCatalog _catalog;
     private IStringCatalog _sharedCatalog;
     private bool _disposed;
+    private readonly bool _canRequestThumbnail;
 
     /// <summary>Borrows the exact operation entry and observes its UI-thread metadata updates.</summary>
     /// <param name="entry">The existing loose-file or archive occurrence.</param>
     /// <param name="catalog">The current application display catalog.</param>
     /// <param name="sharedCatalog">The corresponding shared display catalog.</param>
+    /// <param name="canRequestThumbnail">Whether this occurrence has an admitted decoder and a retained streaming source.</param>
     [SetsRequiredMembers]
-    internal VideoBrowserTile(SfdFileEntry entry, IStringCatalog catalog, IStringCatalog sharedCatalog)
+    internal VideoBrowserTile(SfdFileEntry entry, IStringCatalog catalog, IStringCatalog sharedCatalog, bool canRequestThumbnail = false)
     {
+        _canRequestThumbnail = canRequestThumbnail;
         Reference = entry;
         DisplayName = entry.FileName;
         _catalog = catalog;
@@ -56,8 +59,8 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     }
     /// <summary>Enables the shared native checkbox independently of preview selection.</summary>
     public override bool CanCheck => true;
-    /// <summary>No poster decoder is registered in this first browser adoption; realization performs no payload reads.</summary>
-    public override bool CanRequestThumbnail => false;
+    /// <summary>Requests a lazy poster only when an adapter retains the actual source required by its decoder.</summary>
+    public override bool CanRequestThumbnail => _canRequestThumbnail;
     /// <summary>The video marker explicitly denotes an entry whose poster is not available.</summary>
     public override string NoArtworkGlyph => "\uE714";
     /// <summary>A known duration or explicit unavailable timing below the filename.</summary>
