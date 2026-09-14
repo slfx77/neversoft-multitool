@@ -53,6 +53,8 @@ internal static class Vid1CachedPoster
         await input.ReadExactlyAsync(signature, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (!signature.AsSpan().SequenceEqual("VID1"u8))
+        {
             throw new NotSupportedException("The selected asset is not a VID1 poster source.");
+        }
     }
 }

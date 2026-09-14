@@ -21,10 +21,16 @@ internal static class VideoPosterReference
         try
         {
             var path = AssetPath.Normalize(relativePath);
-            if (path.Length == 0) return null;
+            if (path.Length == 0)
+            {
+                return null;
+            }
             if (source is ExploreArchiveSource archive && asset is ArchiveAssetSource archived)
             {
-                if (!archive.Owns(archived)) return null;
+                if (!archive.Owns(archived))
+                {
+                    return null;
+                }
                 var reference = archive.GetReference(archived);
                 return source.PathComparer.Equals(reference.Path, path) ? reference : null;
             }

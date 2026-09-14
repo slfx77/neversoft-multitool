@@ -38,14 +38,20 @@ internal static class FfmpegPoster
             var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
             var ffprobe = SfdConverter.FindFfprobe(cancellationToken);
             if (ffmpeg is null || ffprobe is null)
+            {
                 throw new NotSupportedException("FFmpeg and ffprobe are required for this video poster.");
+            }
             ffmpeg = Path.GetFullPath(ffmpeg);
             ffprobe = Path.GetFullPath(ffprobe);
             await using var original = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false);
             if (!original.CanSeek)
+            {
                 throw new NotSupportedException("External video posters require a seekable source stream.");
+            }
             if (original.Length > MaximumSnapshotBytes)
+            {
                 throw new NotSupportedException("Video poster input exceeds the private snapshot disk limit.");
+            }
             await using var snapshot = await MediaProcessInputFile.CreateAsync(original, MaximumSnapshotBytes, cancellationToken)
                 .ConfigureAwait(false);
             await using (var probe = new FileStream(snapshot.Path, new FileStreamOptions
@@ -58,7 +64,9 @@ internal static class FfmpegPoster
             }))
             {
                 if (!await FfmpegVideoFormats.IsPosterInputAsync(probe, originalFileName, cancellationToken).ConfigureAwait(false))
+                {
                     throw new NotSupportedException("The captured video does not match its supported poster format.");
+                }
             }
             result = await FfmpegVideoPoster.ReadAsync(ffmpeg, ffprobe, snapshot, cellPixels, cellPixels, cancellationToken)
                 .ConfigureAwait(false);

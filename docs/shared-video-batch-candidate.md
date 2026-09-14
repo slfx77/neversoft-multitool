@@ -1,6 +1,6 @@
 # Shared video batch execution
 
-This candidate pins Shared `d5072749a83f68d4b31947305f657153a77075ca`.
+This candidate pins Shared `8301d91b9ab9317a0e2b06a38a92da462107574c`.
 It includes the reviewed 0BSD changes for the owner's image-buffer helper and
 native image/thumbnail controls, plus separately reviewed portable inspection,
 table/sorting and original-export adaptations. Shared Core now declares 0BSD and
@@ -9,11 +9,11 @@ and third-party notices keep their respective terms. Implementation bodies are
 unchanged by the licensing edits. The new notice layout still needs clean
 publish/package validation; existing build outputs retain their earlier terms.
 
-The latest completed checks remain Shared's 26/26 focused tests at `a00bf9d4`
-and NMT's portable build at `5aa13424` (zero errors, 746 warnings). Test-only
-corrections in `9f4e40e1` still need compilation; no selected NMT cases have run.
-The occurrence/poster source changes described below require new builds and tests;
-the earlier results do not supply their GUI or release acceptance.
+The latest completed checks at Shared `d507274` and NMT `f4e4b830` passed
+140 Shared cases and 616 NMT cases, with three and 57 respective skips and no
+failures. The NMT portable build passed with zero errors and 749 warnings.
+The follow-up Shared cleanup correction and NMT brace fixes now require their
+own compilation. These portable results do not supply GUI or release acceptance.
 
 The video browser now admits posters from its retained Explore archive source.
 `VideoPosterReference` checks the actual source/entry ownership and logical path;
@@ -193,3 +193,30 @@ checks do not execute this managed job, establish golden-pixel fidelity or
 complete application acceptance. PSS/SMO checks and other supported revisions
 remain outstanding. All accepted program milestones remain active; publication
 is a separate operation.
+
+## Current portable verification
+
+On September 14, 2026, `f4e4b83021d17b1fc6f5c6a579ad84734df30ee9` with
+Shared `d5072749a83f68d4b31947305f657153a77075ca` passed locked portable
+compilation: zero errors, 749 warnings, 4:04.81. The matching direct test executable
+passed 616 selected cases with no failures and 57 skips in 33.821 seconds.
+All 21 new occurrence/poster cases, 22 streaming cases, six operation cases,
+five ownership cases and the unchanged worldzone compatibility test passed.
+Forty-seven skips are explicitly excluded tests; the remaining ten require
+external fixtures or opt-in performance/presentation-hash settings.
+
+The maintained coordinator enforced checkout exclusion, two build slots and
+4 GiB admission. The exact source stayed clean throughout both requests and the
+test payload matched the build's recorded hashes. The retained receipts are in
+Shared main's `TestOutput/archive-streaming-v1/NmtBuildV7` and `NmtTestsV7`.
+The compact Git-tracked summary is Shared's
+`docs/validation/archive-posters-portable-20260914.json`.
+Earlier unrun/admission statements above describe their original checkpoints.
+
+Seven new IDE0011 findings in `VideoPosterReference`, `FfmpegPoster` and
+`Vid1CachedPoster` are corrected by adding braces to existing single-statement
+branches. No condition, return, exception or test changes in this correction.
+`docs/complexity/archive-poster-integration-v2.json` refreshes the affected source
+hashes; v1 remains historical evidence. This correction and the next Shared
+cleanup-diagnostic pin require their own compilation. Portable success does not
+complete GUI, corpus fidelity or platform-publish acceptance.
