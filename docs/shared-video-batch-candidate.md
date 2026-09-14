@@ -122,8 +122,24 @@ The exact-source result and portable payload hashes are in Shared main's
 `TestOutput/archive-streaming-v1/SharedTestsV3/exit.json`. Shared `a00bf9d4`
 addresses the resulting test-only analyzer findings: explicit read-count discards,
 a narrowly documented array-overload test exception and reusable expected arrays.
-It changes no production implementation. Its tests and current Neversoft source
-are awaiting their own verification results.
+It changes no production implementation. The corrected Shared checkpoint passed
+26/26 again with no failures/skips and no warnings in the new range or sequential
+tests; its build has 37 warnings elsewhere.
+
+Neversoft `5aa134246616bcc464488dcd818d6705b030df46` with Shared `a00bf9d4`
+compiled its portable application and test project with zero errors and 746
+warnings in 4:02.37. `NmtBuildV4/exit.json` records the exact source, coordinator
+exit and built payload hashes. Three diagnostics in the new archive test are
+now fixed: an equivalent placement switch and explicit test-lifetime tokens on
+source replacement. Production source is unchanged by these test corrections;
+the revised tests still require compilation and execution.
+
+`NmtTestsV4` stopped before tests at Microsoft's unsupported MTP/VSTest route.
+`NmtTestsV5` uses the repository's documented direct test executable under the
+same maintained admission pool, but timed out before starting it with 2.627 GiB
+free at request. These are separate runner/admission failures; neither is a
+passing or failing test result. The executable path is build output, not a
+published application artifact. Native GUI acceptance remains open.
 New source-hashed reviews supersede earlier reviews only for changed callables;
 historical evidence is retained. Multi-gigabyte raw entries and cancellation of
 an already pending operating-system read still need runtime coverage. Streaming

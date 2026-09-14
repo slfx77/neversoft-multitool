@@ -63,7 +63,12 @@ public sealed class ArchiveFileStreamTests
         {
             Name = "intro.sfd", Directory = "video", Size = 3, CompressedSize = 1,
             IsCompressed = true, InCompanion = placement == "companion",
-            Offset = placement == "main" ? 2 : placement == "companion" ? 3 : primary.Length + 3
+            Offset = placement switch
+            {
+                "main" => 2,
+                "companion" => 3,
+                _ => primary.Length + 3
+            }
         };
         using var archive = new FileArchiveFileSystem(mainPath, ArchiveAssetType.Pak, [entry], companionPath);
         byte[] expected = placement == "main" ? [12, 13, 14] : [43, 44, 45];
@@ -213,7 +218,7 @@ public sealed class ArchiveFileStreamTests
             ("video/intro.vid", new byte[] { 41, 42, 43 }));
         await using var session = new BrowserSession();
         var owner = new ExploreArchiveSource(path);
-        await session.ReplaceAsync(owner);
+        await session.ReplaceAsync(owner, token);
         await using var lease = session.AcquireCurrent();
         Assert.NotNull(lease);
         var backend = owner.BorrowLegacyBackend();
@@ -221,7 +226,7 @@ public sealed class ArchiveFileStreamTests
         var secondSource = new ArchiveAssetSource(backend, backend.Entries[1]);
         await using (var stream = secondSource.OpenRead(token))
         {
-            await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath));
+            await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath), token);
             Assert.True(lease.Snapshot.CancellationToken.IsCancellationRequested);
             var bytes = new byte[3];
             await stream.ReadExactlyAsync(bytes, token);
