@@ -59,14 +59,15 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
             : SfdConverter.ConvertToMp4WithStem(path, outputDir, outputStem, progress, previewQuality, cancellationToken);
     }
 
-    /// <summary>Preserves existing archive routing and staging; archive payload streaming is a separate migration.</summary>
+    /// <summary>Preserves existing converter routes while streaming archive inputs that already use a staged path.</summary>
     /// <param name="source">Borrowed legacy source; this method does not acquire or dispose its archive backend.</param>
     /// <param name="fileName">The original name, retained for VID1 classification and staging.</param>
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="progress">Optional converter progress.</param>
     /// <param name="outputStem">The caller's planned stem or null.</param>
-    /// <param name="cancellationToken">Cancels before and after legacy payload reads and throughout conversion.</param>
+    /// <param name="cancellationToken">Cancels input preparation, bounded staging and conversion.</param>
     /// <returns>The original converter result.</returns>
+    /// <remarks>SFD and Bink retain their byte-input converter route. Compressed archives and downstream decoders may still materialize payloads.</remarks>
     internal static SfdConvertResult ConvertFromSource(AssetSource source, string fileName, string outputDir,
         IProgress<double>? progress = null, string? outputStem = null, CancellationToken cancellationToken = default)
     {
@@ -76,13 +77,14 @@ internal sealed class VideoConversionOperation : IExecutableOperation<VideoConve
             return ConvertFile(filePath, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
         }
         var stem = outputStem ?? FfmpegVideoFormats.GetOutputStem(fileName);
-        var data = source.ReadBytes();
-        cancellationToken.ThrowIfCancellationRequested();
         if (OrdinalFileName.HasExtension(fileName, ".sfd") || OrdinalFileName.HasExtension(fileName, ".bik"))
         {
+            var data = source.ReadBytes();
+            cancellationToken.ThrowIfCancellationRequested();
             return SfdConverter.ConvertToMp4(data, stem, outputDir, progress, cancellationToken: cancellationToken);
         }
-        using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, data);
+        using var input = source.OpenRead(cancellationToken);
+        using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", fileName, input, cancellationToken);
         return ConvertFile(staged.Path, outputDir, progress, outputStem: outputStem, cancellationToken: cancellationToken);
     }
 }

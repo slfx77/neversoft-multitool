@@ -40,6 +40,10 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
 
     public abstract byte[] ReadEntry(ArchiveEntry entry);
 
+    /// <inheritdoc />
+    public virtual Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
+        => ArchiveEntryDecoder.OpenDecodedStream(this, entry, cancellationToken);
+
     public ArchiveEntry? FindByPath(string relativePath)
     {
         return _byPath.Value.GetValueOrDefault(NormalizePath(relativePath));
@@ -127,7 +131,20 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>Retains the existing integer-length range check for archive subclasses.</summary>
+    /// <param name="position">The proposed start offset.</param>
+    /// <param name="size">The proposed byte length.</param>
+    /// <param name="sourceLength">The available container length.</param>
+    /// <returns>True when the nonnegative range is entirely inside the container.</returns>
     protected static bool IsRangeWithin(long position, int size, long sourceLength)
+        => IsRangeWithin(position, (long)size, sourceLength);
+
+    /// <summary>Checks a byte range without overflowing its end offset.</summary>
+    /// <param name="position">The proposed start offset.</param>
+    /// <param name="size">The proposed byte length.</param>
+    /// <param name="sourceLength">The available container length.</param>
+    /// <returns>True when the nonnegative range is entirely inside the container.</returns>
+    protected static bool IsRangeWithin(long position, long size, long sourceLength)
     {
         return position >= 0
                && size >= 0

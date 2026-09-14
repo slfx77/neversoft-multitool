@@ -31,6 +31,13 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
         return Backend.ReadEntryBytes(Entry);
     }
 
+    /// <summary>Opens the original entry occurrence without resolving its potentially duplicated path.</summary>
+    /// <param name="cancellationToken">Cancels opening; subsequent asynchronous reads accept their own token.</param>
+    /// <returns>A caller-disposed cursor borrowing the retained archive owner.</returns>
+    /// <remarks>Raw disk entries stream; existing compressed and non-file implementations may materialize bytes. Retain the source lease through stream disposal.</remarks>
+    public override Stream OpenRead(CancellationToken cancellationToken = default)
+        => Backend.FileSystem.OpenRead(Entry, cancellationToken);
+
     public override bool CompanionExists(string nameWithExtension)
     {
         return FindCompanionEntry(nameWithExtension) != null;

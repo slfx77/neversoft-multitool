@@ -1,5 +1,6 @@
 using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -49,6 +50,11 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
+    /// <summary>Reads and decodes one entry with the existing integer-sized byte-array limit.</summary>
+    /// <param name="entry">The exact table occurrence to read.</param>
+    /// <returns>The original decoded or uncompressed entry bytes.</returns>
+    /// <exception cref="InvalidDataException">The entry exceeds the byte-array limit, references unavailable data or lies outside its container.</exception>
+    /// <exception cref="EndOfStreamException">The underlying container ends before the validated range.</exception>
     public override byte[] ReadEntry(ArchiveEntry entry)
     {
         if (entry.Size > int.MaxValue)
@@ -57,15 +63,66 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
                 $"{DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
         }
 
-        // THUG-era WAD NO_WAD flag: the entry references an external loose file,
-        // not data inside this WAD.
+        ValidateStoredEntry(entry);
+        var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
+        var (handle, position) = ResolveStoredRange(entry, storedSize);
+        var stored = new byte[storedSize];
+        var read = 0;
+        while (read < storedSize)
+        {
+            var n = RandomAccess.Read(handle, stored.AsSpan(read), position + read);
+            if (n == 0)
+            {
+                throw new EndOfStreamException($"{DisplayPath}::{entry.FullName}: unexpected end of container.");
+            }
+
+            read += n;
+        }
+
+        return ArchiveEntryDecoder.Decode(Type, entry, stored);
+    }
+
+    /// <summary>Opens raw entries as bounded ranges of the retained container handle, falling back to existing decompression when needed.</summary>
+    /// <param name="entry">The original table occurrence, including companion flags and offsets.</param>
+    /// <param name="cancellationToken">Cancels opening; subsequent asynchronous reads accept their own token.</param>
+    /// <returns>A caller-disposed stream with an independent cursor. Compressed and non-file fallbacks remain materialized.</returns>
+    /// <remarks>The caller keeps the filesystem and its source lease alive until the stream is disposed. No handle is reopened or transferred.</remarks>
+    /// <exception cref="InvalidDataException">The entry references unavailable data or lies outside its container.</exception>
+    /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
+    public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (ArchiveEntryDecoder.RequiresDecoding(Type, entry))
+        {
+            return base.OpenRead(entry, cancellationToken);
+        }
+
+        ValidateStoredEntry(entry);
+        var storedSize = ArchiveEntryDecoder.GetStoredSize(Type, entry);
+        var (handle, position) = ResolveStoredRange(entry, storedSize);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new ReadOnlyFileRangeStream(handle, position, storedSize);
+    }
+
+    /// <summary>Rejects THUG-era WAD references to loose files before reading the stored range.</summary>
+    /// <param name="entry">The original entry with its type-specific flag and directory.</param>
+    /// <exception cref="InvalidDataException">The entry's data is outside the WAD.</exception>
+    private void ValidateStoredEntry(ArchiveEntry entry)
+    {
         if (Type == ArchiveAssetType.Wad && entry.IsCompressed && !string.IsNullOrEmpty(entry.Directory))
         {
             throw new InvalidDataException(
                 $"{DisplayPath}::{entry.FullName}: NO_WAD entry (data ships as a loose file, not in the WAD).");
         }
+    }
 
-        var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
+    /// <summary>Resolves one complete main or companion range using the archive's existing offset rules.</summary>
+    /// <param name="entry">The original entry, without resolving a possibly duplicated name.</param>
+    /// <param name="storedSize">The type-specific on-disk byte count.</param>
+    /// <returns>The borrowed handle and absolute offset; a range never spans two files.</returns>
+    /// <exception cref="InvalidDataException">A required companion is missing or the whole range is invalid.</exception>
+    private (SafeFileHandle Handle, long Position) ResolveStoredRange(ArchiveEntry entry, long storedSize)
+    {
 
         // PAK: companion-resident entries carry raw .pab/.mpk offsets; LE entries
         // whose resolved position runs past the pak continue into the .pab at
@@ -97,20 +154,7 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
                 $"is outside the container (length {sourceLength}).");
         }
 
-        var stored = new byte[storedSize];
-        var read = 0;
-        while (read < storedSize)
-        {
-            var n = RandomAccess.Read(handle, stored.AsSpan(read), position + read);
-            if (n == 0)
-            {
-                throw new EndOfStreamException($"{DisplayPath}::{entry.FullName}: unexpected end of container.");
-            }
-
-            read += n;
-        }
-
-        return ArchiveEntryDecoder.Decode(Type, entry, stored);
+        return (handle, position);
     }
 
     protected override void Dispose(bool disposing)

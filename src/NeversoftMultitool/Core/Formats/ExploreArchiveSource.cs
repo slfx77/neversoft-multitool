@@ -132,7 +132,7 @@ public sealed class ExploreArchiveSource : IAssetSource
 
         var entry = _archive.FindByPath(reference.Path)
             ?? throw new FileNotFoundException("The archive entry does not exist.", reference.Path);
-        return ValueTask.FromResult<Stream>(new MemoryStream(_archive.ReadEntry(entry), writable: false));
+        return ValueTask.FromResult(_archive.OpenRead(entry, cancellationToken));
     }
 
     /// <inheritdoc />

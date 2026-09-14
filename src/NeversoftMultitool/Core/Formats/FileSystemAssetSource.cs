@@ -19,6 +19,18 @@ public sealed class FileSystemAssetSource(string filePath) : AssetSource
         return File.ReadAllBytes(DisplayName);
     }
 
+    /// <summary>Opens an independent asynchronous file stream without buffering the full input.</summary>
+    /// <param name="cancellationToken">Cancels opening; subsequent asynchronous reads accept their own token.</param>
+    /// <returns>A caller-owned file stream, opened for read access with read sharing.</returns>
+    /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
+    /// <remarks>File opening errors propagate. Disposing the returned stream closes only its own handle.</remarks>
+    public override Stream OpenRead(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return new FileStream(DisplayName, FileMode.Open, FileAccess.Read, FileShare.Read, 4096,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+    }
+
     public override bool CompanionExists(string nameWithExtension)
     {
         return ResolveCompanionPath(nameWithExtension) != null;

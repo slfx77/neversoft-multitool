@@ -93,26 +93,37 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
 
     /// <summary>
     ///     Archive-sourced video preview needs a real path for MediaPlayerElement
-    ///     and for the STR/VID decoders. Write bytes under the original leaf name
+    ///     and for the STR/VID decoders. Stream bytes under the original leaf name
     ///     in a unique directory. The caller owns the returned stage for the
     ///     duration of direct decoding or fallback conversion.
     /// </summary>
-    private static ArchiveVideoTempFile? PreparePreviewPath(
-        SfdFileEntry entry,
-        out string previewPath)
+    /// <param name="entry">The validated entry occurrence whose source lease remains held by the caller.</param>
+    /// <param name="token">Cancels opening and copying; partial stages are retired before completion.</param>
+    /// <returns>A completed private stage, or null when the original filesystem path can be used.</returns>
+    private static async Task<ArchiveVideoTempFile?> PreparePreviewPathAsync(SfdFileEntry entry, CancellationToken token)
     {
-        if (entry.Source.FileSystemPath is { } filesystemPath)
+        token.ThrowIfCancellationRequested();
+        if (entry.Source.FileSystemPath is not null)
         {
-            previewPath = filesystemPath;
             return null;
         }
 
-        var staged = ArchiveVideoTempFile.Write(
-            "VideoPreview",
-            entry.FileName,
-            entry.Source.ReadBytes());
-        previewPath = staged.Path;
-        return staged;
+        ArchiveVideoTempFile? staged = null;
+        try
+        {
+            using (var input = entry.Source.OpenRead(token))
+            {
+                staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName, input, token)
+                    .ConfigureAwait(false);
+            }
+            return staged;
+        }
+        catch
+        {
+            // A source may fail during disposal after copying has completed.
+            staged?.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Accepts the latest selection and acquires its source lease before any asynchronous work.</summary>
@@ -221,12 +232,13 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
         ShowPreviewShell(entry);
 
-        string previewPath;
         ArchiveVideoTempFile? stagedPreview;
         try
         {
             token.ThrowIfCancellationRequested();
-            stagedPreview = PreparePreviewPath(entry, out previewPath);
+            // Legacy compressed sources may still decode synchronously during OpenRead.
+            // Keep that work off the UI thread and inside the retained preparation task.
+            stagedPreview = await Task.Run(() => PreparePreviewPathAsync(entry, token), token);
         }
         catch (Exception ex)
         {
@@ -239,6 +251,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         // is therefore needed only until this preview attempt completes.
         using var previewStage = stagedPreview;
         token.ThrowIfCancellationRequested();
+        var previewPath = stagedPreview?.Path ?? entry.Source.FileSystemPath
+            ?? throw new InvalidOperationException("The video source has no prepared input path.");
 
         if (OrdinalIsStr(entry.FileName)
             && await TryStartDirectStrPlaybackAsync(previewPath, autoplayVersion, generation, token))

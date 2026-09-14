@@ -1,6 +1,6 @@
 # Shared video batch execution
 
-This candidate pins Shared `e283a950bf815dab3d2ba297095da350cb2e01f1`.
+This candidate pins Shared `f8395ae77f7ba2ae0d832e372073c9857ac42261`.
 It includes the reviewed 0BSD changes for the owner's image-buffer helper and
 native image/thumbnail controls. Other scoped and third-party notices retain
 their terms pending their respective audits. Implementation bodies are unchanged
@@ -57,8 +57,21 @@ Archive preview keys now distinguish original entry ordinals and raw metadata.
 They exclude transient source generations so reopening an unchanged archive can
 reuse its persistent converted video. They are not content hashes and do not yet fully invalidate companion changes.
 Archive posters remain disabled because the shared path-based asset reference
-cannot distinguish duplicate occurrences. Whole-payload archive staging, direct
-STR/VID materialization and broader bounded streaming remain outstanding. This
+cannot distinguish duplicate occurrences. Raw disk-backed entries now use Shared's
+borrowed-handle `ReadOnlyFileRangeStream`, with independent cursors and bounded
+main or companion ranges. Original entry objects remain the application identity;
+the existing shared path lookup still selects the first occurrence.
+
+Video staging copies through one 64 KiB buffer, checks cancellation between reads
+and writes, preserves original leaf names and retires partial stages on failure.
+It leaves the input stream open for its owner. Preview preparation runs opening
+and staging outside the UI thread under its retained source lease; it also retires
+a completed stage if source-stream disposal fails. Existing path-based conversion
+routes use the same staging implementation. SFD/Bink's byte-input converter route,
+compressed PRE/PKR/ZIP/DTRZ decoding, non-file archive implementations and direct
+STR/VID materialization remain outstanding streaming work. Decoder selection,
+byte-array API limits, PAK companion/rollover rules and WAD NO_WAD behavior are
+preserved. This
 increment also retains application-owned job controls and status strings; broader
 shared presentation, live localization and audio/other-command operation adoption
 are unfinished. Source leases preserve resource lifetime, not immutable external
@@ -86,6 +99,26 @@ A subsequent exact-source build request for application `fa0c3c72` and Shared
 `e283a950` timed out before SDK execution, with 0.473 GiB free memory at admission.
 That receipt does not verify the later archive ownership changes. No additional
 SDK request was made for the new changes while memory remained below the gate.
+
+The committed ownership checkpoint `6b790f9f`/`e283a950` subsequently received
+its own request, recorded in Shared main's
+`TestOutput/video-batch-v1/NmtBuildV3/exit.json`. It timed out at admission with
+2.163 GiB free at request; no SDK ran and portable output hashes were unchanged.
+
+The streaming increment adds 16 Shared range-stream cases and 22 Neversoft cases
+for original occurrences, actual main/companion bytes, preserved compressed
+validation, source replacement with a held lease, bounded nonseekable staging,
+partial failures, original VID1 filename behavior, and actual conversion through
+a stream-only source. The conversion test reaches the real VID1 parser without
+starting FFmpeg. All 38 streaming cases remain unrun. The Shared request against
+`f8395ae7` stopped at the 4 GiB admission gate (3.369 GiB free at request), recorded
+in Shared main's `TestOutput/archive-streaming-v1/SharedTests/exit.json`.
+No SDK ran. Memory subsequently fell below 1 GiB, so no Neversoft request was
+started for this source and no gate was bypassed.
+New source-hashed reviews supersede earlier reviews only for changed callables;
+historical evidence is retained. Multi-gigabyte raw entries and cancellation of
+an already pending operating-system read still need runtime coverage. Streaming
+one layer does not establish bounded decoder or end-to-end video memory use.
 
 Both focused test requests timed out below the coordinator's 4 GiB free-memory
 admission threshold; no tests ran. Native GUI cancellation, reentrancy, source
