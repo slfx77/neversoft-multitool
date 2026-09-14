@@ -1,10 +1,19 @@
 # Shared video batch execution
 
-This candidate pins Shared `a00bf9d4a156ca1aed9d607ece57634a1ba1cd47`.
+This candidate pins Shared `3d6d4ce6f3b8b13128b68ae477336c0fc7a68bf2`.
 It includes the reviewed 0BSD changes for the owner's image-buffer helper and
-native image/thumbnail controls. Other scoped and third-party notices retain
-their terms pending their respective audits. Implementation bodies are unchanged
-by the licensing edits.
+native image/thumbnail controls, plus separately reviewed portable inspection,
+table/sorting and original-export adaptations. Shared Core now declares 0BSD and
+retains all three provenance notices. Other Shared projects, application sources
+and third-party notices keep their respective terms. Implementation bodies are
+unchanged by the licensing edits. The new notice layout still needs clean
+publish/package validation; existing build outputs retain their earlier terms.
+
+The latest completed checks remain Shared's 26/26 focused tests at `a00bf9d4`
+and NMT's portable build at `5aa13424` (zero errors, 746 warnings). Test-only
+corrections in `9f4e40e1` still need compilation; no selected NMT cases have run.
+This subsequent Shared pin changes licensing metadata, comments and documentation.
+It does not supply a new build, GUI or release acceptance result.
 
 The video conversion pane and existing `sfd` command execute the same registered
 `SequentialOperation` from Shared. NMT supplies the game-specific converter
@@ -110,7 +119,7 @@ for original occurrences, actual main/companion bytes, preserved compressed
 validation, source replacement with a held lease, bounded nonseekable staging,
 partial failures, original VID1 filename behavior, and actual conversion through
 a stream-only source. The conversion test reaches the real VID1 parser without
-starting FFmpeg. All 38 streaming cases remain unrun. The Shared request against
+starting FFmpeg. All 38 streaming cases were unrun at the first request. The Shared request against
 `f8395ae7` stopped at the 4 GiB admission gate (3.369 GiB free at request), recorded
 in Shared main's `TestOutput/archive-streaming-v1/SharedTests/exit.json`.
 No SDK ran in that request. Memory subsequently fell below 1 GiB, so no Neversoft
@@ -145,9 +154,10 @@ historical evidence is retained. Multi-gigabyte raw entries and cancellation of
 an already pending operating-system read still need runtime coverage. Streaming
 one layer does not establish bounded decoder or end-to-end video memory use.
 
-Both focused test requests timed out below the coordinator's 4 GiB free-memory
-admission threshold; no tests ran. Native GUI cancellation, reentrancy, source
-replacement, queued progress and shutdown checks also remain unrun. The portable
+Earlier admission timeouts remain tied to their recorded sources; they do not
+supersede the later Shared test success above. Selected Neversoft tests and native
+GUI cancellation, reentrancy, source replacement, queued progress and shutdown
+checks remain unrun. The portable
 target does not compile the GUI. No GUI or release readiness is claimed from
 source review or the portable build.
 
