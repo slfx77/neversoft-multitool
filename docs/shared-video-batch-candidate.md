@@ -1,6 +1,6 @@
 # Shared video batch execution
 
-This candidate pins Shared `3d6d4ce6f3b8b13128b68ae477336c0fc7a68bf2`.
+This candidate pins Shared `d5072749a83f68d4b31947305f657153a77075ca`.
 It includes the reviewed 0BSD changes for the owner's image-buffer helper and
 native image/thumbnail controls, plus separately reviewed portable inspection,
 table/sorting and original-export adaptations. Shared Core now declares 0BSD and
@@ -12,8 +12,28 @@ publish/package validation; existing build outputs retain their earlier terms.
 The latest completed checks remain Shared's 26/26 focused tests at `a00bf9d4`
 and NMT's portable build at `5aa13424` (zero errors, 746 warnings). Test-only
 corrections in `9f4e40e1` still need compilation; no selected NMT cases have run.
-This subsequent Shared pin changes licensing metadata, comments and documentation.
-It does not supply a new build, GUI or release acceptance result.
+The occurrence/poster source changes described below require new builds and tests;
+the earlier results do not supply their GUI or release acceptance.
+
+The video browser now admits posters from its retained Explore archive source.
+`VideoPosterReference` checks the actual source/entry ownership and logical path;
+`ExploreArchiveSource` supplies a separate original-table occurrence token. Sorting,
+filtering and duplicate paths cannot change that captured reference. Source setup
+failure and replacement drain thumbnail workers before releasing their lease.
+VID1 and STR use Shared's protected snapshot and persistent cache; FFmpeg uses its
+existing bounded process-input snapshot and memory-only thumbnail cache. Loose
+files retain the Windows read-sharing optimization. Original basenames still
+control decoding; display names, conversion entries and CLI output paths are unchanged.
+
+The [archive identity record](explore-archive-occurrences.md) documents legacy
+first-match path compatibility, qualified-read rejection and nested-source limits.
+The [poster integration review](complexity/archive-poster-integration-v1.json)
+covers the actual GUI call sites and portable wrappers. Sixteen new source-routing
+cases and five new poster/reference cases are authored but unrun. The poster cases
+use real synthetic WAD/HED inputs, distinct STR colors, duplicate VID cache entries,
+foreign-owner rejection and canceled old-source requests. In-flight native decoder
+replacement, actual archive FFmpeg execution, private-corpus imagery and GUI
+selection/recycling/keyboard/localization checks remain outstanding.
 
 The video conversion pane and existing `sfd` command execute the same registered
 `SequentialOperation` from Shared. NMT supplies the game-specific converter
@@ -65,11 +85,15 @@ implementations; native lifecycle acceptance remains outstanding.
 Archive preview keys now distinguish original entry ordinals and raw metadata.
 They exclude transient source generations so reopening an unchanged archive can
 reuse its persistent converted video. They are not content hashes and do not yet fully invalidate companion changes.
-Archive posters remain disabled because the shared path-based asset reference
-cannot distinguish duplicate occurrences. Raw disk-backed entries now use Shared's
+Archive posters now use complete shared occurrence references. Raw disk-backed entries use Shared's
 borrowed-handle `ReadOnlyFileRangeStream`, with independent cursors and bounded
 main or companion ranges. Original entry objects remain the application identity;
-the existing shared path lookup still selects the first occurrence.
+legacy path-only lookup still selects the first occurrence, while qualified
+references resolve the original table slot. Managed poster keys bind the captured
+entry bytes, original path and occurrence, decoder options and pixel recipe. Their
+512 MiB private snapshot ceiling is separate from the 512 MiB application cache
+budget; legacy compressed source opening can still materialize an entry before
+the protected snapshot begins.
 
 Video staging copies through one 64 KiB buffer, checks cancellation between reads
 and writes, preserves original leaf names and retires partial stages on failure.
@@ -92,7 +116,8 @@ retained successful outputs. Existing CLI, converter cancellation and output-ste
 regression tests remain unchanged. Five further archive ownership cases cover
 original duplicate entries, foreign/fabricated identities, independent job leases
 across source replacement, and nonlegacy rejection without closing a borrowed
-filesystem. All these new cases remain unrun. Source/callable reviews accompany
+filesystem. The NMT cases remain unrun; the Shared sequential cases passed in the
+recorded 26-case run at `a00bf9d4`. Source/callable reviews accompany
 the changes; the archive ownership and preview reviews supersede the earlier
 batch review for their changed files without rewriting historical evidence.
 The portable application and test project compiled at

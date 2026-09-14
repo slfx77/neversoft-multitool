@@ -13,17 +13,20 @@ internal static class StrCachedPoster
         "nmt-str-poster-key-v1", "nmt-str-v2-mdec-sector-stream-profile-v1", "disc-sectors-per-second=150");
 
     /// <summary>Runs shared source hashing and persistence with STR-specific validation and timed decoding.</summary>
-    /// <param name="source">The leased loose-file source.</param><param name="reference">The exact relative occurrence.</param>
+    /// <param name="source">The leased folder or archive source.</param><param name="reference">The exact relative occurrence.</param>
     /// <param name="originalFileName">The original basename retained in the complete identity.</param>
     /// <param name="cellPixels">Requested square pixel bound.</param><param name="cache">The window's shared optional cache.</param>
     /// <param name="cancellationToken">Cancels hashing, sector reads, decoding and storage.</param>
     /// <returns>An owned fitted poster, or null when no complete frame is present.</returns>
     /// <exception cref="InvalidDataException">The selected MDEC frame is unsupported or corrupt.</exception>
     /// <exception cref="NotSupportedException">The sector layout or bounded poster profile is unsupported.</exception>
-    internal static ValueTask<DecodedImage?> ReadAsync(FolderAssetSource source, AssetReference reference,
+    internal static ValueTask<DecodedImage?> ReadAsync(IAssetSource source, AssetReference reference,
         string originalFileName, int cellPixels, ApplicationThumbnailCache cache, CancellationToken cancellationToken = default) =>
-        CachedVideoPoster.ReadAsync(source, reference, originalFileName, cellPixels, Policy, cache,
-            ValidateAsync, DecodeAsync, cancellationToken);
+        source is FolderAssetSource folder
+            ? CachedVideoPoster.ReadAsync(folder, reference, originalFileName, cellPixels, Policy, cache,
+                ValidateAsync, DecodeAsync, cancellationToken)
+            : CachedVideoPoster.ReadAsync(source, reference, originalFileName, cellPixels, Policy, cache,
+                ValidateAsync, DecodeAsync, cancellationToken);
 
     /// <summary>Checks aligned sector layout and original video detection before allowing a persistent hit.</summary>
     /// <param name="input">Borrowed protected input positioned at zero.</param>

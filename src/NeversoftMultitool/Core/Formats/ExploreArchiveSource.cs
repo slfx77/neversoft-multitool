@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Assets;
 using SharedAssetEntry = Slfx77.Multitool.Core.Assets.AssetEntry;
 
@@ -11,12 +10,13 @@ public sealed class ExploreArchiveSource : IAssetSource
 {
     private readonly IArchiveFileSystem? _archive;
     private readonly Lazy<ArchiveAssetBackend?> _legacyBackend;
-    private readonly Lazy<HashSet<ArchiveEntry>> _entryMembership;
+    private readonly ExploreArchiveEntryIndex _entryIndex;
     private readonly string _path;
     private bool _disposed;
 
     /// <summary>Opens a game container while retaining raw ROM input for format-specific native scanners.</summary>
     /// <param name="path">An existing archive or ROM path.</param>
+    /// <remarks>Captures original entry objects and names before any workflow can borrow the table. A failed capture closes the newly opened archive.</remarks>
     public ExploreArchiveSource(string path)
     {
         _path = Path.GetFullPath(path);
@@ -28,8 +28,16 @@ public sealed class ExploreArchiveSource : IAssetSource
         Id = new Uri(_path).AbsoluteUri;
         DisplayName = Path.GetFileName(_path);
         _archive = ArchiveFileSystem.TryOpen(_path);
-        _legacyBackend = new Lazy<ArchiveAssetBackend?>(CreateLegacyBackend);
-        _entryMembership = new Lazy<HashSet<ArchiveEntry>>(CreateEntryMembership);
+        try
+        {
+            _entryIndex = new ExploreArchiveEntryIndex(Id, _archive?.Entries ?? []);
+            _legacyBackend = new Lazy<ArchiveAssetBackend?>(CreateLegacyBackend);
+        }
+        catch
+        {
+            _archive?.Dispose();
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -56,12 +64,29 @@ public sealed class ExploreArchiveSource : IAssetSource
     /// <returns>True only for this filesystem and an entry object in its original table.</returns>
     /// <exception cref="ArgumentNullException">The entry source is null.</exception>
     /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
-    /// <remarks>A lazy reference-identity set makes subsequent checks independent of archive size. Callers hold the matching source lease while validating and reading.</remarks>
+    /// <remarks>A cached reference-identity ordinal index makes subsequent checks independent of archive size. Callers hold the matching source lease while validating and reading.</remarks>
     internal bool Owns(ArchiveAssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return ReferenceEquals(_archive, source.Backend.FileSystem) && _entryMembership.Value.Contains(source.Entry);
+        return ReferenceEquals(_archive, source.Backend.FileSystem) && _entryIndex.Contains(source.Entry);
+    }
+
+    /// <summary>Identifies an original archive occurrence while preserving its logical path and actual source ownership.</summary>
+    /// <param name="source">The workflow's original archive entry source, independent of displayed or filtered row indices.</param>
+    /// <returns>A stable occurrence-qualified reference belonging to this Explore source.</returns>
+    /// <exception cref="ArgumentNullException">The entry source is null.</exception>
+    /// <exception cref="ArgumentException">The filesystem or entry is foreign, or the original object occupies several table slots.</exception>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    /// <exception cref="InvalidOperationException">The original entry name changed after source capture.</exception>
+    /// <remarks>Callers retain the matching source lease. Names and table order are captured once; payload metadata must not be mutated during reads.</remarks>
+    internal AssetReference GetReference(ArchiveAssetSource source)
+    {
+        if (!Owns(source))
+        {
+            throw new ArgumentException("The entry belongs to a different Explore archive source.", nameof(source));
+        }
+        return _entryIndex.GetReference(_entryIndex.GetOrdinal(source.Entry));
     }
 
     /// <summary>Creates the borrowed backend once without reopening or transferring ownership of its filesystem.</summary>
@@ -71,14 +96,8 @@ public sealed class ExploreArchiveSource : IAssetSource
         return _archive is null ? null : ArchiveAssetBackend.TryBorrowLegacy(_archive);
     }
 
-    /// <summary>Indexes the existing entry objects once, preserving duplicate names as distinct occurrences.</summary>
-    /// <returns>A reference-identity set containing this archive's original entries, or an empty set for raw inputs.</returns>
-    private HashSet<ArchiveEntry> CreateEntryMembership()
-    {
-        return new HashSet<ArchiveEntry>(_archive?.Entries ?? [], ReferenceEqualityComparer.Instance);
-    }
-
     /// <inheritdoc />
+    /// <remarks>Archive occurrence tokens use the captured unfiltered table ordinal; a prefix filters presentation without renumbering. Raw-ROM references remain path-only.</remarks>
     public async IAsyncEnumerable<SharedAssetEntry> EnumerateAsync(string? prefix = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -95,13 +114,15 @@ public sealed class ExploreArchiveSource : IAssetSource
         }
         else
         {
-            foreach (var entry in _archive.Entries)
+            for (var ordinal = 0; ordinal < _entryIndex.Count; ordinal++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var relative = AssetPath.Normalize(entry.FullName);
+                var entry = _entryIndex.GetEntry(ordinal);
+                var reference = _entryIndex.GetReference(ordinal);
+                var relative = reference.Path;
                 if (normalized.Length == 0 || relative.StartsWith(normalized + "/", StringComparison.OrdinalIgnoreCase))
                 {
-                    yield return new SharedAssetEntry(new AssetReference(Id, relative), entry.Size,
+                    yield return new SharedAssetEntry(reference, entry.Size,
                         Provenance: _archive.DisplayPath);
                 }
             }
@@ -111,6 +132,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     }
 
     /// <inheritdoc />
+    /// <remarks>Qualified archive references require their exact original occurrence and matching logical path. References without an occurrence retain legacy first-wins path lookup. Returned streams borrow the matching source lease.</remarks>
     public ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -122,6 +144,10 @@ public sealed class ExploreArchiveSource : IAssetSource
 
         if (_archive is null)
         {
+            if (reference.OccurrenceId is not null)
+            {
+                throw new ArgumentException("The detached ROM source does not contain archive occurrences.", nameof(reference));
+            }
             if (!PathComparer.Equals(reference.Path, DisplayName))
             {
                 throw new FileNotFoundException("The ROM source contains no matching detached entry.", reference.Path);
@@ -130,8 +156,10 @@ public sealed class ExploreArchiveSource : IAssetSource
             return ValueTask.FromResult<Stream>(File.OpenRead(_path));
         }
 
-        var entry = _archive.FindByPath(reference.Path)
-            ?? throw new FileNotFoundException("The archive entry does not exist.", reference.Path);
+        var entry = reference.OccurrenceId is null
+            ? _archive.FindByPath(reference.Path)
+                ?? throw new FileNotFoundException("The archive entry does not exist.", reference.Path)
+            : _entryIndex.Resolve(reference, PathComparer);
         return ValueTask.FromResult(_archive.OpenRead(entry, cancellationToken));
     }
 

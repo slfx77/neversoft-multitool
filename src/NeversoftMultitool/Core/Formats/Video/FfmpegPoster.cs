@@ -14,7 +14,7 @@ internal static class FfmpegPoster
     internal const long MaximumSnapshotBytes = 512L * 1024 * 1024;
 
     /// <summary>Copies the retained source once, validates that copy, then invokes the common timed poster implementation.</summary>
-    /// <param name="source">The folder source retained by the browser's current lease.</param>
+    /// <param name="source">The folder or archive source retained by the browser's current lease.</param>
     /// <param name="reference">The exact source occurrence and relative path.</param>
     /// <param name="originalFileName">The original interpretation name used by the existing format rules.</param>
     /// <param name="cellPixels">The requested square poster bound.</param>
@@ -23,7 +23,7 @@ internal static class FfmpegPoster
     /// <exception cref="NotSupportedException">Tools, the source format or temporary input profile are unavailable.</exception>
     /// <exception cref="InvalidDataException">The selected poster cannot be decoded and validated.</exception>
     /// <exception cref="OperationCanceledException">The current source or thumbnail request is canceled.</exception>
-    internal static async ValueTask<DecodedImage?> ReadAsync(FolderAssetSource source, AssetReference reference,
+    internal static async ValueTask<DecodedImage?> ReadAsync(IAssetSource source, AssetReference reference,
         string originalFileName, int cellPixels, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -42,6 +42,8 @@ internal static class FfmpegPoster
             ffmpeg = Path.GetFullPath(ffmpeg);
             ffprobe = Path.GetFullPath(ffprobe);
             await using var original = await source.OpenReadAsync(reference, cancellationToken).ConfigureAwait(false);
+            if (!original.CanSeek)
+                throw new NotSupportedException("External video posters require a seekable source stream.");
             if (original.Length > MaximumSnapshotBytes)
                 throw new NotSupportedException("Video poster input exceeds the private snapshot disk limit.");
             await using var snapshot = await MediaProcessInputFile.CreateAsync(original, MaximumSnapshotBytes, cancellationToken)

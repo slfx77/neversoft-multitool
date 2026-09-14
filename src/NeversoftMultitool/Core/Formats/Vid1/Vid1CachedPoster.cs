@@ -20,20 +20,27 @@ internal static class Vid1CachedPoster
     }
 
     /// <summary>Delegates protected input, hashing and optional storage to Shared while preserving VID1 decoding.</summary>
-    /// <param name="source">Caller-leased folder source.</param><param name="reference">Exact file occurrence.</param>
+    /// <param name="source">Caller-leased folder or archive source.</param><param name="reference">Exact file occurrence.</param>
     /// <param name="originalFileName">Original VID1 variant basename.</param><param name="cellPixels">Requested pixel bound.</param>
     /// <param name="options">Immutable decoder settings also used in the cache identity.</param>
     /// <param name="cache">Application storage owner.</param><param name="cancellationToken">Request lifetime.</param>
     /// <returns>Owned cached or decoded pixels, or null when no poster is emitted.</returns>
     /// <exception cref="NotSupportedException">The input or VID1 poster profile is not admitted.</exception>
     /// <exception cref="OperationCanceledException">The request was canceled.</exception>
-    internal static ValueTask<DecodedImage?> ReadAsync(FolderAssetSource source, AssetReference reference,
+    /// <remarks>The decoder callback borrows the protected stream and captures the same name and immutable settings as the cache policy.</remarks>
+    internal static ValueTask<DecodedImage?> ReadAsync(IAssetSource source, AssetReference reference,
         string originalFileName, int cellPixels, Vid1DecoderOptions options, ApplicationThumbnailCache cache,
-        CancellationToken cancellationToken = default) =>
-        CachedVideoPoster.ReadAsync(source, reference, originalFileName, cellPixels, CreatePolicy(options), cache,
-            ValidateAsync,
-            (input, size, token) => Vid1Poster.ReadAsync(input, originalFileName, size, size, token, options),
-            cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var policy = CreatePolicy(options);
+        Func<Stream, int, CancellationToken, ValueTask<DecodedImage?>> decode = (input, size, token) =>
+            Vid1Poster.ReadAsync(input, originalFileName, size, size, token, options);
+        return source is FolderAssetSource folder
+            ? CachedVideoPoster.ReadAsync(folder, reference, originalFileName, cellPixels, policy, cache,
+                ValidateAsync, decode, cancellationToken)
+            : CachedVideoPoster.ReadAsync(source, reference, originalFileName, cellPixels, policy, cache,
+                ValidateAsync, decode, cancellationToken);
+    }
 
     /// <summary>Checks the actual protected bytes before a previously cached VID1 poster can be returned.</summary>
     /// <param name="input">Borrowed seekable source at position zero.</param><param name="cancellationToken">Request lifetime.</param>
@@ -46,6 +53,6 @@ internal static class Vid1CachedPoster
         await input.ReadExactlyAsync(signature, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
         if (!signature.AsSpan().SequenceEqual("VID1"u8))
-            throw new NotSupportedException("The loose file is not a VID1 poster source.");
+            throw new NotSupportedException("The selected asset is not a VID1 poster source.");
     }
 }

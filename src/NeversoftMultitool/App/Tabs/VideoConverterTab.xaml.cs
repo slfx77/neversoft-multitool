@@ -353,8 +353,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             _items.Add(entry);
         }
         _sourceReady = true;
-        // Archive posters still need occurrence-aware shared asset references before they can be enabled.
-        await _browser.ReplaceItemsAsync(_items);
+        await _browser.ReplaceItemsAsync(_items, snapshot);
         var archiveName = Path.GetFileName(path);
         MainWindow.Instance?.SetStatus(entries.Count == 0
             ? $"{archiveName}: no video entries."

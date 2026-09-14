@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Settings;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Vid1;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Assets;
@@ -82,9 +83,9 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         _cache = cache;
     }
 
-    /// <summary>Replaces presentation adapters and retains the actual folder snapshot for lazy video posters.</summary>
+    /// <summary>Replaces presentation adapters and retains the actual source snapshot for lazy video posters.</summary>
     /// <param name="entries">The original operation entries in their existing scan order.</param>
-    /// <param name="snapshot">The source being scanned, or null for a legacy or archive scan without streaming admission.</param>
+    /// <param name="snapshot">The source being scanned, or null for a legacy scan without source ownership.</param>
     /// <returns>Completion after obsolete thumbnail workers release their source and new tiles are published.</returns>
     internal async Task ReplaceItemsAsync(IEnumerable<SfdFileEntry> entries, BrowserSnapshot? snapshot = null)
     {
@@ -92,56 +93,76 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         await ClearAsync();
         if (_disposed) return;
         snapshot?.CancellationToken.ThrowIfCancellationRequested();
-        if (snapshot?.Source is FolderAssetSource folder && _cache is { } cache)
+        var items = entries.ToList();
+        var references = new Dictionary<SfdFileEntry, AssetReference>(ReferenceEqualityComparer.Instance);
+        try
         {
-            _lease = snapshot.AcquireLease();
-            var options = Vid1DecoderOptions.Capture();
-            var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
-            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
-                1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
-            _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale);
-            _loader.BeginSession((entry, size, token) => ReadPoster(folder, entry, size, options, cache, token),
-                snapshot.CancellationToken);
+            if (snapshot?.Source is FolderAssetSource or ExploreArchiveSource && _cache is { } cache)
+            {
+                _lease = snapshot.AcquireLease();
+                var source = snapshot.Source;
+                foreach (var entry in items)
+                {
+                    snapshot.CancellationToken.ThrowIfCancellationRequested();
+                    if (SupportsPoster(entry.FileName) &&
+                        VideoPosterReference.TryCreate(source, entry.Source, entry.RelativePath) is { } reference)
+                        references.TryAdd(entry, reference);
+                }
+                var options = Vid1DecoderOptions.Capture();
+                var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
+                var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
+                    1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
+                _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale);
+                _loader.BeginSession((entry, size, token) => references.TryGetValue(entry, out var reference)
+                        ? ReadPoster(source, reference, size, options, cache, token) : null,
+                    snapshot.CancellationToken);
+            }
+            var culture = _localization?.Language.Culture ?? CultureInfo.GetCultureInfo("en-US");
+            var pseudo = _localization?.Language.IsPseudoLocalized == true;
+            var catalog = _localization?.Language.Catalog ?? ExploreStrings.Create(culture);
+            var shared = SharedStrings.Create(culture, pseudo);
+            foreach (var entry in items)
+                _tiles.Add(new VideoBrowserTile(entry, catalog, shared, references.ContainsKey(entry)));
+            _tileMembership.UnionWith(_tiles);
+            _filter.ReplaceItems(_tiles);
+            _gallery.ResetScrollPositions();
         }
-        var culture = _localization?.Language.Culture ?? CultureInfo.GetCultureInfo("en-US");
-        var pseudo = _localization?.Language.IsPseudoLocalized == true;
-        var catalog = _localization?.Language.Catalog ?? ExploreStrings.Create(culture);
-        var shared = SharedStrings.Create(culture, pseudo);
-        foreach (var entry in entries)
-            _tiles.Add(new VideoBrowserTile(entry, catalog, shared, _loader is not null &&
-                entry.Source.FileSystemPath is not null && SupportsPoster(entry.FileName)));
-        _tileMembership.UnionWith(_tiles);
-        _filter.ReplaceItems(_tiles);
-        _gallery.ResetScrollPositions();
+        catch
+        {
+            await ClearAsync();
+            throw;
+        }
     }
 
     /// <summary>Runs the portable cached producer on the dedicated worker; unsupported profiles report unavailable artwork.</summary>
-    /// <param name="source">The folder retained by this session's lease.</param>
-    /// <param name="entry">The exact original file occurrence.</param>
+    /// <param name="source">The folder or archive retained by this session's lease.</param>
+    /// <param name="reference">The captured original occurrence, independent of sorting and filtering.</param>
     /// <param name="size">The requested device-pixel bound.</param>
     /// <param name="options">The fixed decoder settings for this source session.</param>
     /// <param name="cache">The window's optional persistent storage owner.</param>
     /// <param name="token">The worker token canceled with the source or gallery.</param>
     /// <returns>An owned fitted poster, or null when this adapter cannot produce one.</returns>
-    private static DecodedImage? ReadPoster(FolderAssetSource source, SfdFileEntry entry, int size,
+    private static DecodedImage? ReadPoster(IAssetSource source, AssetReference reference, int size,
         Vid1DecoderOptions options, ApplicationThumbnailCache cache, CancellationToken token)
     {
         try
         {
-            var reference = new AssetReference(source.Id, entry.RelativePath);
-            var extension = Path.GetExtension(entry.FileName);
-            var operation = extension.Equals(".str", StringComparison.OrdinalIgnoreCase)
-                ? StrCachedPoster.ReadAsync(source, reference, entry.FileName, size, cache, token)
-                : extension.Equals(".vid", StringComparison.OrdinalIgnoreCase)
-                    ? Vid1CachedPoster.ReadAsync(source, reference, entry.FileName, size, options, cache, token)
-                    : FfmpegPoster.ReadAsync(source, reference, entry.FileName, size, token);
+            var originalFileName = reference.Path[(reference.Path.LastIndexOf('/') + 1)..];
+            var extension = Path.GetExtension(originalFileName);
+            ValueTask<DecodedImage?> operation;
+            if (extension.Equals(".str", StringComparison.OrdinalIgnoreCase))
+                operation = StrCachedPoster.ReadAsync(source, reference, originalFileName, size, cache, token);
+            else if (extension.Equals(".vid", StringComparison.OrdinalIgnoreCase))
+                operation = Vid1CachedPoster.ReadAsync(source, reference, originalFileName, size, options, cache, token);
+            else
+                operation = FfmpegPoster.ReadAsync(source, reference, originalFileName, size, token);
             return operation.AsTask().GetAwaiter().GetResult();
         }
         catch (NotSupportedException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
     }
 
-    /// <summary>Admits the poster adapters implemented for retained loose-file sources without reading media on the UI thread.</summary>
+    /// <summary>Admits implemented poster formats without reading media on the UI thread.</summary>
     /// <param name="fileName">The original filename, without performing a payload read on the UI thread.</param>
     /// <returns>Whether realization can request managed or external decoding; worker validation checks tools and content.</returns>
     private static bool SupportsPoster(string fileName)
