@@ -29,7 +29,8 @@ Core instead of GUI method bodies. Existing preview helpers delegate to it.
 
 The GUI captures checked source occurrences before execution; later checking,
 searching or changing destinations does not alter that job. It retains the actual
-loose-file Explore `BrowserLease` independently of browsing cancellation. The
+Explore `BrowserLease` independently of browsing cancellation for both loose files
+and the original archive entry occurrences. The
 existing `OperationCoordinator` rejects obsolete progress and terminal callbacks.
 Per-file completion also rejects delayed progress from a finished item. The
 execution task is published before row notifications can reenter activation or
@@ -37,10 +38,27 @@ shutdown. Cancellation keeps conversion busy until the worker terminates. Window
 shutdown cancels and awaits that retained task before releasing job ownership.
 Cancellation no longer falls through to a 100-percent "Converted" summary.
 
-Archive conversion still borrows the separately opened legacy `ArchiveAssetBackend`
-and uses existing whole-payload reads. Keeping those source references in the job
-does not repair that backend's ownership or make it the Explore snapshot's source.
-Archive streaming and explicit backend retirement remain outstanding. This
+Archive discovery now borrows a lazy legacy adapter over the filesystem already
+owned by the window's `ExploreArchiveSource`. It preserves the existing legacy
+format gate. Membership requires the same filesystem and original entry object;
+a duplicate path or fabricated entry does not establish ownership. Discovery,
+preview preparation and conversion each retain their own actual source lease.
+The job's cancellation remains independent from browsing cancellation.
+
+Preview preparation publishes its whole task before native callbacks, including
+direct STR/VID decoding and fallback conversion. New selection cancels and drains
+the predecessor; clear and shutdown drain the complete chain before native
+teardown. Pane shutdown attempts all independent controller drains even when one
+cleanup fails. Workspace shutdown retires its session and waits for an active
+source scan to release its gate before completing. These are source-reviewed
+implementations; native lifecycle acceptance remains outstanding.
+
+Archive preview keys now distinguish original entry ordinals and raw metadata.
+They exclude transient source generations so reopening an unchanged archive can
+reuse its persistent converted video. They are not content hashes and do not yet fully invalidate companion changes.
+Archive posters remain disabled because the shared path-based asset reference
+cannot distinguish duplicate occurrences. Whole-payload archive staging, direct
+STR/VID materialization and broader bounded streaming remain outstanding. This
 increment also retains application-owned job controls and status strings; broader
 shared presentation, live localization and audio/other-command operation adoption
 are unfinished. Source leases preserve resource lifetime, not immutable external
@@ -49,7 +67,12 @@ filesystem contents. Existing output transactions remain converter-owned.
 Validation is split deliberately. Ten new Shared and six new NMT portable cases exercise
 ordered execution, exact-token cancellation, request/result identities and
 retained successful outputs. Existing CLI, converter cancellation and output-stem
-regression tests remain unchanged. Source/callable reviews accompany the changes.
+regression tests remain unchanged. Five further archive ownership cases cover
+original duplicate entries, foreign/fabricated identities, independent job leases
+across source replacement, and nonlegacy rejection without closing a borrowed
+filesystem. All these new cases remain unrun. Source/callable reviews accompany
+the changes; the archive ownership and preview reviews supersede the earlier
+batch review for their changed files without rewriting historical evidence.
 The portable application and test project compiled at
 `bd7d7c0eae5d2a8269285bb6dfc6ffa125be6aaf` with Shared
 `99a2568e726a92b16b4f4efdcd4b794cd90bb45c`: zero errors and 772 warnings.
@@ -58,6 +81,11 @@ on September 13, 2026. Fourteen findings in the new adapter/test files have been
 corrected in source; the corresponding new GUI controller statements also use
 braces. Current source requires a fresh build. The retained earlier payload does
 not verify these corrections. Other actionable warnings remain outstanding.
+
+A subsequent exact-source build request for application `fa0c3c72` and Shared
+`e283a950` timed out before SDK execution, with 0.473 GiB free memory at admission.
+That receipt does not verify the later archive ownership changes. No additional
+SDK request was made for the new changes while memory remained below the gate.
 
 Both focused test requests timed out below the coordinator's 4 GiB free-memory
 admission threshold; no tests ran. Native GUI cancellation, reentrancy, source

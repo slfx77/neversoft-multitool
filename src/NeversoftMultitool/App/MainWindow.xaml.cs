@@ -99,7 +99,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync),
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync),
             ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync),
-            ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync, VideoConverterTabContent.LoadExploreFolderAsync),
+            ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
+                VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
+                VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync),
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync),
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync),
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync)

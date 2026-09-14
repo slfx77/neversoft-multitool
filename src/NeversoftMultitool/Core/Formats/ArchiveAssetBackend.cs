@@ -52,6 +52,17 @@ public sealed class ArchiveAssetBackend
         return TryOpenCore(path, false);
     }
 
+    /// <summary>Wraps an existing filesystem only when its type belongs to the legacy enumerable archive set.</summary>
+    /// <param name="fileSystem">The filesystem retained by its existing owner; this method never disposes it.</param>
+    /// <returns>A borrowed backend over the same entry objects, or null without closing an unsupported filesystem.</returns>
+    /// <exception cref="ArgumentNullException">The filesystem is null.</exception>
+    /// <remarks>The caller must retain the actual source lease throughout enumeration and every dependent read.</remarks>
+    internal static ArchiveAssetBackend? TryBorrowLegacy(IArchiveFileSystem fileSystem)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        return LegacyEnumerableTypes.Contains(fileSystem.Type) ? new ArchiveAssetBackend(fileSystem) : null;
+    }
+
     /// <summary>
     ///     Opens the ordinary tab-enumerable archive set plus CUT containers.
     ///     CUT is opt-in because most tabs intentionally treat cutscene members

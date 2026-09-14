@@ -1,5 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Browsing;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
@@ -12,7 +15,8 @@ using NeversoftMultitool.Core.Formats.Vid1;
 
 namespace NeversoftMultitool;
 
-internal sealed class VideoConverterTabPreviewController : IDisposable
+/// <summary>Owns native preview preparation, source leases and retirement on the UI thread.</summary>
+internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDisposable
 {
     private static readonly TimeSpan CacheMaxAge = TimeSpan.FromDays(30);
 
@@ -21,7 +25,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     private bool _disposed;
     private MediaPlayer? _mediaPlayer;
     private CancellationTokenSource? _previewCts;
-    private Task? _previewTask;
+    private Task _previewTask = Task.CompletedTask;
+    private Task? _disposeTask;
+    private long _previewGeneration;
     private readonly bool _tracePlayback = Environment.GetEnvironmentVariable("NMT_VID_STARTUP_TRACE") is "1" or "buffered";
     private readonly List<PlaybackTrace>? _bufferedPlaybackTrace =
         Environment.GetEnvironmentVariable("NMT_VID_STARTUP_TRACE") == "buffered" ? new(512) : null;
@@ -69,19 +75,20 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
     }
 
-    public void Dispose()
+    /// <summary>Stops playback immediately and observes asynchronous shutdown for legacy owners.</summary>
+    public void Dispose() => _ = ObserveRetirementAsync(DisposeAsync().AsTask());
+
+    /// <summary>Cancels and drains every accepted preparation before source ownership is released.</summary>
+    /// <returns>The retained shutdown task on repeated calls.</returns>
+    public ValueTask DisposeAsync()
     {
         if (_disposed)
         {
-            return;
+            return new ValueTask(_disposeTask ?? _previewTask);
         }
-
         _disposed = true;
-        StopPlayback();
-        _previewCts?.Cancel();
-        _previewCts?.Dispose();
-        _previewCts = null;
-        _previewTask = null;
+        _disposeTask = RetirePreviewAsync(clearShell: false);
+        return new ValueTask(_disposeTask);
     }
 
     /// <summary>
@@ -108,59 +115,122 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         return staged;
     }
 
-    public async Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable)
+    /// <summary>Accepts the latest selection and acquires its source lease before any asynchronous work.</summary>
+    /// <param name="entry">The selected occurrence; archive entries require their actual snapshot.</param>
+    /// <param name="ffmpegAvailable">The captured fallback capability.</param>
+    /// <param name="snapshot">The source owner, or null for standalone loose-file previews.</param>
+    /// <returns>The entire preparation and cleanup task, including direct STR and VID1 creation.</returns>
+    public Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot = null)
     {
+        ArgumentNullException.ThrowIfNull(entry);
         if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+        BrowserLease? lease;
+        try { lease = snapshot?.AcquireLease(); }
+        catch (InvalidOperationException)
+        {
+            // A queued selection from a retired source cannot replace the current preview.
+            return Task.CompletedTask;
+        }
+        long? autoplay = _view.VideoPlayer.IsPresentationActive ? _view.VideoPlayer.PresentationVersion : null;
+        var cancellation = snapshot is null ? new CancellationTokenSource()
+            : CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
+        var previousCancellation = _previewCts;
+        var previousTask = _previewTask;
+        var generation = checked(++_previewGeneration);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewCts = cancellation;
+        _previewTask = completion.Task;
+        _ = CompletePreparationAsync(RunPreviewAsync(entry, ffmpegAvailable, snapshot, lease, autoplay,
+            generation, cancellation, previousTask, previousCancellation), completion);
+        return completion.Task;
+    }
+
+    /// <summary>Transfers terminal state only after the complete retained operation has finished.</summary>
+    /// <param name="execution">The owned operation.</param><param name="completion">Its prepublished completion owner.</param>
+    /// <returns>Completion after observing and transferring success, cancellation or failure.</returns>
+    private static async Task CompletePreparationAsync(Task execution, TaskCompletionSource completion)
+    {
+        try
+        {
+            await execution.ConfigureAwait(false);
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException exception) { completion.TrySetCanceled(exception.CancellationToken); }
+        catch (Exception exception) { completion.TrySetException(exception); }
+    }
+
+    /// <summary>Serializes preparation behind its predecessor while retaining source ownership through all cleanup.</summary>
+    /// <param name="entry">The accepted occurrence.</param><param name="ffmpegAvailable">The fallback capability.</param>
+    /// <param name="snapshot">The matching source.</param><param name="lease">The already acquired source lease.</param>
+    /// <param name="autoplay">The original pane activation, never refreshed after an await.</param>
+    /// <param name="generation">The preview identity.</param><param name="cancellation">The source-linked token owner.</param>
+    /// <param name="previousTask">The complete predecessor.</param><param name="previousCancellation">Its cancellation owner.</param>
+    /// <returns>Completion after materialization/conversion and source release.</returns>
+    private async Task RunPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot,
+        BrowserLease? lease, long? autoplay, long generation, CancellationTokenSource cancellation,
+        Task previousTask, CancellationTokenSource? previousCancellation)
+    {
+        var token = cancellation.Token;
+        try
+        {
+            var priorCancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
+            try { StopPlayback(); }
+            finally { await ObserveRetirementAsync(Task.WhenAll(previousTask, priorCancellation)); }
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentPreview(generation, token))
+            {
+                return;
+            }
+            if (entry.Source is ArchiveAssetSource archiveEntry &&
+                (snapshot?.Source is not ExploreArchiveSource archive || !archive.Owns(archiveEntry)))
+            {
+                throw new InvalidOperationException("The archive entry does not belong to this preview source.");
+            }
+            await PreparePreviewAsync(entry, ffmpegAvailable, autoplay, generation, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception exception) { ShowCurrentPreviewError(generation, token, $"Preview error: {exception.Message}"); }
+        finally
+        {
+            if (ReferenceEquals(_previewCts, cancellation))
+            {
+                _previewCts = null;
+            }
+            cancellation.Dispose();
+            if (lease is not null)
+            {
+                await lease.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>Prepares direct or converted native media under the caller's complete operation lifetime.</summary>
+    /// <param name="entry">The validated occurrence.</param><param name="ffmpegAvailable">The captured fallback capability.</param>
+    /// <param name="autoplayVersion">Captured activation.</param>
+    /// <param name="generation">The current preview identity.</param><param name="token">The source-linked token.</param>
+    /// <returns>Completion after staging and decoding/conversion have finished.</returns>
+    private async Task PreparePreviewAsync(SfdFileEntry entry, bool ffmpegAvailable,
+        long? autoplayVersion, long generation, CancellationToken token)
+    {
+        if (!IsCurrentPreview(generation, token))
         {
             return;
         }
-        long? autoplayVersion = _view.VideoPlayer.IsPresentationActive ? _view.VideoPlayer.PresentationVersion : null;
-
-        var previousCts = _previewCts;
-        if (previousCts != null)
-        {
-            _previewCts = null;
-            await previousCts.CancelAsync();
-            previousCts.Dispose();
-        }
-
-        if (_previewTask is { IsCompleted: false } previousTask)
-        {
-            try
-            {
-                await previousTask;
-            }
-            catch
-            {
-                // Expected when switching selection while a preview conversion is in flight.
-            }
-        }
-
-        // A departed pane can finish preparing a manual preview, but its captured autoplay intent remains retired.
-        if (_disposed)
-        {
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        _previewCts = cts;
-        // Snapshot the token before any await: tab teardown disposes _previewCts
-        // (this same object) mid-flight, and the CancellationTokenSource.Token
-        // GETTER throws ObjectDisposedException â€” the token struct stays safe.
-        var token = cts.Token;
-
-        StopPlayback();
         ShowPreviewShell(entry);
 
         string previewPath;
         ArchiveVideoTempFile? stagedPreview;
         try
         {
+            token.ThrowIfCancellationRequested();
             stagedPreview = PreparePreviewPath(entry, out previewPath);
         }
         catch (Exception ex)
         {
-            ShowPreviewError($"Preview prep failed: {ex.Message}");
+            ShowCurrentPreviewError(generation, token, $"Preview prep failed: {ex.Message}");
             return;
         }
 
@@ -168,27 +238,28 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         // fallback conversion moves the result to the cache. The archive stage
         // is therefore needed only until this preview attempt completes.
         using var previewStage = stagedPreview;
+        token.ThrowIfCancellationRequested();
 
         if (OrdinalIsStr(entry.FileName)
-            && await TryStartDirectStrPlaybackAsync(previewPath, autoplayVersion, token))
+            && await TryStartDirectStrPlaybackAsync(previewPath, autoplayVersion, generation, token))
         {
             return;
         }
 
         if (OrdinalIsVid(entry.FileName)
-            && await TryStartDirectVidPlaybackAsync(previewPath, autoplayVersion, token))
+            && await TryStartDirectVidPlaybackAsync(previewPath, autoplayVersion, generation, token))
         {
             return;
         }
 
-        if (token.IsCancellationRequested || _disposed)
+        if (!IsCurrentPreview(generation, token))
         {
             return;
         }
 
         if (!ffmpegAvailable)
         {
-            ShowPreviewError("ffmpeg required for preview");
+            ShowCurrentPreviewError(generation, token, "ffmpeg required for preview");
             return;
         }
 
@@ -215,6 +286,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                         scratchDir,
                         cancellationToken: token,
                         previewQuality: true);
+                    token.ThrowIfCancellationRequested();
                     if (!result.Success || result.OutputPath == null)
                     {
                         return null;
@@ -236,7 +308,6 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                     }
                 }
             }, token);
-            _previewTask = conversionTask;
 
             try
             {
@@ -248,17 +319,17 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             }
             catch (Exception ex)
             {
-                if (token.IsCancellationRequested)
+                if (!IsCurrentPreview(generation, token))
                 {
                     return;
                 }
 
-                ShowPreviewError($"Preview error: {ex.Message}");
+                ShowCurrentPreviewError(generation, token, $"Preview error: {ex.Message}");
                 return;
             }
         }
 
-        if (token.IsCancellationRequested)
+        if (!IsCurrentPreview(generation, token))
         {
             return;
         }
@@ -266,36 +337,86 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         _view.PreviewLoading.IsActive = false;
         if (mp4Path != null && File.Exists(mp4Path))
         {
-            StartPlayback(MediaSource.CreateFromUri(new Uri(mp4Path)), autoplayVersion);
+            StartPlayback(MediaSource.CreateFromUri(new Uri(mp4Path)), autoplayVersion, generation, token);
             return;
         }
 
-        ShowPreviewError("Failed to convert for preview");
+        ShowCurrentPreviewError(generation, token, "Failed to convert for preview");
     }
 
-    public void ClearPreview()
+    /// <summary>Stops playback immediately and observes retirement for legacy synchronous callers.</summary>
+    public void ClearPreview() => _ = ObserveRetirementAsync(ClearPreviewAsync());
+
+    /// <summary>Clears the current presentation and drains its complete preparation chain.</summary>
+    /// <returns>The retained retirement task; its completion cannot clear a later selection.</returns>
+    public Task ClearPreviewAsync() => _disposed ? _disposeTask ?? _previewTask : RetirePreviewAsync(clearShell: true);
+
+    /// <summary>Publishes retirement before native callbacks can reenter selection or shutdown.</summary>
+    /// <param name="clearShell">Whether to restore the empty presentation.</param><returns>The retained cleanup task.</returns>
+    private Task RetirePreviewAsync(bool clearShell)
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        StopPlayback();
-        _previewCts?.Cancel();
-        _previewTask = null;
-
-        _view.PreviewLoading.IsActive = false;
-        _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
-        _view.PreviewFileNameText.Text = string.Empty;
-        _view.PreviewInfoText.Text = string.Empty;
-        _view.PreviewErrorText.Visibility = Visibility.Collapsed;
+        var previousTask = _previewTask;
+        var previousCancellation = _previewCts;
+        var generation = checked(++_previewGeneration);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewCts = null;
+        _previewTask = completion.Task;
+        _ = CompletePreparationAsync(RunRetirementAsync(previousTask, previousCancellation, generation, clearShell), completion);
+        return completion.Task;
     }
 
-    /// <summary>
-    ///     Cache key = source identity: path + length + mtime for filesystem
-    ///     files (re-converts when the file changes), display path + size for
-    ///     archive entries (their preview temp paths are per-session GUIDs).
-    /// </summary>
+    /// <summary>Stops the player immediately, then waits for the full preceding operation and cancellation callbacks.</summary>
+    /// <param name="previousTask">The preparation chain.</param><param name="previousCancellation">Its current cancellation owner.</param>
+    /// <param name="generation">The empty-state identity.</param><param name="clearShell">Whether to reset the active controls.</param>
+    /// <returns>Completion after source ownership has drained, including unexpected cleanup failures.</returns>
+    private async Task RunRetirementAsync(Task previousTask, CancellationTokenSource? previousCancellation,
+        long generation, bool clearShell)
+    {
+        var cancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
+        try
+        {
+            StopPlayback();
+            if (clearShell && !_disposed && generation == _previewGeneration)
+            {
+                _view.PreviewLoading.IsActive = false;
+                _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
+                _view.PreviewFileNameText.Text = string.Empty;
+                _view.PreviewInfoText.Text = string.Empty;
+                _view.PreviewErrorText.Visibility = Visibility.Collapsed;
+            }
+        }
+        finally { await Task.WhenAll(previousTask, cancellation); }
+    }
+
+    /// <summary>Observes asynchronous failures without discarding the task retained by the controller.</summary>
+    /// <param name="retirement">The already-started cleanup.</param><returns>Completion after any failure is recorded.</returns>
+    private static async Task ObserveRetirementAsync(Task retirement)
+    {
+        try { await retirement; }
+        catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video preview retirement failed: {0}", exception); }
+    }
+
+    /// <summary>Checks selection identity and source cancellation before updating native controls.</summary>
+    /// <param name="generation">The accepted preview identity.</param><param name="token">Its source-linked token.</param>
+    /// <returns>True only while this is the current live preview.</returns>
+    private bool IsCurrentPreview(long generation, CancellationToken token)
+        => !_disposed && generation == _previewGeneration && !token.IsCancellationRequested;
+
+    /// <summary>Shows failures only for the current selection so retired sources cannot replace its status.</summary>
+    /// <param name="generation">The preview identity.</param><param name="token">Its source-linked token.</param>
+    /// <param name="message">The existing user-facing failure text.</param>
+    private void ShowCurrentPreviewError(long generation, CancellationToken token, string message)
+    {
+        if (IsCurrentPreview(generation, token))
+        {
+            ShowPreviewError(message);
+        }
+    }
+
+    /// <summary>Preserves loose-file cache keys while separating original archive entry occurrences.</summary>
+    /// <param name="entry">The validated occurrence.</param>
+    /// <returns>The existing persistent MP4 cache location with a versioned archive identity.</returns>
+    /// <remarks>Raw archive metadata is not a content hash. Companion changes and non-file backends still need a complete persistent invalidation policy.</remarks>
     private string GetPreviewCachePath(SfdFileEntry entry)
     {
         string identity;
@@ -304,11 +425,36 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             var info = new FileInfo(filePath);
             identity = $"{filePath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
         }
+        else if (entry.Source is ArchiveAssetSource source)
+        {
+            var ordinal = -1;
+            for (var index = 0; index < source.Backend.Entries.Count; index++)
+            {
+                if (ReferenceEquals(source.Entry, source.Backend.Entries[index]))
+                {
+                    ordinal = index;
+                    break;
+                }
+            }
+            if (ordinal < 0)
+            {
+                throw new InvalidOperationException("The preview occurrence is absent from its archive table.");
+            }
+            var outer = new FileInfo(source.Backend.ArchivePath);
+            identity = JsonSerializer.Serialize(new
+            {
+                Version = "nmt-archive-preview-v2", source.Backend.ArchivePath, source.Backend.DisplayPath,
+                EntryPath = source.Entry.FullName, Ordinal = ordinal, source.Entry.Offset, source.Entry.Size,
+                source.Entry.CompressedSize, source.Entry.IsCompressed, source.Entry.InCompanion,
+                source.Entry.Crc, source.Entry.PakTypeHash, source.Entry.PakAssetChecksum,
+                ArchiveType = source.Backend.Type, OuterLength = outer.Exists ? (long?)outer.Length : null,
+                OuterModified = outer.Exists ? (long?)outer.LastWriteTimeUtc.Ticks : null
+            });
+        }
         else
         {
             identity = $"{entry.FilePath}|{entry.SizeDisplay}";
         }
-
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
         return Path.Combine(_cacheDir, $"{hash}.mp4");
     }
@@ -350,7 +496,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     private static bool OrdinalIsVid(string fileName)
         => fileName.EndsWith(".vid", StringComparison.OrdinalIgnoreCase);
 
-    private async Task<bool> TryStartDirectStrPlaybackAsync(string filePath, long? autoplayVersion, CancellationToken cancellationToken)
+    /// <summary>Retains direct STR materialization and rejects media completed for a retired selection.</summary>
+    /// <param name="filePath">The retained loose or staged input.</param><param name="autoplayVersion">Captured activation.</param>
+    /// <param name="generation">The selected preview.</param><param name="cancellationToken">The source-linked token.</param>
+    /// <returns>True when this selection accepts direct playback; false preserves the existing fallback path.</returns>
+    private async Task<bool> TryStartDirectStrPlaybackAsync(string filePath, long? autoplayVersion, long generation, CancellationToken cancellationToken)
     {
         try
         {
@@ -361,13 +511,14 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             }
 
             var mediaSource = await Task.Run(() => StrMediaSource.Create(strData), cancellationToken);
-            if (cancellationToken.IsCancellationRequested || mediaSource == null)
+            if (!IsCurrentPreview(generation, cancellationToken) || mediaSource == null)
             {
+                mediaSource?.Dispose();
                 return false;
             }
 
             _view.PreviewLoading.IsActive = false;
-            StartPlayback(mediaSource, autoplayVersion);
+            StartPlayback(mediaSource, autoplayVersion, generation, cancellationToken);
             return true;
         }
         catch (OperationCanceledException)
@@ -380,7 +531,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
     }
 
-    private async Task<bool> TryStartDirectVidPlaybackAsync(string filePath, long? autoplayVersion, CancellationToken cancellationToken)
+    /// <summary>Retains direct VID materialization and rejects media completed for a retired selection.</summary>
+    /// <param name="filePath">The retained loose or staged input.</param><param name="autoplayVersion">Captured activation.</param>
+    /// <param name="generation">The selected preview.</param><param name="cancellationToken">The source-linked token.</param>
+    /// <returns>True when this selection accepts direct playback; false preserves the existing fallback path.</returns>
+    private async Task<bool> TryStartDirectVidPlaybackAsync(string filePath, long? autoplayVersion, long generation, CancellationToken cancellationToken)
     {
         try
         {
@@ -390,14 +545,14 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                 return (Source: source, Stream: stream);
             }, cancellationToken);
             var mediaSource = prepared.Source;
-            if (cancellationToken.IsCancellationRequested || mediaSource == null)
+            if (!IsCurrentPreview(generation, cancellationToken) || mediaSource == null)
             {
                 mediaSource?.Dispose();
                 return false;
             }
 
             _view.PreviewLoading.IsActive = false;
-            StartPlayback(mediaSource, autoplayVersion, prepared.Stream);
+            StartPlayback(mediaSource, autoplayVersion, generation, cancellationToken, prepared.Stream);
             return true;
         }
         catch (OperationCanceledException)
@@ -437,15 +592,24 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     }
 
     /// <summary>Retains the decoded media source and autoplay policy with stock WinUI transport controls.</summary>
-    private void StartPlayback(MediaSource source, long? autoplayVersion, Vid1MediaSource? nativeStream = null)
+    /// <param name="source">The prepared source transferred to the player or disposed when stale.</param>
+    /// <param name="autoplayVersion">The original pane activation.</param><param name="generation">The preview identity.</param>
+    /// <param name="cancellationToken">Its source-linked token.</param><param name="nativeStream">The existing VID1 seek adapter.</param>
+    private void StartPlayback(MediaSource source, long? autoplayVersion, long generation,
+        CancellationToken cancellationToken, Vid1MediaSource? nativeStream = null)
     {
-        if (_disposed)
+        if (!IsCurrentPreview(generation, cancellationToken))
         {
             source.Dispose();
             return;
         }
 
         StopPlayback();
+        if (!IsCurrentPreview(generation, cancellationToken))
+        {
+            source.Dispose();
+            return;
+        }
         _mediaPlayer = new MediaPlayer { Volume = _view.VideoPlayer.Volume };
         _mediaPlayer.MediaOpened += MediaPlayer_MediaOpened;
         if (nativeStream is not null)
@@ -465,6 +629,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
         _mediaPlayer.Source = source;
         _view.VideoPlayer.SetPlayer(_mediaPlayer);
+        if (!IsCurrentPreview(generation, cancellationToken))
+        {
+            return;
+        }
         if (_tracePlayback)
         {
             _traceTemplateScans = 0;
@@ -472,7 +640,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             TraceTransportLayoutUpdated(null, null);
         }
         _view.VideoPlaceholderPanel.Visibility = Visibility.Collapsed;
-        if (_view.VideoPlayer.IsPresentationActive && autoplayVersion == _view.VideoPlayer.PresentationVersion)
+        if (IsCurrentPreview(generation, cancellationToken) && _view.VideoPlayer.IsPresentationActive &&
+            autoplayVersion == _view.VideoPlayer.PresentationVersion)
         {
             _mediaPlayer.Play();
         }

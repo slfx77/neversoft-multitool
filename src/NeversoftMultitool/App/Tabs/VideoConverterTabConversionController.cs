@@ -3,6 +3,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
@@ -10,7 +11,7 @@ using Slfx77.Multitool.Core.Operations;
 namespace NeversoftMultitool;
 
 /// <summary>Owns the video pane's shared batch job, source lease and guarded native progress publication.</summary>
-/// <remarks>Entry points run on the pane's UI thread. Legacy archive sources remain borrowed from their existing backend.</remarks>
+/// <remarks>Entry points run on the pane's UI thread. Archive entries must belong to the retained Explore source.</remarks>
 internal sealed class VideoConverterTabConversionController : IDisposable, IAsyncDisposable
 {
     private readonly OperationCoordinator _operations = new();
@@ -21,10 +22,10 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
 
     /// <summary>Cancels the exact owned job and waits for converters, source leases and UI cleanup to finish.</summary>
     /// <returns>The retained execution task, including any unexpected converter failure.</returns>
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        Dispose();
-        return new ValueTask(_activeTask);
+        try { Dispose(); }
+        finally { await _activeTask; }
     }
 
     /// <summary>Captures checked rows once and starts a job only after the prior job has finished unwinding.</summary>
@@ -34,7 +35,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
-    /// <param name="snapshot">The actual loose-file Explore snapshot, or null for legacy archive/standalone entry points.</param>
+    /// <param name="snapshot">The actual Explore snapshot; null is supported only for standalone loose files.</param>
     /// <returns>The retained task; concurrent activation observes the existing job instead of duplicating output writes.</returns>
     public Task ConvertAsync(IReadOnlyList<SfdFileEntry> entries, string outputDir, DispatcherQueue dispatcher,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot = null)
@@ -89,12 +90,20 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
-    /// <param name="snapshot">The actual loose-file source owner; its browsing token is not linked to this independent job.</param>
+    /// <param name="snapshot">The actual source owner; its browsing token is not linked to this independent job.</param>
     /// <returns>Completion after the worker and all source ownership have ended.</returns>
     private async Task RunAsync(SfdFileEntry[] items, string outputDir, DispatcherQueue dispatcher,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot)
     {
         await using var sourceLease = snapshot?.AcquireLease();
+        foreach (var item in items)
+        {
+            if (item.Source is ArchiveAssetSource archiveEntry
+                && (snapshot?.Source is not ExploreArchiveSource owner || !owner.Owns(archiveEntry)))
+            {
+                throw new InvalidOperationException("An archive conversion must retain the source that owns its entry.");
+            }
+        }
         var operation = _operations.Begin();
         var token = operation.Token;
         var completedIndex = -1;

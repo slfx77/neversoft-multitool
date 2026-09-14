@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Assets;
 using SharedAssetEntry = Slfx77.Multitool.Core.Assets.AssetEntry;
 
@@ -9,6 +10,8 @@ namespace NeversoftMultitool.Core.Formats;
 public sealed class ExploreArchiveSource : IAssetSource
 {
     private readonly IArchiveFileSystem? _archive;
+    private readonly Lazy<ArchiveAssetBackend?> _legacyBackend;
+    private readonly Lazy<HashSet<ArchiveEntry>> _entryMembership;
     private readonly string _path;
     private bool _disposed;
 
@@ -25,6 +28,8 @@ public sealed class ExploreArchiveSource : IAssetSource
         Id = new Uri(_path).AbsoluteUri;
         DisplayName = Path.GetFileName(_path);
         _archive = ArchiveFileSystem.TryOpen(_path);
+        _legacyBackend = new Lazy<ArchiveAssetBackend?>(CreateLegacyBackend);
+        _entryMembership = new Lazy<HashSet<ArchiveEntry>>(CreateEntryMembership);
     }
 
     /// <inheritdoc />
@@ -35,6 +40,43 @@ public sealed class ExploreArchiveSource : IAssetSource
 
     /// <inheritdoc />
     public StringComparer PathComparer => StringComparer.OrdinalIgnoreCase;
+
+    /// <summary>Returns one legacy adapter borrowing this source's already opened archive filesystem.</summary>
+    /// <returns>The retained borrowed backend, or null for raw inputs and nonlegacy archive types.</returns>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    /// <remarks>Callers retain this source's BrowserLease until scanning, previewing or conversion has finished; only this source disposes the filesystem.</remarks>
+    internal ArchiveAssetBackend? BorrowLegacyBackend()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _legacyBackend.Value;
+    }
+
+    /// <summary>Checks the actual filesystem and original entry occurrence without resolving names or paths.</summary>
+    /// <param name="source">The archive entry source captured by an application workflow.</param>
+    /// <returns>True only for this filesystem and an entry object in its original table.</returns>
+    /// <exception cref="ArgumentNullException">The entry source is null.</exception>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    /// <remarks>A lazy reference-identity set makes subsequent checks independent of archive size. Callers hold the matching source lease while validating and reading.</remarks>
+    internal bool Owns(ArchiveAssetSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return ReferenceEquals(_archive, source.Backend.FileSystem) && _entryMembership.Value.Contains(source.Entry);
+    }
+
+    /// <summary>Creates the borrowed backend once without reopening or transferring ownership of its filesystem.</summary>
+    /// <returns>A legacy adapter or null when the source has no eligible archive.</returns>
+    private ArchiveAssetBackend? CreateLegacyBackend()
+    {
+        return _archive is null ? null : ArchiveAssetBackend.TryBorrowLegacy(_archive);
+    }
+
+    /// <summary>Indexes the existing entry objects once, preserving duplicate names as distinct occurrences.</summary>
+    /// <returns>A reference-identity set containing this archive's original entries, or an empty set for raw inputs.</returns>
+    private HashSet<ArchiveEntry> CreateEntryMembership()
+    {
+        return new HashSet<ArchiveEntry>(_archive?.Entries ?? [], ReferenceEqualityComparer.Instance);
+    }
 
     /// <inheritdoc />
     public async IAsyncEnumerable<SharedAssetEntry> EnumerateAsync(string? prefix = null,

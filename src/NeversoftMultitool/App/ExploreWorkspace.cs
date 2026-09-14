@@ -32,6 +32,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     private string? _path;
     private bool _archive;
     private bool _disposed;
+    private Task? _disposeTask;
 
     /// <summary>Reparents native views before the window loads so preview controls retain their lifetime.</summary>
     public ExploreWorkspace(MainWindow window, Grid originalParent, Dictionary<string, ExploreView> views,
@@ -131,6 +132,10 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
 
             SetBusy(true);
             source = archive ? await Task.Run<IAssetSource>(() => new ExploreArchiveSource(path)) : new FolderAssetSource(path);
+            if (_disposed)
+            {
+                return;
+            }
             try
             {
                 await _session.ReplaceAsync(source);
@@ -139,9 +144,16 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             {
                 // Publication transfers ownership before retiring the previous source.
                 // Keep the new source usable even if an old cancellation callback fails.
-                _window.SetLocalizedStatus("Status.SourceCleanup", exception.Message);
+                if (!_disposed)
+                {
+                    _window.SetLocalizedStatus("Status.SourceCleanup", exception.Message);
+                }
             }
             source = null;
+            if (_disposed)
+            {
+                return;
+            }
             _path = Path.GetFullPath(path);
             _archive = archive;
             _sourceToolbar.SourcePath = _path;
@@ -150,6 +162,10 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             foreach (var view in _views.Values)
             {
                 await view.ResetAsync();
+                if (_disposed)
+                {
+                    return;
+                }
                 if (view.Content.FindName("InputPathText") is TextBox input)
                 {
                     input.Text = _path;
@@ -161,17 +177,31 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException
                                              or UnauthorizedAccessException or OperationCanceledException)
         {
-            _window.SetLocalizedStatus("Status.SourceOpen", exception.Message);
+            if (!_disposed)
+            {
+                _window.SetLocalizedStatus("Status.SourceOpen", exception.Message);
+            }
         }
         finally
         {
-            if (source is not null && !ReferenceEquals(_session.Current?.Source, source))
+            try
             {
-                await source.DisposeAsync();
+                if (source is not null && !ReferenceEquals(_session.Current?.Source, source))
+                {
+                    await source.DisposeAsync();
+                }
             }
-
-            SetBusy(false);
-            _loadGate.Release();
+            finally
+            {
+                try
+                {
+                    if (!_disposed)
+                    {
+                        SetBusy(false);
+                    }
+                }
+                finally { _loadGate.Release(); }
+            }
         }
     }
 
@@ -212,19 +242,49 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Retires the session when the window closes without disposing a source retained by active leases.</summary>
-    public async ValueTask DisposeAsync()
+    /// <summary>Retires the session and drains active scans before the window finishes closing.</summary>
+    /// <returns>The retained shutdown task shared by concurrent or reentrant owners.</returns>
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (_disposeTask is null)
         {
-            return;
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _disposed = true;
+            _ = CompleteDisposalAsync(completion);
         }
+        return new ValueTask(_disposeTask);
+    }
 
-        _disposed = true;
-        Shell.SelectedViewChanged -= OnViewChanged;
-        _strings.Changed -= OnLanguageChanged;
-        await _session.DisposeAsync();
-        await _settings.DisposeAsync();
+    /// <summary>Completes shutdown after source retirement, scan completion and preference disposal are all attempted.</summary>
+    /// <param name="completion">The task source published before cancellation callbacks can reenter shutdown.</param>
+    /// <returns>Completion after success or all cleanup failures have been retained.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        var failures = new List<Exception>();
+        try
+        {
+            Shell.SelectedViewChanged -= OnViewChanged;
+            _strings.Changed -= OnLanguageChanged;
+            await _session.DisposeAsync();
+        }
+        catch (Exception exception) { failures.Add(exception); }
+        try
+        {
+            await _loadGate.WaitAsync();
+            _loadGate.Release();
+        }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await _settings.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Explore shutdown failed.", failures));
+        }
     }
 
     /// <summary>Registers existing source operations in the common native command bar.</summary>
@@ -320,12 +380,21 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         catch (Exception exception) when (exception is IOException or InvalidDataException or OperationCanceledException
                                              or ArgumentException or UnauthorizedAccessException)
         {
-            _window.SetLocalizedStatus("Status.ViewLoad", exception.Message);
+            if (!_disposed)
+            {
+                _window.SetLocalizedStatus("Status.ViewLoad", exception.Message);
+            }
         }
         finally
         {
-            SetBusy(false);
-            _loadGate.Release();
+            try
+            {
+                if (!_disposed)
+                {
+                    SetBusy(false);
+                }
+            }
+            finally { _loadGate.Release(); }
         }
     }
 
@@ -356,8 +425,18 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         }
 
         var view = _views[tag];
-        await (_archive ? view.LoadArchive(_path) : view.LoadFolderWithSnapshot is { } loadWithSnapshot
-            ? loadWithSnapshot(_path, lease.Snapshot) : view.LoadFolder(_path));
+        if (_archive)
+        {
+            await (view.LoadArchiveWithSnapshot is { } loadArchive
+                ? loadArchive(_path, lease.Snapshot)
+                : view.LoadArchive(_path));
+        }
+        else
+        {
+            await (view.LoadFolderWithSnapshot is { } loadFolder
+                ? loadFolder(_path, lease.Snapshot)
+                : view.LoadFolder(_path));
+        }
         if (!_disposed)
         {
             _loaded.Add(group);
@@ -377,7 +456,3 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         }
     }
 }
-
-/// <summary>Preserves an existing native view and its folder/archive discovery entry points.</summary>
-internal sealed record ExploreView(UserControl Content, Func<string, Task> LoadFolder, Func<string, Task> LoadArchive,
-    Func<Task> ResetAsync, Func<string, BrowserSnapshot, Task>? LoadFolderWithSnapshot = null);
