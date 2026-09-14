@@ -1,6 +1,6 @@
 # Shared video batch execution
 
-This candidate pins Shared `f8395ae77f7ba2ae0d832e372073c9857ac42261`.
+This candidate pins Shared `a00bf9d4a156ca1aed9d607ece57634a1ba1cd47`.
 It includes the reviewed 0BSD changes for the owner's image-buffer helper and
 native image/thumbnail controls. Other scoped and third-party notices retain
 their terms pending their respective audits. Implementation bodies are unchanged
@@ -113,8 +113,17 @@ a stream-only source. The conversion test reaches the real VID1 parser without
 starting FFmpeg. All 38 streaming cases remain unrun. The Shared request against
 `f8395ae7` stopped at the 4 GiB admission gate (3.369 GiB free at request), recorded
 in Shared main's `TestOutput/archive-streaming-v1/SharedTests/exit.json`.
-No SDK ran. Memory subsequently fell below 1 GiB, so no Neversoft request was
-started for this source and no gate was bypassed.
+No SDK ran in that request. Memory subsequently fell below 1 GiB, so no Neversoft
+request was started then and no gate was bypassed.
+
+After the owner freed memory, Shared `f8395ae7` compiled and passed all 26 focused
+cases (16 range and ten sequential-operation cases), with no failures or skips.
+The exact-source result and portable payload hashes are in Shared main's
+`TestOutput/archive-streaming-v1/SharedTestsV3/exit.json`. Shared `a00bf9d4`
+addresses the resulting test-only analyzer findings: explicit read-count discards,
+a narrowly documented array-overload test exception and reusable expected arrays.
+It changes no production implementation. Its tests and current Neversoft source
+are awaiting their own verification results.
 New source-hashed reviews supersede earlier reviews only for changed callables;
 historical evidence is retained. Multi-gigabyte raw entries and cancellation of
 an already pending operating-system read still need runtime coverage. Streaming
