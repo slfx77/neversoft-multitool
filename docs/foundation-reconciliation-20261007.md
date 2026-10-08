@@ -503,3 +503,47 @@ and [QB source](../../Multitool.Shared/TestOutput/nmt-reconciliation-20261007/sc
 Original staging, unrelated source and peer claims remain preserved. Shared/AWE
 catalog cleanup retries and the remaining consumer adoption/fidelity work continue
 separately. No WSL, backups, payload copies or publication occurred.
+
+## Native table localization (October 8)
+
+Application adoption **bf2ddec4** records exact Shared runtime
+**45212bfe2612d4ca8b911a76a5ae2486381b9ff8**. Shared stores caption bindings with
+the native target, using weak managed controller keys, and subscribes to each
+header's existing localization owner. Sorting, original source rows, selected
+occurrences and column widths remain unchanged. No NMT runtime implementation is
+copied into the application. The four original staged deletions remain staged.
+
+The native regression reproduces a lost caption lookup across collection and a
+sorted header without a host controller. The final existing-route probe passes
+**11 cases / 58 assertions**, releases its owners and closes normally. Its two
+mounted tables preserve source identity, selection, widths and ascending arrows
+through French and English. The earlier weak lookup failed even though the observed
+wrapper survived; this evidence does not establish that the wrapper was collected.
+
+Full coherent Shared build: **921 warnings / 0 errors**; final affected build:
+**374 / 0**. Full NMT Windows build: **857 / 0**. These different incremental
+build graphs retain existing diagnostic debt; no new changed-line finding remains.
+The controller's existing S3267 is unchanged. The probe has a narrowly documented
+S1215 exception for deliberate garbage collection in its lifetime regression.
+Portable tests were not rerun for this Windows presentation change; the preceding
+92-case result remains evidence for its recorded source only.
+
+Five actual GUI checks pass: original type sorting, all six translated resource
+headers and accessibility help, retained RESTART/file/raw coordinates, reversing
+the translated sort, and restoring System default with the same selected node.
+The existing startup argument loads the previous tiny fixtures. The test window
+closed normally and the original language was restored; theme was untouched.
+
+Evidence under `../Multitool.Shared/TestOutput/header-localization-20261008/`:
+`manifest.json`, `final-native.json`, `nmt-gui-results.json`, and the
+[English](../../Multitool.Shared/TestOutput/header-localization-20261008/nmt-english.png) /
+[pseudo-localized](../../Multitool.Shared/TestOutput/header-localization-20261008/nmt-pseudo.png)
+screenshots. Windows build log remains in
+`../Multitool.Shared/TestOutput/nmt-reconciliation-20261007/table-localization-windows.log`.
+Earlier probe fixture failures and the build overlapped by peer integration are
+retained, not counted as passes. No complete application or release claim.
+
+Remaining: expanded pseudo-localized Format/Items captions clip at default narrow
+file-column widths despite complete accessible names/tooltips. Broader themes/DPI,
+other workflow interaction, clean locked/platform/publish checks, fidelity and
+quality remain open. Shared/AWE catalog cleanup retry integration remains separate.
