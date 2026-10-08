@@ -53,6 +53,45 @@ public static class P8Ps3ChkNames
         return TryResolve(hash, out resolved);
     }
 
+    /// <summary>
+    ///     Renames every resolvable <c>*.CHK</c> file under <paramref name="root" /> to its proven
+    ///     name, in place and in its own directory. Idempotent: a second run finds nothing left to
+    ///     rename. A file keeps its shipped hash name when the hash is unharvested (7 empty cutscene
+    ///     placeholder tables and 2 PS3-only SPU/SELF modules on the retail disc) or when its proven
+    ///     name is already taken, so nothing is ever overwritten.
+    /// </summary>
+    /// <returns>The number renamed, and the number left under their hash names.</returns>
+    public static (int Renamed, int Kept) RenameChkFiles(string root, CancellationToken cancellationToken = default)
+    {
+        var renamed = 0;
+        var kept = 0;
+        foreach (var file in Directory.EnumerateFiles(root, "*.CHK", SearchOption.AllDirectories))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // The proven names are bare filenames; anything else would leave the file's directory.
+            if (!TryResolveChkFileName(Path.GetFileName(file), out var resolved) ||
+                resolved.Length == 0 ||
+                !string.Equals(Path.GetFileName(resolved), resolved, StringComparison.Ordinal))
+            {
+                kept++;
+                continue;
+            }
+
+            var target = Path.Combine(Path.GetDirectoryName(file)!, resolved);
+            if (File.Exists(target) || Directory.Exists(target))
+            {
+                kept++;
+                continue;
+            }
+
+            File.Move(file, target);
+            renamed++;
+        }
+
+        return (renamed, kept);
+    }
+
     private static FrozenDictionary<uint, string> Load()
     {
         var assembly = Assembly.GetExecutingAssembly();
