@@ -668,3 +668,22 @@ Shared remains pinned exactly to `72292476`. Original corpus hashes are unchange
 exclusive archive access succeeds after exit. Automatic approval review rejected
 temporary fixture cleanup, so the 334 KB generated archive remains explicitly
 recorded. Unrelated changes and the four staged deletions remain preserved.
+
+## Native archived DDM previews — October 8, 2026
+
+Runtime `a7e8043a` keeps exact Shared `72292476`. Supported static DDM inputs now
+use Shared native rendering from root and nested archives. Original ancestor and
+leaf table ordinals qualify inspection identity; preview ownership rejects a
+mismatched source snapshot. Existing fidelity gates and compatibility routes remain.
+
+All 66 focused portable cases pass, including nine new identity cases. Full Windows
+build: 348 warnings/0 errors; portable/test build: 933/0. No changed-file findings;
+existing diagnostic debt remains. Actual nested previews, triangle picking, separate
+source identities, source-row reveal, panel collapse, refresh and normal exit 0 pass.
+The [component receipt](../../Multitool.Shared/docs/validation/nmt-native-archive-20261008.md)
+links exact source/payload hashes, logs and four genuine screenshots.
+
+Remaining Models/Levels browser adoption, external animation-catalog cleanup retry,
+full fidelity, GUI export confirmation, quality and release acceptance remain open.
+No new fixture/payload copies, WSL, backup or publication. Original staging and
+unrelated source remain preserved.
