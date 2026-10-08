@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Workflows;
@@ -32,8 +33,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool _outputManuallySet;
     private CancellationTokenSource? _previewCts;
     private CancellationTokenSource? _scanCts;
-    private TextureSourceLifetime? _source;
-    private readonly List<TextureSourceLifetime> _retiredSources = [];
+    private ExploreSourceLifetime? _source;
+    private readonly List<ExploreSourceLifetime> _retiredSources = [];
     private readonly List<MediaInputLease> _failedExportLeases = [];
     private readonly ExclusiveWorkflowOperation _extraction;
     private Task _scanTask = Task.CompletedTask;
@@ -260,7 +261,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _inputDir = path;
         InputPathText.Text = _inputDir;
         DefaultOutputToInput(path);
-        var source = new TextureSourceLifetime(snapshot);
+        var source = new ExploreSourceLifetime(snapshot);
         _source = source;
         _scanTask = RunScan(
             $"Scanning {Path.GetFileName(path)}...",
@@ -304,7 +305,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             DefaultOutputToInput(_inputDir);
         }
 
-        var source = new TextureSourceLifetime(snapshot);
+        var source = new ExploreSourceLifetime(snapshot);
         _source = source;
         _scanTask = RunScan(
             $"Scanning {Path.GetFileName(path)}...",
@@ -324,7 +325,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private async Task RunScan(
         string statusPrefix,
         Func<IProgress<int>, CancellationToken, TextureTabFileScanner.ScanResult> scan,
-        string progressNoun, TextureSourceLifetime source)
+        string progressNoun, ExploreSourceLifetime source)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(source.Snapshot.CancellationToken);
         _scanCts = cts;
@@ -411,14 +412,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <summary>Rejects queued presentation from a replaced or closing source.</summary>
     /// <param name="source">The retained generation captured before the work was scheduled.</param>
     /// <returns>Whether that exact generation still owns this pane and has not been canceled.</returns>
-    private bool IsCurrent(TextureSourceLifetime source) => !_disposed && ReferenceEquals(_source, source) &&
+    private bool IsCurrent(ExploreSourceLifetime source) => !_disposed && ReferenceEquals(_source, source) &&
         !source.Snapshot.CancellationToken.IsCancellationRequested;
 
     /// <summary>Counts off-thread with bounded workers and generation-checked UI updates.</summary>
     /// <param name="source">The retained source whose entries are counted.</param>
     /// <param name="token">Cancels discovery when its source is retired.</param>
     /// <returns>Completion after bounded count workers finish or observe source cancellation.</returns>
-    private async Task RunCountEnumerationAsync(TextureSourceLifetime source, CancellationToken token)
+    private async Task RunCountEnumerationAsync(ExploreSourceLifetime source, CancellationToken token)
     {
         var entries = _parentFiles.ToList();
         var dispatcher = DispatcherQueue;
@@ -626,7 +627,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="source">The generation whose parent rows are expanded.</param>
     /// <param name="token">Cancels further parsing when that generation is replaced.</param>
     /// <returns>Completion after discovered children are published to the still-current source.</returns>
-    private async Task ExpandAllAsync(TextureSourceLifetime source, CancellationToken token)
+    private async Task ExpandAllAsync(ExploreSourceLifetime source, CancellationToken token)
     {
         var parents = _parentFiles.Where(p => p.HasTextures).ToList();
         try
@@ -941,7 +942,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="source">The current retained source.</param>
     /// <param name="parent">The selected texture container.</param>
     /// <param name="texture">The selected child, or null to discover and preview the first child.</param>
-    private void StartTexturePreview(TextureSourceLifetime source, PsxFileEntry parent, PsxTextureEntry? texture)
+    private void StartTexturePreview(ExploreSourceLifetime source, PsxFileEntry parent, PsxTextureEntry? texture)
     {
         _previewCts?.Cancel();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_scanCts!.Token);
@@ -956,7 +957,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="texture">An explicit child or null for first-child discovery.</param>
     /// <param name="cts">Cancellation owned and disposed by this complete continuation.</param>
     /// <returns>Completion after preparation, current-source presentation, and cancellation-owner disposal.</returns>
-    private async Task LoadTexturePreviewAsync(Task previous, TextureSourceLifetime source, PsxFileEntry parent,
+    private async Task LoadTexturePreviewAsync(Task previous, ExploreSourceLifetime source, PsxFileEntry parent,
         PsxTextureEntry? texture, CancellationTokenSource cts)
     {
         var token = cts.Token;

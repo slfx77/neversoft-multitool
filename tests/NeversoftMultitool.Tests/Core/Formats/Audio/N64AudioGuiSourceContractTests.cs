@@ -125,67 +125,74 @@ public sealed class N64AudioGuiSourceContractTests
     public void GuiScan_RoutesDirectRomsBeforeArchiveTraversalAndKeepsFullSourceParents()
     {
         var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var picker = Method(tab, "internal async Task LoadExploreArchiveAsync(");
-        AssertBefore(picker, "var token = BeginAudioScan();", "IsN64RomCandidate(path)");
-        AssertBefore(picker, "IsN64RomCandidate(path)", "ArchiveAssetBackend.TryOpen(path)");
-        var direct = Between(picker, "if (AudioConverterTabOperations.IsN64RomCandidate(path))", "await Task.Run(");
+        Assert.Contains("LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true)", tab);
+        var load = Method(tab, "private async Task LoadSourceAsync(");
+        AssertBefore(load, "await ResetExploreAsync()", "new ExploreSourceLifetime(snapshot)");
+        Assert.Contains("CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken)", load);
+        Assert.Contains("_scanTask = RunAudioScanAsync(", load);
+        var archive = Method(tab, "private static AudioScanResult ScanArchive(");
+        AssertBefore(archive, "IsN64RomCandidate(path)", "sourceOwner.BorrowArchive()");
+        var direct = Between(archive, "if (AudioConverterTabOperations.IsN64RomCandidate(path))", "var backend =");
         Assert.Contains("new FileSystemAssetSource(path)", direct);
-        Assert.Contains("return;", direct);
+        Assert.Contains("return BuildAudioScan(", direct);
+        Assert.Contains("sourceOwner, token)", direct);
         Assert.DoesNotContain("TryCarve", direct);
-        var folder = Method(tab, "internal async Task LoadExploreFolderAsync(");
-        AssertBefore(folder, "IsN64RomCandidate(filePath)", "FormatProbe.ProbeAudio(filePath)");
-        var romCandidate = Between(folder, "if (AudioConverterTabOperations.IsN64RomCandidate(filePath))",
-            "if (AudioConverterTabOperations.IsSfxCueSheet(filePath))");
-        Assert.Contains("supported.Add(filePath)", romCandidate);
-        Assert.Contains("continue;", romCandidate);
-        Assert.Contains("new N64RomAudioSession(asset.Source)",
-            Method(tab, "private static AudioScanResult BuildAudioScan("));
+        var folder = Method(tab, "private static AudioScanResult ScanFolder(");
+        AssertBefore(folder, "IsN64RomCandidate(file)", "FormatProbe.ProbeAudio(file)");
+        ContainsCode(folder, "if (!AudioConverterTabOperations.IsN64RomCandidate(file) && !AudioConverterTabOperations.IsSfxCueSheet(file))");
+        Assert.Contains("supported.Add(file)", folder);
+        var build = Method(tab, "private static AudioScanResult BuildAudioScan(");
+        AssertBefore(build, "new N64RomAudioSession(asset.Source)", "sourceOwner.RegisterResource(session)");
+        AssertBefore(build, "sourceOwner.RegisterResource(session)", "entries.Add(row)");
+        ContainsCode(build, "catch { session.Dispose(); throw; }");
         Assert.Contains("or \"N64 ROM\"", Method(tab, "private void StartAudioMetadataProbe()"));
 
-        var publication = picker[picker.IndexOf("scan = BuildAudioScan(assets, token);", StringComparison.Ordinal)..];
-        AssertBefore(publication, "if (token.IsCancellationRequested || _disposed)", "_parentFiles.Add(entry)");
-        AssertBefore(publication, "pendingPublication.Dispose()", "_parentFiles.Add(entry)");
-        AssertBefore(publication, "if (!pendingPublication.TryPublish())", "_parentFiles.Add(entry)");
-        Assert.Contains("entry.N64Session?.Dispose()", Method(tab, "private static void DiscardUnpublishedAudioScan("));
+        var publication = Method(tab, "private async Task RunAudioScanAsync(");
+        AssertBefore(publication, "if (!IsCurrent(source) || token.IsCancellationRequested)", "source.CompleteScan()");
+        AssertBefore(publication, "source.CompleteScan()", "_parentFiles.Add(entry)");
+        var finalizer = publication[publication.LastIndexOf("finally", StringComparison.Ordinal)..];
+        AssertBefore(finalizer, "if (!published && ReferenceEquals(_source, source))", "_retiredSources.Add(source)");
+        AssertBefore(finalizer, "_retiredSources.Add(source)", "await source.DisposeAsync()");
+        AssertBefore(finalizer, "await source.DisposeAsync()", "_retiredSources.Remove(source)");
     }
 
     [Fact]
-    public void ScanReplacementAndDispose_ReleaseOldSessionsBeforeDiscardingTheirRows()
+    public void ScanReplacementAndDispose_DrainReadersBeforeReleasingOldSessions()
     {
-        var helpers = ReadApp("AudioConverterTabN64.cs");
-        var begin = Method(helpers, "private CancellationToken BeginAudioScan()");
-        AssertBefore(begin, "_scanCts.Cancel();", "_scanCts = new CancellationTokenSource()");
-        AssertBefore(begin, "_conversionController.CancelCurrent()", "ReleaseN64Sessions()");
-        AssertBefore(begin, "ClearPreview()", "ReleaseN64Sessions()");
-        AssertBefore(begin, "ReleaseN64Sessions()", "_parentFiles.Clear()");
-        Assert.Contains("_previewCache.Clear()", begin);
-        Assert.Contains("_childLoads.Clear()", begin);
-        Assert.Contains("_expandRequestVersion++", begin);
-        var release = Method(helpers, "private void ReleaseN64Sessions()");
-        Assert.Contains("foreach (var parent in _parentFiles)", release);
-        Assert.Contains("parent.N64Session?.Dispose()", release);
-        Assert.Contains("parent.CachedChildren = null", release);
+        var tab = ReadApp("AudioConverterTab.xaml.cs");
+        var reset = Method(tab, "private async Task ResetSourceAsync()");
+        AssertBefore(reset, "_source = null", "_conversionController.CancelAndDrainAsync()");
+        AssertBefore(reset, "_sourceReady = false", "ClearPreview()");
+        AssertBefore(reset, "_parentFiles.Clear()", "await Task.WhenAll(");
+        AssertBefore(reset, "await cancellation.CancelAsync()", "await Task.WhenAll(");
+        ContainsCode(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, conversionDrain, Task.WhenAll(_childLoads.Values))");
+        AssertBefore(reset, "await Task.WhenAll(", "cancellation?.Dispose()");
+        AssertBefore(reset, "await Task.WhenAll(", "_childLoads.Clear()");
+        AssertBefore(reset, "await Task.WhenAll(", "_previewCache.Clear()");
+        AssertBefore(reset, "await Task.WhenAll(", "await retired.DisposeAsync()");
+        AssertBefore(reset, "await retired.DisposeAsync()", "_retiredSources.Remove(retired)");
+        Assert.Contains("_expandRequestVersion++", reset);
 
-        var dispose = Method(ReadApp("AudioConverterTab.xaml.cs"), "public void Dispose()");
-        AssertBefore(dispose, "_disposed = true", "_scanCts.Cancel()");
-        AssertBefore(dispose, "ReleaseN64Sessions()", "_parentFiles.Clear()");
-        Assert.Contains("ClearPreview()", dispose);
-        Assert.Contains("_conversionController.Dispose()", dispose);
+        var dispose = Method(tab, "private async Task CompleteDisposalAsync(");
+        AssertBefore(dispose, "_disposed = true", "await ResetExploreAsync()");
+        AssertBefore(dispose, "await ResetExploreAsync()", "await _conversionController.DisposeAsync()");
+        AssertBefore(dispose, "await ResetExploreAsync()", "AudioPlayer.Dispose()");
+        AssertBefore(dispose, "AudioPlayer.Dispose()", "Directory.Delete(_tempDir, true)");
     }
 
     [Fact]
     public void AsyncExpansion_DeduplicatesLoadsAndHonorsLatestIndividualAndBulkRequests()
     {
         var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var ensure = Method(tab, "private async Task<bool> EnsureChildrenAsync(");
+        var ensure = Method(tab, "private Task<bool> EnsureChildrenAsync(");
         Assert.Contains("_childLoads.TryGetValue(parent, out var load)", ensure);
-        Assert.Contains("Task.Run(() => AudioConverterTabOperations.EnumerateChildren(parent, token), token)", ensure);
+        Assert.Contains("load = LoadChildrenAsync(parent, token)", ensure);
         Assert.Contains("_childLoads.Add(parent, load)", ensure);
-        AssertBefore(ensure, "var children = await load", "parent.CachedChildren = children");
-        var afterLoad = ensure[ensure.IndexOf("var children = await load", StringComparison.Ordinal)..];
-        AssertBefore(afterLoad, "token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)",
+        var load = Method(tab, "private async Task<bool> LoadChildrenAsync(");
+        ContainsCode(load, "await Task.Run( () => AudioConverterTabOperations.EnumerateChildren(parent, token), token)");
+        AssertBefore(load, "var children = await Task.Run(", "parent.CachedChildren = children");
+        AssertBefore(load, "token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)",
             "parent.CachedChildren = children");
-        Assert.Contains("ReferenceEquals(current, load)", ensure);
 
         var individual = Method(tab, "private async void ExpandCollapse_Click(");
         AssertBefore(individual, "_expandRequestVersion++", "await EnsureChildrenAsync(");
@@ -221,18 +228,27 @@ public sealed class N64AudioGuiSourceContractTests
     [Fact]
     public void PreviewPublication_RequiresCurrentChildIdentityBeforeCachingAndPlaying()
     {
-        var preview = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async Task LoadAudioPreview(");
+        var tab = ReadApp("AudioConverterTab.xaml.cs");
+        var admission = Method(tab, "private Task LoadAudioPreview(");
+        Assert.Contains("CancellationTokenSource.CreateLinkedTokenSource(", admission);
+        Assert.Contains("_scanCts?.Token ?? new CancellationToken(true)", admission);
+        Assert.Contains("_previewTask = RunAudioPreviewAsync(item, previous, cts, autoplayVersion)", admission);
+        var preparation = Method(tab, "private async Task RunAudioPreviewAsync(");
+        AssertBefore(preparation, "await previous", "await PrepareAudioPreviewAsync(");
+        AssertBefore(preparation, "await PrepareAudioPreviewAsync(", "cts.Dispose()");
+        var preview = Method(tab, "private async Task PrepareAudioPreviewAsync(");
         Assert.Contains("new AudioPreviewCacheKey(sample, null, vabSampleRate)", preview);
         Assert.DoesNotContain("new AudioPreviewCacheKey(sample.Parent", preview);
         AssertBefore(preview, "if (!sample.IsPlayable)", "_previewCache.TryGetValue");
-        ContainsCode(preview, "vabSampleRate, midiOptions), token);");
+        ContainsCode(preview, "vabSampleRate, midiOptions, token), token);");
         AssertBefore(preview, "if (!IsCurrentPreview(item, cts, token))", "if (wavPath != null)");
         AssertBefore(preview, "if (wavPath != null)", "_previewCache[cacheKey] = wavPath;");
         var afterCache = preview[preview.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
         AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath,");
         var current = Between(ReadApp("AudioConverterTabN64.cs"), "private bool IsCurrentPreview(",
             "private void ShowUnavailableSample(");
-        Assert.Contains("!_disposed && !token.IsCancellationRequested", current);
+        Assert.Contains("_sourceReady && _source is { } source && IsCurrent(source) && !token.IsCancellationRequested", current);
+        Assert.Contains("!_disposed && ReferenceEquals(_source, source) && !source.Snapshot.CancellationToken.IsCancellationRequested", tab);
         Assert.Contains("ReferenceEquals(_previewCts, cts)", current);
         Assert.Contains("ReferenceEquals(FilesListView.SelectedItem, item)", current);
     }
@@ -258,24 +274,27 @@ public sealed class N64AudioGuiSourceContractTests
     public void BatchController_PropagatesCancellationAndRetainsIdentityForQueuedTerminalStatus()
     {
         var source = ReadApp("AudioConverterTabConversionController.cs");
-        var convert = Method(source, "public async Task ConvertAsync(");
-        Assert.Contains("_currentJob = cts", convert);
-        Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", convert);
-        ContainsCode(convert, "outputStems[entryIndex], midiOptions, token);");
-        Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", convert);
-        Assert.Contains("if (IsCurrent(cts, token))", convert);
-        ContainsCode(convert, "if (!IsCurrent(cts, token)) { return; } entry.SampleCount");
-        ContainsCode(convert, "if (!IsCurrent(cts, token)) { return; } entry.Details = ex.Message");
-        var terminal = convert[convert.IndexOf("stopwatch.Stop();", StringComparison.Ordinal)..];
-        AssertBefore(terminal, "if (!IsCurrent(cts, token))", "conversionProgress.Value = 100");
-
-        var finalizer = convert[convert.LastIndexOf("finally", StringComparison.Ordinal)..];
-        AssertBefore(finalizer, "if (ReferenceEquals(_cts, cts))", "_cts = null");
-        Assert.Contains("cts.Dispose()", finalizer);
-        Assert.DoesNotContain("_currentJob = null", finalizer);
-        Assert.Contains("ReferenceEquals(_currentJob, cts) && !token.IsCancellationRequested", source);
-        var cancel = Method(source, "internal void CancelCurrent()");
-        AssertBefore(cancel, "_currentJob = null", "_cts?.Cancel()");
+        var convert = Method(source, "public Task ConvertAsync(");
+        Assert.Contains("if (!_activeTask.IsCompleted)", convert);
+        AssertBefore(convert, "_activeTask = completion.Task", "FinishAsync(RunAsync(");
+        var run = Method(source, "private async Task RunAsync(");
+        AssertBefore(run, "var operation = _operations.Begin()", "var token = operation.Token");
+        Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", run);
+        ContainsCode(run, "outputStems[entryIndex], midiOptions, token);");
+        Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", run);
+        ContainsCode(run, "dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() => { entry.SampleCount");
+        ContainsCode(run, "dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() => { entry.Details = ex.Message");
+        var terminal = run[run.IndexOf("stopwatch.Stop();", StringComparison.Ordinal)..];
+        AssertBefore(terminal, "operation.TryApplyUnlessCancellationRequested(", "conversionProgress.Value = 100");
+        var finalizer = run[run.LastIndexOf("finally", StringComparison.Ordinal)..];
+        AssertBefore(finalizer, "operation.Complete(", "foreach (var result in completed)");
+        AssertBefore(finalizer, "foreach (var result in completed)", "cancelButton.Visibility = Visibility.Collapsed");
+        var cancel = Method(source, "public async Task CancelAndDrainAsync()");
+        AssertBefore(cancel, "var activeTask = _activeTask", "_operations.CancelCurrent()");
+        AssertBefore(cancel, "_operations.CancelCurrent()", "await DrainCapturedJobAsync(activeTask)");
+        var drain = Method(source, "private async Task DrainCapturedJobAsync(");
+        AssertBefore(drain, "await activeTask", "ReferenceEquals(_activeTask, activeTask) && activeTask.IsCompleted");
+        AssertBefore(drain, "ReferenceEquals(_activeTask, activeTask) && activeTask.IsCompleted", "_activeTask = Task.CompletedTask");
     }
 
     private static void AssertBefore(string source, string first, string second)

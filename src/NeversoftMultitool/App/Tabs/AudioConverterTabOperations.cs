@@ -778,6 +778,14 @@ internal static partial class AudioConverterTabOperations
         return false;
     }
 
+    /// <summary>Prepares one preview without publishing output from an obsolete source or selection.</summary>
+    /// <param name="item">The exact parent or sample selected for playback.</param>
+    /// <param name="tempDir">The owned preview preparation directory.</param>
+    /// <param name="vabSampleRate">The requested sample rate for VAB previews.</param>
+    /// <param name="midiOptions">Captured MIDI rendering options, or the existing defaults.</param>
+    /// <param name="cancellationToken">The selection and source lifetime token.</param>
+    /// <returns>The prepared WAV path, or null when the item has no supported playable timeline.</returns>
+    /// <exception cref="OperationCanceledException">Preparation was canceled before or during decoding.</exception>
     public static string? ConvertForPreview(
         IListEntry item,
         string tempDir,
@@ -788,32 +796,27 @@ internal static partial class AudioConverterTabOperations
         cancellationToken.ThrowIfCancellationRequested();
         if (item is AudioSampleEntry { N64Entry: not null } n64Sample)
         {
-            return ConvertN64Preview(n64Sample, tempDir, cancellationToken);
+            var n64Path = ConvertN64Preview(n64Sample, tempDir, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return n64Path;
         }
 
         if (item is AudioFileEntry { AudioFormat: "N64 ROM" })
         {
             return null; // A ROM parent has no single playable timeline.
         }
-        // Unique per-conversion directory: the decoders derive output names
-        // from the file stem, so rapid selection switches would otherwise race
-        // on the same path (the old decode keeps writing — decoders don't
-        // observe cancellation — and the MediaPlayer holds a lock on the WAV
-        // it is playing). See "sound fails to preview while another plays".
+        // Legacy decoders can finish after cancellation. Keep their files separate from a replacement
+        // preview, and wait for the caller to drain preparation before retiring the owning directory.
         var conversionDir = Path.Combine(tempDir, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(conversionDir);
-
-        if (item is AudioFileEntry parent)
+        var path = item switch
         {
-            return ConvertFilePreview(parent, conversionDir, cancellationToken, midiOptions);
-        }
-
-        if (item is AudioSampleEntry sample)
-        {
-            return ConvertSamplePreview(sample, conversionDir, vabSampleRate, cancellationToken);
-        }
-
-        return null;
+            AudioFileEntry parent => ConvertFilePreview(parent, conversionDir, cancellationToken, midiOptions),
+            AudioSampleEntry sample => ConvertSamplePreview(sample, conversionDir, vabSampleRate, cancellationToken),
+            _ => null
+        };
+        cancellationToken.ThrowIfCancellationRequested();
+        return path;
     }
 
     public static string FormatTime(TimeSpan ts)
@@ -832,6 +835,7 @@ internal static partial class AudioConverterTabOperations
         {
             var smafStem = Path.GetFileNameWithoutExtension(parent.FileName);
             var smafResult = SmafAudio.ConvertToWav(parent.Source, smafStem, tempDir, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!smafResult.Success)
             {
                 throw new InvalidDataException(smafResult.ErrorMessage ?? "Failed to render SMAF audition.");
@@ -845,6 +849,7 @@ internal static partial class AudioConverterTabOperations
             var midiStem = Path.GetFileNameWithoutExtension(parent.FileName);
             var midiResult =
                 MidiAudio.ConvertToWav(parent.Source, midiStem, tempDir, midiOptions, token: cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!midiResult.Success)
             {
                 throw new InvalidDataException(midiResult.ErrorMessage ?? "Failed to render MIDI audition.");
@@ -972,7 +977,7 @@ internal static partial class AudioConverterTabOperations
 
         if (sample is { CueSheet: { } sheet, CueIndex: { } cueIndex })
         {
-            return ConvertCueSamplePreview(parentEntry, sheet, data, stem, cueIndex, tempDir);
+            return ConvertCueSamplePreview(parentEntry, sheet, data, stem, cueIndex, tempDir, cancellationToken);
         }
 
         return parentEntry.AudioFormat switch
@@ -988,14 +993,26 @@ internal static partial class AudioConverterTabOperations
         };
     }
 
+    /// <summary>Prepares one resolved cue while preserving cancellation instead of treating it as a missing cue.</summary>
+    /// <param name="parent">The original VAB or KAT bank.</param>
+    /// <param name="sheet">The resolved companion cue sheet.</param>
+    /// <param name="bankData">The already-read bank bytes.</param>
+    /// <param name="stem">The existing output stem.</param>
+    /// <param name="cueIndex">The exact cue occurrence to extract.</param>
+    /// <param name="tempDir">The preview's owned output directory.</param>
+    /// <param name="cancellationToken">The preview and source lifetime token.</param>
+    /// <returns>The prepared path, or null for an unsupported or unreadable cue.</returns>
+    /// <exception cref="OperationCanceledException">The preview was canceled before or during extraction.</exception>
     private static string? ConvertCueSamplePreview(
         AudioFileEntry parent,
         AudioCueSheetBinding sheet,
         byte[] bankData,
         string stem,
         int cueIndex,
-        string tempDir)
+        string tempDir,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (parent.AudioFormat is not ("VAB" or "KAT"))
         {
             return null;
@@ -1003,15 +1020,24 @@ internal static partial class AudioConverterTabOperations
 
         try
         {
-            return SfxExtractor.ExtractSingleToWav(
-                sheet.Source.ReadBytes(),
+            var sheetData = sheet.Source.ReadBytes();
+            cancellationToken.ThrowIfCancellationRequested();
+            var path = SfxExtractor.ExtractSingleToWav(
+                sheetData,
                 stem,
                 cueIndex,
                 new SfxExtractor.SfxBankBytes(bankData, parent.AudioFormat),
                 tempDir);
+            cancellationToken.ThrowIfCancellationRequested();
+            return path;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
     }

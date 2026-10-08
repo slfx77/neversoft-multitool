@@ -17,7 +17,7 @@ namespace NeversoftMultitool;
 /// </summary>
 internal static class TextureTabFileScanner
 {
-    public static ScanResult ScanDirectory(string inputDir, TextureSourceLifetime lifetime,
+    public static ScanResult ScanDirectory(string inputDir, ExploreSourceLifetime lifetime,
         IProgress<int>? progress, CancellationToken ct)
     {
         lifetime.ValidateScanSource(inputDir, directory: true);
@@ -64,7 +64,7 @@ internal static class TextureTabFileScanner
             [.. unsupported.OrderBy(file => file.FileName, StringComparer.OrdinalIgnoreCase)]);
     }
 
-    public static ScanResult ScanArchive(string archivePath, TextureSourceLifetime lifetime,
+    public static ScanResult ScanArchive(string archivePath, ExploreSourceLifetime lifetime,
         IProgress<int>? progress, CancellationToken ct)
     {
         lifetime.ValidateScanSource(archivePath, directory: false);
