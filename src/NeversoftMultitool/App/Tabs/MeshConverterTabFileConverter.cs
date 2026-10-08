@@ -97,8 +97,9 @@ internal static class MeshConverterTabFileConverter
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
-        if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && entry.Source.FileSystemPath is not null &&
-            DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, out var scene, out unsupportedReason, cancellationToken))
+        if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && entry.Source.FileSystemPath is { } sourcePath &&
+            DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, Path.GetFullPath(sourcePath),
+                out var scene, out unsupportedReason, cancellationToken))
         {
             var triangles = scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3));
             return new MeshPreviewResult(null, triangles, groups, null,

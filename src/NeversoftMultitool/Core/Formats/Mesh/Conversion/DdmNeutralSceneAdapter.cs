@@ -12,7 +12,7 @@ internal static class DdmNeutralSceneAdapter
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken) =>
-        TryAdapt(document, out scene, out unsupportedReason, false, cancellationToken);
+        TryAdapt(document, out scene, out unsupportedReason, false, null, cancellationToken);
 
     /// <summary>Prepares ordinary opaque DDM geometry for direct native rendering, including the existing normal treatment.</summary>
     /// <param name="document">The stable parsed source; its vertices and materials remain unchanged.</param>
@@ -24,11 +24,28 @@ internal static class DdmNeutralSceneAdapter
     internal static bool TryAdaptForNativePreview(ModelDocument document,
         [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
         CancellationToken cancellationToken) =>
-        TryAdapt(document, out scene, out unsupportedReason, true, cancellationToken);
+        TryAdapt(document, out scene, out unsupportedReason, true, null, cancellationToken);
+
+    /// <summary>Retains the caller's exact input identity for native inspection without changing export preparation.</summary>
+    /// <param name="document">The stable parsed source whose geometry is copied.</param>
+    /// <param name="sourceIdentity">The caller-supplied input identity; this label does not authorize navigation.</param>
+    /// <param name="scene">The admitted immutable scene with the supplied inspection source label.</param>
+    /// <param name="unsupportedReason">The capability requiring compatibility rendering, or null on success.</param>
+    /// <param name="cancellationToken">Cancels admission and geometry preparation.</param>
+    /// <returns>True when the complete native preview is supported.</returns>
+    /// <exception cref="ArgumentException">The supplied identity is empty or whitespace.</exception>
+    /// <exception cref="OperationCanceledException">Preparation was canceled.</exception>
+    internal static bool TryAdaptForNativePreview(ModelDocument document, string sourceIdentity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+        return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken);
+    }
 
     /// <summary>Copies one admitted scene, smoothing only direct-preview copies while preserving the export boundary.</summary>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
-        out string? unsupportedReason, bool forNativePreview, CancellationToken cancellationToken)
+        out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -96,7 +113,8 @@ internal static class DdmNeutralSceneAdapter
         }
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        scene = new SharedModelDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers);
+        scene = new SharedModelDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers,
+            sourceIdentity: sourceIdentity);
         SceneValidation.Validate(scene, cancellationToken);
         return true;
     }

@@ -10,6 +10,33 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>Checks direct DDM preview normals against the established SharpGLTF writer and keeps preview gates separate.</summary>
 public sealed class DdmNativePreviewAdapterTests
 {
+    /// <summary>Equal model labels retain distinct supplied inputs while legacy and export adapters remain source-neutral.</summary>
+    [Fact]
+    public void NativeInspectionRetainsSuppliedSourceIdentityWithoutChangingExport()
+    {
+        var source = Document();
+        source.Meshes[0].Primitives.Add(Primitive(0, Triangle(Vector3.UnitZ), [0, 1, 2]));
+        const string firstPath = "C:/fixtures/first/controller.DDM";
+        const string secondPath = "C:/fixtures/second/controller.DDM";
+        var token = TestContext.Current.CancellationToken;
+
+        Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, firstPath,
+            out var first, out var reason, token), reason);
+        Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, secondPath,
+            out var second, out reason, token), reason);
+        Assert.Equal(firstPath, first.SourceIdentity);
+        Assert.Equal(secondPath, second.SourceIdentity);
+        Assert.Equal(first.Name, second.Name);
+        Assert.Equal(PreviewCornerNormals(first), PreviewCornerNormals(second));
+        Assert.Null(first.SourceProvenance);
+
+        Assert.True(DdmNeutralSceneAdapter.TryAdaptForNativePreview(source, out var legacy, out reason, token), reason);
+        Assert.True(DdmNeutralSceneAdapter.TryAdapt(source, out var export, out reason, token), reason);
+        Assert.Null(legacy.SourceIdentity);
+        Assert.Null(export.SourceIdentity);
+        Assert.Equal(PreviewCornerNormals(first), PreviewCornerNormals(legacy));
+    }
+
     /// <summary>Counts complete referenced vertices once across same-material primitives while retaining source ownership.</summary>
     [Theory]
     [InlineData(false)]
@@ -182,6 +209,8 @@ public sealed class DdmNativePreviewAdapterTests
         cancellation.Cancel();
         Assert.Throws<OperationCanceledException>(() => DdmNeutralSceneAdapter.TryAdaptForNativePreview(
             source, out _, out _, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() => DdmNeutralSceneAdapter.TryAdaptForNativePreview(
+            source, "C:/fixtures/controller.DDM", out _, out _, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => DdmNormalSmoothing.Create(
             source.Meshes[0], source.Materials.Count, cancellation.Token));
         Assert.All(source.Meshes[0].Primitives[0].Vertices, static vertex => Assert.Equal(Vector3.UnitZ, vertex.Normal));
