@@ -27,7 +27,7 @@ public sealed class ArchiveVideoStreamStageTests
         }
         finally
         {
-            stage.Dispose();
+            await stage.DisposeAsync();
         }
         Assert.False(Directory.Exists(stageDirectory));
         Assert.False(source.IsDisposed);

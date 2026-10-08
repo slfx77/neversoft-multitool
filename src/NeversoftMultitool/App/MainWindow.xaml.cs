@@ -42,7 +42,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public LocalizationController Localization { get; }
 
     /// <summary>Creates the application with Windows-first playback and an optional installed FFmpeg fallback.</summary>
-    public MainWindow() : this(Array.Empty<IMediaDecoderProvider>())
+    public MainWindow() : this([new Core.Formats.Video.StrMediaDecoderProvider()])
     {
     }
 
@@ -106,6 +106,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void InitializeExploreWorkspace()
     {
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
+        VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
