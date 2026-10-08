@@ -1,6 +1,8 @@
 using System.CommandLine;
 using System.Diagnostics;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -112,15 +114,14 @@ public static class StrCommand
         var totalConverted = 0;
         var totalFailed = 0;
 
-        foreach (var file in strFiles)
+        var registry = VideoConversionOperations.Create((file, destination, token) =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
             var filename = Markup.Escape(Path.GetFileName(file));
 
             if (verbose)
             {
                 var probe = convertOverride == null ? StrConverter.Probe(file) : null;
-                cancellationToken.ThrowIfCancellationRequested();
+                token.ThrowIfCancellationRequested();
                 var probeInfo = string.Empty;
                 if (probe != null)
                 {
@@ -132,9 +133,14 @@ public static class StrCommand
                 AnsiConsole.MarkupLine($"  {filename}{Markup.Escape(probeInfo)}");
             }
 
-            var result = converter(file, output, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-
+            return converter(file, destination, token);
+        });
+        var request = new SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>(
+            strFiles.Select(file => new VideoConversionRequest(new FileSystemAssetSource(file),
+                Path.GetFileName(file), Path.GetFileName(file), output)),
+            completed: completed =>
+        {
+            var result = completed.Result;
             if (result.Success)
             {
                 totalConverted++;
@@ -160,7 +166,10 @@ public static class StrCommand
                     AnsiConsole.MarkupLine($"    → [red]{Markup.Escape(error)}[/]");
                 }
             }
-        }
+        });
+        registry.ExecuteAsync<SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>,
+            IReadOnlyList<SequentialOperationItemResult<VideoConversionRequest, SfdConvertResult>>>(
+            VideoConversionOperations.BatchId, request, cancellationToken).GetAwaiter().GetResult();
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
