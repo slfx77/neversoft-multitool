@@ -7,6 +7,66 @@ namespace NeversoftMultitool.Tests.Core.Formats.Video;
 /// <summary>Checks actual STR media output and coordinated cursor behavior through the portable decoder contract.</summary>
 public sealed class StrDecodedMediaDecoderTests
 {
+    /// <summary>Native playback admission discovers XA format without decoding or buffering audio payloads.</summary>
+    [Fact]
+    public async Task AdmissionReadsOnlyHeadersBeforeFirstAudioRequest()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var input = new StrObservedStream(StrDecodedMediaTestFixture.Video())
+        {
+            HeadersOnly = true,
+            MaximumRead = 7
+        };
+        await using var decoder = new StrDecodedMediaDecoder(input, leaveOpen: true, cancellationToken: token);
+        var audio = Assert.Single(decoder.Description.Tracks, track => track.Kind == DecodedMediaKind.Audio);
+        Assert.Equal(new DecodedAudioFormat(37800, 2), audio.Audio);
+        Assert.InRange(input.MaximumRequest, 1, 40);
+        Assert.False(input.WasDisposed);
+
+        input.HeadersOnly = false;
+        var samples = new float[6];
+        var read = await decoder.ReadAudioAsync(samples, token);
+        Assert.Equal(0L, read.StartFrame);
+        Assert.Equal(3, read.FrameCount);
+        StrDecodedMediaTestFixture.AssertStereo(samples, 0.125f, 0.25f);
+    }
+
+    /// <summary>Interrupted XA decoding faults both coordinated tracks until a seek restores their shared origin.</summary>
+    [Fact]
+    public async Task InterruptedAudioRequiresCoordinatedSeekBeforeEitherTrackResumes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var input = new StrObservedStream(StrDecodedMediaTestFixture.Video()) { MaximumRead = 7 };
+        await using var decoder = new StrDecodedMediaDecoder(input, leaveOpen: true, cancellationToken: token);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        input.AfterRead = () =>
+        {
+            if (input.Position > 2336 + 40)
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await decoder.ReadAudioAsync(new float[2], cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        input.AfterRead = null;
+        var afterCancellation = input.BytesRead;
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await decoder.ReadAudioAsync(new float[2], token));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await decoder.ReadVideoAsync(token));
+        Assert.Equal(afterCancellation, input.BytesRead);
+        await decoder.SeekAsync(new DecodedMediaSeekRequest(TimeSpan.Zero, decoder.Selection), token);
+        var samples = new float[6];
+        var audio = await decoder.ReadAudioAsync(samples, token);
+        Assert.Equal(0L, audio.StartFrame);
+        StrDecodedMediaTestFixture.AssertStereo(samples, 0.125f, 0.25f);
+        var video = Assert.IsType<VideoFrame>(await decoder.ReadVideoAsync(token));
+        Assert.Equal(TimeSpan.Zero, video.Timestamp);
+        StrDecodedMediaTestFixture.AssertColor(video.Image, 128);
+        Assert.False(input.WasDisposed);
+    }
+
     /// <summary>Full playback accepts an addressable wide frame that exceeds the separate poster profile.</summary>
     [Fact]
     public async Task ValidWideFrameDecodesBeyondPosterDimensionLimit()
