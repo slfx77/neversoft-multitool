@@ -13,6 +13,7 @@
 		<PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
 	</ItemGroup>
 	<ItemGroup>
+		<Compile Include="..\..\tools\common\CorpusBuildAliases.cs" Link="Helpers\CorpusBuildAliases.cs" />
 		<ProjectReference Include="..\..\src\NeversoftMultitool\NeversoftMultitool.csproj" />
 	</ItemGroup>
 </Project>
