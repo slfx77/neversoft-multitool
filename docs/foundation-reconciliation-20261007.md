@@ -251,13 +251,56 @@ records eleven source hashes and three DLL hashes; final logs are
 `vid-shared-windows-build.log` and `vid-shared-focused-final.log`.
 No GUI launch/input, WSL, backups, payload copies or public publication occurred.
 
+## Bitmap browsing and retained conversion - October 8
+
+Runtime `a25baa255941e6b93edc88d91ddac95bd003a8c5` adopts Shared List/Thumbnail,
+search, independent export checks, source-owned thumbnail workers, cache controls,
+live metadata localization, bounded preview scheduling and sequential conversion.
+The Shared pin stays `00d66df3`. Width overrides replace only the affected cached
+artwork; focus and checks remain independent. The window awaits bitmap retirement.
+
+Scanning borrows the original Explore archive and retains nested containers.
+Original duplicate names keep distinct occurrences. Preview replacement drains
+before inputs retire, while conversions retain independent source leases and
+captured widths/destinations. Convert all remains available; Convert checked
+includes hidden checks and reserves names against **all** original inputs, so
+unchecked PNGs and authored mip-named files remain protected for in-place output.
+Individual failures appear in metadata without discarding successful outputs.
+
+GUI and CLI execute the same bitmap processing helper. Existing CLI discovery,
+options, output naming, alpha, TIFF mip companions and exit behavior are retained.
+Cancellation is observed between reads and legacy synchronous codec/write steps.
+Source and thumbnail retirement keep failed cleanup handles for an explicit retry.
+
+| Gate | Current result |
+| --- | --- |
+| Implementation | Shared controls/controllers and original source ownership integrated; format interpretation stays in NMT |
+| Consumer build | Full portable initial 932/0; final application 311/0 and test build 617/0. Full Windows initial 327/0; final 320/0. Existing diagnostic debt remains; no final diagnostics in the 23 owned files |
+| Focused acceptance | 69 pass, zero failed/skipped on the final payload, 4.000 seconds; duplicate nested ownership, replacement during retained export, width/content/occurrence cache invalidation, alpha, cancellation, partial failure, naming, and the existing real TIFF CLI case |
+| GUI acceptance | Deferred: List/Thumbnail switching, filtering/focus/check retention, width changes during decode, language, keyboard, resizing, navigation and shutdown |
+| Remaining fidelity/release | Legacy full-image/read allocations, decoder cancellation latency, generic adapter wiring consolidation, broader corpus/platform/publish/quality gates remain open |
+
+The gallery reuses the existing 64 MiB encoded-input, decoded-pixel admission and
+window cache policy; codec allocations can precede pixel admission. One full-preview
+worker limits concurrency, **not** individual input size. No claim of fully bounded
+legacy image decoding or GUI parity is made. WinUI source review covered compiled
+bindings, semantic theme resources, automation identifiers, localized captions,
+worker dispatch, hidden checks, stale publication and retirement ordering.
+
+Evidence is kept in the existing local reconciliation directory:
+`bitmap-source-manifest.json` records 23 source hashes and three payload hashes;
+`bitmap-shared-portable-final.log`, `bitmap-shared-test-build-final.log`,
+`bitmap-shared-windows-final.log` and `bitmap-shared-payload-tests.log` record the
+final checks. Initial logs retain the four test and seven GUI findings that were
+repaired. No desktop input/windows, WSL, backups, payload copies or publication.
+
 ## Next work
 
-Continue remaining bitmap/browser source lifetime and presentation adoption,
-shared executable operations and native scenes. VID1's GUI and streaming gaps
-remain explicit alongside the existing STR gaps. Whole-XA/game decoding, broader fidelity, interactive
-acceptance, repository quality and release readiness remain open.
-
-No desktop windows/input, WSL startup, backup generation, payload copy or public
-publication was used for this checkpoint. Shared pin remains `00d66df3`; unrelated
-source and the four original staged deletions remain preserved.
+Migrate script export execution and asynchronous retirement through existing
+Shared operations, preserving CLI planners, QB/TRG source text, JSON and exits.
+Then integrate script source/presentation ownership deliberately: its DDX/BON/ZIP/CUT
+support extends beyond the bitmap adapter's legacy archive borrowing API and must
+remain available. Native scene adoption continues against its fidelity gates;
+advanced AWE animation work and all deferred GUI/quality/release checks remain open.
+The four original staged deletions and unrelated source/research/README edits remain
+preserved. This checkpoint does not complete NMT or the six-milestone program.
