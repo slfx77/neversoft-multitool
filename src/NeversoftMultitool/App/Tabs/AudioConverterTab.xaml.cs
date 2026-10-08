@@ -1,10 +1,11 @@
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Localization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -26,7 +27,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private readonly Dictionary<AudioFileEntry, Task<bool>> _childLoads = [];
 
     private readonly AudioConverterTabConversionController _conversionController = new();
-    private readonly ObservableCollection<IListEntry> _items = [];
+    private readonly AudioBrowserPresentation _browser;
+    private readonly HashSet<Task> _browserActions = [];
+    private Action<Exception>? _browserFailure;
     private readonly List<AudioFileEntry> _parentFiles = [];
     private readonly Dictionary<AudioPreviewCacheKey, string> _previewCache = [];
 
@@ -62,7 +65,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         InitializeComponent();
         _media = new NativeMediaSession(AudioPlayer);
         _media.Failed += OnPlaybackFailed;
-        FilesListView.ItemsSource = _items;
+        _browser = new AudioBrowserPresentation(AudioGallery, BrowserToolbar, ThumbnailCacheActions,
+            FilesTableHost, ReportBrowserFailure);
+        _browser.PreviewRequested += OnBrowserPreviewRequested;
+        _browser.ExpansionRequested += OnBrowserExpansionRequested;
         Unloaded += AudioConverterTab_Unloaded;
 
         AudioPlayer.Volume = UserSettings.PlayerVolume;
@@ -84,6 +90,32 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     {
         ArgumentNullException.ThrowIfNull(decoders);
         _mediaDecoders = decoders;
+    }
+
+    /// <summary>Injects the existing application cache and window failure reporting into the retained browser.</summary>
+    /// <param name="cache">The existing per-application bounded cache.</param>
+    /// <param name="failure">The owning window's presentation failure callback.</param>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache, Action<Exception> failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        _browser.Configure(cache, _mediaDecoders ?? throw new InvalidOperationException("Configure audio decoders first."));
+        _browserFailure = failure;
+    }
+
+    /// <summary>Restores the Audio browser's view preference and current live display language.</summary>
+    /// <param name="localization">The existing window localization controller.</param>
+    /// <returns>The Shared toolbar initialization task.</returns>
+    internal Task InitializeBrowserAsync(LocalizationController localization) => _browser.InitializeAsync(localization);
+
+    /// <summary>Reports presentation failures without importing application singletons into the shared-control adapter.</summary>
+    /// <param name="error">The original settings, artwork or native-event failure.</param>
+    private void ReportBrowserFailure(Exception error)
+    {
+        Trace.TraceError("Audio browser failed: {0}", error);
+        if (!_disposed)
+        {
+            _browserFailure?.Invoke(error);
+        }
     }
 
     /// <summary>Stops obsolete work before retiring its original archive and decoder resources.</summary>
@@ -113,9 +145,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             _retiredSources.Add(source);
         }
         List<Exception> failures = [];
+        var browserDrain = _browser.ClearAsync();
         try { ClearPreview(); }
         catch (Exception error) { failures.Add(error); }
-        _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
         var conversionDrain = _conversionController.CancelAndDrainAsync();
@@ -130,7 +162,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         try
         {
             await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain,
-                Task.WhenAll(_childLoads.Values));
+                browserDrain, Task.WhenAll(_browserActions.ToArray()), Task.WhenAll(_childLoads.Values));
         }
         catch (Exception error) { failures.Add(error); }
         finally
@@ -210,12 +242,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         try
         {
             _disposed = true;
-            FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
+            _browser.PreviewRequested -= OnBrowserPreviewRequested;
+            _browser.ExpansionRequested -= OnBrowserExpansionRequested;
             Unloaded -= AudioConverterTab_Unloaded;
             AudioPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
             _media.Failed -= OnPlaybackFailed;
             List<Exception> failures = [];
             try { await ResetExploreAsync(); }
+            catch (Exception error) { failures.Add(error); }
+            try { await _browser.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
             try { await _conversionController.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
@@ -356,11 +391,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 return;
             }
             source.CompleteScan();
+            await _browser.ReplaceItemsAsync(scan.Entries, source);
+            if (!IsCurrent(source) || token.IsCancellationRequested)
+            {
+                return;
+            }
             _sourceReady = true;
             foreach (var entry in scan.Entries)
             {
                 _parentFiles.Add(entry);
-                _items.Add(entry);
             }
             published = true;
             MainWindow.Instance?.SetStatus(FormatAudioScanStatus(archive ? Path.GetFileName(path) : null, scan));
@@ -385,6 +424,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 _source = null;
                 _sourceReady = false;
                 _retiredSources.Add(source);
+                try { await _browser.ClearAsync(); }
+                catch (Exception error) { Trace.TraceError("Audio artwork scan cleanup failed: {0}", error); }
                 try
                 {
                     await source.DisposeAsync();
@@ -819,31 +860,42 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         ConvertButton.IsEnabled = hasFiles && hasOutput;
     }
 
-    private async void ExpandCollapse_Click(object sender, RoutedEventArgs e)
+    /// <summary>Expands the exact original bank through the same lazy path used by thumbnail context commands.</summary>
+    /// <param name="sender">The native row expander carrying its retained tile.</param>
+    /// <param name="e">The click notification.</param>
+    private void ExpandCollapse_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: AudioFileEntry parent } || !parent.IsExpandable)
+        if (sender is Button { Tag: AudioBrowserTile { IsParent: true } tile })
+        {
+            OnBrowserExpansionRequested(sender, tile.Parent);
+        }
+    }
+
+    /// <summary>Tracks an expansion action without selecting the bank or disturbing focused playback.</summary>
+    /// <param name="sender">The native row or Shared context menu.</param>
+    /// <param name="parent">The exact original bank row.</param>
+    private void OnBrowserExpansionRequested(object? sender, AudioFileEntry parent)
+    {
+        if (!_disposed && _sourceReady && _parentFiles.Contains(parent))
+        {
+            _ = ObserveBrowserActionAsync(() => ToggleExpansionAsync(parent));
+        }
+    }
+
+    /// <summary>Changes expansion state using cached children or the existing cancellable lazy enumeration.</summary>
+    /// <param name="parent">The original current bank.</param>
+    /// <returns>Completion after current children and expansion are published.</returns>
+    private async Task ToggleExpansionAsync(AudioFileEntry parent)
+    {
+        if (!parent.IsExpandable || !_sourceReady || !_parentFiles.Contains(parent))
         {
             return;
         }
-
-        _expandRequestVersion++; // A later individual action supersedes an in-flight Expand All.
-
-        var parentIndex = _items.IndexOf(parent);
-        if (parentIndex < 0)
-        {
-            return;
-        }
-
+        _expandRequestVersion++;
         var requestVersion = ++parent.ExpandRequestVersion;
-
         if (parent.IsExpanded)
         {
             parent.IsExpanded = false;
-            var removeIndex = parentIndex + 1;
-            while (removeIndex < _items.Count && _items[removeIndex].IsChildEntry)
-            {
-                _items.RemoveAt(removeIndex);
-            }
         }
         else
         {
@@ -854,17 +906,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 return;
             }
 
-            parentIndex = _items.IndexOf(parent);
-            if (parentIndex < 0)
+            if (_disposed || !_parentFiles.Contains(parent))
             {
                 return;
             }
-
-            for (var i = 0; i < parent.CachedChildren!.Count; i++)
-            {
-                _items.Insert(parentIndex + 1 + i, parent.CachedChildren[i]);
-            }
         }
+        _browser.Refresh();
     }
 
     /// <summary>Shares one complete child-enumeration task while retaining its source until publication settles.</summary>
@@ -915,7 +962,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 parent.Details = $"{playable} playable references; {children.Count - playable} unavailable rows. " +
                                  cueMapNotice + N64AudioOutput.FidelityNotice;
             }
-
+            _browser.Refresh();
             return true;
         }
         catch (OperationCanceledException)
@@ -933,11 +980,25 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             parent.Details = ex.Message;
             parent.Status = ExtractionStatus.Error;
             MainWindow.Instance?.SetStatus($"{parent.FileName}: {ex.Message}");
+            _browser.Refresh();
             return true;
         }
     }
 
-    private async void ExpandAll_Click(object sender, RoutedEventArgs e)
+    /// <summary>Tracks bulk expansion through existing lazy bank loading.</summary>
+    /// <param name="sender">The contextual expand-all command.</param>
+    /// <param name="e">The click notification.</param>
+    private void ExpandAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_disposed && _sourceReady)
+        {
+            _ = ObserveBrowserActionAsync(ExpandAllAsync);
+        }
+    }
+
+    /// <summary>Loads explicitly requested banks and publishes one cached hierarchy after current work finishes.</summary>
+    /// <returns>Completion after expansion or source cancellation.</returns>
+    private async Task ExpandAllAsync()
     {
         if (_parentFiles.Count == 0)
         {
@@ -963,21 +1024,16 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             return;
         }
 
-        _items.Clear();
         foreach (var parent in _parentFiles)
         {
-            _items.Add(parent);
-            if (!parent.IsExpandable || parent.CachedChildren is not { Count: > 0 } children)
+            if (!parent.IsExpandable || parent.CachedChildren is not { Count: > 0 })
             {
                 continue;
             }
 
             parent.IsExpanded = true;
-            foreach (var child in children)
-            {
-                _items.Add(child);
-            }
         }
+        _browser.Refresh();
     }
 
     private void CollapseAll_Click(object sender, RoutedEventArgs e)
@@ -994,11 +1050,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             parent.IsExpanded = false;
         }
 
-        _items.Clear();
-        foreach (var parent in _parentFiles)
-        {
-            _items.Add(parent);
-        }
+        _browser.Refresh();
     }
 
     /// <summary>
@@ -1032,7 +1084,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             return;
         }
 
-        if (_disposed || !ReferenceEquals(FilesListView.SelectedItem, parent))
+        if (_disposed || !ReferenceEquals(_browser.SelectedEntry, parent))
         {
             return;
         }
@@ -1090,18 +1142,55 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
     // ── Audio Preview ────────────────────────────────────────────────────
 
-    /// <summary>Prepares the current row while ignoring callbacks after pane retirement.</summary>
-    /// <param name="sender">The native source table.</param>
-    /// <param name="e">The current selection notification.</param>
-    private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Tracks the complete user-selection callback, including lazy bank metadata and native playback preparation.</summary>
+    /// <param name="sender">The retained Shared browser.</param>
+    /// <param name="entry">The exact original row requested by the user.</param>
+    private void OnBrowserPreviewRequested(object? sender, IListEntry entry)
     {
-        if (_disposed)
+        if (!_disposed && _sourceReady)
+        {
+            _ = ObserveBrowserActionAsync(() => ShowSelectionAsync(entry));
+        }
+    }
+
+    /// <summary>Publishes a retirement marker before starting native-event work and observes its original failure.</summary>
+    /// <param name="action">The source-bound presentation action.</param>
+    /// <returns>Completion after reporting any failure; reset and shutdown also await its retained marker.</returns>
+    private async Task ObserveBrowserActionAsync(Func<Task> action)
+    {
+        var source = _source;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _browserActions.Add(completion.Task);
+        try { await action(); }
+        catch (OperationCanceledException) when (_disposed || source is null || !IsCurrent(source))
+        {
+            // Retired sources cannot publish selection or expansion results into the replacement browser.
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Audio browser action failed: {0}", error);
+            if (source is not null && IsCurrent(source))
+            {
+                ReportBrowserFailure(error);
+            }
+        }
+        finally
+        {
+            _browserActions.Remove(completion.Task);
+            completion.TrySetResult();
+        }
+    }
+
+    /// <summary>Prepares only the current original row; filters and view changes never invoke this path.</summary>
+    /// <param name="entry">The exact selected file or sample.</param>
+    /// <returns>Completion after bank metadata or preview preparation settles.</returns>
+    private async Task ShowSelectionAsync(IListEntry entry)
+    {
+        if (_disposed || !_sourceReady || !ReferenceEquals(_browser.SelectedEntry, entry))
         {
             return;
         }
-        var selectedItem = FilesListView.SelectedItem;
-
-        switch (selectedItem)
+        switch (entry)
         {
             case AudioFileEntry { IsExpandable: true } parent:
                 ShowParentInfo(parent);
@@ -1109,7 +1198,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 {
                     var token = (_scanCts?.Token ?? new CancellationToken(true));
                     if (await EnsureChildrenAsync(parent, token) && !token.IsCancellationRequested
-                                                                 && ReferenceEquals(FilesListView.SelectedItem, parent))
+                                                                 && ReferenceEquals(_browser.SelectedEntry, parent))
                     {
                         ShowParentInfo(parent);
                     }

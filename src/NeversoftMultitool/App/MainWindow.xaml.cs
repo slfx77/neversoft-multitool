@@ -122,6 +122,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         LevelsTabContent.BindScanSession(_meshScan);
 
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
+        AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache, ReportAudioBrowserFailure);
         VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
         RleBitmapTabContent.ConfigureThumbnailCache(_thumbnailCache);
@@ -165,6 +166,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private void ReportMeshBrowserFailure(Exception error) =>
         SetStatus(Localization.Language.Catalog.Format("MeshBrowser.Failed", error.Message));
 
+    /// <summary>Reports Audio presentation failures through the existing window status owner.</summary>
+    /// <param name="error">The original browser, preference or cache failure.</param>
+    private void ReportAudioBrowserFailure(Exception error) =>
+        SetStatus(Localization.Language.Catalog.Format("AudioBrowser.Failed", error.Message));
+
     /// <summary>Loads portable global preferences and any startup source once the window's visual root is ready.</summary>
     private async void OnExploreLoaded(object sender, RoutedEventArgs args)
     {
@@ -174,6 +180,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             await _exploreWorkspace.InitializeAsync();
             await MeshConverterTabContent.InitializeBrowserAsync(Localization);
             await LevelsTabContent.InitializeBrowserAsync(Localization);
+            await AudioConverterTabContent.InitializeBrowserAsync(Localization);
             // The picker distinguishes the two source kinds the same way: a directory browses loose files,
             // anything else is handed to the archive families.
             if (App.StartupSource is { } source)
