@@ -11,6 +11,7 @@ using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool;
 
@@ -835,15 +836,17 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var totalFiles = entries.Count;
         var token = cts.Token;
         var dispatcher = DispatcherQueue;
+        var completed = new SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult>?[totalFiles];
         var lease = source.AcquireLease();
         Exception? operationFailure = null;
         try
         {
             _cts = cts;
-            await Parallel.ForEachAsync(entries,
+            await Parallel.ForEachAsync(Enumerable.Range(0, totalFiles),
                 new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
-                (entry, workerToken) =>
+                (index, workerToken) =>
             {
+                var entry = entries[index];
                 dispatcher.TryEnqueue(() =>
                 {
                     if (IsCurrent(source) && ReferenceEquals(_cts, cts))
@@ -851,6 +854,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                         entry.Status = ExtractionStatus.Processing;
                     }
                 });
+                TextureExtractionResult result;
+                Exception? itemFailure = null;
                 try
                 {
                     var (totalTex, writtenTex, skipped, success) =
@@ -862,26 +867,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                             writeMipAtlas,
                             workerToken);
 
-                    dispatcher.TryEnqueue(() =>
-                    {
-                        if (!IsCurrent(source) || !ReferenceEquals(_cts, cts))
-                        {
-                            return;
-                        }
-                        entry.TextureCount = totalTex;
-                        entry.ExtractedCount = writtenTex;
-                        entry.Status = (skipped, success) switch
-                        {
-                            (true, _) => ExtractionStatus.Skipped,
-                            (_, true) => ExtractionStatus.Done,
-                            _ => ExtractionStatus.Error
-                        };
-
-                    });
-                    if (!success && !skipped)
-                    {
-                        Interlocked.Increment(ref failures);
-                    }
+                    result = new TextureExtractionResult(totalTex, writtenTex, skipped, success);
                 }
                 catch (OperationCanceledException) when (workerToken.IsCancellationRequested)
                 {
@@ -889,16 +875,29 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 }
                 catch (Exception error)
                 {
-                    Interlocked.Increment(ref failures);
-                    Trace.TraceError("Texture export failed for {0}: {1}", entry.RelativePath, error);
-                    dispatcher.TryEnqueue(() =>
-                    {
-                        if (IsCurrent(source) && ReferenceEquals(_cts, cts))
-                        {
-                            entry.Status = ExtractionStatus.Error;
-                        }
-                    });
+                    result = new TextureExtractionResult(0, 0, false, false, error.Message);
+                    itemFailure = error;
                 }
+
+                // Each worker owns one occurrence slot. Preserve the terminal result before any
+                // logging, queued presentation or progress observer can fail or run after retirement.
+                var terminal = new SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult>(index, entry, result);
+                completed[index] = terminal;
+                if (!result.Success && !result.Skipped)
+                {
+                    Interlocked.Increment(ref failures);
+                }
+                if (itemFailure is not null)
+                {
+                    Trace.TraceError("Texture export failed for {0}: {1}", entry.RelativePath, itemFailure);
+                }
+                dispatcher.TryEnqueue(() =>
+                {
+                    if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                    {
+                        ApplyExtractionResult(terminal);
+                    }
+                });
                 var processed = Interlocked.Increment(ref filesProcessed);
                 scope.Report(processed, totalFiles);
                 dispatcher.TryEnqueue(() =>
@@ -937,6 +936,33 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                     : new AggregateException("Texture extraction and input cleanup failed.", operationFailure, error);
             }
         }
+        if (IsCurrent(source))
+        {
+            var currentRows = new HashSet<PsxFileEntry>(_parentFiles, ReferenceEqualityComparer.Instance);
+            foreach (var terminal in completed)
+            {
+                if (!IsCurrent(source))
+                {
+                    break;
+                }
+                if (terminal is null || !currentRows.Contains(terminal.Input))
+                {
+                    continue;
+                }
+                try
+                {
+                    // The awaited worker drain publishes every slot. Cancellation and failed input
+                    // cleanup do not invalidate outputs already confirmed by their original occurrence.
+                    ApplyExtractionResult(terminal);
+                }
+                catch (Exception error)
+                {
+                    operationFailure = operationFailure is null
+                        ? error
+                        : new AggregateException("Texture extraction and result presentation failed.", operationFailure, error);
+                }
+            }
+        }
         if (operationFailure is not null)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(operationFailure);
@@ -955,6 +981,21 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                     filesProcessed, failures, stopwatch.Elapsed.TotalSeconds);
             }
         }
+    }
+
+    /// <summary>Publishes one recorded result onto its exact original row without changing checks or preview focus.</summary>
+    /// <param name="completed">The immutable occurrence and terminal counts; the caller validates source and action authority.</param>
+    private static void ApplyExtractionResult(SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult> completed)
+    {
+        var result = completed.Result;
+        completed.Input.TextureCount = result.TotalTextures;
+        completed.Input.ExtractedCount = result.TexturesWritten;
+        completed.Input.Status = (result.Skipped, result.Success) switch
+        {
+            (true, _) => ExtractionStatus.Skipped,
+            (_, true) => ExtractionStatus.Done,
+            _ => ExtractionStatus.Error
+        };
     }
 
     /// <summary>Retries original failed cleanup handles before admitting more work or completing shutdown.</summary>
