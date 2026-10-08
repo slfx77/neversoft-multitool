@@ -8,6 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Vid1;
 /// <summary>Verifies bounded source delegation, coordinated recovery and ordered streamed-audio ownership.</summary>
 public sealed class Vid1DecodedMediaStreamingAudioTests
 {
+    private static readonly float[] FirstStereoFrame = [0f, 0f];
+
     /// <summary>Each adapter read forwards once, preserves partial output and never asks the source for an empty buffer.</summary>
     [Fact]
     public async Task PartialReadsPreserveSamplesAndEmptyReadDoesNotTouchSource()
@@ -36,30 +38,53 @@ public sealed class Vid1DecodedMediaStreamingAudioTests
         Assert.Equal(new[] { 2f / 32768, -2f / 32768, 3f / 32768, -3f / 32768 }, samples[..4]);
     }
 
-    /// <summary>Preparation may publish the known audio extent after construction without consuming its first sample.</summary>
+    /// <summary>Prepared streaming audio publishes its first frame before its extent is known and discovers the count only at EOF.</summary>
     [Fact]
-    public async Task UnknownExtentAtConstructionCanBePreparedBeforeReading()
+    public async Task UnknownExtentPlaysBeforeAlignedEofPublishesCount()
     {
         var token = TestContext.Current.CancellationToken;
-        var audio = new Vid1ObservedAudioSource { FrameCount = null };
+        await using var audio = new Vid1PreparedAudio(1000, 2);
+        await audio.PrepareAsync(cancellationToken =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var stream = new MemoryStream(Convert.FromHexString("000000000100FFFF0200FEFF"), writable: false);
+            return Task.FromResult<(Stream Output, IAsyncDisposable Owner)>((stream, stream));
+        }, token);
         await using var decoder = Create(audio);
-        Assert.Equal(0, audio.Reads);
-        Assert.Equal(0, audio.Seeks);
+        Assert.Null(audio.FrameCount);
+        Assert.Equal(0L, audio.FramePosition);
+        Assert.Equal(DecodedMediaSeekKind.Replay, decoder.Description.SeekKind);
         Assert.Equal(new DecodedMediaTrackSelection("video:0", "audio:0"), decoder.Selection);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => decoder.ReadAudioAsync(new float[8], token).AsTask());
-        Assert.Equal(0, audio.Reads);
-        audio.FrameCount = 3;
-        await decoder.SeekAsync(new DecodedMediaSeekRequest(TimeSpan.Zero, decoder.Selection), token);
 
-        var first = await decoder.ReadAudioAsync(new float[8], token);
-        var last = await decoder.ReadAudioAsync(new float[8], token);
+        var samples = Enumerable.Repeat(float.NaN, 8).ToArray();
+        var first = await decoder.ReadAudioAsync(samples, token);
+
+        Assert.Equal(0L, first.StartFrame);
+        Assert.Equal(1, first.FrameCount);
+        Assert.Equal(TimeSpan.Zero, first.Timestamp);
+        Assert.Equal(FirstStereoFrame, samples[..2]);
+        Assert.All(samples.Skip(2), sample => Assert.True(float.IsNaN(sample)));
+        Assert.Null(audio.FrameCount);
+        var empty = await decoder.ReadAudioAsync(Memory<float>.Empty, token);
+        Assert.Equal(1L, empty.StartFrame);
+        Assert.Equal(0, empty.FrameCount);
+        Assert.Equal(TimeSpan.FromMilliseconds(1), empty.Timestamp);
+        Assert.Equal(1L, audio.FramePosition);
+        Assert.Null(audio.FrameCount);
+        var last = await decoder.ReadAudioAsync(samples, token);
+        Assert.Equal(1L, last.StartFrame);
+        Assert.Equal(2, last.FrameCount);
+        Assert.Equal(TimeSpan.FromMilliseconds(1), last.Timestamp);
+        Assert.Equal(new[] { 1f / 32768, -1f / 32768, 2f / 32768, -2f / 32768 }, samples[..4]);
+        Assert.Null(audio.FrameCount);
         var end = await decoder.ReadAudioAsync(new float[2], token);
-
-        Assert.Equal(2, first.FrameCount);
-        Assert.Equal(2L, last.StartFrame);
-        Assert.Equal(1, last.FrameCount);
         Assert.Equal(3L, end.StartFrame);
         Assert.Equal(0, end.FrameCount);
+        Assert.Equal(TimeSpan.FromMilliseconds(3), end.Timestamp);
+        Assert.Equal(3L, audio.FrameCount);
+        var repeatedEnd = await decoder.ReadAudioAsync(new float[2], token);
+        Assert.Equal(end, repeatedEnd);
+        Assert.Equal(TimeSpan.Zero, Assert.IsType<VideoFrame>(await decoder.ReadVideoAsync(token)).Timestamp);
     }
 
     /// <summary>Large sparse source positions retain legacy PCM16 byte-floor alignment and byte-rate timestamps.</summary>

@@ -1,62 +1,77 @@
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Audio;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
-/// <summary>Retains one VID1 PCM scratch file and delegates bounded decoding and seeking to Shared.</summary>
-/// <remarks>Preparation completes before publication. Retirement cancels and drains preparation before deleting its files.</remarks>
+/// <summary>Replays bounded first-track PCM from an owned streaming decoder over retained VID1 input.</summary>
+/// <remarks>Readiness retains one complete frame. Only verified output EOF publishes a length; replay drains the
+/// previous process before reusing its input cursor. Shared owns both PCM conversion and process retirement.</remarks>
 internal sealed class Vid1PreparedAudio : ISeekableAudioSource
 {
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _operations = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly string _directory;
-    private readonly string _oggPath;
-    private FileStream? _stream;
+    private readonly float[] _firstFrame;
+    private readonly float[] _discard;
+    private Func<CancellationToken, Task<(Stream Output, IAsyncDisposable Owner)>>? _openAsync;
+    private CancellationTokenSource? _processCancellation;
+    private IAsyncDisposable? _processOwner;
     private PcmStreamAudioSource? _pcm;
     private Task? _preparation;
     private Task? _retirement;
+    private long _frameCount = -1;
+    private long _framePosition;
+    private long _decodedPosition;
+    private bool _pendingFrame;
     private bool _closed;
     private bool _ready;
-    private bool _createdDirectory;
+    private bool _faulted;
 
-    /// <summary>Captures the declared format and unique scratch paths without creating storage or starting a process.</summary>
+    /// <summary>Captures the original PCM format without opening a process or creating scratch files.</summary>
     /// <param name="sampleRate">The first track's positive PCM frame rate.</param>
     /// <param name="channels">The original interleaved channel count supported by Shared PCM.</param>
-    /// <param name="temporaryParent">An optional test-owned parent; production uses the application's temporary media directory.</param>
-    internal Vid1PreparedAudio(int sampleRate, int channels, string? temporaryParent = null)
+    internal Vid1PreparedAudio(int sampleRate, int channels)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         ArgumentOutOfRangeException.ThrowIfLessThan(channels, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(channels, 32);
         SampleRate = sampleRate;
         Channels = channels;
-        var parent = temporaryParent ?? Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Vid1Audio");
-        _directory = Path.Combine(Path.GetFullPath(parent), Guid.NewGuid().ToString("N"));
-        _oggPath = Path.Combine(_directory, "audio.ogg");
-        PcmPath = Path.Combine(_directory, "audio.s16le");
+        _firstFrame = new float[channels];
+        var discardSamples = PcmStreamAudioSource.MaximumBufferBytes / sizeof(float);
+        _discard = new float[discardSamples - discardSamples % channels];
     }
 
-    /// <summary>The exact owned PCM pathname, valid only after successful preparation and before retirement.</summary>
-    internal string PcmPath { get; }
     /// <inheritdoc />
     public int SampleRate { get; }
     /// <inheritdoc />
     public int Channels { get; }
-    /// <summary>The complete decoded frame count, unknown until the producer finishes.</summary>
-    public long? FrameCount => _pcm?.FrameCount;
+    /// <summary>The actual complete-frame extent, unknown until aligned output EOF and successful decoder completion.</summary>
+    public long? FrameCount
+    {
+        get
+        {
+            var count = Interlocked.Read(ref _frameCount);
+            return count >= 0 ? count : null;
+        }
+    }
     /// <inheritdoc />
-    public DecodedMediaSeekKind SeekKind => DecodedMediaSeekKind.Indexed;
+    public DecodedMediaSeekKind SeekKind => DecodedMediaSeekKind.Replay;
     /// <inheritdoc />
-    public long FramePosition => _pcm?.FramePosition ?? 0;
+    public long FramePosition => Interlocked.Read(ref _framePosition);
 
-    /// <summary>Runs one bounded remux/decoder producer and opens its completed PCM without a whole-file copy.</summary>
-    /// <param name="produceAsync">Writes only the supplied Ogg and PCM paths and drains all owned processes before returning.</param>
-    /// <param name="cancellationToken">Cancels preparation; the caller retains this owner until retirement succeeds.</param>
-    /// <returns>Completion after PCM validation, Ogg removal and publication.</returns>
-    internal Task PrepareAsync(Func<string, string, CancellationToken, Task> produceAsync,
+    /// <summary>Starts one decoder and stages its first complete PCM frame without decoding the remaining track.</summary>
+    /// <param name="openAsync">Opens a fresh frame-zero PCM16 stream and transfers its owner. The borrowed output
+    /// must return EOF only after successful producer/process completion, as Shared's StandardOutput does.
+    /// A failed factory retains any unfinished owner under StreamingMediaProcess.RetirementDataKey.</param>
+    /// <param name="cancellationToken">Cancels this readiness operation; later cancellation does not stop playback.</param>
+    /// <returns>Completion when a complete frame is ready, preserving public frame position zero.</returns>
+    internal Task PrepareAsync(Func<CancellationToken, Task<(Stream Output, IAsyncDisposable Owner)>> openAsync,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(produceAsync);
+        ArgumentNullException.ThrowIfNull(openAsync);
+        cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_closed, this);
@@ -64,27 +79,107 @@ internal sealed class Vid1PreparedAudio : ISeekableAudioSource
             {
                 throw new InvalidOperationException("VID1 audio preparation has already started.");
             }
-            _preparation = PrepareCoreAsync(produceAsync, cancellationToken);
+            _openAsync = openAsync;
+            _preparation = PrepareCoreAsync(cancellationToken);
             return _preparation;
         }
     }
 
-    /// <summary>Reads at most Shared's bounded PCM block into caller-owned complete frames.</summary>
-    /// <param name="samples">An interleaved destination aligned to Channels.</param>
-    /// <param name="cancellationToken">Cancels the source read.</param>
-    /// <returns>The number of samples read, or zero at the captured PCM endpoint.</returns>
-    public ValueTask<int> ReadAsync(Memory<float> samples, CancellationToken cancellationToken = default) =>
-        GetReadySource().ReadAsync(samples, cancellationToken);
+    /// <summary>Reads available complete frames, including the staged first frame exactly once.</summary>
+    /// <param name="samples">A positive interleaved destination aligned to Channels.</param>
+    /// <param name="cancellationToken">Cancels reading and drains the failed process before returning.</param>
+    /// <returns>The number of samples read, or zero at verified EOF.</returns>
+    public async ValueTask<int> ReadAsync(Memory<float> samples, CancellationToken cancellationToken = default)
+    {
+        if (samples.Length == 0 || samples.Length % Channels != 0)
+        {
+            throw new ArgumentException("VID1 PCM output requires a positive whole-frame buffer.", nameof(samples));
+        }
+        using var operation = CreateOperationCancellation(cancellationToken);
+        await _operations.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ValidateReady();
+            if (_faulted)
+            {
+                throw new InvalidOperationException("A failed VID1 audio stream requires an explicit seek before reading.");
+            }
+            try
+            {
+                var count = await ReadCoreAsync(samples, operation.Token).ConfigureAwait(false);
+                operation.Token.ThrowIfCancellationRequested();
+                Interlocked.Exchange(ref _framePosition, _decodedPosition);
+                return count;
+            }
+            catch (Exception failure)
+            {
+                await RetireAfterFailureAsync(failure).ConfigureAwait(false);
+                ThrowCallerCancellation(failure, cancellationToken);
+                throw;
+            }
+        }
+        finally
+        {
+            _operations.Release();
+        }
+    }
 
-    /// <summary>Repositions the retained file using Shared's complete-frame seek and failed-read recovery.</summary>
-    /// <param name="frameIndex">The requested complete PCM frame, including the exclusive endpoint.</param>
-    /// <param name="cancellationToken">Cancels before accepting the position.</param>
-    /// <returns>The exact next frame index.</returns>
-    public ValueTask<long> SeekAsync(long frameIndex, CancellationToken cancellationToken = default) =>
-        GetReadySource().SeekAsync(frameIndex, cancellationToken);
+    /// <summary>Drains the obsolete decoder, reopens the same input and discards bounded PCM blocks to the requested frame.</summary>
+    /// <param name="frameIndex">A nonnegative frame index, clamped to the actual EOF when reached.</param>
+    /// <param name="cancellationToken">Cancels replay and drains its decoder before returning failure.</param>
+    /// <returns>The reached complete-frame index, published only after replay succeeds.</returns>
+    public async ValueTask<long> SeekAsync(long frameIndex, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(frameIndex);
+        using var operation = CreateOperationCancellation(cancellationToken);
+        await _operations.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ValidateReady();
+            _faulted = true;
+            try
+            {
+                await RetireCurrentAsync().ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = this;
+                ThrowCallerCancellation(failure, cancellationToken);
+                throw;
+            }
+            try
+            {
+                operation.Token.ThrowIfCancellationRequested();
+                await OpenCoreAsync(operation.Token).ConfigureAwait(false);
+                var target = FrameCount is { } known ? Math.Min(frameIndex, known) : frameIndex;
+                while (_decodedPosition < target)
+                {
+                    var frames = (int)Math.Min(target - _decodedPosition, _discard.Length / Channels);
+                    if (await ReadCoreAsync(_discard.AsMemory(0, frames * Channels), operation.Token)
+                            .ConfigureAwait(false) == 0)
+                    {
+                        break;
+                    }
+                }
+                operation.Token.ThrowIfCancellationRequested();
+                Interlocked.Exchange(ref _framePosition, _decodedPosition);
+                _faulted = false;
+                return _decodedPosition;
+            }
+            catch (Exception failure)
+            {
+                await RetireAfterFailureAsync(failure).ConfigureAwait(false);
+                ThrowCallerCancellation(failure, cancellationToken);
+                throw;
+            }
+        }
+        finally
+        {
+            _operations.Release();
+        }
+    }
 
-    /// <summary>Closes admission and shares or retries retirement without releasing storage beneath active preparation.</summary>
-    /// <returns>Completion after preparation, PCM access and exact-file cleanup have drained.</returns>
+    /// <summary>Closes admission, cancels active work and shares retryable retirement without releasing a live process's input.</summary>
     public ValueTask DisposeAsync()
     {
         lock (_gate)
@@ -98,92 +193,211 @@ internal sealed class Vid1PreparedAudio : ISeekableAudioSource
         }
     }
 
-    /// <summary>Runs outside the ownership lock and publishes only complete, nonempty PCM.</summary>
-    /// <param name="produceAsync">The format-specific producer with exact scratch output paths.</param>
-    /// <param name="cancellationToken">Original opening cancellation.</param>
-    /// <returns>Completion after all source bytes are ready for bounded independent reads.</returns>
-    private async Task PrepareCoreAsync(Func<string, string, CancellationToken, Task> produceAsync,
-        CancellationToken cancellationToken)
+    /// <summary>Publishes preparation before callbacks and serializes it with all later cursor operations.</summary>
+    /// <param name="cancellationToken">The readiness caller's original token.</param>
+    private async Task PrepareCoreAsync(CancellationToken cancellationToken)
     {
-        await Task.Yield();
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        var token = linked.Token;
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        using var operation = CreateOperationCancellation(cancellationToken);
+        await _operations.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            token.ThrowIfCancellationRequested();
-            if (Directory.Exists(_directory))
+            try
             {
-                throw new IOException("The VID1 audio scratch directory already exists.");
+                await OpenCoreAsync(operation.Token).ConfigureAwait(false);
+                operation.Token.ThrowIfCancellationRequested();
+                lock (_gate)
+                {
+                    ObjectDisposedException.ThrowIf(_closed, this);
+                    _ready = true;
+                }
             }
-            Directory.CreateDirectory(_directory);
-            _createdDirectory = true;
-            await produceAsync(_oggPath, PcmPath, token).ConfigureAwait(false);
-            token.ThrowIfCancellationRequested();
-            _stream = new FileStream(PcmPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                PcmStreamAudioSource.MaximumBufferBytes, FileOptions.Asynchronous | FileOptions.RandomAccess);
-            if (_stream.Length == 0 || _stream.Length % (Channels * sizeof(short)) != 0)
+            catch (Exception failure)
             {
-                throw new InvalidDataException("VID1 audio preparation produced incomplete or empty PCM frames.");
-            }
-            _pcm = new PcmStreamAudioSource(_stream, SampleRate, Channels,
-                PcmSampleEncoding.Signed16LittleEndian, _stream.Length, leaveOpen: true);
-            File.Delete(_oggPath);
-            token.ThrowIfCancellationRequested();
-            lock (_gate)
-            {
-                ObjectDisposedException.ThrowIf(_closed, this);
-                _ready = true;
+                await RetireAfterFailureAsync(failure).ConfigureAwait(false);
+                ThrowCallerCancellation(failure, cancellationToken);
+                throw;
             }
         }
-        catch (OperationCanceledException failure) when (cancellationToken.IsCancellationRequested)
+        finally
         {
-            throw new OperationCanceledException("VID1 audio preparation was canceled.", failure, cancellationToken);
+            _operations.Release();
         }
     }
 
-    /// <summary>Rejects unprepared and retired reads while leaving storage release to the serialized source owner.</summary>
-    /// <returns>The published Shared PCM cursor.</returns>
-    private PcmStreamAudioSource GetReadySource()
+    /// <summary>Owns a replacement before validating its output and retains a single frame for bounded readiness.</summary>
+    /// <param name="token">Cancels only this open/readiness operation, without retaining the caller registration afterwards.</param>
+    private async Task OpenCoreAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        _processCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        using var registration = token.UnsafeRegister(static state => ((CancellationTokenSource)state!).Cancel(),
+            _processCancellation);
+        try
+        {
+            var opened = await _openAsync!(_processCancellation.Token).ConfigureAwait(false);
+            _processOwner = opened.Owner ?? throw new InvalidDataException("VID1 PCM has no decoder owner.");
+            token.ThrowIfCancellationRequested();
+            _pcm = PcmStreamAudioSource.CreateStreaming(opened.Output, SampleRate, Channels,
+                PcmSampleEncoding.Signed16LittleEndian, leaveOpen: true);
+            var count = await _pcm.ReadAsync(_firstFrame, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (count != Channels)
+            {
+                throw new InvalidDataException("VID1 audio decoded no complete PCM frame.");
+            }
+            _decodedPosition = 0;
+            _pendingFrame = true;
+        }
+        catch (Exception failure)
+        {
+            if (_processOwner is null && failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable owner)
+            {
+                _processOwner = owner;
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Reads one bounded block and validates any newly observed immutable complete-frame extent.</summary>
+    /// <param name="samples">The caller or replay buffer containing complete frames.</param>
+    /// <param name="token">Cancels the read before accepting its position.</param>
+    /// <returns>The available interleaved sample count.</returns>
+    private async ValueTask<int> ReadCoreAsync(Memory<float> samples, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (_pendingFrame)
+        {
+            _firstFrame.AsMemory().CopyTo(samples);
+            _pendingFrame = false;
+            _decodedPosition = 1;
+            return Channels;
+        }
+        var count = await _pcm!.ReadAsync(samples, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        var next = checked(_decodedPosition + count / Channels);
+        if (FrameCount is { } known && (next > known || (count == 0 && next != known)))
+        {
+            throw new InvalidDataException("VID1 replay changed the verified PCM extent.");
+        }
+        if (count == 0)
+        {
+            if (_pcm.FrameCount != next)
+            {
+                throw new InvalidDataException("VID1 PCM ended without a verified complete-frame extent.");
+            }
+            Interlocked.Exchange(ref _frameCount, next);
+        }
+        _decodedPosition = next;
+        return count;
+    }
+
+    /// <summary>Creates per-operation cancellation while lifetime admission and CTS disposal are synchronized.</summary>
+    /// <param name="token">The current caller token, which is not retained after its operation.</param>
+    /// <returns>A linked source owned by the current operation.</returns>
+    private CancellationTokenSource CreateOperationCancellation(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_closed, this);
+            return CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
+        }
+    }
+
+    /// <summary>Rejects unpublished or retired cursors after acquiring the serial operation gate.</summary>
+    private void ValidateReady()
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_closed, this);
-            return _ready && _pcm is { } pcm ? pcm :
+            if (!_ready)
+            {
                 throw new InvalidOperationException("VID1 audio preparation has not completed.");
+            }
         }
     }
 
-    /// <summary>Drains preparation and PCM access before deleting only the two owned files and their empty directory.</summary>
-    /// <returns>Completion of this retryable release attempt; failures retain every unfinished resource.</returns>
-    private async Task RetireAsync()
+    /// <summary>Preserves the operation failure and its retry owner if ordered process retirement also fails.</summary>
+    /// <param name="failure">The original producer/read/replay failure.</param>
+    private async Task RetireAfterFailureAsync(Exception failure)
     {
-        await Task.Yield();
-        await _lifetime.CancelAsync().ConfigureAwait(false);
-        if (_preparation is { } preparation)
+        _faulted = true;
+        try
         {
-            // The preparation caller observes its original failure; retirement still releases its storage.
-            await preparation.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await RetireCurrentAsync().ConfigureAwait(false);
+            failure.Data.Remove(StreamingMediaProcess.RetirementDataKey);
         }
-        if (_pcm is { } pcm)
+        catch (Exception cleanup)
         {
-            await pcm.DisposeAsync().ConfigureAwait(false);
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = this;
+            failure.Data["Vid1PreparedAudio.CleanupFailure"] = cleanup;
+        }
+    }
+
+    /// <summary>Cancels and drains the process before forgetting its retry handle or opening another input cursor.</summary>
+    private async Task RetireCurrentAsync()
+    {
+        if (_processCancellation is not null)
+        {
+            await _processCancellation.CancelAsync().ConfigureAwait(false);
+        }
+        if (_pcm is not null)
+        {
+            await _pcm.DisposeAsync().ConfigureAwait(false);
             _pcm = null;
         }
-        if (_stream is { } stream)
+        if (_processOwner is not null)
         {
-            await stream.DisposeAsync().ConfigureAwait(false);
-            _stream = null;
+            await _processOwner.DisposeAsync().ConfigureAwait(false);
+            _processOwner = null;
         }
-        if (_createdDirectory)
+        _processCancellation?.Dispose();
+        _processCancellation = null;
+        _pendingFrame = false;
+    }
+
+    /// <summary>Drains admitted work before the retryable process release and final lifetime-token retirement.</summary>
+    private async Task RetireAsync()
+    {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        await _lifetime.CancelAsync().ConfigureAwait(false);
+        if (_preparation is not null)
         {
-            File.Delete(_oggPath);
-            File.Delete(PcmPath);
-            if (Directory.Exists(_directory))
+            try
             {
-                Directory.Delete(_directory, recursive: false);
+                await _preparation.ConfigureAwait(false);
             }
-            _createdDirectory = false;
+            catch
+            {
+                // Preparation reports its original failure; the retained process below still requires retirement.
+            }
         }
-        _lifetime.Dispose();
+        await _operations.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await RetireCurrentAsync().ConfigureAwait(false);
+            _lifetime.Dispose();
+        }
+        finally
+        {
+            _operations.Release();
+        }
+    }
+
+    /// <summary>Preserves the caller's cancellation identity along with any required retry handle.</summary>
+    /// <param name="failure">The operation failure, potentially carrying process-retirement data.</param>
+    /// <param name="token">The original caller token.</param>
+    private static void ThrowCallerCancellation(Exception failure, CancellationToken token)
+    {
+        if (token.IsCancellationRequested)
+        {
+            var canceled = new OperationCanceledException("VID1 audio operation was canceled.", failure, token);
+            foreach (System.Collections.DictionaryEntry entry in failure.Data)
+            {
+                canceled.Data[entry.Key] = entry.Value;
+            }
+            throw canceled;
+        }
     }
 }

@@ -5,8 +5,8 @@ using Slfx77.Multitool.Core.IO;
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
 /// <summary>Admits original VID1 bytes to the existing game codec and its portable decode-ahead owner.</summary>
-/// <remarks>Compressed video uses indexed reads over a retained source handle. First-track audio is prepared on disk
-/// and read through Shared's bounded PCM cursor; cancellation drains preparation before source retirement.
+/// <remarks>Compressed video uses indexed reads over a retained source handle. First-track audio streams through
+/// Shared's process and bounded PCM owners; readiness stages one frame and retirement drains the producer before input.
 /// One options snapshot is reused by every open through this provider, including independent analysis reopens.</remarks>
 internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
 {
@@ -51,15 +51,15 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             }
             var videoCursor = new ReadOnlyFileRangeStream(stream.SafeFileHandle, 0, stream.Length);
             retained = new MediaInputOwner(videoCursor, stream);
-            var sourceOwner = retained;
+            var sourceOwner = (MediaInputOwner)retained;
             var prepared = await Task.Run(() => CreateAsync(input, videoCursor, stream, sourceOwner,
                 cancellationToken), cancellationToken).ConfigureAwait(false);
             decoder = prepared.Decoder;
             retained = decoder;
             if (prepared.Audio is { } audio)
             {
-                await audio.PrepareAsync((oggPath, pcmPath, token) => Vid1AudioExtractor.PreparePcm16Async(
-                    stream, 0, prepared.Ffmpeg!, oggPath, pcmPath, token), cancellationToken).ConfigureAwait(false);
+                await audio.PrepareAsync(token => Vid1AudioExtractor.OpenPcm16StreamAsync(
+                    stream, 0, prepared.Ffmpeg!, sourceOwner, token), cancellationToken).ConfigureAwait(false);
             }
             await decoder.PrimeAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -86,10 +86,10 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         }
     }
 
-    /// <summary>Captures metadata and establishes complete retirement ownership before audio preparation creates files.</summary>
+    /// <summary>Captures metadata and establishes complete retirement ownership before audio streaming starts a process.</summary>
     /// <param name="input">The original filename context and retained prepared path.</param>
     /// <param name="videoCursor">Independent positional-read cursor over the same protected file handle.</param>
-    /// <param name="audioCursor">Original file cursor used for metadata and first-track preparation.</param>
+    /// <param name="audioCursor">Original file cursor used for metadata and first-track streaming, independent of video reads.</param>
     /// <param name="sourceOwner">The protected read handle borrowed for metadata and transferred after construction succeeds.</param>
     /// <param name="cancellationToken">Cancels metadata scanning and executable discovery.</param>
     /// <returns>The owning decoder and optional unprepared audio source with its resolved decoder executable.</returns>

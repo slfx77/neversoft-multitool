@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
@@ -1216,30 +1217,69 @@ public static class Vid1AudioExtractor
         }
     }
 
-    /// <summary>Streams the selected track into owned scratch files without retaining its packets or decoded PCM.</summary>
-    /// <param name="input">Borrowed immutable VID1 stream retained until this operation and playback retire.</param>
-    /// <param name="trackIndex">The original AUDH track ordinal.</param>
+    /// <summary>Streams the original Ogg remux into FFmpeg and returns borrowed PCM16 stdout with its Shared owner.</summary>
+    /// <param name="input">The retained seekable VID1 cursor, used exclusively until this process retires.</param>
+    /// <param name="trackIndex">The original audio occurrence; native playback selects zero.</param>
     /// <param name="ffmpeg">The resolved decoder executable.</param>
-    /// <param name="oggPath">The caller-owned temporary Ogg output.</param>
-    /// <param name="pcmPath">The caller-owned temporary PCM output.</param>
-    /// <param name="cancellationToken">Cancels remuxing and drains the exact decoder process.</param>
-    /// <returns>Completion after a successful decoder exit; the caller validates and owns the PCM extent.</returns>
-    internal static async Task PreparePcm16Async(Stream input, int trackIndex, string ffmpeg, string oggPath,
-        string pcmPath, CancellationToken cancellationToken)
+    /// <param name="inputOwner">Retains the protected input handle; a separate lease transfers to every process.</param>
+    /// <param name="cancellationToken">The current decoder lifetime, retained until ordered retirement.</param>
+    /// <returns>A borrowed output whose EOF includes successful process completion, and its retryable owner.</returns>
+    internal static async Task<(Stream Output, IAsyncDisposable Owner)> OpenPcm16StreamAsync(Stream input,
+        int trackIndex, string ffmpeg, MediaInputOwner inputOwner, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentNullException.ThrowIfNull(inputOwner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(ffmpeg);
         cancellationToken.ThrowIfCancellationRequested();
-        await Task.Run(() =>
+        var startInfo = new ProcessStartInfo
         {
-            using var output = new FileStream(oggPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                64 * 1024, FileOptions.SequentialScan);
-            var written = TryWriteOggStream(input, trackIndex, output, out var error, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!written)
+            FileName = ffmpeg,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in new[] { "-loglevel", "error", "-f", "ogg", "-i", "pipe:0",
+                     "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1" })
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+        var lease = inputOwner.AcquireLease();
+        try
+        {
+            var process = await StreamingMediaProcess.StartAsync(startInfo, (output, token) =>
             {
-                throw new InvalidDataException(error);
+                var written = TryWriteOggStream(input, trackIndex, output, out var error, token);
+                token.ThrowIfCancellationRequested();
+                if (!written)
+                {
+                    throw new InvalidDataException(error);
+                }
+                return Task.CompletedTask;
+            }, options: new StreamingMediaProcessOptions(completionGrace: TimeSpan.FromMinutes(2),
+                diagnosticName: "VID1 audio"), inputOwner: lease, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            return (process.StandardOutput, process);
+        }
+        catch (Exception failure)
+        {
+            // StartAsync may reject pre-cancellation before accepting the lease. A retained process instead owns
+            // that lease until retryable retirement completes; never release it beneath its Ogg producer.
+            if (failure.Data[StreamingMediaProcess.RetirementDataKey] is not IAsyncDisposable)
+            {
+                try
+                {
+                    await lease.DisposeAsync().ConfigureAwait(false);
+                }
+                catch (Exception cleanup)
+                {
+                    failure.Data[StreamingMediaProcess.RetirementDataKey] = lease;
+                    failure.Data["Vid1AudioExtractor.CleanupFailure"] = cleanup;
+                }
             }
-        }, cancellationToken).ConfigureAwait(false);
-        await DecodeOggToPcm16Async(ffmpeg, oggPath, pcmPath, cancellationToken).ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>Preserves the byte-array compatibility API while sharing process cancellation and bounded diagnostics.</summary>

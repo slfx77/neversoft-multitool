@@ -24,7 +24,7 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
     /// <summary>Starts an independently owned presentation cursor; input ownership transfers only after construction succeeds.</summary>
     /// <param name="file">The existing parser's video document, including original filename variant selection.</param>
     /// <param name="audio">The first-track PCM cursor at frame zero, transferred only on successful construction.
-    /// Its frame count may remain unknown until the provider finishes preparation before publishing this decoder.</param>
+    /// Its frame count may remain unknown until a successful read verifies actual decoded EOF.</param>
     /// <param name="unsupportedAudioTracks">Present audio occurrences whose decoder is unavailable.</param>
     /// <param name="inputOwner">The prepared input prerequisite, released only after video and audio retire.</param>
     /// <param name="options">One immutable diagnostic setting snapshot shared across related decoder reopens.</param>
@@ -43,7 +43,7 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
 
     /// <summary>Starts bounded video reads over a borrowed indexed source; ownership transfers only after construction succeeds.</summary>
     /// <param name="source">The complete header census and random-access reader over retained compressed input.</param>
-    /// <param name="audio">Optional frame-zero PCM, with its final frame count available before this decoder is published.</param>
+    /// <param name="audio">Optional frame-zero PCM; streaming audio discovers its final frame count at verified EOF.</param>
     /// <param name="unsupportedAudioTracks">Present audio occurrences whose decoder is unavailable.</param>
     /// <param name="inputOwner">Owns the borrowed video range and its input prerequisites, released after video and audio retire.</param>
     /// <param name="options">One immutable diagnostic setting snapshot shared across related decoder reopens.</param>
@@ -127,7 +127,7 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
             }
         }
         Description = new DecodedMediaDescription(tracks.AsReadOnly(), TimeSpan.Zero, TimeSpan.FromSeconds(header.FrameCount / frameRate),
-            DecodedMediaSeekKind.Indexed);
+            audio?.SeekKind == DecodedMediaSeekKind.Replay ? DecodedMediaSeekKind.Replay : DecodedMediaSeekKind.Indexed);
         Selection = new DecodedMediaTrackSelection("video:0", audio is null ? null : "audio:0");
         _frameRate = frameRate;
         _frameCount = header.FrameCount;
@@ -207,7 +207,7 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
         }
         try
         {
-            var frameCount = GetAudioFrameCount();
+            _ = GetAudioFrameCount();
             var start = _audioFramePosition;
             if (_audio.FramePosition != start)
             {
@@ -226,7 +226,10 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
                 throw new InvalidDataException("VID1 PCM returned an invalid complete-frame sample count.");
             }
             var end = checked(start + count / _audioChannels);
-            if (end > frameCount || _audio.FramePosition != end || (count == 0 && start < frameCount))
+            var frameCount = GetAudioFrameCount();
+            if (end > long.MaxValue / _audioFrameBytes ||
+                (frameCount is { } known && end > known) || _audio.FramePosition != end ||
+                (count == 0 && frameCount != start))
             {
                 throw new InvalidDataException("VID1 PCM returned an inconsistent position or ended before its declared frame count.");
             }
@@ -269,20 +272,23 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
             var position = TimeSpan.FromSeconds(actual / _frameRate);
             if (_audio is not null)
             {
-                var bytes = checked(GetAudioFrameCount() * _audioFrameBytes);
+                var frameCount = GetAudioFrameCount();
+                var bytes = checked((frameCount ?? long.MaxValue / _audioFrameBytes) * _audioFrameBytes);
                 var requestedBytes = position.TotalSeconds * _audioBytesPerSecond;
                 var offset = requestedBytes >= bytes ? bytes : checked((long)Math.Max(0, requestedBytes));
                 var frame = (offset - offset % _audioFrameBytes) / _audioFrameBytes;
                 var audioPosition = await _audio.SeekAsync(frame, cancellationToken).ConfigureAwait(false);
                 cancellationToken.ThrowIfCancellationRequested();
-                if (audioPosition != frame || _audio.FramePosition != frame)
+                var finalFrameCount = GetAudioFrameCount();
+                var expected = finalFrameCount is { } known ? Math.Min(frame, known) : frame;
+                if (audioPosition != expected || _audio.FramePosition != expected)
                 {
                     throw new InvalidDataException("VID1 PCM did not seek to the exact coordinated frame.");
                 }
-                _audioFramePosition = frame;
+                _audioFramePosition = audioPosition;
                 if (selection.AudioTrackId is not null)
                 {
-                    position = AudioTimestamp(frame);
+                    position = AudioTimestamp(audioPosition);
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -304,17 +310,14 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
         return _owner.DisposeAsync();
     }
 
-    /// <summary>Captures the completed PCM extent and rejects metadata changes after source preparation.</summary>
-    /// <returns>The positive complete-frame count, addressable in the original PCM16 byte timeline.</returns>
-    private long GetAudioFrameCount()
+    /// <summary>Validates the immutable PCM format and captures its actual extent once verified by the source.</summary>
+    /// <returns>The complete-frame count addressable in the original PCM16 byte timeline, or null before actual EOF.</returns>
+    private long? GetAudioFrameCount()
     {
         var source = _audio!;
-        if (source.FrameCount is not { } frameCount)
-        {
-            throw new InvalidOperationException("VID1 audio preparation has not completed.");
-        }
+        var frameCount = source.FrameCount;
         if (source.SampleRate != _audioSampleRate || source.Channels != _audioChannels ||
-            frameCount <= 0 || frameCount > long.MaxValue / _audioFrameBytes ||
+            (frameCount is { } count && (count <= 0 || count > long.MaxValue / _audioFrameBytes)) ||
             (_audioFrameCount is { } captured && frameCount != captured))
         {
             throw new InvalidDataException("VID1 PCM metadata changed or has an invalid complete-frame extent.");
