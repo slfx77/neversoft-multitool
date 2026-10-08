@@ -80,6 +80,95 @@ public static class FfmpegVideoFormats
     }
 
     /// <summary>
+    ///     Checks a poster input using at most 60 header bytes and the borrowed stream's total length.
+    ///     MPEG, Bink and PSMF signatures are required even for suffixes that legacy conversion routes ungated.
+    /// </summary>
+    /// <param name="stream">Readable, seekable input whose content and exclusive use the caller protects.</param>
+    /// <param name="originalFileName">Original source name used only to select an implemented format gate.</param>
+    /// <param name="cancellationToken">Cancels header reads and takes precedence over a failed position restore.</param>
+    /// <returns>Whether the suffix and bounded header satisfy the existing format gate.</returns>
+    /// <exception cref="ArgumentNullException">The stream or name is null.</exception>
+    /// <exception cref="ArgumentException">The name is empty or whitespace.</exception>
+    /// <exception cref="NotSupportedException">The stream cannot be read and sought.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled the operation.</exception>
+    /// <remarks>
+    ///     Does not reopen a path, dispose the stream, inspect compressed frames or prove decoder support.
+    ///     Attempts to restore the original position on success, rejection and failure. Stream access errors propagate;
+    ///     length checks detect resizing but cannot establish immutability against same-length changes.
+    /// </remarks>
+    public static async ValueTask<bool> IsPosterInputAsync(Stream stream, string originalFileName,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalFileName);
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new NotSupportedException("Video poster admission requires a readable, seekable stream.");
+        }
+
+        var name = Path.GetFileName(originalFileName);
+        if (!OrdinalFileName.HasAnySuffix(name, Suffixes))
+        {
+            return false;
+        }
+
+        var originalPosition = stream.Position;
+        try
+        {
+            var totalLength = stream.Length;
+            if (totalLength < 0)
+            {
+                return false;
+            }
+
+            stream.Position = 0;
+            var header = new byte[(int)Math.Min(totalLength, 60)];
+            var bytesRead = 0;
+            while (bytesRead < header.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var count = await stream.ReadAsync(header.AsMemory(bytesRead), cancellationToken)
+                    .ConfigureAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (count == 0)
+                {
+                    return false;
+                }
+
+                bytesRead += count;
+            }
+
+            var admitted = OrdinalFileName.HasSuffix(name, ".pmf")
+                ? IsPsmf(header, totalLength)
+                : OrdinalFileName.HasSuffix(name, ".smo")
+                    ? IsThps4PcSmo(header, totalLength)
+                    : OrdinalFileName.HasSuffix(name, ".sfd") || OrdinalFileName.HasSuffix(name, ".pss")
+                        ? MpegProgramStreamProbe.HasPackHeader(header)
+                        : IsBink(header);
+            var unchangedLength = stream.Length == totalLength;
+            cancellationToken.ThrowIfCancellationRequested();
+            return admitted && unchangedLength;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                stream.Position = originalPosition;
+            }
+            catch when (cancellationToken.IsCancellationRequested)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
+    }
+
+    /// <summary>
     ///     Output stem for a converted file. Compound suffixes must be stripped
     ///     whole: <see cref="Path.GetFileNameWithoutExtension(string)" /> turns
     ///     <c>credits.bik.xen</c> into <c>credits.bik</c>, which both names the
@@ -156,6 +245,15 @@ public static class FfmpegVideoFormats
         return IsThps4PcSmoHeader(data, data.Length);
     }
 
+    /// <summary>Checks the existing SMO profile against a bounded header and the complete source length.</summary>
+    /// <param name="header">Source bytes beginning at offset zero; at least 60 bytes are required.</param>
+    /// <param name="totalLength">Total length of that same protected source, not the header buffer length.</param>
+    /// <returns>Whether the header and source length satisfy the existing THPS4 PC carrier profile.</returns>
+    public static bool IsThps4PcSmo(ReadOnlySpan<byte> header, long totalLength)
+    {
+        return IsThps4PcSmoHeader(header, totalLength);
+    }
+
     /// <summary>
     ///     PSP PSMF: the "PSMF" magic plus the container's own size identity —
     ///     big-endian header size at +0x08 plus stream size at +0x0C equals the
@@ -184,6 +282,15 @@ public static class FfmpegVideoFormats
     public static bool IsPsmf(ReadOnlySpan<byte> data)
     {
         return IsPsmfHeader(data, data.Length);
+    }
+
+    /// <summary>Checks the existing PSMF size identity against a bounded header and the complete source length.</summary>
+    /// <param name="header">Source bytes beginning at offset zero; at least 16 bytes are required.</param>
+    /// <param name="totalLength">Total length of that same protected source, not the header buffer length.</param>
+    /// <returns>Whether the signature and declared sizes consume the complete source.</returns>
+    public static bool IsPsmf(ReadOnlySpan<byte> header, long totalLength)
+    {
+        return IsPsmfHeader(header, totalLength);
     }
 
     private static bool IsPsmfHeader(ReadOnlySpan<byte> data, long fileLength)

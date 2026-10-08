@@ -49,28 +49,41 @@ public sealed class Vid1Decoder
         (1, 2)
     ];
 
-    private readonly Vid1VideoFile _container;
+    private readonly int _width;
+    private readonly int _height;
     private readonly Vid1FrameContext _context;
     private readonly byte[] _defaultInterMatrix;
     private readonly byte[] _defaultIntraMatrix;
     private readonly FrameDecodeSnapshot _recoverySnapshot;
 
+    /// <summary>Creates decoder state for the validated dimensions of an existing container.</summary>
+    /// <param name="container">The parsed video's dimensions; compressed frames are not retained by this decoder.</param>
+    /// <exception cref="ArgumentNullException">The container is null.</exception>
     public Vid1Decoder(Vid1VideoFile container)
+        : this(container?.Width ?? throw new ArgumentNullException(nameof(container)), container.Height)
     {
-        ArgumentNullException.ThrowIfNull(container);
-        _container = container;
+    }
+
+    /// <summary>Creates the same decoder state for a streaming caller that has already admitted its dimensions.</summary>
+    /// <param name="width">Validated positive coded width.</param>
+    /// <param name="height">Validated positive coded height.</param>
+    /// <param name="options">Fixed decoder settings, or null to retain the existing environment read points.</param>
+    internal Vid1Decoder(int width, int height, Vid1DecoderOptions? options = null)
+    {
+        _width = width;
+        _height = height;
 
         _defaultIntraMatrix = BuildDefaultIntraMatrix();
         _defaultInterMatrix = BuildDefaultInterMatrix();
 
-        _context = new Vid1FrameContext(container.Width, container.Height, _defaultIntraMatrix, _defaultInterMatrix);
+        _context = new Vid1FrameContext(width, height, _defaultIntraMatrix, _defaultInterMatrix, options);
         _recoverySnapshot = new FrameDecodeSnapshot(RecoveryLookaheadMacroblocks);
         Reset();
     }
 
-    public int Width => _container.Width;
+    public int Width => _width;
 
-    public int Height => _container.Height;
+    public int Height => _height;
 
     internal Vid1FrameDecodeStats LastFrameStats { get; private set; }
 
@@ -104,10 +117,16 @@ public sealed class Vid1Decoder
         return new Vid1DecodedFrame(frame.Index, Width, Height, rgb);
     }
 
-    internal void DecodeFrameToBgra(Vid1VideoFrame frame, Span<byte> destination)
+    /// <summary>Decodes into caller-owned BGRA storage with optional cancellation between macroblocks.</summary>
+    /// <param name="frame">Compressed frame using the current reference state.</param>
+    /// <param name="destination">Storage for Width times Height straight BGRA pixels.</param>
+    /// <param name="cancellationToken">Cancels decoding; a canceled decoder must be reset or discarded.</param>
+    internal void DecodeFrameToBgra(Vid1VideoFrame frame, Span<byte> destination, CancellationToken cancellationToken = default)
     {
-        DecodeFrameToPlanes(frame);
+        DecodeFrameToPlanes(frame, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         Vid1YuvToRgb.ConvertToBgra(_context.OutputY, _context.OutputCb, _context.OutputCr, Width, Height, destination);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     internal void DecodeFrameToRgb(Vid1VideoFrame frame, Span<byte> destination)
@@ -148,9 +167,13 @@ public sealed class Vid1Decoder
             destination);
     }
 
-    private void DecodeFrameToPlanes(Vid1VideoFrame frame)
+    /// <summary>Updates decoded planes and references, retaining existing recovery and fallback behavior.</summary>
+    /// <param name="frame">The next compressed frame.</param>
+    /// <param name="cancellationToken">Cancels at macroblock boundaries; each recovery probe remains bounded.</param>
+    private void DecodeFrameToPlanes(Vid1VideoFrame frame, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        cancellationToken.ThrowIfCancellationRequested();
         // Reset output planes to neutral YUV so that macroblocks the decoder
         // bails on fall back to mid-gray rather than black or green.
         Array.Fill(_context.OutputY, (byte)128);
@@ -184,7 +207,7 @@ public sealed class Vid1Decoder
         // The validated decoder reads macroblock controls and VLC tokens from the
         // payload after its header. Alternative reader layouts remain diagnostic
         // until their decoding scores match.
-        var readerMode = Environment.GetEnvironmentVariable("VID1_READER_MODE");
+        var readerMode = _context.Options?.ReaderMode ?? Environment.GetEnvironmentVariable("VID1_READER_MODE");
         var skipFlagBitOffset = true;
         byte[]? legacyHeaderPayload = null;
 
@@ -249,7 +272,7 @@ public sealed class Vid1Decoder
         var spriteWarpMacroblocks = 0;
         if (frame.PreambleClass == 2)
         {
-            var stats = Vid1BFrameDecoder.DecodeFrame(frame, vlcReader, flagReader, _context);
+            var stats = Vid1BFrameDecoder.DecodeFrame(frame, vlcReader, flagReader, _context, cancellationToken);
             mbOk = stats.DecodedMacroblocks;
             implicitSkips = stats.FallbackMacroblocks;
             unsupportedClass2Branches = stats.UnsupportedBranches;
@@ -259,6 +282,7 @@ public sealed class Vid1Decoder
         {
             for (var mbIndex = 0; mbIndex < totalMacroblocks;)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var mbX = mbIndex % mbCols;
                 var mbY = mbIndex / mbCols;
                 CaptureSnapshot(mbIndex, totalMacroblocks, vlcReader, flagReader);
@@ -651,8 +675,12 @@ public sealed class Vid1Decoder
         return frame.PreambleClass != 2;
     }
 
-    private static int GetRoundingBias(Vid1VideoFrame frame)
+    /// <summary>Resolves an explicit fixed bias or the frame-derived automatic bias, preserving legacy reads when unset.</summary>
+    /// <param name="frame">The current frame's caller-gate state.</param><returns>A zero-or-one subpixel bias.</returns>
+    private int GetRoundingBias(Vid1VideoFrame frame)
     {
+        if (_context.Options is { } options)
+            return options.RoundingBias ?? (frame.HasSpecialCallerGate ? 1 : 0);
         var overrideValue = Environment.GetEnvironmentVariable("VID1_ROUNDING_BIAS");
         if (int.TryParse(overrideValue, out var bias))
         {
@@ -662,8 +690,11 @@ public sealed class Vid1Decoder
         return frame.HasSpecialCallerGate ? 1 : 0;
     }
 
-    private static bool ShouldLogFrame(int frameIndex)
+    /// <summary>Uses the fixed diagnostic limit when provided, otherwise the existing per-call environment limit.</summary>
+    /// <param name="frameIndex">The current decode index.</param><returns>Whether its diagnostic messages are enabled.</returns>
+    private bool ShouldLogFrame(int frameIndex)
     {
+        if (_context.Options is { } options) return frameIndex < options.LogFramesLimit;
         var value = Environment.GetEnvironmentVariable("VID1_LOG_FRAMES");
         if (int.TryParse(value, out var frameLimit))
         {

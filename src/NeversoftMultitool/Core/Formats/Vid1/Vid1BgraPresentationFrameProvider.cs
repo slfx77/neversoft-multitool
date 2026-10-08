@@ -16,7 +16,11 @@ internal sealed class Vid1BgraPresentationFrameProvider
 {
     private readonly Vid1SeekAnchorIndex? _anchors;
     private readonly Vid1Decoder _decoder;
-    private readonly Vid1VideoFile _file;
+    private readonly int _width;
+    private readonly int _height;
+    private readonly int _frameCount;
+    private readonly Func<int, CancellationToken, Vid1VideoFrame> _readFrame;
+    private readonly bool _randomAccess;
     private readonly int _frameByteLength;
     private int _decodeIndex;
     private int _emissionOrdinal;
@@ -27,22 +31,55 @@ internal sealed class Vid1BgraPresentationFrameProvider
     private int[]? _intraFramePositions;
     private byte[]? _scratchBuffer;
 
-    public Vid1BgraPresentationFrameProvider(Vid1VideoFile file, bool enableSeekAnchors = false)
+    /// <summary>Retains the existing random-access compressed frames and optional seek anchors.</summary>
+    /// <param name="file">The complete parsed video.</param>
+    /// <param name="enableSeekAnchors">Whether to retain bounded seek-state anchors.</param>
+    /// <param name="options">Fixed decoder settings, or null for existing playback and conversion behavior.</param>
+    public Vid1BgraPresentationFrameProvider(Vid1VideoFile file, bool enableSeekAnchors = false,
+        Vid1DecoderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(file);
-        _file = file;
+        _width = file.Width;
+        _height = file.Height;
+        _frameCount = file.Frames.Count;
+        _readFrame = (index, _) => file.Frames[index];
+        _randomAccess = true;
         _frameByteLength = file.Width * file.Height * 4;
-        _decoder = new Vid1Decoder(file);
+        _decoder = options is null ? new Vid1Decoder(file) : new Vid1Decoder(file.Width, file.Height, options);
         _anchors = enableSeekAnchors ? new Vid1SeekAnchorIndex() : null;
     }
 
-    public Vid1DecodedBgraFrame? DecodeNextFrame()
+    /// <summary>Uses the same presentation ordering with a caller-owned sequential frame reader.</summary>
+    /// <param name="header">Validated dimensions and count, admitted before decoder allocation.</param>
+    /// <param name="readFrame">Reads the requested increasing decode index with cancellation; the caller resets it before resetting this provider.</param>
+    /// <param name="options">Fixed decoder settings retained through every reset and presentation step.</param>
+    /// <remarks>Random-access anchor seeking is unavailable; the owner may reset and advance sequentially.</remarks>
+    internal Vid1BgraPresentationFrameProvider(Vid1VideoHeader header,
+        Func<int, CancellationToken, Vid1VideoFrame> readFrame, Vid1DecoderOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(readFrame);
+        Vid1PosterReader.AdmitDimensions(header.Width, header.Height);
+        _width = header.Width;
+        _height = header.Height;
+        _frameCount = header.FrameCount;
+        _readFrame = readFrame;
+        _frameByteLength = checked(header.Width * header.Height * 4);
+        _decoder = new Vid1Decoder(header.Width, header.Height, options);
+    }
+
+    /// <summary>Emits the next presentation frame in its own BGRA buffer, retaining reference-frame reordering.</summary>
+    /// <param name="cancellationToken">Cancels frame reads and decoding; reset the frame owner and provider after interruption.</param>
+    /// <returns>The next owned frame buffer, or null after every declared frame is emitted.</returns>
+    public Vid1DecodedBgraFrame? DecodeNextFrame(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         RegenerateHeldBgraIfStale();
 
         while (true)
         {
-            if (_decodeIndex >= _file.Frames.Count)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_decodeIndex >= _frameCount)
             {
                 if (_heldReferenceFrameIndex < 0 || _heldReferenceBuffer == null)
                 {
@@ -53,37 +90,37 @@ internal sealed class Vid1BgraPresentationFrameProvider
                 var frameIndex = _heldReferenceFrameIndex;
                 _heldReferenceFrameIndex = -1;
                 _emissionOrdinal++;
-                return new Vid1DecodedBgraFrame(frameIndex, _file.Width, _file.Height, heldBuffer);
+                return new Vid1DecodedBgraFrame(frameIndex, _width, _height, heldBuffer);
             }
 
-            var frame = _file.Frames[_decodeIndex++];
+            var frame = _readFrame(_decodeIndex++, cancellationToken);
             if (frame.PreambleClass == 2)
             {
                 var bgra = new byte[_frameByteLength];
-                _decoder.DecodeFrameToBgra(frame, bgra);
+                _decoder.DecodeFrameToBgra(frame, bgra, cancellationToken);
                 _emissionOrdinal++;
-                return new Vid1DecodedBgraFrame(frame.Index, _file.Width, _file.Height, bgra);
+                return new Vid1DecodedBgraFrame(frame.Index, _width, _height, bgra);
             }
 
             if (!_emittedInitialReference)
             {
                 var bgra = new byte[_frameByteLength];
-                _decoder.DecodeFrameToBgra(frame, bgra);
+                _decoder.DecodeFrameToBgra(frame, bgra, cancellationToken);
                 _emittedInitialReference = true;
                 _emissionOrdinal++;
-                return new Vid1DecodedBgraFrame(frame.Index, _file.Width, _file.Height, bgra);
+                return new Vid1DecodedBgraFrame(frame.Index, _width, _height, bgra);
             }
 
             EnsureHeldReferenceBuffer();
             if (_heldReferenceFrameIndex < 0)
             {
-                _decoder.DecodeFrameToBgra(frame, _heldReferenceBuffer);
+                _decoder.DecodeFrameToBgra(frame, _heldReferenceBuffer, cancellationToken);
                 _heldReferenceFrameIndex = frame.Index;
                 continue;
             }
 
             EnsureScratchBuffer();
-            _decoder.DecodeFrameToBgra(frame, _scratchBuffer);
+            _decoder.DecodeFrameToBgra(frame, _scratchBuffer, cancellationToken);
 
             var outputBuffer = TakeHeldReferenceBuffer();
             var outputFrameIndex = _heldReferenceFrameIndex;
@@ -91,12 +128,18 @@ internal sealed class Vid1BgraPresentationFrameProvider
             _scratchBuffer = null;
             _heldReferenceFrameIndex = frame.Index;
             _emissionOrdinal++;
-            return new Vid1DecodedBgraFrame(outputFrameIndex, _file.Width, _file.Height, outputBuffer);
+            return new Vid1DecodedBgraFrame(outputFrameIndex, _width, _height, outputBuffer);
         }
     }
 
-    internal bool TryDecodeNextFrame(Span<byte> destination, out int frameIndex)
+    /// <summary>Emits the next presentation frame into caller-owned BGRA storage without changing frame ordering.</summary>
+    /// <param name="destination">Storage for the complete tightly packed coded frame.</param>
+    /// <param name="frameIndex">Receives the original decode index of the presented frame, or minus one at EOF.</param>
+    /// <param name="cancellationToken">Cancels frame reads and decoding; an interrupted pass requires an owner/provider reset.</param>
+    /// <returns>Whether a presentation frame was emitted.</returns>
+    internal bool TryDecodeNextFrame(Span<byte> destination, out int frameIndex, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (destination.Length < _frameByteLength)
         {
             throw new ArgumentException($"Destination must be at least {_frameByteLength} bytes", nameof(destination));
@@ -106,7 +149,8 @@ internal sealed class Vid1BgraPresentationFrameProvider
 
         while (true)
         {
-            if (_decodeIndex >= _file.Frames.Count)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_decodeIndex >= _frameCount)
             {
                 if (_heldReferenceFrameIndex >= 0 && _heldReferenceBuffer != null)
                 {
@@ -121,10 +165,10 @@ internal sealed class Vid1BgraPresentationFrameProvider
                 return false;
             }
 
-            var frame = _file.Frames[_decodeIndex++];
+            var frame = _readFrame(_decodeIndex++, cancellationToken);
             if (frame.PreambleClass == 2)
             {
-                _decoder.DecodeFrameToBgra(frame, destination);
+                _decoder.DecodeFrameToBgra(frame, destination, cancellationToken);
                 frameIndex = frame.Index;
                 CompleteEmission();
                 return true;
@@ -132,7 +176,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
 
             if (!_emittedInitialReference)
             {
-                _decoder.DecodeFrameToBgra(frame, destination);
+                _decoder.DecodeFrameToBgra(frame, destination, cancellationToken);
                 _emittedInitialReference = true;
                 frameIndex = frame.Index;
                 CompleteEmission();
@@ -143,12 +187,12 @@ internal sealed class Vid1BgraPresentationFrameProvider
             EnsureScratchBuffer();
             if (_heldReferenceFrameIndex < 0)
             {
-                _decoder.DecodeFrameToBgra(frame, _heldReferenceBuffer);
+                _decoder.DecodeFrameToBgra(frame, _heldReferenceBuffer, cancellationToken);
                 _heldReferenceFrameIndex = frame.Index;
                 continue;
             }
 
-            _decoder.DecodeFrameToBgra(frame, _scratchBuffer);
+            _decoder.DecodeFrameToBgra(frame, _scratchBuffer, cancellationToken);
             _heldReferenceBuffer.AsSpan(0, _frameByteLength).CopyTo(destination);
 
             (_heldReferenceBuffer, _scratchBuffer) = (_scratchBuffer, _heldReferenceBuffer);
@@ -159,6 +203,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
         }
     }
 
+    /// <summary>Resets reference and presentation state; sequential callers also reset their compressed-frame cursor.</summary>
     public void Reset()
     {
         _decoder.Reset();
@@ -178,6 +223,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
     /// </summary>
     internal int SeekToEmissionOrdinal(int target, Func<bool>? isCancelled = null)
     {
+        if (!_randomAccess) throw new NotSupportedException("Sequential VID1 frames require an owner reset before seeking.");
         target = Math.Max(0, target);
 
         // Pick the cheapest valid starting point at or below the target.
@@ -233,7 +279,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
     {
         while (true)
         {
-            if (_decodeIndex >= _file.Frames.Count)
+            if (_decodeIndex >= _frameCount)
             {
                 if (_heldReferenceFrameIndex < 0)
                 {
@@ -245,7 +291,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
                 return true;
             }
 
-            var frame = _file.Frames[_decodeIndex++];
+            var frame = _readFrame(_decodeIndex++, CancellationToken.None);
             if (frame.PreambleClass == 2 || !_emittedInitialReference)
             {
                 _decoder.DecodeFrameToPlanesOnly(frame);
@@ -274,6 +320,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
         }
     }
 
+    /// <summary>Advances presentation position and captures an anchor only when its existing owner requests one.</summary>
     private void CompleteEmission()
     {
         _emissionOrdinal++;
@@ -292,6 +339,8 @@ internal sealed class Vid1BgraPresentationFrameProvider
         });
     }
 
+    /// <summary>Restores an existing random-access decoder anchor and marks any held image for regeneration.</summary>
+    /// <param name="anchor">Owned reference-state snapshot and presentation position.</param>
     private void RestoreAnchor(Vid1SeekAnchor anchor)
     {
         _decoder.RestoreReferenceState(anchor.State);
@@ -302,6 +351,8 @@ internal sealed class Vid1BgraPresentationFrameProvider
         _heldBgraStale = _heldReferenceFrameIndex >= 0;
     }
 
+    /// <summary>Resets prediction and restarts an existing random-access source at a verified safe intra frame.</summary>
+    /// <param name="containerPosition">Verified safe decode-order position.</param>
     private void RestartAtIntraFrame(int containerPosition)
     {
         _decoder.Reset();
@@ -338,17 +389,19 @@ internal sealed class Vid1BgraPresentationFrameProvider
         return best;
     }
 
+    /// <summary>Indexes safe intra starts in the existing complete random-access frame source.</summary>
+    /// <returns>Increasing decode indices with the original B-frame safety rules.</returns>
     private int[] BuildIntraFrameIndex()
     {
         var positions = new List<int>();
         var hasReference = false;
-        for (var i = 0; i < _file.Frames.Count; i++)
+        for (var i = 0; i < _frameCount; i++)
         {
-            var frame = _file.Frames[i];
+            var frame = _readFrame(i, CancellationToken.None);
             if (frame is { PreambleClass: 0, IsPartial: false, CodedPayload.Length: > 0 })
             {
-                var followedByBFrame = i + 1 < _file.Frames.Count &&
-                                       _file.Frames[i + 1].PreambleClass == 2;
+                var followedByBFrame = i + 1 < _frameCount &&
+                                       _readFrame(i + 1, CancellationToken.None).PreambleClass == 2;
                 if (!hasReference || !followedByBFrame)
                 {
                     positions.Add(i);
@@ -364,6 +417,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
         return [.. positions];
     }
 
+    /// <summary>Restores a held presentation image from reference planes after plane-only seeking.</summary>
     private void RegenerateHeldBgraIfStale()
     {
         if (!_heldBgraStale)
@@ -381,16 +435,21 @@ internal sealed class Vid1BgraPresentationFrameProvider
         _decoder.ConvertReferencePlanesToBgra(_heldReferenceBuffer);
     }
 
+    /// <summary>Lazily allocates storage for one held BGRA reference frame.</summary>
     private void EnsureHeldReferenceBuffer()
     {
         _heldReferenceBuffer ??= new byte[_frameByteLength];
     }
 
+    /// <summary>Lazily allocates one reusable BGRA decode buffer.</summary>
     private void EnsureScratchBuffer()
     {
         _scratchBuffer ??= new byte[_frameByteLength];
     }
 
+    /// <summary>Transfers the existing held image buffer to the caller and releases its provider reference.</summary>
+    /// <returns>The previously retained BGRA buffer.</returns>
+    /// <exception cref="InvalidOperationException">No held buffer exists.</exception>
     private byte[] TakeHeldReferenceBuffer()
     {
         var buffer = _heldReferenceBuffer;

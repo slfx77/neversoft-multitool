@@ -1,0 +1,406 @@
+{
+  "schema": "nmt-video-browser-source-candidate-v1",
+  "baseCommit": "b342410992723f10ca98211ba2d4188ae729adfb",
+  "sharedSourceBase": "0aee56736c1b2d0c29dc0987b8bde43152d2c85e",
+  "recordedSubmoduleCommit": "f280ba08e1eab8fa01a354ca34b611248216061d",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/VideoBrowserTile.cs",
+      "length": 6851,
+      "workingTreeSha256": "32a4781675d0abdebff46524b44193f300dfeb407095bc81e2628674af08e32a",
+      "lfNormalizedSourceSha256": "32a4781675d0abdebff46524b44193f300dfeb407095bc81e2628674af08e32a",
+      "candidateGitBlob": "f92fa45772ea0d9fb560ce97060265008bdb4730",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "length": 8424,
+      "workingTreeSha256": "ce0c78e36fff917a79d7a7cf8f6ea57cec20bd8e2976c368f9b462e279c1ab29",
+      "lfNormalizedSourceSha256": "ce0c78e36fff917a79d7a7cf8f6ea57cec20bd8e2976c368f9b462e279c1ab29",
+      "candidateGitBlob": "aa3f9fafc5c894c876b4f60d2b419586281ff6f5",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 83,
+          "byteLength": 0
+        },
+        {
+          "node": "identifier",
+          "line": 20,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "length": 21422,
+      "workingTreeSha256": "43fe617913d299367cab8f305ae195d5b67e696c9bdae9467ef8919f03ff374c",
+      "lfNormalizedSourceSha256": "03df3a60d8e4b954f07a5a1fcbdd6f3fc0528ede2ce4718a4c9b45a94b2ad5b9",
+      "candidateGitBlob": "540b26efc49b90e9a16dbcfb79448056691378b9",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 22,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "length": 19356,
+      "workingTreeSha256": "3deadd9ba07788f9f622a5804ba19955bc3fb3ba9d42f10917fba03f2b23161f",
+      "lfNormalizedSourceSha256": "f74bf0884b1d1431204768677bb0c3d5035ca7c6e70328e2755202e7caa48d0c",
+      "candidateGitBlob": "2f95cfabef1b5b7debc97495a93ab1d5fa8f588b",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 143,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml",
+      "length": 16324,
+      "workingTreeSha256": "b3aa4a013d0d0f04819c099f640e672a7515a03ef9218ecb7370302a61c77ec4",
+      "lfNormalizedSourceSha256": "b3aa4a013d0d0f04819c099f640e672a7515a03ef9218ecb7370302a61c77ec4",
+      "candidateGitBlob": "3ac55c13247afd7ec1fb72470bac50453d4ffdad",
+      "xmlWellFormed": true
+    },
+    {
+      "path": "src/NeversoftMultitool/Resources/Explore.en-US.json",
+      "length": 16503,
+      "workingTreeSha256": "d6898666948760747d1b7f889899a8ba9c99bee6e0a9361ab0c1756157fd8ce2",
+      "lfNormalizedSourceSha256": "d6898666948760747d1b7f889899a8ba9c99bee6e0a9361ab0c1756157fd8ce2",
+      "candidateGitBlob": "72a1ac079b813b2aaaa61313a2c3166b70a53e6b"
+    }
+  ],
+  "preservedFiles": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabOperations.cs",
+      "length": 10843,
+      "workingTreeSha256": "4ac478fba79ec3c5d73255b2b699dc8fa5b71bb396a20a66d81851a556fd8052",
+      "lfNormalizedSourceSha256": "c83d3b37a31a6959988b7e9995ffa4a3e1b5dbd41c99e0d8ae360883c6d9a4cc",
+      "candidateGitBlob": "4ff66abbfa02893e2b1191f0b19ae4af6846ba71",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "c83d3b37a31a6959988b7e9995ffa4a3e1b5dbd41c99e0d8ae360883c6d9a4cc"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabConversionController.cs",
+      "length": 5111,
+      "workingTreeSha256": "50f2ad6e6d7b1290f96356aa3c76724d9b9f778338e8963ac21a56b69adab956",
+      "lfNormalizedSourceSha256": "6d92467d0e986942e50895d52b797919c614b96f3fe3139f72d27f0236c8116a",
+      "candidateGitBlob": "447dbdc155ac6defcb669255d82b36f82d341567",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "6d92467d0e986942e50895d52b797919c614b96f3fe3139f72d27f0236c8116a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
+      "length": 44334,
+      "workingTreeSha256": "ace8cb7edfd68349608aabf394fef1b7ca7bb44e5693b3eb83769d1134a18c9d",
+      "lfNormalizedSourceSha256": "0cffbe0cd63e9e076fa339cd5282172d05277ecf56a9c2b93f4892a0c9343dca",
+      "candidateGitBlob": "a623242e42091998c0e18d37d6ba1afe0eb673c4",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 31,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "0cffbe0cd63e9e076fa339cd5282172d05277ecf56a9c2b93f4892a0c9343dca"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoPreviewView.cs",
+      "length": 623,
+      "workingTreeSha256": "dedee8fbb1416a2cfb76c3373886f1ac661314f7ae2662f2554030259ac8ccd6",
+      "lfNormalizedSourceSha256": "43cae44a50115f3571be0b015bb5dc14fb027be301e50167b80901218b61ec12",
+      "candidateGitBlob": "2f587a2e031adfa07a3419655b95f753e7eb460f",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "43cae44a50115f3571be0b015bb5dc14fb027be301e50167b80901218b61ec12"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/SfdFileEntry.cs",
+      "length": 1820,
+      "workingTreeSha256": "c7fe17c3bed3122ea6d8d2a81baab51159e6c1fea6bc7b4ab04d1435c5bde93e",
+      "lfNormalizedSourceSha256": "ca72316273f31f9f092bcf16ef1938fae56c76c6b285005f5749d77491f508c9",
+      "candidateGitBlob": "5a812ef9cb2096bfbde1a1c407434d55f366b2b5",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "ca72316273f31f9f092bcf16ef1938fae56c76c6b285005f5749d77491f508c9"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/BaseFileEntry.cs",
+      "length": 1887,
+      "workingTreeSha256": "bafe898315a9e327bcf2bfac6d148f00c7f69c48fee28616141edb683d1fef4d",
+      "lfNormalizedSourceSha256": "00b61bcf3aa65199a751455c8de1caaa28453ad6a76a95a479e58fbbd4ee7707",
+      "candidateGitBlob": "a6042736a3bb00a8694169ffc673e656dae8fc73",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "00b61bcf3aa65199a751455c8de1caaa28453ad6a76a95a479e58fbbd4ee7707"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/ExploreWorkspace.cs",
+      "length": 15561,
+      "workingTreeSha256": "e19265ba295ba3263b68d280b42ab8619a42542fe174c21fa411d57e8caba62a",
+      "lfNormalizedSourceSha256": "29afd26d613aa31f8603a97045a1c433d68a0fd1e642b8396418e812be947364",
+      "candidateGitBlob": "07522b9cb4c737315200967373a5402b2e2feb39",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation.",
+      "baseGitBlobSha256": "29afd26d613aa31f8603a97045a1c433d68a0fd1e642b8396418e812be947364"
+    }
+  ],
+  "preservedBodies": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "CheckFfmpeg",
+      "baseAndCurrentBodySha256": "254bd749eadfb995ae11a8500b8563b052b751118e3b4ad023f33cd3545788e5"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "InputBrowse_Click",
+      "baseAndCurrentBodySha256": "75dbdcaf5b600d797be50932aa4399eebc06c7b0a73d2b4e6e367139423a7251"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "SelectArchive_Click",
+      "baseAndCurrentBodySha256": "6d31d715574282928e3d4ad37714f674076eff496af57154faa3eafed96e043c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "OutputBrowse_Click",
+      "baseAndCurrentBodySha256": "1d3f6b704a85d6c615d95cb800e3109bf44746cea26d859e586ed993d3f20078"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "DefaultOutputToInput",
+      "baseAndCurrentBodySha256": "0da58d56b078a226dcf783b5ba6d570308b6e2a1c7f2f77013378a65f5198b2d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "UpdateUiState",
+      "baseAndCurrentBodySha256": "60c9551e77f7f77c6bd4738e04ffd3ac4164a94407facec2ea96c578fae6c086"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "CheckAll_Click",
+      "baseAndCurrentBodySha256": "012a473a2e88e2ec082427385fb018036655d7ef0461aefab553dd7d248708fa"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "ConvertButton_Click",
+      "baseAndCurrentBodySha256": "a67f570fe9d24a624b250783618b65f30a069521ed9a2ee7766173fdadacdfd9"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "CancelButton_Click",
+      "baseAndCurrentBodySha256": "0fa477a2e83d8a8d46296cc6db7c13b06c3762666c0048e3d2425847ce4ed51d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "OnPlaybackVolumeChanged",
+      "baseAndCurrentBodySha256": "2814153b8fabcc354e161884877480b1292404bbe541180be6085364c13af08a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "VideoZoomCombo_SelectionChanged",
+      "baseAndCurrentBodySha256": "bc3584aa3ca6b6b2e92b8a54ee57cced1aaddc2c975859b8561fdca367bc417a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "ApplyVideoZoom",
+      "baseAndCurrentBodySha256": "8e831447a1ed6867d55c4f0b1d92f39362250d3c724d3de8e3a542106e598a6d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "VideoHost_PointerPressed",
+      "baseAndCurrentBodySha256": "1f04970e400f8aa4e2ec545b722f7f6d5f79f27646eb9f589a6b237eb056e993"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "IsTransportPointer",
+      "baseAndCurrentBodySha256": "dac675dac502b091308d69218e1d5be6a01cf91d4dbfbf39ed021ec907e548b1"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "VideoHost_PointerMoved",
+      "baseAndCurrentBodySha256": "3832388ca9a8db7f36e9d7b4697066166143ac4926ae8e6c503db0386dc1758b"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "VideoHost_PointerReleased",
+      "baseAndCurrentBodySha256": "33514d70546f81adfdb093ec0f550a27b96fdcbb8698d6daaa342c7dfa7b8acc"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "callable": "VideoConverterTab_Unloaded",
+      "baseAndCurrentBodySha256": "0b5b99bc99a7202f477f2609da8826d66c08c20c8bdae309a1ba53aff58e8ec0"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "MainWindow",
+      "baseAndCurrentBodySha256": "442cf71c196c22ee67e09eb47525fa67e02afc79100c96e41d3ebd9f6cb12cbe"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "InitializeExploreWorkspace",
+      "baseAndCurrentBodySha256": "2032515510a29b88146f5e56c41f6e8eb5c5e8c9004c1ed95256247fc3b2dbff"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "OnExploreLoaded",
+      "baseAndCurrentBodySha256": "7931d4353ab5ac01b4218bf11e0d3ea50427bcf239c1251cf16d650b0f95b4d1"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "DisposeAsync",
+      "baseAndCurrentBodySha256": "b4cf901b4722a79212f4f0787f8a818f0c26f083c93ab3019d3042a10826506f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "ReportShutdownFailure",
+      "baseAndCurrentBodySha256": "43798158423fcaadb96577484d101722b28355f16e8a8371bb60276aee507be8"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "ShowExploreDependencyTools",
+      "baseAndCurrentBodySha256": "4edb76d161612cdf89b69f9aad643f00506eee2ef6aaa8c0bccf83f59f317479"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "OpenExploreSourceAsync",
+      "baseAndCurrentBodySha256": "2b0575edfeb1d46a909ac50e69ab6003d89e4d1a32128813c11d6f1385905a50"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "NavView_SelectionChanged",
+      "baseAndCurrentBodySha256": "c73d470dff2daf5fdf4110f46e2ae4d1483618a087e1dae5da4736f8f57c9ebd"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "UpdateWorkspaceVisibility",
+      "baseAndCurrentBodySha256": "79c1f8b5c1d616420239deb92d9dc9255769e5d1fe3480040a4711cc9e9e7562"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "SelectTab",
+      "baseAndCurrentBodySha256": "5cdcd73f2d8664c3d9e5650653da8fa085ca4bd7d424222135f237db9042d53f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "SetLocalizedStatus",
+      "baseAndCurrentBodySha256": "e13c047d5922c8d09c9e4b4a260763179e76758dab9111dcbbc51c0ea6c32415"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "SetStatus",
+      "baseAndCurrentBodySha256": "08b117aef02e0fa197644f94b612c1016257e662e9e9b2329b6259ef326a7b79"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "ApplyGlobalProgress",
+      "baseAndCurrentBodySha256": "c7d41a98c1f9abc03f6e3ceaa3acfea2b4e0fdd71603d950afffe3573c04b4ab"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "LocateBlender_Click",
+      "baseAndCurrentBodySha256": "0fb994ec6682780d3632895f0807ffa9d804a526b7556ddd7896dd8b135bee69"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "BlenderAutoDetect_Click",
+      "baseAndCurrentBodySha256": "fbb90fad9b853a8608189faf48a2b778cac306d0d10a6af68f00ebda6a189f1a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "UpdateBlenderPathStatus",
+      "baseAndCurrentBodySha256": "4bd3d044892f3d6983336999682f0af3cf36d504d9c47b77317f424624d1533c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "LocateMidiSoundFont_Click",
+      "baseAndCurrentBodySha256": "60aa55074956066f53c6e52a6f1e3c6be53e9a891b8a05da81686ead5ab47e38"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "LocateFluidSynthLibrary_Click",
+      "baseAndCurrentBodySha256": "19a8d70e9e2b42f32f0245e3d8ebb47d0c11c7253232c5be070c8250b13d954d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "SelectMidiDependencyAsync",
+      "baseAndCurrentBodySha256": "555ffb9b4ff6d2c27b12970c235fbdc21892c0fe3b2b8a6c2b17e3788779be1f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "ClearMidiSoundFont_Click",
+      "baseAndCurrentBodySha256": "612f6ab1b5e5866201d30260b1e7420c77d258877ee0195e5ababff53e5b2021"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "ClearFluidSynthLibrary_Click",
+      "baseAndCurrentBodySha256": "4f027bf1cfa829dc1c287b739b5bab47729e1e40135a0a2478b5e32ca478741c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "ClearMidiDependency",
+      "baseAndCurrentBodySha256": "9252b5abd6713f8e0bb9a69f44069f0be882eb7d2c32632307f959a57389f501"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "UpdateMidiPathStatus",
+      "baseAndCurrentBodySha256": "71239153789ab2c02966e806053caeea240bc68f6f6e47f0d9198685f4e72bf6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "callable": "DescribePath",
+      "baseAndCurrentBodySha256": "946bb4a21e3d392910a87644c430a8415a04796041acde4d985f8fbdd55c020c"
+    }
+  ],
+  "preservedNamedXamlSubtrees": [
+    "VideoPlayer",
+    "VideoHost",
+    "VideoScroller",
+    "VideoZoomCombo",
+    "VideoPlaceholderPanel",
+    "PreviewFileNameText",
+    "PreviewInfoText",
+    "PreviewErrorText",
+    "PreviewLoading",
+    "ConversionProgress",
+    "InputPathText",
+    "OutputPathText",
+    "ConvertButton",
+    "CancelButton",
+    "CheckAllBox",
+    "FfmpegWarning",
+    "EmptyStatePanel"
+  ],
+  "existingResourceValuesUnchanged": true,
+  "addedResourceKeys": [
+    "VideoBrowser.Excluded",
+    "VideoBrowser.Fact",
+    "VideoBrowser.Included",
+    "VideoBrowser.Pending",
+    "VideoBrowser.Selection",
+    "VideoBrowser.SettingsError",
+    "VideoBrowser.ValueUnknown"
+  ],
+  "removedResourceKeys": [
+    "Table.SortBy",
+    "Table.SortedAscending",
+    "Table.SortedDescending"
+  ],
+  "sdkInvoked": false,
+  "testsExecuted": 0,
+  "nativeExecution": false,
+  "posterProducerImplemented": false,
+  "limits": "Source correspondence and authored complexity review only; table extraction has separate source/test/notice evidence. Current candidate has no cached video posters and retains existing decoding/conversion/probe limitations."
+}

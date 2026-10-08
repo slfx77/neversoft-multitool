@@ -41,7 +41,7 @@ internal static class ArchiveSourceRigDialog
 
         var dispatcher = dialog.DispatcherQueue;
         await using var registration = cancellationToken.Register(() =>
-            dispatcher.TryEnqueue(dialog.Hide));
+            dispatcher.TryEnqueue(() => dialog.Hide()));
 
         try
         {

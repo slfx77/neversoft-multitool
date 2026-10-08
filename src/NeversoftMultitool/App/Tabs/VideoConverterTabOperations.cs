@@ -170,78 +170,29 @@ internal static class VideoConverterTabOperations
         return (sfdProbe?.DurationDisplay ?? string.Empty, sfdProbe?.ResolutionDisplay ?? string.Empty);
     }
 
-    public static SfdConvertResult ConvertFile(
-        string path,
-        string outputDir,
-        IProgress<double>? progress = null,
-        bool previewQuality = false,
-        string? outputStem = null,
-        CancellationToken cancellationToken = default)
-    {
-        if (IsStrFormat(path))
-        {
-            return outputStem == null
-                ? StrConverter.ConvertToMp4(path, outputDir, progress, cancellationToken)
-                : StrConverter.ConvertToMp4WithStem(
-                    path, outputDir, outputStem, progress, cancellationToken);
-        }
+    /// <summary>Delegates preview and export routing to the portable video operation adapter.</summary>
+    /// <param name="path">The loose or staged input path.</param>
+    /// <param name="outputDir">The captured destination directory.</param>
+    /// <param name="progress">Optional converter progress.</param>
+    /// <param name="previewQuality">The existing FFmpeg preview option.</param>
+    /// <param name="outputStem">An explicit stem or null for default naming.</param>
+    /// <param name="cancellationToken">Cancels converter work.</param>
+    /// <returns>The unchanged format-specific result.</returns>
+    public static SfdConvertResult ConvertFile(string path, string outputDir, IProgress<double>? progress = null,
+        bool previewQuality = false, string? outputStem = null, CancellationToken cancellationToken = default)
+        => VideoConversionOperation.ConvertFile(path, outputDir, progress, previewQuality, outputStem, cancellationToken);
 
-        if (OrdinalFileName.HasExtension(path, ".vid"))
-        {
-            return outputStem == null
-                ? Vid1VideoConverter.ConvertToMp4(path, outputDir, progress, cancellationToken)
-                : Vid1VideoConverter.ConvertToMp4WithStem(
-                    path, outputDir, outputStem, progress, cancellationToken);
-        }
-
-        return outputStem == null
-            ? SfdConverter.ConvertToMp4(path, outputDir, progress, previewQuality, cancellationToken)
-            : SfdConverter.ConvertToMp4WithStem(
-                path, outputDir, outputStem, progress, previewQuality, cancellationToken);
-    }
-
-    public static SfdConvertResult ConvertFromSource(
-        SfdFileEntry entry,
-        string outputDir,
-        IProgress<double>? progress = null,
-        string? outputStem = null,
-        CancellationToken cancellationToken = default)
-    {
-        // Filesystem-backed entries go through the existing path-based pipeline
-        // (preserves PSS audio muxing + STR/VID codepaths).
-        if (entry.Source.FileSystemPath is { } filePath)
-        {
-            return ConvertFile(
-                filePath,
-                outputDir,
-                progress,
-                outputStem: outputStem,
-                cancellationToken: cancellationToken);
-        }
-
-        // Archive-backed: for SFD, pipe bytes to ffmpeg stdin. For STR/VID, fall
-        // back to a temp file since those converters need a seekable path for
-        // their custom decoders.
-        var stem = outputStem ?? FfmpegVideoFormats.GetOutputStem(entry.FileName);
-        var data = entry.Source.ReadBytes();
-
-        if (OrdinalFileName.HasExtension(entry.FileName, ".sfd") ||
-            OrdinalFileName.HasExtension(entry.FileName, ".bik"))
-        {
-            return SfdConverter.ConvertToMp4(data, stem, outputDir, progress, cancellationToken: cancellationToken);
-        }
-
-        // Temp-file fallback for STR / VID / PSS from archives. Keep the
-        // original leaf name so converters retain deterministic output stems
-        // and VID1 can classify intro/atvi by basename.
-        using var staged = ArchiveVideoTempFile.Write("ArchiveVideo", entry.FileName, data);
-        return ConvertFile(
-            staged.Path,
-            outputDir,
-            progress,
-            outputStem: outputStem,
-            cancellationToken: cancellationToken);
-    }
+    /// <summary>Delegates legacy source conversion without duplicating format routing in the GUI.</summary>
+    /// <param name="entry">The original source occurrence whose resources remain borrowed.</param>
+    /// <param name="outputDir">The captured output directory.</param>
+    /// <param name="progress">Optional converter progress.</param>
+    /// <param name="outputStem">An explicit planned stem or null.</param>
+    /// <param name="cancellationToken">Cancels converter work.</param>
+    /// <returns>The unchanged format-specific result.</returns>
+    public static SfdConvertResult ConvertFromSource(SfdFileEntry entry, string outputDir,
+        IProgress<double>? progress = null, string? outputStem = null, CancellationToken cancellationToken = default)
+        => VideoConversionOperation.ConvertFromSource(entry.Source, entry.FileName, outputDir,
+            progress, outputStem, cancellationToken);
 
     public static string FormatTime(TimeSpan ts)
     {

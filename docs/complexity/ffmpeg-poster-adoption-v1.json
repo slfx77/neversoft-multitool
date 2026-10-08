@@ -1,0 +1,398 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-09-13T21:44:01.612360+00:00",
+  "baseCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegPoster.cs",
+      "workingTreeSha256": "22b044244d7864eef942bc36a40093255175a562f7aadda312b01b6c37b31f1a",
+      "lfNormalizedSourceSha256": "22b044244d7864eef942bc36a40093255175a562f7aadda312b01b6c37b31f1a",
+      "candidateGitBlob": "107c57347140eb1c66345bc82c77e404a601f6b8",
+      "length": 4491,
+      "parserFlags": [],
+      "priorLfNormalizedSourceSha256": null
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "workingTreeSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "candidateGitBlob": "1b9a68c5a5c109a997ac8a277e711d1b18641b46",
+      "length": 16467,
+      "parserFlags": [],
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3"
+    }
+  ],
+  "changedCallableCount": 3,
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegPoster.cs",
+      "name": "ReadAsync",
+      "kind": "method_declaration",
+      "line": 26,
+      "workingTreeSourceSha256": "22b044244d7864eef942bc36a40093255175a562f7aadda312b01b6c37b31f1a",
+      "lfNormalizedSourceSha256": "22b044244d7864eef942bc36a40093255175a562f7aadda312b01b6c37b31f1a",
+      "lfNormalizedCallableSha256": "fae1a45bcee143c515e3e30f4af33d80641b39bec41c55c640f0cc37786344bc",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "time": "O(L + min(B, M + 1) + J + D + P) + NATIVE + IO",
+      "auxiliarySpace": "O(L + 64 KiB + J + P + min(D, 1 Mi characters)) + fixed stream buffers + NATIVE",
+      "assumptionsAndExternalCosts": "B is source remainder, M=512 MiB private temporary disk cap. Source.Length rejects known oversize input before copying; shared cap+1 copying still handles growth. The leased original stays open; format validation reads at most 60 bytes by reopening only the retained snapshot pathname. The same snapshot is used for sequential ffprobe and ffmpeg processing and disposed before the source. Cancellation catches disposal failures too and preserves the caller token. Existing PATH discovery is an external bounded-per-path lookup, not a stable binary/dependency identity. Pixels enter only the existing session memory cache; no persistent thumbnail write occurs for this adapter. Snapshot bytes/disk are separate from JSON/RGBA/process captures and native decoder heap. OS calls and child shutdown retain their own latency limitations.",
+      "reviewStatus": "source-reviewed; compilation, tests and native application adoption UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "ReadPoster",
+      "kind": "method_declaration",
+      "line": 126,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "94a1e4ae76f92b7efdf9801327e6d947ae7e0807a27c79820675b3dfc4ce9e50",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "time": "O(L) + selected adapter cost",
+      "auxiliarySpace": "O(L) + selected adapter space",
+      "assumptionsAndExternalCosts": "Creates one exact source-relative reference and routes STR/VID1 to their retained shared persistent producers, other admitted suffixes to the new Shared FFmpeg pipeline. Runs on the existing dedicated thumbnail worker; synchronous waiting never requires UI dispatch. NotSupportedException and UnauthorizedAccessException retain unavailable artwork behavior. Other existing worker failure paths remain unchanged. Source lease and session cancellation remain owned by unchanged Clear/Dispose methods; thumbnail focus remains independent from export checks.",
+      "reviewStatus": "source-reviewed; compilation, tests and native application adoption UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "SupportsPoster",
+      "kind": "method_declaration",
+      "line": 147,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "f18712185224ba975fd81c99bd8423b84319cfecc37bb0a20edcb7a8035b2de4",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "time": "O(L)",
+      "auxiliarySpace": "O(L)",
+      "assumptionsAndExternalCosts": "Uses original filename extension plus the existing fixed-size supported suffix list. Performs no payload reads, tool lookup or process launch on the UI thread.",
+      "reviewStatus": "source-reviewed; compilation, tests and native application adoption UNRUN"
+    }
+  ],
+  "preservedCallableCount": 16,
+  "preservedCallables": [
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "VideoBrowserPresentation",
+      "kind": "constructor_declaration",
+      "line": 41,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "43cff5bd6c60cd85d9f0b1fc8818a4f4e1cf95653d9b75815e48c9396e2989a8",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "43cff5bd6c60cd85d9f0b1fc8818a4f4e1cf95653d9b75815e48c9396e2989a8",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "InitializeAsync",
+      "kind": "method_declaration",
+      "line": 62,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "90d7d12815b8ef8fa3cd0b666ed9fbd835ad3ee16578b9a454aaf681da14e199",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "90d7d12815b8ef8fa3cd0b666ed9fbd835ad3ee16578b9a454aaf681da14e199",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "ConfigureThumbnailCache",
+      "kind": "method_declaration",
+      "line": 76,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "b115cd158486b18009fc835851586545eb6997b641e639866173c046129e1373",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "b115cd158486b18009fc835851586545eb6997b641e639866173c046129e1373",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "ReplaceItemsAsync",
+      "kind": "method_declaration",
+      "line": 89,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "1b3c7474f437814dc468b0db7ffb2ec2d85aac5a9f07ec73ce6db9a7fd1455cb",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "1b3c7474f437814dc468b0db7ffb2ec2d85aac5a9f07ec73ce6db9a7fd1455cb",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "lambda_expression",
+      "kind": "lambda_expression",
+      "line": 103,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "11b2b35c81dd7a440bf479f1396ac867c4828085ffe9f2d3dc92ef4538eacf8b",
+      "xmlDocumentation": "Inline source-session callback belongs to the documented ReplaceItemsAsync operation; it has no independent XML declaration.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "11b2b35c81dd7a440bf479f1396ac867c4828085ffe9f2d3dc92ef4538eacf8b",
+      "reviewStatus": "Exact anonymous declaration preserved from the prior source; current transitive dispatch/cancellation costs reviewed; runtime UNRUN.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash.",
+      "time": "O(L) + selected adapter cost",
+      "auxiliarySpace": "O(L) + selected adapter space",
+      "assumptionsAndExternalCosts": "Passes the retained folder, source entry, device-pixel bound, captured VID1 options, cache owner and source-lifetime token to ReadPoster. The callback runs on the existing dedicated thumbnail worker; decoding and cancellation cleanup never require UI dispatch. Format dispatch is reviewed separately in the changed ReadPoster method, including the new FFmpeg processing costs. This unchanged declaration does not imply unchanged transitive decoder cost; no additional source, cache or cancellation owner is created."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "OnThumbnailRequested",
+      "kind": "method_declaration",
+      "line": 157,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "e370fe5783346ed57ed41f927e9c236d72800a7524d7d075c0ef66eeedbf68ca",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "e370fe5783346ed57ed41f927e9c236d72800a7524d7d075c0ef66eeedbf68ca",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "ClearAsync",
+      "kind": "method_declaration",
+      "line": 165,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "c4ce164ee88fce28093f76c5547855cf00d550bfadf33b52ad9e56bda00712a2",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "c4ce164ee88fce28093f76c5547855cf00d550bfadf33b52ad9e56bda00712a2",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "RetireSourceAsync",
+      "kind": "method_declaration",
+      "line": 193,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "0715f12f9a0c09e4ec2ca9c755fcef8c20afab5c3235a59668a2c6f528b301a5",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "0715f12f9a0c09e4ec2ca9c755fcef8c20afab5c3235a59668a2c6f528b301a5",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "SearchFields",
+      "kind": "method_declaration",
+      "line": 214,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "61ee79e2ba26140913488e6011a05c3869cd088142c83b550bebea9062fc52cd",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "61ee79e2ba26140913488e6011a05c3869cd088142c83b550bebea9062fc52cd",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "OnSearchChanged",
+      "kind": "method_declaration",
+      "line": 220,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "96a994ea3482b2d48a7b05a75e6e686cfdf5572e2a3218bce4b889e1c1ea1af9",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "96a994ea3482b2d48a7b05a75e6e686cfdf5572e2a3218bce4b889e1c1ea1af9",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "RestoreFocusedSelection",
+      "kind": "method_declaration",
+      "line": 229,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "fc3ee1935de4ba85135000011a0dd5f60e8d7f895176e71f31c9c6b8f08ed53c",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "fc3ee1935de4ba85135000011a0dd5f60e8d7f895176e71f31c9c6b8f08ed53c",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "OnSelectionChanged",
+      "kind": "method_declaration",
+      "line": 239,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "73eb6c48aa1b5822cdfee97cc2d698ed40ee664381a4cabfa113c7815c205716",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "73eb6c48aa1b5822cdfee97cc2d698ed40ee664381a4cabfa113c7815c205716",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "OnLanguageChanged",
+      "kind": "method_declaration",
+      "line": 250,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "c214a838254961b7bc933c074bac0158f2c2da9cd6c6713aa3e20c3a6e925016",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "c214a838254961b7bc933c074bac0158f2c2da9cd6c6713aa3e20c3a6e925016",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "DisposeAsync",
+      "kind": "method_declaration",
+      "line": 260,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "247ffbae6b0dfdc4ca055555167c6c19d6feefe561d626d097220c58ece36b32",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "247ffbae6b0dfdc4ca055555167c6c19d6feefe561d626d097220c58ece36b32",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "CompleteDisposalAsync",
+      "kind": "method_declaration",
+      "line": 272,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "fe13878a5c0f559b4b3e012208256abffc219c8f9960caccc6fd617c1cc2e4f9",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "fe13878a5c0f559b4b3e012208256abffc219c8f9960caccc6fd617c1cc2e4f9",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 280,
+      "workingTreeSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedSourceSha256": "6fbcb838855a9501d78fe662b390c65c0540b3d43620a9b1ddf700e53c00addb",
+      "lfNormalizedCallableSha256": "969826641434a8729d783ec5fd6ed0c8187db6aae760e8b3838a3dc88034ee62",
+      "xmlDocumentation": "Adjacent authored XML summary and applicable parameters/results/limitations reviewed.",
+      "priorCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+      "priorLfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "priorLfNormalizedCallableSha256": "969826641434a8729d783ec5fd6ed0c8187db6aae760e8b3838a3dc88034ee62",
+      "reviewStatus": "Exact declaration/body preservation verified against committed prior source; previous behavioral/complexity coverage retained.",
+      "coverage": "Preserved GUI lifecycle, source ownership, sorting/filtering, selection, localization and preferences retain their prior component reviews. An enclosing XML-summary wording change is covered by the current complete source hash."
+    }
+  ],
+  "generatedAccessorCount": 0,
+  "generatedAccessors": [],
+  "variables": {
+    "L": "Path, filename and literal command argument characters.",
+    "J": "Probe JSON bytes, at most 65536.",
+    "D": "All drained diagnostic characters; retained text at most 1 Mi characters.",
+    "T": "Exact numeric duration characters, at most 64.",
+    "H": "Total PAM header bytes, at most 1024.",
+    "P": "Owned RGBA bytes, at most 16 MiB.",
+    "B": "Borrowed source remainder.",
+    "M": "NMT temporary disk ceiling, 512 MiB.",
+    "NATIVE": "Caller-selected FFmpeg/ffprobe codec, demux, filter, allocator and dependency costs.",
+    "IO": "Stream, temporary filesystem, process startup, pipes, cancellation, scheduling and bounded cleanup costs."
+  },
+  "provenance": {
+    "classification": "New authored command/metadata/PAM orchestration and application adoption; upstream native source consulted for behavior, not copied.",
+    "persistentIdentity": "No persistent executable identity inferred from a PATH name, file hash, version banner or unverified native dependencies. NMT FFmpeg posters currently use the existing source-session memory cache only."
+  },
+  "verifiedPrimaryReferences": [
+    {
+      "url": "https://ffmpeg.org/ffmpeg.html#Main-options",
+      "supports": "Output-side -ss decodes/discards to the requested position; explicit -map selects a stream by its absolute input index."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/fftools/ffmpeg_demux.c",
+      "supports": "Input avformat_seek_file failure only logs a warning and continues, motivating output-side positioning. Ordinary timestamp offset normalizes against input start; autorotation is enabled by default."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/libavutil/parseutils.c",
+      "supports": "Duration parsing consumes six decimal fractional digits and ignores further digits. The command therefore floors requested ticks to microseconds explicitly."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/fftools/ffmpeg_filter.c",
+      "supports": "Output positioning inserts the trim filter; display transformation is applied in the input filter path."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/libavfilter/trim.c",
+      "supports": "Trim converts its microsecond start into the incoming frame time base before comparing frame timestamps."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/libavutil/mathematics.c",
+      "supports": "av_rescale_q uses nearest rounding, explaining backend frame-time-base quantization rather than an at-or-after guarantee."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/libavfilter/vf_scale.c",
+      "supports": "reset_sar includes source sample aspect when adjusting proportional dimensions, then sets square-pixel output."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/libavfilter/scale_eval.c",
+      "supports": "force_original_aspect_ratio=decrease constrains both adjusted output dimensions to the requested bounds."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/FFmpeg/FFmpeg/n8.0/libavcodec/pamenc.c",
+      "supports": "RGBA output emits the five WIDTH/HEIGHT/DEPTH/MAXVAL/TUPLTYPE fields, RGB_ALPHA tuple type and tightly packed row payload."
+    }
+  ],
+  "reviewGeneratorSha256": "1726c22a97010ea9fb92622be6a77aedd12bdcbc27ca8150dec71c1932d07fe5",
+  "validation": {
+    "status": "UNRUN",
+    "sdkInvocations": 0,
+    "testsExecuted": 0,
+    "nativeProcessesLaunched": 0,
+    "syntax": "Tree-sitter parsed every scoped current source and prior GUI source without error/missing flags.",
+    "limitations": [
+      "Syntax checks do not establish compiler binding or native command success.",
+      "Actual FFmpeg payloads, frame selection, delayed-video timeline, rotation and sample-aspect fixtures require coordinated native execution.",
+      "reset_sar and decoder/filter availability remain explicit backend requirements.",
+      "An absent/failed chosen frame is rejected; no fallback decode is performed. The decoder owns frame quantization, with no first-PTS-at-or-after guarantee.",
+      "Managed capture, temporary disk, persistent storage and native working sets are separate budgets.",
+      "Executable startup/timeout artwork behavior requires GUI validation through the existing worker failure path.",
+      "No clean consumer build/publish, final adoption or repository-wide quality closure follows from this review."
+    ]
+  },
+  "scope": "New FfmpegPoster adapter and the two changed VideoBrowserPresentation routing/admission methods; all unchanged GUI declarations are separately bound to the prior commit.",
+  "coverageAmendment": {
+    "priorReviewSha256": "aaeaedbeb4b361083538a689b8c3d95d1e66942c17de29b333556d09b5243755",
+    "retainedChangedCallableCount": 3,
+    "retainedPreservedOuterCallableCount": 15,
+    "addedPreservedAnonymousCallableCount": 1,
+    "productionAndTestBytesUnchanged": true,
+    "reason": "Accounts separately for the unchanged source-session callback and its current decoder/cancellation delegation costs."
+  }
+}

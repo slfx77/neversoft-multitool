@@ -52,6 +52,17 @@ public sealed class ArchiveAssetBackend
         return TryOpenCore(path, false);
     }
 
+    /// <summary>Wraps an existing filesystem only when its type belongs to the legacy enumerable archive set.</summary>
+    /// <param name="fileSystem">The filesystem retained by its existing owner; this method never disposes it.</param>
+    /// <returns>A borrowed backend over the same entry objects, or null without closing an unsupported filesystem.</returns>
+    /// <exception cref="ArgumentNullException">The filesystem is null.</exception>
+    /// <remarks>The caller must retain the actual source lease throughout enumeration and every dependent read.</remarks>
+    internal static ArchiveAssetBackend? TryBorrowLegacy(IArchiveFileSystem fileSystem)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        return LegacyEnumerableTypes.Contains(fileSystem.Type) ? new ArchiveAssetBackend(fileSystem) : null;
+    }
+
     /// <summary>
     ///     Opens the ordinary tab-enumerable archive set plus CUT containers.
     ///     CUT is opt-in because most tabs intentionally treat cutscene members
@@ -63,7 +74,20 @@ public sealed class ArchiveAssetBackend
         return TryOpenCore(path, true);
     }
 
-    private static ArchiveAssetBackend? TryOpenCore(string path, bool includeCut)
+    /// <summary>Opens the normal enumerable set plus ZIP entries for explicit Explore mesh and map browsing.</summary>
+    /// <param name="path">The physical archive path; ZIP supports existing STORE/DEFLATE local headers without data descriptors.</param>
+    /// <returns>A backend owning its opened filesystem, or null for malformed or unsupported archives.</returns>
+    public static ArchiveAssetBackend? TryOpenIncludingZip(string path)
+    {
+        return TryOpenCore(path, includeCut: false, includeZip: true);
+    }
+
+    /// <summary>Closes filesystems outside the requested native archive domains before returning null.</summary>
+    /// <param name="path">The physical archive to probe using the existing readers.</param>
+    /// <param name="includeCut">Allows CUT only for callers that perform their physical-container gate.</param>
+    /// <param name="includeZip">Allows the existing local-header ZIP reader without enabling DDX or BON.</param>
+    /// <returns>The opened backend when its type is allowed and its reader accepts the input.</returns>
+    private static ArchiveAssetBackend? TryOpenCore(string path, bool includeCut, bool includeZip = false)
     {
         var fs = ArchiveFileSystem.TryOpen(path);
         if (fs == null)
@@ -72,7 +96,8 @@ public sealed class ArchiveAssetBackend
         }
 
         if (!LegacyEnumerableTypes.Contains(fs.Type)
-            && !(includeCut && fs.Type == ArchiveAssetType.Cut))
+            && !(includeCut && fs.Type == ArchiveAssetType.Cut)
+            && !(includeZip && fs.Type == ArchiveAssetType.Zip))
         {
             fs.Dispose();
             return null;

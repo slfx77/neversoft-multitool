@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-09-13T20:00:27.770487+00:00",
+  "baseCommit": "75840e23e63f11ba863551312ff6d1cf7905d698",
+  "scope": "All authored callable bodies in the listed current producer extraction/adoption and test files only. Existing cache internals, video decoders and platform/UI integration remain separately reviewed and unverified by this artifact.",
+  "variables": {
+    "N": "Source byte length; every persistent lookup hashes all bytes.",
+    "L": "Total existing source/occurrence/filename characters.",
+    "P": "Bounded serialized policy bytes, at most 4864 ASCII characters plus framing.",
+    "D": "Adapter decode work including scene-specific admission; not bounded by generic orchestration.",
+    "V": "Adapter validation cost on exact protected bytes.",
+    "O": "Returned RGBA pixel count, at most requested dimensions (each at most 2048).",
+    "C": "Existing Shared cache initialization, leases, catalog scans, validation and durable writes.",
+    "CS": "Existing Shared bounded cache metadata and pixel-copy allocation.",
+    "IO": "Filesystem, crypto, stream, flush/delete/permission/locking and scheduling costs.",
+    "F": "Explicit small fixture input/expected bytes.",
+    "K": "Filesystem entries enumerated for test counting or fixture cleanup."
+  },
+  "hashDefinition": "Exact physical SHA256 and explicit LF-normalized source/callable SHA256; changes invalidate reviews.",
+  "generatedAccounting": "Authored constructors/methods/explicit accessors/local functions included. Auto-properties, implicit constructors and compiler state machines excluded; anonymous callbacks charged to containing method.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1CachedPoster.cs",
+      "length": 3447,
+      "workingTreeSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "lfNormalizedSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "candidateGitBlob": "9510b4be3b368cd24b2b48e7f74607d980480842",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "length": 6951,
+      "workingTreeSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "candidateGitBlob": "eda2905af62f246e61b427b6d8d398b54dc13694",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+      "length": 5444,
+      "workingTreeSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "lfNormalizedSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "candidateGitBlob": "01411dcd8d1ad2d5bd009f5c06b56e6ba8b81d44",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+      "length": 3088,
+      "workingTreeSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "lfNormalizedSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "candidateGitBlob": "0cc1e75be346e0cfe5c51c516deccb432b715839",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 48,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "callableCount": 17,
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1CachedPoster.cs",
+      "name": "CreatePolicy",
+      "kind": "method_declaration",
+      "line": 15,
+      "lfNormalizedCallableSha256": "663b29dd9be80d6bb84e801469cc5ed03e8deb0c5e63396d69035be9cde5c639",
+      "bodySha256": "d138310f499667b40a6670b67f5628e0f4bebee4ef29c8e2bc20035b5fedadf9",
+      "workingTreeSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "lfNormalizedSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "time": "O(P)",
+      "auxiliarySpace": "O(1) references + one fixed-policy object",
+      "assumptionsAndExternalCosts": "Only VID1 domain/recipe constants and normalized immutable options remain application-owned. Shared owns bounded policy validation and all identity hashing. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1CachedPoster.cs",
+      "name": "ReadAsync",
+      "kind": "method_declaration",
+      "line": 30,
+      "lfNormalizedCallableSha256": "365260fa224176d600965e244137e23530212aad6097a8bcd9e2bb77c284fd7c",
+      "bodySha256": "d13416358141f637144fcec8fd628e380bdc7ed16c58f1385b897a9a07fc0846",
+      "workingTreeSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "lfNormalizedSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "time": "O(N+L+P+O)+V+D+C+IO",
+      "auxiliarySpace": "O(64KiB+P+O)+VID1 decoder bounded planes/frame state+CS; optional O(N) temporary disk",
+      "assumptionsAndExternalCosts": "Thin adapter delegates all hash/cache/snapshot work to Shared and passes the same captured options to both policy and timed VID1 decoder. Source/format errors remain caller-visible. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1CachedPoster.cs",
+      "name": "ValidateAsync",
+      "kind": "method_declaration",
+      "line": 43,
+      "lfNormalizedCallableSha256": "dbddc8fe0383762db402941e0c70387951e5aeadbb2d91d9f784983e71e1e5b4",
+      "bodySha256": "cb786b506d7c5298f090c6857616b08f0b08cfea191ad0d2c90e5d92423dc0f5",
+      "workingTreeSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "lfNormalizedSourceSha256": "705051e2cd201f334502eb2cf3d7dd13b9b7460fe938d96c34ea2c8d5a251ffb",
+      "time": "O(1)+4-byte read IO",
+      "auxiliarySpace": "O(1), one4-byte array",
+      "assumptionsAndExternalCosts": "Checks VID1 signature against captured input; callback exceptions propagate before any cache lookup. Existing decoder separately validates full structure/profile on misses. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "name": "ExistingExactKeyReturnsOwnedCachedPixels",
+      "kind": "method_declaration",
+      "line": 13,
+      "lfNormalizedCallableSha256": "ac7a656c2ebb610b63d9d119c8556f6bc44fe743a0af9d356f96ddf6747ac7de",
+      "bodySha256": "a80054aa72e8f05fcdef28080fc9fce2218dce124b6ac937a28bdc87ad6974de",
+      "workingTreeSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "name": "SameLengthAndTimestampReplacementCreatesDistinctEntry",
+      "kind": "method_declaration",
+      "line": 37,
+      "lfNormalizedCallableSha256": "9c199393758b6fab68dd530847c76d72e20d7a3fce5387dabe845dae3614583d",
+      "bodySha256": "16c9a19ec3cb4dec8618e3516a59574973ae0040bc86b857cd6cd464591b537e",
+      "workingTreeSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "name": "PixelOptionsInvalidateStorageAndRemainAppliedToDecoding",
+      "kind": "method_declaration",
+      "line": 61,
+      "lfNormalizedCallableSha256": "82634f23c8637b77b96e69bb21006cd99d232a31745afa4c60ba4345b25fecfa",
+      "bodySha256": "8ac49f438941a1469b29252b40a9aad466372c4d2d9afd47a2beace6506eac87",
+      "workingTreeSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "name": "UnavailableCacheDoesNotDiscardDecodedPoster",
+      "kind": "method_declaration",
+      "line": 84,
+      "lfNormalizedCallableSha256": "43149918a1df9fd2ed0873119dce03114c01a916529ea6f5059ed4669638f80e",
+      "bodySha256": "2c90b8eb4ccded8ea84af674d8b716cea4a40e596a5fd1ceb2eca7e5d4f973ba",
+      "workingTreeSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "name": "CancellationWinsBeforeSourceAndCacheAccess",
+      "kind": "method_declaration",
+      "line": 99,
+      "lfNormalizedCallableSha256": "49db0599a2ad02e619a51afb363a3ab8fa3be3709084ae64f9805620059a6121",
+      "bodySha256": "a130b71b7036468cd315d3ad3b9e351a0c4fd536d1b9576fdb1179dcdd9c6eff",
+      "workingTreeSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+      "name": "WrongSourceAndArchivePayloadAreRejected",
+      "kind": "method_declaration",
+      "line": 115,
+      "lfNormalizedCallableSha256": "9765bdbbb7cbb6ba77337173d721a90a54ede10750790b7955f346c83f1fff4d",
+      "bodySha256": "c19c8231b8d2657dedcce4db392e111197c711b003e6d54ed7f1d185ae591074",
+      "workingTreeSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "lfNormalizedSourceSha256": "378e0d617fc7c96b4529b676f4acd21989747199df3fe79db5d2687328cae34c",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+      "name": "SharedKeyRetainsCompleteLegacySerialization",
+      "kind": "method_declaration",
+      "line": 12,
+      "lfNormalizedCallableSha256": "93596ea2b07c26c467ff35cc3c02af6d150e172002afe7d212cfb072285f1991",
+      "bodySha256": "0cdde669c20f92d9efdda6447c729f9e55a952cb3942c30355a6068eca8c40a5",
+      "workingTreeSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "lfNormalizedSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+      "name": "CompletePixelInputsRemainDistinct",
+      "kind": "method_declaration",
+      "line": 30,
+      "lfNormalizedCallableSha256": "eb1ab3c2492fde09314405c1936d7e549958af2196c600643d9427fc74316e05",
+      "bodySha256": "26c9905073ef2422791a224a10c7cc55f4a293f44387a87ccf355744ee93b4ef",
+      "workingTreeSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "lfNormalizedSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+      "name": "NamesRemainBoundedAndUnambiguouslyFramed",
+      "kind": "method_declaration",
+      "line": 50,
+      "lfNormalizedCallableSha256": "405da3fa5e135d81e569b0ab1d6060f90d80f8ece9dd6e116e431514820f9c3b",
+      "bodySha256": "11381776e96833ace1539477ae88af1b428d85c75706f11ca07a5280d66b5358",
+      "workingTreeSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "lfNormalizedSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+      "name": "EquivalentPixelOptionsReuseIdentity",
+      "kind": "method_declaration",
+      "line": 67,
+      "lfNormalizedCallableSha256": "6cb6c2aae04b8c77670e37478d9f4c02164d2e75964dfce44ed193d84c78b03d",
+      "bodySha256": "a814c4be0dfcc7c6e1f3c508a9555f7bc18151650c1e257c21a90bd79118e210",
+      "workingTreeSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "lfNormalizedSourceSha256": "9a7144d53cf01bda8f84b3be64ba25b5671113826a65ac99e423341c1f3284e1",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+      "name": "ShortReadsProduceExactDigestAndRewoundSnapshot",
+      "kind": "method_declaration",
+      "line": 10,
+      "lfNormalizedCallableSha256": "f16448bebe9c747160f7bccf00fdf8245c08e7d2026d5d4959a1f10c0fd364d3",
+      "bodySha256": "517aaa7c932821125ad2835876dfe74fe9e15f2f6fd400aa7fbcb0c165fc8570",
+      "workingTreeSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "lfNormalizedSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+      "name": "CancellationAfterReadDoesNotPublishDigestOrCopy",
+      "kind": "method_declaration",
+      "line": 29,
+      "lfNormalizedCallableSha256": "3dc0e6e12f170ef516e6978b7bae7c76091580989cff066bbe19f87720dae5c7",
+      "bodySha256": "1628ea3bda2ad43f983ca724eafb0594e67381fb70db06ff438691d40ec973b5",
+      "workingTreeSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "lfNormalizedSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+      "name": "SnapshotBoundRejectsBeforeReadingSparseTail",
+      "kind": "method_declaration",
+      "line": 45,
+      "lfNormalizedCallableSha256": "d843da693b243496741a03f967eb74444207e555716570b2c2f184df80079d75",
+      "bodySha256": "79fdc214cf43428d82e9a01c5eef8d7e5a2f57c51abc655f05e0d2889fa09696",
+      "workingTreeSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "lfNormalizedSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+      "name": "PrematureEofDoesNotReturnPartialDigest",
+      "kind": "method_declaration",
+      "line": 59,
+      "lfNormalizedCallableSha256": "df8ce0129b4a2e8dc8c2ab2472ac0a09cdf77d7ca3db397ed36984ba751dd941",
+      "bodySha256": "7ce93c9e2bf5791cd0acd8e8e562d22906d13d8348d998881b4e3d0f6a7954b9",
+      "workingTreeSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "lfNormalizedSourceSha256": "af92975d6a4b79b26a7d6c3e4dcdcf28baf8e64f5a17577c301f9e9306d35bea",
+      "time": "O(F+L+K)+exercised pipeline/decoder/cache/assertion/IO costs",
+      "auxiliarySpace": "O(F)+exercised bounded pipeline/decoder/cache state",
+      "assumptionsAndExternalCosts": "Tests use explicit synthetic bytes, policies, existing VID1 fixtures or verified private directories. New test loops/keys are fixed-size except deliberate100000character prior identity coverage. Platform-specific snapshot test uses explicit xUnit skip onWindows; no successful execution inferred. Assertions and serialization/crypto helpers are external test costs. Callbacks borrow input, never mutate/dispose it or wait for UI, and return independently owned normalized pixels. Adapter allocation/admission and cancellation are explicit responsibilities. Windows FileShare.Read protection is the existing FolderAssetSource contract; non-Windows copies exact captured bytes into a private unlinked temporary file, capped separately at512MiB. Snapshot does not claim atomic observation of externally changing bytes. All tests UNRUN; source/syntax review does not establish runtime or visual parity.",
+      "reviewStatus": "source-reviewed; compiler/runtime tests UNRUN"
+    }
+  ],
+  "newTests": {
+    "cases": 1,
+    "executed": 0
+  },
+  "retainedPriorTests": {
+    "cases": 13,
+    "status": "Existing assertions retained, calls deliberately changed to shared implementation; UNRUN against current source."
+  },
+  "execution": {
+    "sdkInvoked": false,
+    "runtimeExecuted": false,
+    "syntax": "Retained tree-sitter parser; valid empty collection expressions may emit recorded zero-width identifier flags. No compiler inference."
+  },
+  "removedDuplicatedImplementations": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1PosterCacheIdentity.cs",
+      "committedDonorSha256": "228b92b0e6186828185c22797c8c0fd4b3c870e292291c7491f6b8a5f99e8ffe",
+      "replacement": "Slfx77.Multitool.Media.Video shared implementation; no duplicate wrapper retained."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1PosterContentHash.cs",
+      "committedDonorSha256": "a5bfeee3646f7597e423114ee09c71770ccc036e5b2833e5eb8b7dbe484d8c8d",
+      "replacement": "Slfx77.Multitool.Media.Video shared implementation; no duplicate wrapper retained."
+    }
+  ],
+  "legacyKeyVector": {
+    "bytes": 362,
+    "sha256": "f2fe1690e728776693c0fb4f377ef158da103faa4bf259455c96784c7234b858",
+    "status": "Independent Python byte framing checks golden literal; current C# assertion UNRUN."
+  }
+}

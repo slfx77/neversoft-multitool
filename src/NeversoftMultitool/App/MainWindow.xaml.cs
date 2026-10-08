@@ -1,22 +1,54 @@
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Settings;
 using Windows.Graphics;
-using Windows.UI;
-using Microsoft.UI;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Settings;
 
 namespace NeversoftMultitool;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IAsyncDisposable
 {
+    private Slfx77.Multitool.WinUI.Shell.WindowChrome? _windowChrome;
+    private Slfx77.Multitool.WinUI.Shell.WindowLifetime? _windowLifetime;
+
+    /// <summary>The shared navigation owning implemented application destinations.</summary>
+    private NavigationView NavView => ApplicationFrame.Navigation;
+    /// <summary>The shared Explore parent of this application's supported views.</summary>
+    private NavigationViewItem ExploreNavigationItem => ApplicationFrame.ExploreNavigationItem;
+    /// <summary>The shared status display for the application's current operation.</summary>
+    private TextBlock GlobalStatusTextBlock => ApplicationFrame.StatusElement;
+
+    /// <summary>The common progress controls displaying the active application job.</summary>
+    private StackPanel GlobalProgressPanel => ApplicationFrame.ProgressElement;
+    /// <summary>The common operation progress indicator.</summary>
+    private ProgressBar GlobalProgressBar => ApplicationFrame.ProgressBarElement;
+    /// <summary>The common operation progress caption.</summary>
+    private TextBlock GlobalProgressLabel => ApplicationFrame.ProgressLabelElement;
+
+
+    private ExploreWorkspace? _exploreWorkspace;
+    private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
+
+    /// <summary>The display language owned by this window.</summary>
+    public DisplayLanguage DisplayLanguage { get; } = new(ExploreStrings.Create);
+    /// <summary>The common binding owner for this window's retained controls.</summary>
+    public LocalizationController Localization { get; }
+
     public MainWindow()
     {
         Instance = this;
+        Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        ApplicationFrame.BindLocalization(Localization);
+        NavView.SelectionChanged += NavView_SelectionChanged;
+        ApplicationFrame.SettingsNavigationItem.Tag = "Settings";
+        ExploreNavigationItem.Tag = "Explore";
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);
+        InitializeExploreWorkspace();
 
         // Set window size and constraints. AppWindow.Resize takes PHYSICAL
         // pixels, so scale the logical default by the monitor DPI (otherwise
@@ -52,157 +84,147 @@ public sealed partial class MainWindow : Window
             appWindow.Move(centeredPosition);
         }
 
-        TrySetMicaBackdrop();
-        SetupTitleBar();
+        _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
+        _windowLifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
+            DisposeWindowOwnersAsync, ReportShutdownFailure);
+
     }
+
+    /// <summary>Creates the shared shell around the existing app-local browse and export controls.</summary>
+    private void InitializeExploreWorkspace()
+    {
+        VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
+        _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
+        {
+            ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync),
+            ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync),
+            ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync),
+            ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
+                VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
+                VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync),
+            ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync),
+            ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync),
+            ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync)
+        }, ShowExploreDependencyTools);
+        ExploreWorkspaceHost.Content = _exploreWorkspace.Shell;
+        foreach (var item in _exploreWorkspace.Shell.NavigationItems)
+        {
+            ExploreNavigationItem.MenuItems.Add(item);
+        }
+        NavView.SelectedItem = _exploreWorkspace.SelectedNavigationItem;
+        GlobalPreferencesHost.Content = _exploreWorkspace.PreferencesContent;
+        Canvas.SetZIndex(GlobalPreferencesHost, 20);
+        Canvas.SetZIndex(SettingsDrawer, 30);
+        NativeContentGrid.Loaded += OnExploreLoaded;
+    }
+
+    /// <summary>Loads portable global preferences and any startup source once the window's visual root is ready.</summary>
+    private async void OnExploreLoaded(object sender, RoutedEventArgs args)
+    {
+        NativeContentGrid.Loaded -= OnExploreLoaded;
+        if (_windowLifetime?.IsClosing != true && _exploreWorkspace is not null)
+        {
+            await _exploreWorkspace.InitializeAsync();
+            // The picker distinguishes the two source kinds the same way: a directory browses loose files,
+            // anything else is handed to the archive families.
+            if (App.StartupSource is { } source)
+            {
+                await OpenExploreSourceAsync(source, !Directory.Exists(source));
+            }
+        }
+    }
+
+    /// <summary>Awaits the shared window coordinator's retained application-cleanup operation.</summary>
+    /// <returns>Completion after every window owner has been visited, including any collected cleanup failures.</returns>
+    public ValueTask DisposeAsync() => _windowLifetime?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+    /// <summary>Releases mounted previews before their source owner and attempts every remaining window resource.</summary>
+    /// <returns>Completion after all owners are visited; collected failures are reported by the shared window coordinator.</returns>
+    private async Task DisposeWindowOwnersAsync()
+    {
+        NativeContentGrid.Loaded -= OnExploreLoaded;
+        NavView.SelectionChanged -= NavView_SelectionChanged;
+        List<Exception> failures = [];
+        var videoDisposal = VideoConverterTabContent.DisposeAsync();
+        IDisposable[] panes = [AudioConverterTabContent, TextureTabContent,
+            RleBitmapTabContent, MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
+            ArchiveExtractorTabContent, UnpackTabContent];
+        foreach (var pane in panes)
+        {
+            try { pane.Dispose(); }
+            catch (Exception exception) { failures.Add(exception); }
+        }
+        try { await videoDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
+        if (_exploreWorkspace is not null)
+        {
+            try { await _exploreWorkspace.DisposeAsync(); }
+            catch (Exception exception) { failures.Add(exception); }
+        }
+        try { _windowChrome?.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { Localization.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Window owner cleanup failed.", failures);
+        }
+    }
+
+    /// <summary>Reports asynchronous window cleanup failures through the existing diagnostic streams.</summary>
+    /// <param name="exception">The collected owner-cleanup failure or native close failure.</param>
+    private static void ReportShutdownFailure(Exception exception)
+    {
+        System.Diagnostics.Trace.TraceError("Window shutdown failed: {0}", exception);
+        Console.Error.WriteLine(exception);
+    }
+
+    /// <summary>Opens Blender and audio dependency options from the Explore workflow.</summary>
+    private void ShowExploreDependencyTools()
+    {
+        if (_windowLifetime?.IsClosing == true)
+        {
+            return;
+        }
+        GlobalPreferencesHost.Visibility = Visibility.Collapsed;
+        UpdateBlenderPathStatus();
+        UpdateMidiPathStatus();
+        SettingsDrawer.Visibility = SettingsDrawer.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Publishes a browsing source for every Explore pane, leaving standalone tools independent.</summary>
+    internal Task OpenExploreSourceAsync(string path, bool archive) =>
+        _windowLifetime?.IsClosing == true ? Task.CompletedTask : _exploreWorkspace?.OpenAsync(path, archive) ?? Task.CompletedTask;
 
     public static MainWindow? Instance { get; private set; }
 
-    private void TrySetMicaBackdrop()
-    {
-        if (MicaController.IsSupported())
-        {
-            SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
-            // Mica backdrop applied
-        }
-        else if (DesktopAcrylicController.IsSupported())
-        {
-            SystemBackdrop = new DesktopAcrylicBackdrop();
-            // Acrylic fallback
-        }
-        // No system backdrop supported
-    }
-
-    private void SetupTitleBar()
-    {
-        ExtendsContentIntoTitleBar = true;
-        SetTitleBar(AppTitleBar);
-        AppWindow.TitleBar.IconShowOptions = IconShowOptions.HideIconAndSystemMenu;
-        UpdateCaptionButtonColors();
-
-        if (Content is FrameworkElement rootElement)
-        {
-            rootElement.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
-        }
-
-        // Title bar configured
-    }
-
-    private void UpdateCaptionButtonColors()
-    {
-        var titleBar = AppWindow.TitleBar;
-        if (titleBar == null)
-        {
-            return;
-        }
-
-        var isDark = (Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark
-                     || ((Content as FrameworkElement)?.ActualTheme == ElementTheme.Default
-                         && Application.Current.RequestedTheme == ApplicationTheme.Dark);
-
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Colors.White;
-            titleBar.ButtonHoverForegroundColor = Colors.White;
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Colors.Black;
-            titleBar.ButtonHoverForegroundColor = Colors.Black;
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x20, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(0xC0, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x10, 0x00, 0x00, 0x00);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x80, 0x00, 0x00, 0x00);
-        }
-
-        titleBar.ButtonBackgroundColor = Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-    }
-
-    private void NavView_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
-    {
-        if (args.InvokedItemContainer is not NavigationViewItem { Tag: "Settings" })
-        {
-            return;
-        }
-
-        if (SettingsDrawer.Visibility == Visibility.Visible)
-        {
-            SettingsDrawer.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            UpdateBlenderPathStatus();
-            UpdateMidiPathStatus();
-            SettingsDrawer.Visibility = Visibility.Visible;
-        }
-    }
-
+    /// <summary>Selects Explore or an independent tool without unloading retained native previews.</summary>
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is NavigationViewItem selectedItem)
+        if (_windowLifetime?.IsClosing == true || _exploreWorkspace is null || args.SelectedItem is not NavigationViewItem)
         {
-            var tag = selectedItem.Tag?.ToString();
-
-            // Close the settings drawer before switching tabs
-            SettingsDrawer.Visibility = Visibility.Collapsed;
-
-            // Hide all content
-            TextureTabContent.Visibility = Visibility.Collapsed;
-            RleBitmapTabContent.Visibility = Visibility.Collapsed;
-            ArchiveExtractorTabContent.Visibility = Visibility.Collapsed;
-            UnpackTabContent.Visibility = Visibility.Collapsed;
-            AudioConverterTabContent.Visibility = Visibility.Collapsed;
-            VideoConverterTabContent.Visibility = Visibility.Collapsed;
-            HashReviewerTabContent.Visibility = Visibility.Collapsed;
-            ScriptDecompilerTabContent.Visibility = Visibility.Collapsed;
-            MeshConverterTabContent.Visibility = Visibility.Collapsed;
-            LevelsTabContent.Visibility = Visibility.Collapsed;
-
-            // Clear status bar when switching tabs
-            SetStatus("");
-
-            // Show selected content
-            switch (tag)
-            {
-                case "Textures":
-                    TextureTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "RleBitmaps":
-                    RleBitmapTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "Archives":
-                    ArchiveExtractorTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "Unpack":
-                    UnpackTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "AudioConverter":
-                    AudioConverterTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "VideoConverter":
-                    VideoConverterTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "HashReviewer":
-                    HashReviewerTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "ScriptDecompiler":
-                    ScriptDecompilerTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "MeshConverter":
-                    MeshConverterTabContent.Visibility = Visibility.Visible;
-                    break;
-                case "Levels":
-                    LevelsTabContent.Visibility = Visibility.Visible;
-                    break;
-            }
-
-            // Navigated to tab
+            return;
         }
+
+        SettingsDrawer.Visibility = Visibility.Collapsed;
+        _exploreWorkspace.TrySelectNavigation(args.SelectedItem);
+        GlobalPreferencesHost.Visibility = args.SelectedItem is NavigationViewItem { Tag: "Settings" }
+            ? Visibility.Visible : Visibility.Collapsed;
+        UpdateWorkspaceVisibility();
+        SetStatus("");
+    }
+
+    /// <summary>Shows global preferences as their own page while keeping native views alive in the visual tree.</summary>
+    private void UpdateWorkspaceVisibility()
+    {
+        var tag = GlobalPreferencesHost.Visibility == Visibility.Visible
+            ? null : (NavView.SelectedItem as NavigationViewItem)?.Tag as string;
+        var explore = GlobalPreferencesHost.Visibility != Visibility.Visible &&
+            (tag == "Explore" || _exploreWorkspace?.IsNavigationItem(NavView.SelectedItem) == true);
+        ExploreWorkspaceHost.Visibility = explore ? Visibility.Visible : Visibility.Collapsed;
+        ArchiveExtractorTabContent.Visibility = tag == "Archives" ? Visibility.Visible : Visibility.Collapsed;
+        UnpackTabContent.Visibility = tag == "Unpack" ? Visibility.Visible : Visibility.Collapsed;
+        HashReviewerTabContent.Visibility = tag == "HashReviewer" ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
@@ -216,6 +238,17 @@ public sealed partial class MainWindow : Window
     /// </remarks>
     public void SelectTab(string tag)
     {
+        if (_windowLifetime?.IsClosing == true)
+        {
+            return;
+        }
+        if (_exploreWorkspace?.Select(tag) == true)
+        {
+            ExploreNavigationItem.IsExpanded = true;
+            NavView.SelectedItem = _exploreWorkspace.SelectedNavigationItem;
+            return;
+        }
+
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
         {
             if (!string.Equals(item.Tag?.ToString(), tag, StringComparison.Ordinal))
@@ -227,6 +260,12 @@ public sealed partial class MainWindow : Window
             return;
         }
     }
+
+    /// <summary>Publishes a display message that can be reformatted while the workspace remains open.</summary>
+    /// <param name="key">The invariant resource key.</param>
+    /// <param name="arguments">Values retained for the displayed message.</param>
+    internal void SetLocalizedStatus(string key, params object?[] arguments) =>
+        LiveText.Bind(GlobalStatusTextBlock, TextBlock.TextProperty, key, arguments);
 
     public void SetStatus(string message)
     {

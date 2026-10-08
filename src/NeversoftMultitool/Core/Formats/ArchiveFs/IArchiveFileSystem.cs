@@ -33,6 +33,15 @@ public interface IArchiveFileSystem : IDisposable
     /// </summary>
     byte[] ReadEntry(ArchiveEntry entry);
 
+    /// <summary>Opens a read-only entry stream, using bounded disk reads when the filesystem supports them.</summary>
+    /// <param name="entry">The original archive entry occurrence, without another name lookup.</param>
+    /// <param name="cancellationToken">Cancels opening; pass the job token to subsequent asynchronous reads too.</param>
+    /// <returns>A caller-disposed stream. The default implementation materializes the existing decoded payload.</returns>
+    /// <remarks>Retain the filesystem owner, including its source lease when applicable, until all reads and stream disposal finish. A stream does not acquire ownership of its filesystem.</remarks>
+    /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
+    Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
+        => ArchiveEntryDecoder.OpenDecodedStream(this, entry, cancellationToken);
+
     /// <summary>Full relative-path lookup; case-insensitive; '\' and '/' both accepted.</summary>
     ArchiveEntry? FindByPath(string relativePath);
 

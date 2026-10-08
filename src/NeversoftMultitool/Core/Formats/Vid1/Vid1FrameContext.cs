@@ -11,7 +11,13 @@ internal sealed class Vid1FrameContext
     public const int MbBlockOffsetBase = 0x28; // first block's prediction data offset
     public const int MbBlockStride = 0x1E; // 30 bytes per block (DC + 7 top + 7 left)
 
-    public Vid1FrameContext(int width, int height, byte[] intraMatrix, byte[] interMatrix)
+    /// <summary>Allocates frame state and retains optional immutable diagnostic settings across resets and recovery.</summary>
+    /// <param name="width">Admitted coded width.</param><param name="height">Admitted coded height.</param>
+    /// <param name="intraMatrix">The 64-entry intra matrix.</param><param name="interMatrix">The 64-entry inter matrix.</param>
+    /// <param name="options">Fixed decoder behavior, or null for the existing environment-driven behavior.</param>
+    /// <exception cref="ArgumentException">A supplied matrix does not contain 64 entries.</exception>
+    public Vid1FrameContext(int width, int height, byte[] intraMatrix, byte[] interMatrix,
+        Vid1DecoderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(intraMatrix);
         ArgumentNullException.ThrowIfNull(interMatrix);
@@ -25,6 +31,7 @@ internal sealed class Vid1FrameContext
             throw new ArgumentException("inter quant matrix must have 64 entries", nameof(interMatrix));
         }
 
+        Options = options;
         Width = width;
         Height = height;
         ChromaWidth = (width + 1) / 2;
@@ -63,6 +70,9 @@ internal sealed class Vid1FrameContext
         SpriteAnchor3Y = height;
         ResetSpriteWarp();
     }
+
+    /// <summary>Fixed behavior for this decoder, unaffected by frame snapshots, reset or environment changes.</summary>
+    public Vid1DecoderOptions? Options { get; }
 
     public int MbCols { get; }
     public int MbRows { get; }
