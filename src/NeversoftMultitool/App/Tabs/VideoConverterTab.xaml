@@ -38,7 +38,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="1*" MinWidth="200" />
         <ColumnDefinition Width="8" />
-        <ColumnDefinition Width="2*" MinWidth="260" />
+        <ColumnDefinition Width="1*" MinWidth="260" />
       </Grid.ColumnDefinitions>
 
       <controls:GridSplitter
@@ -82,9 +82,11 @@
                       Padding="0"
                       Click="CheckAll_Click"  loc:LiveText.Keys="ToolTipService.ToolTip=UI.CheckUncheckAll" />
             <Button Grid.Column="1"
+                    Margin="0,0,8,0"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
                     local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
             <Button Grid.Column="2"
+                    Margin="0,0,8,0"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
                     local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
             <Button Grid.Column="3"
@@ -129,12 +131,14 @@
                   <TextBlock
                     Grid.Column="1"
                     VerticalAlignment="Center"
+                    Margin="0,0,8,0"
                     Text="{x:Bind FileName}"
                     TextTrimming="CharacterEllipsis"
                     ToolTipService.ToolTip="{x:Bind FilePath}" />
                   <TextBlock
                     Grid.Column="2"
                     VerticalAlignment="Center"
+                    Margin="0,0,8,0"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Text="{x:Bind FolderDisplay}"
                     TextTrimming="CharacterEllipsis"
@@ -143,22 +147,30 @@
                     Grid.Column="3"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"
-                    Text="{x:Bind DurationDisplay, Mode=OneWay}" />
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind DurationDisplay, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind DurationDisplay, Mode=OneWay}" />
                   <TextBlock
                     Grid.Column="4"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"
-                    Text="{x:Bind ResolutionDisplay, Mode=OneWay}" />
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind ResolutionDisplay, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ResolutionDisplay, Mode=OneWay}" />
                   <TextBlock
                     Grid.Column="5"
                     VerticalAlignment="Center"
                     HorizontalAlignment="Center"
-                    Text="{x:Bind SizeDisplay}" />
+                    TextTrimming="CharacterEllipsis"
+                    Text="{x:Bind SizeDisplay}"
+                    ToolTipService.ToolTip="{x:Bind SizeDisplay}" />
                   <TextBlock
                     Grid.Column="6"
                     VerticalAlignment="Center"
+                    TextTrimming="CharacterEllipsis"
                     Foreground="{x:Bind StatusColor, Mode=OneWay}"
-                    Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+                    Text="{x:Bind StatusDisplay, Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind StatusDisplay, Mode=OneWay}" />
                 </Grid>
               </DataTemplate>
               </browsing:ThumbnailGallery.ListItemTemplate>
