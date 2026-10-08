@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool;
@@ -13,12 +15,144 @@ namespace NeversoftMultitool;
 ///     <see cref="MeshScanSlice" /> of it, which also means a row can never appear
 ///     in both lists bound to the same mutable entry.
 /// </remarks>
-internal sealed class MeshTabScanSession
+internal sealed class MeshTabScanSession : IAsyncDisposable
 {
     private List<MeshFileEntry> _entries = [];
 
-    /// <summary>Window-scoped: the tabs are created once and never leave the tree.</summary>
-    public static MeshTabScanSession Instance { get; } = new();
+    private readonly BrowserSourceLoad _loads = new();
+    private readonly LatestOnlyJob _scans = new(1);
+    private readonly Action<string> _setStatus;
+    private readonly Func<MeshScanSummary, CancellationToken, Task<bool>> _confirm;
+    private BrowserSnapshot? _snapshot;
+    private bool _disposed;
+
+    /// <summary>Creates the catalog and scan owner injected into this window's two mesh panes.</summary>
+    /// <param name="setStatus">Updates this window's status on the initiating UI context.</param>
+    /// <param name="confirm">Confirms unsupported folder inputs using the active scan's cancellation.</param>
+    public MeshTabScanSession(Action<string> setStatus,
+        Func<MeshScanSummary, CancellationToken, Task<bool>> confirm)
+    {
+        ArgumentNullException.ThrowIfNull(setStatus);
+        ArgumentNullException.ThrowIfNull(confirm);
+        _setStatus = setStatus;
+        _confirm = confirm;
+    }
+
+    /// <summary>Joins the exact source's scan, borrowing its lease through preparation and publication.</summary>
+    /// <param name="path">The existing Explore folder or archive path.</param>
+    /// <param name="archive">Selects the existing archive scan policy.</param>
+    /// <param name="snapshot">The window-owned source generation; path-only scans are rejected.</param>
+    /// <param name="describeResult">Describes the initiating pane's slice after current publication.</param>
+    /// <returns>Completion after scan work and retained source cleanup.</returns>
+    public async Task LoadAsync(string path, bool archive, BrowserSnapshot snapshot, Func<string> describeResult)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        _snapshot = snapshot;
+        try
+        {
+            await _loads.EnsureAsync(snapshot, sourceToken => _scans.RunOnContextAsync(
+                async token =>
+                {
+                    Clear();
+                    return await PrepareAsync(path, archive, snapshot, token);
+                },
+                entries =>
+                {
+                    if (!IsCurrent(snapshot) || entries is null)
+                    {
+                        return;
+                    }
+                    Publish(path, entries);
+                    _setStatus(describeResult());
+                }, sourceToken));
+        }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
+        {
+            // Source replacement cancels discovery without publishing an error for the next source.
+        }
+        catch (Exception error)
+        {
+            if (IsCurrent(snapshot))
+            {
+                _setStatus($"Scan failed: {error.Message}");
+            }
+        }
+    }
+
+    /// <summary>Invalidates queued progress and waits for all previously admitted scans to finish.</summary>
+    /// <returns>Completion after canceled preparation releases its worker slot.</returns>
+    public Task CancelAndDrainAsync()
+    {
+        _snapshot = null;
+        var drain = _scans.CancelAndDrainAsync();
+        Clear();
+        return drain;
+    }
+
+    /// <summary>Closes scan admission before draining workers and retained source lease cleanup.</summary>
+    /// <returns>Completion after both Shared owners retire; cleanup failures remain retryable.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _snapshot = null;
+        try { await _scans.DisposeAsync(); }
+        finally { await _loads.DisposeAsync(); }
+    }
+
+    /// <summary>Runs format discovery off-thread while keeping confirmation on its owning UI context.</summary>
+    /// <param name="path">The source's original physical path.</param>
+    /// <param name="archive">Whether to use archive discovery.</param>
+    /// <param name="snapshot">The exact source permitted to update progress.</param>
+    /// <param name="token">Combined source, replacement and shutdown cancellation.</param>
+    /// <returns>Rows in the scanner's existing order, or null when the user declines discovery.</returns>
+    private async Task<List<MeshFileEntry>?> PrepareAsync(string path, bool archive,
+        BrowserSnapshot snapshot, CancellationToken token)
+    {
+        _setStatus(archive ? $"Scanning {Path.GetFileName(path)}..." : "Scanning directory...");
+        if (!archive)
+        {
+            var summary = await Task.Run(() => MeshConverterTabFileScanner.AnalyzeDirectory(path, token), token);
+            token.ThrowIfCancellationRequested();
+            if (summary.UnsupportedFiles.Count > 0 && !await _confirm(summary, token))
+            {
+                token.ThrowIfCancellationRequested();
+                if (IsCurrent(snapshot))
+                {
+                    _setStatus("Scan canceled");
+                }
+                return null;
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        var preparing = true;
+        var progress = new Progress<int>(count =>
+        {
+            if (preparing && !token.IsCancellationRequested && IsCurrent(snapshot))
+            {
+                _setStatus(archive
+                    ? $"Scanning {Path.GetFileName(path)}: {count} entries probed..."
+                    : $"Scanning: {count} files probed...");
+            }
+        });
+        try
+        {
+            return await Task.Run(() => archive
+                ? MeshConverterTabFileScanner.ScanArchive(path, progress, token)
+                : MeshConverterTabFileScanner.ScanDirectory(path, progress, token), token);
+        }
+        finally { preparing = false; }
+    }
+
+    /// <summary>Rejects late status and row publication from a replaced or retired source.</summary>
+    /// <param name="snapshot">The generation captured by the callback.</param>
+    /// <returns>Whether this window still accepts publication for that generation.</returns>
+    private bool IsCurrent(BrowserSnapshot snapshot) => !_disposed && ReferenceEquals(_snapshot, snapshot)
+        && !snapshot.CancellationToken.IsCancellationRequested;
 
     /// <summary>What was scanned, for the tabs' path boxes and status lines.</summary>
     public string SourcePath { get; private set; } = "";
@@ -30,7 +164,7 @@ internal sealed class MeshTabScanSession
     public event Action? Changed;
 
     /// <summary>Replace the session's contents with a completed scan's result.</summary>
-    public void Publish(string sourcePath, IEnumerable<MeshFileEntry> entries)
+    private void Publish(string sourcePath, IEnumerable<MeshFileEntry> entries)
     {
         SourcePath = sourcePath;
         _entries = [.. entries];
@@ -38,7 +172,7 @@ internal sealed class MeshTabScanSession
     }
 
     /// <summary>Drop the current scan (a new one is starting, or it failed).</summary>
-    public void Clear()
+    private void Clear()
     {
         SourcePath = "";
         _entries = [];
