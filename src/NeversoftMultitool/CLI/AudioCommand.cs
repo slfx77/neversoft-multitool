@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Operations;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -190,22 +191,19 @@ public static class AudioCommand
         var totalSamples = 0;
         var failed = 0;
         var skipped = 0;
+        var finalObserverCompleted = false;
 
-        for (var fileIndex = 0; fileIndex < audioFiles.Count; fileIndex++)
+        var operation = new SequentialOperation<AudioCommandConversionRequest, AudioConvertResult>(
+            new AudioCommandConversionOperation(static (request, token) => ConvertFile(
+                request.InputPath, ConversionExtension(request.InputPath), request.OutputStem,
+                request.OutputDirectory, request.SampleRate, request.MidiOptions, token)));
+        var requests = audioFiles.Select((file, index) => new AudioCommandConversionRequest(
+            file, outputStems[index], output, sampleRate, midiOptions));
+        var batch = new SequentialOperationRequest<AudioCommandConversionRequest, AudioConvertResult>(requests,
+            completed: item =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var file = audioFiles[fileIndex];
-            var filename = Path.GetFileName(file);
-            var ext = ConversionExtension(file);
-            var result = ConvertFile(
-                file,
-                ext,
-                outputStems[fileIndex],
-                output,
-                sampleRate,
-                cancellationToken: cancellationToken,
-                midiOptions: midiOptions);
-            cancellationToken.ThrowIfCancellationRequested();
+            var filename = Path.GetFileName(item.Input.InputPath);
+            var result = item.Result;
 
             if (result.Success)
             {
@@ -231,6 +229,18 @@ public static class AudioCommand
             {
                 AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {Markup.Escape(result.Notice)}");
             }
+            finalObserverCompleted = item.Index == audioFiles.Count - 1;
+        });
+        // These CLI handlers complete synchronously; observe faults without wrapping their original exceptions.
+        try
+        {
+            operation.ExecuteAsync(batch, cancellationToken).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException error) when (finalObserverCompleted
+            && cancellationToken.IsCancellationRequested && error.CancellationToken == cancellationToken)
+        {
+            // The legacy loop had no check after its final observer. Only the runner's extra final check can
+            // reach here: handler and observer exceptions occur before finalObserverCompleted is published.
         }
 
         stopwatch.Stop();

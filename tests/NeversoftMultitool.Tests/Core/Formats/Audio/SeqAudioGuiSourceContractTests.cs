@@ -125,9 +125,15 @@ public sealed class SeqAudioGuiSourceContractTests
         var cli = ReadSource("CLI/AudioCommand.cs");
         var execute = Method(cli, "internal static int Execute(");
         Assert.Contains("CancellationToken cancellationToken = default", execute);
-        Assert.Contains(
-            "outputStems[fileIndex],\n                output,\n                sampleRate,\n                cancellationToken: cancellationToken,\n                midiOptions: midiOptions)",
-            execute);
+        ContainsCode(execute,
+            "new AudioCommandConversionRequest( file, outputStems[index], output, sampleRate, midiOptions)");
+        ContainsCode(execute,
+            "new AudioCommandConversionOperation(static (request, token) => ConvertFile( request.InputPath, ConversionExtension(request.InputPath), request.OutputStem, request.OutputDirectory, request.SampleRate, request.MidiOptions, token))");
+        Assert.Contains("operation.ExecuteAsync(batch, cancellationToken)", execute);
+        var batchAdapter = ReadSource("CLI/AudioCommandConversionOperation.cs");
+        Assert.Contains("_convert(request, cancellationToken)", batchAdapter);
+        Assert.DoesNotContain("CancellationToken.None", batchAdapter);
+        Assert.DoesNotContain("new CancellationTokenSource", batchAdapter);
         var convert = Method(cli, "private static AudioConvertResult ConvertFile(");
         Assert.Contains("MidiRenderOptions midiOptions,\n        CancellationToken cancellationToken)", convert);
         var renamedSeq = Between(convert, "if (extension == \".seq\")", "var data = File.ReadAllBytes(file)");
