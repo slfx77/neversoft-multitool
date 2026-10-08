@@ -703,3 +703,25 @@ claimed. The four original staged deletions and unrelated changes are preserved.
 
 [Shared component receipt](../../Multitool.Shared/docs/validation/nmt-animation-retirement-20261008.md)
 records source/payload hashes, scope and the next Models/Levels browser component.
+
+## Shared Models/Levels browser — October 8, 2026
+
+Runtime `df5f2eea` retains exact Shared `72292476`. Both panes now compose Shared
+search, List/Thumbnail modes, view preferences, cache and bounded loading through
+one application adapter. Original rows, independent preview focus, hidden checks,
+export scope and pane-specific controls remain. Supported static DDM props use
+native cached artwork with same-read primary/companion and occurrence identities.
+
+All 71 focused portable tests pass without skips. Final Full Windows build is
+348 warnings/0 errors; portable/test build is 933/0. Existing diagnostic debt
+remains, with no final component findings. Actual GUI verifies both nested archive
+thumbnails and native previews, independent checks, hidden export counts, mode
+changes, panel collapse, refresh and normal exit 0 with empty stderr. Original
+List preference restored; source hash unchanged and exclusive archive access passes.
+
+[Shared receipt](../../Multitool.Shared/docs/validation/nmt-mesh-browser-20261008.md)
+records 13 source/three payload hashes and two actual images. Actual level-row GUI,
+other-format/actor artwork, narrow list layout, whole-array input preparation,
+forced cleanup faults and wider fidelity/quality/release remain open. Next: Audio
+browser/gallery, preserving lazy bank children and native playback. Original staged
+deletions and unrelated changes are preserved; no backup, payload copy or publication.
