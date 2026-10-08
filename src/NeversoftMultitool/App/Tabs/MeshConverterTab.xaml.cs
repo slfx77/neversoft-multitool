@@ -191,9 +191,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     /// <summary>Binds source identity even when Levels already populated the shared mesh catalog.</summary>
     /// <param name="snapshot">The existing window source, never a newly created session.</param>
-    /// <param name="isArchive">Archive previews retain compatibility until their exact occurrence ownership is adopted.</param>
-    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool isArchive) =>
-        _previewSnapshot = isArchive ? null : snapshot;
+    /// <param name="_">The source kind; native admission is determined from each retained row's content and ownership.</param>
+    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool _) =>
+        _previewSnapshot = snapshot;
 
     /// <summary>Stops the native presentation when navigation hides this retained pane.</summary>
     private void UpdatePreviewActivity() => _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible);
@@ -428,7 +428,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
         var scan = _scan ?? throw new InvalidOperationException("The mesh scan session is not bound.");
-        _previewSnapshot = archive ? null : snapshot;
+        _previewSnapshot = snapshot;
         InputPathText.Text = path;
         await scan.LoadAsync(path, archive, snapshot, () => DescribeScanResult(archive ? Path.GetFileName(path) : null));
         if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested)

@@ -185,7 +185,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         var visibility = CopyVisibility(visibilityOverrides);
         var snapshot = _snapshot?.Invoke();
-        var preferNative = _native is not null && snapshot is not null;
+        var preferNative = _native is not null && snapshot is not null &&
+            ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot);
         var isLevel = IsLevelModel(entry);
         return RunPreviewAsync(entry, snapshot, $"Converting {entry.FileName}...", token =>
             MeshConverterTabFileConverter.PreparePreview(entry, worldzoneTimeOfDay,
@@ -225,7 +226,8 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         BrowserSnapshot? snapshot, string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
         bool isLevel, double? walkEyeHeight, bool preserveCamera)
     {
-        if (_disposed || entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested == true)
+        if (_disposed || entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested == true ||
+            (snapshot is not null && entry.SourceLifetime is { } owner && !ReferenceEquals(owner.Snapshot, snapshot)))
         {
             return null;
         }

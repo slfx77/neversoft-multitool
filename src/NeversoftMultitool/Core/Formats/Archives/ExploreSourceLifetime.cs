@@ -17,8 +17,7 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     private readonly BrowserLease _sourceLease;
     private readonly Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> _openNested;
     private readonly Func<IArchiveFileSystem, ArchiveEntry, IArchiveFileSystem?> _openNestedFileSystem;
-    private readonly HashSet<ArchiveAssetBackend> _backends = [];
-    private readonly Dictionary<IArchiveFileSystem, ExploreArchiveEntryIndex> _fileSystems =
+    private readonly Dictionary<IArchiveFileSystem, ExploreArchiveOccurrence> _fileSystems =
         new(ReferenceEqualityComparer.Instance);
     private readonly List<IArchiveFileSystem> _nested = [];
     private readonly List<IDisposable> _resources = [];
@@ -86,7 +85,7 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         var backend = (Snapshot.Source as ExploreArchiveSource)?.BorrowBackend(includeCut, includeZip);
         if (backend is not null)
         {
-            _backends.Add(backend);
+            RegisterRoot(backend.FileSystem);
         }
         return backend;
     }
@@ -100,8 +99,19 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         {
             return null;
         }
-        _fileSystems.TryAdd(fileSystem, source.BorrowEntryIndex(fileSystem));
+        RegisterRoot(fileSystem);
         return fileSystem;
+    }
+
+    /// <summary>Retains the root's already captured original table whichever borrowing API the workflow uses.</summary>
+    /// <param name="fileSystem">The exact root filesystem supplied by the existing Explore source.</param>
+    private void RegisterRoot(IArchiveFileSystem fileSystem)
+    {
+        if (!_fileSystems.ContainsKey(fileSystem))
+        {
+            var source = (ExploreArchiveSource)Snapshot.Source;
+            _fileSystems.Add(fileSystem, new ExploreArchiveOccurrence(source.BorrowEntryIndex(fileSystem)));
+        }
     }
 
     /// <summary>Returns the original unfiltered entry table retained when a filesystem first joined this scan.</summary>
@@ -112,11 +122,33 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
         EnsureScanning();
-        if (!_fileSystems.TryGetValue(fileSystem, out var index))
+        if (!_fileSystems.TryGetValue(fileSystem, out var occurrence))
         {
             throw new ArgumentException("The filesystem does not belong to this Explore scan.", nameof(fileSystem));
         }
-        return index;
+        return occurrence.Index;
+    }
+
+    /// <summary>Identifies the original retained entry occurrence during scanning or after current scan publication.</summary>
+    /// <param name="source">A borrowed backend wrapping a retained filesystem and its exact original entry.</param>
+    /// <returns>The existing root reference or a nested reference qualified by every ancestor table ordinal.</returns>
+    /// <remarks>
+    ///     Nested references are presentation identities, not stream requests supported by the root asset source.
+    ///     Callers retain a lease while reading the entry and use this method only while browsing remains current.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The filesystem or entry is foreign, or the entry occupies several slots.</exception>
+    /// <exception cref="InvalidOperationException">A captured entry or ancestor name has changed.</exception>
+    /// <exception cref="ObjectDisposedException">Source retirement has begun.</exception>
+    /// <exception cref="OperationCanceledException">The browsing source has been replaced.</exception>
+    internal AssetReference GetReference(ArchiveAssetSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        EnsureCurrent();
+        if (!_fileSystems.TryGetValue(source.Backend.FileSystem, out var occurrence))
+        {
+            throw new ArgumentException("The entry backend does not belong to this Explore scan.", nameof(source));
+        }
+        return occurrence.GetReference(source.Entry);
     }
 
     /// <summary>Opens any supported nested archive and registers ownership before observing cancellation again.</summary>
@@ -131,12 +163,13 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(entry);
         var index = GetEntryIndex(parent);
         cancellationToken.ThrowIfCancellationRequested();
-        _ = index.GetEntry(index.GetOrdinal(entry));
+        var parentOccurrence = _fileSystems[parent];
+        _ = parentOccurrence.GetReference(entry);
+        var ordinal = index.GetOrdinal(entry);
         var child = _openNestedFileSystem(parent, entry);
         if (child is not null)
         {
-            _nested.Add(child);
-            _fileSystems.Add(child, new ExploreArchiveEntryIndex(Snapshot.Source.Id, child.Entries));
+            RegisterChild(child, parentOccurrence, ordinal);
         }
         cancellationToken.ThrowIfCancellationRequested();
         Snapshot.CancellationToken.ThrowIfCancellationRequested();
@@ -155,21 +188,36 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(entry);
         EnsureScanning();
         cancellationToken.ThrowIfCancellationRequested();
-        if (!_backends.Contains(parent) || !parent.Entries.Any(candidate => ReferenceEquals(candidate, entry)))
+        if (!_fileSystems.TryGetValue(parent.FileSystem, out var parentOccurrence))
         {
             throw new ArgumentException("Nested Explore archives require the retained parent and original entry.",
                 nameof(entry));
         }
-
+        _ = parentOccurrence.GetReference(entry);
+        var ordinal = parentOccurrence.Index.GetOrdinal(entry);
         var child = _openNested(parent, entry);
         if (child is not null)
         {
-            _nested.Add(child.FileSystem);
-            _backends.Add(child);
+            RegisterChild(child.FileSystem, parentOccurrence, ordinal);
         }
         cancellationToken.ThrowIfCancellationRequested();
         Snapshot.CancellationToken.ThrowIfCancellationRequested();
         return child;
+    }
+
+    /// <summary>Registers child cleanup before capturing its entry index and ancestry, including failed preparations.</summary>
+    /// <param name="child">The newly opened child whose ownership has transferred from the archive opener.</param>
+    /// <param name="parent">The captured containing archive occurrence.</param>
+    /// <param name="parentOrdinal">The original parent table slot that supplied this child.</param>
+    private void RegisterChild(IArchiveFileSystem child, ExploreArchiveOccurrence parent, int parentOrdinal)
+    {
+        if (_fileSystems.ContainsKey(child))
+        {
+            throw new InvalidOperationException("An already retained filesystem cannot be registered as another child occurrence.");
+        }
+        _nested.Add(child);
+        _fileSystems.Add(child, new ExploreArchiveOccurrence(
+            new ExploreArchiveEntryIndex(Snapshot.Source.Id, child.Entries), parent, parentOrdinal));
     }
 
     /// <summary>Takes ownership of a scan resource that depends on this source or its nested archives.</summary>
@@ -223,12 +271,18 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     /// <summary>Checks scan state; the caller serializes scanning, publication and source retirement.</summary>
     private void EnsureScanning()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        EnsureCurrent();
         if (_complete)
         {
             throw new InvalidOperationException("Explore scanning has already completed.");
         }
+    }
+
+    /// <summary>Rejects browsing identity and scan access after cancellation or source retirement without affecting job leases.</summary>
+    private void EnsureCurrent()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        Snapshot.CancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>Retires dependent resources first, then children before parents, then the original source lease.</summary>
