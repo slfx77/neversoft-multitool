@@ -13,22 +13,42 @@ public sealed class ExploreArchiveSource : IAssetSource
     private readonly Lazy<ArchiveAssetBackend?> _legacyBackend;
     private readonly ExploreArchiveEntryIndex _entryIndex;
     private readonly string _path;
-    private bool _disposed;
+    private readonly Lock _disposeGate = new();
+    private volatile bool _closed;
+    private Task? _disposeTask;
+    private int _disposeThreadId;
 
     /// <summary>Opens a game container while retaining raw ROM input for format-specific native scanners.</summary>
     /// <param name="path">An existing archive or ROM path.</param>
     /// <remarks>Captures original entry objects and names before any workflow can borrow the table. A failed capture closes the newly opened archive.</remarks>
-    public ExploreArchiveSource(string path)
+    public ExploreArchiveSource(string path) : this(path, null, openFromPath: true)
     {
-        _path = Path.GetFullPath(path);
-        if (!File.Exists(_path))
+    }
+
+    /// <summary>Takes ownership of an already opened root archive after validating its source path.</summary>
+    /// <param name="path">The source path used for stable identity and display metadata.</param>
+    /// <param name="archive">The root filesystem whose cleanup ownership transfers to this source.</param>
+    /// <remarks>A failed entry capture closes the transferred archive; invalid arguments leave ownership with the caller.</remarks>
+    internal ExploreArchiveSource(string path, IArchiveFileSystem archive)
+        : this(path, archive, openFromPath: false)
+    {
+    }
+
+    /// <summary>Initializes source metadata before opening or accepting ownership of its archive.</summary>
+    /// <param name="path">The path used for the source identity.</param>
+    /// <param name="archive">The preopened filesystem, required when opening from the path is disabled.</param>
+    /// <param name="openFromPath">Whether to open the validated path instead of accepting a provided archive.</param>
+    private ExploreArchiveSource(string path, IArchiveFileSystem? archive, bool openFromPath)
+    {
+        if (!openFromPath)
         {
-            throw new FileNotFoundException("The Explore source does not exist.", _path);
+            ArgumentNullException.ThrowIfNull(archive);
         }
 
+        _path = Path.GetFullPath(path);
         Id = new Uri(_path).AbsoluteUri;
         DisplayName = Path.GetFileName(_path);
-        _archive = ArchiveFileSystem.TryOpen(_path);
+        _archive = openFromPath ? OpenExistingArchive(_path) : archive;
         try
         {
             _entryIndex = new ExploreArchiveEntryIndex(Id, _archive?.Entries ?? []);
@@ -39,6 +59,19 @@ public sealed class ExploreArchiveSource : IAssetSource
             _archive?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>Preserves the public path constructor's existence check before opening archive resources.</summary>
+    /// <param name="path">The normalized full source path.</param>
+    /// <returns>The opened archive, or null for supported raw input handling.</returns>
+    private static IArchiveFileSystem? OpenExistingArchive(string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("The Explore source does not exist.", path);
+        }
+
+        return ArchiveFileSystem.TryOpen(path);
     }
 
     /// <inheritdoc />
@@ -56,7 +89,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     /// <remarks>Callers retain this source's BrowserLease until scanning, previewing or conversion has finished; only this source disposes the filesystem.</remarks>
     internal ArchiveAssetBackend? BorrowLegacyBackend()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closed, this);
         return _legacyBackend.Value;
     }
 
@@ -66,7 +99,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     /// <remarks>The caller retains the matching BrowserLease; only this source disposes the root filesystem.</remarks>
     internal IArchiveFileSystem? BorrowFileSystem()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closed, this);
         return _archive;
     }
 
@@ -78,7 +111,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     internal ExploreArchiveEntryIndex BorrowEntryIndex(IArchiveFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closed, this);
         if (!ReferenceEquals(_archive, fileSystem))
         {
             throw new ArgumentException("The filesystem belongs to a different Explore archive source.", nameof(fileSystem));
@@ -95,7 +128,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     internal bool Owns(ArchiveAssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closed, this);
         return ReferenceEquals(_archive, source.Backend.FileSystem) && _entryIndex.Contains(source.Entry);
     }
 
@@ -142,7 +175,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     public async IAsyncEnumerable<SharedAssetEntry> EnumerateAsync(string? prefix = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closed, this);
         cancellationToken.ThrowIfCancellationRequested();
         var normalized = AssetPath.Normalize(prefix ?? "").TrimEnd('/');
         if (_archive is null)
@@ -176,7 +209,7 @@ public sealed class ExploreArchiveSource : IAssetSource
     /// <remarks>Qualified archive references require their exact original occurrence and matching logical path. References without an occurrence retain legacy first-wins path lookup. Returned streams borrow the matching source lease.</remarks>
     public ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(_closed, this);
         cancellationToken.ThrowIfCancellationRequested();
         if (reference.SourceId != Id)
         {
@@ -205,14 +238,47 @@ public sealed class ExploreArchiveSource : IAssetSource
     }
 
     /// <inheritdoc />
+    /// <remarks>Closes admission immediately. Overlapping callers share one cleanup attempt; a later call retries a failed attempt. Synchronous cleanup reentry is rejected to avoid waiting on itself.</remarks>
     public ValueTask DisposeAsync()
     {
-        if (!_disposed)
+        TaskCompletionSource attempt;
+        lock (_disposeGate)
         {
-            _disposed = true;
-            _archive?.Dispose();
+            _closed = true;
+            if (_disposeTask is { IsCompleted: false })
+            {
+                return _disposeThreadId == Environment.CurrentManagedThreadId
+                    ? ValueTask.FromException(new InvalidOperationException("Archive source cleanup cannot reenter itself."))
+                    : new ValueTask(_disposeTask);
+            }
+            if (_disposeTask is { IsCompletedSuccessfully: true })
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            attempt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = attempt.Task;
+            _disposeThreadId = Environment.CurrentManagedThreadId;
         }
 
-        return ValueTask.CompletedTask;
+        try
+        {
+            _archive?.Dispose();
+            lock (_disposeGate)
+            {
+                _disposeThreadId = 0;
+                attempt.SetResult();
+            }
+        }
+        catch (Exception exception)
+        {
+            lock (_disposeGate)
+            {
+                _disposeThreadId = 0;
+                attempt.SetException(exception);
+            }
+        }
+
+        return new ValueTask(attempt.Task);
     }
 }

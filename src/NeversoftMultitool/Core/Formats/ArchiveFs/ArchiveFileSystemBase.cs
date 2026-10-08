@@ -14,7 +14,9 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
     private readonly Lazy<Dictionary<string, List<ArchiveEntry>>> _allByName;
     private readonly Lazy<Dictionary<string, ArchiveEntry>> _byName;
     private readonly Lazy<Dictionary<string, ArchiveEntry>> _byPath;
-    private int _disposeState;
+    private readonly Lock _disposeGate = new();
+    private Task? _disposeTask;
+    private int _disposeThreadId;
 
     protected ArchiveFileSystemBase(
         string displayPath, string containerPath, ArchiveAssetType type, int nestingDepth,
@@ -120,15 +122,62 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
             this, () => ReadEntry(entry), companion, reloadCompanion);
     }
 
+    /// <summary>Serializes resource cleanup and permits a later explicit retry when an attempt throws.</summary>
+    /// <remarks>Overlapping callers observe the same attempt. Successful cleanup is final; synchronous reentry is rejected instead of waiting on itself. Subclasses must tolerate retry after partial cleanup.</remarks>
+    /// <exception cref="InvalidOperationException">The current cleanup callback reenters this instance's disposal.</exception>
     public virtual void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposeState, 1) != 0)
+        TaskCompletionSource? attempt = null;
+        Task pending;
+        lock (_disposeGate)
         {
-            return;
+            if (_disposeTask is { IsCompleted: false })
+            {
+                if (_disposeThreadId == Environment.CurrentManagedThreadId)
+                {
+#pragma warning disable S3877 // Reentry must fail before self-wait; returning would falsely report completed cleanup.
+                    throw new InvalidOperationException("Archive cleanup cannot reenter itself.");
+#pragma warning restore S3877
+                }
+
+                pending = _disposeTask;
+            }
+            else if (_disposeTask is { IsCompletedSuccessfully: true })
+            {
+                return;
+            }
+            else
+            {
+                attempt = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                pending = attempt.Task;
+                _disposeTask = pending;
+                _disposeThreadId = Environment.CurrentManagedThreadId;
+            }
         }
 
-        Dispose(true);
-        GC.SuppressFinalize(this);
+        if (attempt is not null)
+        {
+            try
+            {
+                Dispose(true);
+                GC.SuppressFinalize(this);
+                lock (_disposeGate)
+                {
+                    _disposeThreadId = 0;
+                    attempt.SetResult();
+                }
+            }
+            catch (Exception exception)
+            {
+                lock (_disposeGate)
+                {
+                    _disposeThreadId = 0;
+                    attempt.SetException(exception);
+                }
+            }
+        }
+
+        pending.GetAwaiter().GetResult();
     }
 
     /// <summary>Retains the existing integer-length range check for archive subclasses.</summary>
