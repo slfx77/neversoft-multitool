@@ -8,25 +8,31 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-- Application runtime checkpoint: `6e880b7909a609c0a780eecc1b9f21b0e00f5ade`.
-- Latest runtime: `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
+- Application runtime checkpoint: `7cbd1fa13f64b17839f96eb845f6dbd1bc018f16`.
+- Latest runtime: `7cbd1fa1` (streaming VID1 playback audio), following `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
   (common DS output) and `c9fd68f5` (table adoption and Texture spacing).
-- Recorded Shared submodule: `ed3ff8b11f285059d4d10a1e6bcfb2077a7a1f19`.
+- Recorded Shared submodule: `1129b70e4d9da79c0a468e4a4625141642508093`.
+- Streaming VID1 playback now starts from one complete PCM frame rather than
+  completed scratch files. Shared owns bounded stdin/stdout/PCM and retirement;
+  replay seeks retain original byte-floor timing and discover audio extent at EOF.
+  Full portable931/0, Windows988/0;46 focused plus unchanged real all-samples/seek
+  parity pass. Shared22 streaming/24 fixed-range cases pass. Live GUI A/V and
+  measured latency remain open. [Playback receipt](../../Multitool.Shared/docs/validation/nmt-vid1-streaming-playback-20261008.md).
 - Indexed VID1 MP4/PNG conversion and probing use retained packet reads and Shared
   bounded process stdin. Original ordering, audio tracks, output policy and source
   retirement remain. Full portable931/0, Windows988/0;31 Shared and114 NMT cases pass,
   with30 explicit corpus cases unrun. All61 actual atvi MP4/PNG outputs match the prior
   binary byte-for-byte. [Conversion receipt](../../Multitool.Shared/docs/validation/nmt-vid1-indexed-conversion-20261008.md).
-  GUI A/V, playback startup latency and the eager diagnostic MPEG4 rebuild remain open.
+  GUI A/V and the eager diagnostic MPEG4 rebuild remain open; playback preparation is addressed above.
 - Indexed VID1 playback reads packets on demand with inherited sprite state and
   separate Shared video/audio cursors over the same retained handle. Full portable931/0,
   Windows344/0;106 distinct cases pass, including real packet/pixel/PCM and seek checks.
   One full parser census and live GUI acceptance remain open. [Indexed playback receipt](../../Multitool.Shared/docs/validation/nmt-vid1-indexed-playback-20261008.md).
-- VID1 native playback now uses Shared's bounded PCM stream over one session-owned
+- Earlier checkpoint5c851feb used Shared's bounded PCM stream over one session-owned
   scratch file, with streamed metadata/packet preparation and process cancellation.
   Full portable932/0, Windows345/0, 42 focused cases and one actual atvi sample/seek
   parity case pass. Desktop discovery timed out, so no new GUI acceptance is claimed.
-  Compressed playback video is addressed above; decode-before-play latency remains open. [Separate VID1 receipt](../../Multitool.Shared/docs/validation/nmt-audio-streaming-20261008.md#vid1-playback-follow-up).
+  Compressed playback video is addressed above; scratch preparation is superseded by7cbd1fa1 above. [Separate VID1 receipt](../../Multitool.Shared/docs/validation/nmt-audio-streaming-20261008.md#vid1-playback-follow-up).
 - STR native playback now uses one sector of pending PCM and continuous predictor
   history. Full portable932/0, Windows345/0 and 39 focused cases pass without
   introduced findings. Existing Shared ownership and seek rounding are retained.
@@ -122,3 +128,18 @@ ownership. Preserve the four original staged SampleGenerator deletions and
 unrelated working changes; this checkpoint is not a clean-tree claim. Use named
 Git checkpoints, keep evidence bounded, and do not start WSL, create routine
 backups, or publish as part of ordinary continuation.
+
+## Next bounded native viewer slice
+
+Levels still constructs the compatibility MeshConverterTabPreview; MainWindow
+injects native graphics into Models only. Add positive admission for supported
+static placed DDMs and reuse Shared WorldViewerHost/NativeWorldScenePresenter.
+Do not simply remove the IsLevelContent guard: DdmNeutralSceneAdapter currently
+rejects DdmPlacedLevel. Existing ParsePlacedDdm and PopulateDdmPlacedLevel provide
+placement transforms and geometry. Keep unsupported materials, sky and visibility
+on compatibility until qualified; preserve 2D and export routes.
+
+First acceptance: duplicate placements retain distinct inspection identities and
+original transforms, source replacement rejects stale publication, and retirement
+releases source/graphics. Include unsupported-material fallback. This slice is not
+implemented or accepted by the media receipts above.
