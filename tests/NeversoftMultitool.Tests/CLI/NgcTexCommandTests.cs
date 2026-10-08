@@ -118,6 +118,40 @@ public sealed class NgcTexCommandTests
         Assert.False(File.Exists(Path.Combine(output, "[shared]", "12345678.png")));
     }
 
+    /// <summary>Explicit operation stems retain planner ordinals without stealing a third input's natural output name.</summary>
+    [Fact]
+    public void Execute_SameDirectoryStemCollisionPreservesReservedOutputNames()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "input");
+        var output = Path.Combine(temp.Path, "output");
+        Directory.CreateDirectory(input);
+        var first = NgcTexTestBuilder.CreateDictionary(checksum: 0x11111111);
+        var second = NgcTexTestBuilder.CreateDictionary(checksum: 0x22222222);
+        var reserved = NgcTexTestBuilder.CreateDictionary(checksum: 0x33333333);
+        var firstPath = Path.Combine(input, "[shared].tex.ngc");
+        var secondPath = Path.Combine(input, "[shared].tex.stex.ngc");
+        var reservedPath = Path.Combine(input, "[shared]_2.tex.ngc");
+        File.WriteAllBytes(firstPath, first);
+        File.WriteAllBytes(secondPath, second);
+        File.WriteAllBytes(reservedPath, reserved);
+
+        Assert.Equal(0, NgcTexCommand.Execute(input, output, true, TestContext.Current.CancellationToken));
+
+        string[] expected =
+        [
+            Path.Combine(output, "[shared]", "11111111.png"),
+            Path.Combine(output, "[shared]_3", "22222222.png"),
+            Path.Combine(output, "[shared]_2", "33333333.png")
+        ];
+        Assert.Equal(expected.Order(StringComparer.Ordinal),
+            Directory.GetFiles(output, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal));
+        Assert.All(expected, AssertPng);
+        Assert.Equal(first, File.ReadAllBytes(firstPath));
+        Assert.Equal(second, File.ReadAllBytes(secondPath));
+        Assert.Equal(reserved, File.ReadAllBytes(reservedPath));
+    }
+
     [Fact]
     public void Execute_BareImgDirectoryAndDirectInput_UseCompoundStem()
     {

@@ -29,12 +29,19 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
     /// <summary>Dispatches the original source and options to the existing format-specific exporters.</summary>
     /// <param name="entry">The captured input, source policy and output options.</param>
     /// <param name="cancellationToken">Cancels admission and the existing cancellable format branches.</param>
-    /// <returns>The existing output accounting. PSX reader failures retain their message; other thrown failures propagate.</returns>
-    /// <exception cref="ArgumentException">File-stream policy was supplied for an input other than a loose PSX file.</exception>
+    /// <returns>The existing output accounting. PSX and NGC reader failures retain their message; other thrown failures propagate.</returns>
+    /// <exception cref="ArgumentException">The file-stream policy is not for a loose PSX file, or an explicit output stem is not a safe NGC stem.</exception>
     internal static TextureExtractionResult Execute(TextureExtractionRequest entry, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entry);
         cancellationToken.ThrowIfCancellationRequested();
+        if (entry.OutputStem is { } outputStem &&
+            (entry.Format != TextureFileFormat.NgcTex || string.IsNullOrWhiteSpace(outputStem) ||
+             outputStem is "." or ".." || Path.IsPathRooted(outputStem) ||
+             outputStem.Contains('/') || outputStem.Contains('\\')))
+        {
+            throw new ArgumentException("An explicit NGC output stem must be a single relative filename component.", nameof(entry));
+        }
         if (entry.UseFileStream)
         {
             if (entry.Format != TextureFileFormat.Psx || entry.Source is not FileSystemAssetSource fileSource)
@@ -56,7 +63,7 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
                 createSubDirs, cancellationToken);
         }
 
-        var stem = TextureSourceDecoding.StripCompoundExtension(entry.FileName);
+        var stem = entry.OutputStem ?? TextureSourceDecoding.StripCompoundExtension(entry.FileName);
         var data = entry.Source.ReadBytes();
 
         return entry.Format switch
@@ -303,7 +310,7 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         var result = NgcTexFile.Parse(data);
         if (!result.Success)
         {
-            return new(0, 0, false, false);
+            return new(0, 0, false, false, result.ErrorMessage);
         }
 
         var written = NgcTexFile.SaveAllAsPng(result, outputDir, stem);

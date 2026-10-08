@@ -10,6 +10,7 @@ namespace NeversoftMultitool.Core.Formats.Texture;
 /// <param name="WriteDds">Whether PSX extraction includes DDS output.</param>
 /// <param name="WriteMipAtlas">Whether PSX extraction includes its mip atlas.</param>
 /// <param name="UseFileStream">Preserves the PSX CLI's loose-file streaming and returned I/O-error policy; other callers borrow source bytes.</param>
+/// <param name="OutputStem">An optional preplanned NGC output stem; null preserves the original filename-based naming.</param>
 internal sealed record TextureExtractionRequest(
     AssetSource Source,
     string FileName,
@@ -19,4 +20,5 @@ internal sealed record TextureExtractionRequest(
     bool CreateSubdirectories,
     bool WriteDds,
     bool WriteMipAtlas,
-    bool UseFileStream = false);
+    bool UseFileStream = false,
+    string? OutputStem = null);

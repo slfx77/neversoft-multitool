@@ -1,8 +1,9 @@
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Texture.Ngc;
+using NeversoftMultitool.Core.Formats.Texture;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -112,6 +113,7 @@ public static class NgcTexCommand
         var converted = 0;
         var failed = 0;
         var totalTextures = 0;
+        var operation = new TextureExtractionOperation();
 
         foreach (var planned in outputPlan)
         {
@@ -123,7 +125,10 @@ public static class NgcTexCommand
                 : Path.Combine(output, planned.Subdirectory);
             try
             {
-                var result = NgcTexFile.Parse(file);
+                var request = new TextureExtractionRequest(new FileSystemAssetSource(file), fileName, fileName,
+                    TextureFileFormat.NgcTex, plannedOutput, false, false, false, OutputStem: planned.Stem);
+                // Preserve the existing per-file cancellation boundary and the planner's exact collision-safe stem.
+                var result = operation.ExecuteAsync(request, CancellationToken.None).GetAwaiter().GetResult();
                 if (!result.Success)
                 {
                     failed++;
@@ -137,8 +142,7 @@ public static class NgcTexCommand
                     continue;
                 }
 
-                var written = NgcTexFile.SaveAllAsPng(
-                    result, plannedOutput, planned.Stem);
+                var written = result.TexturesWritten;
                 totalTextures += written;
                 converted++;
 
@@ -146,7 +150,7 @@ public static class NgcTexCommand
                 {
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(fileName)}: " +
-                        $"[green]{result.Textures.Count} textures, {written} PNGs[/]");
+                        $"[green]{result.TotalTextures} textures, {written} PNGs[/]");
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

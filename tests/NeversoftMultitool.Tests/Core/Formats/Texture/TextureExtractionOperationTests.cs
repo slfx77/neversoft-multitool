@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Core.Formats.Texture.Ngc;
+using NeversoftMultitool.Tests.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Psx;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -208,6 +210,90 @@ public sealed class TextureExtractionOperationTests : IDisposable
         var error = Assert.ThrowsAny<OperationCanceledException>(() => TextureExtractionOperation.Execute(request, canceled));
         Assert.Equal(canceled, error.CancellationToken);
         Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>A planned NGC collision stem controls the output folder while preserving decoded pixels and input bytes.</summary>
+    [Fact]
+    public void NgcExplicitStemPreservesPixelsAndOverridesOriginalName()
+    {
+        var original = NgcTexTestBuilder.CreateDictionary();
+        var input = Path.Combine(_directory, "original.tex.ngc");
+        var output = Path.Combine(_directory, "output");
+        const string plannedStem = "original_17a26b30";
+        File.WriteAllBytes(input, original);
+
+        var result = TextureExtractionOperation.Execute(new TextureExtractionRequest(
+            new FileSystemAssetSource(input), "original.tex.ngc", "models/original.tex.ngc", TextureFileFormat.NgcTex,
+            output, true, false, false, OutputStem: plannedStem), TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.False(result.Skipped);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(1, result.TexturesWritten);
+        var destination = Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(output, plannedStem), Path.GetDirectoryName(destination));
+        Assert.False(Directory.Exists(Path.Combine(output, "original")));
+        using var image = Image.Load<Rgba32>(destination);
+        Assert.Equal((4, 4), (image.Width, image.Height));
+        for (var y = 0; y < image.Height; y++)
+        {
+            for (var x = 0; x < image.Width; x++)
+            {
+                Assert.Equal(new Rgba32(255, 0, 0, 255), image[x, y]);
+            }
+        }
+
+        Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    /// <summary>Unsupported NGC dictionaries retain the parser's exact diagnostic without creating output.</summary>
+    [Fact]
+    public void NgcMalformedDictionaryPreservesParserErrorAndSource()
+    {
+        var original = NgcTexTestBuilder.CreateDictionary(0, 0);
+        var input = Path.Combine(_directory, "broken.tex.ngc");
+        var output = Path.Combine(_directory, "output");
+        File.WriteAllBytes(input, original);
+        var parsed = NgcTexFile.Parse(original);
+        Assert.False(parsed.Success);
+        Assert.False(string.IsNullOrWhiteSpace(parsed.ErrorMessage));
+
+        var result = TextureExtractionOperation.Execute(new TextureExtractionRequest(
+            new FileSystemAssetSource(input), "broken.tex.ngc", "broken.tex.ngc", TextureFileFormat.NgcTex,
+            output, true, false, false, OutputStem: "planned"), TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.False(result.Skipped);
+        Assert.Equal(0, result.TotalTextures);
+        Assert.Equal(0, result.TexturesWritten);
+        Assert.Equal(parsed.ErrorMessage, result.ErrorMessage);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    /// <summary>Invalid explicit stems are rejected before reading a missing input or creating an output directory.</summary>
+    /// <param name="stem">A stem that is empty or does not name one safe relative path component.</param>
+    [Theory]
+    [InlineData("../escape")]
+    [InlineData("..\\escape")]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("/escape")]
+    public void NgcInvalidStemFailsBeforeReadingOrWriting(string stem)
+    {
+        var input = Path.Combine(_directory, "missing.tex.ngc");
+        var output = Path.Combine(_directory, "output");
+        var request = new TextureExtractionRequest(new FileSystemAssetSource(input), "missing.tex.ngc",
+            "missing.tex.ngc", TextureFileFormat.NgcTex, output, true, false, false, OutputStem: stem);
+
+        Assert.ThrowsAny<ArgumentException>(() =>
+            TextureExtractionOperation.Execute(request, TestContext.Current.CancellationToken));
+
+        Assert.False(File.Exists(input));
+        Assert.False(Directory.Exists(output));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_directory));
     }
 
     /// <summary>Encodes one known RGBA pixel as a complete PNG with valid checksums.</summary>
