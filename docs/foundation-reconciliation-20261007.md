@@ -725,3 +725,29 @@ other-format/actor artwork, narrow list layout, whole-array input preparation,
 forced cleanup faults and wider fidelity/quality/release remain open. Next: Audio
 browser/gallery, preserving lazy bank children and native playback. Original staged
 deletions and unrelated changes are preserved; no backup, payload copy or publication.
+
+
+## Audio shared browser checkpoint — October 8
+
+Runtime `a9a1acf5f9b305feb037799fc5507efbad5cb705` records Shared
+`a09315f72354c95d6c9f3e9d39be98eada9c8fe7`. Audio adopts Shared list/gallery,
+visibility-only search, persistent view preference, bounded artwork and accessible
+metadata while retaining original parent/sample identities, lazy bank expansion,
+native playback/waveforms and original all-parent conversion inputs. Source and
+shutdown drain accepted browser work. Shared thumbnail cleanup now retries failed
+owners after worker retirement without reopening admission.
+
+Full final Windows build: 348 warnings/0 errors, no changed-component findings.
+The unchanged portable payload passes 69 focused cases; one explicit corpus case
+is skipped. Shared loader/cache passes 26 cases. Actual GUI verifies two VAB
+samples and discovered count, waveform/duration, mode/search continuity, Settings
+reset, refresh and exit 0; stderr is empty and fixture handles are released.
+The count defect and initial analyzer findings were repaired before this checkpoint.
+Original List mode restored; language/theme unchanged. Precise mid-clip departure,
+real artwork/archive and broad GUI/platform/fidelity gates remain open. Existing
+narrow columns and whole-array reads remain; common conversion dispatch is next.
+
+[Canonical component receipt](../../Multitool.Shared/docs/validation/nmt-audio-browser-20261008.md)
+links eight source/three final Windows payload hashes and actual screenshots.
+Four original staged deletions, unrelated work and peer pins are preserved.
+No backup, payload copy, WSL or publication.
