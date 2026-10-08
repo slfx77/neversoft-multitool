@@ -17,6 +17,9 @@ internal static class Vid1CoefficientDecoder
             "secondary-tail",
             StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Gets the low-peek policy captured when this decoder type was initialized.</summary>
+    internal static bool EffectiveSecondaryTailForLowPeek => UseSecondaryTailForLowPeek;
+
     private static readonly byte[] ZigzagScan =
     [
         0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
@@ -251,12 +254,22 @@ internal static class Vid1CoefficientDecoder
         };
     }
 
+    /// <summary>Decodes intra run-level tokens into the supplied coefficient block.</summary>
+    /// <param name="reader">Bit reader advanced through the terminating token.</param>
+    /// <param name="useBundleB">Whether to use bundle B instead of bundle A.</param>
+    /// <param name="scanTable">Scan-order mapping for the 64 coefficient positions.</param>
+    /// <param name="output">Coefficient storage; positions without decoded values remain unchanged.</param>
+    /// <param name="startIndex">First scan-order position eligible for a decoded coefficient.</param>
+    /// <param name="options">Captured decoder settings, or null to retain the initialized low-peek policy.</param>
+    /// <exception cref="EndOfStreamException">The bit reader cannot supply a required token bit.</exception>
+    /// <exception cref="InvalidDataException">A VLC prefix is outside its selected lookup table.</exception>
     public static void DecodeBlock(
         Vid1BitReader reader,
         bool useBundleB,
         byte[] scanTable,
         Span<short> output,
-        int startIndex = 0)
+        int startIndex = 0,
+        Vid1DecoderOptions? options = null)
     {
         var coefficientIndex = startIndex;
 
@@ -266,11 +279,11 @@ internal static class Vid1CoefficientDecoder
 
             if (useBundleB)
             {
-                DecodeBundleBToken(reader, out last, out run, out level);
+                DecodeBundleBToken(reader, out last, out run, out level, options?.UseSecondaryTailForLowPeek);
             }
             else
             {
-                DecodeBundleAToken(reader, out last, out run, out level);
+                DecodeBundleAToken(reader, out last, out run, out level, options?.UseSecondaryTailForLowPeek);
             }
 
             coefficientIndex += run;
@@ -288,13 +301,21 @@ internal static class Vid1CoefficientDecoder
         }
     }
 
+    /// <summary>Decodes inter-frame residual tokens into the supplied coefficient block.</summary>
+    /// <param name="reader">Bit reader advanced through the terminating token.</param>
+    /// <param name="scanTable">Scan-order mapping for the 64 coefficient positions.</param>
+    /// <param name="output">Coefficient storage; positions without decoded values remain unchanged.</param>
+    /// <param name="options">Captured settings, or null to read the residual bundle from the environment and retain the initialized low-peek policy.</param>
+    /// <exception cref="EndOfStreamException">The bit reader cannot supply a required token bit.</exception>
+    /// <exception cref="InvalidDataException">A VLC prefix is outside its selected lookup table.</exception>
     public static void DecodeInterBlock(
         Vid1BitReader reader,
         byte[] scanTable,
-        Span<short> output)
+        Span<short> output,
+        Vid1DecoderOptions? options = null)
     {
         var coefficientIndex = 0;
-        var useBundleB = string.Equals(
+        var useBundleB = options?.InterResidualBundleB ?? string.Equals(
             Environment.GetEnvironmentVariable("VID1_INTER_RESIDUAL_BUNDLE"),
             "B",
             StringComparison.OrdinalIgnoreCase);
@@ -304,11 +325,11 @@ internal static class Vid1CoefficientDecoder
             int last, run, level;
             if (useBundleB)
             {
-                DecodeInterBundleBToken(reader, out last, out run, out level);
+                DecodeInterBundleBToken(reader, out last, out run, out level, options?.UseSecondaryTailForLowPeek);
             }
             else
             {
-                DecodeInterBundleAToken(reader, out last, out run, out level);
+                DecodeInterBundleAToken(reader, out last, out run, out level, options?.UseSecondaryTailForLowPeek);
             }
 
             coefficientIndex += run;
@@ -326,7 +347,21 @@ internal static class Vid1CoefficientDecoder
         }
     }
 
-    private static int DecodePrimaryEntry(Vid1BitReader reader, int[] primary, int[] secondary, int[] tertiary)
+    /// <summary>Selects a packed VLC entry without advancing the bit reader.</summary>
+    /// <param name="reader">Reader supplying the 12-bit prefix.</param>
+    /// <param name="primary">Table for prefixes at or above 0x200.</param>
+    /// <param name="secondary">Table for prefixes at or above 0x80, and optional entries below eight.</param>
+    /// <param name="tertiary">Table for remaining prefixes at or above eight.</param>
+    /// <param name="useSecondaryTailForLowPeek">Explicit policy for prefixes below eight, or null to use the initialized policy.</param>
+    /// <returns>The packed token and its bit count.</returns>
+    /// <exception cref="EndOfStreamException">The reader has fewer than 12 available bits.</exception>
+    /// <exception cref="InvalidDataException">The prefix is outside its selected table.</exception>
+    private static int DecodePrimaryEntry(
+        Vid1BitReader reader,
+        int[] primary,
+        int[] secondary,
+        int[] tertiary,
+        bool? useSecondaryTailForLowPeek = null)
     {
         var peek = reader.PeekBits(12);
         if (peek >= 0x200)
@@ -357,7 +392,9 @@ internal static class Vid1CoefficientDecoder
             // tertiary table. In memory, the eight entries before tertiary are
             // the tail of the secondary table. Keep the old sentinel behavior
             // as the default until the MAE/trace validates this path.
-            return UseSecondaryTailForLowPeek ? secondary[secondary.Length - 8 + peek] : 0x00E1BFF;
+            return (useSecondaryTailForLowPeek ?? UseSecondaryTailForLowPeek)
+                ? secondary[secondary.Length - 8 + peek]
+                : 0x00E1BFF;
         }
 
         var tertiaryIndex = peek - 8;
@@ -369,9 +406,22 @@ internal static class Vid1CoefficientDecoder
         return tertiary[tertiaryIndex];
     }
 
-    private static void DecodeBundleAToken(Vid1BitReader reader, out int last, out int run, out int level)
+    /// <summary>Decodes an intra token from bundle A, including its escape forms.</summary>
+    /// <param name="reader">Reader advanced through the token and its sign or escape bits.</param>
+    /// <param name="last">Whether this token terminates the coefficient block.</param>
+    /// <param name="run">Number of coefficient positions skipped before the decoded value.</param>
+    /// <param name="level">Signed coefficient value.</param>
+    /// <param name="useSecondaryTailForLowPeek">Explicit low-peek policy for both initial and escaped table lookups, or null for the initialized policy.</param>
+    /// <exception cref="EndOfStreamException">The reader cannot supply a required token bit.</exception>
+    /// <exception cref="InvalidDataException">A VLC prefix is outside its selected lookup table.</exception>
+    private static void DecodeBundleAToken(
+        Vid1BitReader reader,
+        out int last,
+        out int run,
+        out int level,
+        bool? useSecondaryTailForLowPeek = null)
     {
-        var entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary);
+        var entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary, useSecondaryTailForLowPeek);
         var token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -406,7 +456,7 @@ internal static class Vid1CoefficientDecoder
         }
 
         reader.SkipBits(escapeMode == 2 ? 2 : 1);
-        entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary);
+        entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary, useSecondaryTailForLowPeek);
         token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -431,9 +481,22 @@ internal static class Vid1CoefficientDecoder
         }
     }
 
-    private static void DecodeBundleBToken(Vid1BitReader reader, out int last, out int run, out int level)
+    /// <summary>Decodes an intra token from bundle B, including its escape forms.</summary>
+    /// <param name="reader">Reader advanced through the token and its sign or escape bits.</param>
+    /// <param name="last">Whether this token terminates the coefficient block.</param>
+    /// <param name="run">Number of coefficient positions skipped before the decoded value.</param>
+    /// <param name="level">Signed coefficient value.</param>
+    /// <param name="useSecondaryTailForLowPeek">Explicit low-peek policy for both initial and escaped table lookups, or null for the initialized policy.</param>
+    /// <exception cref="EndOfStreamException">The reader cannot supply a required token bit.</exception>
+    /// <exception cref="InvalidDataException">A VLC prefix is outside its selected lookup table.</exception>
+    private static void DecodeBundleBToken(
+        Vid1BitReader reader,
+        out int last,
+        out int run,
+        out int level,
+        bool? useSecondaryTailForLowPeek = null)
     {
-        var entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary);
+        var entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary, useSecondaryTailForLowPeek);
         var token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -468,7 +531,7 @@ internal static class Vid1CoefficientDecoder
         }
 
         reader.SkipBits(escapeMode == 2 ? 2 : 1);
-        entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary);
+        entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary, useSecondaryTailForLowPeek);
         token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -493,9 +556,22 @@ internal static class Vid1CoefficientDecoder
         }
     }
 
-    private static void DecodeInterBundleBToken(Vid1BitReader reader, out int last, out int run, out int level)
+    /// <summary>Decodes an inter-frame residual token from bundle B, including its escape forms.</summary>
+    /// <param name="reader">Reader advanced through the token and its sign or escape bits.</param>
+    /// <param name="last">Whether this token terminates the coefficient block.</param>
+    /// <param name="run">Number of coefficient positions skipped before the decoded value.</param>
+    /// <param name="level">Signed coefficient value.</param>
+    /// <param name="useSecondaryTailForLowPeek">Explicit low-peek policy for both initial and escaped table lookups, or null for the initialized policy.</param>
+    /// <exception cref="EndOfStreamException">The reader cannot supply a required token bit.</exception>
+    /// <exception cref="InvalidDataException">A VLC prefix is outside its selected lookup table.</exception>
+    private static void DecodeInterBundleBToken(
+        Vid1BitReader reader,
+        out int last,
+        out int run,
+        out int level,
+        bool? useSecondaryTailForLowPeek = null)
     {
-        var entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary);
+        var entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary, useSecondaryTailForLowPeek);
         var token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -530,7 +606,7 @@ internal static class Vid1CoefficientDecoder
         }
 
         reader.SkipBits(escapeMode == 2 ? 2 : 1);
-        entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary);
+        entry = DecodePrimaryEntry(reader, BundleBPrimary, BundleBSecondary, BundleBTertiary, useSecondaryTailForLowPeek);
         token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -555,9 +631,22 @@ internal static class Vid1CoefficientDecoder
         }
     }
 
-    private static void DecodeInterBundleAToken(Vid1BitReader reader, out int last, out int run, out int level)
+    /// <summary>Decodes an inter-frame residual token from bundle A, including its escape forms.</summary>
+    /// <param name="reader">Reader advanced through the token and its sign or escape bits.</param>
+    /// <param name="last">Whether this token terminates the coefficient block.</param>
+    /// <param name="run">Number of coefficient positions skipped before the decoded value.</param>
+    /// <param name="level">Signed coefficient value.</param>
+    /// <param name="useSecondaryTailForLowPeek">Explicit low-peek policy for both initial and escaped table lookups, or null for the initialized policy.</param>
+    /// <exception cref="EndOfStreamException">The reader cannot supply a required token bit.</exception>
+    /// <exception cref="InvalidDataException">A VLC prefix is outside its selected lookup table.</exception>
+    private static void DecodeInterBundleAToken(
+        Vid1BitReader reader,
+        out int last,
+        out int run,
+        out int level,
+        bool? useSecondaryTailForLowPeek = null)
     {
-        var entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary);
+        var entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary, useSecondaryTailForLowPeek);
         var token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 
@@ -592,7 +681,7 @@ internal static class Vid1CoefficientDecoder
         }
 
         reader.SkipBits(escapeMode == 2 ? 2 : 1);
-        entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary);
+        entry = DecodePrimaryEntry(reader, BundleAPrimary, BundleASecondary, BundleATertiary, useSecondaryTailForLowPeek);
         token = entry & 0x1FFFF;
         reader.SkipBits(entry >> 17);
 

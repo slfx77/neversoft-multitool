@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-09-13T20:52:10.895145+00:00",
+  "baseCommit": "c86fbe08a0ff0ea9e5a5a09ea10e389577e2ac96",
+  "scope": "Only the audio process compatibility wrapper; no converter, result, old tests, CLI, decoder or player changes.",
+  "sources": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioProcessRunner.cs",
+      "length": 2620,
+      "workingTreeSha256": "e5f8795488a5a7c42c734f7d99024e2506844e56605d8349f27159ca702c833b",
+      "lfNormalizedSourceSha256": "e5f8795488a5a7c42c734f7d99024e2506844e56605d8349f27159ca702c833b",
+      "candidateGitBlob": "2665d0ac6fd248cfbfca7e7523b04089e6e35e01",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "callables": [
+    {
+      "name": "RunAsync",
+      "kind": "method_declaration",
+      "line": 19,
+      "lfNormalizedCallableSha256": "2e92acc2489b8a32b7923415f73d1d64717f2a2669d98e901e1d2b4402336514",
+      "bodySha256": "deb98138eb6989e6a64699a0c0564e2b6ae44d4cf3c5f2bf42660da6424058ac",
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioProcessRunner.cs",
+      "workingTreeSourceSha256": "e5f8795488a5a7c42c734f7d99024e2506844e56605d8349f27159ca702c833b",
+      "lfNormalizedSourceSha256": "e5f8795488a5a7c42c734f7d99024e2506844e56605d8349f27159ca702c833b",
+      "reviewStatus": "source-reviewed; SDK build and runtime validation UNRUN",
+      "time": "O(1) adapter work + R",
+      "auxiliarySpace": "O(1) adapter state + R",
+      "assumptionsAndExternalCosts": "Preserves original caller-cancellation, null, settings and shutdownTimeout validation order and parameter names. Creates one immutable Audio stderr-only profile, awaits the shared implementation R and maps its two original result fields without copying diagnostic text. Executable arguments, encoding, files, caller token and exit interpretation are unchanged. R includes all shared pipe/process/native costs and must not be treated as constant."
+    }
+  ],
+  "callableCount": 1,
+  "preservedSources": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/AudioProcessResult.cs",
+      "length": 132,
+      "workingTreeSha256": "163cfcc8998867629ae74e69823066f89a3a124abefe08c6dedd60d19e5a6e3c",
+      "lfNormalizedSourceSha256": "fa932a135d8f8e04c87c1b433da8242b5d17af9c294d48716c20ce98986c6a0a",
+      "candidateGitBlob": "8c9e857a3e3879c2b1938b3d5314990d750dc632",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Audio/StrictFfmpegAudioConverter.cs",
+      "length": 10278,
+      "workingTreeSha256": "b8dbf568803a89de765fe90263bdb0ffac6fac18f6f25f5819651f248c4fb8da",
+      "lfNormalizedSourceSha256": "f524db284120bdb7f3a1a6973cedb6d8548885c18e33cd1cb02a16096c0bc92d",
+      "candidateGitBlob": "404f75999bf9fe9ce396cd8b955656c183f9e7f1",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "sharedReview": {
+    "path": "docs/complexity/media-process-runner-v1.json",
+    "sha256": "5c762a505b46f0d89994c2bb4a3f661211895bf7cf61d42aae4c5e1cdac62622",
+    "candidateWorktree": "C:\\dev\\Multitool\\Multitool.Shared\\.worktrees\\media-process-v1"
+  },
+  "compatibility": [
+    "Caller cancellation is checked before invalid null/configuration/grace arguments.",
+    "The old unsupported-settings error and shutdownTimeout parameter name remain exact.",
+    "The shared immutable Audio profile has no stdout capture; old stdout-rejection tests remain applicable.",
+    "The wrapper returns AudioProcessResult(ExitCode, StandardError) unchanged and owns no process or files itself."
+  ],
+  "validation": {
+    "syntaxFlags": 0,
+    "actualSdkInvocations": 0,
+    "runtimeStatus": "UNRUN",
+    "allExistingTrackedTestFilesUnchanged": true,
+    "baselineTrackedTestFileCount": 1124,
+    "baselineTestsTree": "a8c6c77f40e119ab112f94d9dd5ab67cf37688c6",
+    "requiredRetainedCases": {
+      "AudioProcessRunnerTests": 19,
+      "StrictFfmpegAudioConverterTests": 24
+    },
+    "otherRequiredTests": [
+      "ProducedPcmWaveValidationTests",
+      "CompressedAudioCancellationSourceContractTests"
+    ],
+    "pinAdoptionAndConsumerAcceptance": "Outstanding; no current sibling or uncommitted project substitution is claimed as a clean build."
+  }
+}

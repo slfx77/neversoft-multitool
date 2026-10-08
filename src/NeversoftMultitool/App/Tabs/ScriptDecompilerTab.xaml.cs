@@ -57,6 +57,18 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
             DetailSourceText));
     }
 
+    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    internal Task ResetExploreAsync()
+    {
+        _loadCts?.Cancel();
+        _nodeListRequestId++;
+        ClearDetail();
+        _items.Clear();
+        _parentFiles.Clear();
+        UpdateUiState();
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -82,7 +94,13 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                 return;
             }
 
-            var loadCts = cts = BeginLoad(path, Path.GetDirectoryName(path));
+            var directory = Path.GetDirectoryName(path)!;
+            if (MainWindow.Instance is { } window)
+            {
+                await window.OpenExploreSourceAsync(directory, false);
+            }
+
+            var loadCts = cts = BeginLoad(directory, directory);
             var kind = ScriptAssetParser.ClassifyEntryName(Path.GetFileName(path));
             if (kind == null)
             {
@@ -121,22 +139,31 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await FolderPickerHelper.PickFolderAsync();
+        if (path is not null && MainWindow.Instance is { } window)
+        {
+            await window.OpenExploreSourceAsync(path, false);
+        }
+    }
+
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreFolderAsync(string path)
     {
         CancellationTokenSource? cts = null;
         try
         {
-            var path = await FolderPickerHelper.PickFolderAsync();
-            if (path == null || _disposed)
-            {
-                return;
-            }
-
             var loadCts = cts = BeginLoad(path, path);
             var entries = await Task.Run(() =>
             {
                 var loaded = new List<IListEntry>();
-                var scripts = Directory.EnumerateFiles(path)
+                // Recursive to match the texture and mesh scanners, so one Explore source feeds every
+                // destination. Without it a build folder shows meshes and images but no scripts, because
+                // they sit a directory deeper; the full-path tie-breaker below already assumes the
+                // duplicate file names only a recursive walk can produce.
+                var scripts = Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
                     .Select(filePath => (
                         FilePath: filePath,
                         Kind: ScriptAssetParser.ClassifyEntryName(Path.GetFileName(filePath))))
@@ -183,17 +210,22 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
+    {
+        var path = await FilePickerHelper.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
+        if (path is not null && MainWindow.Instance is { } window)
+        {
+            await window.OpenExploreSourceAsync(path, true);
+        }
+    }
+
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreArchiveAsync(string path)
     {
         CancellationTokenSource? cts = null;
         try
         {
-            var path = await FilePickerHelper.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
-            if (path == null || _disposed)
-            {
-                return;
-            }
-
             var loadCts = cts = BeginLoad(path, Path.GetDirectoryName(path));
             var result = await Task.Run(() =>
             {

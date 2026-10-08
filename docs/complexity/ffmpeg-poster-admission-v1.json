@@ -1,0 +1,955 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-09-13T21:13:48.016586+00:00",
+  "baseCommit": "640c6cbef94de9ea464d67a42b3fb03f2fd8e464",
+  "scope": "Two application-owned format admission files and two new synthetic test/helper files. Five new/changed production callables and 28 test/helper callables; eleven unchanged legacy nodes retained separately. This is not complete FFmpeg poster implementation, consumer adoption or quality closure.",
+  "sources": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "length": 15944,
+      "workingTreeSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "candidateGitBlob": "f6819fe6bc8541287869ef1db1706ed1a7260781",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MpegProgramStreamProbe.cs",
+      "length": 1688,
+      "workingTreeSha256": "a15f0ee8e1f283d5e24b77298fbe1745a7d354769cf0956bbb2d2143d8b7a734",
+      "lfNormalizedSourceSha256": "8598fe7815bf3e618340c1d098fbafabfcaadf58be3ec690f269b038624afb1c",
+      "candidateGitBlob": "f7c7a123d43e07c9004b53a8c44bcd8dd7594cfc",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "length": 11579,
+      "workingTreeSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "candidateGitBlob": "09d575c397fc8c4c31d5b232ebd7087f5f748748",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "length": 3904,
+      "workingTreeSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "candidateGitBlob": "5c6eabb7c4f8953133fe27fa92655ee7b6eadb60",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "productionCallableCount": 5,
+  "testHelperCallableCount": 28,
+  "callableCount": 33,
+  "preservedCallableCount": 11,
+  "callables": [
+    {
+      "name": "IsPosterInputAsync",
+      "kind": "method_declaration",
+      "line": 99,
+      "lfNormalizedCallableSha256": "6eceb24eb54a5ddc427fdcaf9f977e62c252d7ebe27b7f1854025a596f382d16",
+      "bodySha256": "44449a6018b2f214df06ead3b673236e9297e26076f73d0244f3a7f5d2635118",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO",
+      "auxiliarySpace": "O(L + H) + IO",
+      "assumptionsAndExternalCosts": "L covers filename validation/scanning and a possible basename substring. H=min(N,60) header bytes are allocated and read once, with at most H positive short reads plus one EOF witness for a conforming stream. Signature/profile parsing inspects fixed positions only. IO includes the caller stream capability/Length/Position/ReadAsync/disposal-state implementation and restoration; cancellation callbacks/runtime scheduling are external. No source payload copy, decoder, hash, cache, child process or filesystem path reopening occurs. Length equality detects resizing only; the caller serializes access and protects content, including same-length mutation."
+    },
+    {
+      "name": "IsThps4PcSmo",
+      "kind": "method_declaration",
+      "line": 252,
+      "lfNormalizedCallableSha256": "dc78ac9a3c08c714f1097c59003b5264833f0dd1cc766b92826f923c895f2d81",
+      "bodySha256": "88e282cd344344e8f1598cf101a806988227c328d6ca0b1eeb0bb8aacb39123c",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Delegates one existing strict header parser. PSMF accesses at most 16 bytes; SMO accesses at most 60. All arithmetic uses bounded scalar fields and long total length; the supplied span is borrowed. No loop, payload allocation or external IO is introduced."
+    },
+    {
+      "name": "IsPsmf",
+      "kind": "method_declaration",
+      "line": 291,
+      "lfNormalizedCallableSha256": "5a11c130aa0a83d045f40d943fe72ca5b231917e82565f015336ffcb6133cb85",
+      "bodySha256": "241ff3cb2a1389b294132eaab731147b405b6dde43dc6e5c768a640b8617794f",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Delegates one existing strict header parser. PSMF accesses at most 16 bytes; SMO accesses at most 60. All arithmetic uses bounded scalar fields and long total length; the supplied span is borrowed. No loop, payload allocation or external IO is introduced."
+    },
+    {
+      "name": "HasPackHeader",
+      "kind": "method_declaration",
+      "line": 14,
+      "lfNormalizedCallableSha256": "d661ac2d9178f358589404a7920ef618534dc5af2be470aace6128b35ebfef72",
+      "bodySha256": "8475b34b30b33da22e4ef4af9b8b191bc2d59b56a53a7f5accef820897b7fcd9",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MpegProgramStreamProbe.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a15f0ee8e1f283d5e24b77298fbe1745a7d354769cf0956bbb2d2143d8b7a734",
+      "lfNormalizedSourceSha256": "8598fe7815bf3e618340c1d098fbafabfcaadf58be3ec690f269b038624afb1c",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L) + IO",
+      "auxiliarySpace": "O(L) + IO",
+      "assumptionsAndExternalCosts": "The retained path header reader opens the input and reads at most 14 bytes, then delegates the exact extracted parser; filesystem/path costs remain external IO and depend on L."
+    },
+    {
+      "name": "HasPackHeader",
+      "kind": "method_declaration",
+      "line": 27,
+      "lfNormalizedCallableSha256": "19e5849cb23a950db8bf5d6a9677d57c0395443e9a94d0d9158e682be2949b3f",
+      "bodySha256": "c91b23984e3d6c8a5a59f6dd4f379998aefcbf3716bb16f008f336add3cbc4ed",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MpegProgramStreamProbe.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a15f0ee8e1f283d5e24b77298fbe1745a7d354769cf0956bbb2d2143d8b7a734",
+      "lfNormalizedSourceSha256": "8598fe7815bf3e618340c1d098fbafabfcaadf58be3ec690f269b038624afb1c",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "The unchanged MPEG start-code, version masks, and 12/14-byte completeness checks access only five fixed bytes. The caller-owned span is not copied; compressed data and pack marker semantics beyond the existing gate are not parsed."
+    },
+    {
+      "name": "Psmf_UsesTheBorrowedLengthWithBoundedShortReads",
+      "kind": "method_declaration",
+      "line": 10,
+      "lfNormalizedCallableSha256": "22ef86effc9e117a07b7747d17c51a493bdff5ad327c1b65d02e78db85d89dbe",
+      "bodySha256": "5ab3a23173770862d75e728ca832e6460101a8202897df6b3779067168a6d3bb",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "SpanLengthOverloads_RetainTheOriginalStrictSizeIdentities",
+      "kind": "method_declaration",
+      "line": 28,
+      "lfNormalizedCallableSha256": "c1e73f3219fc748dd6f71135c82e6a5b64948883e2d3eb4ad3cd2f14ed617b56",
+      "bodySha256": "ee54d9c640a97f70ddac9387f15bb54d49bf5e6c8d602cf9e3447b2c623e43b6",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "Smo_RequiresTheExistingCarrierProfile",
+      "kind": "method_declaration",
+      "line": 47,
+      "lfNormalizedCallableSha256": "f7561e3567b30601821a95eaf96bf777fec9a0bbca2458a22ffc6f9262c29576",
+      "bodySha256": "1e1616d175e8c3a54a7478328d99c97c7243ed4e9dcf9f01ef30f231041c888b",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "Mpeg_BorrowedAdmissionReusesTheRetainedPackHeaderCases",
+      "kind": "method_declaration",
+      "line": 66,
+      "lfNormalizedCallableSha256": "9d1c525e79d2fd036b266bb3a7a29ef3ff1e4edb6b7041d28b1bdf235200911f",
+      "bodySha256": "aa6c6f734740bfad497de7105f7db025e974645ece4b5c147c5418e935bd53d4",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "Bink_RejectsUnknownRevisionsForPosterInputs",
+      "kind": "method_declaration",
+      "line": 81,
+      "lfNormalizedCallableSha256": "e8baffbb9511177919f7ff3b23c12a40dd581dcc1ed8cacae7ac9ff145567337",
+      "bodySha256": "4b875c07fbc8ce155caec692e649d31845bcea509cd4c4dc9ab7cfaa4161d6bd",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "UnsupportedSuffix_DoesNotReadOrRepositionTheBorrowedSource",
+      "kind": "method_declaration",
+      "line": 97,
+      "lfNormalizedCallableSha256": "34bbe540762afbe2b898cfc52fb6426cd72c9676bdf9fd8c21752a1a8570b4c3",
+      "bodySha256": "2b1224ca1b5afdf23f08dfb7130411e67266d8954c87c5528f139626f6a72025",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "PrematureEof_RejectsInsteadOfAcceptingAHeaderFromAnIncompleteSource",
+      "kind": "method_declaration",
+      "line": 108,
+      "lfNormalizedCallableSha256": "893a8e7c6b798e17a20b7b42e17042f88501d21db3143c8b5cdf29cee708eeec",
+      "bodySha256": "e9a748a33777b62b752b460e8582fe8e2760598b06e2597b9c813cbd1b253f0a",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "SourceLengthChange_DuringTheProbeRejectsAdmission",
+      "kind": "method_declaration",
+      "line": 118,
+      "lfNormalizedCallableSha256": "db2cf9049198bf4e9ee120dc3c92376a4253627fcc60f114f37d080311a4987e",
+      "bodySha256": "57ffbc22ededa098e35fb661d4174bc83f296d509e626f227516da83d468fa34",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "lambda@125",
+      "kind": "lambda_expression",
+      "line": 125,
+      "lfNormalizedCallableSha256": "024fa4002a6bd030d2bd201bccfe715911ff42857f03fd61660938cfdc061dc8",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO + X",
+      "auxiliarySpace": "O(L + H) + IO + X",
+      "assumptionsAndExternalCosts": "A test callback performs a scalar mutation/cancellation or invokes bounded production admission; the conservative full admission bound also covers assertion delegate cases. X includes cancellation and xUnit bookkeeping. No child processes, private corpora or platform playback execute."
+    },
+    {
+      "name": "CancellationAfterRead_PreservesTheCallerToken",
+      "kind": "method_declaration",
+      "line": 134,
+      "lfNormalizedCallableSha256": "b7253f6fbedc2c3bb297aa50f611c4e83ef6d7a8c5c0213c1c80d731c9853e8e",
+      "bodySha256": "189db30d4578e849c898d13a07dc66340b441d7c5629b5893607fc34e31c9061",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "lambda@144",
+      "kind": "lambda_expression",
+      "line": 144,
+      "lfNormalizedCallableSha256": "c32bc4d27869c0ca263481b59c3e971ef2e1ba735d9c72e0d6f6eb8441fe86e5",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO + X",
+      "auxiliarySpace": "O(L + H) + IO + X",
+      "assumptionsAndExternalCosts": "A test callback performs a scalar mutation/cancellation or invokes bounded production admission; the conservative full admission bound also covers assertion delegate cases. X includes cancellation and xUnit bookkeeping. No child processes, private corpora or platform playback execute."
+    },
+    {
+      "name": "lambda@153",
+      "kind": "lambda_expression",
+      "line": 153,
+      "lfNormalizedCallableSha256": "eba5233dbad1c0ac17e73d8525bf9f5915b0ecb667129a89b8a8ebf56fa3d9b7",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO + X",
+      "auxiliarySpace": "O(L + H) + IO + X",
+      "assumptionsAndExternalCosts": "A test callback performs a scalar mutation/cancellation or invokes bounded production admission; the conservative full admission bound also covers assertion delegate cases. X includes cancellation and xUnit bookkeeping. No child processes, private corpora or platform playback execute."
+    },
+    {
+      "name": "PreCancellation_PrecedesArgumentValidation",
+      "kind": "method_declaration",
+      "line": 160,
+      "lfNormalizedCallableSha256": "b53cff48624d068ef0f6cab3bd94ecf204e5d0ac37d7919c19bfd8f6e2db0c0c",
+      "bodySha256": "53f7020b357facb3feaddf98ccdda92930f1b857c599fcbd47a66631cf4cd348",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "lambda@166",
+      "kind": "lambda_expression",
+      "line": 166,
+      "lfNormalizedCallableSha256": "ffdf19d3d3ca50cd4d2b62743e6dcd7f2431e236ac6c1e638c1263414f792d8e",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO + X",
+      "auxiliarySpace": "O(L + H) + IO + X",
+      "assumptionsAndExternalCosts": "A test callback performs a scalar mutation/cancellation or invokes bounded production admission; the conservative full admission bound also covers assertion delegate cases. X includes cancellation and xUnit bookkeeping. No child processes, private corpora or platform playback execute."
+    },
+    {
+      "name": "ReadFailure_PropagatesWithoutTakingStreamOwnership",
+      "kind": "method_declaration",
+      "line": 171,
+      "lfNormalizedCallableSha256": "19644d57f178f26f3d83a4470e6fc1c47f16bd78b1d4971c984c8c7b2a0cf488",
+      "bodySha256": "59cb61e09894361512cf2a1ef3b3bf216099f425ac444f316c157e98ab5e840a",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "lambda@177",
+      "kind": "lambda_expression",
+      "line": 177,
+      "lfNormalizedCallableSha256": "50b5a3461c612f432fb5024a9735b3f9b387f5b83864fbec6c69ee568d9e4844",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO + X",
+      "auxiliarySpace": "O(L + H) + IO + X",
+      "assumptionsAndExternalCosts": "A test callback performs a scalar mutation/cancellation or invokes bounded production admission; the conservative full admission bound also covers assertion delegate cases. X includes cancellation and xUnit bookkeeping. No child processes, private corpora or platform playback execute."
+    },
+    {
+      "name": "MissingStreamCapability_IsExplicitlyUnsupported",
+      "kind": "method_declaration",
+      "line": 186,
+      "lfNormalizedCallableSha256": "6ca19af859fd203f9963e1ce1f6e7ea4baff2a605872c7a492a7dd22ce9ec030",
+      "bodySha256": "49dc28af516664c9cc867e3ba181d7f4935d43e1d8463f7ff8260ac6df975aed",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F + L + H) + IO + X",
+      "auxiliarySpace": "O(F + L + H) + IO + X",
+      "assumptionsAndExternalCosts": "Includes fixture initialization, one or two actual bounded admission calls and xUnit assertions. F<=160 combined fixture bytes per expanded case except small retained MPEG theory-data bookkeeping. H<=60 per probe. Logical length above 4 GiB remains scalar metadata; no source-sized allocation, external file or native executable is involved. X includes existing TheoryData construction, task/assertion and cancellation work."
+    },
+    {
+      "name": "lambda@197",
+      "kind": "lambda_expression",
+      "line": 197,
+      "lfNormalizedCallableSha256": "8d97c506e59884d82a4e6389e55d13f5c4512482534b4d2a3e82c123c3049357",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(L + H) + IO + X",
+      "auxiliarySpace": "O(L + H) + IO + X",
+      "assumptionsAndExternalCosts": "A test callback performs a scalar mutation/cancellation or invokes bounded production admission; the conservative full admission bound also covers assertion delegate cases. X includes cancellation and xUnit bookkeeping. No child processes, private corpora or platform playback execute."
+    },
+    {
+      "name": "Psmf",
+      "kind": "method_declaration",
+      "line": 206,
+      "lfNormalizedCallableSha256": "400aed6b8c9b1d1b1537c2c6e12c25f6c304d9effe9121ac3addf9687982faf9",
+      "bodySha256": "d8c76a54910bebbee926bd8e1b12f79ca520af17731d24c625cfedf3da02e528",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F)",
+      "auxiliarySpace": "O(F)",
+      "assumptionsAndExternalCosts": "Allocates and zeroes F test bytes, then writes fixed independent header fields. F is 16, 60 or 80 in these tests; SMO is exactly 80. The declared PSMF uint payload size is not allocated. These are synthetic admission fixtures, not complete decodable videos."
+    },
+    {
+      "name": "Smo",
+      "kind": "method_declaration",
+      "line": 217,
+      "lfNormalizedCallableSha256": "c8dd7c4eff12193b3f28128668d5bf9c9c98207e993f3f4f58d82dd967b259e5",
+      "bodySha256": "60bd5ef7f4a0311506921692189279eeb792e87623facb0f19f5a0219c12f30c",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterAdmissionTests.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "lfNormalizedSourceSha256": "223c02c89b16cca2f436e0beade6e130f59bf8ea76d1c03fa87a301274bacc5e",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(F)",
+      "auxiliarySpace": "O(F)",
+      "assumptionsAndExternalCosts": "Allocates and zeroes F test bytes, then writes fixed independent header fields. F is 16, 60 or 80 in these tests; SMO is exactly 80. The declared PSMF uint payload size is not allocated. These are synthetic admission fixtures, not complete decodable videos."
+    },
+    {
+      "name": "FfmpegPosterProbeStream",
+      "kind": "constructor_declaration",
+      "line": 9,
+      "lfNormalizedCallableSha256": "387cc0e8c67e4a67805340fd15af69abd04a2a4e46e9049337b47c4ce7d993b7",
+      "bodySha256": "dcf18caf6cffae2c50e8f53a985a030ae7cf43417e40cd649a50ba55ac6b9e21",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    },
+    {
+      "name": "CanRead",
+      "kind": "expression-property-getter",
+      "line": 38,
+      "lfNormalizedCallableSha256": "32309d0c46fd140fb86aba66ee6944ec005997bf88cc41bfbb2b5ffc3275026b",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    },
+    {
+      "name": "CanSeek",
+      "kind": "expression-property-getter",
+      "line": 40,
+      "lfNormalizedCallableSha256": "86a3af552f3e9cd94761107488bd2bc24e459aa1a0655b2edb085dbd7641727d",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    },
+    {
+      "name": "Length",
+      "kind": "expression-property-getter",
+      "line": 42,
+      "lfNormalizedCallableSha256": "414a258c048725d06eb9f710d291e9d918494cf12ee4ac31cea66a82119517da",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    },
+    {
+      "name": "Position.get",
+      "kind": "accessor_declaration",
+      "line": 46,
+      "lfNormalizedCallableSha256": "7a37c13eb297df567f79409e027e5f179f783cb1134792577e07e9188720272e",
+      "bodySha256": "0fd380b1a58f35bf1ec52dc72d6a028994d1f3307b62895f71d0b51f1be06254",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    },
+    {
+      "name": "Position.set",
+      "kind": "accessor_declaration",
+      "line": 47,
+      "lfNormalizedCallableSha256": "071406cc54bcb898588d55d7f9b291f5d63bc5a3c666bc4c4d83bfad123f6995",
+      "bodySha256": "e57adf5f5684dab29ef1adaf99b5d72b50a5b7e3598119bf43ae0aaaf19a002e",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    },
+    {
+      "name": "ReadAsync",
+      "kind": "method_declaration",
+      "line": 59,
+      "lfNormalizedCallableSha256": "005b8bf155955e8551af14497cdb90bca9bacbcc7f5cac558068f5f7a1cddd14",
+      "bodySha256": "56891b78d91e1a9cb154d3afe4d1ac97851072d373ab71f45c16991b4e67fdd2",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(B) + H_hook",
+      "auxiliarySpace": "O(B) + H_hook",
+      "assumptionsAndExternalCosts": "Copies at most min(request length, MaximumRead) physical bytes; B<=60 in these cases. MemoryStream may delegate through base Stream span handling for a derived type, so any temporary buffer is conservatively charged O(B). The optional hook and cancellation callbacks are external H_hook; tests use scalar assignment/cancellation only. No physical allocation follows the advertised long Length."
+    },
+    {
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 72,
+      "lfNormalizedCallableSha256": "551eb2bdcf84df0ff4fce3ed062d4c6b2d9de464065785ae6482d4995cdce902",
+      "bodySha256": "4a063559d5728253d75fa9c3b1dfeb9d0a45528b5ce441419aec23946aca9e51",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegPosterProbeStream.cs",
+      "sourceKind": "maintained test/helper",
+      "workingTreeSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "lfNormalizedSourceSha256": "3db367262fb313d83b33c78786041111c0de15a6c8f36b38c21e58b80c1ac020",
+      "reviewStatus": "Source reviewed; compilation and runtime tests UNRUN",
+      "time": "O(1) + H_runtime",
+      "auxiliarySpace": "O(1) + H_runtime",
+      "assumptionsAndExternalCosts": "Wraps an existing fixture array without copying, exposes scalar properties, throws a deterministic error or forwards MemoryStream position/disposal behavior. Base Stream/runtime work is explicit H_runtime. Auto-property compiler bodies are not authored callables."
+    }
+  ],
+  "preservedCallables": [
+    {
+      "name": "HasVideoSuffix",
+      "kind": "method_declaration",
+      "line": 50,
+      "lfNormalizedCallableSha256": "eb670e038ef38721c7258102b8a7c9bd92e37cbe77a85e63474705dd533fb778",
+      "bodySha256": "01664b1056d3c2984ff0d6e9e812bf384a2bdd65fc67c3e351da699c1d2748b6",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsFfmpegVideo",
+      "kind": "method_declaration",
+      "line": 59,
+      "lfNormalizedCallableSha256": "0a04eb8448e5159ea270a678e5b95072f32833a02d7d548c542fb86ca173ac94",
+      "bodySha256": "d82bbbe5d45d4e1bd74fdd83553aa1754c01fcfe7823274650a5d7c69c7466db",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "GetOutputStem",
+      "kind": "method_declaration",
+      "line": 178,
+      "lfNormalizedCallableSha256": "4525e918d6387c1c6df2598cb6f11395b0c01c99e2132ecca803c8e777f984b5",
+      "bodySha256": "fc1a1bfe1b1466e7c7bde6f967aa00f63b7e56ee756dac23fb4eb53158c276ba",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsBink",
+      "kind": "method_declaration",
+      "line": 188,
+      "lfNormalizedCallableSha256": "989ad102603a11321d7cc7afec26f8f8a6cea59a95a3c2d6d23f5657b1372ab5",
+      "bodySha256": "c498ebd5b5bde008879f897abfb375624c35b06452eef7c6934d14bd1259ce44",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsBink",
+      "kind": "method_declaration",
+      "line": 199,
+      "lfNormalizedCallableSha256": "8e007899be501c995559a4060669998afd350f6646ff2cb1a2d435a76cb36c83",
+      "bodySha256": "0c14236af03007beba2ef9d5e4d785b33d9ae14b91978c5e17b87182f38f050d",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsThps4PcSmo",
+      "kind": "method_declaration",
+      "line": 223,
+      "lfNormalizedCallableSha256": "a4acfacc9bfdeafe13464ba88c7e969c93930d0f9fa483bc3ba6748fbadff8ce",
+      "bodySha256": "10f0cff2cd94d200cfcdc5bbba2ee5cf537ed0ce442c76b8d102a024b04b10e7",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsThps4PcSmo",
+      "kind": "method_declaration",
+      "line": 243,
+      "lfNormalizedCallableSha256": "af54790b69db59cd60e6011e60a0145d756b90e9f006ab004908ab0b6471e499",
+      "bodySha256": "c75643f0045f0807db8946146ccebdf7b878035c488cd8085c341421d5087c4f",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsPsmf",
+      "kind": "method_declaration",
+      "line": 264,
+      "lfNormalizedCallableSha256": "86b28dfa8229aa3e2f793c9a94030b58019db27fa2ccbbc70f961416cfe83fac",
+      "bodySha256": "b986c6a2a78bf1eaad81aa91f6b165bf6a23e919126de680c514a91f53095d3c",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsPsmf",
+      "kind": "method_declaration",
+      "line": 282,
+      "lfNormalizedCallableSha256": "649e90d29595be0d54e5e0d41ba4025a0a69522e224be62d26b291de7ec4f7a2",
+      "bodySha256": "25afedd3dacb8c81f8c56dddf9f46dfa296d18c4be82c99e9e5bf62f662f564f",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsPsmfHeader",
+      "kind": "method_declaration",
+      "line": 296,
+      "lfNormalizedCallableSha256": "77a43a0385208fd09701b60d4860766819eb4334353d8bd073795a5336393d3a",
+      "bodySha256": "7451883d71c42702bc8fda9fd02814a458afa1e1837f465447d58a33182f019b",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    },
+    {
+      "name": "IsThps4PcSmoHeader",
+      "kind": "method_declaration",
+      "line": 310,
+      "lfNormalizedCallableSha256": "eb454cc836921cb1a2fbf88c6da58d68104009bff1417b97e240c67325e64c43",
+      "bodySha256": "3e7e6a716f7f9ed47b4ad52fe7930543be144d1636e8b3a5a74fc9d24fa42d3e",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/FfmpegVideoFormats.cs",
+      "sourceKind": "production",
+      "workingTreeSourceSha256": "a23a7b561c7ea8c3ede079335792528d3d66db4a8f323b210713750374338885",
+      "lfNormalizedSourceSha256": "f3fb46a7cd36a35cd56b0038cca7fc575571461d7964104cde7ce788210fcbcf",
+      "reviewStatus": "Unchanged legacy callable hash; preserved separately, not newly claimed quality closure."
+    }
+  ],
+  "variables": {
+    "L": "Total supplied filename/path string length.",
+    "N": "Same borrowed stream logical length, represented as a long.",
+    "H": "Header bytes requested, min(nonnegative N,60).",
+    "B": "One test source read size, bounded by H.",
+    "F": "Total synthetic fixture bytes physically allocated; independent of logical declared N.",
+    "IO": "External stream, filesystem and runtime asynchronous scheduling costs; blocked custom stream operations need cooperative cancellation.",
+    "X": "External test/framework/iterator/cancellation callback work.",
+    "H_hook": "Optional test hook execution, including caller cancellation callbacks.",
+    "H_runtime": "External base MemoryStream/Stream and managed runtime work."
+  },
+  "generatedAndImportedAccounting": [
+    "Auto-properties, implicit constructors and compiler-generated async state machines are excluded from authored-callable counts.",
+    "Both new test lambdas and explicit stream accessors are included. Existing MPEG TheoryData and all prior test sources are preserved and referenced, not copied or re-reviewed as new authored code."
+  ],
+  "sourceCorrespondence": [
+    {
+      "previous": "IsPsmfHeader and IsThps4PcSmoHeader",
+      "current": "New span/long overloads delegate these exact unchanged methods.",
+      "evidence": "All eleven legacy FfmpegVideoFormats callable hashes match the baseline, including old path/span APIs and both strict private parsers."
+    },
+    {
+      "previous": "MpegProgramStreamProbe.HasPackHeader(string) inline parsing tail",
+      "current": "HasPackHeader(ReadOnlySpan<byte>)",
+      "mappedTailSha256": "ce9f997509555350868f655b23013015d1c426e1a99f1678a6a851fcb97720cc",
+      "evidence": "Byte-identical tail from the first data.Length guard through the final version/size return and closing braces. The original bounded path reader now passes exactly header.AsSpan(0, bytesRead) into that one parser."
+    },
+    {
+      "previous": "IsFfmpegVideo legacy .sfd/.pss/.bik suffix routing",
+      "current": "Original callable unchanged; poster-only IsPosterInputAsync adds existing content gates.",
+      "evidence": "No CLI selection/default/output changes. .pmf uses strict PSMF size identity; .smo uses strict carrier fields; .sfd/.pss use existing MPEG pack-header completeness; Bink names use the existing revision whitelist."
+    }
+  ],
+  "ownershipAndLimits": [
+    "The stream and its content remain caller-owned. This validator never disposes input, reopens the supplied name, or establishes portable atomic immutability.",
+    "Position restoration is attempted in finally. Stream errors propagate; an already-canceled caller receives its own cancellation token even if restoration fails.",
+    "This is header admission only. Complete compressed-stream validity, dimension admission, decoder deployment identity, accurate timestamp selection, output bounds and process cleanup belong to the poster pipeline.",
+    "No exporter, player, codec parser or alternate media framework is introduced. Format interpretation remains in NMT."
+  ],
+  "validation": {
+    "syntax": "Four source files parse without tree-sitter flags; no compiler or binding validation.",
+    "newCases": 22,
+    "facts": 7,
+    "inlineCases": 9,
+    "retainedMpegMemberDataCases": 6,
+    "newCaseStatus": "UNRUN",
+    "sdkInvocationsByThisWorker": 0,
+    "nativeMediaProcessesByThisWorker": 0,
+    "priorVideoTestsUnchanged": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoTempFileTests.cs",
+        "preservedGitBlob": "6b65c653446b79d26ab144ac60406c4f03b5f1e6"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegVideoFormatsTests.cs",
+        "preservedGitBlob": "ac9df5b2751dec2f0fc81f8db90751d028a57410"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCancellationTests.cs",
+        "preservedGitBlob": "532f3dd3dc1864856f4fad8f38c15bbf1c203c57"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCorruptionRejectionTests.cs",
+        "preservedGitBlob": "93293f5a4e49d5e8abd6fd3c8a9cf48ece500962"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderQuantizationScaleTests.cs",
+        "preservedGitBlob": "fec26a835c3b6364203d132668372d71257e4c55"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderTests.cs",
+        "preservedGitBlob": "8f4f5debbde83887179cf99136a7d5b0da4ea277"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MpegProgramStreamProbeTests.cs",
+        "preservedGitBlob": "c0fb4740652bc39f8202c88d539d1533384d4167"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterMultiAudioTests.cs",
+        "preservedGitBlob": "49153d29c08786d9b76f6827a888a006eb432c86"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterProbeTests.cs",
+        "preservedGitBlob": "f76f6150b693cd5c7a707a300c31519b82ae2202"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterRunnerTests.cs",
+        "preservedGitBlob": "14fad1931ff95a6d104c596b0d0066554465bb8f"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+        "preservedGitBlob": "6a5bf21d77a6f949d7833ca9c7b2deb013899107"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrCachedPosterTests.cs",
+        "preservedGitBlob": "03136527ece7f3f96f028dd7632e2d21932ad946"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrConverterTests.cs",
+        "preservedGitBlob": "d980994a7ee7db96efdb3eaf1e264011c68440a9"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrDemuxerValidationTests.cs",
+        "preservedGitBlob": "a092f927829e5eb955e84597f9be7623842d955f"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrMediaSourceSeekAlignmentTests.cs",
+        "preservedGitBlob": "ddc4764d2631dfbbb533b302520f6a04fd58ca68"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+        "preservedGitBlob": "6938d6930cb3d7bcad7c3efb86e8f32cd257f1e9"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterFixture.cs",
+        "preservedGitBlob": "ab92ac3d40e26c3f18fe08adfb4cd583fecf1cab"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+        "preservedGitBlob": "6b40fa8568fb90df87853aab0928f4adc0785342"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+        "preservedGitBlob": "20af14b0336f80e487039b6153386b3913d2d242"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+        "preservedGitBlob": "754fce6709e2ae85b207e8ebd897085bce8fb170"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1BitReaderTests.cs",
+        "preservedGitBlob": "88779c906a54df50064c0c5d2a41b7c2709d79b5"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterFixture.cs",
+        "preservedGitBlob": "5fc94c5d10a4dc41d4bf5f02439dd341ea909141"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+        "preservedGitBlob": "eda2905af62f246e61b427b6d8d398b54dc13694"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CoefficientOptionsTests.cs",
+        "preservedGitBlob": "73db77f1979c0008c0e7ff9c59881304d9b0bf9b"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1ControlPrefixTests.cs",
+        "preservedGitBlob": "c122b8329726e5673cd713b5cb22441c1d13c885"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderDiagnosticTest.cs",
+        "preservedGitBlob": "848f66e4d6bfa60ab8bc3fb2146fac2e9ba3ac11"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderOptionsIdentityTests.cs",
+        "preservedGitBlob": "c4779add06af585e14437c90bdde24207843f3da"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderOptionsNormalizationTests.cs",
+        "preservedGitBlob": "5764d71846b80f87962d9210787153e2c3e54d1a"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderTests.cs",
+        "preservedGitBlob": "05bbb67326ca4f464aac92477ffc6e8986735cf4"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DequantTests.cs",
+        "preservedGitBlob": "52fee9238b96026d1c217881a624bb860163105f"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1IdctTests.cs",
+        "preservedGitBlob": "275fd39a7f92f6861727bd4d3006c246b5f1cf92"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1MotionCompTests.cs",
+        "preservedGitBlob": "9977034dad89e08250a36bd5e4b9c113460347ac"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1NativeConvertSmokeTest.cs",
+        "preservedGitBlob": "1f10f3763104bb1057e9db86180df1983d371b20"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+        "preservedGitBlob": "01411dcd8d1ad2d5bd009f5c06b56e6ba8b81d44"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCompositionTests.cs",
+        "preservedGitBlob": "8275f660612c0faf352d2dd8ef5f430b662890fa"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+        "preservedGitBlob": "0cc1e75be346e0cfe5c51c516deccb432b715839"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterMalformedTests.cs",
+        "preservedGitBlob": "7b6ef80c37f7f44ec88a21ff87b1ba9b92984968"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterOptionsFixture.cs",
+        "preservedGitBlob": "27629dad73b7242060c2d8ce29e12c3d1f8dff70"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterOptionsIntegrationTests.cs",
+        "preservedGitBlob": "af1e47ab4ca460b4158bbff7b16432dde8af5acf"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterReaderTests.cs",
+        "preservedGitBlob": "5ba69e7830c9f0612236b400857ac27c38e89729"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterSourceTests.cs",
+        "preservedGitBlob": "efb0d3cfd3912730b33a1c40efc9f60e71811c4a"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTestStream.cs",
+        "preservedGitBlob": "108ece1dfbf654922c776d13447f87042670f69b"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingBoundsTests.cs",
+        "preservedGitBlob": "4718cf3ed945f8e89939243396f2f72c6cd39bfc"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingFixture.cs",
+        "preservedGitBlob": "4fb3c7be5a738f28d80343e7809e0da864576e4e"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingLifecycleTests.cs",
+        "preservedGitBlob": "c550549001799db4e05c717b626eb84cd0d5d5cb"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingTests.cs",
+        "preservedGitBlob": "0ad4b25e86aeb68f09b0bed81776d9100f8b53ba"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterCancellationTests.cs",
+        "preservedGitBlob": "57f1204e87d2fceac667954e7dcbd9d2382686c7"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterTests.cs",
+        "preservedGitBlob": "9772f7cd0b45cf0afc75cf9ef2c934e272ba71a7"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileChunkValidationTests.cs",
+        "preservedGitBlob": "854eaccb013cddfa966b0dad0891b4eeca931343"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileTests.cs",
+        "preservedGitBlob": "d2c4616a19efcf661821914a8a11fd9169c6cc43"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoRebuilderTests.cs",
+        "preservedGitBlob": "e25e4816d13c25e3bf07b93857ad8fc171baf6e7"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoTestBuilder.cs",
+        "preservedGitBlob": "784ef7bbd6d80fcb61b690a10538381325fd7eb8"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VlcDecoderTests.cs",
+        "preservedGitBlob": "bfa7a94b1155efb0d474065fbdfe73017017ff76"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoCorpusRecognitionTests.cs",
+        "preservedGitBlob": "2adea8f172bedd85e6f4c8edce023e1d316d380e"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoOutputStemPlannerTests.cs",
+        "preservedGitBlob": "066fb2eb5634fd257eb72ffa69c1e18f67fcffe8"
+      }
+    ],
+    "gaps": [
+      "Build and run the new and unchanged legacy tests through the maintained coordinator.",
+      "Validate private FFmpeg profiles and actual poster/probe/process integration separately.",
+      "Measure real storage and media process costs before performance acceptance."
+    ]
+  }
+}

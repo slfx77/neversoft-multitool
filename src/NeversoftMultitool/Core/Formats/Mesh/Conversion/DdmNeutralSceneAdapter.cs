@@ -1,0 +1,330 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Slfx77.Multitool.Core.Models;
+
+namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
+
+/// <summary>Copies ordinary DDM geometry after the native parser has prepared coordinates, materials and PNGs.</summary>
+internal static class DdmNeutralSceneAdapter
+{
+    /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
+    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+        out string? unsupportedReason, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
+        scene = null;
+        unsupportedReason = UnsupportedReason(document, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (unsupportedReason is not null)
+        {
+            return false;
+        }
+
+        var images = new List<SceneImage>(document.Textures.Count);
+        var samplers = new List<SceneSampler>(document.Textures.Count);
+        foreach (var texture in document.Textures)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var extras = texture.NativeChecksum is { } checksum
+                ? SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum }) : null;
+            images.Add(new SceneImage(texture.Name, texture.PngBytes, extras));
+            var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;
+            samplers.Add(new SceneSampler(Wrap(texture.WrapU), Wrap(texture.WrapV), filter, filter));
+        }
+        var materials = new List<SceneMaterial>(document.Materials.Count);
+        foreach (var material in document.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            SceneTextureBinding? binding = material.TextureIndex is { } image && (uint)image < (uint)images.Count
+                ? new SceneTextureBinding(image, image) : null;
+            materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
+                material.AlphaCutoff, material.DoubleSided, material.Unlit, MaterialExtras(material)));
+        }
+        var fallbackIndex = materials.Count;
+        if (document.Meshes.SelectMany(static mesh => mesh.Primitives)
+            .Any(primitive => (uint)primitive.MaterialIndex >= (uint)materials.Count))
+        {
+            materials.Add(new SceneMaterial("default", Vector4.One, doubleSided: true));
+        }
+
+        var meshes = new List<SceneMesh>(document.Meshes.Count);
+        foreach (var mesh in document.Meshes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
+            foreach (var primitive in mesh.Primitives)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var vertices = Vertices(primitive, cancellationToken);
+                var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
+                    ? primitive.MaterialIndex : fallbackIndex;
+                primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
+                    SceneColorEncoding.UnsignedShortNormalized));
+            }
+            meshes.Add(new SceneMesh(mesh.Name, primitives));
+        }
+        var nodes = document.Nodes.Select(static node =>
+            new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
+        scene = new SceneDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers);
+        SceneValidation.Validate(scene, cancellationToken);
+        return true;
+    }
+
+    /// <summary>Matches native smoothing votes without welding or reindexing the neutral output.</summary>
+    /// <param name="model">The newly built, exclusively owned neutral graph.</param>
+    /// <param name="document">The stable native document that supplied the indexed geometry.</param>
+    /// <param name="cancellationToken">Cancels source aggregation and output updates.</param>
+    internal static void ApplyNativeNormalSmoothing(SharpGLTF.Schema2.ModelRoot model, ModelDocument document,
+        CancellationToken cancellationToken)
+    {
+        for (var meshIndex = 0; meshIndex < document.Meshes.Count; meshIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var mesh = document.Meshes[meshIndex];
+            // The native MeshBuilder combines primitives using the same material, then
+            // welds complete vertex values before the existing normal smoother runs.
+            var materialGroups = mesh.Primitives.Select((primitive, index) => (Primitive: primitive, Index: index))
+                .GroupBy(item => (uint)item.Primitive.MaterialIndex < (uint)document.Materials.Count
+                    ? item.Primitive.MaterialIndex : -1);
+            foreach (var materialGroup in materialGroups)
+            {
+                var unique = new HashSet<ModelVertex>();
+                var sums = new Dictionary<(int X, int Y, int Z), (Vector3 Sum, int Count)>();
+                foreach (var primitive in materialGroup.Select(static item => item.Primitive))
+                {
+                    for (var corner = 0; corner < primitive.Indices.Length; corner++)
+                    {
+                        if ((corner & 1023) == 0)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+                        var vertex = primitive.Vertices[primitive.Indices[corner]];
+                        if (!unique.Add(vertex))
+                        {
+                            continue;
+                        }
+                        var key = SmoothingPosition(vertex.Position);
+                        sums.TryGetValue(key, out var group);
+                        sums[key] = (group.Sum + vertex.Normal, group.Count + 1);
+                    }
+                }
+                var averages = new Dictionary<(int X, int Y, int Z), Vector3>();
+                foreach (var (key, group) in sums)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var length = group.Sum.Length();
+                    if (group.Count > 1 && length > 0.001f)
+                    {
+                        averages.Add(key, group.Sum / length);
+                    }
+                }
+                foreach (var item in materialGroup)
+                {
+                    var accessor = model.LogicalMeshes[meshIndex].Primitives[item.Index].GetVertexAccessor("NORMAL");
+                    var normals = accessor.AsVector3Array();
+                    for (var index = 0; index < item.Primitive.Vertices.Length; index++)
+                    {
+                        if ((index & 1023) == 0)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                        }
+                        if (averages.TryGetValue(SmoothingPosition(item.Primitive.Vertices[index].Position), out var normal))
+                        {
+                            normals[index] = normal;
+                        }
+                    }
+                    accessor.UpdateBounds();
+                }
+            }
+        }
+    }
+
+    /// <summary>Uses the existing native smoother's 1/1024-unit position groups and midpoint rounding.</summary>
+    private static (int X, int Y, int Z) SmoothingPosition(Vector3 position) =>
+        ((int)MathF.Round(position.X * 1024f), (int)MathF.Round(position.Y * 1024f),
+            (int)MathF.Round(position.Z * 1024f));
+
+    /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
+    private static string? UnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
+    {
+        if (document.SourceKind != ModelSourceKind.Ddm)
+        {
+            return "Only ordinary DDM documents use this pilot.";
+        }
+        if (document.Skeletons.Count > 0 || document.Animations.Count > 0 || document.PerspectiveCameras.Count > 0)
+        {
+            return "Skin, animation and camera domains retain the native exporter.";
+        }
+        if (document.NativeMetadata.Count > 0 || document.VisibilityGroups.Count > 0 ||
+            document.Nodes.Any(static node => node.NativeMetadata.Count > 0))
+        {
+            return "Native scene, visibility and node behavior retain the native exporter.";
+        }
+        if (document.Materials.Any(static material => material.NativeMetadata.Any(static metadata => metadata is not DdmBlendRenderMetadata)))
+        {
+            return "A non-DDM material extension requires its native rendering policy.";
+        }
+        if (document.Textures.Any(static texture => texture.NativePspMipLevels is not null || texture.PngBytes is not { Length: > 0 }))
+        {
+            return "Native mip data or an unresolved image requires the existing texture path.";
+        }
+        if (document.Meshes.Count == 0)
+        {
+            return "Empty documents retain the native empty-result behavior.";
+        }
+        foreach (var mesh in document.Meshes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (mesh.NativeMetadata.Count > 0)
+            {
+                return "Native mesh behavior retains the existing exporter.";
+            }
+            if (mesh.Primitives.Count == 0)
+            {
+                return "Empty meshes retain the native empty-result behavior.";
+            }
+            foreach (var primitive in mesh.Primitives)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } || primitive.NativeMetadata.Count > 0)
+                {
+                    return "Skin, morph and native primitive data are outside the ordinary DDM pilot.";
+                }
+                if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Indices.Length == 0)
+                {
+                    return "Non-triangle or empty primitives retain the native writer.";
+                }
+                for (var index = 0; index < primitive.Vertices.Length; index++)
+                {
+                    if ((index & 1023) == 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                    var vertex = primitive.Vertices[index];
+                    if (vertex.PsxPacketColor.HasValue || vertex.PsxPrimitiveFlags != Vector3.Zero ||
+                        vertex.TextureWibble.HasValue || vertex.ColourPulseChannel != 0)
+                    {
+                        return "Native packet color, wibble and pulse attributes retain the existing vertex writer.";
+                    }
+                    if (vertex.Color.X is < 0 or > 1 || vertex.Color.Y is < 0 or > 1 ||
+                        vertex.Color.Z is < 0 or > 1 || vertex.Color.W is < 0 or > 1)
+                    {
+                        return "Native overbright colors retain the existing floating-point vertex path.";
+                    }
+                }
+                if (HasCoincidentTriangleCorners(primitive, cancellationToken))
+                {
+                    return "Triangles with coincident corners retain native triangle rejection and smoothing.";
+                }
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return null;
+    }
+
+    /// <summary>Declines triangles with coincident corners before the pinned native writer's vertex-rejection policy matters.</summary>
+    /// <param name="primitive">A triangle primitive already accepted by the native-feature gate.</param>
+    /// <param name="cancellationToken">Cancels inspection of long index arrays.</param>
+    /// <returns>True when any triangle contains two exactly coincident positions.</returns>
+    /// <exception cref="InvalidDataException">The primitive has incomplete or out-of-range indices.</exception>
+    private static bool HasCoincidentTriangleCorners(ModelPrimitive primitive, CancellationToken cancellationToken)
+    {
+        if (primitive.Indices.Length % 3 != 0)
+        {
+            throw new InvalidDataException("DDM contains incomplete triangle indices.");
+        }
+        for (var corner = 0; corner < primitive.Indices.Length; corner += 3)
+        {
+            if ((corner & 1023) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            var first = primitive.Indices[corner];
+            var second = primitive.Indices[corner + 1];
+            var third = primitive.Indices[corner + 2];
+            if ((uint)first >= (uint)primitive.Vertices.Length || (uint)second >= (uint)primitive.Vertices.Length ||
+                (uint)third >= (uint)primitive.Vertices.Length)
+            {
+                throw new InvalidDataException("DDM contains an out-of-range triangle index.");
+            }
+            var a = primitive.Vertices[first].Position;
+            var b = primitive.Vertices[second].Position;
+            var c = primitive.Vertices[third].Position;
+            if (a == b || a == c || b == c)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Copies exact vertex values while allowing cancellation during large source enumerations.</summary>
+    private static IEnumerable<SceneVertex> Vertices(ModelPrimitive primitive, CancellationToken cancellationToken)
+    {
+        for (var index = 0; index < primitive.Vertices.Length; index++)
+        {
+            if ((index & 1023) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            var vertex = primitive.Vertices[index];
+            yield return new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
+        }
+    }
+
+    /// <summary>Preserves authored roots and computes topological roots only when no scenes were supplied.</summary>
+    private static SceneDefinition[] Scenes(ModelDocument document)
+    {
+        if (document.Scenes.Count > 0)
+        {
+            return document.Scenes.Select(static scene => new SceneDefinition(scene.Name, scene.RootNodeIndices)).ToArray();
+        }
+        var children = document.Nodes.SelectMany(static node => node.ChildNodeIndices).ToHashSet();
+        return [new SceneDefinition(document.Name, Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index)))];
+    }
+
+    /// <summary>Preserves every original DDM blend record without reflection or replacing the portable baked surface.</summary>
+    private static string? MaterialExtras(RenderMaterial material)
+    {
+        if (material.NativeMetadata.Count == 0)
+        {
+            return null;
+        }
+        var records = new JsonArray();
+        foreach (var metadata in material.NativeMetadata.Cast<DdmBlendRenderMetadata>())
+        {
+            records.Add(new JsonObject
+                {
+                    ["kind"] = metadata.Kind,
+                    ["blendMode"] = metadata.BlendMode,
+                    ["drawOrder"] = metadata.DrawOrder,
+                    ["textureName"] = metadata.TextureName,
+                    ["diffuseR"] = metadata.DiffuseR,
+                    ["diffuseG"] = metadata.DiffuseG,
+                    ["diffuseB"] = metadata.DiffuseB,
+                    ["diffuseA"] = metadata.DiffuseA
+                });
+        }
+        return SceneJson.Serialize(new JsonObject { ["neversoftDdmBlend"] = new JsonObject { ["version"] = 1, ["records"] = records } });
+    }
+
+    /// <summary>Maps portable surface alpha without changing native fallback policy.</summary>
+    private static SceneAlphaMode Alpha(ModelAlphaMode mode) => mode switch
+    {
+        ModelAlphaMode.Opaque => SceneAlphaMode.Opaque,
+        ModelAlphaMode.Mask => SceneAlphaMode.Mask,
+        ModelAlphaMode.Blend => SceneAlphaMode.Blend,
+        _ => throw new InvalidDataException("Unsupported DDM alpha mode.")
+    };
+
+    /// <summary>Retains each texture's authored wrapping policy.</summary>
+    private static SceneTextureWrap Wrap(ModelTextureWrap wrap) => wrap switch
+    {
+        ModelTextureWrap.Repeat => SceneTextureWrap.Repeat,
+        ModelTextureWrap.ClampToEdge => SceneTextureWrap.ClampToEdge,
+        ModelTextureWrap.MirroredRepeat => SceneTextureWrap.MirroredRepeat,
+        _ => throw new InvalidDataException("Unsupported DDM texture wrapping.")
+    };
+}

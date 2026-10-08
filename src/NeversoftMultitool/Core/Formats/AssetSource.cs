@@ -26,6 +26,19 @@ public abstract class AssetSource
     /// <summary>Read the asset bytes.</summary>
     public abstract byte[] ReadBytes();
 
+    /// <summary>Opens an independent read-only cursor, using streaming when the source provides it.</summary>
+    /// <param name="cancellationToken">Cancels opening; use the same job token for subsequent asynchronous reads.</param>
+    /// <returns>A caller-disposed stream. This compatibility fallback materializes <see cref="ReadBytes"/>.</returns>
+    /// <remarks>Callers retain the source owner or BrowserLease through stream disposal. Opening a stream does not acquire ownership of an archive.</remarks>
+    /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
+    public virtual Stream OpenRead(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
+        return new MemoryStream(bytes, writable: false);
+    }
+
     /// <summary>Cheap existence check for a companion by basename. No bytes read.</summary>
     public abstract bool CompanionExists(string nameWithExtension);
 

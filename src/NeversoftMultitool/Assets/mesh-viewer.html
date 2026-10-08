@@ -38,6 +38,30 @@
     import { applyPspGeBlending } from './psp-ge-blend.js';
 
     const status = document.getElementById('status');
+    const displayStrings = { placeholder: 'Click on an entry to preview.', loading: 'Loading model...',
+      loadFailed: 'Failed to load model', loadFailedDetail: 'Failed to load model: {0}', error: 'Error: {0}' };
+    let displayMessage = { key: 'placeholder', arguments: [] };
+    let lastDisplayText = status.textContent;
+
+    // Changes only owned overlay text; model, animation and camera state remain intact.
+    function setDisplayStrings(values) {
+      Object.assign(displayStrings, values);
+      if (displayMessage && status.textContent === lastDisplayText) renderDisplayMessage();
+    }
+
+    function renderDisplayMessage() {
+      const template = displayStrings[displayMessage.key];
+      lastDisplayText = template.replace(/\{(\d+)\}/g,
+        (match, index) => String(displayMessage.arguments[Number(index)] ?? match));
+      status.textContent = lastDisplayText;
+    }
+
+    function setLocalizedStatus(key, ...args) {
+      displayMessage = { key, arguments: args };
+      renderDisplayMessage();
+    }
+    window.setDisplayStrings = setDisplayStrings;
+
     const host = document.getElementById('canvas-host');
 
     // ─── Renderer / scene ────────────────────────────────────────────────
@@ -1903,7 +1927,7 @@ if (psxFlags.z < 0.5) {
       // Snapshot immediately before unloading. Conversion happens host-side,
       // so this also retains any camera movement made while it was running.
       const cameraState = preserveCamera === true ? captureCameraState() : null;
-      status.textContent = 'Loading model...';
+      setLocalizedStatus('loading');
       status.classList.remove('hidden');
       unloadCurrent();
       const loadGeneration = modelLoadGeneration;
@@ -2073,16 +2097,16 @@ if (psxFlags.z < 0.5) {
               disposeModel(gltf.scene);
             }
             if (!wasCurrent) return;
-            status.textContent = 'Failed to load model: ' + error.message;
+            setLocalizedStatus('loadFailedDetail', error.message);
             status.classList.remove('hidden');
           }
         }, () => {
           if (loadGeneration !== modelLoadGeneration) return;
-          status.textContent = 'Failed to load model';
+          setLocalizedStatus('loadFailed');
           status.classList.remove('hidden');
         });
       } catch (e) {
-        status.textContent = 'Error: ' + e.message;
+        setLocalizedStatus('error', e.message);
         status.classList.remove('hidden');
       }
     }
@@ -2137,11 +2161,12 @@ if (psxFlags.z < 0.5) {
         enterFlyWalk('fly');
         post({ type: 'controlMode', mode: 'fly' });
       }
-      status.textContent = 'Click on an entry to preview.';
+      setLocalizedStatus('placeholder');
       status.classList.remove('hidden');
     }
 
     function setStatus(text) {
+      displayMessage = null;
       status.textContent = text;
       status.classList.remove('hidden');
     }

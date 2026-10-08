@@ -1,15 +1,10 @@
 using System.Globalization;
 using Microsoft.Win32;
+using Slfx77.Multitool.Core.Settings;
 
 namespace NeversoftMultitool.Core.Settings;
 
-/// <summary>
-///     Persisted user preferences shared by the GUI and CLI, stored in the
-///     registry under HKCU\Software\NeversoftMultitool (same scheme as the
-///     Bethesda Multitool this GUI is modeled on). Windows-only: on other
-///     platforms reads return null and writes are ignored — the GUI is
-///     Windows-only and the CLI takes explicit paths instead.
-/// </summary>
+/// <summary>Stores workflow options portably and imports the former Windows registry values once.</summary>
 public static class UserSettings
 {
     private const string DefaultSubKeyPath = @"Software\NeversoftMultitool";
@@ -17,181 +12,122 @@ public static class UserSettings
     private const string PlayerVolumeValueName = "PlayerVolume";
     private const string MidiSoundFontPathValueName = "MidiSoundFontPath";
     private const string FluidSynthLibraryPathValueName = "FluidSynthLibraryPath";
-
     private static readonly Lock Sync = new();
-    private static string _subKeyPath = DefaultSubKeyPath;
+    private static WorkflowSettingsStore _store = CreateStore(null, DefaultSubKeyPath);
 
-    /// <summary>Where the settings live, for user-facing messages.</summary>
+    /// <summary>Gets the portable settings file path for user-facing diagnostics.</summary>
     public static string StorageDescription
     {
-        get
-        {
-            lock (Sync)
-            {
-                return $@"HKEY_CURRENT_USER\{_subKeyPath}";
-            }
-        }
+        get { lock (Sync) { return _store.StoragePath; } }
     }
 
-    /// <summary>
-    ///     User-pinned Blender executable for .blend export, or null to
-    ///     auto-detect. Write failures propagate so the caller can surface them.
-    /// </summary>
+    /// <summary>Gets or sets the explicit Blender executable, or null to retain automatic discovery.</summary>
     public static string? BlenderPath
     {
-        get
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                return null;
-            }
-
-            lock (Sync)
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
-                var value = key?.GetValue(BlenderPathValueName) as string;
-                return string.IsNullOrWhiteSpace(value) ? null : value;
-            }
-        }
-        set
-        {
-            if (!OperatingSystem.IsWindows())
-            {
-                return;
-            }
-
-            lock (Sync)
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
-                if (string.IsNullOrWhiteSpace(value))
-                {
-                    key.DeleteValue(BlenderPathValueName, false);
-                }
-                else
-                {
-                    key.SetValue(BlenderPathValueName, value.Trim());
-                }
-            }
-
-            Changed?.Invoke();
-        }
+        get => ReadPath(BlenderPathValueName);
+        set => WritePath(BlenderPathValueName, value);
     }
 
-    /// <summary>
-    ///     Shared preview-player volume for the audio and video tabs, 0..1
-    ///     (default 1.0). Stored as an invariant-culture string.
-    /// </summary>
+    /// <summary>Gets or sets shared audio/video preview volume in the range zero through one, defaulting to one.</summary>
     public static double PlayerVolume
     {
         get
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                return 1.0;
-            }
-
             lock (Sync)
             {
-                using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
-                return key?.GetValue(PlayerVolumeValueName) is string raw
-                       && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-                    ? NormalizePlayerVolume(value)
-                    : 1.0;
+                return _store.Load().TryGetValue(PlayerVolumeValueName, out var raw) &&
+                    double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+                    ? NormalizePlayerVolume(value) : 1.0;
             }
         }
         set
         {
-            if (!OperatingSystem.IsWindows())
-            {
-                return;
-            }
-
-            var clamped = NormalizePlayerVolume(value);
+            var normalized = NormalizePlayerVolume(value);
             lock (Sync)
             {
-                // Skip no-op writes: Changed listeners re-probe Blender and
-                // rebuild UI state, so a same-value write is never free.
-                if (Math.Abs(PlayerVolume - clamped) < 0.0005)
-                {
-                    return;
-                }
-
-                using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
-                key.SetValue(
-                    PlayerVolumeValueName,
-                    clamped.ToString("R", CultureInfo.InvariantCulture));
+                if (Math.Abs(PlayerVolume - normalized) < 0.0005) { return; }
+                _store.Set(PlayerVolumeValueName, normalized.ToString("R", CultureInfo.InvariantCulture));
             }
-
             Changed?.Invoke();
         }
     }
 
-    /// <summary>Explicit SoundFont bank for portable MIDI audition, or null when unconfigured.</summary>
+    /// <summary>Gets or sets the explicit SoundFont bank for MIDI audition, or null when unconfigured.</summary>
     public static string? MidiSoundFontPath
     {
         get => ReadPath(MidiSoundFontPathValueName);
         set => WritePath(MidiSoundFontPathValueName, value);
     }
 
-    /// <summary>Explicit native FluidSynth library for portable MIDI audition, or null when unconfigured.</summary>
+    /// <summary>Gets or sets the explicit native FluidSynth library, or null when unconfigured.</summary>
     public static string? FluidSynthLibraryPath
     {
         get => ReadPath(FluidSynthLibraryPathValueName);
         set => WritePath(FluidSynthLibraryPathValueName, value);
     }
 
+    /// <summary>Reads an optional path from the portable snapshot.</summary>
+    /// <param name="name">The invariant workflow setting name.</param>
+    /// <returns>The stored nonblank value, or null when unconfigured.</returns>
     private static string? ReadPath(string name)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return null;
-        }
-
         lock (Sync)
         {
-            using var key = Registry.CurrentUser.OpenSubKey(_subKeyPath);
-            var value = key?.GetValue(name) as string;
-            return string.IsNullOrWhiteSpace(value) ? null : value;
+            return _store.Load().TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value) ? value : null;
         }
     }
 
+    /// <summary>Stores a trimmed explicit path and notifies listeners only after publication.</summary>
+    /// <param name="name">The invariant workflow setting name.</param>
+    /// <param name="value">The path, or null/blank to remove the option.</param>
     private static void WritePath(string name, string? value)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        lock (Sync)
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(_subKeyPath);
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                key.DeleteValue(name, false);
-            }
-            else
-            {
-                key.SetValue(name, value.Trim());
-            }
-        }
-
+        lock (Sync) { _store.Set(name, string.IsNullOrWhiteSpace(value) ? null : value.Trim()); }
         Changed?.Invoke();
     }
 
-    internal static double NormalizePlayerVolume(double value)
-    {
-        return double.IsNaN(value) ? 1.0 : Math.Clamp(value, 0.0, 1.0);
-    }
+    /// <summary>Converts NaN to the default volume and clamps all other inputs to the supported range.</summary>
+    /// <param name="value">The requested or persisted volume.</param>
+    /// <returns>A finite value between zero and one.</returns>
+    internal static double NormalizePlayerVolume(double value) => double.IsNaN(value) ? 1.0 : Math.Clamp(value, 0.0, 1.0);
 
-    /// <summary>Raised after any setting is written (on the writing thread).</summary>
+    /// <summary>Raised on the writing thread after a successfully stored option change.</summary>
     public static event Action? Changed;
 
-    /// <summary>Test hook: redirect to a scratch subkey (null restores the default).</summary>
-    internal static void OverrideSubKeyForTesting(string? subKeyPath)
+    /// <summary>Creates a portable store whose optional importer only reads recognized string values.</summary>
+    /// <param name="path">An explicit settings path, or null for the platform's user configuration directory.</param>
+    /// <param name="legacySubKey">The legacy registry key, or null to disable import.</param>
+    /// <returns>A store with no eager filesystem or registry access.</returns>
+    private static WorkflowSettingsStore CreateStore(string? path, string? legacySubKey)
     {
-        lock (Sync)
+        path ??= Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("NeversoftMultitool"))!, "workflow.json");
+        return new WorkflowSettingsStore(path, legacySubKey is null ? null : () => ReadLegacy(legacySubKey));
+    }
+
+    /// <summary>Reads recognized legacy settings without creating, deleting, or updating registry values.</summary>
+    /// <param name="subKey">The HKCU subkey used by the former application.</param>
+    /// <returns>Recognized strings, empty on non-Windows platforms or when the legacy key is absent.</returns>
+    private static Dictionary<string, string> ReadLegacy(string subKey)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (!OperatingSystem.IsWindows()) { return values; }
+        using var key = Registry.CurrentUser.OpenSubKey(subKey, writable: false);
+        if (key is null) { return values; }
+        foreach (var name in new[] { BlenderPathValueName, PlayerVolumeValueName, MidiSoundFontPathValueName, FluidSynthLibraryPathValueName })
         {
-            _subKeyPath = subKeyPath ?? DefaultSubKeyPath;
+            if (key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string value)
+            {
+                values.Add(name, value);
+            }
         }
+        return values;
+    }
+
+    /// <summary>Redirects tests to isolated storage; null restores the ordinary application store.</summary>
+    /// <param name="path">The test's private JSON file, or null to restore normal storage.</param>
+    /// <param name="legacySubKey">An optional test-owned registry key for migration checks.</param>
+    internal static void OverrideStorageForTesting(string? path, string? legacySubKey = null)
+    {
+        lock (Sync) { _store = CreateStore(path, path is null ? DefaultSubKeyPath : legacySubKey); }
     }
 }

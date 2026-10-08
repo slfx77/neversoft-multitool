@@ -13,6 +13,30 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 /// </summary>
 internal static class ArchiveEntryDecoder
 {
+    /// <summary>Adapts the existing decoded-byte API for filesystems and compression paths without streaming support.</summary>
+    /// <param name="fileSystem">The borrowed archive owner.</param>
+    /// <param name="entry">The exact entry occurrence to read.</param>
+    /// <param name="cancellationToken">Checked before and after the existing synchronous decoder.</param>
+    /// <returns>A read-only memory stream whose disposal does not dispose the filesystem.</returns>
+    /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
+    /// <remarks>Existing decoder failures propagate unchanged. This compatibility fallback allocates the full decoded payload.</remarks>
+    internal static Stream OpenDecodedStream(IArchiveFileSystem fileSystem, ArchiveEntry entry,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = fileSystem.ReadEntry(entry);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new MemoryStream(bytes, writable: false);
+    }
+
+    /// <summary>Identifies the type-scoped compressed payloads that require the existing decoder.</summary>
+    /// <param name="type">The archive layout.</param>
+    /// <param name="entry">The original entry's overloaded flags.</param>
+    /// <returns>True for compressed PRE, PKR, ZIP or DTRZ data; PAK and WAD flags never imply decoding.</returns>
+    internal static bool RequiresDecoding(ArchiveAssetType type, ArchiveEntry entry)
+        => entry.IsCompressed && type is ArchiveAssetType.CompressedPre or ArchiveAssetType.Pkr
+            or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz;
+
     /// <summary>
     ///     Bytes to fetch from the container for one entry. CompressedSize is
     ///     honored only for types that truly store compressed payloads.

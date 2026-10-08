@@ -1,0 +1,2417 @@
+{
+  "recordedSubmoduleCommit": "975553ca7a97bfc0382df4735a76cb806d31114c",
+  "createdUtc": "2026-09-13T04:28:24.104674+00:00",
+  "scriptSha256": "ab655b65a7f0bd6ccc4ce3dd10d7dcd66ddf68fba94a8c409ac367a7e6295855",
+  "parserHelperSha256": "e7792b3392cb61e7183e91bfc2b64d404bab3bdecbe8e1f0eafb12d15f1e52b9",
+  "sharedBase": "f280ba08e1eab8fa01a354ca34b611248216061d",
+  "nmtBase": "2312cce8a70f0c04131f4522a844aacded08b142",
+  "nmtFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Poster.cs",
+      "length": 2359,
+      "workingTreeSha256": "bc033e3337c5959ebecb40d64f4b375c1d85cc6f5b23295c13ad31128ad5cf2b",
+      "lfNormalizedSourceSha256": "bc033e3337c5959ebecb40d64f4b375c1d85cc6f5b23295c13ad31128ad5cf2b",
+      "candidateGitBlob": "0bd8f5fe1e87cbfeb61aba718e43612a28b45028",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1PosterChunk.cs",
+      "length": 554,
+      "workingTreeSha256": "f2177793372dcb937b8eaa35af78ebe12bce0467adb73aa0018b40cc45c86acb",
+      "lfNormalizedSourceSha256": "f2177793372dcb937b8eaa35af78ebe12bce0467adb73aa0018b40cc45c86acb",
+      "candidateGitBlob": "a285cc0e993d96e5a8d401435840942a9ce0515f",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1PosterReader.cs",
+      "length": 11250,
+      "workingTreeSha256": "91a3729de09de740ea8ccb676571f6f84044e2e7281e2acb2d468617591ea184",
+      "lfNormalizedSourceSha256": "91a3729de09de740ea8ccb676571f6f84044e2e7281e2acb2d468617591ea184",
+      "candidateGitBlob": "a538adc26d4ec0b340ee275c9e5f0a7db7287519",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1PosterSource.cs",
+      "length": 4608,
+      "workingTreeSha256": "d825485e17692ca1f9ae2746b6f1444010ea62dae3519e3ab0068c3875760a7e",
+      "lfNormalizedSourceSha256": "d825485e17692ca1f9ae2746b6f1444010ea62dae3519e3ab0068c3875760a7e",
+      "candidateGitBlob": "930daaf1ae2f0456121002355080e2e77807bae3",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoHeader.cs",
+      "length": 664,
+      "workingTreeSha256": "50ead7a2bbf42ff58baf65397847722749c8f1967550b2d87414712d9ae39e4a",
+      "lfNormalizedSourceSha256": "50ead7a2bbf42ff58baf65397847722749c8f1967550b2d87414712d9ae39e4a",
+      "candidateGitBlob": "be49b9f4c142f6497c0d629fb8692a71819b43a7",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VariantClassifier.cs",
+      "length": 1582,
+      "workingTreeSha256": "0a0cfc69bd6ab83d69a47562f58099e96adf9db91725e1365447e4b75a2ed3fb",
+      "lfNormalizedSourceSha256": "0a0cfc69bd6ab83d69a47562f58099e96adf9db91725e1365447e4b75a2ed3fb",
+      "candidateGitBlob": "05f1d442a0941646d63992bc5fff13ea0db0cf6c",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "length": 21978,
+      "workingTreeSha256": "164ea0db3923b7e7962a15ec929296f90ff54c9cc83daddada3036974390bbc1",
+      "lfNormalizedSourceSha256": "bbf08f4c573ac1e588c06855276592b21ac839dd22e79a681d0878157e2bea00",
+      "candidateGitBlob": "efec88a4c3491ed09b8ee0f6b6eece86acc7b1ec",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 271,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "length": 30058,
+      "workingTreeSha256": "53851c800d2f162858c4822c987967a728c17bc19fa14e6f8bead921e2b39cea",
+      "lfNormalizedSourceSha256": "af5fbfd7c45acbc4563ee99c0919773366ca1b77b8894b5b73a622d6cf1b9947",
+      "candidateGitBlob": "52aa12bdfa5d81a06642ddd78671f7b7a8e0f1f6",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "length": 27102,
+      "workingTreeSha256": "d6246e07f869895e0b3d4867442ae26a8ac777e62367d637ecc68a5bf28c628c",
+      "lfNormalizedSourceSha256": "9f4bdfb6dc1d87df2fc2fdf0239b4d6dce3eced0d8e7930fc8619d08fff4b8e6",
+      "candidateGitBlob": "a611d8110e3e8c02d363a09b968de913484d73b4",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCompositionTests.cs",
+      "length": 1908,
+      "workingTreeSha256": "faa57bfcf3748c2fb75c8f2199f750f457d26f16fd2e216f0cb9a9f5dfd205a3",
+      "lfNormalizedSourceSha256": "faa57bfcf3748c2fb75c8f2199f750f457d26f16fd2e216f0cb9a9f5dfd205a3",
+      "candidateGitBlob": "8275f660612c0faf352d2dd8ef5f430b662890fa",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterMalformedTests.cs",
+      "length": 5436,
+      "workingTreeSha256": "cc1ab399603cd5158f859473c2054f48b319ce0ba8d9710268b5536b1732d7f8",
+      "lfNormalizedSourceSha256": "cc1ab399603cd5158f859473c2054f48b319ce0ba8d9710268b5536b1732d7f8",
+      "candidateGitBlob": "7b6ef80c37f7f44ec88a21ff87b1ba9b92984968",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterReaderTests.cs",
+      "length": 9026,
+      "workingTreeSha256": "0cf5a39a0735396f87fcb7e01f31f33d47ca7f00afd18c917f86e3b079ad3616",
+      "lfNormalizedSourceSha256": "0cf5a39a0735396f87fcb7e01f31f33d47ca7f00afd18c917f86e3b079ad3616",
+      "candidateGitBlob": "5ba69e7830c9f0612236b400857ac27c38e89729",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterSourceTests.cs",
+      "length": 5073,
+      "workingTreeSha256": "ab195e796d5e619e16502609c7bd1159e62492adff99fae47d7758dcf02f8423",
+      "lfNormalizedSourceSha256": "ab195e796d5e619e16502609c7bd1159e62492adff99fae47d7758dcf02f8423",
+      "candidateGitBlob": "efb0d3cfd3912730b33a1c40efc9f60e71811c4a",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTestStream.cs",
+      "length": 5850,
+      "workingTreeSha256": "d4c58f02e5a86e2d7bf108cc48c86e98b9dc0215edc4183a3362378cc9776386",
+      "lfNormalizedSourceSha256": "d4c58f02e5a86e2d7bf108cc48c86e98b9dc0215edc4183a3362378cc9776386",
+      "candidateGitBlob": "108ece1dfbf654922c776d13447f87042670f69b",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "sharedPosterCallableCount": 26,
+  "nmtPosterCallableCount": 57,
+  "unchangedLegacyBodies": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "Vid1VideoFile",
+      "kind": "constructor_declaration",
+      "line": 21,
+      "lfNormalizedCallableSha256": "c433e94addd2e7b26ac2d80c2f885b94b5424acdf8a01f536c43acf44e1eb34a",
+      "bodySha256": "04c22266f75635a02767d2b9e81874529593eccbb8e117ef325f0ecf99610333"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "FrameRate",
+      "kind": "expression-property-getter",
+      "line": 50,
+      "lfNormalizedCallableSha256": "a1beeab60a75c36bfce04a43f22b5958400c8c743a76b0cf9b2f127d1bb80b3e",
+      "bodySha256": null
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "Duration",
+      "kind": "expression-property-getter",
+      "line": 55,
+      "lfNormalizedCallableSha256": "d867e2cc39789c5eeb123b0423b4932e892122dc79091ca9dfc2f59f2c203914",
+      "bodySha256": null
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "Parse",
+      "kind": "method_declaration",
+      "line": 60,
+      "lfNormalizedCallableSha256": "18394555b6d3bf56d2c7a2c113905abca6eee829d261276a12f1d3df6afc194d",
+      "bodySha256": "ebd1288aff4e9e39db5a79e4026136454d07c569df12e49ccdeda6392cfb27c1"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryParse",
+      "kind": "method_declaration",
+      "line": 70,
+      "lfNormalizedCallableSha256": "f8547aad4752d1291dfad9e6269910af04ac1ec0b60fd0bb8a68d7c8bc82146d",
+      "bodySha256": "b83c5b2426717e90d9183b33acdc0bc8223c0b5a8588370fd433937a15218503"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryParse",
+      "kind": "method_declaration",
+      "line": 100,
+      "lfNormalizedCallableSha256": "186ccc33d5f9732d8a310d6703b8d1dcf0fb05d3ab704444a26fa55c6b129118",
+      "bodySha256": "afd19d7eca07c1aecfb54b5313f274c1795327a4043dcca908b21a7568cb70b4"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryParseVideoHeader",
+      "kind": "method_declaration",
+      "line": 214,
+      "lfNormalizedCallableSha256": "2a3af6f9abc12bb32b59dacaca959da22732cfbb4475374a4340e677d0ac098e",
+      "bodySha256": "43f0a8aff774465ad95be2e0e67e661a616227c5c722bc59513dc315bb4ee8dc"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryParseFrames",
+      "kind": "method_declaration",
+      "line": 265,
+      "lfNormalizedCallableSha256": "35c1d70f1453879a659deadd67d6361e577decb1db1d05f756d57f21fb4e2f65",
+      "bodySha256": "93e0ea3f1a99276407eeb1080732e5a7da964ed1e927f9908d04470fca6f050c"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryParseVideoFrame",
+      "kind": "method_declaration",
+      "line": 336,
+      "lfNormalizedCallableSha256": "e17280739d23ed676352db7e9bc777352940c16e650253632a44c7bc3a938607",
+      "bodySha256": "d71fe1f5d13ecbe103a74ded99e40bf6a0d18a89c947991c6097eae4a4548389"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "ParseMatrix",
+      "kind": "method_declaration",
+      "line": 531,
+      "lfNormalizedCallableSha256": "86913deea576afcba4f3466d53f56883d1593229612df4a2856d64bf1347e308",
+      "bodySha256": "5e44d0b1b78e5661338cbb7180f80754a778c7173317ff7aabb6ca27afc425d5"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryFindChunk",
+      "kind": "method_declaration",
+      "line": 557,
+      "lfNormalizedCallableSha256": "3097e0cc89a9779e6cef074063bf969f035eac4c405041b0812853b7c1a4429c",
+      "bodySha256": "5841e708f96082f70324a90029e817f03a66c58f4bf21b4465c518e0829b679f"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryReadChunk",
+      "kind": "method_declaration",
+      "line": 594,
+      "lfNormalizedCallableSha256": "074f7cc7e5c4ecd948184b11bb99ff3be3c54fdec7f55ff9f97b21b03997c57c",
+      "bodySha256": "74839e750967ab1a2ebb798783670e0cd35db172a95f825ab34589de922465a2"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "TryIsZeroPadding",
+      "kind": "method_declaration",
+      "line": 639,
+      "lfNormalizedCallableSha256": "68694d1d92bf0ad1a32c6d5486c397fcaf60534048f87c8d6e8bda52c8e6f0bb",
+      "bodySha256": "a05058dfc78a0f5778ff638377a1d9cdc01cb1b7a8b897d35dd3a5b28cd1a0e3"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "ReadUInt16BigEndian",
+      "kind": "method_declaration",
+      "line": 652,
+      "lfNormalizedCallableSha256": "2b92dd5c153d79b6b2377cc7df0d543a0f724197d4cd9c1901e58de472b03275",
+      "bodySha256": "40365c806b192d4fc4cef3bfc2600ec9ae6bc636d0e2062741dca1e91d6c7dd0"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1VideoFile.cs",
+      "name": "ReadUInt32BigEndian",
+      "kind": "method_declaration",
+      "line": 657,
+      "lfNormalizedCallableSha256": "f1c88f5ca7a80218d1dad4616c6bd8404616ba2e029aa7f05734f056524546db",
+      "bodySha256": "3e532544a2789cd77d5cdc359159d8a9ee5e561fa286504e3e72db372829f9ff"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "Vid1Decoder",
+      "kind": "constructor_declaration",
+      "line": 58,
+      "lfNormalizedCallableSha256": "9700d0306696e78f6938358e4f3d08ed86a33660bf11a0821d0a3ccb156b32af",
+      "bodySha256": "f666e6e13dba918c1f989c4994a2b4c363ddc5e5793142704024d6e3553db6a6"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "Width",
+      "kind": "expression-property-getter",
+      "line": 71,
+      "lfNormalizedCallableSha256": "f7e56e8d61f420172f7abcada69cf692ac443ca0ee43b9ba143b537f56caddeb",
+      "bodySha256": null
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "Height",
+      "kind": "expression-property-getter",
+      "line": 73,
+      "lfNormalizedCallableSha256": "d821ea5311449e34a2c4c0b0493f075ab12c47e41437394d31bf0e0e82e6b844",
+      "bodySha256": null
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "Reset",
+      "kind": "method_declaration",
+      "line": 85,
+      "lfNormalizedCallableSha256": "7e9a3c4c5bd21d7baafea8df9461cce1729742f658bd14af4f2e326fe4901e3c",
+      "bodySha256": "18a36344a6a7cec96341866b38bc648d06716c849018c05f41df2161279fa0c5"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "DecodeFrame",
+      "kind": "method_declaration",
+      "line": 99,
+      "lfNormalizedCallableSha256": "a2f0563824fba49e06d9ac8f7fddef89d31c83e33befadfa41f3420195873634",
+      "bodySha256": "2f5869672f8326d6658ff378e94163a983b4130c83485dce321824f3f9eb8c04"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "DecodeFrameToRgb",
+      "kind": "method_declaration",
+      "line": 119,
+      "lfNormalizedCallableSha256": "4e0a05cf470bb312ce6a29e92ebac6a9b1e975359939dcc8925ae1c6bb5fb3e0",
+      "bodySha256": "9bebf0943355c28a9bcdd257baa88addaebc7345d386f369104710ecd39d9818"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "DecodeFrameToPlanesOnly",
+      "kind": "method_declaration",
+      "line": 129,
+      "lfNormalizedCallableSha256": "94f02f6a7c07eedc61aedc6887848df4b8c89ebc073c36520550030da6e86956",
+      "bodySha256": "f463a048f79fef83bdef81adcbb4572adbc982bea46d2b956af859a46eb914c9"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "CaptureReferenceState",
+      "kind": "method_declaration",
+      "line": 135,
+      "lfNormalizedCallableSha256": "6a1c6f027ea1203c8331d5a6f44d1aac0660e5ca51979aa9b5b0606162224a53",
+      "bodySha256": "0bce2d7d25c1b251b830cb5fcec896f218922b330449ef157eb38d51bdd6e4f5"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "RestoreReferenceState",
+      "kind": "method_declaration",
+      "line": 140,
+      "lfNormalizedCallableSha256": "37083febdd65b476eb0fe7a5b452fb34ac35b64d34c2795e7cbaa266802e5449",
+      "bodySha256": "4ad8f1c6c2f2ef05bf86b720c626620896534475cdc6f4d69f15980c3ab34164"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "ConvertReferencePlanesToBgra",
+      "kind": "method_declaration",
+      "line": 151,
+      "lfNormalizedCallableSha256": "6d5fe0be232ac781ec322f389db35f3dd06f54a5746698e9b37fb032afa7109d",
+      "bodySha256": "e68f3d489b0fd61d89ab7c0032f2101b4b56cae8533d07bcc81de1b681944363"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "GetLegacyHeaderPayload",
+      "kind": "local_function_statement",
+      "line": 201,
+      "lfNormalizedCallableSha256": "7a07380c0bdee5a99edc52e982b462c849b3a7f88f2152dd5dd66684bda77350",
+      "bodySha256": "6d8b140ae35b95bf672cc9db1b130dab11d67d7cd3ed402fccc096f877a0c057"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "DecodeMacroblock",
+      "kind": "method_declaration",
+      "line": 387,
+      "lfNormalizedCallableSha256": "498d5b55919a80c33567f31fad1cd982e8245a0fbd11becbede60c6af52c1fc0",
+      "bodySha256": "9e6ac20b385549f638a13f7410cc303f51a100c188101391d29d55cd1b5e9b00"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "AccumulateControlStats",
+      "kind": "method_declaration",
+      "line": 429,
+      "lfNormalizedCallableSha256": "8baee1f82c667a18d764de806c296375600e80d2da0fdcfd7386069f90734e8b",
+      "bodySha256": "c22f4989e067bc569800ae624f1f9f7759cb6fb9ee18d674276d2d7224957ad7"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "TryRecoverMacroblocks",
+      "kind": "method_declaration",
+      "line": 461,
+      "lfNormalizedCallableSha256": "c30f7f9c427eb3d23b71dac9ad6d83993c3875fe2c21e718f1306131819e61f7",
+      "bodySha256": "2270182ec8b4b2700fe6193421bea34942aefb3f51bd45f3b9c5401f4601af85"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "SimulateMacroblockRun",
+      "kind": "method_declaration",
+      "line": 549,
+      "lfNormalizedCallableSha256": "2b7b31d61218a67d8446742dd8a10fdb9aeb206a6d09d1752a5847d4f20a60b9",
+      "bodySha256": "4af2dbb7c3e3d258abd6e8bccdb7711f244ddb44133ccd429c34b3a82a95e1a3"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "CaptureSnapshot",
+      "kind": "method_declaration",
+      "line": 597,
+      "lfNormalizedCallableSha256": "616b5fecc60e16f7d60cdb8f2b3220846f2528f9694fd4340d55333cd428e3eb",
+      "bodySha256": "9d33830972dd8bf5b4ae582bd5685e6530dc6e5543ced38090bffe686f282a0f"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "RestoreSnapshot",
+      "kind": "method_declaration",
+      "line": 606,
+      "lfNormalizedCallableSha256": "1db85d67dd91ac1164bd9ebd0adb8fbd24274ac9b63d1782e82ef3ed38d16e27",
+      "bodySha256": "13a183fe55f4ef153688d24a508995c78f73f48f9967a341b5abbcebc9a98696"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "TryApplyReaderDelta",
+      "kind": "method_declaration",
+      "line": 611,
+      "lfNormalizedCallableSha256": "9f0298c17d3f49ffdd8a97e3e627fa473c59a5b8f23b31fa9a5bdc06d6964480",
+      "bodySha256": "b85a788fa143123f274e18ae17ad39b34baf5946d1742cf7d6807d2b3ca6332e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "EnumerateRecoveryCandidates",
+      "kind": "method_declaration",
+      "line": 636,
+      "lfNormalizedCallableSha256": "cb8ce9ddcaa65803901e74eb2b90b7e919fa415408469710972519dc76611ee1",
+      "bodySha256": "0315a2a3ec651079b69e4330e8ca80a11a42629d7faec52f6eda0e005a335bfd"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "CopyRemainingMacroblocksFromReference",
+      "kind": "method_declaration",
+      "line": 641,
+      "lfNormalizedCallableSha256": "f595f6ac9fb8d410327b255e3c4d11fb9fd09ad61d191c255e86c0cd1bcce34a",
+      "bodySha256": "132a8bf363172814fe7717d9a7c4de55b97a140e27a58af4d65e9c1c01ec9bb1"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "ShouldTreatEndOfStreamAsImplicitSkips",
+      "kind": "method_declaration",
+      "line": 653,
+      "lfNormalizedCallableSha256": "ea114cab5e87194630e9873b26dc73782a8df2bf846d8ae727d7b37fbd7479e8",
+      "bodySha256": "7ef042bf48ac0e8a730e2392fd8f56827b9015299a19fddbffd75c193838baa5"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "ShouldPromoteOutputToReference",
+      "kind": "method_declaration",
+      "line": 658,
+      "lfNormalizedCallableSha256": "5a35314c308168b45d5a240762042a5499be51e0d8c596b9b5bd055681c63cb3",
+      "bodySha256": "44d9b8cd7347ee72431a2b1bfb6090da75d76354286c32170ce52564d856fc1d"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "GetRoundingBias",
+      "kind": "method_declaration",
+      "line": 665,
+      "lfNormalizedCallableSha256": "ee54c7a3db4b4b0baf7750661cee226cb37f387b41a1aba1d5d0e41420b2e054",
+      "bodySha256": "2292f3c71b366a5e7677b52cc552b51ebf5224a9c8e6d05e048fd9ea6b962a69"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "ShouldLogFrame",
+      "kind": "method_declaration",
+      "line": 676,
+      "lfNormalizedCallableSha256": "063bc47f0ba4a5b1ac8a1adf93a299cbaf85eb373155e3eb5fa1e0605da4751f",
+      "bodySha256": "e8c41448843bc704b3cd1d83b654bccb735f3e99f5724388c0546dd6b9cec93e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "BuildDefaultIntraMatrix",
+      "kind": "method_declaration",
+      "line": 688,
+      "lfNormalizedCallableSha256": "7f5cb36916087204553f23e6407086c7193dbfa1b9f9a9f83c2e6b6b47ea3f8d",
+      "bodySha256": "e2b6c4d91bea920372a2f4936c5bc6681f720123e00be8b60fad9d38f3f5a602"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "BuildDefaultInterMatrix",
+      "kind": "method_declaration",
+      "line": 704,
+      "lfNormalizedCallableSha256": "4a2002dd684e3c8e1d46cf377fea4819b60c63280e9aa65f2447b24618c6737d",
+      "bodySha256": "5bc9f7c7c3e342dab07c1482679fabdfc69b8a11d402e2f342977b2cfa43925f"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "Capture",
+      "kind": "method_declaration",
+      "line": 720,
+      "lfNormalizedCallableSha256": "e62aab1bfd146d63c1be1e616171cb4f5458bf4343728b2eff0c58a630778be1",
+      "bodySha256": "3ed942d0a059eb6e32d32a7de508f60b29dd05f76bdc10abda1d028665681454"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "Restore",
+      "kind": "method_declaration",
+      "line": 734,
+      "lfNormalizedCallableSha256": "ee59e14d7ed7f9541399f6f210c63108f3a361f423eb5113ecff3a0d59d1c827",
+      "bodySha256": "4c3cc2af69b7a4dcf6e0cf28e7194fa1b32f79acbade227266cc17e155bf9be1"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "ResetPendingMacroblocks",
+      "kind": "method_declaration",
+      "line": 742,
+      "lfNormalizedCallableSha256": "10f491cfbbd87262b5ecea1842f4b47c332f0e7860cff973034696bb25868f54",
+      "bodySha256": "0815e2438726750c1f84fde1f90d0b9b8b817ccfe8fe8a0554da0a4bdd325b58"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1Decoder.cs",
+      "name": "ResetPlaneBlocks",
+      "kind": "method_declaration",
+      "line": 789,
+      "lfNormalizedCallableSha256": "f426b9e5ee8d9a00d797d6567ef9cd209737fd7aaa3c3a9a1bd9ba3e497ba0ec",
+      "bodySha256": "891620e870cf7ac2e035578d1763e23b27144605338e991446f24a18db61feb2"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ReadControl",
+      "kind": "method_declaration",
+      "line": 156,
+      "lfNormalizedCallableSha256": "94bbc9be338f7eae3e75e7d9b335b0e382347414d28c556d71b2cdc19e01acbf",
+      "bodySha256": "73f0c4eea169da59816bc9936c3d6e7366aa35082053b21d4500bdaf32ead322"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ReadBFrameMode",
+      "kind": "method_declaration",
+      "line": 230,
+      "lfNormalizedCallableSha256": "073c46b66bde321f74c23014f28fe4e489288d12b7845a10c2fc164dd5fc5136",
+      "bodySha256": "438bf91c6c9ba0294808104830ef9ffd586c76318ad749a8533a9a58147942a6"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ReadBFrameQuantDelta",
+      "kind": "method_declaration",
+      "line": 241,
+      "lfNormalizedCallableSha256": "e4e58239cc40973411075d8cf26e9c6e3ddcac2fdaef1cc4f9b8f51923d072cc",
+      "bodySha256": "59be6f767b8dc2a1542d135906ea592dc9a5ac348d319f5acb0ca8ef97a78b16"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "DecodeDirectMacroblock",
+      "kind": "method_declaration",
+      "line": 251,
+      "lfNormalizedCallableSha256": "bf5e265e11638758303e3da605f7b4319f066ba83adb88e4d6c69bab88480d71",
+      "bodySha256": "4ea158f61a4da13af91a6f02c5be9765219f7828988973d06ec79c36f781f002"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "TryGetDirectTiming",
+      "kind": "method_declaration",
+      "line": 317,
+      "lfNormalizedCallableSha256": "14ba1680255481f4760600307471cf5a153d462c1f6496375ac19fd816b277cb",
+      "bodySha256": "dd4cf0b5d8599a463c6e769061b35f093c07f4ddc8616553b717478fc4a2ed9b"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ComputeFourMotionChromaVector",
+      "kind": "method_declaration",
+      "line": 335,
+      "lfNormalizedCallableSha256": "b4efb9ca594b554908a795b10fea0ba3bca3143de7d8ad57ce11f4592a056939",
+      "bodySha256": "e3e9c9f00f4c3404fa523466783558b38da609b2461e53d43bfc3c01609a7ea1"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "DivideTowardsZero",
+      "kind": "method_declaration",
+      "line": 344,
+      "lfNormalizedCallableSha256": "83a1463c0fe1f55b732ecc46d5343428cc734206f9676c238dceaf564e2bcc60",
+      "bodySha256": "06cfb24bd9dd8a0582eefe95f1259c773ea50cdff77af51de2c04620c7ee3790"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "DecodeSingleReferenceMacroblock",
+      "kind": "method_declaration",
+      "line": 349,
+      "lfNormalizedCallableSha256": "53627e00babce2ed0da0bed374a742215986c24269391fe00f35d211a7858353",
+      "bodySha256": "12cc1119d94f77f5859d3e2fe8dbc213dcf3e1605c7364c0a5e94649a8ce722e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "DecodeBidirectionalMacroblock",
+      "kind": "method_declaration",
+      "line": 409,
+      "lfNormalizedCallableSha256": "06be46b8324868ab4b97636fffedf87e1003e3706ae1c4913a167eceee316ce1",
+      "bodySha256": "212121471e7dd72464cb5e158136b4c5b8b4a5fd19a863976e89c37ea3075ada"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "WriteBidirectionalBlock",
+      "kind": "method_declaration",
+      "line": 467,
+      "lfNormalizedCallableSha256": "fa0305edf6e1ddb7461b63bef739350ba775a6430f77192ea197cc5db0fc5353",
+      "bodySha256": "7f3f932f7df1d6e5e11d10096337f7a6c6af51329e52b2b296365eee0775e0b0"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "DecodeResidualBlock",
+      "kind": "method_declaration",
+      "line": 509,
+      "lfNormalizedCallableSha256": "ca9bbb9ec8b6d20e5a992c2808e6758bd074bc4fe5fe269f96f566a318b2e37a",
+      "bodySha256": "c92ec3a0ac05ded787acff91960da42521752f831ea14222277ba3ff54f00d84"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "PredictAveragedBlock",
+      "kind": "method_declaration",
+      "line": 536,
+      "lfNormalizedCallableSha256": "5e48d4b3ce345bf65291ebff29fbec943de5953f4d9a3481151a83725d6faae2",
+      "bodySha256": "d746e0a0c276f44f3c8541e50ed7764733ecdca957add10c11877134be8964c0"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "InitializeBMacroblockState",
+      "kind": "method_declaration",
+      "line": 589,
+      "lfNormalizedCallableSha256": "9fe4f01faba608b7b5f03013ccd634b00d7df01847d1cf2545eb9aa564edde1d",
+      "bodySha256": "144031ea95a089ab79e6764f999b168dfe54641c7e695cc1ad0894716161f94e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "CopyRemainingFromReference",
+      "kind": "method_declaration",
+      "line": 600,
+      "lfNormalizedCallableSha256": "fc4dedad3007a7c441bbc63e49699652f190979e7d9e1aa0006c885eff561145",
+      "bodySha256": "b455dd2e40d8303642a3fcb65180bb3bad518ad66bf2d390be8db032b2352756"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "CopyMacroblockFromReference",
+      "kind": "method_declaration",
+      "line": 619,
+      "lfNormalizedCallableSha256": "aeb90c365c619caefccb2829eee1cd33c905e4a3cdf4de99cede8f36ae36a595",
+      "bodySha256": "ac9b32ceef6d3a76d570b27d4dd05e267cf04d269dcf62f5b37a7e9540234916"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "GetPlane",
+      "kind": "method_declaration",
+      "line": 645,
+      "lfNormalizedCallableSha256": "d91451325bcd8adea536ed1ccfb3a13de5bbacd71b65adb5f0270546331399d7",
+      "bodySha256": "2859abf63df03c9c944480583adc15370400f1f94eb8e78ff25bbea398b5df3f"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "GetBlockDestination",
+      "kind": "method_declaration",
+      "line": 678,
+      "lfNormalizedCallableSha256": "1d11db84c02fa7e61a6db3af1ea5abecdf8ddfb4828333f3711c732964d7207e",
+      "bodySha256": "612224a8680802dba0140dd5ee0ae22d78da911837b03c23001e1f2a0fdff058"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "DecodeMotionVectorPair",
+      "kind": "method_declaration",
+      "line": 688,
+      "lfNormalizedCallableSha256": "24986aeed5fa979b39bda5b1a54e71c305d10bc699541ebd241ecd681cdf5e56",
+      "bodySha256": "98217e011d57e5f6b963e69bca2e246162430b4366d2485b64a3e0638a17b096"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "WriteMotionVector",
+      "kind": "method_declaration",
+      "line": 719,
+      "lfNormalizedCallableSha256": "e911aeedd6ef3a72d566609894fb52c8bb02e241b72a9cf02f1c852ae103d23f",
+      "bodySha256": "a054600048f15bc9089472b11be9342f7643be38b49324962005e51ac67cdb6c"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ComputeChromaMotionVector",
+      "kind": "method_declaration",
+      "line": 725,
+      "lfNormalizedCallableSha256": "34ab1d539d45f1f5dbcee5dd3ecf959e2fc7bb85b28968c64f102bb3962bf594",
+      "bodySha256": "8e00d98961e1f39b412f7acc2636969c2b7965017bffd6b393a6a15b8a822bc5"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "RoundHalfChroma",
+      "kind": "method_declaration",
+      "line": 730,
+      "lfNormalizedCallableSha256": "ce5d69c7d2e04235d95b46eace6c41a4daea3e72314a7c790c50fe73a0ec997b",
+      "bodySha256": "45ed3a6892783209e8fe67cfb48614d4d9869905433ce6eb48306b6134c40de1"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "GetMotionBounds",
+      "kind": "method_declaration",
+      "line": 735,
+      "lfNormalizedCallableSha256": "58c5e851513dd7718647a56e9074df8cab3b76542d4786c4bfc8f2ce54f9685e",
+      "bodySha256": "4744248b6f6e464a64f122769e3497866c8ed1099d25382301c29eed8326b307"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ClampQuantizer",
+      "kind": "method_declaration",
+      "line": 741,
+      "lfNormalizedCallableSha256": "4b7c83dad734bdd079b9e26409b15af4ace94b7806c9382a012c0f619b27125a",
+      "bodySha256": "9d17a049e24f65c93e50a2a03991cee9804975a0deca08fbfc717ca66dbde731"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "GetMbStateOffset",
+      "kind": "method_declaration",
+      "line": 756,
+      "lfNormalizedCallableSha256": "231a11cef5c8481a13221889c56c6a10ff62daaa6ec0f93e6c8022896c88b133",
+      "bodySha256": "6ef222424ac2def8bbfa30f459aa82225167489e7b178931973d6749877dd39e"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "ReadInt32",
+      "kind": "method_declaration",
+      "line": 761,
+      "lfNormalizedCallableSha256": "ce5fecc72ded0193a1373b19e601c18cadf41de4dfd43e3a874fd83de00228d0",
+      "bodySha256": "4eb46a4cc6b25a0fa2a8a25e5eb9b10e8f2a07a4ef660cc2290b701ca525d034"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Vid1/Vid1BFrameDecoder.cs",
+      "name": "WriteInt32",
+      "kind": "method_declaration",
+      "line": 769,
+      "lfNormalizedCallableSha256": "5ad585ef092602440fb1a985824009e4c1bb5218cf668e38677f45093fffa606",
+      "bodySha256": "55579e4bedfd82db842cd5743db1c68a7c525ff3dda92be1d4c992b55dc20cca"
+    }
+  ],
+  "unchangedCliUiAndPriorVideoTests": [
+    {
+      "path": "src/NeversoftMultitool/App/Controls/FilePickerHelper.cs",
+      "baseBlobSha256": "511f7fdd221f15aadc08e1ce1423cd5c708d2a1c810adc26144ec8de4459e41f",
+      "workingTreeSha256": "2bb4e6beff348b8ad45e4323fced789010d085a6ec355f0eae33cf4e16db4a8f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Controls/FolderPickerHelper.cs",
+      "baseBlobSha256": "334b4d1d187e45b186ee1f0a6dc635274bec02c0057cbc4571eea02e83453712",
+      "workingTreeSha256": "6f9839acd433590249c94d35f1e215471c396f187b6f8e70ceabcc1b0a867fe8"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Controls/ModelViewerControl.xaml",
+      "baseBlobSha256": "433ec1c0a607adbcb9769bcbe8a579f48941160da6f0be7d09389b7de8a78a52",
+      "workingTreeSha256": "f46e369d857bbedd2eb649ef68cf2f78a2df0b18c8a9ee80566e8442077ef8ef"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Controls/ModelViewerControl.xaml.cs",
+      "baseBlobSha256": "1879f35fada5418968c34456809ba831fca046ed98668b59b8b9eb0e179d5ccd",
+      "workingTreeSha256": "3dbf284649a8657ccd52006e7d835d06c80e03c4988f756288d19ef210413690"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Controls/ViewerCameraPresets.cs",
+      "baseBlobSha256": "0939c706b38c3fcc7e0d835fa9410a8e273df35bf41e43cee309f7d6ef481514",
+      "workingTreeSha256": "cae8b5bc595081eed08d83d81c0d56f032041726df7bcaa26dfa3d505396fcb7"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/ExploreWorkspace.cs",
+      "baseBlobSha256": "29afd26d613aa31f8603a97045a1c433d68a0fd1e642b8396418e812be947364",
+      "workingTreeSha256": "e19265ba295ba3263b68d280b42ab8619a42542fe174c21fa411d57e8caba62a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/ArchiveSourceRigDialog.cs",
+      "baseBlobSha256": "8b3215f61a5645f88f0a78a8a81c7c87280a8034d5d6ccdc05337a42238b4790",
+      "workingTreeSha256": "78ea42cd85467923faa909425f1ea961100f17f753babd16ccfd6b6a6a92a076"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/DebouncedAction.cs",
+      "baseBlobSha256": "05f72f72cce08fdd571ea4f73ff2f99bd99ee9acb00a01c0899ef5e579d8a828",
+      "workingTreeSha256": "71ad9fe2450e94cb79ea677073feae76944d7116509eaf21869bd09c6f3b7dd4"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/FileTableBehavior.cs",
+      "baseBlobSha256": "e1ade67611b0313a2a141677fb4676b4c9372cd39136b5874871acf10393f603",
+      "workingTreeSha256": "63118ffea9e17b67ce478d784b850500b2933c8353f0e0674036b2ba7e518034"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/GlobalProgress.cs",
+      "baseBlobSha256": "2189bd1457b884ae19d0dc44eaecb9abaa3fd67a45bd988b6d630eb212f830a0",
+      "workingTreeSha256": "b7f785560ab514ea76cf28042a26f7e3b0700a3bd9e63d90b1393fe70f209f00"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/ScanSummaryDialog.cs",
+      "baseBlobSha256": "9d3122be77be3b242416e1743cc784ebba5dad49596e4128136e7b0a33814c75",
+      "workingTreeSha256": "250823440e8e81508ffb5ec901bffde567e5c5ed8baf4595c1c87b2e0835a22d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/TimeDisplay.cs",
+      "baseBlobSha256": "2239ff7fddd6d88a4577b1597634e16fa0793f009f4fbfa86e2275ccc86dfd93",
+      "workingTreeSha256": "1b1063f6ec05f216035a6ec92cb219c81a6f8c5c4ff22bfcfa672f62cb1d588d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Helpers/TimeSliderValueConverter.cs",
+      "baseBlobSha256": "a1ec50b4a80d9bac53b548814c09928dc6e610d3c3c9dcf88c1c3b244fcfbfd5",
+      "workingTreeSha256": "24efaaa22e709c72db0e5278bb9047979aeb5682d68cd4889d9fa61e6dc5e986"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Localization/LiveText.cs",
+      "baseBlobSha256": "3c9a729ffa3a62ec6d23b3cb36400e950097979f26a34912a62539074df52ce6",
+      "workingTreeSha256": "dc22e1d689e1811ada5117dea5bb85ad6f1d200af9e9ce31639b3120efe961eb"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml",
+      "baseBlobSha256": "68ecb0c65f8a3b521390ddd93d6a716176efa17507c640c8a5604d6534e0ee23",
+      "workingTreeSha256": "97b6cc3d3baae208cf16559a681b5e83e151a22f62048ecce2cb2a6ce9ff7060"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/MainWindow.xaml.cs",
+      "baseBlobSha256": "f74bf0884b1d1431204768677bb0c3d5035ca7c6e70328e2755202e7caa48d0c",
+      "workingTreeSha256": "c0c1c98743696adb3b70560c74c0099c2e18be548f678309b0d10275a5aa58e4"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Styles/TabStyles.xaml",
+      "baseBlobSha256": "ed9aa07b0644e1bd031f0e6f7e98c95e7b4f21e301b0d1572840b4ddad8f9030",
+      "workingTreeSha256": "a0884c9cef1901c478afad4bec1bea61144b74aea4b1207ae2e013fac122f5d3"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml",
+      "baseBlobSha256": "c4bc28f6e60fb4362eb9b59241a2b9c7a8af35a8cb6ae69a041072357b8e0006",
+      "workingTreeSha256": "f34dd479d4588aae77c3255cec59fb33f729bce862821b19e6baf9de79055c7e"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ArchiveExtractorTab.xaml.cs",
+      "baseBlobSha256": "4a5275611dd6e75da302f650ab3a5f6257a0b12df3c5841683fc7d848bea1928",
+      "workingTreeSha256": "5beaf97fcbf272f8c7389abdea37ed7ab724a85df6b279d53e5e7da560850bb6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml",
+      "baseBlobSha256": "8bb560fa2c5306eee005448d9dae43e35e28327ddda1e455314edb72854e6aea",
+      "workingTreeSha256": "495c8bae1f4ca0e34d1f21adccd02b985860794aee398820bf3e3b5b1d6e35ad"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTab.xaml.cs",
+      "baseBlobSha256": "53dbc6a1844f5379da565ca3b8f27c704cf39eefab63df452d3443896a45a24b",
+      "workingTreeSha256": "0dec3683bbf21c7d101d9e0751394aeeeba1cc8929247718e02c905de363da20"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabConversionController.cs",
+      "baseBlobSha256": "949eea919caed269e1983afb209024b9bc142e48ecfb082b1a498d73aebc3821",
+      "workingTreeSha256": "bb65c176883d4bf80fcd56567198e46e6d06cd8482fae37edcc176bf6a16ff4b"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabN64.cs",
+      "baseBlobSha256": "db1c64c62ea1cb6733071cac7282befe1983f48cefb9ce9f43b53336912fb433",
+      "workingTreeSha256": "dae8600dbc4763ddb076868632b76bda95860e047d28a99131d69122ff781715"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabN64Operations.cs",
+      "baseBlobSha256": "1fb022c5d07b23ba95452fdce0c7805cc2d4a3b0616f7b035a886b68583b7be4",
+      "workingTreeSha256": "65a5d99b94d0e0c85f79427c23179bde628482506c31c0d766f10c3ac12c8e19"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/AudioConverterTabOperations.cs",
+      "baseBlobSha256": "8e8fd8a8610b40a732798ec07008fa716ce85b9d665271d1f42b91b3c6a38c6f",
+      "workingTreeSha256": "fbff1a78ddc4a0c9346620c52c3cb61c84fe8abcd679d45dc004ac81a060eabf"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapConverterTab.xaml",
+      "baseBlobSha256": "657285310276f158c420f43be39b66cf29d81dafadeffe31ed8664255fc7ad2d",
+      "workingTreeSha256": "af4e25ada9f6af7cef489f40e6e91bf8505e4d1d3de6a0334b0ee9fa492a0fae"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/BitmapConverterTab.xaml.cs",
+      "baseBlobSha256": "fc2c2107d4610721d8cc2aa773230459658a17a734426d7c6547ef7d6df9f300",
+      "workingTreeSha256": "492c4b1697ba566bf41d0e9a25d78df142c9ff150e3a48d9ba4d05d57d3adb41"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/CharacterAnimationConverter.cs",
+      "baseBlobSha256": "bb404468647ff774b54be33fa3e8b3a7213b7f1ecefdcc00dff9b32ea8bc53c2",
+      "workingTreeSha256": "022e80b0c986704eda46d5dc147e5566035edeff1be716ded651216389996cca"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ExpandableListTemplateSelector.cs",
+      "baseBlobSha256": "b478eda987bce39692d215a61c6a23b4f70c84c34c5d8014f74123198613b0d1",
+      "workingTreeSha256": "441347f2041fd1fe45b09af6ceefe83f178ca2a97cb2f6c7cc157dc2cec164c6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/GbcLevelTabOperations.cs",
+      "baseBlobSha256": "d9923e8c0e7d17450db5324ec31f09e061270f750c82a53d682f2c5d3995ec0a",
+      "workingTreeSha256": "0d62dafced11c51eea252294be6533341a5e0ed42fd3bd30eff9a6eadf06e51a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/HashReviewerTab.xaml",
+      "baseBlobSha256": "bb00a221c66863414285b06d87019ef0a5e35bb72bc894e63ea9f6a22ddd3b0b",
+      "workingTreeSha256": "fc267fe52a36b597f943189be81d6ec38ad37bf44d0ab5bcd9148efcfd07bd81"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/HashReviewerTab.xaml.cs",
+      "baseBlobSha256": "3c6984ff3fde7fd7cd6bd6378727c460c764ac9d3ffb9f094506184917d9383c",
+      "workingTreeSha256": "3479a10bd9782b86fc8e1b2d2d197f15a0fca2b5f69d864e207572a2f054940c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/HashReviewerTextureLookup.cs",
+      "baseBlobSha256": "d686c3bed33060361057afbaa0c8335d5490b86d545055f0d903e674d0c7b920",
+      "workingTreeSha256": "2c9b2efd84a99ec615d07d56cb286628c8a7ad4cf6185d3dcda4862473302bcc"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml",
+      "baseBlobSha256": "465aef2ac99c8dc4149e9aa808a543eee06e6843706421b0152d329286cb9cb2",
+      "workingTreeSha256": "3fe737af8803112c71cc1b05cc6242c22c257d92d8078f5f20d6c3776feaaac7"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/LevelsTab.xaml.cs",
+      "baseBlobSha256": "d7cebac46dfd8bab160fd0954fb95e3aded440791a9ee859687c8babdbd4deab",
+      "workingTreeSha256": "03548e9af75da78a8f43af9ac1772467323b2022e8bbf9361759df3d554cd858"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTab.xaml",
+      "baseBlobSha256": "f11f5a866734eee5c05f6461e2d8265188f53cccc054997712e9f41ad4d2d055",
+      "workingTreeSha256": "ac8cdbc57fa42e3e013dbc5a0432d9d170df97670fca4bf74eb076c7cf86b2b6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTab.xaml.cs",
+      "baseBlobSha256": "7c03b4a9531ba95b46500bcc6e8497bb295a3fcba00c0027e2f92e112b2945d5",
+      "workingTreeSha256": "f3e3ef265784e03e13703ab95e3476f7e2822c462025edd50c79505e42547261"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabAnimationExporter.cs",
+      "baseBlobSha256": "afe59fcdd81bab3e99a71c9af7e6b38999c59438ab63d1153f17a87469e2d9e3",
+      "workingTreeSha256": "0ca34dff564f77b474854d725c15e395f1062f0a156bdd38c0b6e6ec6cd7c991"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabAnimationPanel.cs",
+      "baseBlobSha256": "35fd46702a75959fab00e8e0e2bce2548533be9357f44a60142778cd51e460ee",
+      "workingTreeSha256": "b0ca09d709db6ef713e5ea4bbf2510fde0ae5d79643f589342d591828e731db4"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabBatchRunner.cs",
+      "baseBlobSha256": "76804c607512931f073ea9bcc60bc4fdd6a76ed686e8ccef95c384d7823e2f62",
+      "workingTreeSha256": "32b4232b16691e734201c47c63a08610df43841d0d64fcf40d481361a953538b"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabFileConverter.cs",
+      "baseBlobSha256": "ad25422cf4f103848d2bc349b35a57ae90dcaea4b676ecbc1b6cfdbcddd8d365",
+      "workingTreeSha256": "28c47c1acc0a2a21ba0cc7d20c4e5094831e87364e107818a4f275fb3ee54a26"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabFileScanner.cs",
+      "baseBlobSha256": "f11baad1b1a884b4454a20a39707401bb62980cfca1b5f8580fd2d11fe384385",
+      "workingTreeSha256": "166b24ba5eb8ada9fd55313dd353dda91680c867fdb4b5efd37f12dce2facda4"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabOperationCoordinator.cs",
+      "baseBlobSha256": "d721c8e87232e052ae9760e628383fc2d29ecd67794754ba689df8bcae578ca2",
+      "workingTreeSha256": "f1e75cfaeea52ba22ad0b11f18af5aad78eb6ff3ae36556ca194af95f3117f02"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabPreview.cs",
+      "baseBlobSha256": "f66d67fb2ede96ec00d4cbeb168e212b0ccecb298f2390febad6aae4297d6f90",
+      "workingTreeSha256": "13283bad9dd9d6e9af02829447c031d5b6598169fa20211f274684d2a9d2d4c3"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabScanAnalysis.cs",
+      "baseBlobSha256": "2fd3f218508b479061c30b75ee33ed4daa83be7391f4d0e28c257725951d9da3",
+      "workingTreeSha256": "af3d658443461c161ff09e252c33ec31bdc444089583db1e8bfa3238d26fbaa8"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshConverterTabVisibilitySections.cs",
+      "baseBlobSha256": "22b6bb6d0348e1b7f8567ecf4627c27234b3fb259ad7a8ec2c026d59dcb36866",
+      "workingTreeSha256": "6fbe5b0ab2c49cdf73bb4d138e51086ec60154882a7f77a528147ef7812dc3be"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshScanSummary.cs",
+      "baseBlobSha256": "53d921d955917896b9c8b34b402ed4159f7caf01bdef427451c97ab1773cbd79",
+      "workingTreeSha256": "f0c47ddd62d3f80bf92517609a6c8bd3c2da68f18f8219edacfae9e35b7931a9"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/MeshTabScanSession.cs",
+      "baseBlobSha256": "3d8640811778ca353a4017d03ac9399eb54e7db3fc091ece8570f0e91740d336",
+      "workingTreeSha256": "812cb0c585482b8a5df8d7b324b61134ab7bef63c64a2fc6c7fbae4c5314cb0b"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/AnimationListEntry.cs",
+      "baseBlobSha256": "8adf32b5cbce5aab60d9e21a7b63ed4a733c328a4ed4c1356c90dee8a9a3abce",
+      "workingTreeSha256": "9825bb9831bcd2879fa7a31a24ffd180090bf4bb6c71cb62e76ea8aa8e846ec0"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/ArchiveFileEntry.cs",
+      "baseBlobSha256": "76889023093f907428522e5084db695118a8f8472abdb2102a0443ecbed63a9f",
+      "workingTreeSha256": "3d875eafb605afec754aa7d54e20ed172dc33620c25729e4c05ccd35839fe80f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/AudioCueSheetBinding.cs",
+      "baseBlobSha256": "fa32a9a6623228017683832b60846ddd6881b87dd64b0329ae3a912af889c6cf",
+      "workingTreeSha256": "77a2b801121c7032cdc1fe4e6aafe0a866b68923161f1560cff15109568f682b"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/AudioFileEntry.cs",
+      "baseBlobSha256": "b724bd1113a9611cc9bade778f84bcc9233bfe32e2119a2eae6d9813b69c4b52",
+      "workingTreeSha256": "a75ee7572482a262bd9ae466298c6f5f55e2323e8048d45957cdfeb305fd1f3c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/AudioSampleEntry.cs",
+      "baseBlobSha256": "f960e3228e5c92c34677736472dc3e8fac33d88e6a88ffaa6a02389159d8ced3",
+      "workingTreeSha256": "00476c7c82cada5676e938e699f2358b513f3fc888e21d2d5ccc059519644091"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/BaseFileEntry.cs",
+      "baseBlobSha256": "00b61bcf3aa65199a751455c8de1caaa28453ad6a76a95a479e58fbbd4ee7707",
+      "workingTreeSha256": "bafe898315a9e327bcf2bfac6d148f00c7f69c48fee28616141edb683d1fef4d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/ExtractionStatus.cs",
+      "baseBlobSha256": "e58b9d871135b733bc29d81074085ba609016b21c4cdb3215f46ddc1198f9c31",
+      "workingTreeSha256": "be6684a9cadcf3e37fef3634502a60f380c6e6f83c7a9e16cec7579b5d2d5d2f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/HashCandidate.cs",
+      "baseBlobSha256": "199de66268c47df86c6c729d06c4a7a86fb2571cbb47e25d1d3930b1acb47be3",
+      "workingTreeSha256": "9f6ba9e92456f52d08b78fd75ffe32ce12e516816edc97c5cb10325931f374cd"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/HashReviewEntry.cs",
+      "baseBlobSha256": "faba7671c08e289f3f091b43d95b65744672fe22af6a7fdbad4b903c673170a8",
+      "workingTreeSha256": "69d4a68044ef29b4f4bf257cdb67930bb0995b34d890cc8eb87fb5d52d243d81"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/IListEntry.cs",
+      "baseBlobSha256": "a1fcab9616f4f2aeb8f8c9161028985b8d4c9cf67301334d0454bc10438b15e2",
+      "workingTreeSha256": "c51675b3dcb5afee21d9e90170ea0927ba9c3f7cb53cf39d5a6b8b9100e3897e"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/MeshFileEntry.cs",
+      "baseBlobSha256": "cf04762bd9e442b2aff312b7926c38baf512537fca421974c300756e63e98c7c",
+      "workingTreeSha256": "95b0e4972fd3a1ed4bc3198ddabdc413a03afd4a8c1f45a8b53e79d958213a01"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/PsxFileEntry.cs",
+      "baseBlobSha256": "73158d17c7dbc89c54f5e6bf1dd80f88f7c5a43f48944cf003c1bf54938af63b",
+      "workingTreeSha256": "042924903f8dc826c165c57407028cfc73d1a73c8fd867b465f8e248fa5957b0"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/PsxTextureEntry.cs",
+      "baseBlobSha256": "0afe18045ae865a7d3ff3bed021ed49fc5664c729c1a13be3661e01c5224e4e1",
+      "workingTreeSha256": "fca54fe068645efb1d2a6245c265669a351076706cb3f22ccc295113346acd70"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/QbFileEntry.cs",
+      "baseBlobSha256": "8ebca3f0476ac7f362da8b7ba8f41220747a6efac71aea556cbf3f1d0712e2b5",
+      "workingTreeSha256": "40d907433423cc6f359a97ff98caef8c249b1e1ffee69416a04b34b5944e5588"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/QbItemEntry.cs",
+      "baseBlobSha256": "aa08a2f9097dcf1619ee322bac440bb9470282cab4a13966924380ed1f8334d1",
+      "workingTreeSha256": "b290590444dccbc2d0dea2388ffe0a0e7f55f965115efaad1c3b8936a398268a"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/ReviewSession.cs",
+      "baseBlobSha256": "b483898cc72738ec6dfb8c93010e5af9e10cc796cfdff06c96ca31be5845cde1",
+      "workingTreeSha256": "c4fe8084c2ac69b6893953872b1c2c474daa75b677d8741eef5f2545c2b3aab5"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/RleFileEntry.cs",
+      "baseBlobSha256": "b34448f1bc07aa383742fd79e3a9eaa36948b1731b16f2c05ba5b477d183e389",
+      "workingTreeSha256": "c4dddaca12eb041132ef9fb0870fbf8dd1f68aa0ea43b9e8955e96d339bfc807"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/SfdFileEntry.cs",
+      "baseBlobSha256": "ca72316273f31f9f092bcf16ef1938fae56c76c6b285005f5749d77491f508c9",
+      "workingTreeSha256": "c7fe17c3bed3122ea6d8d2a81baab51159e6c1fea6bc7b4ab04d1435c5bde93e"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/TextureFileFormat.cs",
+      "baseBlobSha256": "a8a149a4b43275e5d272601186c8a98761254de4a6770a80965c38a3076b96c2",
+      "workingTreeSha256": "652070640c05202e6d4acaaf28dcbe20777d37a15686fda5480fed059dd18ffd"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/TrgFileEntry.cs",
+      "baseBlobSha256": "c5118d9ef5abf5b0e00e68096c21bcddf3085c870f4d2d123fe5eeb2163348c1",
+      "workingTreeSha256": "896979de070dc1d70b3c16ffef168673f9033abed89a85ae21144bc9dbcebdf6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/TrgNodeEntry.cs",
+      "baseBlobSha256": "8cb7fe44d8beedaaf0f999ad4953f5aef4d5b4f9525d85e8833719f2df643c68",
+      "workingTreeSha256": "9364553c78067013ba212b388c1594af8813caee1fd03ced09932fc81eb70565"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/UnpackArchiveEntry.cs",
+      "baseBlobSha256": "09ccbf82278a330914d2982fa992e1814dfd5dcd059b9c9a7716c7e8b8db4e01",
+      "workingTreeSha256": "4d2ac30142b71f7488e8a71027a0ace37f5e34df41d0424636d2e827e267ff9f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/Models/VideoBrowserTile.cs",
+      "baseBlobSha256": "32a4781675d0abdebff46524b44193f300dfeb407095bc81e2628674af08e32a",
+      "workingTreeSha256": "a11fbc40d35e26bb84d77d1c14fc3ca0d195bd2e3ba28d8eb50571e48fcbe781"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerDetailPresenter.cs",
+      "baseBlobSha256": "18a70a232bc4b044fc6420bcd9ed6ad2bd8dd0decd6a5773dd97ca5bbebf7a6c",
+      "workingTreeSha256": "6e6bc8b9c961c01c7804a41deb558e8bb6649317c979f568bbd43d68ad54d047"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerDetailView.cs",
+      "baseBlobSha256": "9a875b6b5f9c8b672281b5581151ceb8a2bb886c987fb9dbbf1bdec01abcf315",
+      "workingTreeSha256": "f5103ab476d0671ce53a571434730d2455c07567d5376e8d61b27af094c0e3d8"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml",
+      "baseBlobSha256": "4fd0913eda4748d877987d05f0d16cf6c1a7e7b0c587df42ff5ee6ed3f0d311b",
+      "workingTreeSha256": "7fb3e05a267cad939cb217e50df2ff1705f0be735566c3d7a15e6db0eade9ed7"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTab.xaml.cs",
+      "baseBlobSha256": "8d8cefe517ecdd7b14ccf8659d4071d5bd756173a83cb66a28d9ce23bc9e2b54",
+      "workingTreeSha256": "6eabdb67ee24d87bd971367f329785c2d744d38e326c63bec87c254dfffa32a8"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/ScriptDecompilerTabExporter.cs",
+      "baseBlobSha256": "f662decd408caf5fd1e9c84be16ac667b92c35ba2a722d734cd6be4ea71dfa0a",
+      "workingTreeSha256": "fe46630dedf3dafbcd9df25a7aae990fe3dda844e2ff5a8d2041fdab933e9932"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml",
+      "baseBlobSha256": "38e9974a3967540e1bc87991cb15f6079d814278aac1465b31880bf84a2e9d24",
+      "workingTreeSha256": "b0c36a64f9bfa0fff441daef95f1fe2a827dd24411a03be45158492e0f275219"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTab.xaml.cs",
+      "baseBlobSha256": "5ce76ec16562fb79bbfb01f23a8f7a6c11fe901722ca98a908d72f6042c6e0ed",
+      "workingTreeSha256": "9a7b84d60a6db6b200f199f7be7f542e562aafbcb110bff9a69d4ed4690e36a6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTabFileScanner.cs",
+      "baseBlobSha256": "e6461c5d49ea38c19361f044b45f3795314ccef6b2db24e4ed874952198d88e0",
+      "workingTreeSha256": "2bd7ada9566f2ad2ceb79c31081363fd391805a7eb3863130fd96353b5cd6266"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/TextureTabTextureOperations.cs",
+      "baseBlobSha256": "c6187e70b77f201959bf76f293f8d48fd8c6998f9dcfe2d2db99dcc62848eb45",
+      "workingTreeSha256": "51f67b77720719c4ee1ec7a2b641f93363100b03dd36e66dbe55463bf7b828ad"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/UnpackTab.xaml",
+      "baseBlobSha256": "46936dcb1d4895e044a74e56d2c7780938521026c678dd58bfce2d416352a216",
+      "workingTreeSha256": "40c51579d86082ace4170f2a434f764842821bf58032f87b561ce7e7af0a7f5c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/UnpackTab.xaml.cs",
+      "baseBlobSha256": "65bc58002f0e4f6a3bc4fea2f792cb5bef55d7e56f7f2b9b0650006ed0f798ad",
+      "workingTreeSha256": "dddcbef7c00bd8d471b458a55062ef1774670e19f358fd38579374976e05b5d6"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "baseBlobSha256": "ce0c78e36fff917a79d7a7cf8f6ea57cec20bd8e2976c368f9b462e279c1ab29",
+      "workingTreeSha256": "ab00f117ecceaabac2e61bd8d6f4ec13372d1af53806438d4d19ff4b18acc93f"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml",
+      "baseBlobSha256": "b3aa4a013d0d0f04819c099f640e672a7515a03ef9218ecb7370302a61c77ec4",
+      "workingTreeSha256": "23fd1a3758e0bc6becdcb43b1fa4a145a74f5541103c6c34a43bd2a432e49c79"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTab.xaml.cs",
+      "baseBlobSha256": "03df3a60d8e4b954f07a5a1fcbdd6f3fc0528ede2ce4718a4c9b45a94b2ad5b9",
+      "workingTreeSha256": "eacb4aebac7a353a2674b31ea1d48129413565f3b609ed9693293af66f74aaa2"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabConversionController.cs",
+      "baseBlobSha256": "6d92467d0e986942e50895d52b797919c614b96f3fe3139f72d27f0236c8116a",
+      "workingTreeSha256": "50f2ad6e6d7b1290f96356aa3c76724d9b9f778338e8963ac21a56b69adab956"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabOperations.cs",
+      "baseBlobSha256": "c83d3b37a31a6959988b7e9995ffa4a3e1b5dbd41c99e0d8ae360883c6d9a4cc",
+      "workingTreeSha256": "4ac478fba79ec3c5d73255b2b699dc8fa5b71bb396a20a66d81851a556fd8052"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoConverterTabPreviewController.cs",
+      "baseBlobSha256": "0cffbe0cd63e9e076fa339cd5282172d05277ecf56a9c2b93f4892a0c9343dca",
+      "workingTreeSha256": "ace8cb7edfd68349608aabf394fef1b7ca7bb44e5693b3eb83769d1134a18c9d"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoPreviewView.cs",
+      "baseBlobSha256": "43cae44a50115f3571be0b015bb5dc14fb027be301e50167b80901218b61ec12",
+      "workingTreeSha256": "dedee8fbb1416a2cfb76c3373886f1ac661314f7ae2662f2554030259ac8ccd6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ArchiveCommand.cs",
+      "baseBlobSha256": "5af6098a3eb4b34e87ba5de05dc1ac3c0ccbbc292b17d8a42a793ee24d96584d",
+      "workingTreeSha256": "45d8272bfa515d5b2eb681a54efc452dff205fdf8f4fc605c4be2bd0db2e2ad7"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/AudioCommand.cs",
+      "baseBlobSha256": "1c55bcb7c01bdcbfc25565f73a675970be4e097029071bcec7d5b75ca5c317ec",
+      "workingTreeSha256": "5caadb1a4c4f0e3247b99a831fe6ebea3bea05583af9105a34efdc26e9420a00"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/CasCommand.cs",
+      "baseBlobSha256": "97466532165637bddc25071f75d77f19ebe47d40e4f00ca8a75bf52a840ae7d7",
+      "workingTreeSha256": "0f5fe4e8e9ac905acb660b07dd4fad97d21c3623e3b06b9dedd06344543618be"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ColCommand.cs",
+      "baseBlobSha256": "4bd5c3fdd82da11884458ce9cd38e1066fab783cda3d4be2fbda75bf0886daa7",
+      "workingTreeSha256": "0da57a561e6bcc33d75cb0dc496ef95572d32860d9d132a3c8414e7c143e63bc"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DdmCommand.cs",
+      "baseBlobSha256": "975b3b787d78a4862aa51707b803ddb98c8fbb74cf47cc44531d28fe5c17d038",
+      "workingTreeSha256": "3b4ef31de664b36170057e8097f7e2532cfac6542d5cc29fdcde6593e4e59fd2"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjAnimationCommand.cs",
+      "baseBlobSha256": "64ea0dec20a58573de6cfbe29faa0b47b3035fd6681ce2e8b219ec9bdfedaede",
+      "workingTreeSha256": "6361c857de0ba5bc5bf715be710047bdc9b58d03ccce91c461a6b8a9368ce7a3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjAnimationJsonContext.cs",
+      "baseBlobSha256": "7288b58f18e02cf61a514bb6e23596572d7112e03e5ae8c7627797dacbde70f1",
+      "workingTreeSha256": "36e8f0b17d6123f52d07aa4a600ac67d218f44e03e0b14d92e2a2b3de8605743"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjAnimationManifest.cs",
+      "baseBlobSha256": "38310e54bfcbc12c01403074b270b595b3b8731bda245ee92468295a53ff4bf7",
+      "workingTreeSha256": "66f5039418f948455e8fe940e821261079a8c4bb6b46906da9e73bf6e3ddf5aa"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjOmittedTriangle.cs",
+      "baseBlobSha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+      "workingTreeSha256": "7eb70257593da06f682a3ddda54a9d260d4fc514f645237f5ca74b08f8da61a6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjPoseRecord.cs",
+      "baseBlobSha256": "0e498ab7516831797d6e97f66b2708a61a109b80e0eee2678f2777e4d13667b9",
+      "workingTreeSha256": "2a5e488ad7c0bf470840813258d6244d1f0080f2aa26c1c4cf872b61a2d17337"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjSceneCommand.cs",
+      "baseBlobSha256": "0820e45be8d65f863142747a51d88e5671af593aa5ae6885c2010d294694c2b9",
+      "workingTreeSha256": "d33b9b9669d3add34040c7ae465bcf1b6b12342f21261c680b0aadb7948985fc"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjSceneJsonContext.cs",
+      "baseBlobSha256": "68f81247f169ff283de64bd2299843ee12246b9b4ba6cc86f228b14f86adcfe2",
+      "workingTreeSha256": "dfd4b6ae53a65f1c51344910a7c8ac7210c9748dce9677836f1cb033cf9d7d37"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjSceneManifest.cs",
+      "baseBlobSha256": "952512d6d5a71540a5538ab6b54280a337438336106547a61f8d969118aca407",
+      "workingTreeSha256": "1993494dcfeb4527dabda332a7751218418aee2104c4af92ace600cb2b337806"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjSceneOutputManifest.cs",
+      "baseBlobSha256": "9e508b511c195a13839f8cdec28e030c3e4d196743640f35db4ccd64fb72ef75",
+      "workingTreeSha256": "2b063c679c8683b2562eb0306f0ed21d07bb2dcaa02e74d346a2ecf34946ae16"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/DhjSceneSkyManifest.cs",
+      "baseBlobSha256": "19365e157b595af79cd9c04ea0156da87d32b97d69242708c51c78fa1a89d193",
+      "workingTreeSha256": "697980ae27f4edea6d7459aa96e4d6b25f919bdf5e3ad0de07870574aa40639a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/FntCommand.cs",
+      "baseBlobSha256": "812b6cbcf83cb51863483fcb4deeae04afda6125d2381263d66553d23e627f60",
+      "workingTreeSha256": "28d60deff479e71e804dc9c7c7707b0fe681499577afff1f97eab776b09983b7"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaDhjLevelCommand.cs",
+      "baseBlobSha256": "e4f954e7c7bc8a1306d0eb58a2684e615dfde74613f6a6bfaf9b2061b8851494",
+      "workingTreeSha256": "3ef08e960414b6fcaad5e0af10b2c877237efcd83a6e4068346f732b3aac27b0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaDhjModelCommand.cs",
+      "baseBlobSha256": "29171483285d4865c5dca6b9117195bc180eb20d8db8f141cf88e02a248a786c",
+      "workingTreeSha256": "cc4439f9f1de20cfa0c227d3e501bcc7d9f8739ff87b4016c5df7f16cf7ea45b"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaGaxCommand.cs",
+      "baseBlobSha256": "7c6ff88fe60fb378dd8426099face715f2145bfb0da3292fa99e290a8c5c5f5c",
+      "workingTreeSha256": "16348e40c3e866ab18a1608ac6ddb6c8827a2b0d5f2e7fa61f8774c7c9fe435d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaImageCommand.cs",
+      "baseBlobSha256": "1b0f57d4f1e29ddd86b794068fd3ab7a8f72c1ed51e6e70bb2ed57beb523d37f",
+      "workingTreeSha256": "f0cf6d470bcb042f67bb87a5288f516b158ee4b3c31be091f7b80d58005ce965"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaLevelCommand.cs",
+      "baseBlobSha256": "8c9c9f5ccb8b8bbc3ca0ddf4172abeb717fd9036dbe37ea2cac092929226bd76",
+      "workingTreeSha256": "6d6add9972ddac467d320b73436bc56d835636329f6e9cf88a4741b17836fe1f"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaLevelEntitiesCommand.cs",
+      "baseBlobSha256": "059d9d9f716d2530c247f145802f11ba430da51c7bdf7c67f4f9e73958846b4b",
+      "workingTreeSha256": "491983f79344831a47c050b442e7cedbc2c2173c7298a00bbc6924c4f241ecf8"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbaMusicCommand.cs",
+      "baseBlobSha256": "8991154495fbc5598d3e30684724f0058b0865cae0c3e9f2536b14b6896b5ccc",
+      "workingTreeSha256": "8412198b53533558ed939d74ad81ac0e87da31cfd2c7390d3a473a3368c290a3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioEventsCommand.cs",
+      "baseBlobSha256": "f1d83737a83e77e0aa404119bbd2fddf384ec1ae355f97cceb832790d594f49a",
+      "workingTreeSha256": "41885b4f36dedad530317e50667cf7d47c484604a432ae9a2548abd07fbc9a68"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioEventsJsonContext.cs",
+      "baseBlobSha256": "592bb776d47787723b0216a435ed7d1538274e3c334edff04982ebab779a1fff",
+      "workingTreeSha256": "01acac33e85555afd0f49323c57bf5d0e5129a1c8bd541b1988103df83ad1da6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioEventsThps3Export.cs",
+      "baseBlobSha256": "fe797f21070f49c72b68326e4f4406abcdb86bacc2f6f47ba93199ac63e13bef",
+      "workingTreeSha256": "b531d7c7f2a884550fb9caecf59061737f23bc4d13d13ac5342a3fb33163e65e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioEventsThps3JsonContext.cs",
+      "baseBlobSha256": "a18dcd5eff9948bfaf6b8d7b580eb79a64b8e38fa30d064c96551841dcaa4373",
+      "workingTreeSha256": "16e302a50528079c34ea3741007a2df884f466c992b040c301c915435f40d73c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioProgramCommand.Parsing.cs",
+      "baseBlobSha256": "f4350855c27d0aaaa60b3f55a15084df4ed60d3862c6d8caa28eb0924e3a2041",
+      "workingTreeSha256": "89d0855dee5420a81a7b42d46bb7dfc7aa79896ad0284ad988c2f901c75c86e1"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioProgramCommand.cs",
+      "baseBlobSha256": "a3e5ef6924c54761da323ac511dee6746ad526f8851a823dea5995dbdfd292c3",
+      "workingTreeSha256": "6ebe5d3d1e314bff9154e78cd28f1ef25d50c5fbf49ea73c2cf8978163f8c003"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioProgramJsonContext.cs",
+      "baseBlobSha256": "0c42027f198214a8efdf6614398feae3e211793640f3d7ea71dd718a03148719",
+      "workingTreeSha256": "b83592382673781ed198ec84c2c10afb7318c5bcebf84b2070e367ef47b5a46c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioStreamsCommand.cs",
+      "baseBlobSha256": "a1426681af22888e1c2c403912474de82d383a15237d1244bc9c149ec3f099db",
+      "workingTreeSha256": "ffc34444b70c989a30d56b2837591fb69a46d32ba406f66e67fa6e37b1bc4478"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcAudioStreamsJsonContext.cs",
+      "baseBlobSha256": "6349bb8f8bcdf51000d4ede76db48a5193cb9e43d72a6dd7c761fcc4c220f980",
+      "workingTreeSha256": "e8136c43afdcf696a83516b12d3baf2adb69d069a78035b31bab669578ec396c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcBitmapsCommand.ExtraScrolling.cs",
+      "baseBlobSha256": "2701c3b2b00590fb62b492b64f146c7e2ab53059f20e2217e6d38ae6bba3c3f5",
+      "workingTreeSha256": "4de7f5f34fa92649adad478db66f40b3f83962b2c5f8f7bb8376010a56416f61"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcBitmapsCommand.cs",
+      "baseBlobSha256": "c8b3a49b361de352749da9e2d9e467ee53ef3a643213cd23a130222364cea463",
+      "workingTreeSha256": "72aeda6963f47a48eed6ce743dea3dcc875643c2c4db10131eab65bb1d46d917"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcBitmapsJsonContext.cs",
+      "baseBlobSha256": "7e8a276eb2fa2a4a412436bdb44f16479cd905b3cb7ef8460bfdec9feb1b6f33",
+      "workingTreeSha256": "107fe0f88ea2135256582cbbc00e972f3d515dd4e8a3bcc992808c3e77bb4427"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcCollisionCommand.cs",
+      "baseBlobSha256": "d0147b9bcf69c51bfbce17dee18c3a9b6e381e754a81a43baea7f3dea113a2d0",
+      "workingTreeSha256": "f401e9610ae72a5b7d7a7ef3cf93999b96da17ce8ad8efc0f42b1bff6a9c00f9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcCollisionJsonContext.cs",
+      "baseBlobSha256": "ca729857fca900f76b9113da293a6835e5cf4bed9b11893789ccae4b1c8d6827",
+      "workingTreeSha256": "5eae3ca05fc19f101c7dcb9f1a4ba1e6c7e8061e53dd2dbda5b770f44aed2ffe"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcExtraScrollingJsonContext.cs",
+      "baseBlobSha256": "45b600993cd1ac1659633295f621615abf2a1859fc005f2d8354b4461070d0e2",
+      "workingTreeSha256": "26f55ab26423cb58af05798dd96130fb8012032e8b84f714a8ea5834a94f5b55"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcGenericSpritesCommand.Plans.cs",
+      "baseBlobSha256": "a264f44313ad14b60eaa1bbb5e3538f284ecfcadc95bddb8e2e0316112714a44",
+      "workingTreeSha256": "dca6486b30f54ad3b9cfc217c93010c11e4bfd804cfd03a3fd2fb0c707d73fad"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcGenericSpritesCommand.cs",
+      "baseBlobSha256": "0237187a1d009d12f362f42108dc7bab3fa2bd6ff50fa8a995f5c2c833fe8c9a",
+      "workingTreeSha256": "0f3981ceb0678159e15e32fd191cf6f5a2f33ddf06a9d139760a28b66df445e8"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcGenericSpritesJsonContext.cs",
+      "baseBlobSha256": "90b75769e45ad75dab91d546b78dec39f630d5ad734cbcee80d1ec292f5cd4a2",
+      "workingTreeSha256": "7dfc4028109f1bdf515f878a688365914f20dcd0c99d67abbdf809b3d5ef5dd0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcLevelsCommand.cs",
+      "baseBlobSha256": "3235c60750cf7458b2675ce1871c34d6e7ca12e6a9e52e0216d64c5fa0b86b83",
+      "workingTreeSha256": "1dc66fbddfd3768aa63cf605469237a46785468477c4cf7b7b68bf9b825b4de6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcLevelsJsonContext.cs",
+      "baseBlobSha256": "2bc426114fe6fd491ff8de5806ea580d0b7c631fec365c3364c0b100323c789e",
+      "workingTreeSha256": "0c7a21db854efcc8bc6e9288e03d46b9ef29c9c8f7d3a516f3fec1ecb276b9ec"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcMapCopiesCommand.cs",
+      "baseBlobSha256": "355b205f5340fd8e63457894ffe453594a1ff1e83fbcce757244cf5a53b4464e",
+      "workingTreeSha256": "c2e57b2f6de221e3648aa83eba2deb986c472e686ec68cbe47ebaa24668350c4"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcMapCopiesJsonContext.cs",
+      "baseBlobSha256": "0f74c8cb23d68d9346afabffeb9ec10e1486ed099292bcefc2291f90708a2c90",
+      "workingTreeSha256": "5f38d8ad879560191f92116c8af8b5419c77a4ce75f56821923673ff5937ca5e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpriteAnimationCommand.cs",
+      "baseBlobSha256": "8c5eee7c49ee9cc04f2171ff93f1d677b49d20a25da533ccb1cc38a9645c7482",
+      "workingTreeSha256": "c39eafde007cf31ab1ba9fa9615813be3c57904755e4eae10b1cb9f1fdfc8724"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpriteAnimationJsonContext.cs",
+      "baseBlobSha256": "c273e531ac56cfe5bb4fbc026f74124ba4df3e310c9070868fd002e1ed646dfa",
+      "workingTreeSha256": "94eb27451ca5362ed39ace75bb03606c41ac8582d2af2dc5e63bf4e2b7d94a1d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpriteOamCommand.cs",
+      "baseBlobSha256": "e241305a312f26f46434f24a6d037e036244db49493a07c1c06a1e00ba2e118b",
+      "workingTreeSha256": "055ba64bd13f40c2d5d5ac8411f8a425d394e8877072fa1323b608436a768a07"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpriteOamJsonContext.cs",
+      "baseBlobSha256": "0f64f9b9c62e31cf05df1d48cf6a06ed4dec0adf605bf3988200775d5f25a01c",
+      "workingTreeSha256": "42cfbbd87c03944afe5c4048c73f1aaa03519958ca1274ecfc33c7027a317bb4"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesCommand.cs",
+      "baseBlobSha256": "bcb43dec67ec09720ce41e007f9a47939b09d7e7d97de13c266f0b00de07c434",
+      "workingTreeSha256": "564372b46a0e37df830ea2099d982081026d9c68b47312b1ebe3a6783ddf6821"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesJsonContext.cs",
+      "baseBlobSha256": "fad1913edd867442bcbc741a87aaa6c16a737e106be871471a9cc2e7f071253b",
+      "workingTreeSha256": "faeb6e3ca2614b1d72fed78b99aaabad3e1d8c7ccaa0946e210fddde64f955b9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesThps1Export.cs",
+      "baseBlobSha256": "72dd1eb37e4cd86a665d188d2bdb3a3e01c63f7d7e31480137b982da24384e6a",
+      "workingTreeSha256": "8a2da2133ff90741156302a7c2ce5cbf5bb91dc8b606012a0c87e3bbe95575f0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesThps1JsonContext.cs",
+      "baseBlobSha256": "2c8f2511f9d643bfcbd42568af51b5382ca657de65fde86fb679d9e4bdb6f26c",
+      "workingTreeSha256": "d2be81c4d0f8236a87041eedc04669f44b681576284315cd5f36169416fe6150"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesThps2JsonContext.cs",
+      "baseBlobSha256": "d2675cf9228ec9a1605211ab3284be55527ddb4b7efe938b9b752077575cdf29",
+      "workingTreeSha256": "7fc42c82ae33937f74f7cdd251c65155d28487d2728a7143299120b37d44a28b"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesThps3Export.cs",
+      "baseBlobSha256": "d492c745b8b10194fd94e7c4a456f6442cdf34de90cfbdb1cfe9ad2d5bae0545",
+      "workingTreeSha256": "6e0cbd91fe0313308f47c5291fe0eb404f4b3aa514c02249c244e72de556e148"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcSpritesThps3JsonContext.cs",
+      "baseBlobSha256": "ff2d365e8063a4c6667e5e01546228bb94382a19f4b70b9148d196d70381403d",
+      "workingTreeSha256": "466e2371fc2710cc2061641af627c7d954a7b6778697922354a19130d20c814e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcTerrainCommand.Profiles.cs",
+      "baseBlobSha256": "1037704e271999331add2132c17ef5efdf97b36cf5acbd92b81982e8f5164cf9",
+      "workingTreeSha256": "5cba66430ad34f9c7fdc033198ffc864ebb435e608b358d2f3f2c1b2c5e0be65"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcTerrainCommand.Segments.cs",
+      "baseBlobSha256": "740285305cf61cdbe2f48a5d11a6ac2cbb920ba7bd5e8930b279809471f6faf2",
+      "workingTreeSha256": "65cc14f6bc520703319706539bd13d5e2e1c098194b815cf7224388e8261527f"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcTerrainCommand.cs",
+      "baseBlobSha256": "9f2cbf793cc01a475b00e8428b8b5466d253c138bebd472e0d2f8df31469ac6b",
+      "workingTreeSha256": "a92b5708566c46c8246a0a1b9ff1d12e954eb9f1fd9c1466e84a41efccd2252d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcTerrainJsonContext.cs",
+      "baseBlobSha256": "21aa877463cf30f809ebbb92c12a766dcdf04a863c8b464a1c0b16ce361f2d7f",
+      "workingTreeSha256": "cc579942a32cd46241dd9b0691cfdbdb6bb4cf9ddd86b22e9aea8d249aa7ff38"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcTextCommand.cs",
+      "baseBlobSha256": "14e629066be8c2b824feda402bdb25805e6a3208baf7c0a2a3800acd1b0ff12b",
+      "workingTreeSha256": "86c644b34f96bac0be09bc90411d6a1ebe0816d83b066d7f2d7b81bb194b69fa"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcTextJsonContext.cs",
+      "baseBlobSha256": "f91a1a2afd3d95c78daef2956698127f1afde454afcd2fd20e6988b7fd728129",
+      "workingTreeSha256": "aa72350cbf66f8685a09bacf57143f66424879a04d96153689dd4c067a9bd811"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcThps12LevelsExport.Thps1.cs",
+      "baseBlobSha256": "f91490dacf83bd042a09460eae713c27c08253eb34c747b1ff0a07016c70aa67",
+      "workingTreeSha256": "6ad11b4d0f1365b5e09ffb5bbbac308f73d465e3849b22c913ea04dc14f4130c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcThps12LevelsExport.cs",
+      "baseBlobSha256": "c45e04e70cc8306a1f8dda0cf1eb9951a179a24a81d76e661af47f0504a40a25",
+      "workingTreeSha256": "ee34246a83ddc54dbd2192293886f53240c4ceac1f715f40d6e5fe3f4810899c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcThps12LevelsExportJsonContext.cs",
+      "baseBlobSha256": "a33507be536fa044fdde85e98f69927b1b29fa6d531ad658acdcce6d3648660d",
+      "workingTreeSha256": "197e5f39fd55a25fb67764fc8eb09a98055d2d25bca9bc4ca1442fb9bc11c4d9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcThps1LevelsExportJsonContext.cs",
+      "baseBlobSha256": "8b1d50e33b828f877ca5bbe60f603a4480bc65c798b018c1ce5fc2291f1062eb",
+      "workingTreeSha256": "4f301a4a82d4883446a46326085e1604a4f44d8b51ecf47dfa151fe2feca47db"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcThps2LevelsExportJsonContext.cs",
+      "baseBlobSha256": "f4bf0882aa6067da49c5730332167e2eccf2d995b109d8e180a01431df263bc0",
+      "workingTreeSha256": "32b888108c3d52e3ac1bb08c2361e7f890e91d8df73e5f156e97835a29e69296"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GbcThps3HighColorJsonContext.cs",
+      "baseBlobSha256": "56a72e8e337121dbd7810d31d5262d2b11c0d9a7e37498d999c73736a40b0f03",
+      "workingTreeSha256": "4ad7647555d772550c0072941fdcfe3f7d921af117ea118b78b4fd5eb3d1e440"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GlbGifCommand.cs",
+      "baseBlobSha256": "5378f410cd8eee59c2b904a7ad2aca46ae77bad6207de3d40ce09a72cf1b6f42",
+      "workingTreeSha256": "18eab20e0f5457c06a6dd06cd95e958f2ca60de15c9a3f6eaed91d325af56fce"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GlbRenderCommand.cs",
+      "baseBlobSha256": "a6f8bfd36385d20410ae4a16a86f228c0eb7accb4651a56b1344de21657716c3",
+      "workingTreeSha256": "cc630c0d74db5d034f6a4b797f77d1eda34ac49f1797235be953fe6187e25e3f"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/GsDumpCommand.cs",
+      "baseBlobSha256": "6a187e49e058b50098f6ba72110b3e60a997b61aafeed2d56a52ba2c8f822e7e",
+      "workingTreeSha256": "1fa35c3f5de77080211b39b9bcd8391b22dce6857f1e6f7cd74205ff93a2856c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ImageCommand.cs",
+      "baseBlobSha256": "19769631bb7fb46f1c7dbf9222129d9e7f8e555d185c1df9b217b97d72575aff",
+      "workingTreeSha256": "d52ef6d209439512296c4b1313d5dbe642468dcb7f7cacc606c006a5432023e2"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/InfospaceImageCommand.cs",
+      "baseBlobSha256": "25a67ea06f68bd16f55a4576e495cd9fb29573dcb7a518243231d9ccef15cade",
+      "workingTreeSha256": "42ba218d1d350ce0e67f00fecd6405b76e5fa0a0174843d762cb26fe176dd90a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MascotModelCommand.cs",
+      "baseBlobSha256": "8309d44caacdda2ccf2dd63cd93b5225f5e63475c1ca9684268eeddd5e97f7af",
+      "workingTreeSha256": "1daaa4d92042774f701e8018320b9681dcd7b55b4b9f26edd557fbb2f380bcd5"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshAnimationExportOptions.cs",
+      "baseBlobSha256": "b970750660d548ec81bc0a363a091dcaffb9f47bd7eebc5e072c392c805a2b2d",
+      "workingTreeSha256": "99db4c4cc7469e8989cb783853966b32c2a804b2ae75a4843df19dda303a95b9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshCommand.cs",
+      "baseBlobSha256": "63339120716ab1dbc053f57764590913cc29fdddadd5d73fe0160c90a34457d3",
+      "workingTreeSha256": "ee0507461aad97290bc1cbd33a16d5bf49a4b4ff81530c8769caf069cef5872e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MeshExportCliOptions.cs",
+      "baseBlobSha256": "f256e6c8a0cd8d5c1de4924a6a28ccb23bd6849785c3c137283868e3f0f57395",
+      "workingTreeSha256": "a58c71743a7f82725a1fa6b7d0979ebc69048e6021be768a9babcf2b17371afd"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/MidiRenderCommand.cs",
+      "baseBlobSha256": "aa95baa8c1dde88ae5e31ac3c881f2fa75d4e74e0acc687a55fe573c177c3ade",
+      "workingTreeSha256": "20303b27dfa51ae52f88aba5058b6bce83e65331d9a9c2c1f1c4ca058b709d18"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioDecodeCommand.cs",
+      "baseBlobSha256": "bb475e33402f2fd8662919cda32beb25c72dbf08c4c2f8e34e70fd8a6711e2d3",
+      "workingTreeSha256": "2b02eff76980202694cd02ee2d5d803b7530464492f4ec48eb0c0f296969d4a7"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioFxInspectCommand.cs",
+      "baseBlobSha256": "9558d597776452cf7c714e410bca8b5b77955633cb2e0eaf7d9d1cc472e258d7",
+      "workingTreeSha256": "dd9a8e63f44be21cec89e8f8a6c07bf98b3784a127ce368c755162e249258436"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioInspectCommand.cs",
+      "baseBlobSha256": "d3b12f7986e534bbd3c20bc59753c7c5061108ef1fbbdf96fffbc6e875867f4c",
+      "workingTreeSha256": "a90e746accf4b0257d01a59ee05cdcb0efb9bc6b9f620541f248413dd108dc51"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioOutput.cs",
+      "baseBlobSha256": "3c35e4337654a747caf58545e028c31a5ca530749c83a92cc7c8e6d9a9e4fd2d",
+      "workingTreeSha256": "94ed5d4d4f2fc70afac5b10aff565183d09928cbed7e8520216bcdd659773122"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64AudioRuntimeInspectCommand.cs",
+      "baseBlobSha256": "28423c95254d80cde64fa3a122192b9e80e12b0c4785d41ddb502b50fc923565",
+      "workingTreeSha256": "890ed0ce403af7a0e19d8a58f14fb2771da6a9c041a200fb3178c47ba913654a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SfxCueInputSources.cs",
+      "baseBlobSha256": "8afeca45c9c9214391ac607e72b6c19b104cade844c2384a7d565ca3b2745f64",
+      "workingTreeSha256": "e099f51b761f461a4a7e8d990d5cd6fda4fce1042b5e41c7ccfe1753d9b20ae8"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SfxInspectCommand.cs",
+      "baseBlobSha256": "6b6ae7138638d3179e7a1a7d432526a5ce6c177a516e2dd3603654e70f952152",
+      "workingTreeSha256": "23ea96b85d2ad5b2a519dac67357e76083617752b77428f7bc04eba1188b0779"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SoundToolsFxInputResolver.cs",
+      "baseBlobSha256": "4acb76ee5daf086a472b0c177954b8240101acc8b991d469775d9456d9ad0e2a",
+      "workingTreeSha256": "b4138dc26c3731db89c3c39e7d5adac1226e8f9e94f883eec2a663f96d190ad3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SoundToolsFxInputSources.cs",
+      "baseBlobSha256": "0d09fb0d88107cd1b00032216b599a72dc6f38cff2a5046cbc9b745f8b2df5c0",
+      "workingTreeSha256": "e9bc30d45db98a16327e02c0f2998a12e5ce98cf1a95f6afc454144bbad49492"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SoundToolsInputResolver.cs",
+      "baseBlobSha256": "fe93e472ba97966f8441bd87056aa942f302b5a0f44c50bdd65690ed3bfa0b87",
+      "workingTreeSha256": "1924c4645ed47956b1e11866c327a10e75c77dad410d4ddd9c3adbb2d396e8c9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64SoundToolsInputSources.cs",
+      "baseBlobSha256": "9595afce21da5c4d03db6388ff421b94f0842d0f5178d3fc3ca83101f266164d",
+      "workingTreeSha256": "218e93426a28efed82f252c64a55ce3abf56cb8a6bd2f737328b6877d9868ce1"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/N64TexCommand.cs",
+      "baseBlobSha256": "4611624f1a5fdfbea1586c62d0d5b9d0bc11f4669ed6fb3e1b168d6869dadddb",
+      "workingTreeSha256": "86464b7e70b5cc3d62221f6c4f34d3a23e018bd4de204767753d865cad2e78d0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NdsClipSource.cs",
+      "baseBlobSha256": "362a030e0bb85fd1a20e69bf47d6f763a164d8a7ece193e9924f7690f9d6c852",
+      "workingTreeSha256": "4f4ff7657e61fd899a461164e05e01be5c0d7ea97c1d957177dad1426d88eef5"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NdsContainer.cs",
+      "baseBlobSha256": "8b1e6d42eb840280c3dbbc9d787adce9741dc954d44829a6c6a1f9e1ffe8211c",
+      "workingTreeSha256": "2363be5d594796c1397931d87203d5f7c6d17eb9fcfa4f6145fe4567d92cee95"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NdsLevelCompositor.cs",
+      "baseBlobSha256": "bdfd1211b3ca9529e33f7f5bb0e6a7a4dc247dd89bf0654f6470ddd3da43499b",
+      "workingTreeSha256": "54dec2f378a2a424b94cb65a3517e8023cfcf47d05cb963e8e395abc9a48adb3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NdsMeshCommand.cs",
+      "baseBlobSha256": "04fa9b77ae258c4af0eee813155838c5acc567d63e5b0a67e285bb9035aa5fc8",
+      "workingTreeSha256": "da52cb9e30a77ae40883096d2a17dc6b8b9bc9f15b33965ca332e432e47b5c95"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NdsTextureCommand.cs",
+      "baseBlobSha256": "1e24e188e7db9a8928af50b0e53d15b882089a763885f8e199a2a7cc7ab1b791",
+      "workingTreeSha256": "efe804dce89fd846f88d59647e6f7cf0c3a7ff15e7e602cfae7189c37822e6dd"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NgageSceneCommand.cs",
+      "baseBlobSha256": "a50392f6075c492bd667c2fdf5e444bac0a46530c2d30cd4a60c6571857cd6bd",
+      "workingTreeSha256": "9106ff3bf3e60e3731789d7e9123f69b21c04ca21a0c6c68ea6f9de31d811cd9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NgageSceneWorkBudget.cs",
+      "baseBlobSha256": "36aeace49f1956b8538735fb9571f10ef48b91760348003660d07d4634ea8ce0",
+      "workingTreeSha256": "9be0b5601e5b4dc4d75d6247ee2cb5f4a9b1fcaea14095aceac00bfd14330fda"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NgcColCommand.cs",
+      "baseBlobSha256": "abe0f4a3de5cc305c5e8f3d7323e529ff97e23b3b55f0ea12db2e766657ed9e1",
+      "workingTreeSha256": "8f56341b9faf0d261a50692ecf3897344e18401cd0ddd6e0f0f2d8b9d741a5aa"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NgcTexCommand.cs",
+      "baseBlobSha256": "c3eeaa51498e8735940c259709e4b7f8bce3c4536cebea6482bcf4a9b1e88528",
+      "workingTreeSha256": "8712bc50310f294f5a989c4c5c0f44734fc9e8a9713e550d7d12440d1641e6a2"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/NokiaOtaOutputProtection.cs",
+      "baseBlobSha256": "347b7f0849cc8c84f0f8297a1af57f4a22e9008659385c03f5798d1be06d5388",
+      "workingTreeSha256": "6b83b2ecf4f5bfadede5c43e8bde37aef297507f58ecfc02995888db7288bb1d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8AnimationCommand.cs",
+      "baseBlobSha256": "af1449acafbae0f9f53d1daa619e661bfa16b0ec4a0639c1f74e370144dadbcb",
+      "workingTreeSha256": "c7087b58577c63c6c84214f82d49d4609aad7fe85f9f9e43796f1ca1e95f7e37"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8AnimationFrame.cs",
+      "baseBlobSha256": "42f34f8d7506c4457b8aed557400fd94f14a23a817f636b539367eae04685190",
+      "workingTreeSha256": "390c59e59b7b0feb7e233aa727c3bca58e31d0dccd6809a98b6df2a1e0cb9fc3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8AnimationJsonContext.cs",
+      "baseBlobSha256": "3f62658d799cdcdc131420eb3545e5772d5da883c5f3d9b71636d870c11f7764",
+      "workingTreeSha256": "fe6b057d2ae328aa282f1d922186e4972ee8afbadbce9cb1a26e325ebe75f2bf"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8AnimationManifest.cs",
+      "baseBlobSha256": "f2051eec4d2fa5d18fe833d24364e546d614532a2b5030598434532b9c0fad25",
+      "workingTreeSha256": "5b624abf49547c8639750fffb0f56c0950f984d0ca129cfbd6600ea7c550d673"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8BodyCommand.cs",
+      "baseBlobSha256": "2b504f8043dad8a352c5ef6b58aef833247fdb7aea8e0470a4844b81dadd1c8f",
+      "workingTreeSha256": "00780a11c203511db7bc8f47ef71c134c71caa5d61fd2b35307054242f6e4c5e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8BodyJsonContext.cs",
+      "baseBlobSha256": "910c68ae0346103b7a4b0e99c4c1db61ad484e0ca1f0bcbb5d05cbb689a983c5",
+      "workingTreeSha256": "2f3ba90283ef4d53e26a5b43a9097651a8436b90af718ebcc2e92bdfbae0c1a9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8BodyManifest.cs",
+      "baseBlobSha256": "6124c6986ded06c6f40730533cc97c7bc1f44e4190319d712d6a31cf7d549ecd",
+      "workingTreeSha256": "25e5adf30f7df0f456bc0969bbbd604517fb87cbf63da0b390452c2a28b2597e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8PoseCommand.cs",
+      "baseBlobSha256": "a9970df9b41fda5ba20a6a8985584e700c42ac70a83a3681e256603bc537819c",
+      "workingTreeSha256": "7a60607e782032d1e8be6aad258777abd37e00436b0581317f0528e84d009c70"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8PoseJsonContext.cs",
+      "baseBlobSha256": "fb441bdb3139b1cb9eb7d7c4ae1f3e88cf278e0e83f670210b3005573fe518e2",
+      "workingTreeSha256": "3eee16bf3b00544d4bbe8482f14c1819b8f568ce62395bf6f6b0d97b66c5f2f2"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8PoseManifest.cs",
+      "baseBlobSha256": "ef46de765485d6a604fe0ef54284627ba7838682c89c253bc4991aabd7d115d3",
+      "workingTreeSha256": "377cbd85d860130ede9fde1ecb79d51a75c059a8a4a48df758979ac279eb9068"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8PoseRenderCommand.cs",
+      "baseBlobSha256": "1a5d7a8c7a1ffb0e4e32efbbf07701c760cd0cb0d758fcbe59bd27eb7220b368",
+      "workingTreeSha256": "6a5fcedc200b7e13c91b55724944f9d6aeb7ddc10091b16e58d0dfcb53aadf2a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8PoseRenderJsonContext.cs",
+      "baseBlobSha256": "223fb60d1a1d5045b49af40944bb744a3389491c992806be453b91455839a8bc",
+      "workingTreeSha256": "779e5a2187d7f25794426cf3da718dcd96ab8d46967211855e799ae99a7199ce"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8PoseRenderManifest.cs",
+      "baseBlobSha256": "1c3f6fbd3d951a1c38d747a64c9a008f5aced5fb627059f4eebbca791e10c0de",
+      "workingTreeSha256": "121a2cbe33cfc3cb9f63d056d742f6f74351726ec55c23dd39bf3a80ce8f72bf"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8SceneCommand.cs",
+      "baseBlobSha256": "ab19126b6614a14dec3eedda6ef73aac333fba670cf0c49b25ccb4e82f753587",
+      "workingTreeSha256": "9fcdc3b3232ae8c420b633c2e2bbedc7a7c103c9d85f1dc13e743977cae90f01"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8SceneJsonContext.cs",
+      "baseBlobSha256": "0b514abc09caed89dabd1764d8e2ca1388804d9baf899c0d0247c04d5b64a004",
+      "workingTreeSha256": "36a71bb8ab4ac0978d6b53f7b773e694829e9847855e412b9228d380562b657f"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/P8SceneManifest.cs",
+      "baseBlobSha256": "b143832e2a5daa90d96238f1f5f33c0e4035b8adfda3868a963ec1a0e8ab5c6a",
+      "workingTreeSha256": "1dd6e9f4a21ef2f59002625a0befe9364baa0f0d3a0174006069d917dd0c7b5d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgAnimationCommand.cs",
+      "baseBlobSha256": "21e88183b6bf19a842393e84fbe09cf423a7bf4319ff568f7db23d348e8a6bf8",
+      "workingTreeSha256": "a3b80243a6a7a2a664f630cecf99d3d72d43bd903c159ed0afe7bfd115157fa4"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgAnimationFrame.cs",
+      "baseBlobSha256": "aaf2941b71ccb37f780ebfb5c05124405c28f9f7cccb9edea8ebfc764fc8ddb0",
+      "workingTreeSha256": "5bf5aeaeffca6a9c2c6e20f401ff6f8b7c19b4dcaaf6a9c212611d5427cdaf6a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgAnimationJsonContext.cs",
+      "baseBlobSha256": "369736f2fb4b409d060f8c5bf8e599dad72abec010f6c9195096f25ef517e7e7",
+      "workingTreeSha256": "b97e29ef097c30e82910127f3ff517d11c47df309264bfd381716108f2de6f42"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgAnimationManifest.cs",
+      "baseBlobSha256": "a667b59060d1aca98dced64c8f291cf2321f1597e670761e9f572fdcb87c802e",
+      "workingTreeSha256": "733a158bf3b831e85fc0c78e1afab3336f64406e92ccf310de6e1b3166b5e5e7"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgBodyCommand.cs",
+      "baseBlobSha256": "53d3cfa09ee8b6167a45c25f623df30d4914bee2c5272a885b660933d42ba88d",
+      "workingTreeSha256": "80e39c2267eaaa2cf64bde7a8a4c40cb721877fed1d8bd319aaeaf44b511b9f9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgBodyJsonContext.cs",
+      "baseBlobSha256": "20c541a6e75a9f1b488739d8cd81e1ca40a9a0b1e820384db429b9c9af7bf8c7",
+      "workingTreeSha256": "41dc5e19dcdb8ae2405391480833c1a0a6ad2c4be4c390064f4a9177a9139f39"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgBodyManifest.cs",
+      "baseBlobSha256": "324f006bca70242bf2d46a4b5429c932677fb593c46e01d0a10b6de9f02e6309",
+      "workingTreeSha256": "db198ab3ed087cc4fd6e426cc416ec6602b1e064d96c25a69ea14cdf3f8979b0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgPoseRenderCommand.cs",
+      "baseBlobSha256": "0fac537e764633d6bc2b79b49fd8ef3ecc48b85d8d01b6519edb658189643e76",
+      "workingTreeSha256": "51be6046f5c30f59ea9a5fdb472a219a6592c8f9d5b5b4500d2e0b1e7002de1a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgPoseRenderJsonContext.cs",
+      "baseBlobSha256": "ccdcea39f2ed04b105dace72f555f18e398fa257a36e6f92c9095dfc1be1f2c0",
+      "workingTreeSha256": "621978fe5bde24ce3256aa93f67b3167e12d07597715c1d55d0c2281cb177f67"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgPoseRenderManifest.cs",
+      "baseBlobSha256": "eb357e0e411ce36408aa5ef96eb0753de9953778ef9c40779cfd01a912f5f769",
+      "workingTreeSha256": "34ac9abd3ef50b545070a0c0e444ee38255cf1ad113e16af697fee5fa3e7bb03"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgSceneCommand.cs",
+      "baseBlobSha256": "e5327310354cea001f4ec44bc5d1d15c1106e78597ab881cbcfec995a6752307",
+      "workingTreeSha256": "d2cf4ab9ff54411345c3ede3e6a89a01568b271b485a6ad1ca7429cd06e2a4ff"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgSceneExportImage.cs",
+      "baseBlobSha256": "abb9e359bfb155a664291b86b7500a615ab1c5e258942209928192dd4535304b",
+      "workingTreeSha256": "b5e0e0a2d3ea0f9aaa4be372299a2058d54717d1b5f968c5b5c93aa700cea109"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgSceneExportManifest.cs",
+      "baseBlobSha256": "d89825cd92ec4e01a14cc052759e8d96cade05f1a68585d9524569b6c28deeac",
+      "workingTreeSha256": "06e7c941ab4511e29ad1f7b668b8f9b5a25f8c0aaa20549d6a0c22412368e512"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgSceneExportView.cs",
+      "baseBlobSha256": "b926161f93dc15a878343d2c0ed20f2065978e23dbb0e2b2edf0d0351bfc4dad",
+      "workingTreeSha256": "9c5800d92bdce7ff503cc4695855a4c2136bcde033105b5eda7855b15d5ba72f"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PgSceneJsonContext.cs",
+      "baseBlobSha256": "eab3bc204d7df2d22beb9096b634a582527ed732b9a1032661d7ea9046d6428d",
+      "workingTreeSha256": "8c99c18f93314f6a12871b3e87e3a44c5278888e616fc23bdf065653286162d8"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ProbeReporter.cs",
+      "baseBlobSha256": "71b4d4c82966907c3a07086d37aa6cd979225d39fafae48190f3270c13d67ca4",
+      "workingTreeSha256": "2c3693f324bfc59157bc51a0ca15aee55c96644a165f5049569bbbdfd307fa18"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ProbeRequest.cs",
+      "baseBlobSha256": "25e8278082eae2a25e689a2e922c0ebbc492d68a1b430b11eccb313b84868a32",
+      "workingTreeSha256": "bbcf9f0834cddb92029cd5e93f6bd2688316769cc6350c5af1e68976251ab959"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Ps2GeomCommand.cs",
+      "baseBlobSha256": "a66c6d268df1c85f6cc9f6e818e417d1f9e788354b9734fcb483ca201c502df7",
+      "workingTreeSha256": "6bee8887e2d04fbf871bf5f28c8bb2a4f9ac993d7165402fbe94bbc1649e6a64"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Ps2SceneCommand.cs",
+      "baseBlobSha256": "903f9e4a87400ce8c27fd0b8164887abdb025a98dad4ac5b749fa3d100575fb5",
+      "workingTreeSha256": "557bbe4b5f8966729f525214c806abc7f0e4e68d54c65fc0ffa7edafdec9defc"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Ps2TexCommand.cs",
+      "baseBlobSha256": "724b4637a6755afd3f33dd2834c9fb32aab4c0a2f1583d81ea58ca93371801d6",
+      "workingTreeSha256": "c0a904b7d1be313ef9a16c50aae8f560825a598f19fb8ed048c5eba1d5df855d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Ps2TextureLoader.cs",
+      "baseBlobSha256": "d0b9baa2700751dd5f9c961dd4968a7f1c7199eb03a5d8e508769838cc68b11c",
+      "workingTreeSha256": "2061759cfbf94e08e140e764c512866228c9e5e83a9cdd4a72b8dd1c6636ad51"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimDumpCommand.cs",
+      "baseBlobSha256": "4bbfe0e720829d645d281058034dfd14b05eed55622686462d524fef7df969f8",
+      "workingTreeSha256": "5357efc135891d77a510802b37a074203d59d4bf0c19dbb2ceed81a2cdcebba9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimDumpDecoder.cs",
+      "baseBlobSha256": "c8e45261240a1eea3693c5bf41a7c16789f07d25e06941eb163fb5837a0dafd6",
+      "workingTreeSha256": "2bdff0e806834b2053d7474c6a5dbceef84b87d32d1b3ccdc23f9c8a9a3b50d0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimDumpWalker.cs",
+      "baseBlobSha256": "a9d9b37e1da69b585fafb7386642d45fe7f87b0771c84f78399ce52132f12cc7",
+      "workingTreeSha256": "cf1cd36c516c78515c3b8846e554c0c01b79bcf61d989c88e07c1344ff2d8e37"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimExportCommand.cs",
+      "baseBlobSha256": "7503f65938445141c75570d9676f775528ca31592b18cc1406e55a233a4295ef",
+      "workingTreeSha256": "caa8ebaf862cdfa88d1fa774fc58a0bfa8774942908aa2db92ed561d256a0858"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimExportRunner.cs",
+      "baseBlobSha256": "0b8920e19c54e27aeccab5587cc0cc09a70ed22ab7e90fe27bb1c474e04621c5",
+      "workingTreeSha256": "5cd261ef037668dde8ca4b4cfe26209506badcde2606d563ee4e4a770bd867d2"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimHierLocation.cs",
+      "baseBlobSha256": "7a2392a5ee0145dd4026a00093ce468f87447a0170e0db386140fb3cd790b133",
+      "workingTreeSha256": "86b74ee13138110b2151c37f90a0bb71d7d3f76a9b0c8a320b1ed3962b6a2180"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimSurveyCommand.cs",
+      "baseBlobSha256": "9e1087a5ddd573e39ba74908891fbb85a2ddaa01fc012542f5cbcb57c7e1b3ec",
+      "workingTreeSha256": "daab806fa35c0423d619b6fcca7c6e7d6a29e5a8e676f9874b6f4f37f7950bfa"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxAnimTraceCommand.cs",
+      "baseBlobSha256": "d7a36db27a3c0fc31dc381c4007f0f3244ddfd3340bcb6aebec209452cb8086b",
+      "workingTreeSha256": "5d3bd54d661652a4ad9ef4018aa00dd6cd03ec509e86122e2466ed3a890bfdb3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxCommand.cs",
+      "baseBlobSha256": "b245f400c8deb78778ac9eb0729b4387ef6e873fe745f8b17667be74a50308d4",
+      "workingTreeSha256": "859af726ec81e7def2ff22fc84c500097d1945be1cc3c2d89262bb0b67dfdab7"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxMeshCommand.cs",
+      "baseBlobSha256": "e6d4ef0a84db54d01231ac5732c73be5518a6095ac2f66f209907d805df1033f",
+      "workingTreeSha256": "fa0e7e1525704e01bfcb0bf35895659e78aa3d8c4bc25d8beda2b961b337d0d2"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PsxMeshDumpCommand.cs",
+      "baseBlobSha256": "49014adabc98eaefa96d12f8d38e545694a5b77c80b8f5294870461f14e23274",
+      "workingTreeSha256": "c2ef7a8758dc784f30c02f8017d29fe2337c4d32f8a394b4e1450164273bc253"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/PvrCommand.cs",
+      "baseBlobSha256": "f4cd468009fc2eefdd80b7e37a1084e6e054296a67ce34ecf15594fa66a83c92",
+      "workingTreeSha256": "440006597711391d12ff89accd8aa7c3b54a78b9e810be8eaee4a8589958f6a8"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/QbCommand.cs",
+      "baseBlobSha256": "c647f9247303ee32342c42e508476f03dbb554fad4fe6f752b0f33d3268639af",
+      "workingTreeSha256": "0187ae20759c9ef67fbdbe5ed0e130a16d497256a47e501491c017701fc58c61"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/QbKeyCommand.cs",
+      "baseBlobSha256": "92dfef57fe33b7a67e7c7762342367e30ea919b3087313e4514bf3c2f63e81c7",
+      "workingTreeSha256": "ac450360c8030a9a213a227be8e53a0b234d3c3a87a151c387a943cf6341b997"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/QbKeyCrossRefCommand.cs",
+      "baseBlobSha256": "07d30186d886f99640f809acd2c65e4bba227ce0a4bd13c047047de72a1fffe4",
+      "workingTreeSha256": "16a942a340add4b76df09a9b36e0867eb5560cccc13d2c672eff30792717ede5"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/QbKeyImportCommand.cs",
+      "baseBlobSha256": "530b0677a84cf0064e9f762d4f26c0d0d7da9787c19412e728168fe2e003a194",
+      "workingTreeSha256": "f90fa21666cbadaf393f010cb2fcb397856ddc784f4b7e7b70a0803c9c4a076b"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/RleCommand.cs",
+      "baseBlobSha256": "16bc63bae9b709a985b0fd2f0bff576a8d28c969ec6c1bf6fc4934dd9a1d62fe",
+      "workingTreeSha256": "d2f3b5994feeb232e0920f0d50030480825a5db1575764ff477d3597563b57d4"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/RwBspCommand.cs",
+      "baseBlobSha256": "985725e31d33b55ae4e3684ff369432b36fe2f134abcbca2ee7a00d7b62a183a",
+      "workingTreeSha256": "94041070ef24ce20bb6e1c35d54af107c565a6166c647ddab6a087d110aedefe"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/RwDffCommand.cs",
+      "baseBlobSha256": "3921302b362e4ba8d514d4a20698a2418bd46e546c05de1f0ab9b8cb4516a154",
+      "workingTreeSha256": "85ab64f9db9c7b73092473ba841a83ebad1d8cda411d605f37a3dc3817ed6399"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/SfdCommand.cs",
+      "baseBlobSha256": "cc5b57aa558f22928977a83fe05aaf4078882653cf9ef033f2eb24106b95df18",
+      "workingTreeSha256": "914bab9c6ccd5646c1531e5f23e2501005315ecc7e5bde9aa821e53433e5dfc1"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/SkaCommand.cs",
+      "baseBlobSha256": "398ea904535c5bab042c18387673cdc445b9fd3d0e2f1df35f17f777ac71f9fe",
+      "workingTreeSha256": "990f281901bc36e9cfaaec64434876e571f0154e82e75b66eea9d7c989572b6c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/SmafRenderCommand.cs",
+      "baseBlobSha256": "5a6c01516cc480522c1673a6e12ea2e68c5d262f0765a3897c153c5d43f98ebf",
+      "workingTreeSha256": "9331b987e0f486844d4183905ed9d8b4709f6c9c1b9ac1f87243700146a2e39d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/SourceSafeOutputFile.cs",
+      "baseBlobSha256": "f15e7de98fd3863a557c13033cf9793986834bb06ef2409f2dc5f4b4f382c534",
+      "workingTreeSha256": "e43ed74b9f627acf2479fcccc3fccf02026f61d7c4406eef3511da5ee791dccc"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/StrCommand.cs",
+      "baseBlobSha256": "6c615e4a87942c01f195a08726f0dc0e68574c6da454dd83bdbf2b98465a724b",
+      "workingTreeSha256": "434dc0b8f5a86eafe3a9ffea2d53bb69cfc751b9c8fdc646956d35ca2bf37731"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawAnimationCommand.cs",
+      "baseBlobSha256": "d151adb2a95da23c2cddfae73f3ae9fd6d3ba1eb44efd997b02466baf1dd1bbe",
+      "workingTreeSha256": "c042388395f019805182d841249e4ba54295f15831a6120eb03cce6f6a72d643"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawAnimationJsonContext.cs",
+      "baseBlobSha256": "c8bdf240dd683f8c707f0a0dde3a4cb8f48e014de58aef2b75a8e14f04440318",
+      "workingTreeSha256": "812844bf8b4b94a84f7f8940ef665da0e113de82a869ffe1210a4f9dc752e981"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawAnimationManifest.cs",
+      "baseBlobSha256": "4c1708a84600ac9e8cc5cce2302e34726dacaf91d28a19a6bc9b1ffd9fac4125",
+      "workingTreeSha256": "08171fd065a10f3ee10a36cc5b84d0a2bf2c0154aeabbaf6af7155040b7caa14"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawAnimationOriginal.cs",
+      "baseBlobSha256": "cbb4cafac6b26289db2df243a82c100c5b76ca011d82b284e00a8a1732aa0d77",
+      "workingTreeSha256": "d2c27cd3d951ab8181f15a8dd8bb80be7877f5100b78dbe6837351d32c20cde0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawAnimationPoseExport.cs",
+      "baseBlobSha256": "56e0a72f65bd2e510461e051b20b53f3676eb5e06d095d35d1fe713d691b3448",
+      "workingTreeSha256": "3e745ed1689af8bda62442c320bb2c771c61d41f6a83b56838d924762e747975"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawGraphBundleManifest.cs",
+      "baseBlobSha256": "ceab7912630cc5e5064aec3f0e066a0c1c2214747a669f185417dfd81c19f4d8",
+      "workingTreeSha256": "c37d5163806c1207f3a5d2f971a35e94061dd7e71dbce37393599ad16f2fd847"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawGraphCommand.cs",
+      "baseBlobSha256": "02d2c4317d0899e2379ae8cbec355f8aa31848699cb820d4566b1d1f4f349b87",
+      "workingTreeSha256": "cad5aa48cba5b54a1a61c73bbf146409cb868857f9449b1ffbd41ee96b2bee4c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawGraphJsonContext.cs",
+      "baseBlobSha256": "b7813110627d1a7deb6a7cb96851ad3735182964cde0ad1c1eacae2d10f51a54",
+      "workingTreeSha256": "107a3dad8f7eb4f6a0b452f04ded7c4c0036016f2cda66ee582da0a64c215719"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawGraphMemberManifest.cs",
+      "baseBlobSha256": "ecf97e4b0ca55c5d2bf9965d2588c11bc0b91726a396b12f9d5afffdc198b906",
+      "workingTreeSha256": "0be0aea7b3e61c6a0859a17d69e532c448d920364d1dc7262b42de40adadb67f"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawGraphMemberSummary.cs",
+      "baseBlobSha256": "4c2a578b3b34c1e998733914df7e8befc61558adb7e3740ec6eb8570936d57ec",
+      "workingTreeSha256": "06c6693d401cc7d30ed6dac47fa53bdeead78376d68017481576b9a1973c3d63"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneCommand.cs",
+      "baseBlobSha256": "6c8577afa3fbb7a53e58778556e53d0cc8681cb12fd6fb068fa8727172fb5150",
+      "workingTreeSha256": "9a3272140b112eecf661d234c412c47463b7381bc044926fc88008717069e9e6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneExport.cs",
+      "baseBlobSha256": "bcbf81a79468b1f1fee4183624cf1d1e5ee677d85ea6368e38fb5d931bfffbba",
+      "workingTreeSha256": "94119e8860f9031e3ee45517e4e2803a7f77779778be465881ace77bd4a9b428"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneFrameExport.cs",
+      "baseBlobSha256": "656b792f82df9f484c801edcdadf44579e139c21714687c3a810b898dbac4fb0",
+      "workingTreeSha256": "e88ec26f12b636937695f84f5780e5f93438f9eb1d7741c1598bd6a04ea9a865"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneJsonContext.cs",
+      "baseBlobSha256": "2a7a1fbd07568ab72db72600f6cb98002b6747705a5cc9b7b6eee129dbfef585",
+      "workingTreeSha256": "fe9846c9d7688c8bea7190d8bec906b449b07642ac5ff4946ab64616dd740f09"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneManifest.cs",
+      "baseBlobSha256": "95501aa049e1f76d96c158d92d65df99022113b8535fac7b804f6c62e7ff8550",
+      "workingTreeSha256": "019748a8148ad6734f9543abb058589774bfd1be00ce3cef16365b8395d8c8a8"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneOriginal.cs",
+      "baseBlobSha256": "587ad21e8d25ceacc39aead98444f2bc381be0ae94f93b7e1e06d8b59de41d18",
+      "workingTreeSha256": "fa8a9fee95465beda8cc9f79a9bcef30af5638fd3d694c0ce4e40475bd83c58c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneSpriteExport.cs",
+      "baseBlobSha256": "16fe9f92e352d23b3869e496cd7330c50d0f1eccabeca1889b9fbda9e387427a",
+      "workingTreeSha256": "0a6695370c8bcc5c731dbe276c1bba0820ce21451dc795c653fa4b32ee1ea4a0"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThawSceneTimingExport.cs",
+      "baseBlobSha256": "61b73535e2d83cfb9f62588c3ad43f861d31cb6f1f0786309eb4e2eb33bc4af3",
+      "workingTreeSha256": "36d9ff5d4cc78a5291d1c8f9c5613a771597bd7435aa60af184d6b44cb612fd9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps2xFrontendAnimCommand.cs",
+      "baseBlobSha256": "4d30a1ec11ab55b44c41c99e5a03ae482354836256be0daf06d307142e48c08f",
+      "workingTreeSha256": "75432ab03da1fca5e9776329a1947975959b9bd6e5509cc5faacb1fa9f13ea79"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps4J2MeExportAnimation.cs",
+      "baseBlobSha256": "0c4a97e66cfb12e9a80071237592afdfa48bf188638212df05082ad8b2e87d3b",
+      "workingTreeSha256": "127682e46e7a51f453414fad18f38d81bf3af5bec0f45d3998396d70581f8251"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps4J2MeSceneCommand.cs",
+      "baseBlobSha256": "fe7966d7ddee87b483550daeaa7bed99b13d72c35e38c83498f120f9f0e6fda5",
+      "workingTreeSha256": "b21e99c13789efe865e62090b0ffd71f7f11c005ea7aed372d80691323119fb9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps4J2MeSpriteCommand.cs",
+      "baseBlobSha256": "5a270449648d4d412461d2a4679853286fb5acc874e81c52b6ed9fc4bb0f5ab8",
+      "workingTreeSha256": "f356fc61db8607c3028748c5a3d1811e68b838b6dc1a170e98f435be0b3bdb3d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps4J2MeSpriteJsonContext.cs",
+      "baseBlobSha256": "30c49ddbe9dad8a281f797a5d0e208c216d0b1d91041605a98773f92ed17d9ab",
+      "workingTreeSha256": "e99314d42c1c0ba99c9ecd6a786ddcf148bf443d6df431f3395ccd8d6c01d45b"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps4J2MeSpriteManifest.cs",
+      "baseBlobSha256": "ce604c9d55134f9d9cf00044dcef28bb721e9fc5705fa55a2ee86a2d1e2ba43a",
+      "workingTreeSha256": "f0e2d9c53261cc2758b91f0332145b23450aa8089d91ba92dde6078b403aa5ec"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/Thps4J2MeSpriteReport.cs",
+      "baseBlobSha256": "583177db63d4a934659fd2a09c66c20aaaae3f10ea5919826cc5a1951fb360eb",
+      "workingTreeSha256": "fab5899fb0d814aba7211a16efdb1a2ddeed83b953282a0023e66336244d2428"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugAnimationManifest.cs",
+      "baseBlobSha256": "605fbb365b129b09bc3f94332619fc9d2dfc42f3acbe8f2f393549d382263b16",
+      "workingTreeSha256": "176fc0119cb176e57144a391be32683b5f780d265b4b410eddad1c1e1530a906"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletAnimationManifest.cs",
+      "baseBlobSha256": "3e7070c423f8ec19877bcb696865271443e3c9214a96e494ba76bd66115eabe4",
+      "workingTreeSha256": "1fc30e37488fa44b46f06659e249cae2cb80eb7d77ccec5940f7e43bd2fb04f1"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletCommand.cs",
+      "baseBlobSha256": "ae28ead131e29e8b178db389a302cb2c9af398a21286de67e70aa8cc62203bf0",
+      "workingTreeSha256": "6c01aec99a82ba3331605ecfd8836902b9cdac21e68f2dd269c6a41d1080222a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletEmbeddedAudioManifest.cs",
+      "baseBlobSha256": "15d48fa1b172aa4e3122c69069943cf6561e93b01fd174092d5fa3ab93f983fc",
+      "workingTreeSha256": "376251269b10f98ed48c4cac4266293e2a03f4ac6451b69937e046f9d4de9199"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletJsonContext.cs",
+      "baseBlobSha256": "99f568a9635647c4d90174096856af1eadf3db74814715ac2029d3195b588111",
+      "workingTreeSha256": "a19a296a56adc4a3012c8ed1acd57a49cf93e9cfd8b5ff5057f80b409c5fdae6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletResourceManifest.cs",
+      "baseBlobSha256": "cb76871215d8cba2b24dbb6c30c0236e3fd24e4f220d8244d8b4e8502332c170",
+      "workingTreeSha256": "421188e3de4afbbd4c300175eafd4476faf76f7149dcd1a098a4f245b861d93d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletSceneCommand.cs",
+      "baseBlobSha256": "4bca952d9f464601754bd3729adb6547f2de2b6d66b403dd357491c6698980b9",
+      "workingTreeSha256": "9665e956399c970d4aad4226e7bc94e8df4aff504d3943b48fdff0e0a71fa390"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletSceneJsonContext.cs",
+      "baseBlobSha256": "e42cf87b63e7faeaf75e40fded957119aaa05af5ffeced0eb96474196e0a2971",
+      "workingTreeSha256": "0164c6284880f6a0fee0e1424d6c979216d3e7de802b5a93d497fece16f31245"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletSceneManifest.cs",
+      "baseBlobSha256": "bf1eddbbffb1a5c033ce993b0cde8e88b4f5de2085e49251f027a565ff7505a1",
+      "workingTreeSha256": "949fe374d577721167771a5bc59385589f37e0672d8657e381ed8c097a3aeb5c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugGameMidletSpriteManifest.cs",
+      "baseBlobSha256": "b934204732e07e2dab84e64986c80b562416688bc06e464d0b5b93a384af5c99",
+      "workingTreeSha256": "0b8664c7ec6e1a34ecd2d12b180855c043d2363e3b5fe337061976a2cbbaf98e"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugSceneCommand.cs",
+      "baseBlobSha256": "f452b47738ad2a636ad7eaf5aa630573e685726c494ff2323ab6f98df536f8eb",
+      "workingTreeSha256": "992211ff0d9f6e8e907a2ae9ad6febaa8513256e93cf99a4c5bb96d1fc8f57a9"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugSceneJsonContext.cs",
+      "baseBlobSha256": "dc17cc15bdcee2ffaef4c776bac6b54962c99d1c73da3bc116db90c9a1cd300c",
+      "workingTreeSha256": "d8c6ed3250f09cc5ba7a21847d61e22837d6ac9f5fd5ec4de7c77cec3ec83f66"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugSceneManifest.cs",
+      "baseBlobSha256": "c25b89b1c244ee48b36a63fe8eaee0738627d468a75b31654d357d9d2e34d588",
+      "workingTreeSha256": "3236ffd1da1ea500afe69d78ab771966629e5c524fb73317805e48861988c1c1"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugSpriteCommand.cs",
+      "baseBlobSha256": "31f5433688aa2fd073f9d2d30ebdc0c85a739cfa25fbf046e1a97b7294a837c7",
+      "workingTreeSha256": "f141621fc535a4b9090fc433d67a0417c15629733d696c192ea7ec116b316a6d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugSpriteJsonContext.cs",
+      "baseBlobSha256": "54a3efdfe0ad8efdb0104e91fbabc6c9610e20b46ec901076ac9c101f1f0857e",
+      "workingTreeSha256": "4344084b3b724d1be0d9b1924a3c52f164ccfad209a49221ef8aaa63117bf1d3"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ThugSpriteManifest.cs",
+      "baseBlobSha256": "ae48587a8cbcedffca732cb11d15da59791daa3d71e50383767f4dc0321a12b3",
+      "workingTreeSha256": "1ca9a7391f9c0b1c8c83855414b096e26e8c39f5b902e02d33f817863624ac71"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/TrgCommand.cs",
+      "baseBlobSha256": "edfec06bb4bd91321050f01607a5073245470c21b4b58b120e5a6ddd8e26de09",
+      "workingTreeSha256": "6891ea5b419de79ddc4f7478387b1978b27c3e0706135e7ac751ca1192d0497c"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/UnpackCommand.cs",
+      "baseBlobSha256": "dc66d48488ad0f7eb256c8870b9bfc91c197f2f4d4e2de37eb5a85b067c2cd1d",
+      "workingTreeSha256": "36cb3b3860a603c433de39d0b0739914fe5617b008778c0ae7aa39c7e5f06082"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/VidCommand.cs",
+      "baseBlobSha256": "a4a743798fd7ea608013fcfd69227c605d437ac98471ac76f0bdbfa139381b1c",
+      "workingTreeSha256": "027fa5163cc6148248c90b6cdf310019e31431c6323d622b6b28cf1215ff9843"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/WgtCommand.cs",
+      "baseBlobSha256": "b9151f717f8ce1ecf93f2b4d23d7d2b7e6bfb7c0f2583a39ca6bae4c46efde06",
+      "workingTreeSha256": "f43d81f7aa8ffcc7c0225bba423a4ff0b6d2811861f115def7dcda7870bed915"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/XbxSceneCommand.cs",
+      "baseBlobSha256": "09abd801cab5a43bb89debff8f1a19f0c9f619bddd3969760fd1abe2fbbc5f32",
+      "workingTreeSha256": "692698ddb863671f3ac4e08b266ae7f9e8266f122daa4d1c1b7be210395ade20"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/XbxTexCommand.cs",
+      "baseBlobSha256": "42c74d8a97730015a35caea582c4f8f4717d0cb428234a0de8fefcd60124e946",
+      "workingTreeSha256": "3af43478a16677efdfe27559a8732f2a04cf220a6d2e7988e4bb2c5aef5a2b71"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacActorSceneCommand.cs",
+      "baseBlobSha256": "19cef35c604c16d57e5c811f1e2bffb913a1f11cf74afad6fff6073d604422f4",
+      "workingTreeSha256": "3dcedec40d457b39062c44b61457673582febe234dce06176c71c73e9237877b"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacActorSceneJsonContext.cs",
+      "baseBlobSha256": "16c337649212c06dfdd4c6f38d68aa0c17fcb6326623921bdc158a7e65c8e2cd",
+      "workingTreeSha256": "1ae242af6270af1a20eb478f4c395a0a4344d767119e656ea67e3cf93decf5ab"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacAnimationCommand.cs",
+      "baseBlobSha256": "3d3c4d8a92662fa44d54037eea8d302097ca3f5d841009db06978872650fa0a1",
+      "workingTreeSha256": "e65a8bcd4ebddaf8d8903a19912b0b856dd49bf51b3589a8961982ab06f00773"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacAnimationJsonContext.cs",
+      "baseBlobSha256": "1be49a71f8dab713bd80b06a120db584ee5af258a341f2922a5bd1d6fb0250a5",
+      "workingTreeSha256": "fe58790e6af43c737b770c7c32ee528ecdf9280dc5812d11c3c40f702d824044"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacFontsCommand.cs",
+      "baseBlobSha256": "46fc0f76cf4ad62d0192689b0d5459964b09e747393a0d04cd23e00a2fea4067",
+      "workingTreeSha256": "c96027d48b932e942383fc14baf7f52229751ca58775a88b9fee3d7c7d2e62a6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacFontsJsonContext.cs",
+      "baseBlobSha256": "11aac5360d8880504d885c2eec6ca2e67b659884051d797b4a719bc30a695092",
+      "workingTreeSha256": "5403cfafc6fc4a6207841a457ff13087bb9dda23182a59188953a301d3693641"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacLvcCommand.cs",
+      "baseBlobSha256": "2ad971a7e7d952b28ea3e8f038624bbc0bfa10ca2a2b56469cb3d02983799d42",
+      "workingTreeSha256": "f6b2545632b428c4e18360c63b24f5d0a54a80eadbef6b4fe2dff348a1477797"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacModelCommand.cs",
+      "baseBlobSha256": "636be0451c4fe09b65f3061cff0f7dde1b57c80f4cd6f496810533576e3a92b6",
+      "workingTreeSha256": "f1da5270722bf75120a7f7aff51cf960f3dcf788ea7affe3ed822e300c6f02f6"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacNativeCommand.cs",
+      "baseBlobSha256": "c695a4ab761b13ff886e84a8b65b2e24f9822efea37a751e3605a250b16c3e3c",
+      "workingTreeSha256": "db5b71d9b7f50375a1a6fba8b93995d0cf37c91fb5b6f629265886ef70c2a82a"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacPedestriansCommand.cs",
+      "baseBlobSha256": "ec32b8f841409edabb05b25d1651098d05fa5abc1e4edf5b603802ef998ad7b9",
+      "workingTreeSha256": "789685a9463310b34c864353097e25cfdd14049a4f88890004b4415bcd42753d"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacPedestriansJsonContext.cs",
+      "baseBlobSha256": "80dea5883a705cd3d1c3448ffed58f1e64378ae62d7269c90c43be62a876885d",
+      "workingTreeSha256": "93b4b8b8db394b5d18dcb112bd439a1750c334c9a10ec4929038ce8ee57f6e37"
+    },
+    {
+      "path": "src/NeversoftMultitool/CLI/ZodiacSceneCommand.cs",
+      "baseBlobSha256": "454f4665763717f7d0050457b73c25872889db05cbae383db11c4f5eba3bff5a",
+      "workingTreeSha256": "ee314e9a65cc292b4b6d50dc47343a5ad02897ae2c290ca9378360635bd5ef09"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoTempFileTests.cs",
+      "baseBlobSha256": "e94561f901f866cc6db90de210bba707170f940877831114acec732e3c0c3f83",
+      "workingTreeSha256": "bcaca2651ca40f539b47145218576d23b37166d7c8fb3446d4c51fb16382797d"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegVideoFormatsTests.cs",
+      "baseBlobSha256": "8c96e96394d6c4fcf5ff4b817e3e24f9e738f93e9ff9aab91c7336d6ad96ad84",
+      "workingTreeSha256": "79fc5098d35b02d5671d45fa0fab636bc00d69a4455bb2cf9c0f1861ae4f7738"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCorruptionRejectionTests.cs",
+      "baseBlobSha256": "dbd460bf55592de9a77c7851ce31b0135de12d5a6351c4d1f071ebf244161915",
+      "workingTreeSha256": "b29a7246e50c53966ac8a4fc26f5711a4aa73e0b1321bb9ea7fe4de31309d18c"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderQuantizationScaleTests.cs",
+      "baseBlobSha256": "3a37265a945e8ed8dc6f2d609a7f0265e7637aaab888a4f2eb450b3423535c4b",
+      "workingTreeSha256": "16813b234bab3b5cf7d8a0c8ab02ce68cf94a2ece6d5d1ed88ce0c7b57e5d286"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderTests.cs",
+      "baseBlobSha256": "f99859a96e2800cc677815357f013eb27f434dbad43ec82220dcf850c6e9e6de",
+      "workingTreeSha256": "410d71dc1ea77104233bfba258583ceda48e1ff3c804305621519cafad3a02b6"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MpegProgramStreamProbeTests.cs",
+      "baseBlobSha256": "9f114dd99d766815a2a3d760b004ec4c8878f8af1dd127ca43bdb4be5629a3a9",
+      "workingTreeSha256": "5747de13c3f7302a006accbe63bc520923bdd5fa0d96d7df83e6b141de685a99"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterMultiAudioTests.cs",
+      "baseBlobSha256": "d6a274f10fddb725182ed71fc1d80ad953858d5eee03b76150a54a71f5211ac3",
+      "workingTreeSha256": "326bb7743acac5c9006d4010ab9fdf0d47ae639b6ef0f91825c1e7f11ee3249c"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterProbeTests.cs",
+      "baseBlobSha256": "7061c65b147e2474aa694c3acb50c2f5c265c10a060b7bb8dc045326085f415c",
+      "workingTreeSha256": "cd83def59ea2fd25ad64a1d49659989a8b4aabf9e05e0e4e302cbc56d859e128"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterRunnerTests.cs",
+      "baseBlobSha256": "7680a992c41702edd0e5a91167f6695f6cfc817042acb4e5ceeec522c25b38e8",
+      "workingTreeSha256": "4567ae330d9198c063040ea6226795938cc5caa14c4e58db89cd9e7dfb2f2e11"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+      "baseBlobSha256": "5e2b91a0069cc76a9f3221fa72ba17b0f142393b9c9ad196fafe98ac1035f413",
+      "workingTreeSha256": "458db845ae6ee164fc6b191171f74448e17b85e64259531b252ea1ae401a6db3"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrConverterTests.cs",
+      "baseBlobSha256": "0a327761d67966a0503a8dbb59936329a6e50d609bd2c7c11208e7a8268e7c0e",
+      "workingTreeSha256": "40b0a3df6f9e8b8c9e6a808f0963efb8b9465076c1d07fc3050671667fa3cc19"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrDemuxerValidationTests.cs",
+      "baseBlobSha256": "1a7279aa08af3c0260da47965f4e62c9f97e2216a0b7276682a2bd20309b2ce9",
+      "workingTreeSha256": "bcc24b34a439207a2ea7f35091b65feb316c5dba5b7d00e5f89d60ddae5fd24d"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrMediaSourceSeekAlignmentTests.cs",
+      "baseBlobSha256": "e716f071528d60f6a94d06013af2674a9fc9c3c17f5e7d79b027984461450e4b",
+      "workingTreeSha256": "e6376ce194013c170505f978861c79d81d87ac711072b03db42d9f98ecde7787"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1BitReaderTests.cs",
+      "baseBlobSha256": "71fd1fb813f38bdda9542531c6f6923bb02acc0ff97324cef5ecc7c1cca29448",
+      "workingTreeSha256": "77a56155d128479d6888abcd87ce45d4778e33a8b5ade68e8337ee1aa550e27e"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1ControlPrefixTests.cs",
+      "baseBlobSha256": "81e857aabf02ee2ba3712024441c21e394d50a1c938427ffe07a4c2da254c718",
+      "workingTreeSha256": "b09e5880037cdbf9cda41815421afc498b44eea89bb9061b97765eb186d4ebfb"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderDiagnosticTest.cs",
+      "baseBlobSha256": "bab82d57b20023236903ba7f1a95a76bc7b829036b60d0cc593b39ba64084c07",
+      "workingTreeSha256": "37232b04afa97a452e452e791a1209b3d0eae9fc4b0452519806f8ea28fef493"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderTests.cs",
+      "baseBlobSha256": "6f06f302cb244acc979dd110d67d7820fe6bddd84166abd1d9583d6def7d393b",
+      "workingTreeSha256": "7a4fac83124cbba5f4d9b40c8936d41be88e049957cf8edc2ebd2bdfe8dddb7c"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DequantTests.cs",
+      "baseBlobSha256": "c7b3969da9543c0462eada4c182c071009d71013ac3672eca6ccdc5b4e4cb01e",
+      "workingTreeSha256": "d1006763752683654e8d5f10d6a8c16a5d3126d468e375b5f5098656df266984"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1IdctTests.cs",
+      "baseBlobSha256": "1c7a13882ba48edacdacf3b0e0ba590f6b7b9c731b3e615f1fc24b918f1221fd",
+      "workingTreeSha256": "01fae32b602e02929f6c5a3c5f550a910e2e4c273e028f67a6623ac34ec377d8"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1MotionCompTests.cs",
+      "baseBlobSha256": "194df13ccecab1dfe5e0eb82d1f90c5309dd404f831b130b7ee3f6744e86e881",
+      "workingTreeSha256": "434393d6ae4fe68836b6d6bf40a4f970bce3e1af41d5de44b5fb0387f1c4a214"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1NativeConvertSmokeTest.cs",
+      "baseBlobSha256": "3cb21e84e75a26322974094da2afac14becbc2102f472417b27f9ddae5393782",
+      "workingTreeSha256": "56c1957e0b88438eb7c8b9c8d1d38efae2431332197e2feaa42f6eecec7f9cd4"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterCancellationTests.cs",
+      "baseBlobSha256": "c452f24e91ccfcd0b68105a81a68538920b7a940b3e58d436413987ce037c137",
+      "workingTreeSha256": "d7fead719a5ddf2fab9872a6d4c33d7e11e0a348e62d47c1bfcb7e57cb8b231f"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterTests.cs",
+      "baseBlobSha256": "0346bea683ac27b261966a5f67480ad8aa117b1a0c487e50f1ae6ed68bda7bb1",
+      "workingTreeSha256": "c772242ed467f6ca6c4ca1342acea8a9f169fb32526ba14ae2f549d3fa5aedd6"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileChunkValidationTests.cs",
+      "baseBlobSha256": "2235294678b78fc98e27dc65963cb954d89df608b9e57dae127b34df00f986cc",
+      "workingTreeSha256": "1b411da74d3eb3777cc9e2abfa3284675dfcd486455c1d8f12eaddd7812bc497"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileTests.cs",
+      "baseBlobSha256": "0143e90cc510e60c9d051005edc13fcab367fe2fde6eac8eeda85235b6aababb",
+      "workingTreeSha256": "e2c09fcd6263d52dbfe63ab2064a0e50df2caf41ffd10858bec6d8b85f368b62"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoRebuilderTests.cs",
+      "baseBlobSha256": "ffa052d62e686ed4da3acb6684be6992b4ebb6e776e8d3c1d8c1591960d438d6",
+      "workingTreeSha256": "c573d9732071efaf9b7c82adbc48f5fc372050e949889575da7d40eb6844aafb"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoTestBuilder.cs",
+      "baseBlobSha256": "93e93cfd5b085e9ed7dd91509431c859666e2da3edde470442917fd8b1cdffb6",
+      "workingTreeSha256": "d6cb74e4bfa647bc00fb4b520aba0fdebab19bf2fe5c69e3d583edbfb8393d03"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VlcDecoderTests.cs",
+      "baseBlobSha256": "60fb881436a54005ceacc7790c0b03caf960ad493e52bfd112b47b230a99e4da",
+      "workingTreeSha256": "01dd7f5a162f562db3c54e5bf9eb3aec0d3ba7dad1eb4a17c2abd2ff9c67ffcb"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoCorpusRecognitionTests.cs",
+      "baseBlobSha256": "ffde99f8c2faa904f2095983de2996ec10e51b3329d9c6a310252f8200a01244",
+      "workingTreeSha256": "98ae330bf13db17caef0384855763c583612e72726e1ff93f0f7306e9f226689"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoOutputStemPlannerTests.cs",
+      "baseBlobSha256": "aecf423c796fcfde77b763de8f2f60c218ef494a99f189cdb7c83890f1d0d679",
+      "workingTreeSha256": "d8b109e5a57f803562372bb276c18e1f203979c773ea598a9b3ffdf9ae48663e"
+    }
+  ],
+  "testsExecuted": 0,
+  "sdkInvoked": false,
+  "nativeExecution": false,
+  "boundary": "First-frame processing only. Accepted seekable 10%-capped-at-1s selection, persistent cache/GUI adoption, source leases and measured parity remain open.",
+  "correction": "Earlier source-verification.json covered 119 UI/test files because the Git pathspec used Cli instead of CLI. This receipt verifies all 220 CLI files too; the earlier receipt and helper are retained.",
+  "independentReviewCorrections": "Composed bounds include basename length L; shared fitting and its caller expose arbitrary borrowed MemoryManager.GetSpan costs. Production and test sources are unchanged."
+}

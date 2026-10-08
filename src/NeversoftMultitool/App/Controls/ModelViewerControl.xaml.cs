@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.Web.WebView2.Core;
 using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.WinUI.Layout;
 
 namespace NeversoftMultitool;
 
@@ -33,18 +34,21 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     private bool _webMessageHooked;
     private bool _webViewInitialized;
     private bool _wireframeEnabled;
+    private readonly IDisposable _roundedClip;
 
     public ModelViewerControl()
     {
         InitializeComponent();
         // WebView2 renders through its own visual tree and ignores ancestor
         // rounded corners; clip it to match the card it sits in.
-        RoundedClipHelper.Apply(ModelWebView, 8);
+        _roundedClip = RoundedClipHelper.Apply(ModelWebView, 8);
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
         ProjectionCombo.SelectedIndex = (int)ViewerProjection.Perspective;
         UpdateModeUi("fly");
         Unloaded += ModelViewerControl_Unloaded;
+        LiveText.Strings.Changed += DisplayLanguage_Changed;
+        RefreshTransportLabel();
     }
 
     /// <summary>The most recently loaded GLB, for render/export reuse.</summary>
@@ -74,6 +78,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
     /// </remarks>
     public void Dispose()
     {
+        _roundedClip.Dispose();
         if (_disposed)
         {
             return;
@@ -81,6 +86,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _disposed = true;
         Unloaded -= ModelViewerControl_Unloaded;
+        LiveText.Strings.Changed -= DisplayLanguage_Changed;
 
         // Unhook before Close so a message arriving mid-teardown can't run
         // handlers against a control that is already gone.
@@ -101,6 +107,37 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         {
             // Already torn down by the framework.
         }
+    }
+
+    /// <summary>Refreshes display labels without unloading the embedded renderer or changing playback state.</summary>
+    private async void DisplayLanguage_Changed(object? sender, EventArgs args)
+    {
+        RefreshTransportLabel();
+        await RefreshViewerLanguageAsync();
+    }
+
+    /// <summary>Updates the transport's accessible name and tooltip from its current playback state.</summary>
+    private void RefreshTransportLabel()
+    {
+        var key = _isPlaying ? "Viewer.Pause" : "Viewer.Play";
+        LiveText.Bind(PlayPauseButton, Microsoft.UI.Xaml.Automation.AutomationProperties.NameProperty, key);
+        LiveText.Bind(PlayPauseButton, ToolTipService.ToolTipProperty, key);
+    }
+
+    /// <summary>Sends only display resources to the current page; no model reload, seek, or camera update occurs.</summary>
+    /// <returns>Completion of the existing WebView's text update, or an immediate no-op before initialization.</returns>
+    private Task RefreshViewerLanguageAsync()
+    {
+        var catalog = LiveText.Strings.Catalog;
+        var values = new Dictionary<string, string>
+        {
+            ["placeholder"] = catalog.GetString("UI.ClickOnAnEntryToPreview"),
+            ["loading"] = catalog.GetString("Viewer.Loading"),
+            ["loadFailed"] = catalog.GetString("Viewer.LoadFailed"),
+            ["loadFailedDetail"] = catalog.GetString("Viewer.LoadFailedDetail"),
+            ["error"] = catalog.GetString("Viewer.Error")
+        };
+        return ExecuteScriptSafeAsync("setDisplayStrings(" + JsonSerializer.Serialize(values) + ")");
     }
 
     private void ModelViewerControl_Unloaded(object sender, RoutedEventArgs e)
@@ -169,6 +206,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                 { Path = "mesh-viewer.html" }.Uri.ToString());
             await _pageReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
             _webViewInitialized = true;
+            await RefreshViewerLanguageAsync();
             await ApplySurfaceAnimationSettingsAsync();
             await ApplyWireframeSettingAsync();
 
@@ -441,12 +479,14 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         {
             _isPlaying = false;
             PlayPauseIcon.Glyph = GlyphPlay;
+            RefreshTransportLabel();
             await ExecuteScriptSafeAsync("pauseAnim()");
         }
         else
         {
             _isPlaying = true;
             PlayPauseIcon.Glyph = GlyphPause;
+            RefreshTransportLabel();
             await ExecuteScriptSafeAsync("playAnim()");
         }
     }
@@ -471,6 +511,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         TransportPanel.Visibility = Visibility.Collapsed;
         _isPlaying = false;
         PlayPauseIcon.Glyph = GlyphPlay;
+            RefreshTransportLabel();
         _updatingSlider = true;
         PlaybackSlider.Value = 0;
         _updatingSlider = false;
@@ -522,6 +563,7 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                         CurrentTimeText.Text = "0.00";
                         _isPlaying = true;
                         PlayPauseIcon.Glyph = GlyphPause;
+            RefreshTransportLabel();
                         TransportPanel.Visibility = Visibility.Visible;
                     }
                     else

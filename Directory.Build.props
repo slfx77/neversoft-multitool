@@ -1,5 +1,10 @@
 <Project>
+  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('NeversoftMultitool'))">
+    <MultitoolEnableAnalyzerPackages>true</MultitoolEnableAnalyzerPackages>
+  </PropertyGroup>
+  <Import Project="shared/Multitool.Shared/build/Multitool.Analyzers.props" />
   <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Enable .NET analyzers -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
@@ -13,9 +18,6 @@
     <!-- Use latest C# language version -->
     <LangVersion>latest</LangVersion>
 
-    <!-- Enforce code style in build -->
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-
     <!-- Generate documentation comments -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
@@ -25,25 +27,13 @@
     <!-- Enable deterministic builds -->
     <Deterministic>true</Deterministic>
 
-    <!-- Enable continuous analysis -->
-    <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
-    <RunAnalyzersDuringLiveAnalysis>true</RunAnalyzersDuringLiveAnalysis>
-
     <!-- Disable NuGet audit to avoid offline restore failures -->
     <NuGetAuditMode>None</NuGetAuditMode>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
 
-  <!-- Code analysis packages applied to NeversoftMultitool projects -->
+  <!-- Application annotations; analyzer packages follow the shared profile. -->
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('NeversoftMultitool'))">
-    <PackageReference Include="JetBrains.Annotations" Version="2025.2.4" PrivateAssets="all" />
-    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.27.0.140913">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="Roslynator.Analyzers" Version="4.15.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <PackageReference Include="JetBrains.Annotations" PrivateAssets="all" />
   </ItemGroup>
 </Project>

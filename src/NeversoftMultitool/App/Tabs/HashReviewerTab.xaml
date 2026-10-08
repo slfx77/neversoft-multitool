@@ -3,6 +3,7 @@
 <UserControl
   x:Class="NeversoftMultitool.HashReviewerTab"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool">
 
@@ -25,20 +26,17 @@
       </Grid.ColumnDefinitions>
       <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
         <TextBlock
-          Text="Hash Reviewer"
-          Style="{StaticResource SubtitleTextBlockStyle}" />
+          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.HashReviewer" />
         <TextBlock
-          Text="Review brute-force candidates to build the QBKey name dictionary"
-          Style="{StaticResource TabSubtitleStyle}" />
+          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.ReviewBruteForceCandidatesToBuildTheQBKeyNameDictionary" />
       </StackPanel>
       <StackPanel
         Grid.Column="1"
         Style="{StaticResource SelectButtonsPanelStyle}">
         <Button
           x:Name="ExportButton"
-          Content="Export Dictionary"
           Click="ExportButton_Click"
-          IsEnabled="False" />
+          IsEnabled="False"  loc:LiveText.Keys="Content=UI.ExportDictionary" />
       </StackPanel>
     </Grid>
 
@@ -117,15 +115,15 @@
               </Grid.ColumnDefinitions>
               <StackPanel Spacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Hash:" FontWeight="SemiBold" />
+                  <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Hash" />
                   <TextBlock x:Name="HashValueText" Text="-" IsTextSelectionEnabled="True" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Type:" FontWeight="SemiBold" />
+                  <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Type" />
                   <TextBlock x:Name="HashTypeText" Text="-" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Text="Files:" FontWeight="SemiBold" />
+                  <TextBlock FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Files" />
                   <TextBlock x:Name="HashFilesText" Text="-"
                              TextTrimming="CharacterEllipsis"
                              ToolTipService.ToolTip="-" />
@@ -143,17 +141,15 @@
           <!-- Candidate filter -->
           <TextBox Grid.Row="1"
                    x:Name="CandidateFilterText"
-                   PlaceholderText="Filter candidates..."
                    FontFamily="Consolas"
                    Margin="0,0,0,4"
-                   TextChanged="CandidateFilter_TextChanged" />
+                   TextChanged="CandidateFilter_TextChanged"  loc:LiveText.Keys="PlaceholderText=UI.FilterCandidates" />
 
           <!-- Candidates header -->
           <TextBlock Grid.Row="2"
                      x:Name="CandidatesHeaderText"
-                     Text="Candidates:"
                      FontWeight="SemiBold"
-                     Margin="0,0,0,4" />
+                     Margin="0,0,0,4"  loc:LiveText.Keys="Text=UI.Candidates" />
 
           <!-- Candidates list -->
           <ListView Grid.Row="3"
@@ -180,10 +176,9 @@
                              Margin="8,0"
                              Visibility="Collapsed" />
                   <Button Grid.Column="2"
-                          Content="Accept"
                           MinWidth="70"
                           Click="AcceptCandidate_Click"
-                          Tag="{x:Bind Name}" />
+                          Tag="{x:Bind Name}"  loc:LiveText.Keys="Content=UI.Accept" />
                 </Grid>
               </DataTemplate>
             </ListView.ItemTemplate>
@@ -198,9 +193,8 @@
             </Grid.ColumnDefinitions>
             <Button x:Name="PrevPageButton"
                     Grid.Column="0"
-                    Content="&lt; Prev 10"
                     Click="PrevPage_Click"
-                    IsEnabled="False" />
+                    IsEnabled="False"  loc:LiveText.Keys="Content=UI.Prev10" />
             <TextBlock x:Name="PageInfoText"
                        Grid.Column="1"
                        HorizontalAlignment="Center"
@@ -208,9 +202,8 @@
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             <Button x:Name="NextPageButton"
                     Grid.Column="2"
-                    Content="Next 10 &gt;"
                     Click="NextPage_Click"
-                    IsEnabled="False" />
+                    IsEnabled="False"  loc:LiveText.Keys="Content=UI.Next10" />
           </Grid>
 
           <!-- Manual entry -->
@@ -221,18 +214,15 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0"
-                       Text="Manual:"
                        VerticalAlignment="Center"
-                       Margin="0,0,8,0" />
+                       Margin="0,0,8,0"  loc:LiveText.Keys="Text=UI.Manual" />
             <TextBox x:Name="ManualEntryText"
                      Grid.Column="1"
-                     PlaceholderText="Type a name..."
                      Margin="0,0,8,0"
-                     FontFamily="Consolas" />
+                     FontFamily="Consolas"  loc:LiveText.Keys="PlaceholderText=UI.TypeAName" />
             <Button Grid.Column="2"
-                    Content="Accept"
                     MinWidth="70"
-                    Click="ManualAccept_Click" />
+                    Click="ManualAccept_Click"  loc:LiveText.Keys="Content=UI.Accept" />
           </Grid>
         </Grid>
       </Grid>
@@ -251,14 +241,12 @@
                   Glyph="&#xE71C;"
                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         <TextBlock
-          Text="No candidates loaded"
           FontSize="18"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-          TextAlignment="Center" />
+          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoCandidatesLoaded" />
         <TextBlock
-          Text="Load a review_candidates.json file and set the builds directory to begin"
           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-          TextAlignment="Center" />
+          TextAlignment="Center"  loc:LiveText.Keys="Text=UI.LoadAReviewCandidatesJsonFileAndSetTheBuildsDirectoryToBegin" />
       </StackPanel>
     </Border>
 
@@ -283,28 +271,24 @@
       </Grid.ColumnDefinitions>
 
       <TextBlock Grid.Row="0" Grid.Column="0"
-                 Text="Builds:"
-                 Style="{StaticResource IoLabelStyle}" />
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Builds" />
       <TextBox x:Name="BuildsDirText"
                Grid.Row="0" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
       <Button Grid.Row="0" Grid.Column="2"
-              Content="Browse..."
               MinWidth="120"
-              Click="BuildsBrowse_Click" />
+              Click="BuildsBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
 
       <TextBlock Grid.Row="1" Grid.Column="0"
-                 Text="Candidates:"
-                 Style="{StaticResource IoLabelStyle}" />
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Candidates" />
       <TextBox x:Name="CandidatesPathText"
                Grid.Row="1" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
       <Button Grid.Row="1" Grid.Column="2"
-              Content="Browse..."
               MinWidth="120"
-              Click="CandidatesBrowse_Click" />
+              Click="CandidatesBrowse_Click"  loc:LiveText.Keys="Content=UI.Browse" />
     </Grid>
 
     <!-- Navigation Buttons -->
@@ -316,23 +300,20 @@
       </Grid.ColumnDefinitions>
       <Button x:Name="PrevHashButton"
               Grid.Column="0"
-              Content="&lt; Previous Hash"
               MinWidth="120"
               Click="PrevHash_Click"
-              IsEnabled="False" />
+              IsEnabled="False"  loc:LiveText.Keys="Content=UI.PreviousHash" />
       <Button x:Name="SkipButton"
               Grid.Column="1"
-              Content="Skip"
               MinWidth="80"
               HorizontalAlignment="Center"
               Click="SkipHash_Click"
-              IsEnabled="False" />
+              IsEnabled="False"  loc:LiveText.Keys="Content=UI.Skip" />
       <Button x:Name="NextHashButton"
               Grid.Column="2"
-              Content="Next Hash &gt;"
               MinWidth="120"
               Click="NextHash_Click"
-              IsEnabled="False" />
+              IsEnabled="False"  loc:LiveText.Keys="Content=UI.NextHash" />
     </Grid>
   </Grid>
 </UserControl>

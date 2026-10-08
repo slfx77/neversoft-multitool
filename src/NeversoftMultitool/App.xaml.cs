@@ -27,6 +27,11 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Folder or archive given on the command line, opened as the Explore source at startup.</summary>
+    /// <remarks>Lets the application be pointed at a game folder or archive without driving the modal picker,
+    /// which is what makes its Explore crossing measurable. Mirrors AweMultitool and OregonTrailViewer.</remarks>
+    public static string? StartupSource { get; set; }
+
     public new static App Current => (App)Application.Current;
 
     public Window? MainWindow { get; private set; }

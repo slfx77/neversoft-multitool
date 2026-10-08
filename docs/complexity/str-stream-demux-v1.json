@@ -1,0 +1,1212 @@
+{
+  "schemaVersion": 1,
+  "createdUtc": "2026-09-13T20:05:57.876599+00:00",
+  "baseCommit": "75840e23e63f11ba863551312ff6d1cf7905d698",
+  "scope": "Seven STR demux production files and three new test/helper files only; this is not repository-wide quality closure.",
+  "sourceFiles": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "length": 4219,
+      "workingTreeSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "candidateGitBlob": "c96044ccd2ede3c53544dd812d4758ac9f802bf9",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "length": 5492,
+      "workingTreeSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "candidateGitBlob": "b0b7c7e74b70405f5ee54737dc1e0790eb76130c",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameChunk.cs",
+      "length": 394,
+      "workingTreeSha256": "317950fc665dd2e003c2f037bd1c9ccbf5f596025521898d17ee3c2a5c255b3c",
+      "lfNormalizedSourceSha256": "317950fc665dd2e003c2f037bd1c9ccbf5f596025521898d17ee3c2a5c255b3c",
+      "candidateGitBlob": "ac0339d96d54b93f081627843d7de11f6209650c",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameInfo.cs",
+      "length": 700,
+      "workingTreeSha256": "364329077cd7c96eecd9aba7b35b5798710407547380c7a953a9bee7c42d3a28",
+      "lfNormalizedSourceSha256": "364329077cd7c96eecd9aba7b35b5798710407547380c7a953a9bee7c42d3a28",
+      "candidateGitBlob": "eefe298f48069a9387036aec10285f966ec9eeaa",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameCursor.cs",
+      "length": 4782,
+      "workingTreeSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "lfNormalizedSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "candidateGitBlob": "7d5fa4f4cb47dc64dd73ff4a15c428a29e60c061",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamMetadata.cs",
+      "length": 936,
+      "workingTreeSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "lfNormalizedSourceSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "candidateGitBlob": "a0a8c70a59c3c57f9a7295b8532a3e62e13668ba",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "length": 9405,
+      "workingTreeSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "candidateGitBlob": "cb2c62671b569aa5f650ebfeb71ae1d78ce9360b",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+      "length": 3343,
+      "workingTreeSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "lfNormalizedSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "candidateGitBlob": "754fce6709e2ae85b207e8ebd897085bce8fb170",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "length": 3248,
+      "workingTreeSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "candidateGitBlob": "6938d6930cb3d7bcad7c3efb86e8f32cd257f1e9",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "length": 11046,
+      "workingTreeSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "candidateGitBlob": "20af14b0336f80e487039b6153386b3913d2d242",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "productionCallableCount": 30,
+  "testHelperCallableCount": 28,
+  "callableCount": 58,
+  "variables": {
+    "N": "Total input or synthetic fixture bytes; production source length is a nonnegative long.",
+    "S": "Complete normalized sector count, at most floor(source length / 2336).",
+    "S_f": "Headers consumed to obtain one complete frame or reach EOF, including malformed groups.",
+    "K": "Largest retained distinct chunk-index count, at most 65536; a complete valid group has at most 65535.",
+    "B": "Requested read length; each underlying Read request is at most 2336 bytes.",
+    "Q": "Number of short reads required for B bytes, at most B for a conforming stream returning positive counts.",
+    "P": "Assembled compressed bytes for one frame; poster profile admits at most 16 MiB.",
+    "P_max": "Largest assembled frame in an enumeration, at most 65535 * 2292 bytes for legacy byte APIs.",
+    "P_out": "Total bytes of all assembled frames returned during the operation or retained by a test.",
+    "U": "Complete normalized audio output bytes.",
+    "J": "Number of fixture arrays or normalized sectors copied by a fixture helper.",
+    "IO": "Borrowed stream Length, Position and synchronous Read costs, including storage latency; cancellation cannot interrupt a blocked custom synchronous Read.",
+    "H": "External base Stream, disposal, runtime or callback work charged separately.",
+    "X": "External test assertion bookkeeping, enumerators and cancellation callbacks."
+  },
+  "assumptions": [
+    "Callers serialize and protect the borrowed readable seekable source. Length checks do not establish content immutability; same-length mutation is outside this parser contract.",
+    "The reader never disposes its source. Independent metadata scans change the physical stream position but preserve the sequential cursor ordinal; every read seeks explicitly.",
+    "Cancellation is checked before and after bounded synchronous reads and between metadata entries. Reset is required after interrupted sequential work.",
+    "Strict poster admission applies to each complete frame: axis <= 2048, pixels <= 1048576 and compressed bytes <= 16 MiB. Different admitted dimensions may occur in different frames.",
+    "The old byte-array facade uses the same parser with strict admission disabled. It retains complete raw-sector-prefix fallback for unaligned inputs except IsStrFile, which rejects them.",
+    "No decoder, pixel image, cache or native renderer work occurs in this scope. Poster callers must additionally charge image area A, compressed MDEC decode cost D, cache/hash I/O and lifecycle work; those are not constant-time demux operations.",
+    "Generated record members and automatic properties are not counted as authored callable bodies. Three explicit record primary signatures are included; the nested public StrFrame type remains for API compatibility.",
+    "Public null-input exception classes are not claimed unchanged: MemoryStream rejects null with ArgumentNullException, whereas prior array dereference failed with NullReferenceException. Valid stable byte-array compatibility is the scope."
+  ],
+  "callables": [
+    {
+      "name": "IsStrFile",
+      "kind": "method_declaration",
+      "line": 10,
+      "lfNormalizedCallableSha256": "69393939a1a9111e8c3ef3fa77f77ffc09329543d96eda12b67bd72383981e77",
+      "bodySha256": "a23eb96255c564b5627d883d06482560616888ab46aa101f754850c05822d967",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "workingTreeSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Wraps caller bytes and delegates the fixed recognition probe. The public signature and accepted non-null stable-byte-array recognition behavior are preserved."
+    },
+    {
+      "name": "EnumerateFrames",
+      "kind": "method_declaration",
+      "line": 19,
+      "lfNormalizedCallableSha256": "9b4327f18d3c49bea4f777704b20938a7830c7a43e2b10aa301580cfebdd87f3",
+      "bodySha256": "a7aa30967d2276331e33495bd6e9e9630cf710e44d58622e9b1e1639bbb4dde0",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "workingTreeSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S log(K + 1) + P_out) + IO over complete enumeration",
+      "auxiliarySpace": "O(K + P_max) + IO, excluding caller-retained yielded frames",
+      "assumptionsAndExternalCosts": "A read-only MemoryStream wraps caller bytes without copying them. The single streaming parser performs grouping and assembly. Deferred enumeration retains the borrowed input; callers must keep input stable. Source normalization allocation and per-chunk payload copies are removed."
+    },
+    {
+      "name": "ExtractAudioSectors",
+      "kind": "method_declaration",
+      "line": 28,
+      "lfNormalizedCallableSha256": "27b4ece5f54f6c8e6bfaa753ffc8d0fb47d6764124d61179b5373201206b1800",
+      "bodySha256": "68ae31f73d09b752170cbb496760c942235d5632ea93a6079f2a0a6c07ae2f38",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "workingTreeSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S + U) + IO",
+      "auxiliarySpace": "O(U) + IO",
+      "assumptionsAndExternalCosts": "Delegates the existing whole-audio result contract, using a borrowed read-only MemoryStream; excludes the caller-owned source array."
+    },
+    {
+      "name": "CountFrames",
+      "kind": "method_declaration",
+      "line": 36,
+      "lfNormalizedCallableSha256": "5e7d4456405c5337cf03be1e0e34e79d7418b9f058472ce4c82ee71e72a86ed1",
+      "bodySha256": "71172ce6f727f99e8159c76e407f95e955e2a5697370905eba5ea2a69ae1b99e",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "workingTreeSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S log(K + 1) + S) + IO",
+      "auxiliarySpace": "O(K) + IO",
+      "assumptionsAndExternalCosts": "Delegates one metadata scan and checked-casts the result. For byte arrays, complete frame count is bounded by length / 2336, so the cast cannot overflow. Sorted metadata replaces the prior counting-only HashSet; its logarithmic insertion cost is explicit and unbenchmarked."
+    },
+    {
+      "name": "HasAudio",
+      "kind": "method_declaration",
+      "line": 44,
+      "lfNormalizedCallableSha256": "e0982b2a43187c5057abcba5b952c26902016c4d2cb5409451b2013bcfdba68e",
+      "bodySha256": "9df7b801c3f022d7191b0558644f16c65e7380d291fe12c915abd72921f3d904",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "workingTreeSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Delegates fixed-prefix metadata scanning without payload or RIFF normalization allocation. The memory-backed stream contributes no external filesystem access."
+    },
+    {
+      "name": "GetFrameRate",
+      "kind": "method_declaration",
+      "line": 52,
+      "lfNormalizedCallableSha256": "9225b59fe7660e3684d866a0dec29c8d73511833fb9c61a965a0cd76ec340535",
+      "bodySha256": "ad0538a7cd1a379ecd8cd8811c9339339a6e24f9b1d3561b5771a68b5524b375",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrDemuxer.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "workingTreeSourceSha256": "cf9fad5d0d4e2e0c32a17a756669fb801b8b776076ff4d026a6e46d722187c19",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Delegates fixed-prefix metadata scanning without payload or RIFF normalization allocation. The memory-backed stream contributes no external filesystem access."
+    },
+    {
+      "name": "StrSectorReader",
+      "kind": "constructor_declaration",
+      "line": 19,
+      "lfNormalizedCallableSha256": "f658aef1db7c390038bf834f4d183a17416ee9b89ddbbba9f2d56d0446d3b2df",
+      "bodySha256": "093f61c623c65f048c3df77c29ae0c467e3e5e8952e5f07f29b7fdda13778b62",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "workingTreeSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Validates capabilities and length, probes at most twelve signature bytes, and computes offsets without normalizing or copying the source. A short-reading custom stream can require up to twelve reads."
+    },
+    {
+      "name": "Read",
+      "kind": "method_declaration",
+      "line": 53,
+      "lfNormalizedCallableSha256": "071eaf3da297fa15464916911591d6eeffe226fea3a89f5d3d8fdaab02c52ec3",
+      "bodySha256": "bdc04e5cc6b852d8ae016fabe391ce4dd1b21626e613d2bcd2fce7b5f4778592",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "workingTreeSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(B + Q) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "B requested bytes are copied through Q possibly short reads, each requesting at most 2336 bytes. Borrowed Stream.Length, Position, Read and cancellation checks are external IO; stream storage is not allocated by this method."
+    },
+    {
+      "name": "GetOffset",
+      "kind": "method_declaration",
+      "line": 63,
+      "lfNormalizedCallableSha256": "bc9b11d991f58b05c857e5ca792f74b3020e984032837b885e8c9bcb39fcc3a2",
+      "bodySha256": "9795df6dfa1b36e59bc52efea35089e2fea15eeefa158faf8de58eb20f7d8618",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "workingTreeSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "ReadAt",
+      "kind": "method_declaration",
+      "line": 69,
+      "lfNormalizedCallableSha256": "670187e9967701ca94d6a72e15e906557ee7275f449ef9641ce73597960dbfa5",
+      "bodySha256": "96909594fcb3ce36e0b2fac4bb1ee9e6957348e85e4669ef67132688c2f07e43",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "workingTreeSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(B + Q) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "B requested bytes are copied through Q possibly short reads, each requesting at most 2336 bytes. Borrowed Stream.Length, Position, Read and cancellation checks are external IO; stream storage is not allocated by this method."
+    },
+    {
+      "name": "TryVideoDimensions",
+      "kind": "method_declaration",
+      "line": 90,
+      "lfNormalizedCallableSha256": "c0d285a48cd71e03032e79831ab28649ca330d81d41e0adaf22440df57865e40",
+      "bodySha256": "d4da2b1715770bdbb0431d680d54a887bc828b573c2239f24646bf806a7bc025",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrSectorReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "workingTreeSourceSha256": "8c6162a41e9681c09d44719260fdf39b29ef6374790042a3701c108e17cce622",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "StrFrameChunk",
+      "kind": "authored-record-primary-constructor",
+      "line": 6,
+      "lfNormalizedCallableSha256": "3e617e12064e27478202ca8e81ae0120100602308f079157041945b0225b10e4",
+      "bodySha256": null,
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameChunk.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "317950fc665dd2e003c2f037bd1c9ccbf5f596025521898d17ee3c2a5c255b3c",
+      "workingTreeSourceSha256": "317950fc665dd2e003c2f037bd1c9ccbf5f596025521898d17ee3c2a5c255b3c",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "StrFrameInfo",
+      "kind": "authored-record-primary-constructor",
+      "line": 9,
+      "lfNormalizedCallableSha256": "cb2755913d4a7a54021e6734d77dfc67f0a28ac021042e9c60f343895b8c2f61",
+      "bodySha256": null,
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameInfo.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "364329077cd7c96eecd9aba7b35b5798710407547380c7a953a9bee7c42d3a28",
+      "workingTreeSourceSha256": "364329077cd7c96eecd9aba7b35b5798710407547380c7a953a9bee7c42d3a28",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "StrFrameCursor",
+      "kind": "constructor_declaration",
+      "line": 21,
+      "lfNormalizedCallableSha256": "f55cd1f79737e671ccb45fe639f4704bb15d0de93786ad53a658f7a7786562a2",
+      "bodySha256": "cffb97a55cf4dd6a0a327c85d993f017a02d3455080b4dcac0fda9d771772460",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameCursor.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "workingTreeSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "Reset",
+      "kind": "method_declaration",
+      "line": 28,
+      "lfNormalizedCallableSha256": "35c2f492f53c0fe3ff8b9eaefc1e0375d161452c8a6218fb752e5b21ccef5d61",
+      "bodySha256": "4db51962dd3c63a998db720becd787d6e5a4baff51d652148c7800d119abc121",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameCursor.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "workingTreeSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(K)",
+      "auxiliarySpace": "O(1) new state; releases O(K) retained metadata",
+      "assumptionsAndExternalCosts": "Clears a bounded sorted dictionary and resets scalar cursor state; runtime collection cleanup is included conservatively. No stream or payload work occurs."
+    },
+    {
+      "name": "ReadNext",
+      "kind": "method_declaration",
+      "line": 42,
+      "lfNormalizedCallableSha256": "8253807fc7d7799fdb024350b0215f0cd4e0546736e74a61b46a1dca844709db",
+      "bodySha256": "489d8e79a20bf3751bcda9b007d58f7697c780e4ad34beb4a0e6f1ced85f23c8",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameCursor.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "workingTreeSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S_f log(K + 1) + K) + IO",
+      "auxiliarySpace": "O(K) + IO",
+      "assumptionsAndExternalCosts": "Scans through the next complete group or EOF, including skipped malformed groups. Each header is forty bytes; sorted insertion replaces duplicate indices. Completing groups enumerates at most K keys per group, amortized by sectors seen, and publishes one O(K) descriptor array. No compressed bytes are read. Staging one next-group header before returning is safe only under the documented stable, serialized source ownership."
+    },
+    {
+      "name": "Complete",
+      "kind": "method_declaration",
+      "line": 83,
+      "lfNormalizedCallableSha256": "0ead07314d7bde3fa93f5eaa94d673ed6b07d87f8ea5020c9fa4b41f9ab36647",
+      "bodySha256": "58f4472ab8dd0ba9dcd3812fa959f52ed8a5af18f9a93c5564e8149876358d98",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrFrameCursor.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "workingTreeSourceSha256": "47053b499adb9e0ea21b60da86a12430bad0a34f7276bec8040219dc5f3c5e40",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(K)",
+      "auxiliarySpace": "O(K) for an admitted metadata array; O(1) before rejection",
+      "assumptionsAndExternalCosts": "Checks signed identity, count consistency and the complete index set, sums fixed piece sizes with checked arithmetic, and admits dimensions/payload before copying descriptors. At most 65536 distinct ushort indices can be retained; a valid complete group has at most 65535. No codec or payload reads occur."
+    },
+    {
+      "name": "StrStreamMetadata",
+      "kind": "authored-record-primary-constructor",
+      "line": 9,
+      "lfNormalizedCallableSha256": "d79f734b4b2e2a3eb09440cc8fe851e90beaacf807b539e188e5bf6e445c83c8",
+      "bodySha256": null,
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamMetadata.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "workingTreeSourceSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "FrameRate",
+      "kind": "expression-property-getter",
+      "line": 12,
+      "lfNormalizedCallableSha256": "faeccd2b3c7914175ab93326e91b5b3a1f512a584a8606ca18002b0c7439f821",
+      "bodySha256": null,
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamMetadata.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "workingTreeSourceSha256": "299440c05067c539999ada1944a75ad79aa3537449c024a9b410ea338854f79b",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1)",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Copies a fixed number of scalars or retained references. Compiler-generated record equality, cloning, formatting and automatic accessors are accounted separately as generated code."
+    },
+    {
+      "name": "StrStreamReader",
+      "kind": "constructor_declaration",
+      "line": 25,
+      "lfNormalizedCallableSha256": "bc48df500d9153e436a294ddf7cfddcc88c100ce19e0097ded5125ffd828ce5e",
+      "bodySha256": "d026a9a1e3643b03577887b3f7add150095aee02014556598d229ba202f43953",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Reads a fixed signature/header probe and at most sixteen sector prefixes. Recognition preserves AFS rejection and aligned layout rules; false posterProfile bypasses recognition admission for legacy raw-prefix fallback."
+    },
+    {
+      "name": "IsStrFile",
+      "kind": "method_declaration",
+      "line": 36,
+      "lfNormalizedCallableSha256": "35e8ba06b265244868c49098b6be571ffd13e9e49f2097087a46fd794ff10307",
+      "bodySha256": "55b028ffdea856ec591461c69972d2c1c2ad0228a50d915062f55da38626c374",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Reads a fixed signature/header probe and at most sixteen sector prefixes. Recognition preserves AFS rejection and aligned layout rules; false posterProfile bypasses recognition admission for legacy raw-prefix fallback."
+    },
+    {
+      "name": "Scan",
+      "kind": "method_declaration",
+      "line": 53,
+      "lfNormalizedCallableSha256": "fe51fc06a6aa2cf1ffb2d5390bf8c58add1beb985d14533bd4ff2ce08ed1c81a",
+      "bodySha256": "69dee3b286363fda749d4bbb1ac8a88190f6f6515b4e8460d2ee4f18a60962f2",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S log(K + 1) + S) + IO",
+      "auxiliarySpace": "O(K) + IO",
+      "assumptionsAndExternalCosts": "Uses an independent cursor, so sequential ordinals survive metadata scans. Scan additionally performs a first-region timing scan and an audio-presence scan; at most three header passes occur and should be measured before claiming scan optimization. Counts use long and are bounded above by S <= long.MaxValue / 2336. Per-frame dimensions remain separate; strict census rejects any complete frame outside its profile."
+    },
+    {
+      "name": "CountFrames",
+      "kind": "method_declaration",
+      "line": 69,
+      "lfNormalizedCallableSha256": "4b2ff83b9a61c7dd17a3f24ad4e09d1e5597100369955be793a566512dd7bd8d",
+      "bodySha256": "82682fd48d36c71d079c34dc1d5cee36e88f1dc2a2f3980f85fbf3942722bc29",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S log(K + 1) + S) + IO",
+      "auxiliarySpace": "O(K) + IO",
+      "assumptionsAndExternalCosts": "Uses an independent cursor, so sequential ordinals survive metadata scans. Scan additionally performs a first-region timing scan and an audio-presence scan; at most three header passes occur and should be measured before claiming scan optimization. Counts use long and are bounded above by S <= long.MaxValue / 2336. Per-frame dimensions remain separate; strict census rejects any complete frame outside its profile."
+    },
+    {
+      "name": "ReadNextFrame",
+      "kind": "method_declaration",
+      "line": 79,
+      "lfNormalizedCallableSha256": "f88cebf34b670a053a543600cfc86019de96d8c605f06da83104b2650952c117",
+      "bodySha256": "0d8611425341abe6665575e2e60898a14532db7223093e4262548a0597586e3d",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S_f log(K + 1) + K + P) + IO",
+      "auxiliarySpace": "O(K + P) + IO",
+      "assumptionsAndExternalCosts": "Retains descriptors and allocates exactly one assembled frame, then reads its final chunk occurrences. Poster P <= 16 MiB; legacy P <= 65535 * 2292 bytes. Payload padding is retained, quantization comes from bytes four and five, and no MDEC decode or output image allocation occurs here."
+    },
+    {
+      "name": "SkipNextFrame",
+      "kind": "method_declaration",
+      "line": 101,
+      "lfNormalizedCallableSha256": "7fcab09ff5f8b2cb4dc4ee4aeef0271fd425e2bc67786eaa04397a58385dd7b6",
+      "bodySha256": "4c01969d8f8a570ad5d32b9ae5690ffd3f3cf16f8b8f3447437dc422745eed43",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S_f log(K + 1) + K) + IO",
+      "auxiliarySpace": "O(K) + IO",
+      "assumptionsAndExternalCosts": "Runs the same metadata cursor as frame reads. It allocates bounded descriptors but never reads or allocates compressed payload bytes."
+    },
+    {
+      "name": "Reset",
+      "kind": "method_declaration",
+      "line": 104,
+      "lfNormalizedCallableSha256": "2dbfcd31a5c09ba0eabd4c79e6b7415bce664e0295b059e8381957d86ea51d0d",
+      "bodySha256": "6fc3fc4773cb99de6960c87d5f495b41aeb89024adfb53bf934a58a6816f3a78",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(K)",
+      "auxiliarySpace": "O(1) new state; releases O(K) metadata",
+      "assumptionsAndExternalCosts": "Delegates cursor reset; the source remains borrowed. Reset is required after an interrupted sequential operation."
+    },
+    {
+      "name": "HasAudio",
+      "kind": "method_declaration",
+      "line": 108,
+      "lfNormalizedCallableSha256": "871e5172b648b5fa2028606a4ccd6cc10405a0de914a7002d4a3658aa27cc6e9",
+      "bodySha256": "2d7c76d2c425ddf9bf2dfe350ca5af2aff62a2ab3f90ac64a06d984785aa56fb",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Reads at most S fixed-size prefixes. Timing retains the first signed frame region, declared chunk count and only applicable interleaved audio; the exact long denominator yields 150.0 / denominator and fallback ten. No completeness scan or audio decode is introduced."
+    },
+    {
+      "name": "ExtractAudioSectors",
+      "kind": "method_declaration",
+      "line": 123,
+      "lfNormalizedCallableSha256": "34f91644c7925dee2fb1495b161a46936d8684ec73ed7876539e2fa3d665c47c",
+      "bodySha256": "d4a4b751b192356c847b97b1613750937416be6901dcfc6f763f4a95bab4f790",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S + U) + IO",
+      "auxiliarySpace": "O(U) + IO",
+      "assumptionsAndExternalCosts": "The legacy API still returns the complete normalized audio payload. MemoryStream growth and ToArray allocate/copy O(U) bytes plus one 2336-byte scratch buffer. Poster scanning never calls this compatibility path."
+    },
+    {
+      "name": "GetSectorsPerFrame",
+      "kind": "method_declaration",
+      "line": 140,
+      "lfNormalizedCallableSha256": "bb92c5945781f09952b5652a117f49d9c42c2a8b522ee4afec4b66896c7ad48d",
+      "bodySha256": "bac7d870607e8d5ba85521acb1860a00d54cc6b80b57bb3b0ed2e90fd7707241",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Reads at most S fixed-size prefixes. Timing retains the first signed frame region, declared chunk count and only applicable interleaved audio; the exact long denominator yields 150.0 / denominator and fallback ten. No completeness scan or audio decode is introduced."
+    },
+    {
+      "name": "GetFrameRate",
+      "kind": "method_declaration",
+      "line": 169,
+      "lfNormalizedCallableSha256": "551c82edc620ef7aee4d01caf71ba6d99c2952d0a5125888eb7fa749640c225e",
+      "bodySha256": "8f3d894fc081e2601c4ae63343c7489c65cd3f763fe33c86b92b7af0f95cfa85",
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrStreamReader.cs",
+      "sourceKind": "production",
+      "lfNormalizedSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "workingTreeSourceSha256": "e0aa787208904eff1a8dba6d3ee245c8eed3d283d641118e7a1e3db5f593f14e",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(S) + IO",
+      "auxiliarySpace": "O(1) + IO",
+      "assumptionsAndExternalCosts": "Reads at most S fixed-size prefixes. Timing retains the first signed frame region, declared chunk count and only applicable interleaved audio; the exact long denominator yields 150.0 / denominator and fallback ten. No completeness scan or audio decode is introduced."
+    },
+    {
+      "name": "Video",
+      "kind": "method_declaration",
+      "line": 12,
+      "lfNormalizedCallableSha256": "4a910d84856381a35b812e7cb3d75169a5d17ae6e6e52de02e2de8de54973606",
+      "bodySha256": "57756f598820e0e9bcadedf5b921ccfa0fefa859d63226ef7890ad10cbc72ed6",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "workingTreeSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(2336)",
+      "auxiliarySpace": "O(2336) output",
+      "assumptionsAndExternalCosts": "Builds one independent fixed-size synthetic sector; no production parser is used to write expected headers or payload values."
+    },
+    {
+      "name": "Audio",
+      "kind": "method_declaration",
+      "line": 31,
+      "lfNormalizedCallableSha256": "71559ae5f2e404a7bfe6d798a2da531fdc15c5b9cf58c8d4435dd55ce5fcb881",
+      "bodySha256": "3a0884a55354cc0d69bc148fb486c2a5a03ef00a78418ee687328399690a6f4d",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "workingTreeSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(2336)",
+      "auxiliarySpace": "O(2336) output",
+      "assumptionsAndExternalCosts": "Builds one independent fixed-size synthetic sector; no production parser is used to write expected headers or payload values."
+    },
+    {
+      "name": "Join",
+      "kind": "method_declaration",
+      "line": 41,
+      "lfNormalizedCallableSha256": "023282e8528bae6beda9320b9a9021c973cfa5e2a26a8190ab3eebaae967f7f8",
+      "bodySha256": "8afde2ca29f7fc353b5d1886106987e07921697068021146cc07d825fd4022fa",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "workingTreeSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + J)",
+      "auxiliarySpace": "O(N + J) output",
+      "assumptionsAndExternalCosts": "Copies N fixture bytes across J supplied arrays or normalized sectors. RIFF construction adds a fixed header and sixteen bytes per sector. Inputs are test-owned; these helpers do not represent bounded production buffering."
+    },
+    {
+      "name": "Riff",
+      "kind": "method_declaration",
+      "line": 55,
+      "lfNormalizedCallableSha256": "04a1ce6aa51b90f19dd855a29fd38c83ed9986dee0bb80b63dd1f80e8c8015cc",
+      "bodySha256": "1a2c68592f17b6916dd921a3897b92f01698516c888bcba4b0b152a8694d75c7",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamTestFixture.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "workingTreeSourceSha256": "2c1981bed6393714b6b37d3ae19bdd948f381e2db827c79e8c0f98d780f04357",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + J)",
+      "auxiliarySpace": "O(N + J) output",
+      "assumptionsAndExternalCosts": "Copies N fixture bytes across J supplied arrays or normalized sectors. RIFF construction adds a fixed header and sixteen bytes per sector. Inputs are test-owned; these helpers do not represent bounded production buffering."
+    },
+    {
+      "name": "StrObservedStream",
+      "kind": "constructor_declaration",
+      "line": 10,
+      "lfNormalizedCallableSha256": "1436a7bc99363a3d0bc05e78f29b1dca0a17d8894ce1b49d65b15ca7cb2a62f2",
+      "bodySha256": "a28b1692c95f797d52fc9ee9f9f6fdf5c957faf7e6de9c8845fd32d732cfbaf1",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "CanRead",
+      "kind": "expression-property-getter",
+      "line": 25,
+      "lfNormalizedCallableSha256": "c004ec452f1ebea5d60bb20d708aa4ec58f13fd3a81c7585fa13ff20d77d2dbf",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "CanSeek",
+      "kind": "expression-property-getter",
+      "line": 27,
+      "lfNormalizedCallableSha256": "03a3ff69e0758b58f16994976bb14be5b5e62c7bbcc90a7d74b76cea01c1343a",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "CanWrite",
+      "kind": "expression-property-getter",
+      "line": 29,
+      "lfNormalizedCallableSha256": "a8bcf65782be461a76ddbe1c38d538ab84fcbb651039d7245a493aef3e9795e5",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Length",
+      "kind": "expression-property-getter",
+      "line": 31,
+      "lfNormalizedCallableSha256": "a7f8fc0cfe5b4ec2ad751c4ffa6054b5a311d42bc3af97dcb16b826163723a13",
+      "bodySha256": null,
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Position.set",
+      "kind": "accessor_declaration",
+      "line": 33,
+      "lfNormalizedCallableSha256": "397e551be336251191d569887ba4ed378f1e5a7a5b284377e2a234afbb13fe63",
+      "bodySha256": "063332d1f760564cd60592be10b08284baa420a684c914d39a68ef941b41ba99",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Position.get",
+      "kind": "accessor_declaration",
+      "line": 33,
+      "lfNormalizedCallableSha256": "d3b3d91f88efc3319027c4347a0b533ff571c4faf527ddf61f406ef3423417c0",
+      "bodySha256": "6b4904465ef70a7164546f13e19c12cc11bd39327a352f8b32e191e7fc93609f",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Read",
+      "kind": "method_declaration",
+      "line": 37,
+      "lfNormalizedCallableSha256": "559e1c931b82f310bc636166a1fbca6c870e54ea2d8a75c3038be6d263b07888",
+      "bodySha256": "44827b68acb5b2fd59a0533ea7088798ddb34cb0c41616d8a29e9eac7de0bba6",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(B) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Copies at most min(B, MaximumRead) from a read-only MemoryStream and records requested size. Optional AfterRead is external H (the cancellation fixture uses CancellationTokenSource.Cancel); the guard rejects payload access in metadata-only fixtures."
+    },
+    {
+      "name": "Read",
+      "kind": "method_declaration",
+      "line": 49,
+      "lfNormalizedCallableSha256": "ee8dcd37486dfd78ee0192e5e0d9ef0c729087518122056b7992e770449c1b95",
+      "bodySha256": "caf3d6829f399240a02f7910f62ba2b4618295f9c3297e26b80ad8fa4d495303",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(B) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Copies at most min(B, MaximumRead) from a read-only MemoryStream and records requested size. Optional AfterRead is external H (the cancellation fixture uses CancellationTokenSource.Cancel); the guard rejects payload access in metadata-only fixtures."
+    },
+    {
+      "name": "Seek",
+      "kind": "method_declaration",
+      "line": 51,
+      "lfNormalizedCallableSha256": "4134e6741d6f3f58af4b96f7fe2941f58db9c9b431574e46edea15df8cddd02c",
+      "bodySha256": "9242d7da8713dc86d6616dd44828c950c4c951900909bde6e611489d8dad668b",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Flush",
+      "kind": "method_declaration",
+      "line": 53,
+      "lfNormalizedCallableSha256": "42878aac5023292ecfbf1070cd7670c2d4a9916868af6d70d77ad24e5d069a1e",
+      "bodySha256": "257c1be96ae69f4b01c2c69bdb6d78605f59175819fb007d0bf245bf48444c4a",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "SetLength",
+      "kind": "method_declaration",
+      "line": 55,
+      "lfNormalizedCallableSha256": "7f143d7d8cd17e0aafd55b45f4f49abd8f002bf3f6d734f4c76ef976dafd6943",
+      "bodySha256": "73cf5e495a48aa911cda6730c13c2eb9ab29b8274edc32c021738b976d8ce68e",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Write",
+      "kind": "method_declaration",
+      "line": 57,
+      "lfNormalizedCallableSha256": "3a39033c6617bef6b08f91fc9b0fc20ed72751fd9caf41357cae8f8183998c35",
+      "bodySha256": "73cf5e495a48aa911cda6730c13c2eb9ab29b8274edc32c021738b976d8ce68e",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "Dispose",
+      "kind": "method_declaration",
+      "line": 60,
+      "lfNormalizedCallableSha256": "fae57fd8957b10042f7d4e84fa4eb1236255807c8aed8f8bfd42f97158086ade",
+      "bodySha256": "fc1891f6c8823da02d61197c81be6c6f525d2c00cf8a476daa0a1d7f23a0c228",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrObservedStream.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "workingTreeSourceSha256": "c43743feb02b3f5f61edb34aa539132de7521f4f2057ff752a27e227ceeeaafc",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "Forwards fixed scalar/stream operations, creates a noncopying MemoryStream wrapper, or rejects unsupported writes. Disposal and base Stream behavior are external H; no owned input array is cloned."
+    },
+    {
+      "name": "LayoutsPreserveMixedFormPayloadsAndAudio",
+      "kind": "method_declaration",
+      "line": 11,
+      "lfNormalizedCallableSha256": "7f2339d28c0c95db6f228b882629cff3afe7d28984e314c9e7e147a550145fa3",
+      "bodySha256": "38b48675fa36b28309715cdb0571f6167533a6d422442d6d8996888008d39184",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "MetadataAndSkipNeverReadCompressedPayload",
+      "kind": "method_declaration",
+      "line": 50,
+      "lfNormalizedCallableSha256": "4ee03115379bd85efbc7defb03c0f3869fa968cfcbf41fb7dec310068817ad14",
+      "bodySha256": "64271d51778c93510b3c0119c69b89634132fdbdf5e4eae45d2e6e91538d32ce",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "DuplicateLastWinsAndFirstDimensionsArePreserved",
+      "kind": "method_declaration",
+      "line": 75,
+      "lfNormalizedCallableSha256": "05966fefda0878f10d4f3fd7a38dfafda6b31f2fcf45401226fa700f1b5daac7",
+      "bodySha256": "8c5dc06619f7cbaac61b747cb6e3d9c2984c513256d04c14b464749f987ab6ce",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "InvalidGroupsAndSignedFrameIdsRetainLegacyRules",
+      "kind": "method_declaration",
+      "line": 96,
+      "lfNormalizedCallableSha256": "7c9f96b817f934f4676ef034dfda6a3f70a105a0338edd5d5b3a64b209600349",
+      "bodySha256": "e488a3f8a8eba46fe2ce3ec8e280e8e31b54779c46a5baca368f8c0aa9f6cb36",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "LegacyUnalignedPrefixFallbackDoesNotBecomePosterAdmission",
+      "kind": "method_declaration",
+      "line": 118,
+      "lfNormalizedCallableSha256": "4d3d1fdecbd9cbd6f23ec174b0a9bf7c1b1d054625966bf56546414cf3eb789a",
+      "bodySha256": "3a94a98607f2a2b40393b16366991c5e76952094eb874af11cf6e29ba36d65c9",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "TimingCountsFirstRegionAudioAndPreservesFallback",
+      "kind": "method_declaration",
+      "line": 132,
+      "lfNormalizedCallableSha256": "a69abc306d80152a524587e6e7f17695de90414f30ab2d280c07c1cbb6e6d49a",
+      "bodySha256": "1bc311da21534df276902d3ba1c1d48fb6afeb672aba8b0da181815d266c2176",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "CancellationAfterReadRetainsBorrowedOwnershipAndResetRecovery",
+      "kind": "method_declaration",
+      "line": 151,
+      "lfNormalizedCallableSha256": "5f3f23f71b88e47ccc248a76b90c57a985f16d64134664838cbf629cef6c7667",
+      "bodySha256": "dd5cc123b6c0627cb68195aeed5bbc240106e61f1859631f8b452e5fd67257f1",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "PreCanceledConstructionDoesNotReadInput",
+      "kind": "method_declaration",
+      "line": 170,
+      "lfNormalizedCallableSha256": "5a9c965d3a3005375f84503edc0c208d2e32c3772bad38928bac1dc04107f199",
+      "bodySha256": "019e0efb16abcf368e3b7e9007b8a906500f53595f6f3fd877e98f6e76b6de5a",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "PosterDimensionsAreAdmittedBeforePayloadReads",
+      "kind": "method_declaration",
+      "line": 185,
+      "lfNormalizedCallableSha256": "c9d8d508d6eee50dc231842ae89b3605fbfc34e0dcab25f6c04648b0026f5b0e",
+      "bodySha256": "28482e2b050f764cc26451f5ef28015c15cad19e2afe0f3828a94e3317ad0e25",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    },
+    {
+      "name": "PosterPayloadBoundIsEnforcedDuringMetadataCensus",
+      "kind": "method_declaration",
+      "line": 201,
+      "lfNormalizedCallableSha256": "5ed3531c1b70724d3e96a38792fcab6868023e618d442b66c846674792986ef3",
+      "bodySha256": "14f92cb41e673de0adc950286b394d32ea7621974f1b19234d93331b84394f5e",
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrStreamReaderTests.cs",
+      "sourceKind": "maintained test/helper",
+      "lfNormalizedSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "workingTreeSourceSha256": "bb8b1a914e23dd3681813a100d63372ea21e97efcd0254dec8c4f8b2bbccfb7f",
+      "reviewStatus": "source-reviewed; compilation and execution UNRUN",
+      "time": "O(N + S log(K + 1) + P_out) + X",
+      "auxiliarySpace": "O(N + K + P_out) + X",
+      "assumptionsAndExternalCosts": "Synthetic fixture allocation, header loops, actual demux scans, payload enumeration and xUnit assertion costs are included. X includes assertion bookkeeping, iterator allocations and cancellation callbacks; lambda bodies are reviewed with their enclosing test. The payload-cap case allocates about 17 MiB of test input while its observed stream forbids compressed reads. These tests do not execute MDEC or native playback."
+    }
+  ],
+  "validation": {
+    "syntax": "All ten source files parsed with no tree-sitter flags; no compiler or binding validation.",
+    "newCases": 13,
+    "newCaseStatus": "UNRUN",
+    "sdkInvocationsByThisReview": 0,
+    "priorVideoTestsUnchanged": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/ArchiveVideoTempFileTests.cs",
+        "preservedGitBlob": "6b65c653446b79d26ab144ac60406c4f03b5f1e6"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/FfmpegVideoFormatsTests.cs",
+        "preservedGitBlob": "ac9df5b2751dec2f0fc81f8db90751d028a57410"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCorruptionRejectionTests.cs",
+        "preservedGitBlob": "93293f5a4e49d5e8abd6fd3c8a9cf48ece500962"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderQuantizationScaleTests.cs",
+        "preservedGitBlob": "fec26a835c3b6364203d132668372d71257e4c55"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecDecoderTests.cs",
+        "preservedGitBlob": "8f4f5debbde83887179cf99136a7d5b0da4ea277"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MpegProgramStreamProbeTests.cs",
+        "preservedGitBlob": "c0fb4740652bc39f8202c88d539d1533384d4167"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterMultiAudioTests.cs",
+        "preservedGitBlob": "49153d29c08786d9b76f6827a888a006eb432c86"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterProbeTests.cs",
+        "preservedGitBlob": "f76f6150b693cd5c7a707a300c31519b82ae2202"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterRunnerTests.cs",
+        "preservedGitBlob": "14fad1931ff95a6d104c596b0d0066554465bb8f"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/SfdConverterTests.cs",
+        "preservedGitBlob": "6a5bf21d77a6f949d7833ca9c7b2deb013899107"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrConverterTests.cs",
+        "preservedGitBlob": "d980994a7ee7db96efdb3eaf1e264011c68440a9"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrDemuxerValidationTests.cs",
+        "preservedGitBlob": "a092f927829e5eb955e84597f9be7623842d955f"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrMediaSourceSeekAlignmentTests.cs",
+        "preservedGitBlob": "ddc4764d2631dfbbb533b302520f6a04fd58ca68"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1BitReaderTests.cs",
+        "preservedGitBlob": "88779c906a54df50064c0c5d2a41b7c2709d79b5"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterFixture.cs",
+        "preservedGitBlob": "5fc94c5d10a4dc41d4bf5f02439dd341ea909141"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CoefficientOptionsTests.cs",
+        "preservedGitBlob": "73db77f1979c0008c0e7ff9c59881304d9b0bf9b"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1ControlPrefixTests.cs",
+        "preservedGitBlob": "c122b8329726e5673cd713b5cb22441c1d13c885"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderDiagnosticTest.cs",
+        "preservedGitBlob": "848f66e4d6bfa60ab8bc3fb2146fac2e9ba3ac11"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderOptionsIdentityTests.cs",
+        "preservedGitBlob": "c4779add06af585e14437c90bdde24207843f3da"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderOptionsNormalizationTests.cs",
+        "preservedGitBlob": "5764d71846b80f87962d9210787153e2c3e54d1a"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DecoderTests.cs",
+        "preservedGitBlob": "05bbb67326ca4f464aac92477ffc6e8986735cf4"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1DequantTests.cs",
+        "preservedGitBlob": "52fee9238b96026d1c217881a624bb860163105f"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1IdctTests.cs",
+        "preservedGitBlob": "275fd39a7f92f6861727bd4d3006c246b5f1cf92"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1MotionCompTests.cs",
+        "preservedGitBlob": "9977034dad89e08250a36bd5e4b9c113460347ac"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1NativeConvertSmokeTest.cs",
+        "preservedGitBlob": "1f10f3763104bb1057e9db86180df1983d371b20"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCompositionTests.cs",
+        "preservedGitBlob": "8275f660612c0faf352d2dd8ef5f430b662890fa"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterMalformedTests.cs",
+        "preservedGitBlob": "7b6ef80c37f7f44ec88a21ff87b1ba9b92984968"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterOptionsFixture.cs",
+        "preservedGitBlob": "27629dad73b7242060c2d8ce29e12c3d1f8dff70"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterOptionsIntegrationTests.cs",
+        "preservedGitBlob": "af1e47ab4ca460b4158bbff7b16432dde8af5acf"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterReaderTests.cs",
+        "preservedGitBlob": "5ba69e7830c9f0612236b400857ac27c38e89729"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterSourceTests.cs",
+        "preservedGitBlob": "efb0d3cfd3912730b33a1c40efc9f60e71811c4a"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTestStream.cs",
+        "preservedGitBlob": "108ece1dfbf654922c776d13447f87042670f69b"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingBoundsTests.cs",
+        "preservedGitBlob": "4718cf3ed945f8e89939243396f2f72c6cd39bfc"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingFixture.cs",
+        "preservedGitBlob": "4fb3c7be5a738f28d80343e7809e0da864576e4e"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingLifecycleTests.cs",
+        "preservedGitBlob": "c550549001799db4e05c717b626eb84cd0d5d5cb"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterTimingTests.cs",
+        "preservedGitBlob": "0ad4b25e86aeb68f09b0bed81776d9100f8b53ba"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterCancellationTests.cs",
+        "preservedGitBlob": "57f1204e87d2fceac667954e7dcbd9d2382686c7"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoConverterTests.cs",
+        "preservedGitBlob": "9772f7cd0b45cf0afc75cf9ef2c934e272ba71a7"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileChunkValidationTests.cs",
+        "preservedGitBlob": "854eaccb013cddfa966b0dad0891b4eeca931343"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoFileTests.cs",
+        "preservedGitBlob": "d2c4616a19efcf661821914a8a11fd9169c6cc43"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoRebuilderTests.cs",
+        "preservedGitBlob": "e25e4816d13c25e3bf07b93857ad8fc171baf6e7"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VideoTestBuilder.cs",
+        "preservedGitBlob": "784ef7bbd6d80fcb61b690a10538381325fd7eb8"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1VlcDecoderTests.cs",
+        "preservedGitBlob": "bfa7a94b1155efb0d474065fbdfe73017017ff76"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoCorpusRecognitionTests.cs",
+        "preservedGitBlob": "2adea8f172bedd85e6f4c8edce023e1d316d380e"
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/VideoOutputStemPlannerTests.cs",
+        "preservedGitBlob": "066fb2eb5634fd257eb72ffa69c1e18f67fcffe8"
+      }
+    ],
+    "parallelTestChangesOutsideScope": [
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1CachedPosterTests.cs",
+        "baselineGitBlob": "cdf4299643bc9c1cb046ee4d7e6542397e1e466b",
+        "candidateGitBlob": "eda2905af62f246e61b427b6d8d398b54dc13694",
+        "owner": "Root cache generalization; outside this parser extraction scope."
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterCacheIdentityTests.cs",
+        "baselineGitBlob": "70ca9ccaaeb71b1e83e4d7ddb23f2574115b8965",
+        "candidateGitBlob": "01411dcd8d1ad2d5bd009f5c06b56e6ba8b81d44",
+        "owner": "Root cache generalization; outside this parser extraction scope."
+      },
+      {
+        "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/Vid1PosterContentHashTests.cs",
+        "baselineGitBlob": "43e9c02cc7826ac2fc312d50b518c8ca6dc0a12a",
+        "candidateGitBlob": "0cc1e75be346e0cfe5c51c516deccb432b715839",
+        "owner": "Root cache generalization; outside this parser extraction scope."
+      }
+    ],
+    "remaining": [
+      "Compile and execute unchanged legacy regression tests and all thirteen new cases.",
+      "Validate actual private STR revisions, full poster lifecycle and decoded image parity in the consumer.",
+      "Measure metadata scan and sorted-dictionary costs before performance acceptance."
+    ]
+  }
+}

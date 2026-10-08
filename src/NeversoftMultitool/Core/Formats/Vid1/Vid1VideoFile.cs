@@ -170,36 +170,59 @@ public sealed class Vid1VideoFile
         return true;
     }
 
+    /// <summary>Resolves existing filename overrides and frame-tag voting without retaining a second tag array.</summary>
+    /// <param name="sourceName">Original input basename or path.</param>
+    /// <param name="frames">Complete parsed frame census.</param>
+    /// <returns>The original variant classification, including long-form tie precedence.</returns>
     private static Vid1VideoVariant ClassifyVariant(string? sourceName, IReadOnlyList<Vid1VideoFrame> frames)
     {
-        if (!string.IsNullOrWhiteSpace(sourceName) &&
-            Path.GetFileNameWithoutExtension(sourceName).Equals("atvi", StringComparison.OrdinalIgnoreCase))
-        {
-            return Vid1VideoVariant.ThawAtvi;
-        }
+        var classifier = new Vid1VariantClassifier(sourceName);
+        foreach (var frame in frames) classifier.Add(frame.Tag16);
+        return classifier.Variant;
+    }
 
-        if (!string.IsNullOrWhiteSpace(sourceName) &&
-            Path.GetFileNameWithoutExtension(sourceName).Equals("intro", StringComparison.OrdinalIgnoreCase))
-        {
-            return Vid1VideoVariant.ThawLongForm;
-        }
+    /// <summary>Parses a previously extent-checked VIDH prefix using the full reader's field validation.</summary>
+    /// <param name="prefix">At least the fixed 32-byte VIDH chunk prefix, including its header.</param>
+    /// <returns>Validated dimensions, count and frame rate without frame payloads.</returns>
+    /// <exception cref="InvalidDataException">The header fields are invalid.</exception>
+    internal static Vid1VideoHeader ReadPosterHeader(byte[] prefix)
+    {
+        var chunk = new Vid1Chunk("VIDH", 0, prefix.Length, prefix.Length);
+        if (!TryParseVideoHeader(prefix, chunk, out var width, out var height, out var count,
+                out var numerator, out var denominator, out var error)) throw new InvalidDataException(error);
+        return new Vid1VideoHeader(width, height, count, numerator, denominator);
+    }
 
-        var tag16Values = frames.Select(static frame => frame.Tag16).ToArray();
-        var longFormCount =
-            tag16Values.Count(static tag16 => tag16 is 0x2002 or 0x4014 or 0x4024 or 0x5014 or 0x5024 or 0x5044);
-        var atviCount = tag16Values.Count(static tag16 => tag16 is 0x4016 or 0x5016 or 0x8026 or 0x8029 or 0x8046);
+    /// <summary>Parses only the first VIDD with the existing parser and creates a one-frame decode document.</summary>
+    /// <param name="header">Validated original header, including its full count used by the caller's census.</param>
+    /// <param name="frameChunk">Complete first VIDD chunk within the poster allocation limit.</param>
+    /// <param name="variant">Classification from the original filename and complete tag census.</param>
+    /// <returns>A single-frame document with original dimensions and rate; it is not a complete video.</returns>
+    /// <exception cref="InvalidDataException">The first frame chunk is invalid.</exception>
+    internal static Vid1VideoFile CreatePosterFrame(Vid1VideoHeader header, byte[] frameChunk, Vid1VideoVariant variant)
+    {
+        int? spritePointCount = null;
+        int? spriteWarpAccuracy = null;
+        var frame = ReadPosterFrame(frameChunk, 0, ref spritePointCount, ref spriteWarpAccuracy);
+        return new Vid1VideoFile(null, header.Width, header.Height, 1, header.FrameRateNumerator,
+            header.FrameRateDenominator, variant, [frame]);
+    }
 
-        if (atviCount > longFormCount && atviCount > 0)
-        {
-            return Vid1VideoVariant.ThawAtvi;
-        }
-
-        if (longFormCount > 0)
-        {
-            return Vid1VideoVariant.ThawLongForm;
-        }
-
-        return Vid1VideoVariant.Unknown;
+    /// <summary>Parses a bounded sequential frame with the existing parser and persistent sprite-header state.</summary>
+    /// <param name="frameChunk">Complete extent-checked VIDD bytes within the caller's allocation limit.</param>
+    /// <param name="frameIndex">Original decode-order index.</param>
+    /// <param name="spritePointCount">Sprite-point state retained across preceding frames.</param>
+    /// <param name="spriteWarpAccuracy">Sprite-warp state retained across preceding frames.</param>
+    /// <returns>The same metadata and compressed windows used by the complete reader.</returns>
+    /// <exception cref="InvalidDataException">The VIDD extent or header is invalid.</exception>
+    internal static Vid1VideoFrame ReadPosterFrame(byte[] frameChunk, int frameIndex,
+        ref int? spritePointCount, ref int? spriteWarpAccuracy)
+    {
+        if (!TryReadChunk(frameChunk, 0, frameChunk.Length, out var chunk, out var error)) throw new InvalidDataException(error);
+        if (chunk.Tag != "VIDD") throw new InvalidDataException("VIDD chunk is missing.");
+        if (!TryParseVideoFrame(frameChunk, chunk, frameIndex, ref spritePointCount, ref spriteWarpAccuracy,
+                out var frame, out error)) throw new InvalidDataException(error);
+        return frame;
     }
 
     private static bool TryParseVideoHeader(

@@ -1,4 +1,29 @@
 <Solution>
-  <Project Path="src/NeversoftMultitool/NeversoftMultitool.csproj" />
-  <Project Path="tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj" />
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="src/NeversoftMultitool/NeversoftMultitool.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
+  <Project Path="tests/NeversoftMultitool.Tests/NeversoftMultitool.Tests.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
+  <Folder Name="/Shared/">
+    <Project Path="shared/Multitool.Shared/third_party/SharpGLTF/SharpGLTF.Core.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Media/Slfx77.Multitool.Media.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Media.Processing/Slfx77.Multitool.Media.Processing.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Slfx77.Multitool.WinUI.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+    </Project>
+  </Folder>
 </Solution>

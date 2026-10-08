@@ -3,8 +3,10 @@
 <UserControl
   x:Class="NeversoftMultitool.AudioConverterTab"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
+    xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
   <UserControl.Resources>
@@ -141,7 +143,6 @@
 
     </local:ExpandableListTemplateSelector>
 
-    <local:TimeSliderValueConverter x:Key="PlaybackTooltipConverter" />
   </UserControl.Resources>
 
   <Grid Padding="16"
@@ -154,15 +155,13 @@
     </Grid.RowDefinitions>
 
     <!-- Header row -->
-    <Grid Grid.Row="0"
+    <Grid x:Name="BrowseHeader" Grid.Row="0"
           Margin="0,0,0,8">
       <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
         <TextBlock
-          Text="Audio Conversion"
-          Style="{StaticResource SubtitleTextBlockStyle}" />
+          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.AudioConversion" />
         <TextBlock
-          Text="Convert ADX, XA, VAB, VAG, KAT, THAW XMA DAT/WAD and FSB3 MP3/XMA banks, PCM, SND, THPS4 PC DEE/SMO, late PS3 .wav.ps3 and Xbox 360 .wav.xen, PSS/PMF soundtracks, VID, standard WAV/WMA, DS SWAV/STRM/HWAS, extensionless Wii DSP-ADPCM, and PSP AT3 audio to WAV; paired SFX cue sheets are applied to their banks"
-          Style="{StaticResource TabSubtitleStyle}" />
+          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.ConvertADXXAVABVAGKATTHAWXMADATWADAndFSB3MP3XMABanksPCMSNDTHPS4PCDEESMOL" />
       </StackPanel>
     </Grid>
 
@@ -176,9 +175,8 @@
 
       <controls:GridSplitter
         Grid.Column="1"
-        Width="8"
-        ResizeBehavior="PreviousAndNext"
-        ResizeDirection="Columns" />
+        Style="{StaticResource MultitoolColumnSplitterStyle}"
+        AutomationProperties.AutomationId="AudioConverterTab.PaneSplitter1" />
 
       <!-- File list card -->
       <Border
@@ -202,10 +200,10 @@
                       Orientation="Horizontal"
                       HorizontalAlignment="Right"
                       Spacing="8">
-            <Button Content="Expand All"
-                    Click="ExpandAll_Click" />
-            <Button Content="Collapse All"
-                    Click="CollapseAll_Click" />
+            <Button
+                    Click="ExpandAll_Click"  loc:LiveText.Keys="Content=UI.ExpandAll" />
+            <Button
+                    Click="CollapseAll_Click"  loc:LiveText.Keys="Content=UI.CollapseAll" />
           </StackPanel>
 
           <!-- Column headers -->
@@ -222,36 +220,29 @@
               <ColumnDefinition Width="90" />
             </Grid.ColumnDefinitions>
             <Button Grid.Column="1"
-                    Content="File Name"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FileName" />
+                    local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
             <Button Grid.Column="2"
-                    Content="Folder"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FolderDisplay" />
+                    local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
             <Button Grid.Column="3"
-                    Content="Format"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="AudioFormat" />
+                    local:FileTableBehavior.SortProperty="AudioFormat"  loc:LiveText.Keys="Content=UI.Format" />
             <Button Grid.Column="4"
-                    Content="Samples"
                     HorizontalContentAlignment="Center"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="SampleCount" />
+                    local:FileTableBehavior.SortProperty="SampleCount"  loc:LiveText.Keys="Content=UI.Samples" />
             <Button Grid.Column="5"
-                    Content="Duration"
                     HorizontalContentAlignment="Right"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="DurationSeconds" />
+                    local:FileTableBehavior.SortProperty="DurationSeconds"  loc:LiveText.Keys="Content=UI.Duration" />
             <Button Grid.Column="6"
-                    Content="Size"
                     HorizontalContentAlignment="Right"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="Size" />
+                    local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
             <Button Grid.Column="7"
-                    Content="Status"
                     Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="Status" />
+                    local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
           </Grid>
 
           <!-- Files ListView -->
@@ -278,27 +269,14 @@
                     Glyph="&#xE8D6;"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
           <TextBlock
-            Text="No directory selected"
             FontSize="18"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextAlignment="Center" />
+            TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
           <TextBlock
-            Text="Select a folder of audio files, a game archive, or an N64 .z64 ROM (effects and fixed cues)"
             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
             TextAlignment="Center"
             TextWrapping="Wrap"
-            MaxWidth="440" />
-          <StackPanel Orientation="Horizontal"
-                      HorizontalAlignment="Center"
-                      Spacing="8">
-            <Button
-              Content="Browse folder..."
-              Click="InputBrowse_Click"
-              Style="{StaticResource AccentButtonStyle}" />
-            <Button
-              Content="Select archive / ROM..."
-              Click="SelectArchive_Click" />
-          </StackPanel>
+            MaxWidth="440"  loc:LiveText.Keys="Text=UI.SelectAFolderOfAudioFilesAGameArchiveOrAnN64Z64ROMEffectsAndFixedCues" />
         </StackPanel>
       </Border>
 
@@ -323,10 +301,9 @@
                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                           HorizontalAlignment="Center" />
                 <TextBlock x:Name="PreviewPlaceholderText"
-                           Text="Click on an entry to preview."
                            FontSize="11"
                            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                           TextAlignment="Center" />
+                           TextAlignment="Center"  loc:LiveText.Keys="Text=UI.ClickOnAnEntryToPreview" />
               </StackPanel>
               <ProgressRing x:Name="PreviewLoading"
                             IsActive="False"
@@ -353,67 +330,7 @@
                      TextAlignment="Center"
                      MaxWidth="264" />
 
-          <!-- Playback position slider -->
-          <Slider x:Name="PlaybackSlider"
-                  Minimum="0"
-                  Maximum="100"
-                  Value="0"
-                  HorizontalAlignment="Stretch"
-                  Margin="0,4,0,0"
-                  ThumbToolTipValueConverter="{StaticResource PlaybackTooltipConverter}"
-                  ValueChanged="PlaybackSlider_ValueChanged" />
-
-          <!-- Time display -->
-          <Grid Margin="0,-8,0,0">
-            <TextBlock x:Name="CurrentTimeText"
-                       Text="00:00"
-                       FontSize="11"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                       HorizontalAlignment="Left" />
-            <TextBlock x:Name="TotalTimeText"
-                       Text="00:00"
-                       FontSize="11"
-                       Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                       HorizontalAlignment="Right" />
-          </Grid>
-
-          <!-- Transport controls -->
-          <StackPanel Orientation="Horizontal"
-                      HorizontalAlignment="Center"
-                      Spacing="8">
-            <Button x:Name="StopButton"
-                    Click="StopButton_Click"
-                    Padding="8"
-                    MinWidth="0"
-                    IsEnabled="False"
-                    ToolTipService.ToolTip="Stop">
-              <FontIcon FontSize="14" Glyph="&#xE71A;" />
-            </Button>
-            <Button x:Name="PlayPauseButton"
-                    Click="PlayPauseButton_Click"
-                    Padding="8"
-                    MinWidth="0"
-                    IsEnabled="False"
-                    Style="{StaticResource AccentButtonStyle}"
-                    ToolTipService.ToolTip="Play">
-              <FontIcon x:Name="PlayPauseIcon" FontSize="16" Glyph="&#xE768;" />
-            </Button>
-            <FontIcon FontSize="14"
-                      Glyph="&#xE767;"
-                      Margin="8,0,0,0"
-                      VerticalAlignment="Center"
-                      Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <!--  No initial Value: it is applied from UserSettings in the
-                  constructor, and a XAML Value would fire ValueChanged during
-                  InitializeComponent before that.  -->
-            <Slider x:Name="VolumeSlider"
-                    Width="100"
-                    Minimum="0"
-                    Maximum="100"
-                    VerticalAlignment="Center"
-                    ToolTipService.ToolTip="Volume"
-                    ValueChanged="VolumeSlider_ValueChanged" />
-          </StackPanel>
+          <playback:NativeMediaPreview x:Name="AudioPlayer" AutomationProperties.AutomationId="Audio.Playback" Height="72" IsAudioOnly="True" />
 
           <!-- Error display -->
           <TextBlock x:Name="PreviewErrorText"
@@ -434,7 +351,6 @@
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
@@ -443,62 +359,60 @@
       </Grid.ColumnDefinitions>
 
       <TextBlock Grid.Row="0" Grid.Column="0"
-                 Text="Input:"
-                 Style="{StaticResource IoLabelStyle}" />
+                 Style="{StaticResource IoLabelStyle}"
+                 Visibility="Collapsed"  loc:LiveText.Keys="Text=UI.Input" />
       <TextBox x:Name="InputPathText"
+               Grid.Row="0" Grid.Column="1"
+               IsReadOnly="True"
+               Style="{StaticResource IoTextBoxStyle}"
+               Visibility="Collapsed" />
+      <StackPanel Grid.Row="0" Grid.Column="2"
+                  Style="{StaticResource IoButtonsPanelStyle}"
+                  Visibility="Collapsed">
+        <Button
+                MinWidth="120"
+                Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
+        <Button
+                MinWidth="120"
+                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectArchiveROM" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="0" Grid.Column="0"
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Output" />
+      <TextBox x:Name="OutputPathText"
                Grid.Row="0" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
       <StackPanel Grid.Row="0" Grid.Column="2"
                   Style="{StaticResource IoButtonsPanelStyle}">
-        <Button Content="Browse folder..."
+        <Button
                 MinWidth="120"
-                Click="InputBrowse_Click" />
-        <Button Content="Select archive / ROM..."
-                MinWidth="120"
-                Click="SelectArchive_Click" />
-      </StackPanel>
-
-      <TextBlock Grid.Row="1" Grid.Column="0"
-                 Text="Output:"
-                 Style="{StaticResource IoLabelStyle}" />
-      <TextBox x:Name="OutputPathText"
-               Grid.Row="1" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
-      <StackPanel Grid.Row="1" Grid.Column="2"
-                  Style="{StaticResource IoButtonsPanelStyle}">
-        <Button Content="Browse folder..."
-                MinWidth="120"
-                Click="OutputBrowse_Click" />
+                Click="OutputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <Button
           x:Name="CancelButton"
-          Content="Cancel"
           MinWidth="120"
           Click="CancelButton_Click"
-          Visibility="Collapsed" />
+          Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
         <Button
           x:Name="ConvertButton"
-          Content="Convert"
           Click="ConvertButton_Click"
           IsEnabled="False"
           MinWidth="120"
-          Style="{StaticResource AccentButtonStyle}" />
+          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
       </StackPanel>
 
-      <TextBlock Grid.Row="2" Grid.Column="0"
-                 Text="VAB Rate:"
-                 Style="{StaticResource IoLabelStyle}" />
+      <TextBlock Grid.Row="1" Grid.Column="0"
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.VABRate" />
       <ComboBox x:Name="VabSampleRateCombo"
-                Grid.Row="2" Grid.Column="1"
+                Grid.Row="1" Grid.Column="1"
                 HorizontalAlignment="Left"
                 VerticalAlignment="Center"
                 MinWidth="200"
                 SelectedIndex="0">
-        <ComboBoxItem x:Name="VabAutoRateItem" Content="Auto (detected)" />
-        <ComboBoxItem Content="11025 Hz" />
-        <ComboBoxItem Content="22050 Hz" />
-        <ComboBoxItem Content="44100 Hz" />
+        <ComboBoxItem x:Name="VabAutoRateItem"  loc:LiveText.Keys="Content=UI.AutoDetected" />
+        <ComboBoxItem  loc:LiveText.Keys="Content=UI.11025Hz" />
+        <ComboBoxItem  loc:LiveText.Keys="Content=UI.22050Hz" />
+        <ComboBoxItem  loc:LiveText.Keys="Content=UI.44100Hz" />
       </ComboBox>
     </Grid>
 

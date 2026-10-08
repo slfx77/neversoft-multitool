@@ -2,6 +2,8 @@ using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats.Video;
 using Spectre.Console;
+using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.CLI;
 
@@ -46,6 +48,14 @@ public static class SfdCommand
         return command;
     }
 
+    /// <summary>Preserves SFD command preflights and reporting while executing the shared sequential job.</summary>
+    /// <param name="input">The top-level input directory.</param>
+    /// <param name="output">The existing output-directory option.</param>
+    /// <param name="verbose">Enables unchanged per-file probe or failure messages.</param>
+    /// <param name="convertOverride">The existing synchronous test seam, bypassing executable discovery.</param>
+    /// <param name="cancellationToken">Cancels preflight, conversion and reporting with its original identity.</param>
+    /// <returns>Zero for empty or successful input, one for preflight or per-item failures.</returns>
+    /// <exception cref="OperationCanceledException">The command was canceled; prior outputs are retained.</exception>
     internal static int Execute(
         string input,
         string output,
@@ -101,8 +111,6 @@ public static class SfdCommand
             }
         }
 
-        var converter = convertOverride ?? ConvertWithFfmpeg;
-
         cancellationToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(output);
         cancellationToken.ThrowIfCancellationRequested();
@@ -112,13 +120,14 @@ public static class SfdCommand
         var totalConverted = 0;
         var totalFailed = 0;
 
-        foreach (var file in sfdFiles)
+        var request = new SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>(
+            sfdFiles.Select(file => new VideoConversionRequest(new FileSystemAssetSource(file),
+                Path.GetFileName(file), Path.GetFileName(file), output)),
+            completed: completed =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            var file = completed.Input.Source.FileSystemPath!;
             var filename = Markup.Escape(Path.GetFileName(file));
-            var result = converter(file, output, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-
+            var result = completed.Result;
             if (result.Success)
             {
                 totalConverted++;
@@ -143,7 +152,11 @@ public static class SfdCommand
                         $"  {filename}: [red]{Markup.Escape(error)}[/]");
                 }
             }
-        }
+        });
+        VideoConversionOperations.Create(convertOverride).ExecuteAsync<
+            SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>,
+            IReadOnlyList<SequentialOperationItemResult<VideoConversionRequest, SfdConvertResult>>>(
+            VideoConversionOperations.BatchId, request, cancellationToken).GetAwaiter().GetResult();
 
         cancellationToken.ThrowIfCancellationRequested();
         stopwatch.Stop();
@@ -183,14 +196,4 @@ public static class SfdCommand
             .ToArray();
     }
 
-    private static SfdConvertResult ConvertWithFfmpeg(
-        string file,
-        string destination,
-        CancellationToken cancellationToken)
-    {
-        return SfdConverter.ConvertToMp4(
-            file,
-            destination,
-            cancellationToken: cancellationToken);
-    }
 }

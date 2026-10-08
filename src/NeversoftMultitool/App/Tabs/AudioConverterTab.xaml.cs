@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Slfx77.Multitool.WinUI.Playback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
@@ -27,8 +27,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private readonly List<AudioFileEntry> _parentFiles = [];
     private readonly Dictionary<AudioPreviewCacheKey, string> _previewCache = [];
 
-    // Playback
-    private readonly TimeSliderValueConverter _sliderTooltipConverter;
 
     // Temp file cache
     private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "AudioPreview");
@@ -40,11 +38,9 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     private string _outputDir = "";
     private bool _outputManuallySet;
     private DebouncedAction? _persistVolume;
-    private DispatcherTimer? _positionTimer;
     private CancellationTokenSource? _previewCts;
+    private long _previewRequestVersion;
     private CancellationTokenSource _scanCts = new();
-    private bool _suppressVolumeEvents;
-    private bool _updatingSlider;
 
     public AudioConverterTab()
     {
@@ -52,21 +48,16 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         FilesListView.ItemsSource = _items;
         Unloaded += AudioConverterTab_Unloaded;
 
-        _sliderTooltipConverter = (TimeSliderValueConverter)Resources["PlaybackTooltipConverter"];
-
-        // Applying the persisted volume fires ValueChanged; it must not write
-        // the same value straight back (Changed listeners re-probe Blender).
-        _suppressVolumeEvents = true;
-        VolumeSlider.Value = UserSettings.PlayerVolume * 100;
-        _suppressVolumeEvents = false;
-
-        // One settings write per gesture: every UserSettings write fires the
-        // global Changed event, whose listeners re-probe Blender and rebuild
-        // the Meshes tab's animation list — per-tick writes stutter the drag.
-        _persistVolume = new DebouncedAction(
-            DispatcherQueue,
-            TimeSpan.FromMilliseconds(400),
-            () => UserSettings.PlayerVolume = VolumeSlider.Value / 100.0);
+        AudioPlayer.Volume = UserSettings.PlayerVolume;
+        _persistVolume = new DebouncedAction(DispatcherQueue, TimeSpan.FromMilliseconds(400),
+            () =>
+            {
+                if (!_disposed)
+                {
+                    UserSettings.PlayerVolume = AudioPlayer.Volume;
+                }
+            });
+        AudioPlayer.VolumeChanged += OnPlaybackVolumeChanged;
 
         // Reclaim preview WAVs left behind if a previous session crashed
         // before Dispose could clean the temp root.
@@ -83,6 +74,19 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    internal Task ResetExploreAsync()
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+        BeginAudioScan();
+        UpdateUiState();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Detaches selection callbacks before releasing playback and clearing its source rows.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -91,6 +95,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         }
 
         _disposed = true;
+        FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
         _scanCts.Cancel();
         _scanCts.Dispose();
         ReleaseN64Sessions();
@@ -98,6 +103,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         Unloaded -= AudioConverterTab_Unloaded;
         CancelAudioMetadataProbe();
         ClearPreview();
+        AudioPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
+        AudioPlayer.Dispose();
         _conversionController.Dispose();
         _previewCache.Clear();
         _items.Clear();
@@ -117,14 +124,23 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null || _disposed)
+        if (path is not null && MainWindow.Instance is { } window)
+        {
+            await window.OpenExploreSourceAsync(path, false);
+        }
+    }
+
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreFolderAsync(string path)
+    {
+        if (_disposed)
         {
             return;
         }
-
         var token = BeginAudioScan();
 
         _inputDir = path;
@@ -229,14 +245,23 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         StartAudioMetadataProbe();
     }
 
+    /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path == null || _disposed)
+        if (path is not null && MainWindow.Instance is { } window)
+        {
+            await window.OpenExploreSourceAsync(path, true);
+        }
+    }
+
+    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
+    internal async Task LoadExploreArchiveAsync(string path)
+    {
+        if (_disposed)
         {
             return;
         }
-
         var token = BeginAudioScan();
 
         _inputDir = Path.GetDirectoryName(path) ?? "";
@@ -966,12 +991,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     /// </summary>
     private int GetSelectedVabSampleRate()
     {
-        var selected = (VabSampleRateCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
-        return selected switch
+        return VabSampleRateCombo.SelectedIndex switch
         {
-            "11025 Hz" => 11025,
-            "22050 Hz" => 22050,
-            "44100 Hz" => 44100,
+            1 => 11025,
+            2 => 22050,
+            3 => 44100,
             _ => 0
         };
     }
@@ -982,7 +1006,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
     /// </summary>
     private async Task UpdateDetectedVabRateAsync(AudioFileEntry parent)
     {
-        if (parent.AudioFormat != "VAB")
+        if (_disposed || parent.AudioFormat != "VAB")
         {
             return;
         }
@@ -992,7 +1016,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
             return;
         }
 
-        if (!ReferenceEquals(FilesListView.SelectedItem, parent))
+        if (_disposed || !ReferenceEquals(FilesListView.SelectedItem, parent))
         {
             return;
         }
@@ -1028,8 +1052,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     // ── Audio Preview ────────────────────────────────────────────────────
 
+    /// <summary>Prepares the current row while ignoring callbacks after pane retirement.</summary>
+    /// <param name="sender">The native source table.</param>
+    /// <param name="e">The current selection notification.</param>
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         var selectedItem = FilesListView.SelectedItem;
 
         switch (selectedItem)
@@ -1068,6 +1099,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
     private void ShowParentInfo(AudioFileEntry parent)
     {
+        if (_disposed)
+        {
+            return;
+        }
         ClearPreview(); // Cancel any child decode before showing a non-playing parent.
         PreviewPlaceholderText.Visibility = Visibility.Collapsed;
         PreviewFileNameText.Text = parent.FileName;
@@ -1079,22 +1114,29 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         };
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
-        PlayPauseButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
-        PlaybackSlider.Value = 0;
-        CurrentTimeText.Text = "00:00";
-        TotalTimeText.Text = "00:00";
+
         PreviewErrorText.Visibility = Visibility.Collapsed;
     }
 
     private async Task LoadAudioPreview(IListEntry item)
     {
+        if (_disposed)
+        {
+            return;
+        }
+        var requestVersion = ++_previewRequestVersion;
+        long? autoplayVersion = AudioPlayer.IsPresentationActive ? AudioPlayer.PresentationVersion : null;
         var previousPreviewCts = _previewCts;
         if (previousPreviewCts != null)
         {
             _previewCts = null;
             await previousPreviewCts.CancelAsync();
             previousPreviewCts.Dispose();
+        }
+
+        if (_disposed || requestVersion != _previewRequestVersion || !ReferenceEquals(FilesListView.SelectedItem, item))
+        {
+            return;
         }
 
         var cts = new CancellationTokenSource();
@@ -1111,11 +1153,6 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         PreviewLoading.IsActive = true;
         AudioIcon.Visibility = Visibility.Collapsed;
         PreviewErrorText.Visibility = Visibility.Collapsed;
-        PlayPauseButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
-        PlaybackSlider.Value = 0;
-        CurrentTimeText.Text = "00:00";
-        TotalTimeText.Text = "00:00";
 
         // The selected VAB rate is part of the cache identity — without it,
         // changing the rate would replay a stale WAV converted at the old one.
@@ -1201,8 +1238,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
                 AudioIcon.Visibility = Visibility.Visible;
                 PreviewErrorText.Text = $"Unsupported preview: {ex.Message}";
                 PreviewErrorText.Visibility = Visibility.Visible;
-                PlayPauseButton.IsEnabled = false;
-                StopButton.IsEnabled = false;
+
                 return;
             }
             catch (Exception ex)
@@ -1240,7 +1276,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
 
         if (wavPath != null && File.Exists(wavPath))
         {
-            StartPlayback(wavPath);
+            StartPlayback(wavPath, autoplayVersion);
         }
         else
         {
@@ -1249,185 +1285,48 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         }
     }
 
-    private void StartPlayback(string wavPath)
+    /// <summary>Plays the existing decoded WAV through the stock WinUI media controls.</summary>
+    private void StartPlayback(string wavPath, long? autoplayVersion)
     {
+        if (_disposed)
+        {
+            return;
+        }
         StopPlayback();
-
         _mediaPlayer = new MediaPlayer
         {
             Source = MediaSource.CreateFromUri(new Uri(wavPath)),
             IsLoopingEnabled = false,
-            Volume = VolumeSlider.Value / 100.0
+            Volume = AudioPlayer.Volume
         };
-        _mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
-        _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
-
-        _positionTimer?.Stop();
-        _positionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
-        _positionTimer.Tick += PositionTimer_Tick;
-
-        _mediaPlayer.Play();
-        _positionTimer.Start();
-        PlayPauseButton.IsEnabled = true;
-        StopButton.IsEnabled = true;
-        UpdatePlayPauseIcon(true);
-    }
-
-    private void StopPlayback()
-    {
-        if (_positionTimer != null)
-        {
-            _positionTimer.Stop();
-            _positionTimer.Tick -= PositionTimer_Tick;
-            _positionTimer = null;
-        }
-
-        if (_mediaPlayer != null)
-        {
-            _mediaPlayer.MediaEnded -= MediaPlayer_MediaEnded;
-            _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
-            _mediaPlayer.Pause();
-            _mediaPlayer.Source = null;
-            _mediaPlayer.Dispose();
-            _mediaPlayer = null;
-        }
-
-        UpdatePlayPauseIcon(false);
-        _updatingSlider = true;
-        PlaybackSlider.Value = 0;
-        _updatingSlider = false;
-        _sliderTooltipConverter.DurationSeconds = 0;
-        CurrentTimeText.Text = "00:00";
-    }
-
-    private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_mediaPlayer == null)
-        {
-            return;
-        }
-
-        var session = _mediaPlayer.PlaybackSession;
-        if (session.PlaybackState == MediaPlaybackState.Playing)
-        {
-            _mediaPlayer.Pause();
-            _positionTimer?.Stop();
-            UpdatePlayPauseIcon(false);
-        }
-        else
+        AudioPlayer.SetPlayer(_mediaPlayer);
+        if (AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion)
         {
             _mediaPlayer.Play();
-            _positionTimer?.Start();
-            UpdatePlayPauseIcon(true);
         }
     }
 
-    private void StopButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Detaches shared observers before releasing the page-owned native player and its source.</summary>
+    private void StopPlayback()
     {
-        if (_mediaPlayer == null)
+        AudioPlayer.SetPlayer(null);
+        if (_mediaPlayer is null)
         {
             return;
         }
-
         _mediaPlayer.Pause();
-        _mediaPlayer.PlaybackSession.Position = TimeSpan.Zero;
-        _positionTimer?.Stop();
-        UpdatePlayPauseIcon(false);
-        _updatingSlider = true;
-        PlaybackSlider.Value = 0;
-        _updatingSlider = false;
-        CurrentTimeText.Text = "00:00";
+        _mediaPlayer.Source = null;
+        _mediaPlayer.Dispose();
+        _mediaPlayer = null;
     }
 
-    private void MediaPlayer_MediaEnded(MediaPlayer sender, object args)
-    {
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_disposed || !ReferenceEquals(_mediaPlayer, sender))
-            {
-                return;
-            }
+    /// <summary>Debounces changes from the attached native player into the existing workflow volume preference.</summary>
+    private void OnPlaybackVolumeChanged(object? sender, double volume) => _persistVolume?.Invoke();
 
-            _positionTimer?.Stop();
-            UpdatePlayPauseIcon(false);
-            _updatingSlider = true;
-            PlaybackSlider.Value = 100;
-            _updatingSlider = false;
-        });
-    }
-
-    private void MediaPlayer_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
-    {
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_disposed || !ReferenceEquals(_mediaPlayer, sender))
-            {
-                return;
-            }
-
-            _positionTimer?.Stop();
-            UpdatePlayPauseIcon(false);
-            PreviewErrorText.Text = $"Playback error: {args.ErrorMessage}";
-            PreviewErrorText.Visibility = Visibility.Visible;
-        });
-    }
-
-    private void PositionTimer_Tick(object? sender, object e)
-    {
-        if (_mediaPlayer == null)
-        {
-            return;
-        }
-
-        var session = _mediaPlayer.PlaybackSession;
-        var duration = session.NaturalDuration;
-        if (duration.TotalSeconds > 0)
-        {
-            _updatingSlider = true;
-            PlaybackSlider.Value = session.Position.TotalSeconds / duration.TotalSeconds * 100;
-            _updatingSlider = false;
-            _sliderTooltipConverter.DurationSeconds = duration.TotalSeconds;
-            CurrentTimeText.Text = FormatTime(session.Position);
-            TotalTimeText.Text = FormatTime(duration);
-        }
-    }
-
-    private void PlaybackSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_updatingSlider || _mediaPlayer == null)
-        {
-            return;
-        }
-
-        var duration = _mediaPlayer.PlaybackSession.NaturalDuration;
-        if (duration.TotalSeconds > 0)
-        {
-            var newPosition = TimeSpan.FromSeconds(e.NewValue / 100.0 * duration.TotalSeconds);
-            _mediaPlayer.PlaybackSession.Position = newPosition;
-        }
-    }
-
-    private void UpdatePlayPauseIcon(bool isPlaying)
-    {
-        PlayPauseIcon.Glyph = isPlaying ? "\uE769" : "\uE768";
-    }
-
-    private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_mediaPlayer != null)
-        {
-            _mediaPlayer.Volume = e.NewValue / 100.0;
-        }
-
-        // Applying the persisted value at startup must not write it back.
-        if (!_suppressVolumeEvents)
-        {
-            _persistVolume?.Invoke();
-        }
-    }
 
     private void ClearPreview()
     {
+        _previewRequestVersion++;
         StopPlayback();
         _previewCts?.Cancel();
         _previewCts?.Dispose();
@@ -1435,19 +1334,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable
         PreviewPlaceholderText.Visibility = Visibility.Visible;
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
-        PlayPauseButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
+
         PreviewFileNameText.Text = "";
         PreviewInfoText.Text = "";
         PreviewErrorText.Visibility = Visibility.Collapsed;
-        CurrentTimeText.Text = "00:00";
-        TotalTimeText.Text = "00:00";
-        PlaybackSlider.Value = 0;
-    }
 
-    private static string FormatTime(TimeSpan ts)
-    {
-        return AudioConverterTabOperations.FormatTime(ts);
     }
 
     private void AudioConverterTab_Unloaded(object sender, RoutedEventArgs e)

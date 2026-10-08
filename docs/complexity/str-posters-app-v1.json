@@ -1,0 +1,700 @@
+{
+  "createdUtc": "2026-09-13T20:02:30.435346+00:00",
+  "baseCommit": "75840e23e63f11ba863551312ff6d1cf7905d698",
+  "scope": "Changed MDEC cancellation/browser callables plus all authored STR poster adapter/test callables in eight files. Unchanged methods preserved separately; not full-program review closure.",
+  "callableCount": 31,
+  "callables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "DecodeFrame",
+      "kind": "method_declaration",
+      "line": 18,
+      "lfNormalizedCallableSha256": "e06c370f5e310fd6c3927f38df0d6729bfb8fd60e323ae7b8d3b6160fa2dc0f3",
+      "bodySha256": "99529befc6a1390a068c165d0d52f529b8cf15861a7398653eb0f10f10bd4a6b",
+      "time": "O(P) + H",
+      "auxiliarySpace": "O(P) + H",
+      "assumptionsAndExternalCosts": "P = width*height plus macroblock padding, positive admitted dimensions. Six fixed 8x8 blocks per macroblock; each block advances at most64 coefficient positions before EOB/error. Table lookup, fixed-size IDCT and color work are bounded per pixel. Caller retains compressed bytes. Legacy3-argument overload delegates with None. New4-argument overload adds only cancellation checks; dimensions/overflow admission remain the calling workflow responsibility. STR poster profile admits axis<=2048 and P<=1048576 before allocation. H = one-time table initialization, allocation/GC and exception costs; token checks do not cancel synchronous allocation.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "DecodeFrame",
+      "kind": "method_declaration",
+      "line": 29,
+      "lfNormalizedCallableSha256": "723eae6347f6642109dcebd5ff9508c8918c89eaf458ce8f4c90b13d02e5ff62",
+      "bodySha256": "2aa51f418f1b3e0e8636f12c9ccfe6b28231022fe75ff73096d5b7b51ec2ca17",
+      "time": "O(P) + H",
+      "auxiliarySpace": "O(P) + H",
+      "assumptionsAndExternalCosts": "P = width*height plus macroblock padding, positive admitted dimensions. Six fixed 8x8 blocks per macroblock; each block advances at most64 coefficient positions before EOB/error. Table lookup, fixed-size IDCT and color work are bounded per pixel. Caller retains compressed bytes. Legacy3-argument overload delegates with None. New4-argument overload adds only cancellation checks; dimensions/overflow admission remain the calling workflow responsibility. STR poster profile admits axis<=2048 and P<=1048576 before allocation. H = one-time table initialization, allocation/GC and exception costs; token checks do not cancel synchronous allocation.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "YCbCrToRgb",
+      "kind": "method_declaration",
+      "line": 315,
+      "lfNormalizedCallableSha256": "6995d3fd9a03fbbe68c59adfc19ad38c9a81e8ae4255a274d0cd48638c2a71c5",
+      "bodySha256": "a38b558943c963ce0fd9fe6c4a0e6511be4a301f0f81ad353f870c0feb3f5f11",
+      "time": "O(P) + H",
+      "auxiliarySpace": "O(P) + H",
+      "assumptionsAndExternalCosts": "P = output pixels. Original fixed-point conversion and clipping remain unchanged; one cooperative token check per row and at allocation/return boundaries. Caller-owned planes excluded; RGB output3P included. H = allocation/GC.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "StrPosterSource",
+      "kind": "constructor_declaration",
+      "line": 22,
+      "lfNormalizedCallableSha256": "4574f5cb67792189017a3abac831776d770a043cadd303fa3af3a97006648762",
+      "bodySha256": "f0e371c18032ec7b505fd2a1289567dd7fbc9f09c0126ff654b99a754dafaf73",
+      "time": "O(S log C) + IO + H",
+      "auxiliarySpace": "O(C) + H",
+      "assumptionsAndExternalCosts": "S = sectors scanned; C<=65536 distinct ushort chunk indices in one group. Constructor recognition scans at most16 headers, then complete-frame census plus independent timing-prefix/audio-presence scans. No payload allocation or full-movie index. Profile rejects complete frames>16MiB or dimensions outside2048/1048576pixels. IO = synchronous seeks/short reads with cooperative cancellation, H = allocation/GC.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "CanSeek",
+      "kind": "expression-property-getter",
+      "line": 32,
+      "lfNormalizedCallableSha256": "903b9fee138509b61cf4d54102087dd2b345f8a0e3d402367cf94e65b8cb7f51",
+      "bodySha256": null,
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Fixed fields and Int128 rational arithmetic; actual frame/sector counts bounded by long stream length. Dispose releases references without closing the borrowed stream; H = future GC. Access serialized by caller, and source bytes remain stable.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "Duration",
+      "kind": "expression-property-getter",
+      "line": 34,
+      "lfNormalizedCallableSha256": "d6567f465abde815e59dc26215ebe8b7cbb121238c6e1ff904e5db384f37ffdd",
+      "bodySha256": null,
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Fixed fields and Int128 rational arithmetic; actual frame/sector counts bounded by long stream length. Dispose releases references without closing the borrowed stream; H = future GC. Access serialized by caller, and source bytes remain stable.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "ReadAsync",
+      "kind": "method_declaration",
+      "line": 41,
+      "lfNormalizedCallableSha256": "dd748ec2b5fb714caa8736979854dac71625c3a92a5febb3a7f3a3440dc27584",
+      "bodySha256": "d61d4ebd3ba5377df99a713bf875d38c1b746b123f3bae7d9751cf9b8bc65ebb",
+      "time": "O(Sr log C + B + P) + IO + H",
+      "auxiliarySpace": "O(C + B + P) + H",
+      "assumptionsAndExternalCosts": "Sr = remaining headers up to the next complete frame, C<=65536 chunk records, B<=16MiB selected compressed frame, P<=1048576 pixels. Only selected frame is assembled and MDEC-decoded. RGB3P and owned RGBA4P coexist with codec planes; shared fitting is outside this method. Active failures fault cursor until successful seek/reset. H = allocation/GC; synchronous IO checks cancellation between bounded reads, not inside OS calls.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "SeekAsync",
+      "kind": "method_declaration",
+      "line": 84,
+      "lfNormalizedCallableSha256": "602249af0d8bc385a9f0b5cff6cf3b4600a655467029065b0300ee5d1c411051",
+      "bodySha256": "e33fc17949127e3e3ed919dbe7af4fd9f604c7c388d2c67283a9bf0a7a8f9c8c",
+      "time": "O(Sk log C) + IO + H",
+      "auxiliarySpace": "O(C) + H",
+      "assumptionsAndExternalCosts": "Sk = sector prefix through the selected complete-frame ordinal; reset then metadata-only skipping, no earlier decode or compressed payload buffers. C<=65536 records with one output chunk array. Exact floored tick inverse uses Int128 and positive-end EOF. Pre-canceled/invalid calls leave cursor state untouched. H includes allocation/GC; IO includes synchronous seek/read. Faulted intermediate state requires reset.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "GetTime",
+      "kind": "method_declaration",
+      "line": 124,
+      "lfNormalizedCallableSha256": "0a48d75db20222b9c126102465254ebc097c23794c00c4d31c657c603d42373e",
+      "bodySha256": "c2f2b66bbbe2fcfb80221ec24ba07a99d35773692a2d3324beb78f7bb84ebd67",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Fixed fields and Int128 rational arithmetic; actual frame/sector counts bounded by long stream length. Dispose releases references without closing the borrowed stream; H = future GC. Access serialized by caller, and source bytes remain stable.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "name": "DisposeAsync",
+      "kind": "method_declaration",
+      "line": 133,
+      "lfNormalizedCallableSha256": "cfdc5d6d7f24442dc6666e8a3c90f71aca0bed0d4589e76454cd282b1fb40922",
+      "bodySha256": "a61b602bc065d239097b9e3a29d358149904e441850bc9a889fa47a2bc0e3cbf",
+      "time": "O(1) + H",
+      "auxiliarySpace": "O(1)",
+      "assumptionsAndExternalCosts": "Fixed fields and Int128 rational arithmetic; actual frame/sector counts bounded by long stream length. Dispose releases references without closing the borrowed stream; H = future GC. Access serialized by caller, and source bytes remain stable.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrCachedPoster.cs",
+      "lfNormalizedSourceSha256": "94f61878d77d97e7ba7e859f689a14b0326faeef4afd11b797c2e07bdda6e234",
+      "name": "ReadAsync",
+      "kind": "method_declaration",
+      "line": 23,
+      "lfNormalizedCallableSha256": "e92eb690adb6d7fa57508320d1f795ffe32934a81d896d8812d9ab9eb00f5c27",
+      "bodySha256": "25807430c24d3463ade4a4574ac444290d2c571e7a4b01c956c7c372b906e789",
+      "time": "O(F + L + S log C + B + P + O) + CACHE + IO + H",
+      "auxiliarySpace": "O(64KiB + C + B + P + O) + CACHE + H",
+      "assumptionsAndExternalCosts": "F = whole source bytes hashed with64KiB buffer; L source/path/name identity text. Shared handles exact identity, validation, optional persistent storage and protected input. Miss adds STR census and selected-frame decode as DecodeAsync. Non-Windows temp disk<=512MiB per request separately from512MiB per-app cache quota; no whole-input RAM copy. CACHE catalog/pruning/serialization and IO/GC are external explicit costs.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrCachedPoster.cs",
+      "lfNormalizedSourceSha256": "94f61878d77d97e7ba7e859f689a14b0326faeef4afd11b797c2e07bdda6e234",
+      "name": "ValidateAsync",
+      "kind": "method_declaration",
+      "line": 32,
+      "lfNormalizedCallableSha256": "27b44da9c4eacd808f713fd718838e0c15310df8466863b30cc1e32348f0a162",
+      "bodySha256": "bfa1b248991ffae3bc20c8a563343bdf35779cb94b04fa1637d66efb83b6b8df",
+      "time": "O(1) + IO + H",
+      "auxiliarySpace": "O(1) + H",
+      "assumptionsAndExternalCosts": "At most16 sector headers plus fixed layout prefix through the one maintained STR reader. Validates protected input before shared cache lookup. Borrowed stream remains owned by Shared; no decode or complete-frame census. IO/GC/cancellation boundaries explicit.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrCachedPoster.cs",
+      "lfNormalizedSourceSha256": "94f61878d77d97e7ba7e859f689a14b0326faeef4afd11b797c2e07bdda6e234",
+      "name": "DecodeAsync",
+      "kind": "method_declaration",
+      "line": 42,
+      "lfNormalizedCallableSha256": "bc6b307e54bd1e2fd2aff1207023fe39a2a4e62fd719884cf87428fd26446112",
+      "bodySha256": "c2ea1ae18bd97de494dcec44edf21e3d5fa300bfaea5e6d3664ed357607b7012",
+      "time": "O(S log C + B + P + O) + IO + H",
+      "auxiliarySpace": "O(C + B + P + O) + H",
+      "assumptionsAndExternalCosts": "Delegates to strict StrPosterSource metadata census, rational default seek and one selected-frame decode, then shared fitting. S sectors, C<=65536, B<=16MiB, P<=1048576, O fitted pixels<=requested bound<=2048 each axis. Source duration determines10percent capped at1second. Callback disposes adapter, not borrowed input. No fallback black success on malformed MDEC.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "ReplaceItemsAsync",
+      "kind": "method_declaration",
+      "line": 89,
+      "lfNormalizedCallableSha256": "1b3c7474f437814dc468b0db7ffb2ec2d85aac5a9f07ec73ce6db9a7fd1455cb",
+      "bodySha256": "7d11f9bc88ceec5b4940f616d60d40071d893fea688f96b442a07a9bf08246de",
+      "time": "O(N + L) + FILTER + RETIRE + H",
+      "auxiliarySpace": "O(N + L) + FILTER + RETIRE + H",
+      "assumptionsAndExternalCosts": "N old/new tiles, L combined filename lengths and fixed decoder option text. Existing source lease/worker lifecycle, shared search projection and current mode semantics remain unchanged. Changed admission calls SupportsPoster for loose files only. H = binding/event/layout/scheduling, FILTER = existing filtering/sorting, RETIRE = awaited worker/source cleanup; no thumbnail decode on UI thread.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "ReadPoster",
+      "kind": "method_declaration",
+      "line": 126,
+      "lfNormalizedCallableSha256": "0403812d99900e8671ac56e6699d921e61bbea83bd4a182dee70cf85c2afd8ee",
+      "bodySha256": "de3afea72a5063dc67f43e117024e28f626a3e8f44acc1dea2cfe07129643708",
+      "time": "O(F + L) + DECODE + CACHE + IO + H",
+      "auxiliarySpace": "O(64KiB + L) + DECODE + CACHE + H",
+      "assumptionsAndExternalCosts": "Runs on existing dedicated worker, selects actual STR or VID1 adapter by extension, then shared cache producer validates content. F bytes hashed; L path/identity text. DECODE explicit bounded adapter profile: STR selected16MiB/1048576pixels and metadataC<=65536; VID1 existing256compressedframe profile. Cache/temp quotas unchanged. Unsupported profile/permissions return no artwork; malformed data still reaches shared worker failure handling. No UI wait in callbacks.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "SupportsPoster",
+      "kind": "method_declaration",
+      "line": 144,
+      "lfNormalizedCallableSha256": "c6ed28e131c7bc4d920fc6675553923436a03ebd256e2322778bbd2bb6f83d20",
+      "bodySha256": "6ee49b4eb45cdcb23ae0adb73d235682e09e8fb8f30e4a2222a3a05abbb137f1",
+      "time": "O(L)",
+      "auxiliarySpace": "O(L)",
+      "assumptionsAndExternalCosts": "L = original filename length; Path.GetExtension scans suffix and returns its string. Ordinal case-insensitive comparisons admit only vid/str. No filesystem or decoder access.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterFixture.cs",
+      "lfNormalizedSourceSha256": "26e776c02c3951d0b9a2b86fec45644f77276601052e91191fbb8419a12fac24",
+      "name": "Frame",
+      "kind": "method_declaration",
+      "line": 12,
+      "lfNormalizedCallableSha256": "e11f11337d3af2341a54878d29b1d819703f4bea3f1278b6059242862b5673ed",
+      "bodySha256": "d74a56635c068aebd7f38c154871fd55eea1e9e7669e81bd65f4a95f6826dafd",
+      "time": "O(M)",
+      "auxiliarySpace": "O(M)",
+      "assumptionsAndExternalCosts": "M=ceil(width/16)*ceil(height/16) macroblocks; six12bitDC/EOB blocks each. Independent test encoder writes fixed little-endian words; no production parser reused. Inputs are small positive fixture dimensions.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterFixture.cs",
+      "lfNormalizedSourceSha256": "26e776c02c3951d0b9a2b86fec45644f77276601052e91191fbb8419a12fac24",
+      "name": "Video",
+      "kind": "method_declaration",
+      "line": 41,
+      "lfNormalizedCallableSha256": "b482fd0ffbff79e9b7016082a07d789ecec6bb44cad2685168828c691ae51ec7",
+      "bodySha256": "d7a4951295701718b2fdc10c20e23d56229e8265d60c4a09c2db36c286722af1",
+      "time": "O(F)",
+      "auxiliarySpace": "O(F)",
+      "assumptionsAndExternalCosts": "F fixture frames; exactly10sectors per frame, constant bytes per sector. Complete synthetic input allocated intentionally by tests, independent payload/frame timing and optional RIFF wrapper. Frame helper cost constant16x16 per frame.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCancellationTests.cs",
+      "lfNormalizedSourceSha256": "c82fcc327786ab0dc7ed978ed21605bcc5d08b1566f3f13fe304c5b42c8a43fb",
+      "name": "CancellationPrecedesPayloadParsingAndAllocation",
+      "kind": "method_declaration",
+      "line": 9,
+      "lfNormalizedCallableSha256": "546e20e0e195b60b0516a847e876042e48fafcf946ac037aa45b9375f44e8a3c",
+      "bodySha256": "fc8ac9b21247d04f2bf51b450eb7e2b91607b51faf279344792b5d5baf5d0005",
+      "time": "O(1) + ASSERT",
+      "auxiliarySpace": "O(1) + ASSERT",
+      "assumptionsAndExternalCosts": "Fixed corrupt headers and pre-canceled token; expected errors occur before codec allocations. Does not exercise cancellation during native runtime decoding. ASSERT = xUnit exception capture/assertion costs; UNRUN.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCancellationTests.cs",
+      "lfNormalizedSourceSha256": "c82fcc327786ab0dc7ed978ed21605bcc5d08b1566f3f13fe304c5b42c8a43fb",
+      "name": "OriginalSignatureAndCancelableOverloadPreservePixels",
+      "kind": "method_declaration",
+      "line": 20,
+      "lfNormalizedCallableSha256": "98052ce020022eff8836f160ecd88a64f64abc7a970769205fee6dee318e46a9",
+      "bodySha256": "0b3c72011e0cec98adff6a38b20e8569631ec0a00de9885449bde174f57dbd1b",
+      "time": "O(P) + ASSERT",
+      "auxiliarySpace": "O(P) + ASSERT",
+      "assumptionsAndExternalCosts": "Independent synthetic DC fixture plus two production decode calls at fixed16x16/13x17 dimensions; verifies analytical128/160 exact RGB and retained method-group signature. Not independently executed; equality between current overloads is supplementary, not historical compiled pixel evidence.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCancellationTests.cs",
+      "lfNormalizedSourceSha256": "c82fcc327786ab0dc7ed978ed21605bcc5d08b1566f3f13fe304c5b42c8a43fb",
+      "name": "CorruptionDiagnosticIsUnchanged",
+      "kind": "method_declaration",
+      "line": 34,
+      "lfNormalizedCallableSha256": "9cea7efa2c62af7309e4dd058ea4ba78e042e1c1471f78b8b44e40f52f2344e8",
+      "bodySha256": "dfa9ad3d84fe7805fc3a815f98c3c2c2f850f7b3462cdcdb3bd3f0292b9b11ed",
+      "time": "O(1) + ASSERT",
+      "auxiliarySpace": "O(1) + ASSERT",
+      "assumptionsAndExternalCosts": "Fixed corrupt headers and pre-canceled token; expected errors occur before codec allocations. Does not exercise cancellation during native runtime decoding. ASSERT = xUnit exception capture/assertion costs; UNRUN.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "SharedDefaultSelectsTimedFrameAndOwnsFittedPixels",
+      "kind": "method_declaration",
+      "line": 11,
+      "lfNormalizedCallableSha256": "e69092c8d219bf275ad59961a08fea447d029c8e2f4602de26e955837e9c30a2",
+      "bodySha256": "95e6d8ec981548124a0a070dc9ad0fb3663b72f866efa0aab5923c56b1178ce9",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "SharedDefaultUsesOneSecondCap",
+      "kind": "method_declaration",
+      "line": 29,
+      "lfNormalizedCallableSha256": "87099d193a7a0397b6c40e4b00cd497041f7e45349d83ba38d2c0257a8db1579",
+      "bodySha256": "a1aab5b5a67d38f5eed1d7180c8e0c478914ceb20633015d97bd7ad30212a09b",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "SeekAndReadUseIdenticalTickBoundaries",
+      "kind": "method_declaration",
+      "line": 40,
+      "lfNormalizedCallableSha256": "2d5090d55a315285613164a5937e09393d67f7b5daf8014c1036e648bc85173a",
+      "bodySha256": "daba1fb4038213064ff951da021d5435f8b28c0244366056e21c87999c90e25b",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "InterruptedReadRequiresResetAndLeavesInputBorrowed",
+      "kind": "method_declaration",
+      "line": 62,
+      "lfNormalizedCallableSha256": "feb82bde52302094aaae5684f279319e8ce59eede3a3db9b045b7a63f2e29130",
+      "bodySha256": "6551e81df3d2f69777c47088405b972d51b8fa98ac702ce15d0c55a00d722f3e",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "InvalidOrPreCanceledSeekPreservesPosition",
+      "kind": "method_declaration",
+      "line": 78,
+      "lfNormalizedCallableSha256": "a782080faf2514109f84fa353b6b6c8c861a13dc51062f0caaf5c24d3a535038",
+      "bodySha256": "7f0f77fb756a8674db4531aa0fe122c0de1a6c3a47b9dccc5c40c3840b43f2b9",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "CorruptSelectedFrameDoesNotBecomeBlackSuccess",
+      "kind": "method_declaration",
+      "line": 92,
+      "lfNormalizedCallableSha256": "0910e332192086227e43d4b26db94b8b14bb648b558561aab95fb1a3ce03fcf5",
+      "bodySha256": "d06ff47ff12dd9991b0332af4d73e7aa883bc09c41e509e4c320a0a53eab79bb",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "name": "AssertColor",
+      "kind": "method_declaration",
+      "line": 102,
+      "lfNormalizedCallableSha256": "6130f8959301418fa1fea428ea0204d19d01c88d2b7f39dee63a2a17af0edad7",
+      "bodySha256": "16b78762a52da0b266cc5a078509132f5ac8fb049de87875a385c1ed3364ed2d",
+      "time": "O(P)",
+      "auxiliarySpace": "O(1) + ASSERT",
+      "assumptionsAndExternalCosts": "P = returned RGBA pixels, direct per-channel assertions; ASSERT = testing-framework diagnostic allocation only on failure.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrCachedPosterTests.cs",
+      "lfNormalizedSourceSha256": "fd7a5ef8ce9c5adec5b28fd2ba14cf4ce9e4d3a5d1946f401a8028e8598478ed",
+      "name": "StrAndVid1ShareStorageWithoutSharingPixels",
+      "kind": "method_declaration",
+      "line": 11,
+      "lfNormalizedCallableSha256": "712633a2af907193f5efd9286b08018ec3a457d0b65bf5ccf73307f7a8807600",
+      "bodySha256": "88ae39eb6f4e3f890ef71f54fa0a3ff9ed1ad1bb113d35f40029a6b3196bf795",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrCachedPosterTests.cs",
+      "lfNormalizedSourceSha256": "fd7a5ef8ce9c5adec5b28fd2ba14cf4ce9e4d3a5d1946f401a8028e8598478ed",
+      "name": "InvalidSelectedFrameIsNotPersisted",
+      "kind": "method_declaration",
+      "line": 35,
+      "lfNormalizedCallableSha256": "bac4c6a5160d4fa64dff2177a57f0ffe3a236282eb3fe90975d04c60789d5bb6",
+      "bodySha256": "d674af55a166b24ad11e6676da1c18a12a89a89c9fed5d1e01e42667b00dc154",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrCachedPosterTests.cs",
+      "lfNormalizedSourceSha256": "fd7a5ef8ce9c5adec5b28fd2ba14cf4ce9e4d3a5d1946f401a8028e8598478ed",
+      "name": "UnavailableStoragePreservesStrictPoster",
+      "kind": "method_declaration",
+      "line": 48,
+      "lfNormalizedCallableSha256": "2da8a43c7b2b64540f4809e993bb23ee079a9794d69516411fd3647a58527bda",
+      "bodySha256": "90eccc99adb7cf5b663b7d27acaa148812c4817b1078904207e58a02b6ef383f",
+      "time": "O(S log C + B + P + O) + TEST + IO",
+      "auxiliarySpace": "O(F + C + B + P + O) + TEST",
+      "assumptionsAndExternalCosts": "Small fixed synthetic movie (20 or160frames) and bounded production poster operations. F=allocated fixture bytes, S=visited sectors, C chunk metadata, B selected payload, P decoded pixels, O fitted output. Cache tests include whole-file hashing/disk storage and enumeration of test-owned entries; no parallel outside inputs. TEST=xUnit/scheduling/assertion and fixture setup/cleanup; IO=temporary files/short-read stream wrappers. Cases remain UNRUN, no runtime allocation/timing acceptance inferred.",
+      "reviewStatus": "source-reviewed; SDK, new tests and native GUI execution UNRUN"
+    }
+  ],
+  "files": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "length": 14774,
+      "workingTreeSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "candidateGitBlob": "e6b3b3d17117a46fb3fde7a8cd79a37a9fb389d8",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrPosterSource.cs",
+      "length": 7344,
+      "workingTreeSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "lfNormalizedSourceSha256": "f882e75df5ace7741617a718f39c38bd4b5aedcbe7a387504e3d4165862adff4",
+      "candidateGitBlob": "3003d838af5a61be0bc0416b236533907cfa0d48",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/StrCachedPoster.cs",
+      "length": 3348,
+      "workingTreeSha256": "94f61878d77d97e7ba7e859f689a14b0326faeef4afd11b797c2e07bdda6e234",
+      "lfNormalizedSourceSha256": "94f61878d77d97e7ba7e859f689a14b0326faeef4afd11b797c2e07bdda6e234",
+      "candidateGitBlob": "bafe8bcede043be21d05eb86b7e44ffa1ae0f159",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "length": 16160,
+      "workingTreeSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "candidateGitBlob": "9c1ea7446169e3ed4372e2cb1a5a5ac2f4e91ee1",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 171,
+          "byteLength": 0
+        },
+        {
+          "node": "identifier",
+          "line": 26,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterFixture.cs",
+      "length": 4074,
+      "workingTreeSha256": "26e776c02c3951d0b9a2b86fec45644f77276601052e91191fbb8419a12fac24",
+      "lfNormalizedSourceSha256": "26e776c02c3951d0b9a2b86fec45644f77276601052e91191fbb8419a12fac24",
+      "candidateGitBlob": "ab92ac3d40e26c3f18fe08adfb4cd583fecf1cab",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/MdecCancellationTests.cs",
+      "length": 2022,
+      "workingTreeSha256": "c82fcc327786ab0dc7ed978ed21605bcc5d08b1566f3f13fe304c5b42c8a43fb",
+      "lfNormalizedSourceSha256": "c82fcc327786ab0dc7ed978ed21605bcc5d08b1566f3f13fe304c5b42c8a43fb",
+      "candidateGitBlob": "532f3dd3dc1864856f4fad8f38c15bbf1c203c57",
+      "parserFlags": [
+        {
+          "node": "identifier",
+          "line": 15,
+          "byteLength": 0
+        }
+      ],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrPosterSourceTests.cs",
+      "length": 5656,
+      "workingTreeSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "lfNormalizedSourceSha256": "f1dd27d1325922ebdc20f71f73d4253f6558d4f23fd385db9dee86285b5369d0",
+      "candidateGitBlob": "6b40fa8568fb90df87853aab0928f4adc0785342",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    },
+    {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Video/StrCachedPosterTests.cs",
+      "length": 3455,
+      "workingTreeSha256": "fd7a5ef8ce9c5adec5b28fd2ba14cf4ce9e4d3a5d1946f401a8028e8598478ed",
+      "lfNormalizedSourceSha256": "fd7a5ef8ce9c5adec5b28fd2ba14cf4ce9e4d3a5d1946f401a8028e8598478ed",
+      "candidateGitBlob": "03136527ece7f3f96f028dd7632e2d21932ad946",
+      "parserFlags": [],
+      "parserLimitation": "Zero-width identifier flags occur for valid empty collection expressions; no compiler or generated-binding validation."
+    }
+  ],
+  "unchangedPriorCallables": [
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "DecodeBlock",
+      "kind": "method_declaration",
+      "line": 126,
+      "lfNormalizedCallableSha256": "97b96a84869e230380980c47677e7dcd8b3cb7e29b9f6d76425d50e39b4e1d42",
+      "bodySha256": "5310a98fb6abc3da30b270257a6fccacf9d8197eee2c97141245a785c4728878"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "Idct",
+      "kind": "method_declaration",
+      "line": 214,
+      "lfNormalizedCallableSha256": "1cfcb1505bb598e0d277b247e9c7f5791c5e66a0b3dcc210b49bfc24fed0f509",
+      "bodySha256": "2a3ef91d15d8c957d786e06bab88a6a189c5d9ecadecfc74b7e1fcea6850fbc7"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "Idct1D",
+      "kind": "method_declaration",
+      "line": 229,
+      "lfNormalizedCallableSha256": "b713f0df799dbbd4184339a001a11f29854eec5717ac1e266220d45bc3375569",
+      "bodySha256": "78f2962cbd02184cfb07c846c837ea0d32b8c98cb2df00f232b203ac66b67301"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "WriteChromaBlock",
+      "kind": "method_declaration",
+      "line": 278,
+      "lfNormalizedCallableSha256": "25dfc9cdfe5c50ecbd356acd15c410a835f3478c16bc626b1f8f55c0e65a0024",
+      "bodySha256": "38f50d840abbace7e2ba6d2910b8a680c9269a35a12f5fdd9c3efeef7f6a520f"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "WriteLumaBlock",
+      "kind": "method_declaration",
+      "line": 291,
+      "lfNormalizedCallableSha256": "6fac30ee7b3af138c52cb458d69e0258549ec1a5645e3ede91e75d6337ffca68",
+      "bodySha256": "209d8b4a6ffbf02e259f64f80a9c0ba445696e025ebd8bd815247408499d1504"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "ShrRound",
+      "kind": "method_declaration",
+      "line": 352,
+      "lfNormalizedCallableSha256": "1d16236194b1ef7eb972da69ac0baba7f286f3e13f22cf2e5b6ad6ba99cbad25",
+      "bodySha256": "11542f376f950fa02c0ad92bd6d24ba7e5592400eb052c466bf0544e45286f52"
+    },
+    {
+      "path": "src/NeversoftMultitool/Core/Formats/Video/MdecDecoder.cs",
+      "lfNormalizedSourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+      "name": "Clamp",
+      "kind": "method_declaration",
+      "line": 363,
+      "lfNormalizedCallableSha256": "3dec0a7c25fb4b926862de3ebd04d75c2e8e26ed2e00cbf31419d83a2fe661eb",
+      "bodySha256": "f6f0428c0e42a4a79ef8a50be92884309a690af0e831369168d5680c21f91355"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "VideoBrowserPresentation",
+      "kind": "constructor_declaration",
+      "line": 41,
+      "lfNormalizedCallableSha256": "43cff5bd6c60cd85d9f0b1fc8818a4f4e1cf95653d9b75815e48c9396e2989a8",
+      "bodySha256": "3d11132bf12dde470d1033f8b427678c2da2c267fcfa31da47d0eb6afc566819"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "InitializeAsync",
+      "kind": "method_declaration",
+      "line": 62,
+      "lfNormalizedCallableSha256": "90d7d12815b8ef8fa3cd0b666ed9fbd835ad3ee16578b9a454aaf681da14e199",
+      "bodySha256": "c483d518df7b26c4433e3b63517418bf7f867ff181f985212505f3b3198fe8d0"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "ConfigureThumbnailCache",
+      "kind": "method_declaration",
+      "line": 76,
+      "lfNormalizedCallableSha256": "b115cd158486b18009fc835851586545eb6997b641e639866173c046129e1373",
+      "bodySha256": "398a148f4ba17fb4272f4fd642716f9192d2bb869f33f0fa19d333d850be0e20"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "OnThumbnailRequested",
+      "kind": "method_declaration",
+      "line": 154,
+      "lfNormalizedCallableSha256": "e370fe5783346ed57ed41f927e9c236d72800a7524d7d075c0ef66eeedbf68ca",
+      "bodySha256": "266419d00db194131cbc30bdee89f0388dc7bfed834ac9c1880f020a219bbe4c"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "ClearAsync",
+      "kind": "method_declaration",
+      "line": 162,
+      "lfNormalizedCallableSha256": "c4ce164ee88fce28093f76c5547855cf00d550bfadf33b52ad9e56bda00712a2",
+      "bodySha256": "e070cd5b76e28189561126a80c05ff2f69f1c2ac1abdaee27213937033023b93"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "RetireSourceAsync",
+      "kind": "method_declaration",
+      "line": 190,
+      "lfNormalizedCallableSha256": "0715f12f9a0c09e4ec2ca9c755fcef8c20afab5c3235a59668a2c6f528b301a5",
+      "bodySha256": "34b7166eee247576a56627f64df61ca5b426a5926fcddf2d8e7210a68aabdaa7"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "SearchFields",
+      "kind": "method_declaration",
+      "line": 211,
+      "lfNormalizedCallableSha256": "61ee79e2ba26140913488e6011a05c3869cd088142c83b550bebea9062fc52cd",
+      "bodySha256": "18375b2a634cfecfb7bfd39421a8860a5e7a730f0af5bc46b1a6556c7c28fb19"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "OnSearchChanged",
+      "kind": "method_declaration",
+      "line": 217,
+      "lfNormalizedCallableSha256": "96a994ea3482b2d48a7b05a75e6e686cfdf5572e2a3218bce4b889e1c1ea1af9",
+      "bodySha256": "7e7699f752175cf03e0e388098ff66b6efd364b4c705b3869ccaa71e9e25e470"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "RestoreFocusedSelection",
+      "kind": "method_declaration",
+      "line": 226,
+      "lfNormalizedCallableSha256": "fc3ee1935de4ba85135000011a0dd5f60e8d7f895176e71f31c9c6b8f08ed53c",
+      "bodySha256": "b3385c9d4dd442a90c73801ed3c3d37aa808e17f34379d787819386996972024"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "OnSelectionChanged",
+      "kind": "method_declaration",
+      "line": 236,
+      "lfNormalizedCallableSha256": "73eb6c48aa1b5822cdfee97cc2d698ed40ee664381a4cabfa113c7815c205716",
+      "bodySha256": "60aa1458c803f4976e2f72f1c2d8abb71d9220cbc7bb40534f61a9e5033178ed"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "OnLanguageChanged",
+      "kind": "method_declaration",
+      "line": 247,
+      "lfNormalizedCallableSha256": "c214a838254961b7bc933c074bac0158f2c2da9cd6c6713aa3e20c3a6e925016",
+      "bodySha256": "8e1a9560c8f7fd2193296c247a276e8bf1a4f1eda5d1f5cb808ebdeda4f28734"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "DisposeAsync",
+      "kind": "method_declaration",
+      "line": 257,
+      "lfNormalizedCallableSha256": "247ffbae6b0dfdc4ca055555167c6c19d6feefe561d626d097220c58ece36b32",
+      "bodySha256": "f51b6aa787cf6918e557e522bfb0f981c0b0bbef211e16757d55b75fff3b1604"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "CompleteDisposalAsync",
+      "kind": "method_declaration",
+      "line": 269,
+      "lfNormalizedCallableSha256": "fe13878a5c0f559b4b3e012208256abffc219c8f9960caccc6fd617c1cc2e4f9",
+      "bodySha256": "f98b9965d7dc3e8a03fad5ed4e101103a8b285248e693624f1b7bef5cb6ae6c5"
+    },
+    {
+      "path": "src/NeversoftMultitool/App/Tabs/VideoBrowserPresentation.cs",
+      "lfNormalizedSourceSha256": "4a585760f948480aad8db2747cab5e09fcf66524e9a26bcb2e0701a084690da3",
+      "name": "DisposeCoreAsync",
+      "kind": "method_declaration",
+      "line": 277,
+      "lfNormalizedCallableSha256": "969826641434a8729d783ec5fd6ed0c8187db6aae760e8b3838a3dc88034ee62",
+      "bodySha256": "2638bfb5944e593a5afa27d9952f0d3f634886c12794405f0c73e2a844b4a03e"
+    }
+  ],
+  "mdecCorrespondence": {
+    "status": "full original non-comment token stream equal after explicit cancellation-only reversal",
+    "sourceSha256": "341e0d16ba90e5372e6f844a501e1ef447615187c3a56e6b7d1b16d9dde2d1a7",
+    "priorSourceSha256": "675d922ca2dec630b5f6f7ded919a6c1f210954448565c77cd2f4b84356ca321",
+    "sdkExecuted": false
+  },
+  "generatedAccounting": "Static readonly STR cache policy initialization and compiler-generated async state machines/closures accounted separately. Existing MDEC imported arithmetic/provenance retained. No new framework or decoder implementation copied into Shared."
+}

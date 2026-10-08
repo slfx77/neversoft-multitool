@@ -3,7 +3,9 @@
 <UserControl
   x:Class="NeversoftMultitool.LevelsTab"
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:images="using:Slfx77.Multitool.WinUI.Images"
   xmlns:local="using:NeversoftMultitool"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -17,15 +19,13 @@
     </Grid.RowDefinitions>
 
     <!-- Header row -->
-    <Grid Grid.Row="0"
+    <Grid x:Name="BrowseHeader" Grid.Row="0"
           Margin="0,0,0,8">
       <StackPanel Style="{StaticResource TabHeaderStackPanelStyle}">
         <TextBlock
-          Text="Levels"
-          Style="{StaticResource SubtitleTextBlockStyle}" />
+          Style="{StaticResource SubtitleTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Levels" />
         <TextBlock
-          Text="Browse world-scale content: fly or walk a level in 3D, or view it as it was authored, and export either to PNG"
-          Style="{StaticResource TabSubtitleStyle}" />
+          Style="{StaticResource TabSubtitleStyle}"  loc:LiveText.Keys="Text=UI.BrowseWorldScaleContentFlyOrWalkALevelIn3DOrViewItAsItWasAuthoredAndExpo" />
       </StackPanel>
     </Grid>
 
@@ -43,15 +43,13 @@
       <controls:GridSplitter
         x:Name="LeftSplitter"
         Grid.Column="1"
-        Width="8"
-        ResizeBehavior="PreviousAndNext"
-        ResizeDirection="Columns" />
+        Style="{StaticResource MultitoolColumnSplitterStyle}"
+        AutomationProperties.AutomationId="LevelsTab.PaneSplitter1" />
       <controls:GridSplitter
         x:Name="RightSplitter"
         Grid.Column="3"
-        Width="8"
-        ResizeBehavior="PreviousAndNext"
-        ResizeDirection="Columns" />
+        Style="{StaticResource MultitoolColumnSplitterStyle}"
+        AutomationProperties.AutomationId="LevelsTab.PaneSplitter2" />
 
       <!-- Left: level list -->
       <Grid Grid.Column="0">
@@ -75,16 +73,14 @@
                           Orientation="Horizontal"
                           Padding="0,0,8,4"
                           Spacing="8">
-                <Button Content="Select all"
-                        Click="FilesSelectAll_Click" />
-                <Button Content="Select none"
-                        Click="FilesSelectNone_Click" />
+                <Button
+                        Click="FilesSelectAll_Click"  loc:LiveText.Keys="Content=UI.SelectAll" />
+                <Button
+                        Click="FilesSelectNone_Click"  loc:LiveText.Keys="Content=UI.SelectNone" />
                 <TextBox x:Name="FilesFilterBox"
                          MinWidth="180"
                          VerticalAlignment="Center"
-                         PlaceholderText="Filter level names"
-                         TextChanged="FilesFilterBox_TextChanged"
-                         AutomationProperties.Name="Filter level names" />
+                         TextChanged="FilesFilterBox_TextChanged"  loc:LiveText.Keys="PlaceholderText=UI.FilterLevelNames;AutomationProperties.Name=UI.FilterLevelNames" />
               </StackPanel>
 
               <Grid Grid.Row="1"
@@ -99,29 +95,24 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="" />
                 <Button Grid.Column="1"
-                        Content="Level"
                         Margin="8,0,0,0"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        local:FileTableBehavior.SortProperty="RelativePath" />
+                        local:FileTableBehavior.SortProperty="RelativePath"  loc:LiveText.Keys="Content=UI.Level" />
                 <Button Grid.Column="2"
-                        Content="Format"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        local:FileTableBehavior.SortProperty="Format" />
+                        local:FileTableBehavior.SortProperty="Format"  loc:LiveText.Keys="Content=UI.Format" />
                 <Button Grid.Column="3"
-                        Content="Meshes"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        local:FileTableBehavior.SortProperty="MeshCount" />
+                        local:FileTableBehavior.SortProperty="MeshCount"  loc:LiveText.Keys="Content=Explore.Meshes" />
                 <Button Grid.Column="4"
-                        Content="Triangles"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        local:FileTableBehavior.SortProperty="TriangleCount" />
+                        local:FileTableBehavior.SortProperty="TriangleCount"  loc:LiveText.Keys="Content=UI.Triangles" />
                 <Button Grid.Column="5"
-                        Content="Status"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        local:FileTableBehavior.SortProperty="Status" />
+                        local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
               </Grid>
 
               <ListView
@@ -197,32 +188,22 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               <TextBlock
                 x:Name="EmptyStateTitle"
-                Text="No levels loaded"
                 FontSize="18"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                TextAlignment="Center" />
+                TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoLevelsLoaded" />
               <TextBlock
                 x:Name="EmptyStateDetail"
-                Text="Select a folder (scanned recursively) or a game archive. Level geometry, object banks and their companions are resolved automatically; characters and props open in Meshes &amp; Characters."
                 Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                 TextAlignment="Center"
                 TextWrapping="Wrap"
-                MaxWidth="440" />
+                MaxWidth="440"  loc:LiveText.Keys="Text=UI.SelectAFolderScannedRecursivelyOrAGameArchiveLevelGeometryObjectBanksAnd" />
               <StackPanel Orientation="Horizontal"
                           HorizontalAlignment="Center"
                           Spacing="8">
                 <Button
-                  Content="Browse folder..."
-                  Click="InputBrowse_Click"
-                  Style="{StaticResource AccentButtonStyle}" />
-                <Button
-                  Content="Select archive..."
-                  Click="SelectArchive_Click" />
-                <Button
                   x:Name="GoToModelsButton"
-                  Content="Open Meshes &amp; Characters"
                   Visibility="Collapsed"
-                  Click="GoToModels_Click" />
+                  Click="GoToModels_Click"  loc:LiveText.Keys="Content=UI.OpenMeshesCharacters" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -243,9 +224,7 @@
             MinWidth="0"
             MinHeight="0"
             Background="Transparent"
-            BorderThickness="0"
-            ToolTipService.ToolTip="Expand the level list"
-            AutomationProperties.Name="Expand level list">
+            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.ExpandTheLevelList;AutomationProperties.Name=UI.ExpandLevelList" >
             <FontIcon Glyph="&#xE76C;" FontSize="12" />
           </Button>
         </Border>
@@ -280,9 +259,7 @@
             MinWidth="0"
             MinHeight="0"
             Background="Transparent"
-            BorderThickness="0"
-            ToolTipService.ToolTip="Collapse the level list"
-            AutomationProperties.Name="Collapse level list">
+            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.CollapseTheLevelList;AutomationProperties.Name=UI.CollapseLevelList" >
             <FontIcon Glyph="&#xE76B;" FontSize="12" />
           </Button>
 
@@ -299,9 +276,7 @@
                       MinWidth="180"
                       VerticalAlignment="Center"
                       Visibility="Collapsed"
-                      SelectionChanged="LayerCombo_SelectionChanged"
-                      AutomationProperties.Name="Level image layer"
-                      ToolTipService.ToolTip="Which picture of the level to show. Artwork is what the game draws; the collision views show the surface the engine actually skates on." />
+                      SelectionChanged="LayerCombo_SelectionChanged"  loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer;ToolTipService.ToolTip=UI.WhichPictureOfTheLevelToShowArtworkIsWhatTheGameDrawsTheCollisionViewsSh" />
           </StackPanel>
 
           <Button
@@ -313,15 +288,13 @@
             MinWidth="0"
             MinHeight="0"
             Background="Transparent"
-            BorderThickness="0"
-            ToolTipService.ToolTip="Collapse the side panel"
-            AutomationProperties.Name="Collapse side panel">
+            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.CollapseTheSidePanel;AutomationProperties.Name=UI.CollapseSidePanel" >
             <FontIcon Glyph="&#xE76C;" FontSize="12" />
           </Button>
         </Grid>
 
         <Grid Grid.Row="1">
-          <local:ImagePreviewControl x:Name="ImageViewer" Visibility="Collapsed" />
+          <images:ImagePreviewControl FilteringEnabled="True" x:Name="ImageViewer" Visibility="Collapsed" />
           <local:ModelViewerControl x:Name="ModelViewer" />
         </Grid>
       </Grid>
@@ -353,20 +326,16 @@
               <StackPanel Spacing="12" Padding="0,0,8,8">
                 <CheckBox
                   x:Name="DisplayIncludeLevelObjectsCheckbox"
-                  Content="Include level objects"
                   MinWidth="0"
                   IsChecked="True"
                   Visibility="Collapsed"
-                  ToolTipService.ToolTip="Include authored objects from the level's companion object file"
-                  Click="DisplayIncludeLevelObjectsCheckbox_Click" />
+                  Click="DisplayIncludeLevelObjectsCheckbox_Click"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromTheLevelSCompanionObjectFile" />
                 <CheckBox
                   x:Name="DisplayIncludeCollisionOverlayCheckbox"
-                  Content="Show collision overlay"
                   MinWidth="0"
                   IsChecked="False"
                   Visibility="Collapsed"
-                  ToolTipService.ToolTip="Overlay a proven inline or exact-owner collision surface"
-                  Click="DisplayIncludeCollisionOverlayCheckbox_Click" />
+                  Click="DisplayIncludeCollisionOverlayCheckbox_Click"  loc:LiveText.Keys="Content=UI.ShowCollisionOverlay;ToolTipService.ToolTip=UI.OverlayAProvenInlineOrExactOwnerCollisionSurface" />
                 <Grid x:Name="WorldzoneViewportSettingsSection"
                       ColumnSpacing="8"
                       RowSpacing="8"
@@ -379,26 +348,24 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
                   <TextBlock Grid.Row="0" Grid.Column="0"
-                             Text="Lighting"
                              VerticalAlignment="Center"
-                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
                   <ComboBox x:Name="WorldzoneTimeCombo"
                             Grid.Row="0" Grid.Column="1"
                             HorizontalAlignment="Stretch"
                             SelectedIndex="0"
                             SelectionChanged="WorldzoneTimeCombo_SelectionChanged">
-                    <ComboBoxItem Content="Day" Tag="day" />
-                    <ComboBoxItem Content="Night" Tag="night" />
+                    <ComboBoxItem Tag="day"  loc:LiveText.Keys="Content=UI.Day" />
+                    <ComboBoxItem Tag="night"  loc:LiveText.Keys="Content=UI.Night" />
                   </ComboBox>
                 </Grid>
 
-                <TextBlock Text="Visibility"
+                <TextBlock
                            Margin="0,8,0,0"
-                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                           Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Visibility" />
                 <TextBlock x:Name="DisplayEmptyText"
-                           Text="Select a level to see its display options."
                            TextWrapping="Wrap"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.SelectALevelToSeeItsDisplayOptions" />
                 <ItemsControl x:Name="VisibilityGroupsList" />
               </StackPanel>
             </ScrollViewer>
@@ -408,28 +375,24 @@
                           Grid.Row="1"
                           VerticalScrollBarVisibility="Auto">
               <StackPanel Spacing="12" Padding="0,0,8,8">
-                <TextBlock Text="Convert"
-                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock
+                           Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Convert" />
                 <CheckBox
                   x:Name="ExportIncludeLevelObjectsCheckbox"
-                  Content="Include level objects"
                   MinWidth="0"
                   IsChecked="True"
-                  Visibility="Collapsed"
-                  ToolTipService.ToolTip="Include authored objects from companion object files in exported output" />
+                  Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromCompanionObjectFilesInExportedOutput" />
                 <CheckBox
                   x:Name="ExportIncludeCollisionOverlayCheckbox"
-                  Content="Include collision overlay"
                   MinWidth="0"
                   IsChecked="False"
-                  Visibility="Collapsed"
-                  ToolTipService.ToolTip="Include a translucent proven inline or exact-owner collision surface in converted and rendered output" />
+                  Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeCollisionOverlay;ToolTipService.ToolTip=UI.IncludeATranslucentProvenInlineOrExactOwnerCollisionSurfaceInConvertedAn" />
                 <StackPanel x:Name="WorldzoneExportSettingsSection"
                             Spacing="8"
                             Visibility="Collapsed">
-                  <TextBlock Text="Worldzone"
+                  <TextBlock
                              FontWeight="SemiBold"
-                             Margin="0,4,0,0" />
+                             Margin="0,4,0,0"  loc:LiveText.Keys="Text=UI.Worldzone" />
                   <Grid ColumnSpacing="8" RowSpacing="8">
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto" />
@@ -440,81 +403,68 @@
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Row="0" Grid.Column="0"
-                               Text="Lighting"
                                VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
                     <ToggleSwitch x:Name="ExportWorldzoneNightToggle"
                                   Grid.Row="0" Grid.Column="1"
                                   OffContent="Day"
                                   OnContent="Night"
                                   IsOn="False" />
                     <TextBlock Grid.Row="1" Grid.Column="0"
-                               Text="Scale"
                                VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Scale" />
                     <TextBox x:Name="WorldzoneScaleText"
                              Grid.Row="1" Grid.Column="1"
                              Text="1" />
                   </Grid>
                 </StackPanel>
                 <CheckBox x:Name="ExportGlbCheckbox"
-                          Content="glTF (.glb)"
                           IsChecked="True"
-                          Click="ExportFormatCheckbox_Changed" />
+                          Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.GlTFGlb" />
                 <Grid>
                   <CheckBox x:Name="ExportBlendCheckbox"
-                            Content="Blender (.blend)"
-                            Click="ExportFormatCheckbox_Changed" />
+                            Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.BlenderBlend" />
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button x:Name="ConvertButton"
-                          Content="Convert"
                           IsEnabled="False"
                           Click="Convert_Click"
-                          Style="{StaticResource AccentButtonStyle}" />
+                          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
                   <Button x:Name="CancelButton"
-                          Content="Cancel"
                           IsEnabled="False"
-                          Click="Cancel_Click" />
+                          Click="Cancel_Click"  loc:LiveText.Keys="Content=UI.Cancel" />
                 </StackPanel>
 
                 <StackPanel x:Name="RenderSettingsPanel" Spacing="12">
-                  <TextBlock Text="Render"
-                             Margin="0,8,0,0"
-                             Style="{StaticResource BodyStrongTextBlockStyle}" />
                   <TextBlock
-                    Text="A level has no natural front, so the shot is named by compass direction. Straight down flattens every wall, which is why isometric is the default."
+                             Margin="0,8,0,0"
+                             Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Render" />
+                  <TextBlock
                     FontSize="11"
                     TextWrapping="Wrap"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ALevelHasNoNaturalFrontSoTheShotIsNamedByCompassDirectionStraightDownFla" />
                   <ComboBox x:Name="ProjectionCombo"
-                            Header="Projection"
                             HorizontalAlignment="Stretch"
-                            SelectionChanged="ProjectionCombo_SelectionChanged"
-                            AutomationProperties.Name="Projection" />
+                            SelectionChanged="ProjectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Projection;AutomationProperties.Name=UI.Projection" />
                   <ComboBox x:Name="DirectionCombo"
-                            Header="Direction"
                             HorizontalAlignment="Stretch"
-                            SelectionChanged="DirectionCombo_SelectionChanged"
-                            AutomationProperties.Name="Direction" />
+                            SelectionChanged="DirectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Direction;AutomationProperties.Name=UI.Direction" />
                   <NumberBox x:Name="RenderSizeBox"
-                             Header="Long edge (px)"
                              Minimum="64"
                              Maximum="4096"
                              Value="1536"
                              SmallChange="64"
                              LargeChange="512"
                              SpinButtonPlacementMode="Inline"
-                             ValueChanged="RenderSizeBox_ValueChanged" />
+                             ValueChanged="RenderSizeBox_ValueChanged"  loc:LiveText.Keys="Header=UI.LongEdgePx" />
                   <TextBlock x:Name="OutputSizeText"
                              FontSize="11"
                              TextWrapping="Wrap"
                              Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
                 <Button x:Name="RenderPngButton"
-                        Content="Export render as PNG..."
                         IsEnabled="False"
-                        Click="RenderPng_Click" />
+                        Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.ExportRenderAsPNG" />
               </StackPanel>
             </ScrollViewer>
           </Grid>
@@ -534,9 +484,7 @@
             MinWidth="0"
             MinHeight="0"
             Background="Transparent"
-            BorderThickness="0"
-            ToolTipService.ToolTip="Expand the side panel"
-            AutomationProperties.Name="Expand side panel">
+            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.ExpandTheSidePanel;AutomationProperties.Name=UI.ExpandSidePanel" >
             <FontIcon Glyph="&#xE76B;" FontSize="12" />
           </Button>
         </Border>
@@ -551,7 +499,8 @@
 
     <!-- I/O Section -->
     <Grid Grid.Row="3"
-          Style="{StaticResource IoSectionGridStyle}">
+          Style="{StaticResource IoSectionGridStyle}"
+          Visibility="Collapsed">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
@@ -562,20 +511,19 @@
       </Grid.ColumnDefinitions>
 
       <TextBlock Grid.Row="0" Grid.Column="0"
-                 Text="Input:"
-                 Style="{StaticResource IoLabelStyle}" />
+                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Input" />
       <TextBox x:Name="InputPathText"
                Grid.Row="0" Grid.Column="1"
                IsReadOnly="True"
                Style="{StaticResource IoTextBoxStyle}" />
       <StackPanel Grid.Row="0" Grid.Column="2"
                   Style="{StaticResource IoButtonsPanelStyle}">
-        <Button Content="Browse folder..."
+        <Button
                 MinWidth="120"
-                Click="InputBrowse_Click" />
-        <Button Content="Select archive..."
+                Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
+        <Button
                 MinWidth="120"
-                Click="SelectArchive_Click" />
+                Click="SelectArchive_Click"  loc:LiveText.Keys="Content=UI.SelectArchive" />
       </StackPanel>
     </Grid>
   </Grid>

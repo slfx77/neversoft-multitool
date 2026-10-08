@@ -1,9 +1,8 @@
 namespace NeversoftMultitool;
 
 /// <summary>
-///     Marker interface for items in an expandable list (parent files and child sub-items).
+///     Preserves the application row marker while exposing parent and child membership to shared presentation code.
 /// </summary>
-public interface IListEntry
+public interface IListEntry : Slfx77.Multitool.Core.Presentation.IGroupedListEntry
 {
-    bool IsChildEntry { get; }
 }

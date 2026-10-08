@@ -34,7 +34,7 @@ public static class BlenderLocator
             var savedExe = NormalizeExecutable(savedPath);
             failureReason = savedExe == null
                 ? $"The configured Blender path no longer exists: {savedPath}. " +
-                  "Update it in Settings (the cog at the bottom of the navigation pane); " +
+                  "Update it in Explore's Export and audio tools; " +
                   "the value is stored at " + UserSettings.StorageDescription + "."
                 : "";
             return savedExe;
@@ -44,8 +44,8 @@ public static class BlenderLocator
         failureReason = detected == null
             ? "Blender was not found. .blend export runs Blender in the background " +
               "to build the file. Install Blender (blender.org), then either add it " +
-              "to PATH, set its location in Settings (the cog at the bottom of the " +
-              "navigation pane), or pass --blender-helper <path> on the CLI."
+              "to PATH, set its location in Explore's Export and audio tools, " +
+              "or pass --blender-helper <path> on the CLI."
             : "";
         return detected;
     }

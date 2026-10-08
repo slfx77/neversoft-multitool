@@ -13,7 +13,8 @@ public static class GuiEntryPoint
 
     public static int Run(string[] args)
     {
-        _ = args;
+        // A bare folder or archive path becomes the Explore source at startup.
+        App.StartupSource = Array.Find(args, static a => Directory.Exists(a) || File.Exists(a));
 
         AttachConsole(AttachParentProcess);
 

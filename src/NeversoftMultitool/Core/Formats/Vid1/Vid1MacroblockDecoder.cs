@@ -113,6 +113,11 @@ internal static class Vid1MacroblockDecoder
         ctx.MbState[mbBase + 1] = (byte)(ctx.CurrentQuantizer & 0xFF);
     }
 
+    /// <summary>Decodes six intra blocks using the context's fixed settings or the retained diagnostic defaults.</summary>
+    /// <param name="vlcReader">Coefficient bit cursor.</param><param name="flagReader">Control bit cursor.</param>
+    /// <param name="control">Parsed macroblock controls.</param><param name="ctx">Mutable planes, prediction state and optional fixed settings.</param>
+    /// <param name="mbX">Macroblock column.</param><param name="mbY">Macroblock row.</param>
+    /// <exception cref="InvalidDataException">A coefficient or prediction input cannot be decoded.</exception>
     private static void DecodeBlockPipeline(
         Vid1BitReader vlcReader, Vid1BitReader flagReader, Vid1ControlProbe control,
         Vid1FrameContext ctx, int mbX, int mbY)
@@ -124,9 +129,9 @@ internal static class Vid1MacroblockDecoder
         var cbp = control.ControlWord & 0x3F;
         var dcPreDecode = ctx.CurrentQuantizer < ctx.IntraDcThreshold;
         var useIntraDequant = ctx.UseIntraDequant;
-        var predictionMode = GetA878PredictionMode();
-        var scanMode = GetA878ScanMode();
-        var configuredIntraOffset = GetConfiguredIntraWriteOffset();
+        var predictionMode = ctx.Options?.PredictionMode ?? GetA878PredictionMode();
+        var scanMode = ctx.Options?.ScanMode ?? GetA878ScanMode();
+        var configuredIntraOffset = ctx.Options is { } options ? options.WriteOffset : GetConfiguredIntraWriteOffset();
 
         // Pre-GMC feature bit (FUN_8029A878:645) is still not consumed here.
         // The DOL gates that read on established sprite-anchor state in the
@@ -193,7 +198,7 @@ internal static class Vid1MacroblockDecoder
             if (isCoded)
             {
                 Vid1CoefficientDecoder.DecodeBlock(
-                    vlcReader, true, scanTable, quant, startIndex);
+                    vlcReader, true, scanTable, quant, startIndex, ctx.Options);
             }
 
             if (usePrediction)
@@ -226,6 +231,11 @@ internal static class Vid1MacroblockDecoder
         }
     }
 
+    /// <summary>Applies motion prediction and coded residuals with the context's field and coefficient settings.</summary>
+    /// <param name="vlcReader">Motion and residual bit cursor.</param><param name="control">Parsed macroblock controls.</param>
+    /// <param name="ctx">Mutable reference/output state and optional fixed settings.</param>
+    /// <param name="mbX">Macroblock column.</param><param name="mbY">Macroblock row.</param>
+    /// <exception cref="InvalidDataException">Motion or residual inputs cannot be decoded.</exception>
     private static void DecodeMotionMacroblock(
         Vid1BitReader vlcReader,
         Vid1ControlProbe control,
@@ -239,7 +249,7 @@ internal static class Vid1MacroblockDecoder
         var mbBase = GetMbStateOffset(ctx, mbX, mbY);
         // The DOL routes mb[0xDC] & 0x08 through BACC/A1410 field prediction.
         // Keep this opt-in until the linear-plane port is score-validated.
-        var fieldPrediction = ShouldEnableFieldPrediction() && (control.BlockFlags & 0x08) != 0;
+        var fieldPrediction = (ctx.Options?.FieldPrediction ?? ShouldEnableFieldPrediction()) && (control.BlockFlags & 0x08) != 0;
         var effectiveBlockFlags = fieldPrediction ? control.BlockFlags : control.BlockFlags & ~0x08;
         ctx.MbState[mbBase + MbFlagsOffset] = (byte)(effectiveBlockFlags & 0xFF);
         DecodeMotionVectors(
@@ -267,7 +277,7 @@ internal static class Vid1MacroblockDecoder
             var isCoded = (cbp & (1 << (5 - block))) != 0;
             if (isCoded)
             {
-                Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant);
+                Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant, ctx.Options);
             }
 
             if (ctx.UseIntraDequant)
@@ -291,6 +301,11 @@ internal static class Vid1MacroblockDecoder
         }
     }
 
+    /// <summary>Warps sprite prediction and adds coded residuals using the context's fixed coefficient settings when supplied.</summary>
+    /// <param name="vlcReader">Residual bit cursor.</param><param name="control">Parsed macroblock controls.</param>
+    /// <param name="ctx">Mutable sprite/reference state and optional fixed settings.</param>
+    /// <param name="mbX">Macroblock column.</param><param name="mbY">Macroblock row.</param>
+    /// <exception cref="InvalidDataException">A coded residual cannot be decoded.</exception>
     private static void DecodeSpriteWarpMacroblock(
         Vid1BitReader vlcReader,
         Vid1ControlProbe control,
@@ -321,7 +336,7 @@ internal static class Vid1MacroblockDecoder
 
             quant.Clear();
             dequant.Clear();
-            Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant);
+            Vid1CoefficientDecoder.DecodeInterBlock(vlcReader, ZigzagScan, quant, ctx.Options);
 
             if (ctx.UseIntraDequant)
             {

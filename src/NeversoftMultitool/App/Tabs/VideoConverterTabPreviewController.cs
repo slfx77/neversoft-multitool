@@ -1,14 +1,22 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Browsing;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using Slfx77.Multitool.WinUI.Playback;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Formats.Vid1;
 
 namespace NeversoftMultitool;
 
-internal sealed class VideoConverterTabPreviewController : IDisposable
+/// <summary>Owns native preview preparation, source leases and retirement on the UI thread.</summary>
+internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDisposable
 {
     private static readonly TimeSpan CacheMaxAge = TimeSpan.FromDays(30);
 
@@ -16,10 +24,31 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     private readonly VideoPreviewView _view;
     private bool _disposed;
     private MediaPlayer? _mediaPlayer;
-    private DispatcherTimer? _positionTimer;
     private CancellationTokenSource? _previewCts;
-    private Task? _previewTask;
-    private bool _updatingSlider;
+    private Task _previewTask = Task.CompletedTask;
+    private Task? _disposeTask;
+    private long _previewGeneration;
+    private readonly bool _tracePlayback = Environment.GetEnvironmentVariable("NMT_VID_STARTUP_TRACE") is "1" or "buffered";
+    private readonly List<PlaybackTrace>? _bufferedPlaybackTrace =
+        Environment.GetEnvironmentVariable("NMT_VID_STARTUP_TRACE") == "buffered" ? new(512) : null;
+    private MediaPlaybackSession? _traceSession;
+    private MediaPlaybackCommandManager? _traceCommandManager;
+    private int _tracePlaybackEvents;
+    private readonly List<ButtonBase> _traceButtons = [];
+    private int _traceTemplateScans;
+    private readonly object _seekCommandSync = new();
+    private Vid1MediaSource? _seekStream;
+    private MediaPlaybackSession? _seekSession;
+    private MediaPlaybackCommandManager? _seekCommands;
+    private bool _seekHasStarted;
+    private bool _seekPending;
+    private bool _seekOverlapping;
+    private bool _seekCompletionObserved;
+    private (long SourceVersion, TimeSpan Target)? _earlySeekCompletion;
+    private long _seekGeneration;
+    private (long Seek, long Presentation, TimeSpan Target)? _pendingSeekPlay;
+    private TimeSpan _seekRequestedPosition;
+    private long _seekSourceVersion;
 
     public VideoConverterTabPreviewController(VideoPreviewView view)
     {
@@ -46,98 +75,174 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
     }
 
-    public void Dispose()
+    /// <summary>Stops playback immediately and observes asynchronous shutdown for legacy owners.</summary>
+    public void Dispose() => _ = ObserveRetirementAsync(DisposeAsync().AsTask());
+
+    /// <summary>Cancels and drains every accepted preparation before source ownership is released.</summary>
+    /// <returns>The retained shutdown task on repeated calls.</returns>
+    public ValueTask DisposeAsync()
     {
         if (_disposed)
         {
-            return;
+            return new ValueTask(_disposeTask ?? _previewTask);
         }
-
         _disposed = true;
-        StopPlayback();
-        _previewCts?.Cancel();
-        _previewCts?.Dispose();
-        _previewCts = null;
-        _previewTask = null;
+        _disposeTask = RetirePreviewAsync(clearShell: false);
+        return new ValueTask(_disposeTask);
     }
 
     /// <summary>
     ///     Archive-sourced video preview needs a real path for MediaPlayerElement
-    ///     and for the STR/VID decoders. Write bytes under the original leaf name
+    ///     and for the STR/VID decoders. Stream bytes under the original leaf name
     ///     in a unique directory. The caller owns the returned stage for the
     ///     duration of direct decoding or fallback conversion.
     /// </summary>
-    private static ArchiveVideoTempFile? PreparePreviewPath(
-        SfdFileEntry entry,
-        out string previewPath)
+    /// <param name="entry">The validated entry occurrence whose source lease remains held by the caller.</param>
+    /// <param name="token">Cancels opening and copying; partial stages are retired before completion.</param>
+    /// <returns>A completed private stage, or null when the original filesystem path can be used.</returns>
+    private static async Task<ArchiveVideoTempFile?> PreparePreviewPathAsync(SfdFileEntry entry, CancellationToken token)
     {
-        if (entry.Source.FileSystemPath is { } filesystemPath)
+        token.ThrowIfCancellationRequested();
+        if (entry.Source.FileSystemPath is not null)
         {
-            previewPath = filesystemPath;
             return null;
         }
 
-        var staged = ArchiveVideoTempFile.Write(
-            "VideoPreview",
-            entry.FileName,
-            entry.Source.ReadBytes());
-        previewPath = staged.Path;
-        return staged;
+        ArchiveVideoTempFile? staged = null;
+        try
+        {
+            using (var input = entry.Source.OpenRead(token))
+            {
+                staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName, input, token)
+                    .ConfigureAwait(false);
+            }
+            return staged;
+        }
+        catch
+        {
+            // A source may fail during disposal after copying has completed.
+            staged?.Dispose();
+            throw;
+        }
     }
 
-    public async Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable)
+    /// <summary>Accepts the latest selection and acquires its source lease before any asynchronous work.</summary>
+    /// <param name="entry">The selected occurrence; archive entries require their actual snapshot.</param>
+    /// <param name="ffmpegAvailable">The captured fallback capability.</param>
+    /// <param name="snapshot">The source owner, or null for standalone loose-file previews.</param>
+    /// <returns>The entire preparation and cleanup task, including direct STR and VID1 creation.</returns>
+    public Task ShowPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot = null)
     {
+        ArgumentNullException.ThrowIfNull(entry);
         if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+        BrowserLease? lease;
+        try { lease = snapshot?.AcquireLease(); }
+        catch (InvalidOperationException)
+        {
+            // A queued selection from a retired source cannot replace the current preview.
+            return Task.CompletedTask;
+        }
+        long? autoplay = _view.VideoPlayer.IsPresentationActive ? _view.VideoPlayer.PresentationVersion : null;
+        var cancellation = snapshot is null ? new CancellationTokenSource()
+            : CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
+        var previousCancellation = _previewCts;
+        var previousTask = _previewTask;
+        var generation = checked(++_previewGeneration);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewCts = cancellation;
+        _previewTask = completion.Task;
+        _ = CompletePreparationAsync(RunPreviewAsync(entry, ffmpegAvailable, snapshot, lease, autoplay,
+            generation, cancellation, previousTask, previousCancellation), completion);
+        return completion.Task;
+    }
+
+    /// <summary>Transfers terminal state only after the complete retained operation has finished.</summary>
+    /// <param name="execution">The owned operation.</param><param name="completion">Its prepublished completion owner.</param>
+    /// <returns>Completion after observing and transferring success, cancellation or failure.</returns>
+    private static async Task CompletePreparationAsync(Task execution, TaskCompletionSource completion)
+    {
+        try
+        {
+            await execution.ConfigureAwait(false);
+            completion.TrySetResult();
+        }
+        catch (OperationCanceledException exception) { completion.TrySetCanceled(exception.CancellationToken); }
+        catch (Exception exception) { completion.TrySetException(exception); }
+    }
+
+    /// <summary>Serializes preparation behind its predecessor while retaining source ownership through all cleanup.</summary>
+    /// <param name="entry">The accepted occurrence.</param><param name="ffmpegAvailable">The fallback capability.</param>
+    /// <param name="snapshot">The matching source.</param><param name="lease">The already acquired source lease.</param>
+    /// <param name="autoplay">The original pane activation, never refreshed after an await.</param>
+    /// <param name="generation">The preview identity.</param><param name="cancellation">The source-linked token owner.</param>
+    /// <param name="previousTask">The complete predecessor.</param><param name="previousCancellation">Its cancellation owner.</param>
+    /// <returns>Completion after materialization/conversion and source release.</returns>
+    private async Task RunPreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, BrowserSnapshot? snapshot,
+        BrowserLease? lease, long? autoplay, long generation, CancellationTokenSource cancellation,
+        Task previousTask, CancellationTokenSource? previousCancellation)
+    {
+        var token = cancellation.Token;
+        try
+        {
+            var priorCancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
+            try { StopPlayback(); }
+            finally { await ObserveRetirementAsync(Task.WhenAll(previousTask, priorCancellation)); }
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentPreview(generation, token))
+            {
+                return;
+            }
+            if (entry.Source is ArchiveAssetSource archiveEntry &&
+                (snapshot?.Source is not ExploreArchiveSource archive || !archive.Owns(archiveEntry)))
+            {
+                throw new InvalidOperationException("The archive entry does not belong to this preview source.");
+            }
+            await PreparePreviewAsync(entry, ffmpegAvailable, autoplay, generation, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception exception) { ShowCurrentPreviewError(generation, token, $"Preview error: {exception.Message}"); }
+        finally
+        {
+            if (ReferenceEquals(_previewCts, cancellation))
+            {
+                _previewCts = null;
+            }
+            cancellation.Dispose();
+            if (lease is not null)
+            {
+                await lease.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>Prepares direct or converted native media under the caller's complete operation lifetime.</summary>
+    /// <param name="entry">The validated occurrence.</param><param name="ffmpegAvailable">The captured fallback capability.</param>
+    /// <param name="autoplayVersion">Captured activation.</param>
+    /// <param name="generation">The current preview identity.</param><param name="token">The source-linked token.</param>
+    /// <returns>Completion after staging and decoding/conversion have finished.</returns>
+    private async Task PreparePreviewAsync(SfdFileEntry entry, bool ffmpegAvailable,
+        long? autoplayVersion, long generation, CancellationToken token)
+    {
+        if (!IsCurrentPreview(generation, token))
         {
             return;
         }
-
-        var previousCts = _previewCts;
-        if (previousCts != null)
-        {
-            _previewCts = null;
-            await previousCts.CancelAsync();
-            previousCts.Dispose();
-        }
-
-        if (_previewTask is { IsCompleted: false } previousTask)
-        {
-            try
-            {
-                await previousTask;
-            }
-            catch
-            {
-                // Expected when switching selection while a preview conversion is in flight.
-            }
-        }
-
-        // A tab unload can occur while the previous preview is winding down.
-        // Do not create a new token, stage, or touch unloaded controls afterward.
-        if (_disposed)
-        {
-            return;
-        }
-
-        var cts = new CancellationTokenSource();
-        _previewCts = cts;
-        // Snapshot the token before any await: tab teardown disposes _previewCts
-        // (this same object) mid-flight, and the CancellationTokenSource.Token
-        // GETTER throws ObjectDisposedException — the token struct stays safe.
-        var token = cts.Token;
-
-        StopPlayback();
         ShowPreviewShell(entry);
 
-        string previewPath;
         ArchiveVideoTempFile? stagedPreview;
         try
         {
-            stagedPreview = PreparePreviewPath(entry, out previewPath);
+            token.ThrowIfCancellationRequested();
+            // Legacy compressed sources may still decode synchronously during OpenRead.
+            // Keep that work off the UI thread and inside the retained preparation task.
+            stagedPreview = await Task.Run(() => PreparePreviewPathAsync(entry, token), token);
         }
         catch (Exception ex)
         {
-            ShowPreviewError($"Preview prep failed: {ex.Message}");
+            ShowCurrentPreviewError(generation, token, $"Preview prep failed: {ex.Message}");
             return;
         }
 
@@ -145,27 +250,30 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         // fallback conversion moves the result to the cache. The archive stage
         // is therefore needed only until this preview attempt completes.
         using var previewStage = stagedPreview;
+        token.ThrowIfCancellationRequested();
+        var previewPath = stagedPreview?.Path ?? entry.Source.FileSystemPath
+            ?? throw new InvalidOperationException("The video source has no prepared input path.");
 
         if (OrdinalIsStr(entry.FileName)
-            && await TryStartDirectStrPlaybackAsync(previewPath, token))
+            && await TryStartDirectStrPlaybackAsync(previewPath, autoplayVersion, generation, token))
         {
             return;
         }
 
         if (OrdinalIsVid(entry.FileName)
-            && await TryStartDirectVidPlaybackAsync(previewPath, token))
+            && await TryStartDirectVidPlaybackAsync(previewPath, autoplayVersion, generation, token))
         {
             return;
         }
 
-        if (token.IsCancellationRequested || _disposed)
+        if (!IsCurrentPreview(generation, token))
         {
             return;
         }
 
         if (!ffmpegAvailable)
         {
-            ShowPreviewError("ffmpeg required for preview");
+            ShowCurrentPreviewError(generation, token, "ffmpeg required for preview");
             return;
         }
 
@@ -192,6 +300,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                         scratchDir,
                         cancellationToken: token,
                         previewQuality: true);
+                    token.ThrowIfCancellationRequested();
                     if (!result.Success || result.OutputPath == null)
                     {
                         return null;
@@ -213,7 +322,6 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
                     }
                 }
             }, token);
-            _previewTask = conversionTask;
 
             try
             {
@@ -225,17 +333,17 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             }
             catch (Exception ex)
             {
-                if (token.IsCancellationRequested)
+                if (!IsCurrentPreview(generation, token))
                 {
                     return;
                 }
 
-                ShowPreviewError($"Preview error: {ex.Message}");
+                ShowCurrentPreviewError(generation, token, $"Preview error: {ex.Message}");
                 return;
             }
         }
 
-        if (token.IsCancellationRequested)
+        if (!IsCurrentPreview(generation, token))
         {
             return;
         }
@@ -243,96 +351,86 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         _view.PreviewLoading.IsActive = false;
         if (mp4Path != null && File.Exists(mp4Path))
         {
-            StartPlayback(MediaSource.CreateFromUri(new Uri(mp4Path)));
+            StartPlayback(MediaSource.CreateFromUri(new Uri(mp4Path)), autoplayVersion, generation, token);
             return;
         }
 
-        ShowPreviewError("Failed to convert for preview");
+        ShowCurrentPreviewError(generation, token, "Failed to convert for preview");
     }
 
-    public void TogglePlayPause()
+    /// <summary>Stops playback immediately and observes retirement for legacy synchronous callers.</summary>
+    public void ClearPreview() => _ = ObserveRetirementAsync(ClearPreviewAsync());
+
+    /// <summary>Clears the current presentation and drains its complete preparation chain.</summary>
+    /// <returns>The retained retirement task; its completion cannot clear a later selection.</returns>
+    public Task ClearPreviewAsync() => _disposed ? _disposeTask ?? _previewTask : RetirePreviewAsync(clearShell: true);
+
+    /// <summary>Publishes retirement before native callbacks can reenter selection or shutdown.</summary>
+    /// <param name="clearShell">Whether to restore the empty presentation.</param><returns>The retained cleanup task.</returns>
+    private Task RetirePreviewAsync(bool clearShell)
     {
-        if (_mediaPlayer == null)
-        {
-            return;
-        }
-
-        var session = _mediaPlayer.PlaybackSession;
-        if (session.PlaybackState == MediaPlaybackState.Playing)
-        {
-            _mediaPlayer.Pause();
-            _positionTimer?.Stop();
-            UpdatePlayPauseIcon(false);
-            return;
-        }
-
-        _mediaPlayer.Play();
-        _positionTimer?.Start();
-        UpdatePlayPauseIcon(true);
+        var previousTask = _previewTask;
+        var previousCancellation = _previewCts;
+        var generation = checked(++_previewGeneration);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewCts = null;
+        _previewTask = completion.Task;
+        _ = CompletePreparationAsync(RunRetirementAsync(previousTask, previousCancellation, generation, clearShell), completion);
+        return completion.Task;
     }
 
-    public void Stop()
+    /// <summary>Stops the player immediately, then waits for the full preceding operation and cancellation callbacks.</summary>
+    /// <param name="previousTask">The preparation chain.</param><param name="previousCancellation">Its current cancellation owner.</param>
+    /// <param name="generation">The empty-state identity.</param><param name="clearShell">Whether to reset the active controls.</param>
+    /// <returns>Completion after source ownership has drained, including unexpected cleanup failures.</returns>
+    private async Task RunRetirementAsync(Task previousTask, CancellationTokenSource? previousCancellation,
+        long generation, bool clearShell)
     {
-        if (_mediaPlayer == null)
+        var cancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
+        try
         {
-            return;
+            StopPlayback();
+            if (clearShell && !_disposed && generation == _previewGeneration)
+            {
+                _view.PreviewLoading.IsActive = false;
+                _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
+                _view.PreviewFileNameText.Text = string.Empty;
+                _view.PreviewInfoText.Text = string.Empty;
+                _view.PreviewErrorText.Visibility = Visibility.Collapsed;
+            }
         }
-
-        _mediaPlayer.Pause();
-        _mediaPlayer.PlaybackSession.Position = TimeSpan.Zero;
-        _positionTimer?.Stop();
-        UpdatePlayPauseIcon(false);
-        ResetPlaybackPosition();
+        finally { await Task.WhenAll(previousTask, cancellation); }
     }
 
-    /// <summary>Applies a 0..1 volume to the active player (if any).</summary>
-    public void SetVolume(double volume)
+    /// <summary>Observes asynchronous failures without discarding the task retained by the controller.</summary>
+    /// <param name="retirement">The already-started cleanup.</param><returns>Completion after any failure is recorded.</returns>
+    private static async Task ObserveRetirementAsync(Task retirement)
     {
-        if (_mediaPlayer != null)
-        {
-            _mediaPlayer.Volume = volume;
-        }
+        try { await retirement; }
+        catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video preview retirement failed: {0}", exception); }
     }
 
-    public void Seek(double sliderValue)
+    /// <summary>Checks selection identity and source cancellation before updating native controls.</summary>
+    /// <param name="generation">The accepted preview identity.</param><param name="token">Its source-linked token.</param>
+    /// <returns>True only while this is the current live preview.</returns>
+    private bool IsCurrentPreview(long generation, CancellationToken token)
+        => !_disposed && generation == _previewGeneration && !token.IsCancellationRequested;
+
+    /// <summary>Shows failures only for the current selection so retired sources cannot replace its status.</summary>
+    /// <param name="generation">The preview identity.</param><param name="token">Its source-linked token.</param>
+    /// <param name="message">The existing user-facing failure text.</param>
+    private void ShowCurrentPreviewError(long generation, CancellationToken token, string message)
     {
-        if (_updatingSlider || _mediaPlayer == null)
+        if (IsCurrentPreview(generation, token))
         {
-            return;
+            ShowPreviewError(message);
         }
-
-        var duration = _mediaPlayer.PlaybackSession.NaturalDuration;
-        if (duration.TotalSeconds <= 0)
-        {
-            return;
-        }
-
-        var position = TimeSpan.FromSeconds(sliderValue / 100.0 * duration.TotalSeconds);
-        _mediaPlayer.PlaybackSession.Position = position;
-        // Immediate feedback while scrubbing — the position timer only ticks
-        // every 200 ms and stalls while a seek is still decoding.
-        _view.CurrentTimeText.Text = VideoConverterTabOperations.FormatTime(position);
     }
 
-    public void ClearPreview()
-    {
-        StopPlayback();
-        _previewCts?.Cancel();
-        _previewTask = null;
-
-        _view.PreviewLoading.IsActive = false;
-        _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
-        _view.PreviewFileNameText.Text = string.Empty;
-        _view.PreviewInfoText.Text = string.Empty;
-        _view.PreviewErrorText.Visibility = Visibility.Collapsed;
-        ResetPlaybackPosition();
-    }
-
-    /// <summary>
-    ///     Cache key = source identity: path + length + mtime for filesystem
-    ///     files (re-converts when the file changes), display path + size for
-    ///     archive entries (their preview temp paths are per-session GUIDs).
-    /// </summary>
+    /// <summary>Preserves loose-file cache keys while separating original archive entry occurrences.</summary>
+    /// <param name="entry">The validated occurrence.</param>
+    /// <returns>The existing persistent MP4 cache location with a versioned archive identity.</returns>
+    /// <remarks>Raw archive metadata is not a content hash. Companion changes and non-file backends still need a complete persistent invalidation policy.</remarks>
     private string GetPreviewCachePath(SfdFileEntry entry)
     {
         string identity;
@@ -341,11 +439,36 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             var info = new FileInfo(filePath);
             identity = $"{filePath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
         }
+        else if (entry.Source is ArchiveAssetSource source)
+        {
+            var ordinal = -1;
+            for (var index = 0; index < source.Backend.Entries.Count; index++)
+            {
+                if (ReferenceEquals(source.Entry, source.Backend.Entries[index]))
+                {
+                    ordinal = index;
+                    break;
+                }
+            }
+            if (ordinal < 0)
+            {
+                throw new InvalidOperationException("The preview occurrence is absent from its archive table.");
+            }
+            var outer = new FileInfo(source.Backend.ArchivePath);
+            identity = JsonSerializer.Serialize(new
+            {
+                Version = "nmt-archive-preview-v2", source.Backend.ArchivePath, source.Backend.DisplayPath,
+                EntryPath = source.Entry.FullName, Ordinal = ordinal, source.Entry.Offset, source.Entry.Size,
+                source.Entry.CompressedSize, source.Entry.IsCompressed, source.Entry.InCompanion,
+                source.Entry.Crc, source.Entry.PakTypeHash, source.Entry.PakAssetChecksum,
+                ArchiveType = source.Backend.Type, OuterLength = outer.Exists ? (long?)outer.Length : null,
+                OuterModified = outer.Exists ? (long?)outer.LastWriteTimeUtc.Ticks : null
+            });
+        }
         else
         {
             identity = $"{entry.FilePath}|{entry.SizeDisplay}";
         }
-
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
         return Path.Combine(_cacheDir, $"{hash}.mp4");
     }
@@ -387,7 +510,11 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
     private static bool OrdinalIsVid(string fileName)
         => fileName.EndsWith(".vid", StringComparison.OrdinalIgnoreCase);
 
-    private async Task<bool> TryStartDirectStrPlaybackAsync(string filePath, CancellationToken cancellationToken)
+    /// <summary>Retains direct STR materialization and rejects media completed for a retired selection.</summary>
+    /// <param name="filePath">The retained loose or staged input.</param><param name="autoplayVersion">Captured activation.</param>
+    /// <param name="generation">The selected preview.</param><param name="cancellationToken">The source-linked token.</param>
+    /// <returns>True when this selection accepts direct playback; false preserves the existing fallback path.</returns>
+    private async Task<bool> TryStartDirectStrPlaybackAsync(string filePath, long? autoplayVersion, long generation, CancellationToken cancellationToken)
     {
         try
         {
@@ -398,13 +525,14 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
             }
 
             var mediaSource = await Task.Run(() => StrMediaSource.Create(strData), cancellationToken);
-            if (cancellationToken.IsCancellationRequested || mediaSource == null)
+            if (!IsCurrentPreview(generation, cancellationToken) || mediaSource == null)
             {
+                mediaSource?.Dispose();
                 return false;
             }
 
             _view.PreviewLoading.IsActive = false;
-            StartPlayback(mediaSource);
+            StartPlayback(mediaSource, autoplayVersion, generation, cancellationToken);
             return true;
         }
         catch (OperationCanceledException)
@@ -417,18 +545,28 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         }
     }
 
-    private async Task<bool> TryStartDirectVidPlaybackAsync(string filePath, CancellationToken cancellationToken)
+    /// <summary>Retains direct VID materialization and rejects media completed for a retired selection.</summary>
+    /// <param name="filePath">The retained loose or staged input.</param><param name="autoplayVersion">Captured activation.</param>
+    /// <param name="generation">The selected preview.</param><param name="cancellationToken">The source-linked token.</param>
+    /// <returns>True when this selection accepts direct playback; false preserves the existing fallback path.</returns>
+    private async Task<bool> TryStartDirectVidPlaybackAsync(string filePath, long? autoplayVersion, long generation, CancellationToken cancellationToken)
     {
         try
         {
-            var mediaSource = await Task.Run(() => Vid1MediaSource.Create(filePath), cancellationToken);
-            if (cancellationToken.IsCancellationRequested || mediaSource == null)
+            var prepared = await Task.Run(() =>
             {
+                var source = Vid1MediaSource.Create(filePath, out var stream);
+                return (Source: source, Stream: stream);
+            }, cancellationToken);
+            var mediaSource = prepared.Source;
+            if (!IsCurrentPreview(generation, cancellationToken) || mediaSource == null)
+            {
+                mediaSource?.Dispose();
                 return false;
             }
 
             _view.PreviewLoading.IsActive = false;
-            StartPlayback(mediaSource);
+            StartPlayback(mediaSource, autoplayVersion, generation, cancellationToken, prepared.Stream);
             return true;
         }
         catch (OperationCanceledException)
@@ -446,9 +584,6 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         _view.PreviewLoading.IsActive = true;
         _view.VideoPlaceholderPanel.Visibility = Visibility.Collapsed;
         _view.PreviewErrorText.Visibility = Visibility.Collapsed;
-        _view.PlayPauseButton.IsEnabled = false;
-        _view.StopButton.IsEnabled = false;
-        ResetPlaybackPosition();
 
         _view.PreviewFileNameText.Text = entry.FileName;
         var infoItems = new List<string>();
@@ -470,137 +605,638 @@ internal sealed class VideoConverterTabPreviewController : IDisposable
         _view.PreviewInfoText.Text = string.Join(" | ", infoItems);
     }
 
-    private void StartPlayback(MediaSource source)
+    /// <summary>Retains the decoded media source and autoplay policy with stock WinUI transport controls.</summary>
+    /// <param name="source">The prepared source transferred to the player or disposed when stale.</param>
+    /// <param name="autoplayVersion">The original pane activation.</param><param name="generation">The preview identity.</param>
+    /// <param name="cancellationToken">Its source-linked token.</param><param name="nativeStream">The existing VID1 seek adapter.</param>
+    private void StartPlayback(MediaSource source, long? autoplayVersion, long generation,
+        CancellationToken cancellationToken, Vid1MediaSource? nativeStream = null)
     {
-        StopPlayback();
-
-        _mediaPlayer = new MediaPlayer
+        if (!IsCurrentPreview(generation, cancellationToken))
         {
-            Source = source,
-            Volume = _view.VolumeSlider.Value / 100.0
-        };
-        _mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
-        _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
-        _mediaPlayer.MediaOpened += MediaPlayer_MediaOpened;
-
-        _view.VideoPlayer.SetMediaPlayer(_mediaPlayer);
-        _view.VideoPlaceholderPanel.Visibility = Visibility.Collapsed;
-
-        _positionTimer?.Stop();
-        _positionTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(200)
-        };
-        _positionTimer.Tick += PositionTimer_Tick;
-
-        _mediaPlayer.Play();
-        _positionTimer.Start();
-        _view.PlayPauseButton.IsEnabled = true;
-        _view.StopButton.IsEnabled = true;
-        UpdatePlayPauseIcon(true);
-    }
-
-    private void StopPlayback()
-    {
-        if (_positionTimer != null)
-        {
-            _positionTimer.Stop();
-            _positionTimer.Tick -= PositionTimer_Tick;
-            _positionTimer = null;
+            source.Dispose();
+            return;
         }
 
-        if (_mediaPlayer != null)
+        StopPlayback();
+        if (!IsCurrentPreview(generation, cancellationToken))
         {
-            _mediaPlayer.MediaEnded -= MediaPlayer_MediaEnded;
-            _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
+            source.Dispose();
+            return;
+        }
+        _mediaPlayer = new MediaPlayer { Volume = _view.VideoPlayer.Volume };
+        _mediaPlayer.MediaOpened += MediaPlayer_MediaOpened;
+        if (nativeStream is not null)
+        {
+            AttachSeekCommands(nativeStream, _mediaPlayer);
+        }
+        if (_tracePlayback)
+        {
+            _traceSession = _mediaPlayer.PlaybackSession;
+            _traceSession.PlaybackStateChanged += TracePlaybackStateChanged;
+            _traceSession.SeekCompleted += TraceSeekCompleted;
+            _mediaPlayer.MediaFailed += TraceMediaFailed;
+            _traceCommandManager = _mediaPlayer.CommandManager;
+            _traceCommandManager.PlayReceived += TracePlayReceived;
+            _traceCommandManager.PauseReceived += TracePauseReceived;
+            _traceCommandManager.PositionReceived += TracePositionReceived;
+        }
+        _mediaPlayer.Source = source;
+        _view.VideoPlayer.SetPlayer(_mediaPlayer);
+        if (!IsCurrentPreview(generation, cancellationToken))
+        {
+            return;
+        }
+        if (_tracePlayback)
+        {
+            _traceTemplateScans = 0;
+            _view.VideoPlayer.LayoutUpdated += TraceTransportLayoutUpdated;
+            TraceTransportLayoutUpdated(null, null);
+        }
+        _view.VideoPlaceholderPanel.Visibility = Visibility.Collapsed;
+        if (IsCurrentPreview(generation, cancellationToken) && _view.VideoPlayer.IsPresentationActive &&
+            autoplayVersion == _view.VideoPlayer.PresentationVersion)
+        {
+            _mediaPlayer.Play();
+        }
+    }
+
+
+    /// <summary>Detaches the stock media element before disposing this controller's native player.</summary>
+    private void StopPlayback()
+    {
+        DetachSeekCommands();
+        _view.VideoPlayer.LayoutUpdated -= TraceTransportLayoutUpdated;
+        foreach (var button in _traceButtons)
+        {
+            button.Click -= TraceTransportClick;
+            button.RemoveHandler(UIElement.PointerPressedEvent, new PointerEventHandler(TraceTransportPointerPressed));
+            button.RemoveHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(TraceTransportPointerReleased));
+        }
+        _traceButtons.Clear();
+        if (_traceCommandManager is not null)
+        {
+            _traceCommandManager.PlayReceived -= TracePlayReceived;
+            _traceCommandManager.PauseReceived -= TracePauseReceived;
+            _traceCommandManager.PositionReceived -= TracePositionReceived;
+            _traceCommandManager = null;
+        }
+        _view.VideoPlayer.SetPlayer(null);
+        if (_mediaPlayer is not null)
+        {
+            if (_traceSession is not null)
+            {
+                _traceSession.PlaybackStateChanged -= TracePlaybackStateChanged;
+                _traceSession.SeekCompleted -= TraceSeekCompleted;
+                _traceSession = null;
+                _mediaPlayer.MediaFailed -= TraceMediaFailed;
+            }
             _mediaPlayer.MediaOpened -= MediaPlayer_MediaOpened;
             _mediaPlayer.Pause();
             _mediaPlayer.Source = null;
         }
-
-        _view.VideoPlayer.SetMediaPlayer(null);
-
-        if (_mediaPlayer != null)
+        _mediaPlayer?.Dispose();
+        _mediaPlayer = null;
+        if (_bufferedPlaybackTrace is not null)
         {
-            _mediaPlayer.Dispose();
-            _mediaPlayer = null;
+            PlaybackTrace[] records;
+            lock (_bufferedPlaybackTrace)
+            {
+                records = [.. _bufferedPlaybackTrace];
+                _bufferedPlaybackTrace.Clear();
+            }
+            foreach (var record in records)
+            {
+                WritePlaybackTrace(record);
+            }
         }
-
-        UpdatePlayPauseIcon(false);
     }
 
+    /// <summary>Coordinates only this VID source's explicit native seeks with the SDK Play command.</summary>
+    /// <param name="stream">The exact source publishing Starting; slider positions are not a seek proxy.</param>
+    /// <param name="player">The player whose source has not yet been assigned.</param>
+    private void AttachSeekCommands(Vid1MediaSource stream, MediaPlayer player)
+    {
+        lock (_seekCommandSync)
+        {
+            _seekStream = stream;
+            _seekSession = player.PlaybackSession;
+            _seekCommands = player.CommandManager;
+            _seekHasStarted = false;
+            _seekPending = false;
+            _seekOverlapping = false;
+            _seekCompletionObserved = false;
+            _earlySeekCompletion = null;
+            _seekGeneration++;
+            stream.StartingRequested += SeekStreamStarting;
+            stream.StartingReady += SeekStreamReady;
+            _seekSession.SeekCompleted += SeekCommandCompleted;
+            _seekCommands.PlayReceived += SeekPlayReceived;
+            _seekCommands.PauseReceived += SeekPauseReceived;
+            player.MediaFailed += SeekMediaFailed;
+            _view.VideoPlayer.PresentationDeactivated += SeekPresentationDeactivated;
+            _view.VideoPlayer.NativeStopRequested += SeekNativeStopRequested;
+        }
+    }
+
+    /// <summary>Cancels the deferred command before retiring subscriptions or disposing its player.</summary>
+    private void DetachSeekCommands()
+    {
+        lock (_seekCommandSync)
+        {
+            CompleteSeekPlayLocked(allow: false);
+            if (_seekStream is not null)
+            {
+                _seekStream.StartingRequested -= SeekStreamStarting;
+                _seekStream.StartingReady -= SeekStreamReady;
+            }
+            if (_seekSession is not null)
+            {
+                _seekSession.SeekCompleted -= SeekCommandCompleted;
+            }
+            if (_seekCommands is not null)
+            {
+                _seekCommands.PlayReceived -= SeekPlayReceived;
+                _seekCommands.PauseReceived -= SeekPauseReceived;
+            }
+            if (_mediaPlayer is not null)
+            {
+                _mediaPlayer.MediaFailed -= SeekMediaFailed;
+            }
+            _view.VideoPlayer.PresentationDeactivated -= SeekPresentationDeactivated;
+            _view.VideoPlayer.NativeStopRequested -= SeekNativeStopRequested;
+            _seekStream = null;
+            _seekSession = null;
+            _seekCommands = null;
+            _seekPending = false;
+            _seekCompletionObserved = false;
+            _earlySeekCompletion = null;
+            _seekGeneration++;
+        }
+    }
+
+    /// <summary>Starts a native request epoch, retaining only a received intent for its exact announced target.</summary>
+    /// <param name="sender">The source announcing the request before applying it.</param>
+    /// <param name="position">The native target; null continues the current stream.</param>
+    /// <param name="version">The exact source request identity used to reject an earlier completion.</param>
+    private void SeekStreamStarting(Vid1MediaSource sender, TimeSpan? position, long version)
+    {
+        lock (_seekCommandSync)
+        {
+            if (!ReferenceEquals(sender, _seekStream))
+            {
+                return;
+            }
+            var wasStarted = _seekHasStarted;
+            _seekHasStarted = true;
+            if (position is not { } target)
+            {
+                return;
+            }
+            // Native Position changes before a queued Starting reaches the stream. Preserve only
+            // the command for that exact value, including the platform's same-target reannouncements.
+            var forward = _pendingSeekPlay is { } pending && pending.Target == target ? _pendingSeekPlay : null;
+            if (forward is null)
+            {
+                CompleteSeekPlayLocked(allow: false);
+            }
+            _seekRequestedPosition = target;
+            _seekSourceVersion = version;
+            // Intent cancellation does not complete a native seek. Preserve the stricter
+            // completion-after-readiness rule when a request supersedes an unfinished one.
+            _seekOverlapping = _seekPending;
+            _seekCompletionObserved = !_seekOverlapping &&
+                _earlySeekCompletion is { } early && early.SourceVersion == version && early.Target == target;
+            _earlySeekCompletion = null;
+            _seekGeneration++;
+            _seekPending = wasStarted;
+            if (forward is { } retained)
+            {
+                _pendingSeekPlay = (_seekGeneration, retained.Presentation, retained.Target);
+            }
+            if (_traceSession is { } session)
+            {
+                TracePlayback(session, forward is null ? "seek-announced" : "play-carried", target.TotalSeconds);
+            }
+        }
+    }
+
+    /// <summary>Handles and retains Play intent only while the same source's explicit seek is incomplete.</summary>
+    /// <param name="sender">The owned native command manager.</param>
+    /// <param name="args">The native command, marked handled synchronously only when a seek is pending.</param>
+    private void SeekPlayReceived(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerPlayReceivedEventArgs args)
+    {
+        lock (_seekCommandSync)
+        {
+            if (!ReferenceEquals(sender, _seekCommands))
+            {
+                return;
+            }
+            CompleteSeekPlayLocked(allow: false);
+            if (!_seekPending)
+            {
+                return;
+            }
+            // Holding an SDK command deferral also loses Play during a paused seek.
+            // Suppress its default processing now; the exact intent is handled once after native completion.
+            args.Handled = true;
+            _pendingSeekPlay = (_seekGeneration, _view.VideoPlayer.PresentationVersion, _seekSession!.Position);
+            if (_traceSession is { } session)
+            {
+                TracePlayback(session, "play-held");
+            }
+        }
+    }
+
+    /// <summary>Releases the retained Play intent on the UI thread after native seek completion.</summary>
+    /// <param name="sender">The exact session which completed the operation.</param>
+    /// <param name="args">The unused native notification payload.</param>
+    private void SeekCommandCompleted(MediaPlaybackSession sender, object args)
+    {
+        long generation;
+        lock (_seekCommandSync)
+        {
+            if (!ReferenceEquals(sender, _seekSession))
+            {
+                return;
+            }
+            var announced = _seekStream?.CurrentStartingRequest;
+            if (announced is not null && announced.Version != _seekSourceVersion)
+            {
+                // Starting publishes its version before calling this controller. Native completion
+                // can win our lock first; carry it only into that exact forthcoming standalone request.
+                if (!_seekPending)
+                {
+                    _earlySeekCompletion = (announced.Version, announced.Position);
+                    TracePlayback(sender, "seek-before-announcement", announced.Position.TotalSeconds);
+                }
+                return;
+            }
+            // A completion from the previous seek can arrive after the next Starting. It cannot
+            // release a new intent until that source request has actually produced its target sample.
+            if (_seekStream is null ||
+                (_pendingSeekPlay is { } pending && pending.Target != _seekRequestedPosition))
+            {
+                if (_traceSession is { } session)
+                {
+                    TracePlayback(session, "seek-completion-ignored", _seekRequestedPosition.TotalSeconds);
+                }
+                return;
+            }
+            if (!_seekStream.IsStartingReady(_seekSourceVersion))
+            {
+                // A standalone seek to zero can complete before its source preroll.
+                // An overlapping completion may belong to the preceding request; never retain it.
+                _seekCompletionObserved = !_seekOverlapping;
+                if (_traceSession is { } session)
+                {
+                    TracePlayback(session, _seekOverlapping ? "seek-completion-ignored" : "seek-awaiting-source", _seekRequestedPosition.TotalSeconds);
+                }
+                return;
+            }
+            _seekCompletionObserved = true;
+            _seekPending = false;
+            generation = _seekGeneration;
+        }
+        QueueSeekPlay(sender, generation);
+    }
+
+    /// <summary>Completes a standalone seek whose native completion preceded the target sample.</summary>
+    /// <param name="sender">The exact source whose target sample was submitted.</param>
+    /// <param name="version">The captured source request identity.</param>
+    private void SeekStreamReady(Vid1MediaSource sender, long version)
+    {
+        MediaPlaybackSession session;
+        long generation;
+        lock (_seekCommandSync)
+        {
+            if (!ReferenceEquals(sender, _seekStream) || version != _seekSourceVersion ||
+                !_seekCompletionObserved || _seekOverlapping || !sender.IsStartingReady(version) ||
+                _seekSession is not { } currentSession)
+            {
+                return;
+            }
+            _seekPending = false;
+            session = currentSession;
+            generation = _seekGeneration;
+            TracePlayback(session, "seek-source-joined", _seekRequestedPosition.TotalSeconds);
+        }
+        QueueSeekPlay(session, generation);
+    }
+
+    /// <summary>Rechecks native request and presentation identity on the owning dispatcher.</summary>
+    /// <param name="sender">The exact player session captured at readiness.</param>
+    /// <param name="generation">The completed explicit request generation.</param>
+    private void QueueSeekPlay(MediaPlaybackSession sender, long generation)
+    {
+        if (!_view.VideoPlayer.DispatcherQueue.TryEnqueue(() => ReleaseSeekPlay(sender, generation)))
+        {
+            lock (_seekCommandSync)
+            {
+                if (ReferenceEquals(sender, _seekSession) && generation == _seekGeneration)
+                {
+                    CompleteSeekPlayLocked(allow: false);
+                }
+            }
+        }
+    }
+
+    /// <summary>Validates source, seek and presentation identity immediately before handling the deferred command.</summary>
+    /// <param name="session">The session captured at native completion.</param>
+    /// <param name="generation">The explicit seek epoch captured at native completion.</param>
+    private void ReleaseSeekPlay(MediaPlaybackSession session, long generation)
+    {
+        lock (_seekCommandSync)
+        {
+            if (!ReferenceEquals(session, _seekSession) || generation != _seekGeneration ||
+                _pendingSeekPlay is not { } pending || pending.Seek != generation)
+            {
+                return;
+            }
+            CompleteSeekPlayLocked(!_disposed && _view.VideoPlayer.IsPresentationActive &&
+                pending.Presentation == _view.VideoPlayer.PresentationVersion);
+        }
+    }
+
+    /// <summary>Handles or retires the one outstanding Play intent exactly once under the ownership lock.</summary>
+    /// <param name="allow">True handles this received command with one direct Play; false cancels it.</param>
+    private void CompleteSeekPlayLocked(bool allow)
+    {
+        if (_pendingSeekPlay is not { } pending)
+        {
+            return;
+        }
+        _pendingSeekPlay = null;
+        var player = _mediaPlayer;
+        try
+        {
+            if (allow && player is not null && ReferenceEquals(player, _mediaPlayer) &&
+                pending.Seek == _seekGeneration && pending.Target == _seekRequestedPosition &&
+                _seekStream is not null && _seekStream.IsStartingReady(_seekSourceVersion) && !_seekPending && !_disposed &&
+                _view.VideoPlayer.IsPresentationActive && pending.Presentation == _view.VideoPlayer.PresentationVersion)
+            {
+                player.Play();
+                if (_traceSession is { } playingSession)
+                {
+                    TracePlayback(playingSession, "play-after-seek");
+                }
+            }
+            if (_traceSession is { } session)
+            {
+                TracePlayback(session, allow ? "play-intent-handled" : "play-intent-cancel");
+            }
+        }
+        catch (Exception exception) when (exception is ObjectDisposedException or System.Runtime.InteropServices.COMException)
+        {
+            // The platform can close a failed source concurrently with its final command retirement.
+        }
+    }
+
+    /// <summary>Cancels a deferred Play when a later native Pause command is received.</summary>
+    /// <param name="sender">The still-owned native command manager.</param>
+    /// <param name="args">The Pause command, whose normal SDK processing remains unchanged.</param>
+    private void SeekPauseReceived(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerPauseReceivedEventArgs args)
+    {
+        lock (_seekCommandSync)
+        {
+            if (ReferenceEquals(sender, _seekCommands))
+            {
+                CompleteSeekPlayLocked(allow: false);
+            }
+        }
+    }
+
+    /// <summary>Retires deferred intent when the retained media presentation departs.</summary>
+    /// <param name="sender">The retained presentation which became inactive.</param>
+    /// <param name="args">The unused presentation event payload.</param>
+    private void SeekPresentationDeactivated(object? sender, EventArgs args)
+    {
+        lock (_seekCommandSync)
+        {
+            CompleteSeekPlayLocked(allow: false);
+        }
+    }
+
+    /// <summary>Retires held intent for an explicit stock Stop, including an otherwise ambiguous seek to zero.</summary>
+    /// <param name="sender">The current native presentation forwarding the stock activation.</param>
+    /// <param name="args">The observation notification; the SDK has retained its normal Stop action.</param>
+    private void SeekNativeStopRequested(object? sender, EventArgs args)
+    {
+        lock (_seekCommandSync)
+        {
+            CompleteSeekPlayLocked(allow: false);
+            if (_traceSession is { } session)
+            {
+                TracePlayback(session, "stop-requested");
+            }
+        }
+    }
+
+    /// <summary>Retires deferred intent when the exact current player reports a source failure.</summary>
+    /// <param name="sender">The player reporting source failure.</param>
+    /// <param name="args">The native error, still available to the existing error flow.</param>
+    private void SeekMediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
+    {
+        lock (_seekCommandSync)
+        {
+            if (ReferenceEquals(sender, _mediaPlayer))
+            {
+                CompleteSeekPlayLocked(allow: false);
+            }
+        }
+    }
+
+    /// <summary>Updates the native viewport size only for the source still owned by this controller.</summary>
     private void MediaPlayer_MediaOpened(MediaPlayer sender, object args)
     {
-        _view.VideoPlayer.DispatcherQueue.TryEnqueue(() => MediaOpened?.Invoke());
-    }
-
-    private void MediaPlayer_MediaEnded(MediaPlayer sender, object args)
-    {
         _view.VideoPlayer.DispatcherQueue.TryEnqueue(() =>
         {
-            _positionTimer?.Stop();
-            UpdatePlayPauseIcon(false);
-            _updatingSlider = true;
-            _view.PlaybackSlider.Value = 100;
-            _updatingSlider = false;
+            if (!_disposed && ReferenceEquals(sender, _mediaPlayer))
+            {
+                MediaOpened?.Invoke();
+            }
         });
     }
 
-    private void MediaPlayer_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
+    /// <summary>Observes the owned player's native state only in an explicitly requested diagnostic run.</summary>
+    /// <param name="sender">The playback session producing the state notification.</param>
+    /// <param name="args">The platform's unused payload.</param>
+    private void TracePlaybackStateChanged(MediaPlaybackSession sender, object args) => TracePlayback(sender, "state");
+
+    /// <summary>Records native seek completion separately from the transport slider's requested value.</summary>
+    /// <param name="sender">The playback session which completed its seek.</param>
+    /// <param name="args">The platform's unused payload.</param>
+    private void TraceSeekCompleted(MediaPlaybackSession sender, object args) => TracePlayback(sender, "seek-completed");
+
+    /// <summary>Finds the retained stock Play buttons for a bounded, explicitly enabled input diagnostic.</summary>
+    /// <param name="sender">The presentation owner publishing layout, or null for the initial scan.</param>
+    /// <param name="args">The platform's unused layout payload.</param>
+    /// <remarks>At most 32 layout scans visit 512 native visual nodes each. Handlers detach when their player retires.</remarks>
+    private void TraceTransportLayoutUpdated(object? sender, object? args)
     {
-        _view.VideoPlayer.DispatcherQueue.TryEnqueue(() =>
+        if (_disposed || _traceSession is null || ++_traceTemplateScans > 32)
         {
-            _positionTimer?.Stop();
-            UpdatePlayPauseIcon(false);
-            var detail = !string.IsNullOrWhiteSpace(args.ErrorMessage)
-                ? args.ErrorMessage
-                : args.ExtendedErrorCode.Message;
-            ShowPreviewError($"Playback error: {detail}");
-        });
+            _view.VideoPlayer.LayoutUpdated -= TraceTransportLayoutUpdated;
+            return;
+        }
+        var pending = new Stack<DependencyObject>();
+        pending.Push(_view.VideoPlayer.TransportControls);
+        var visited = 0;
+        while (pending.Count > 0 && visited++ < 512)
+        {
+            var node = pending.Pop();
+            if (node is ButtonBase { Name: "PlayPauseButton" or "PlayPauseButtonOnLeft" } button)
+            {
+                _traceButtons.Add(button);
+                button.Click += TraceTransportClick;
+                button.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(TraceTransportPointerPressed), true);
+                button.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(TraceTransportPointerReleased), true);
+            }
+            var children = VisualTreeHelper.GetChildrenCount(node);
+            for (var index = 0; index < children && pending.Count < 512; index++)
+            {
+                pending.Push(VisualTreeHelper.GetChild(node, index));
+            }
+        }
+        if (_traceButtons.Count > 0)
+        {
+            _view.VideoPlayer.LayoutUpdated -= TraceTransportLayoutUpdated;
+            TracePlayback(_traceSession, "buttons-attached");
+        }
     }
 
-    private void PositionTimer_Tick(object? sender, object e)
+    /// <summary>Records the actual stock button Click event without issuing or altering a command.</summary>
+    /// <param name="sender">The stock Play/Pause button currently attached to this player.</param>
+    /// <param name="args">The native click payload.</param>
+    private void TraceTransportClick(object sender, RoutedEventArgs args) => TraceTransportInput(sender, "button-click");
+
+    /// <summary>Observes native press routing even when the stock button handles the event.</summary>
+    /// <param name="sender">The attached stock button.</param>
+    /// <param name="args">The native pointer event; its handled state is preserved.</param>
+    private void TraceTransportPointerPressed(object sender, PointerRoutedEventArgs args) => TraceTransportInput(sender, "button-pressed");
+
+    /// <summary>Observes native release routing even when the stock button handles the event.</summary>
+    /// <param name="sender">The attached stock button.</param>
+    /// <param name="args">The native pointer event; its handled state is preserved.</param>
+    private void TraceTransportPointerReleased(object sender, PointerRoutedEventArgs args) => TraceTransportInput(sender, "button-released");
+
+    /// <summary>Rejects input notifications from retired template buttons or a retired player.</summary>
+    /// <param name="sender">The native button publishing the event.</param>
+    /// <param name="eventName">A fixed diagnostic event label.</param>
+    private void TraceTransportInput(object sender, string eventName)
     {
-        if (_mediaPlayer == null)
+        if (sender is ButtonBase button && _traceButtons.Contains(button) && _traceSession is { } session)
+        {
+            TracePlayback(session, eventName);
+        }
+    }
+
+    /// <summary>Records receipt of a native Play command without handling or delaying it.</summary>
+    /// <param name="sender">The command manager associated with the still-owned player.</param>
+    /// <param name="args">The command payload, left unchanged for normal SDK processing.</param>
+    private void TracePlayReceived(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerPlayReceivedEventArgs args) =>
+        TraceCommand(sender, "command-play-received");
+
+    /// <summary>Records a native Pause command without modifying SDK command processing.</summary>
+    /// <param name="sender">The command manager associated with the still-owned player.</param>
+    /// <param name="args">The unmodified native command payload.</param>
+    private void TracePauseReceived(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerPauseReceivedEventArgs args) =>
+        TraceCommand(sender, "command-pause-received");
+
+    /// <summary>Records the requested native seek position separately from completion.</summary>
+    /// <param name="sender">The command manager associated with the still-owned player.</param>
+    /// <param name="args">The unmodified command and its requested position.</param>
+    private void TracePositionReceived(MediaPlaybackCommandManager sender, MediaPlaybackCommandManagerPositionReceivedEventArgs args) =>
+        TraceCommand(sender, "command-position-received", args.Position.TotalSeconds);
+
+    /// <summary>Rejects command callbacks from a retired player before recording diagnostic state.</summary>
+    /// <param name="sender">The native command manager producing the callback.</param>
+    /// <param name="eventName">A fixed native command diagnostic label.</param>
+    /// <param name="requestedPosition">The requested seek position, when present.</param>
+    private void TraceCommand(MediaPlaybackCommandManager sender, string eventName, double? requestedPosition = null)
+    {
+        if (ReferenceEquals(sender, _traceCommandManager) && _traceSession is { } session)
+        {
+            TracePlayback(session, eventName, requestedPosition);
+        }
+    }
+
+    /// <summary>Records native failure classification without changing the user's existing error flow.</summary>
+    /// <param name="sender">The player reporting failure.</param>
+    /// <param name="args">The native error classification; no source path or exception message is emitted.</param>
+    private void TraceMediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
+    {
+        if (ReferenceEquals(sender, _mediaPlayer) && _traceSession is { } session)
+        {
+            TracePlayback(session, "failed-" + args.Error);
+        }
+    }
+
+    /// <summary>Writes at most 512 invariant native state records for this controller's lifetime.</summary>
+    /// <param name="session">The exact still-owned session; retired callbacks are ignored.</param>
+    /// <param name="eventName">The fixed event or native failure classification.</param>
+    /// <param name="requestedPosition">An optional native seek command position.</param>
+    /// <remarks>Mode buffered retains value records until player retirement; mode 1 writes immediately. All handlers detach before disposal.</remarks>
+    private void TracePlayback(MediaPlaybackSession session, string eventName, double? requestedPosition = null)
+    {
+        if (!_tracePlayback || _disposed || !ReferenceEquals(session, _traceSession) ||
+            Volatile.Read(ref _tracePlaybackEvents) >= 512 || Interlocked.Increment(ref _tracePlaybackEvents) > 512)
         {
             return;
         }
-
-        var session = _mediaPlayer.PlaybackSession;
-        var duration = session.NaturalDuration;
-        if (duration.TotalSeconds <= 0)
+        try
         {
-            return;
+            var record = new PlaybackTrace(DateTime.UtcNow, eventName, session.PlaybackState,
+                session.Position.TotalSeconds, session.PlaybackRate,
+                _traceCommandManager?.PlayBehavior.IsEnabled, requestedPosition);
+            if (_bufferedPlaybackTrace is not null)
+            {
+                lock (_bufferedPlaybackTrace)
+                {
+                    if (ReferenceEquals(session, _traceSession))
+                    {
+                        _bufferedPlaybackTrace.Add(record);
+                    }
+                }
+                return;
+            }
+            WritePlaybackTrace(record);
         }
-
-        _updatingSlider = true;
-        _view.PlaybackSlider.Value = session.Position.TotalSeconds / duration.TotalSeconds * 100;
-        _updatingSlider = false;
-        _view.PlaybackTooltipConverter.DurationSeconds = duration.TotalSeconds;
-        _view.CurrentTimeText.Text = VideoConverterTabOperations.FormatTime(session.Position);
-        _view.TotalTimeText.Text = VideoConverterTabOperations.FormatTime(duration);
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or System.Runtime.InteropServices.COMException)
+        {
+            // A late native callback or unavailable diagnostic stream must not alter playback.
+        }
     }
+
+    /// <summary>Serializes captured diagnostic values after their native owner may have retired.</summary>
+    /// <param name="record">One bounded native state snapshot.</param>
+    private static void WritePlaybackTrace(PlaybackTrace record)
+    {
+        try
+        {
+            Console.Error.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"NMT_VID_PLAYER\t{record.Utc:O}\t{record.Event}\t{record.State}\t{record.Position}\t{record.Rate}\t{record.PlayEnabled}\t{record.RequestedPosition}"));
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException)
+        {
+            // Optional buffered evidence must not interrupt source retirement.
+        }
+    }
+
+    private readonly record struct PlaybackTrace(DateTime Utc, string Event, MediaPlaybackState State,
+        double Position, double Rate, bool? PlayEnabled, double? RequestedPosition);
 
     private void ShowPreviewError(string message)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         _view.PreviewLoading.IsActive = false;
         _view.VideoPlaceholderPanel.Visibility = Visibility.Visible;
         _view.PreviewErrorText.Text = message;
         _view.PreviewErrorText.Visibility = Visibility.Visible;
     }
 
-    private void ResetPlaybackPosition()
-    {
-        _updatingSlider = true;
-        _view.PlaybackSlider.Value = 0;
-        _updatingSlider = false;
-        _view.PlaybackTooltipConverter.DurationSeconds = 0;
-        _view.CurrentTimeText.Text = "00:00";
-        _view.TotalTimeText.Text = "00:00";
-    }
-
-    private void UpdatePlayPauseIcon(bool isPlaying)
-    {
-        _view.PlayPauseIcon.Glyph = isPlaying ? "\uE769" : "\uE768";
-    }
 }

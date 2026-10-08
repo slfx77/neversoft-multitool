@@ -48,7 +48,5 @@ public sealed partial class AudioConverterTab
         PreviewErrorText.Visibility = Visibility.Visible;
         AudioIcon.Visibility = Visibility.Visible;
         PreviewLoading.IsActive = false;
-        PlayPauseButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
     }
 }

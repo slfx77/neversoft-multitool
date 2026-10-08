@@ -17,7 +17,7 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("\".seq\"", extensions);
         Assert.Contains("\".seq\" => \"SEQ\"", Method(operations, "public static string DetectFormat("));
 
-        var folder = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async void InputBrowse_Click(");
+        var folder = Method(ReadApp("AudioConverterTab.xaml.cs"), "internal async Task LoadExploreFolderAsync(");
         AssertBefore(folder, "FindAudioFiles(", "FormatProbe.ProbeAudio(filePath)");
         var probeDecision = Between(folder, "var probe = FormatProbe.ProbeAudio(filePath);",
             "if (unsupported.Count > 0)");
@@ -183,7 +183,6 @@ public sealed class SeqAudioGuiSourceContractTests
                  {
                      "PreviewLoading.IsActive = false", "AudioIcon.Visibility = Visibility.Visible",
                      "PreviewErrorText.Text", "PreviewErrorText.Visibility = Visibility.Visible",
-                     "PlayPauseButton.IsEnabled = false", "StopButton.IsEnabled = false"
                  })
         {
             AssertBefore(unsupported, "if (!IsCurrentPreview(item, cts, token))", mutation);
@@ -193,7 +192,6 @@ public sealed class SeqAudioGuiSourceContractTests
         Assert.Contains("return;", unsupported);
         Assert.DoesNotContain("StartPlayback", unsupported);
         Assert.DoesNotContain("_previewCache[", unsupported);
-        Assert.DoesNotContain("PlayPauseButton.IsEnabled = true", unsupported);
         Assert.DoesNotContain("Failed to decode audio", unsupported);
 
         var ordinaryFailure = preview[preview.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
@@ -207,14 +205,12 @@ public sealed class SeqAudioGuiSourceContractTests
         AssertBefore(preview, "previousPreviewCts.CancelAsync()", "var cts = new CancellationTokenSource()");
         AssertBefore(preview, "StopPlayback()", "await Task.Run(");
         AssertBefore(preview, "PreviewErrorText.Visibility = Visibility.Collapsed", "await Task.Run(");
-        AssertBefore(preview, "PlayPauseButton.IsEnabled = false", "await Task.Run(");
-        AssertBefore(preview, "StopButton.IsEnabled = false", "await Task.Run(");
         var afterFailure = preview[preview.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
         AssertBefore(afterFailure, "if (!IsCurrentPreview(item, cts, token))", "if (wavPath != null)");
         AssertBefore(afterFailure, "if (wavPath != null)", "_previewCache[cacheKey] = wavPath;");
         var afterCache =
             afterFailure[afterFailure.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
-        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath)");
+        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath,");
     }
 
     [Fact]
@@ -228,11 +224,8 @@ public sealed class SeqAudioGuiSourceContractTests
                  {
                      "PreviewPlaceholderText.Visibility = Visibility.Visible",
                      "PreviewLoading.IsActive = false", "AudioIcon.Visibility = Visibility.Visible",
-                     "PlayPauseButton.IsEnabled = false", "StopButton.IsEnabled = false",
                      "PreviewFileNameText.Text = \"\"", "PreviewInfoText.Text = \"\"",
                      "PreviewErrorText.Visibility = Visibility.Collapsed",
-                     "CurrentTimeText.Text = \"00:00\"", "TotalTimeText.Text = \"00:00\"",
-                     "PlaybackSlider.Value = 0"
                  })
         {
             AssertBefore(clear, "_previewCts = null", reset);
@@ -243,7 +236,7 @@ public sealed class SeqAudioGuiSourceContractTests
 
         var beginScan = Method(ReadApp("AudioConverterTabN64.cs"), "private CancellationToken BeginAudioScan()");
         AssertBefore(beginScan, "ClearPreview()", "_items.Clear()");
-        var archiveScan = Method(ReadApp("AudioConverterTab.xaml.cs"), "private async void SelectArchive_Click(");
+        var archiveScan = Method(ReadApp("AudioConverterTab.xaml.cs"), "internal async Task LoadExploreArchiveAsync(");
         AssertBefore(archiveScan, "var token = BeginAudioScan();", "await Task.Run(");
     }
 

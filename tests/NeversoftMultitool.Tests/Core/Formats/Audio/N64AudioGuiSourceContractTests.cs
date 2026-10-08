@@ -125,14 +125,14 @@ public sealed class N64AudioGuiSourceContractTests
     public void GuiScan_RoutesDirectRomsBeforeArchiveTraversalAndKeepsFullSourceParents()
     {
         var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var picker = Method(tab, "private async void SelectArchive_Click(");
+        var picker = Method(tab, "internal async Task LoadExploreArchiveAsync(");
         AssertBefore(picker, "var token = BeginAudioScan();", "IsN64RomCandidate(path)");
         AssertBefore(picker, "IsN64RomCandidate(path)", "ArchiveAssetBackend.TryOpen(path)");
         var direct = Between(picker, "if (AudioConverterTabOperations.IsN64RomCandidate(path))", "await Task.Run(");
         Assert.Contains("new FileSystemAssetSource(path)", direct);
         Assert.Contains("return;", direct);
         Assert.DoesNotContain("TryCarve", direct);
-        var folder = Method(tab, "private async void InputBrowse_Click(");
+        var folder = Method(tab, "internal async Task LoadExploreFolderAsync(");
         AssertBefore(folder, "IsN64RomCandidate(filePath)", "FormatProbe.ProbeAudio(filePath)");
         var romCandidate = Between(folder, "if (AudioConverterTabOperations.IsN64RomCandidate(filePath))",
             "if (AudioConverterTabOperations.IsSfxCueSheet(filePath))");
@@ -208,14 +208,13 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(selection, "ShowUnavailableSample(sample)", "await LoadAudioPreview(sample)");
         Assert.Contains("ReferenceEquals(FilesListView.SelectedItem, parent)", selection);
         var parent = Method(tab, "private void ShowParentInfo(");
+        // ClearPreview surrenders the shared preview's player, so the parent view cannot remain playing.
         AssertBefore(parent, "ClearPreview()", "PreviewFileNameText.Text");
-        Assert.Contains("PlayPauseButton.IsEnabled = false", parent);
         var unavailable = Method(ReadApp("AudioConverterTabN64.cs"), "private void ShowUnavailableSample(");
         AssertBefore(unavailable, "ClearPreview()", "PreviewFileNameText.Text");
         Assert.Contains("sample.UnavailableReason", unavailable);
         Assert.Contains("N64AudioOutput.FidelityNotice", unavailable);
-        Assert.Contains("PlayPauseButton.IsEnabled = false", unavailable);
-        Assert.Contains("StopButton.IsEnabled = false", unavailable);
+        // ClearPreview, asserted first above, is what surrenders the shared preview's player here.
         Assert.DoesNotContain("StartPlayback", unavailable);
     }
 
@@ -230,7 +229,7 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(preview, "if (!IsCurrentPreview(item, cts, token))", "if (wavPath != null)");
         AssertBefore(preview, "if (wavPath != null)", "_previewCache[cacheKey] = wavPath;");
         var afterCache = preview[preview.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
-        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath)");
+        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath,");
         var current = Between(ReadApp("AudioConverterTabN64.cs"), "private bool IsCurrentPreview(",
             "private void ShowUnavailableSample(");
         Assert.Contains("!_disposed && !token.IsCancellationRequested", current);
@@ -241,16 +240,18 @@ public sealed class N64AudioGuiSourceContractTests
     [Fact]
     public void RetiredMediaPlayerCallbacks_CannotChangeTheCurrentSelection()
     {
+        // The ended and failed callbacks and the position timer moved into the shared preview control, so
+        // this tab no longer owns them. Their guard survives as the shared presentation version: a decode
+        // that completes after the pane moved on must not begin playing.
         var tab = ReadApp("AudioConverterTab.xaml.cs");
-        foreach (var declaration in new[]
-                 {
-                     "private void MediaPlayer_MediaEnded(", "private void MediaPlayer_MediaFailed("
-                 })
-        {
-            var callback = Method(tab, declaration);
-            AssertBefore(callback, "if (_disposed || !ReferenceEquals(_mediaPlayer, sender))",
-                "_positionTimer?.Stop()");
-        }
+        Assert.DoesNotContain("MediaPlayer_MediaEnded", tab);
+        Assert.DoesNotContain("MediaPlayer_MediaFailed", tab);
+        Assert.DoesNotContain("_positionTimer", tab);
+        var start = Method(tab, "private void StartPlayback(");
+        AssertBefore(start, "StopPlayback()", "AudioPlayer.SetPlayer(_mediaPlayer)");
+        Assert.Contains(
+            "AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion", start);
+        Assert.Contains("AudioPlayer.SetPlayer(null)", Method(tab, "private void StopPlayback("));
     }
 
     [Fact]

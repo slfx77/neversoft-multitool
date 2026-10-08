@@ -1,125 +1,90 @@
 using Microsoft.Win32;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Settings;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
-public sealed class BlenderLocatorTests
+/// <summary>Checks explicit-path precedence, portable workflow options, and non-destructive registry migration.</summary>
+[Collection("User settings")]
+public sealed class BlenderLocatorTests : IDisposable
 {
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "Nmt-settings-" + Guid.NewGuid().ToString("N"));
+    private readonly string _settingsPath;
+    private int _notifications;
+
+    /// <summary>Redirects the application facade to an isolated file before any setting is read.</summary>
+    public BlenderLocatorTests()
+    {
+        Directory.CreateDirectory(_directory);
+        _settingsPath = Path.Combine(_directory, "workflow.json");
+        UserSettings.OverrideStorageForTesting(_settingsPath);
+    }
+
+    /// <summary>An explicit existing executable overrides a stale saved path.</summary>
     [Fact]
     public void Resolve_ExplicitFile_ReturnsThatFile()
     {
-        var dir = CreateTempDir();
-        try
-        {
-            var exe = Path.Combine(dir, "blender.exe");
-            File.WriteAllBytes(exe, [0]);
-
-            Assert.Equal(exe, BlenderLocator.Resolve(exe, out var reason));
-            Assert.Equal("", reason);
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
+        var executable = Path.Combine(_directory, "blender.exe");
+        File.WriteAllBytes(executable, [0]);
+        UserSettings.BlenderPath = Path.Combine(_directory, "missing");
+        Assert.Equal(executable, BlenderLocator.Resolve(executable, out var reason));
+        Assert.Equal("", reason);
     }
 
+    /// <summary>An explicit installation directory finds its executable.</summary>
     [Fact]
     public void Resolve_ExplicitInstallDirectory_FindsExecutableInside()
     {
-        var dir = CreateTempDir();
-        try
-        {
-            var exe = Path.Combine(dir, "blender.exe");
-            File.WriteAllBytes(exe, [0]);
-
-            Assert.Equal(exe, BlenderLocator.Resolve(dir, out _));
-        }
-        finally
-        {
-            Directory.Delete(dir, true);
-        }
+        var executable = Path.Combine(_directory, "blender.exe");
+        File.WriteAllBytes(executable, [0]);
+        Assert.Equal(executable, BlenderLocator.Resolve(_directory, out _));
     }
 
+    /// <summary>A missing explicit path is reported without falling back to a saved executable.</summary>
     [Fact]
     public void Resolve_ExplicitMissingPath_FailsNamingThatPath()
     {
-        var missing = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid():N}", "blender.exe");
-
+        var missing = Path.Combine(_directory, "missing", "blender.exe");
         Assert.Null(BlenderLocator.Resolve(missing, out var reason));
         Assert.Contains(missing, reason, StringComparison.Ordinal);
     }
 
+    /// <summary>A stale saved path identifies the option and its portable storage location.</summary>
     [Fact]
     public void Resolve_SavedSettingMissing_FailsNamingThatPath()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip("Settings are registry-backed (Windows only)");
-            return;
-        }
-
-        var subKey = $@"Software\NsMultitool_Test_{Guid.NewGuid():N}";
-        PreflightRegistryWriteOrSkip(subKey);
-        UserSettings.OverrideSubKeyForTesting(subKey);
-        try
-        {
-            var missing = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid():N}", "blender.exe");
-            UserSettings.BlenderPath = missing;
-
-            // A stale pinned path must fail with a pointer at the stale setting,
-            // not silently fall through to some other Blender.
-            Assert.Null(BlenderLocator.Resolve(null, out var reason));
-            Assert.Contains(missing, reason, StringComparison.Ordinal);
-        }
-        finally
-        {
-            UserSettings.OverrideSubKeyForTesting(null);
-            if (OperatingSystem.IsWindows())
-            {
-                TryDeleteRegistrySubKey(subKey);
-            }
-        }
+        var missing = Path.Combine(_directory, "missing", "blender.exe");
+        UserSettings.BlenderPath = missing;
+        Assert.Null(BlenderLocator.Resolve(null, out var reason));
+        Assert.Contains(missing, reason, StringComparison.Ordinal);
+        Assert.Contains(_settingsPath, reason, StringComparison.Ordinal);
     }
 
+    /// <summary>All explicit workflow paths persist across store instances on every platform.</summary>
     [Fact]
-    public void UserSettings_BlenderPath_RoundTripsThroughRegistry()
+    public void UserSettings_PathsRoundTripThroughPortableStorage()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip("Settings are registry-backed (Windows only)");
-            return;
-        }
-
-        var subKey = $@"Software\NsMultitool_Test_{Guid.NewGuid():N}";
-        PreflightRegistryWriteOrSkip(subKey);
-        UserSettings.OverrideSubKeyForTesting(subKey);
-        var changedFired = 0;
-        Action onChanged = () => changedFired++;
-        UserSettings.Changed += onChanged;
+        UserSettings.Changed += CountNotification;
         try
         {
             Assert.Null(UserSettings.BlenderPath);
-
-            UserSettings.BlenderPath = @"C:\Tools\Blender\blender.exe";
-            Assert.Equal(@"C:\Tools\Blender\blender.exe", UserSettings.BlenderPath);
-            Assert.Equal(1, changedFired);
-
+            UserSettings.BlenderPath = "  blender-path  ";
+            UserSettings.MidiSoundFontPath = "bank.sf2";
+            UserSettings.FluidSynthLibraryPath = "fluid-library";
+            UserSettings.OverrideStorageForTesting(_settingsPath);
+            Assert.Equal("blender-path", UserSettings.BlenderPath);
+            Assert.Equal("bank.sf2", UserSettings.MidiSoundFontPath);
+            Assert.Equal("fluid-library", UserSettings.FluidSynthLibraryPath);
+            Assert.Equal(3, _notifications);
             UserSettings.BlenderPath = null;
             Assert.Null(UserSettings.BlenderPath);
-            Assert.Equal(2, changedFired);
+            Assert.Equal(4, _notifications);
         }
-        finally
-        {
-            UserSettings.Changed -= onChanged;
-            UserSettings.OverrideSubKeyForTesting(null);
-            if (OperatingSystem.IsWindows())
-            {
-                TryDeleteRegistrySubKey(subKey);
-            }
-        }
+        finally { UserSettings.Changed -= CountNotification; }
     }
 
+    /// <summary>Non-finite volume input cannot escape the supported finite range.</summary>
     [Theory]
     [InlineData(double.NaN, 1.0)]
     [InlineData(double.PositiveInfinity, 1.0)]
@@ -127,116 +92,79 @@ public sealed class BlenderLocatorTests
     [InlineData(-0.25, 0.0)]
     [InlineData(0.25, 0.25)]
     [InlineData(1.25, 1.0)]
-    public void NormalizePlayerVolume_MapsNaNAndClampsOtherValues(
-        double value,
-        double expected)
+    public void NormalizePlayerVolume_MapsNaNAndClampsOtherValues(double value, double expected)
     {
         var normalized = UserSettings.NormalizePlayerVolume(value);
-
         Assert.True(double.IsFinite(normalized));
         Assert.Equal(expected, normalized);
     }
 
+    /// <summary>Volume persistence is invariant, normalized, and does not notify for unchanged values.</summary>
     [Fact]
     public void UserSettings_PlayerVolume_NormalizesNaNToDefault()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            Assert.Skip("Settings are registry-backed (Windows only)");
-            return;
-        }
-
-        var subKey = $@"Software\NsMultitool_Test_{Guid.NewGuid():N}";
-        PreflightRegistryWriteOrSkip(subKey);
-        UserSettings.OverrideSubKeyForTesting(subKey);
-        var changedFired = 0;
-        Action onChanged = () => changedFired++;
-        UserSettings.Changed += onChanged;
+        UserSettings.Changed += CountNotification;
         try
         {
             UserSettings.PlayerVolume = 0.25;
+            UserSettings.PlayerVolume = 0.25;
             Assert.Equal(0.25, UserSettings.PlayerVolume);
-            Assert.Equal(1, changedFired);
-
+            Assert.Equal(1, _notifications);
             UserSettings.PlayerVolume = double.NaN;
-
-            var normalized = UserSettings.PlayerVolume;
-            Assert.True(double.IsFinite(normalized));
-            Assert.Equal(1.0, normalized);
-            Assert.Equal(2, changedFired);
-            using (var key = Registry.CurrentUser.OpenSubKey(subKey))
-            {
-                Assert.Equal("1", key?.GetValue("PlayerVolume") as string);
-            }
-
-            using (var key = Registry.CurrentUser.CreateSubKey(subKey))
-            {
-                key.SetValue("PlayerVolume", "NaN");
-            }
-
-            var loaded = UserSettings.PlayerVolume;
-            Assert.True(double.IsFinite(loaded));
-            Assert.Equal(1.0, loaded);
-            Assert.Equal(2, changedFired);
+            Assert.Equal(1.0, UserSettings.PlayerVolume);
+            Assert.Equal(2, _notifications);
+            var store = new WorkflowSettingsStore(_settingsPath);
+            Assert.Equal("1", store.Load()["PlayerVolume"]);
+            store.Set("PlayerVolume", "NaN");
+            Assert.Equal(1.0, UserSettings.PlayerVolume);
+            Assert.Equal(2, _notifications);
         }
-        finally
-        {
-            UserSettings.Changed -= onChanged;
-            UserSettings.OverrideSubKeyForTesting(null);
-            if (OperatingSystem.IsWindows())
-            {
-                TryDeleteRegistrySubKey(subKey);
-            }
-        }
+        finally { UserSettings.Changed -= CountNotification; }
     }
 
-    private static void PreflightRegistryWriteOrSkip(string subKey)
+    /// <summary>Windows migration imports only once and leaves every legacy value intact.</summary>
+    [Fact]
+    public void UserSettings_ImportsRegistryOnceWithoutUpdatingIt()
     {
         if (!OperatingSystem.IsWindows())
         {
-            Assert.Skip("Settings are registry-backed (Windows only)");
+            Assert.Skip("Legacy registry import requires Windows; portable storage tests run on all platforms.");
             return;
         }
-
+        var subKey = @"Software\Nmt-Migration-Test-" + Guid.NewGuid().ToString("N");
         try
         {
-            using (Registry.CurrentUser.CreateSubKey(subKey))
+            using (var legacy = Registry.CurrentUser.CreateSubKey(subKey))
             {
-                // Successfully creating and disposing the key verifies write access.
+                legacy.SetValue("BlenderPath", "legacy-blender");
+                legacy.SetValue("MidiSoundFontPath", "legacy.sf2");
+                legacy.SetValue("FluidSynthLibraryPath", "legacy-library");
+                legacy.SetValue("PlayerVolume", "0.4");
             }
-
-            Registry.CurrentUser.DeleteSubKeyTree(subKey, false);
+            UserSettings.OverrideStorageForTesting(_settingsPath, subKey);
+            Assert.Equal("legacy-blender", UserSettings.BlenderPath);
+            Assert.Equal("legacy.sf2", UserSettings.MidiSoundFontPath);
+            Assert.Equal("legacy-library", UserSettings.FluidSynthLibraryPath);
+            Assert.Equal(0.4, UserSettings.PlayerVolume);
+            UserSettings.BlenderPath = null;
+            UserSettings.PlayerVolume = 0.8;
+            UserSettings.OverrideStorageForTesting(_settingsPath, subKey);
+            Assert.Null(UserSettings.BlenderPath);
+            Assert.Equal(0.8, UserSettings.PlayerVolume);
+            using var retained = Registry.CurrentUser.OpenSubKey(subKey);
+            Assert.Equal("legacy-blender", retained?.GetValue("BlenderPath"));
+            Assert.Equal("0.4", retained?.GetValue("PlayerVolume"));
         }
-        catch (UnauthorizedAccessException)
-        {
-            TryDeleteRegistrySubKey(subKey);
-            Assert.Skip(
-                "HKCU registry writes are unavailable in this sandbox or test environment.");
-        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(subKey, throwOnMissingSubKey: false); }
     }
 
-    private static void TryDeleteRegistrySubKey(string subKey)
+    /// <summary>Restores the default facade and removes only the test-owned temporary directory.</summary>
+    public void Dispose()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        try
-        {
-            Registry.CurrentUser.DeleteSubKeyTree(subKey, false);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Registry-denied cleanup must not mask a skipped test or assertion failure.
-        }
+        UserSettings.OverrideStorageForTesting(null);
+        Directory.Delete(_directory, recursive: true);
     }
 
-    private static string CreateTempDir()
-    {
-        var dir = Path.Combine(
-            Path.GetTempPath(), $"NsMultitool_Test_Blender_{Guid.NewGuid():N}");
-        Directory.CreateDirectory(dir);
-        return dir;
-    }
+    /// <summary>Counts published setting notifications while remaining scoped to this test instance.</summary>
+    private void CountNotification() => _notifications++;
 }
