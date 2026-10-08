@@ -5,8 +5,8 @@ using Slfx77.Multitool.Core.Media;
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
 /// <summary>Admits original VID1 bytes to the existing game codec and its portable decode-ahead owner.</summary>
-/// <remarks>Compressed video and first-track PCM remain materialized as in legacy playback. Opening and the legacy
-/// audio helper run off the caller thread; cancellation waits for that synchronous helper to finish before returning.
+/// <remarks>Compressed video retains its original materialized representation. First-track audio is prepared on disk
+/// and read through Shared's bounded PCM cursor; cancellation drains preparation before source retirement.
 /// One options snapshot is reused by every open through this provider, including independent analysis reopens.</remarks>
 internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
 {
@@ -21,7 +21,7 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
 
     /// <summary>Recognizes the VID1 marker, preserves the original basename variant and warms the bounded video queue.</summary>
     /// <param name="input">Caller-retained immutable prepared file, original basename and optional exact occurrence.</param>
-    /// <param name="cancellationToken">Cancels file reads or preroll and waits for any synchronous audio work to drain.</param>
+    /// <param name="cancellationToken">Cancels file reads, audio preparation or preroll and drains owned work.</param>
     /// <returns>An owning warmed decoder, or null only for unrecognized bytes.</returns>
     public async ValueTask<IDecodedMediaDecoder?> TryOpenAsync(MediaDecoderInput input,
         CancellationToken cancellationToken = default)
@@ -56,8 +56,14 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             var data = new byte[(int)stream.Length];
             stream.Position = 0;
             await stream.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
-            decoder = await Task.Run(() => Create(input, data, stream, cancellationToken), cancellationToken).ConfigureAwait(false);
+            var prepared = await Task.Run(() => CreateAsync(input, data, stream, cancellationToken), cancellationToken).ConfigureAwait(false);
+            decoder = prepared.Decoder;
             retained = decoder;
+            if (prepared.Audio is { } audio)
+            {
+                await audio.PrepareAsync((oggPath, pcmPath, token) => Vid1AudioExtractor.PreparePcm16Async(
+                    stream, 0, prepared.Ffmpeg!, oggPath, pcmPath, token), cancellationToken).ConfigureAwait(false);
+            }
             await decoder.PrimeAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return decoder;
@@ -83,12 +89,14 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         }
     }
 
-    /// <summary>Reuses both original parsers and first-track audio preparation without suppressing recognized failures.</summary>
+    /// <summary>Captures metadata and establishes complete retirement ownership before audio preparation creates files.</summary>
     /// <param name="input">The original filename context and retained prepared path.</param>
     /// <param name="data">One captured complete VID1 input.</param>
-    /// <param name="sourceOwner">The protected read handle transferred only after decoder construction succeeds.</param>
-    /// <param name="cancellationToken">Checked around the legacy synchronous parser/audio operations.</param>
-    private Vid1DecodedMediaDecoder Create(MediaDecoderInput input, byte[] data, IAsyncDisposable sourceOwner,
+    /// <param name="sourceOwner">The protected read handle borrowed for metadata and transferred after construction succeeds.</param>
+    /// <param name="cancellationToken">Cancels metadata scanning and executable discovery.</param>
+    /// <returns>The owning decoder and optional unprepared audio source with its resolved decoder executable.</returns>
+    private async Task<(Vid1DecodedMediaDecoder Decoder, Vid1PreparedAudio? Audio, string? Ffmpeg)> CreateAsync(
+        MediaDecoderInput input, byte[] data, FileStream sourceOwner,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -97,41 +105,50 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             throw new InvalidDataException(videoError);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        List<Vid1AudioExtractor.Vid1AudioTrack> audioTracks = [];
+        IReadOnlyList<Vid1AudioExtractor.Vid1AudioProbeResult> audioTracks = [];
         var audioError = string.Empty;
-        if (HasAudioHeader(data, cancellationToken) && !Vid1AudioExtractor.TryParseVid1(data, out audioTracks, out audioError))
+        if (HasAudioHeader(data, cancellationToken) &&
+            !Vid1AudioExtractor.TryProbeTracks(sourceOwner, out audioTracks, out audioError, cancellationToken))
         {
             throw new InvalidDataException(audioError);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        Vid1AudioExtractor.Vid1PcmAudio? audio = null;
+        Vid1PreparedAudio? audio = null;
+        string? ffmpeg = null;
         var unavailable = new List<DecodedMediaTrack>();
         if (audioTracks.Count > 0)
         {
-            var available = SfdConverter.FindFfmpeg(cancellationToken) is not null;
-            if (available)
-            {
-                var decoded = Vid1AudioExtractor.TryDecodeToPcm16(input.PreparedPath, out audio, out audioError);
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!decoded || audio is null || audio.Pcm16.Length == 0)
-                {
-                    throw new IOException($"VID1 audio preparation failed: {audioError}");
-                }
-            }
+            ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
             foreach (var trackIndex in audioTracks.Select(static track => track.TrackIndex))
             {
-                if (trackIndex == 0 && audio is not null)
+                if (trackIndex == 0 && ffmpeg is not null)
                 {
                     continue;
                 }
                 unavailable.Add(new DecodedMediaTrack($"audio:{trackIndex}", DecodedMediaKind.Audio, "vorbis", false,
-                    UnsupportedReason: available ? "Legacy VID1 playback decodes only its first audio track."
+                    UnsupportedReason: ffmpeg is not null ? "Legacy VID1 playback decodes only its first audio track."
                         : "The existing VID1 Vorbis decoder requires an available FFmpeg executable.",
                     NativeIndex: trackIndex));
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return new Vid1DecodedMediaDecoder(file!, audio, unavailable, sourceOwner, _options);
+        if (ffmpeg is not null)
+        {
+            var first = audioTracks[0];
+            audio = new Vid1PreparedAudio(first.SampleRate, first.Channels);
+        }
+        try
+        {
+            return (new Vid1DecodedMediaDecoder(file!, audio, unavailable, sourceOwner, _options), audio, ffmpeg);
+        }
+        catch
+        {
+            if (audio is not null)
+            {
+                await audio.DisposeAsync().ConfigureAwait(false);
+            }
+            throw;
+        }
     }
 
     /// <summary>Distinguishes an absent soundtrack from a malformed present AUDH without interpreting extractor diagnostics.</summary>

@@ -334,12 +334,13 @@ public static class Vid1AudioExtractor
     /// <param name="input">Borrowed readable seekable VID1 source.</param>
     /// <param name="probes">Metadata in original AUDH order, or an empty result on malformed input.</param>
     /// <param name="error">The existing parser diagnostic on failure.</param>
+    /// <param name="cancellationToken">Cancels header and packet-boundary scanning without retaining payloads.</param>
     /// <returns>Whether every declared track has valid packet framing and at least one audio packet.</returns>
     internal static bool TryProbeTracks(Stream input, out IReadOnlyList<Vid1AudioProbeResult> probes,
-        out string error)
+        out string error, CancellationToken cancellationToken = default)
     {
         probes = [];
-        if (!TryScanVid1(input, out var tracks, out error))
+        if (!TryScanVid1(input, out var tracks, out error, cancellationToken: cancellationToken))
         {
             return false;
         }
@@ -1215,10 +1216,63 @@ public static class Vid1AudioExtractor
         }
     }
 
+    /// <summary>Streams the selected track into owned scratch files without retaining its packets or decoded PCM.</summary>
+    /// <param name="input">Borrowed immutable VID1 stream retained until this operation and playback retire.</param>
+    /// <param name="trackIndex">The original AUDH track ordinal.</param>
+    /// <param name="ffmpeg">The resolved decoder executable.</param>
+    /// <param name="oggPath">The caller-owned temporary Ogg output.</param>
+    /// <param name="pcmPath">The caller-owned temporary PCM output.</param>
+    /// <param name="cancellationToken">Cancels remuxing and drains the exact decoder process.</param>
+    /// <returns>Completion after a successful decoder exit; the caller validates and owns the PCM extent.</returns>
+    internal static async Task PreparePcm16Async(Stream input, int trackIndex, string ffmpeg, string oggPath,
+        string pcmPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        await Task.Run(() =>
+        {
+            using var output = new FileStream(oggPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                64 * 1024, FileOptions.SequentialScan);
+            var written = TryWriteOggStream(input, trackIndex, output, out var error, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!written)
+            {
+                throw new InvalidDataException(error);
+            }
+        }, cancellationToken).ConfigureAwait(false);
+        await DecodeOggToPcm16Async(ffmpeg, oggPath, pcmPath, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Preserves the byte-array compatibility API while sharing process cancellation and bounded diagnostics.</summary>
+    /// <param name="ffmpeg">The resolved decoder executable.</param>
+    /// <param name="oggPath">Completed Ogg input.</param>
+    /// <param name="pcmPath">Owned PCM scratch output.</param>
+    /// <param name="error">The existing decoder failure diagnostic.</param>
+    /// <returns>Whether PCM preparation succeeds.</returns>
     private static bool TryDecodeOggToPcm16(string ffmpeg, string oggPath, string pcmPath, out string error)
     {
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
+        try
+        {
+            DecodeOggToPcm16Async(ffmpeg, oggPath, pcmPath, CancellationToken.None).GetAwaiter().GetResult();
+            error = "";
+            return true;
+        }
+        catch (IOException failure)
+        {
+            error = failure.Message;
+            return false;
+        }
+    }
+
+    /// <summary>Produces the original signed PCM16 bytes while Shared owns the process and diagnostic drain.</summary>
+    /// <param name="ffmpeg">The resolved decoder executable.</param>
+    /// <param name="oggPath">Completed Ogg input.</param>
+    /// <param name="pcmPath">Owned PCM scratch output.</param>
+    /// <param name="cancellationToken">Cancels the process and waits for its exit before returning.</param>
+    /// <returns>Completion after successful output, or an I/O failure carrying the bounded decoder diagnostic.</returns>
+    private static async Task DecodeOggToPcm16Async(string ffmpeg, string oggPath, string pcmPath,
+        CancellationToken cancellationToken)
+    {
+        var startInfo = new ProcessStartInfo
         {
             FileName = ffmpeg,
             Arguments = $"-y -loglevel error -i \"{oggPath}\" -f s16le -acodec pcm_s16le \"{pcmPath}\"",
@@ -1227,20 +1281,18 @@ public static class Vid1AudioExtractor
             CreateNoWindow = true
         };
 
-        process.Start();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit(120_000);
-
-        if (process.ExitCode == 0 && File.Exists(pcmPath))
+        var result = await MediaProcessRunner.RunAsync(startInfo,
+            new MediaProcessOptions(completionGrace: TimeSpan.FromMinutes(2), diagnosticName: "ffmpeg"),
+            cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (result.ExitCode == 0 && File.Exists(pcmPath))
         {
-            error = "";
-            return true;
+            return;
         }
 
-        error = string.IsNullOrWhiteSpace(stderr)
-            ? $"ffmpeg exited with code {process.ExitCode}"
-            : stderr.Trim();
-        return false;
+        throw new IOException(string.IsNullOrWhiteSpace(result.StandardError)
+            ? $"ffmpeg exited with code {result.ExitCode}"
+            : result.StandardError.Trim());
     }
 
     private static bool LooksLikeFramePayloadTag(Stream input, long offset)

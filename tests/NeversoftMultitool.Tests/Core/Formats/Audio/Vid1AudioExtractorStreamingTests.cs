@@ -12,7 +12,8 @@ public sealed class Vid1AudioExtractorStreamingTests
     {
         var data = Fixture();
         using var input = new Vid1AudioStreamingInput(data, PayloadOffsets(data), 1) { RejectPayloads = true };
-        Assert.True(Vid1AudioExtractor.TryProbeTracks(input, out var probes, out var error), error);
+        Assert.True(Vid1AudioExtractor.TryProbeTracks(input, out var probes, out var error,
+            TestContext.Current.CancellationToken), error);
         Assert.Equal(3, probes.Count);
         for (var track = 0; track < probes.Count; track++)
         {
@@ -169,7 +170,8 @@ public sealed class Vid1AudioExtractorStreamingTests
         var offsets = PayloadOffsets(data);
         data[offsets[^1] - 1] = 0xFF;
         using var input = new MemoryStream(data, writable: false);
-        Assert.False(Vid1AudioExtractor.TryProbeTracks(input, out var probes, out var error));
+        Assert.False(Vid1AudioExtractor.TryProbeTracks(input, out var probes, out var error,
+            TestContext.Current.CancellationToken));
         Assert.Empty(probes);
         Assert.Equal("VID1 audio packet header is invalid", error);
         using var output = new MemoryStream();
