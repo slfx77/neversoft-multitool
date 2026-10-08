@@ -835,3 +835,20 @@ Cramped Video columns, loaded cancellation and broader gates remain open in
 [the receipt](../../Multitool.Shared/docs/validation/nmt-video-batch-20261008.md).
 Texture export dispatch is the next separate candidate; staging and unrelated
 source remain preserved.
+
+## Texture operation and Video default layout - October 8, 2026
+
+`30a67701` moves texture export dispatch from App to portable application Core,
+using Shared's existing executable-operation contract. GUI and PSX CLI reuse the
+same implementation; original streaming/byte-read policies and four-worker GUI
+batch remain. `cb5fb467` fixes Video default pane allocation and column gutters.
+Shared remains `a09315f7`. Full portable933/0, corrected tests933/0, Windows346/0;
+36 focused passes,33 existing explicit corpus cases unrun, no introduced findings.
+Actual checked GUI PNG/DDS output matches CLI, row/check/source/options survive
+navigation, and normal close exits0 with empty stderr. Default Video columns are
+readable in the actual capture; narrower/localized overflow remains open.
+[The receipt](../../Multitool.Shared/docs/validation/nmt-texture-operation-20261008.md)
+preserves synthetic evidence boundaries, corrected new-test failures, hashes and
+screenshots. Generated duplicate outputs and the temporary VID hard link were
+removed. Remaining batch ownership/buffering, wider fidelity and release gates
+remain open; original staging and unrelated source are preserved.
