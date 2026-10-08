@@ -50,21 +50,19 @@ public sealed class CompressedAudioCancellationSourceContractTests
     [Fact]
     public void GuiBatch_ForwardsItsExistingTokenToAllCompressedConverters()
     {
-        var batch = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
-            "public static AudioConvertResult ConvertFile(");
-        foreach (var type in new[]
-                 {
-                     "ThawXmaBank", "Fsb3AudioBank", "Thps4PcDeeAudio", "Thps4PcSmoAudio",
-                     "PsmfAudioExtractor", "LatePlatformAudio", "HandheldAudioFormatSupport"
-                 })
-        {
-            AssertTokenOnEveryCall(batch, type + ".ConvertToWav(");
-        }
-
+        var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
+        var batch = Method(operations, "public static AudioConvertResult ConvertFile(");
+        Assert.Equal(2, AssertTokenOnEveryCall(batch, "ConvertResolved("));
+        Assert.Contains("_ => ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions, payload: data,",
+            batch);
+        AssertGuiOperationForwarding(operations);
+        AssertCompressedOperationTokens();
         Assert.Contains("cancellationToken.ThrowIfCancellationRequested();", batch);
         Assert.Contains("NokiaOtaOutputProtection.Preflight([source]", batch);
         Assert.Contains("ConvertN64Rom(entry, outputDir, outputStem, cancellationToken)", batch);
-        Assert.Contains("ConvertSeqSong(entry, data, outputStem, outputDir, cancellationToken)", batch);
+        var payload = Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
+            "private static AudioConvertResult ConvertPayload(");
+        Assert.Contains("\"SEQ\" => SeqExtractor.ConvertToWav(request.Source, data, stem, output, cancellationToken)", payload);
     }
 
     [Fact]
@@ -72,17 +70,17 @@ public sealed class CompressedAudioCancellationSourceContractTests
     {
         var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
         var preview = Method(operations, "public static string? ConvertForPreview(");
-        Assert.Contains("ConvertFilePreview(parent, conversionDir, cancellationToken, midiOptions)", preview);
+        Assert.Contains("ConvertFilePreview(parent, conversionDir, midiOptions, cancellationToken)", preview);
         Assert.Contains("ConvertSamplePreview(sample, conversionDir, vabSampleRate, cancellationToken)", preview);
         var file = Method(operations, "private static string? ConvertFilePreview(");
-        foreach (var type in new[]
-                 {
-                     "Thps4PcDeeAudio", "Thps4PcSmoAudio", "PsmfAudioExtractor",
-                     "LatePlatformAudio", "HandheldAudioFormatSupport"
-                 })
+        Assert.Equal(4, AssertTokenOnEveryCall(file, "ConvertResolved("));
+        Assert.Contains("ConvertResolved(parent, tempDir, stem, payload: data, cancellationToken: cancellationToken)", file);
+        foreach (var format in new[] { "DEE", "SMO", "PMF", "PS3 MP3", "PS3 FSB3", "XMA1", "AT3" })
         {
-            AssertTokenOnEveryCall(file, type + ".ConvertToWav(");
+            Assert.Contains("\"" + format + "\"", file);
         }
+        AssertGuiOperationForwarding(operations);
+        AssertCompressedOperationTokens();
 
         var sample = Method(operations, "private static string? ConvertSamplePreview(");
         Assert.Equal(2, AssertTokenOnEveryCall(sample, "ThawXmaBank.ConvertSingleToWav("));
@@ -109,17 +107,25 @@ public sealed class CompressedAudioCancellationSourceContractTests
             ".Where(path =>\n            {\n                cancellationToken.ThrowIfCancellationRequested();",
             candidates);
         var convert = Method(cli, "private static AudioConvertResult ConvertFile(");
-        foreach (var type in new[]
-                 {
-                     "ThawXmaBank", "Fsb3AudioBank", "Thps4PcDeeAudio", "Thps4PcSmoAudio",
-                     "PsmfAudioExtractor", "LatePlatformAudio", "At3Decoder"
-                 })
-        {
-            AssertTokenOnEveryCall(convert, type + ".ConvertToWav(");
-        }
-
-        Assert.Contains("At3Decoder.ConvertToWav(file, outputDirectory, cancellationToken)", convert);
-        Assert.Contains("At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken)", convert);
+        Assert.Equal(8, AssertTokenOnEveryCall(convert, "ConvertResolved("));
+        Assert.Contains("if (outputStem.Equals(legacyStem, StringComparison.Ordinal))", convert);
+        Assert.Contains("ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,\n" +
+                        "                    cancellationToken: cancellationToken)", convert);
+        Assert.Contains("ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,\n" +
+                        "                    data, cancellationToken)", convert);
+        Assert.Contains("\".at3\" => \"AT3\"", cli);
+        var resolved = Method(cli, "private static AudioConvertResult ConvertResolved(");
+        Assert.Contains("new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,",
+            resolved);
+        Assert.Contains("outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload }", resolved);
+        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", resolved);
+        var operation = AssertCompressedOperationTokens();
+        var physical = Method(operation, "private static AudioConvertResult? ConvertPhysical(");
+        Assert.Contains("if (!stem.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal))\n" +
+                        "        {\n            return null;", physical);
+        Assert.Contains("\"AT3\" => At3Decoder.ConvertToWav(path, output, cancellationToken)", physical);
+        Assert.Contains("\"AT3\" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken)",
+            ReadSource("Core/Formats/Audio/HandheldAudioFormatSupport.cs"));
         Assert.Contains("catch (Exception ex) when (ex is not OperationCanceledException)", convert);
         Assert.DoesNotContain("catch (Exception ex)\n", convert);
         Assert.Contains(
@@ -177,6 +183,48 @@ public sealed class CompressedAudioCancellationSourceContractTests
         Assert.Contains("transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken", source);
     }
 
+    private static void AssertGuiOperationForwarding(string operations)
+    {
+        var resolved = Method(operations, "private static AudioConvertResult ConvertResolved(");
+        Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", resolved);
+        Assert.Contains("outputDirectory, outputStem, sampleRate, midiOptions) { Payload = payload }", resolved);
+        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", resolved);
+        Assert.DoesNotContain("catch", resolved);
+    }
+
+    private static string AssertCompressedOperationTokens()
+    {
+        var operation = ReadSource("Core/Formats/Audio/AudioConversionOperation.cs");
+        var execute = Method(operation, "internal static AudioConvertResult Execute(");
+        Assert.Contains("cancellationToken.ThrowIfCancellationRequested();\n" +
+                        "        return Convert(request, cancellationToken);", execute);
+        var convert = Method(operation, "private static AudioConvertResult Convert(");
+        Assert.Contains("var source = request.Source;", convert);
+        Assert.Contains("if (request.Payload is null && source.FileSystemPath is { } path\n" +
+                        "            && ConvertPhysical(request, path, cancellationToken) is { } physical)", convert);
+        Assert.Contains("var data = request.Payload ?? source.ReadBytes();\n" +
+                        "        cancellationToken.ThrowIfCancellationRequested();", convert);
+        AssertTokenOnEveryCall(convert, "ThawXmaBank.ConvertToWav(");
+        Assert.Contains("source.TryReadCompanion(ThawXmaBank.GetCompanionIndexName(request.FileName));\n" +
+                        "            cancellationToken.ThrowIfCancellationRequested();", convert);
+        AssertTokenOnEveryCall(convert, "HandheldAudioFormatSupport.ConvertToWav(");
+        Assert.Contains("ConvertPayload(request, data, cancellationToken)", convert);
+        var physical = Method(operation, "private static AudioConvertResult? ConvertPhysical(");
+        var payload = Method(operation, "private static AudioConvertResult ConvertPayload(");
+        Assert.Equal(1, AssertTokenOnEveryCall(physical, "ThawXmaBank.ConvertToWav("));
+        foreach (var type in new[]
+                 {
+                     "Fsb3AudioBank", "Thps4PcDeeAudio", "Thps4PcSmoAudio",
+                     "PsmfAudioExtractor", "LatePlatformAudio"
+                 })
+        {
+            Assert.Equal(1, AssertTokenOnEveryCall(physical, type + ".ConvertToWav("));
+            Assert.Equal(1, AssertTokenOnEveryCall(payload, type + ".ConvertToWav("));
+        }
+        Assert.DoesNotContain("catch", operation);
+        return operation;
+    }
+
     private static int AssertTokenOnEveryCall(string source, string call)
     {
         var count = 0;
@@ -200,8 +248,10 @@ public sealed class CompressedAudioCancellationSourceContractTests
             }
 
             Assert.Equal(0, depth);
-            var arguments = source[(start + call.Length)..(end - 1)].TrimEnd();
-            Assert.EndsWith(", cancellationToken", arguments, StringComparison.Ordinal);
+            var arguments = source[(start + call.Length)..(end - 1)];
+            var tokenArgument = arguments[(arguments.LastIndexOf(',') + 1)..].Trim();
+            Assert.True(tokenArgument is "cancellationToken" or "cancellationToken: cancellationToken",
+                $"Expected the caller's cancellation token on {call}, found '{tokenArgument}'.");
             count++;
         }
 

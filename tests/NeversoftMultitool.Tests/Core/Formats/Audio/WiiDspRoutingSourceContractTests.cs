@@ -20,18 +20,20 @@ public sealed class WiiDspRoutingSourceContractTests
     [Fact]
     public void GuiBatch_RoutesTheOriginalSourceBeforeMaterializingBytes()
     {
-        var batch = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
-            "public static AudioConvertResult ConvertFile(");
-        AssertBefore(batch, "if (entry.AudioFormat == \"DSP\")",
-            "WiiDspAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken)");
-        AssertBefore(batch, "WiiDspAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken)",
-            "source.ReadBytes()");
+        var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
+        var batch = Method(operations, "public static AudioConvertResult ConvertFile(");
+        const string route = "return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,\n" +
+                             "                cancellationToken: cancellationToken);";
+        AssertBefore(batch, "if (entry.AudioFormat is \"SMAF\" or \"MIDI\" or \"DSP\" or \"THAW XMA\"", route);
+        AssertBefore(batch, route, "source.ReadBytes()");
         Assert.Contains("var source = entry.Source;", batch);
         Assert.DoesNotContain("WiiDspAudio.ConvertToWav(data", batch);
         Assert.DoesNotContain("new FileSystemAssetSource", batch);
+        AssertGuiSourceForwarding(operations);
+        var dispatch = AssertSourceAwareDspDispatch();
         // Non-DSP dispatch retains the existing mobile/handheld/standard order.
-        AssertBefore(batch, "MobileAudioFormatSupport.ConvertToWav(", "HandheldAudioFormatSupport.ConvertToWav(");
-        AssertBefore(batch, "HandheldAudioFormatSupport.ConvertToWav(", "StandardAudioFormatSupport.ConvertToWav(");
+        AssertBefore(dispatch, "MobileAudioFormatSupport.ConvertToWav(", "HandheldAudioFormatSupport.ConvertToWav(");
+        AssertBefore(dispatch, "HandheldAudioFormatSupport.ConvertToWav(", "StandardAudioFormatSupport.ConvertToWav(");
     }
 
     [Fact]
@@ -39,10 +41,10 @@ public sealed class WiiDspRoutingSourceContractTests
     {
         var operations = ReadSource("App/Tabs/AudioConverterTabOperations.cs");
         var outer = Method(operations, "public static string? ConvertForPreview(");
-        Assert.Contains("ConvertFilePreview(parent, conversionDir, cancellationToken", outer);
+        Assert.Contains("ConvertFilePreview(parent, conversionDir, midiOptions, cancellationToken)", outer);
         var preview = Method(operations, "private static string? ConvertFilePreview(");
         var branch = Between(preview, "if (parent.AudioFormat == \"DSP\")", "var data = parent.Source.ReadBytes();");
-        const string convert = "WiiDspAudio.ConvertToWav(parent.Source, dspStem, tempDir, cancellationToken)";
+        const string convert = "ConvertResolved(parent, tempDir, dspStem, cancellationToken: cancellationToken)";
         AssertBefore(branch, convert, "cancellationToken.ThrowIfCancellationRequested();");
         AssertBefore(branch, "cancellationToken.ThrowIfCancellationRequested();", "if (!dspResult.Success)");
         AssertBefore(branch, "throw new InvalidDataException(", "File.Exists(dspWavPath)");
@@ -50,6 +52,8 @@ public sealed class WiiDspRoutingSourceContractTests
         Assert.DoesNotContain("ReadBytes", branch);
         Assert.DoesNotContain("catch", branch);
         Assert.DoesNotContain("CancellationToken.None", branch);
+        AssertGuiSourceForwarding(operations);
+        AssertSourceAwareDspDispatch();
     }
 
     [Fact]
@@ -62,11 +66,23 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(convert, route, "var legacyStem = Path.GetFileNameWithoutExtension(file);");
         Assert.DoesNotContain("WiiDspAudio.ConvertToWav(data", convert);
         var headerless = Method(source, "private static AudioConvertResult ConvertHeaderlessAudio(");
-        AssertBefore(headerless, "WiiDspAudio.Probe(filePath, cancellationToken)",
-            "WiiDspAudio.ConvertToWav(filePath, outputStem, outputDirectory, cancellationToken)");
-        AssertBefore(headerless, "WiiDspAudio.ConvertToWav(filePath, outputStem, outputDirectory, cancellationToken)",
-            "File.ReadAllBytes(filePath)");
-        Assert.Contains("VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate)", headerless);
+        const string dspRoute = "ConvertResolved(filePath, \"DSP\", outputStem, outputDirectory, sampleRate,\n" +
+                                "                    cancellationToken: cancellationToken)";
+        AssertBefore(headerless, "WiiDspAudio.Probe(filePath, cancellationToken)", dspRoute);
+        AssertBefore(headerless, dspRoute, "File.ReadAllBytes(filePath)");
+        Assert.Contains("ConvertResolved(filePath, \"VAG\", outputStem, outputDirectory, sampleRate,\n" +
+                        "                payload: data, cancellationToken: cancellationToken)", headerless);
+        var resolved = Method(source, "private static AudioConvertResult ConvertResolved(");
+        Assert.Contains("var effectiveRate = format == \"VAB\" && sampleRate <= 0 ? VabExtractor.DefaultSampleRate : sampleRate;",
+            resolved);
+        Assert.Contains("new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,",
+            resolved);
+        Assert.Contains("outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload }", resolved);
+        Assert.Contains("return AudioConversionOperation.Execute(request, cancellationToken);", resolved);
+        AssertSourceAwareDspDispatch();
+        var payload = Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
+            "private static AudioConvertResult ConvertPayload(");
+        Assert.Contains("\"VAG\" => VagDecoder.ConvertToWav(data, stem, output, request.SampleRate)", payload);
         var failure = headerless[headerless.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
         AssertBefore(failure, "cancellationToken.ThrowIfCancellationRequested();", "return new AudioConvertResult");
     }
@@ -159,9 +175,14 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(publication, "source.CompleteScan()", "_parentFiles.Add(entry)");
         var lifetime = ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs");
         var nested = Method(lifetime, "internal ArchiveAssetBackend? OpenNested(");
-        AssertBefore(nested, "_nested.Add(child.FileSystem)", "_backends.Add(child)");
         var afterOpen = nested[nested.IndexOf("var child = _openNested", StringComparison.Ordinal)..];
-        AssertBefore(afterOpen, "_nested.Add(child.FileSystem)", "cancellationToken.ThrowIfCancellationRequested()");
+        AssertBefore(afterOpen, "RegisterChild(child.FileSystem, parentOccurrence, ordinal)",
+            "cancellationToken.ThrowIfCancellationRequested()");
+        AssertBefore(afterOpen, "RegisterChild(child.FileSystem, parentOccurrence, ordinal)",
+            "Snapshot.CancellationToken.ThrowIfCancellationRequested()");
+        var register = Method(lifetime, "private void RegisterChild(");
+        AssertBefore(register, "_nested.Add(child)", "_fileSystems.Add(child, new ExploreArchiveOccurrence(");
+        AssertBefore(register, "_nested.Add(child)", "new ExploreArchiveEntryIndex(Snapshot.Source.Id, child.Entries)");
         var freeze = Method(lifetime, "private void FreezeOwners()");
         AssertBefore(freeze, "_resources[_resources.Count - i - 1]", "_nested[_nested.Count - i - 1]");
         AssertBefore(freeze, "_nested[_nested.Count - i - 1]", "owners[^1] = _sourceLease");
@@ -169,7 +190,38 @@ public sealed class WiiDspRoutingSourceContractTests
         var reset = Method(source, "private async Task ResetSourceAsync()");
         AssertBefore(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain,",
             "await retired.DisposeAsync()");
+        Assert.Contains("browserDrain, Task.WhenAll(_browserActions.ToArray())", reset);
         Assert.Contains("Task.WhenAll(_childLoads.Values)", reset);
+        var retirement = reset[reset.IndexOf("foreach (var retired in _retiredSources.ToArray())", StringComparison.Ordinal)..];
+        AssertBefore(retirement, "await retired.DisposeAsync()", "_retiredSources.Remove(retired)");
+    }
+
+    private static void AssertGuiSourceForwarding(string operations)
+    {
+        var resolved = Method(operations, "private static AudioConvertResult ConvertResolved(");
+        Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", resolved);
+        Assert.Contains("outputDirectory, outputStem, sampleRate, midiOptions) { Payload = payload }", resolved);
+        Assert.Contains("return AudioConversionOperation.Execute(request, cancellationToken);", resolved);
+        Assert.DoesNotContain("new FileSystemAssetSource", resolved);
+    }
+
+    private static string AssertSourceAwareDspDispatch()
+    {
+        var operation = ReadSource("Core/Formats/Audio/AudioConversionOperation.cs");
+        var execute = Method(operation, "internal static AudioConvertResult Execute(");
+        AssertBefore(execute, "cancellationToken.ThrowIfCancellationRequested()", "Convert(request, cancellationToken)");
+        var dispatch = Method(operation, "private static AudioConvertResult Convert(");
+        Assert.Contains("var source = request.Source;", dispatch);
+        var dsp = Between(dispatch, "case \"DSP\":", "var data = request.Payload ?? source.ReadBytes();");
+        Assert.Contains("request.Payload is { } dsp", dsp);
+        Assert.Contains("? WiiDspAudio.ConvertToWav(dsp, stem, output, cancellationToken)", dsp);
+        Assert.Contains(": WiiDspAudio.ConvertToWav(source, stem, output, cancellationToken)", dsp);
+        var streaming = Method(ReadSource("Core/Formats/Audio/WiiDspAudio.Streaming.cs"),
+            "public static AudioConvertResult ConvertToWav(\n        AssetSource source");
+        AssertBefore(streaming, "if (source.FileSystemPath is { } path)",
+            "ConvertToWav(path, outputStem, outputDirectory, cancellationToken)");
+        AssertBefore(streaming, "ConvertToWav(path, outputStem, outputDirectory, cancellationToken)", "source.ReadBytes()");
+        return dispatch;
     }
 
     private static void AssertBefore(string source, string first, string second)
