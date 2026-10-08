@@ -1,19 +1,12 @@
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool;
 
-public class TrgFileEntry : BaseFileEntry, IListEntry
+public class TrgFileEntry : ScriptFileEntry, IListEntry
 {
     private bool _isExpanded;
     private int _nodeCount;
     private string _versionDisplay = "";
-
-    public required string FileName { get; init; }
-    public required string FilePath { get; init; }
-    public required AssetSource Source { get; init; }
-
-    protected override string ProcessingVerb => "Exporting...";
 
     public string VersionDisplay
     {

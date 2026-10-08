@@ -308,5 +308,9 @@
   "VideoBrowser.Included": "Included",
   "VideoBrowser.Excluded": "Excluded",
   "VideoBrowser.Fact": "{0}: {1}",
-  "VideoBrowser.SettingsError": "Could not load or save browser preferences: {0}"
+  "VideoBrowser.SettingsError": "Could not load or save browser preferences: {0}",
+  "Script.Exporting": "Exporting scripts",
+  "Status.ScriptExportComplete": "Export complete: {0} succeeded, {1} failed in {2:F2}s",
+  "Status.ScriptExportCanceled": "Export canceled",
+  "Status.ScriptExportFailed": "Script export failed: {0}"
 }

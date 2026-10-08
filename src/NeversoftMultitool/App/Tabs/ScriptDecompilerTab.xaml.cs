@@ -6,7 +6,7 @@ using NeversoftMultitool.Core.Formats.Script;
 
 namespace NeversoftMultitool;
 
-public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
+public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsyncDisposable
 {
     private static readonly string[] ScriptPickerExtensions =
     [
@@ -15,7 +15,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     ];
 
     private readonly ScriptDecompilerDetailPresenter _detailPresenter;
-    private readonly ScriptDecompilerTabExporter _exporter = new();
+    private readonly ScriptDecompilerTabExporter _exporter;
+    private readonly Dictionary<CancellationTokenSource, TaskCompletionSource> _loadDrains = [];
+    private readonly HashSet<Task> _detailTasks = [];
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly ObservableCollection<IListEntry> _nodeItems = [];
     private readonly List<IListEntry> _parentFiles = [];
@@ -24,13 +26,21 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private int _nodeListRequestId;
     private string _outputDir = string.Empty;
     private bool _outputManuallySet;
+    private long _sourceGeneration;
+    private Task? _disposeTask;
 
     public ScriptDecompilerTab()
     {
         InitializeComponent();
+        _exporter = new ScriptDecompilerTabExporter(UpdateUiState,
+            (key, arguments) => MainWindow.Instance?.SetLocalizedStatus(key, arguments),
+            progress =>
+            {
+                ExportProgress.Visibility = Visibility.Visible;
+                ExportProgress.Value = progress;
+            });
         FilesListView.ItemsSource = _items;
         NodesListView.ItemsSource = _nodeItems;
-        Unloaded += ScriptDecompilerTab_Unloaded;
         _detailPresenter = new ScriptDecompilerDetailPresenter(new ScriptDecompilerDetailView(
             DetailPlaceholderText,
             DetailTypeBadge,
@@ -60,27 +70,49 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
     internal Task ResetExploreAsync()
     {
+        _sourceGeneration++;
         _loadCts?.Cancel();
         _nodeListRequestId++;
         ClearDetail();
         _items.Clear();
         _parentFiles.Clear();
+        ExportProgress.Visibility = Visibility.Collapsed;
         UpdateUiState();
         return Task.CompletedTask;
     }
 
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    /// <summary>Starts retirement for callers that cannot await; the window uses the retained asynchronous drain.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
 
+    /// <summary>Observes synchronous callers' asynchronous cleanup without dropping failures.</summary>
+    /// <returns>Completion after the retained shutdown task has been observed.</returns>
+    private async Task ObserveDisposalAsync()
+    {
+        try
+        {
+            await DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError("Script pane retirement failed: {0}", error);
+        }
+    }
+
+    /// <summary>Stops new pane work and drains every accepted export, scan and detail parse.</summary>
+    /// <returns>The retained shutdown task, including failures from any outstanding operation.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is not null)
+        {
+            return new ValueTask(_disposeTask);
+        }
         _disposed = true;
-        Unloaded -= ScriptDecompilerTab_Unloaded;
+        _sourceGeneration++;
         _loadCts?.Cancel();
         _nodeListRequestId++;
-        _exporter.Dispose();
+        _disposeTask = Task.WhenAll(_loadDrains.Values.Select(completion => completion.Task)
+            .Concat(_detailTasks).Append(_exporter.DisposeAsync().AsTask()));
+        return new ValueTask(_disposeTask);
     }
 
     private async void OpenFile_Click(object sender, RoutedEventArgs e)
@@ -128,7 +160,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            if (cts == null || IsCurrentLoad(cts))
+            if (!_disposed && (cts == null || IsCurrentLoad(cts)))
             {
                 MainWindow.Instance?.SetStatus($"Failed to parse: {ex.Message}");
             }
@@ -143,7 +175,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (!_disposed && path is not null && MainWindow.Instance is { } window)
         {
             await window.OpenExploreSourceAsync(path, false);
         }
@@ -152,6 +184,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
     internal async Task LoadExploreFolderAsync(string path)
     {
+        if (_disposed)
+        {
+            return;
+        }
         CancellationTokenSource? cts = null;
         try
         {
@@ -199,7 +235,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            if (cts == null || IsCurrentLoad(cts))
+            if (!_disposed && (cts == null || IsCurrentLoad(cts)))
             {
                 MainWindow.Instance?.SetStatus($"Failed to scan folder: {ex.Message}");
             }
@@ -214,7 +250,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
-        if (path is not null && MainWindow.Instance is { } window)
+        if (!_disposed && path is not null && MainWindow.Instance is { } window)
         {
             await window.OpenExploreSourceAsync(path, true);
         }
@@ -223,6 +259,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
     internal async Task LoadExploreArchiveAsync(string path)
     {
+        if (_disposed)
+        {
+            return;
+        }
         CancellationTokenSource? cts = null;
         try
         {
@@ -278,7 +318,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            if (cts == null || IsCurrentLoad(cts))
+            if (!_disposed && (cts == null || IsCurrentLoad(cts)))
             {
                 MainWindow.Instance?.SetStatus($"Failed to scan archive: {ex.Message}");
             }
@@ -289,28 +329,45 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
     }
 
+    /// <summary>Supersedes prior presentation while tracking this scan through its final UI continuation.</summary>
+    /// <param name="inputPath">The source path displayed for the new scan.</param>
+    /// <param name="defaultOutputDirectory">The default destination when the user has not chosen one.</param>
+    /// <returns>The cancellation owner released by the scan's finally block.</returns>
     private CancellationTokenSource BeginLoad(string inputPath, string? defaultOutputDirectory)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _sourceGeneration++;
         _loadCts?.Cancel();
         var cts = new CancellationTokenSource();
+        _loadDrains.Add(cts, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         _loadCts = cts;
-
-        InputPathText.Text = inputPath;
-        if (!string.IsNullOrEmpty(defaultOutputDirectory))
+        try
         {
-            DefaultOutputToInput(defaultOutputDirectory);
-        }
+            ExportProgress.Visibility = Visibility.Collapsed;
+            InputPathText.Text = inputPath;
+            if (!string.IsNullOrEmpty(defaultOutputDirectory))
+            {
+                DefaultOutputToInput(defaultOutputDirectory);
+            }
 
-        ClearDetail();
-        _items.Clear();
-        _parentFiles.Clear();
-        UpdateUiState();
-        return cts;
+            ClearDetail();
+            _items.Clear();
+            _parentFiles.Clear();
+            UpdateUiState();
+            return cts;
+        }
+        catch
+        {
+            ReleaseLoad(cts);
+            throw;
+        }
     }
 
     private bool IsCurrentLoad(CancellationTokenSource cts) =>
         !_disposed && !cts.IsCancellationRequested && ReferenceEquals(_loadCts, cts);
 
+    /// <summary>Releases a completed scan and signals any window retirement waiting for its continuation.</summary>
+    /// <param name="cts">The completed scan owner, or null if no scan was admitted.</param>
     private void ReleaseLoad(CancellationTokenSource? cts)
     {
         if (cts == null)
@@ -324,6 +381,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         }
 
         cts.Dispose();
+        if (_loadDrains.Remove(cts, out var completion))
+        {
+            completion.TrySetResult();
+        }
     }
 
     private void PublishEntries(IEnumerable<IListEntry> entries)
@@ -398,7 +459,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (path == null || _disposed)
         {
             return;
         }
@@ -421,6 +482,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         UpdateUiState();
     }
 
+    /// <summary>Reflects current browsing and independent export admission without changing the captured job.</summary>
     private void UpdateUiState()
     {
         var hasFiles = _parentFiles.Count > 0;
@@ -428,13 +490,19 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
-        ExportButton.IsEnabled = hasFiles && hasOutput;
+        ExportButton.IsEnabled = !_disposed && !_exporter.IsBusy && hasFiles && hasOutput;
+        ExportButton.Visibility = _exporter.IsBusy ? Visibility.Collapsed : Visibility.Visible;
+        CancelButton.Visibility = _exporter.IsBusy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ─── Selection: file → node list, node → detail ───────────────────────
 
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         var selected = FilesListView.SelectedItem;
         _detailPresenter.ShowSelection(selected);
 
@@ -447,7 +515,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         switch (selected)
         {
             case TrgFileEntry trg:
-                children = await Task.Run(() => GetTrgChildren(trg));
+                children = await LoadChildrenAsync(() => GetTrgChildren(trg));
                 if (requestId != _nodeListRequestId)
                 {
                     return;
@@ -457,7 +525,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
                 break;
 
             case QbFileEntry qb:
-                children = await Task.Run(() => GetQbChildren(qb));
+                children = await LoadChildrenAsync(() => GetQbChildren(qb));
                 if (requestId != _nodeListRequestId)
                 {
                     return;
@@ -496,6 +564,18 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
         {
             _detailPresenter.ShowSelection(node);
         }
+    }
+
+    /// <summary>Retains a synchronous parser worker until it exits, including after selection or shutdown changes.</summary>
+    /// <param name="load">Builds the selected file's child rows without touching controls.</param>
+    /// <returns>The parsed rows; the caller checks selection identity before displaying them.</returns>
+    private async Task<List<IListEntry>> LoadChildrenAsync(Func<List<IListEntry>> load)
+    {
+        // These legacy parsers cannot interrupt a read; retain and drain the worker instead.
+        var task = Task.Run(load, CancellationToken.None);
+        _detailTasks.Add(task);
+        try { return await task; }
+        finally { _detailTasks.Remove(task); }
     }
 
     private static List<IListEntry> GetTrgChildren(TrgFileEntry parent)
@@ -590,24 +670,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable
 
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
     {
+        var generation = _sourceGeneration;
         await _exporter.ExportAsync(
             _parentFiles,
             _outputDir,
             DispatcherQueue,
-            ExportButton,
-            CancelButton,
-            ExportProgress);
+            () => !_disposed && generation == _sourceGeneration,
+            MainWindow.Instance?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts");
     }
 
-    private async void CancelButton_Click(object sender, RoutedEventArgs e)
-    {
-        await _exporter.CancelAsync();
-    }
-
-    private void ScriptDecompilerTab_Unloaded(object sender, RoutedEventArgs e)
-    {
-        Dispose();
-    }
+    /// <summary>Cancels the accepted job while retaining its source until the worker exits.</summary>
+    private void CancelButton_Click(object sender, RoutedEventArgs e) => _exporter.Cancel();
 
     private sealed record ArchiveLoadResult(
         IReadOnlyList<IListEntry> Entries,

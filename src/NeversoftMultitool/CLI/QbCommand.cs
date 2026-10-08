@@ -1,8 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Qb;
-using NeversoftMultitool.Core.QbKey;
+using NeversoftMultitool.Core.Formats.Script;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -71,6 +70,7 @@ public static class QbCommand
         var totalResolved = 0;
         var totalNames = 0;
         var errors = 0;
+        var operation = new ScriptExportOperation();
 
         for (var fileIndex = 0; fileIndex < files.Length; fileIndex++)
         {
@@ -78,53 +78,35 @@ public static class QbCommand
             var file = files[fileIndex];
             var filename = Path.GetFileName(file);
 
-            try
+            var result = operation.ExecuteAsync(new ScriptExportRequest(
+                    new FileSystemAssetSource(file), ScriptAssetKind.Qb, outputPaths[fileIndex],
+                    RejectEmptyQbTokens: true, IncludeVerboseStatistics: verbose), cancellationToken)
+                .GetAwaiter().GetResult();
+
+            if (result.Success)
             {
-                var qb = QbFile.Parse(file);
-                if (qb.Tokens.Count == 0)
-                {
-                    throw new InvalidDataException("QB contains no recognized tokens.");
-                }
-
-                var source = QbDecompiler.Decompile(qb);
-                var outputPath = outputPaths[fileIndex];
-                var outputDir = Path.GetDirectoryName(outputPath);
-                if (!string.IsNullOrEmpty(outputDir))
-                {
-                    Directory.CreateDirectory(outputDir);
-                }
-
-                File.WriteAllText(outputPath, source);
-
                 totalParsed++;
-                totalScripts += qb.ScriptCount;
-                totalGlobals += qb.GlobalCount;
+                totalScripts += result.ScriptCount;
+                totalGlobals += result.GlobalCount;
 
                 if (verbose)
                 {
-                    // Count resolved vs unresolved names
-                    var nameTokens = qb.Tokens
-                        .Where(t => t.Type is QbTokenType.Name or QbTokenType.Enum)
-                        .ToList();
-                    var resolved = nameTokens.Count(t =>
-                        qb.LocalNames.ContainsKey(t.NameChecksum) ||
-                        QbKey.TryResolve(t.NameChecksum) != null);
-                    totalResolved += resolved;
-                    totalNames += nameTokens.Count;
+                    totalResolved += result.ResolvedNameCount;
+                    totalNames += result.NameCount;
 
                     AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [green]{qb.ScriptCount}[/] scripts, " +
-                        $"[blue]{qb.GlobalCount}[/] globals, " +
-                        $"[dim]{resolved}/{nameTokens.Count} names resolved[/]");
+                        $"  {Markup.Escape(filename)}: [green]{result.ScriptCount}[/] scripts, " +
+                        $"[blue]{result.GlobalCount}[/] globals, " +
+                        $"[dim]{result.ResolvedNameCount}/{result.NameCount} names resolved[/]");
                 }
             }
-            catch (Exception ex)
+            else
             {
                 errors++;
                 if (verbose)
                 {
                     AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [red]{Markup.Escape(ex.Message)}[/]");
+                        $"  {Markup.Escape(filename)}: [red]{Markup.Escape(result.ErrorMessage ?? string.Empty)}[/]");
                 }
             }
         }

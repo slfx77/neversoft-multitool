@@ -172,7 +172,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var textureDisposal = TextureTabContent.DisposeAsync();
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
-        IDisposable[] panes = [MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
+        var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
+        IDisposable[] panes = [MeshConverterTabContent, LevelsTabContent,
             ArchiveExtractorTabContent, UnpackTabContent];
         foreach (var pane in panes)
         {
@@ -212,6 +213,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try
         {
             await bitmapDisposal;
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
+        try
+        {
+            await scriptDisposal;
         }
         catch (Exception exception)
         {
