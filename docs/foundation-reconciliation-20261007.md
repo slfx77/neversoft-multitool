@@ -641,3 +641,30 @@ The initial shutdown failure remains recorded. Temporary fixtures were removed
 and original hashes are unchanged. Post-scan archive/catalog ownership and
 independent export leases/draining are next; broader fidelity, GUI, quality and
 release gates remain open. Original staging and unrelated changes are preserved.
+
+## Retained mesh archives and exports (October 8)
+
+Runtime `ce7e4e67` completes post-scan Explore archive ownership for Models/Levels,
+including nested archives, preview/capture and animation-panel reads. Complete
+export actions retain the original catalog through destination picking and drain
+before pane shutdown. Failed source cleanup retries without replaying successful
+control disposal. Existing ZIP/CUT and raw-ROM/worldzone policy stays intact.
+`792e9f20` corrects the maintained GBC oracle's local-function comment; its compiled
+route now supplies real source ownership.
+
+All **64 focused portable cases pass**, with no skips. Final Full Windows build:
+**348 warnings / 0 errors**, no changed-file findings; existing debt remains.
+Actual GUI shows and previews both same-name models in distinct nested PREs,
+retains preview on panel collapse, refreshes the source and exits normally with
+code 0 and empty stderr. Picker cancellation restores export controls. Export
+confirmation remains unverified because the desktop tool cannot target the
+separate Windows PickerHost button. Archived models still use the compatibility
+renderer. Native archive admission and external animation-catalog cleanup retry
+remain subsequent work; full application acceptance is incomplete.
+
+The [component receipt](../../Multitool.Shared/docs/validation/nmt-mesh-archive-lifetime-20261008.md)
+links source/payload hashes, two actual screenshots and bounded build/test logs.
+Shared remains pinned exactly to `72292476`. Original corpus hashes are unchanged;
+exclusive archive access succeeds after exit. Automatic approval review rejected
+temporary fixture cleanup, so the 334 KB generated archive remains explicitly
+recorded. Unrelated changes and the four staged deletions remain preserved.
