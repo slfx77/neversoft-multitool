@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
+using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Assets;
 using SharedAssetEntry = Slfx77.Multitool.Core.Assets.AssetEntry;
 
@@ -59,6 +60,32 @@ public sealed class ExploreArchiveSource : IAssetSource
         return _legacyBackend.Value;
     }
 
+    /// <summary>Borrows the complete original archive filesystem without applying the legacy tab format filter.</summary>
+    /// <returns>The retained filesystem, or null for an input that has no enumerable archive.</returns>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    /// <remarks>The caller retains the matching BrowserLease; only this source disposes the root filesystem.</remarks>
+    internal IArchiveFileSystem? BorrowFileSystem()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return _archive;
+    }
+
+    /// <summary>Borrows the captured original table for the exact root filesystem, independent of later list ordering.</summary>
+    /// <param name="fileSystem">The root filesystem retained by the caller's source lease.</param>
+    /// <returns>The original entry index, which owns no payload resources.</returns>
+    /// <exception cref="ArgumentException">The filesystem belongs to another source.</exception>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    internal ExploreArchiveEntryIndex BorrowEntryIndex(IArchiveFileSystem fileSystem)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!ReferenceEquals(_archive, fileSystem))
+        {
+            throw new ArgumentException("The filesystem belongs to a different Explore archive source.", nameof(fileSystem));
+        }
+        return _entryIndex;
+    }
+
     /// <summary>Checks the actual filesystem and original entry occurrence without resolving names or paths.</summary>
     /// <param name="source">The archive entry source captured by an application workflow.</param>
     /// <returns>True only for this filesystem and an entry object in its original table.</returns>
@@ -87,6 +114,20 @@ public sealed class ExploreArchiveSource : IAssetSource
             throw new ArgumentException("The entry belongs to a different Explore archive source.", nameof(source));
         }
         return _entryIndex.GetReference(_entryIndex.GetOrdinal(source.Entry));
+    }
+
+    /// <summary>Identifies an exact original entry from any supported root archive family.</summary>
+    /// <param name="fileSystem">The original filesystem retained by this source.</param>
+    /// <param name="entry">The original entry object, independent of names and displayed row order.</param>
+    /// <returns>The occurrence-qualified reference into this source's captured root table.</returns>
+    /// <exception cref="ArgumentException">The filesystem or entry is foreign, or the entry occupies multiple original slots.</exception>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    /// <exception cref="InvalidOperationException">The original entry name changed after capture.</exception>
+    internal AssetReference GetReference(IArchiveFileSystem fileSystem, ArchiveEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var index = BorrowEntryIndex(fileSystem);
+        return index.GetReference(index.GetOrdinal(entry));
     }
 
     /// <summary>Creates the borrowed backend once without reopening or transferring ownership of its filesystem.</summary>

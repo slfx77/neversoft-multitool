@@ -312,5 +312,10 @@
   "Script.Exporting": "Exporting scripts",
   "Status.ScriptExportComplete": "Export complete: {0} succeeded, {1} failed in {2:F2}s",
   "Status.ScriptExportCanceled": "Export canceled",
-  "Status.ScriptExportFailed": "Script export failed: {0}"
+  "Status.ScriptExportFailed": "Script export failed: {0}",
+  "Status.ScriptScanFailed": "Could not load scripts: {0}",
+  "Status.ScriptsFound": "Found {0} script file(s) in {1}.",
+  "Status.ScriptFileLoaded": "Loaded {0}.",
+  "Status.ScriptUnsupportedSuffix": "'{0}' does not have a supported script suffix.",
+  "Status.ScriptFileUnavailable": "Could not find '{0}' in the current script source."
 }

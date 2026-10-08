@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Script;
+using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 
 namespace NeversoftMultitool;
 
@@ -16,8 +18,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     private readonly ScriptDecompilerDetailPresenter _detailPresenter;
     private readonly ScriptDecompilerTabExporter _exporter;
-    private readonly Dictionary<CancellationTokenSource, TaskCompletionSource> _loadDrains = [];
-    private readonly HashSet<Task> _detailTasks = [];
+    private readonly List<ExploreSourceLifetime> _retiredSources = [];
+    private ExploreSourceLifetime? _source;
+    private LatestOnlyJob? _details;
+    private Task _scanTask = Task.CompletedTask;
+    private Task? _resetTask;
+    private bool _sourceReady;
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly ObservableCollection<IListEntry> _nodeItems = [];
     private readonly List<IListEntry> _parentFiles = [];
@@ -26,7 +32,6 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private int _nodeListRequestId;
     private string _outputDir = string.Empty;
     private bool _outputManuallySet;
-    private long _sourceGeneration;
     private Task? _disposeTask;
 
     public ScriptDecompilerTab()
@@ -67,111 +72,155 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             DetailSourceText));
     }
 
-    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    /// <summary>Shares one retirement across overlapping source replacement requests.</summary>
     internal Task ResetExploreAsync()
     {
-        _sourceGeneration++;
-        _loadCts?.Cancel();
+        if (_resetTask is not { IsCompleted: false })
+        {
+            _resetTask = ResetSourceAsync();
+        }
+        return _resetTask;
+    }
+
+    /// <summary>Drains browsing work before retiring original archive tables; admitted exports keep independent leases.</summary>
+    /// <returns>Completion after all old browsing owners are visited, with failed cleanup retained for retry.</returns>
+    private async Task ResetSourceAsync()
+    {
+        var cancellation = _loadCts;
+        _loadCts = null;
+        var details = _details;
+        _details = null;
+        if (_source is { } source)
+        {
+            _retiredSources.Add(source);
+        }
+        _source = null;
+        _sourceReady = false;
         _nodeListRequestId++;
+        List<Exception> failures = [];
+        try
+        {
+            if (cancellation is not null)
+            {
+                await cancellation.CancelAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        var detailDrain = details?.DisposeAsync().AsTask() ?? Task.CompletedTask;
         ClearDetail();
         _items.Clear();
         _parentFiles.Clear();
         ExportProgress.Visibility = Visibility.Collapsed;
         UpdateUiState();
-        return Task.CompletedTask;
+        try { await Task.WhenAll(_scanTask, detailDrain); }
+        catch (Exception error) { failures.Add(error); }
+        finally
+        {
+            cancellation?.Dispose();
+            _scanTask = Task.CompletedTask;
+        }
+        foreach (var owner in _retiredSources.ToArray())
+        {
+            try { await owner.DisposeAsync(); _retiredSources.Remove(owner); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Script source retirement failed.", failures);
+        }
     }
 
-    /// <summary>Starts retirement for callers that cannot await; the window uses the retained asynchronous drain.</summary>
+    /// <summary>Starts observed asynchronous retirement for legacy synchronous callers.</summary>
     public void Dispose() => _ = ObserveDisposalAsync();
 
-    /// <summary>Observes synchronous callers' asynchronous cleanup without dropping failures.</summary>
-    /// <returns>Completion after the retained shutdown task has been observed.</returns>
+    /// <summary>Observes cleanup failures without discarding the retryable owner.</summary>
     private async Task ObserveDisposalAsync()
     {
-        try
-        {
-            await DisposeAsync();
-        }
-        catch (Exception error)
-        {
-            System.Diagnostics.Trace.TraceError("Script pane retirement failed: {0}", error);
-        }
+        try { await DisposeAsync(); }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError("Script pane retirement failed: {0}", error); }
     }
 
-    /// <summary>Stops new pane work and drains every accepted export, scan and detail parse.</summary>
-    /// <returns>The retained shutdown task, including failures from any outstanding operation.</returns>
+    /// <summary>Stops admission and retains a retryable shutdown task.</summary>
+    /// <returns>Completion after both browsing and independent export ownership drain.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_disposeTask is not null)
+        if (_disposeTask is null || _disposeTask.IsFaulted)
         {
-            return new ValueTask(_disposeTask);
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _ = CompleteDisposalAsync(completion);
         }
-        _disposed = true;
-        _sourceGeneration++;
-        _loadCts?.Cancel();
-        _nodeListRequestId++;
-        _disposeTask = Task.WhenAll(_loadDrains.Values.Select(completion => completion.Task)
-            .Concat(_detailTasks).Append(_exporter.DisposeAsync().AsTask()));
         return new ValueTask(_disposeTask);
     }
 
-    private async void OpenFile_Click(object sender, RoutedEventArgs e)
+    /// <summary>Visits every cleanup owner before completing the already published shutdown marker.</summary>
+    /// <param name="completion">The single current retirement marker.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
-        CancellationTokenSource? cts = null;
-        try
+        _disposed = true;
+        var exportDrain = _exporter.DisposeAsync();
+        List<Exception> failures = [];
+        try { await ResetExploreAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await exportDrain; }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count == 0)
         {
-            var path = await FilePickerHelper.PickFileAsync(ScriptPickerExtensions);
-            if (path == null || _disposed)
-            {
-                return;
-            }
-
-            var directory = Path.GetDirectoryName(path)!;
-            if (MainWindow.Instance is { } window)
-            {
-                await window.OpenExploreSourceAsync(directory, false);
-            }
-
-            var loadCts = cts = BeginLoad(directory, directory);
-            var kind = ScriptAssetParser.ClassifyEntryName(Path.GetFileName(path));
-            if (kind == null)
-            {
-                throw new InvalidDataException(
-                    $"'{Path.GetFileName(path)}' does not have a supported script suffix.");
-            }
-
-            var entry = await Task.Run(() =>
-            {
-                loadCts.Token.ThrowIfCancellationRequested();
-                return CreateParsedEntry(new FileSystemAssetSource(path), kind.Value);
-            }, loadCts.Token);
-
-            if (!IsCurrentLoad(cts))
-            {
-                return;
-            }
-
-            PublishEntries([entry]);
-            MainWindow.Instance?.SetStatus($"Loaded {Path.GetFileName(path)}.");
+            completion.TrySetResult();
         }
-        catch (OperationCanceledException)
+        else
         {
-            // Cancellation is the expected outcome of a superseded request.
-        }
-        catch (Exception ex)
-        {
-            if (!_disposed && (cts == null || IsCurrentLoad(cts)))
-            {
-                MainWindow.Instance?.SetStatus($"Failed to parse: {ex.Message}");
-            }
-        }
-        finally
-        {
-            ReleaseLoad(cts);
+            completion.TrySetException(new AggregateException("Script pane retirement failed.", failures));
         }
     }
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Opens a loose script through the shared folder owner, preserving the existing single-file action.</summary>
+    private async void OpenFile_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var path = await FilePickerHelper.PickFileAsync(ScriptPickerExtensions);
+            if (path is null || _disposed || MainWindow.Instance is not { } window)
+            {
+                return;
+            }
+            if (ScriptAssetParser.ClassifyEntryName(Path.GetFileName(path)) is null)
+            {
+                window.SetLocalizedStatus("Status.ScriptUnsupportedSuffix", Path.GetFileName(path));
+                return;
+            }
+            var directory = Path.GetDirectoryName(path)!;
+            await window.OpenExploreSourceAsync(directory, false);
+            if (_source is not { } source || !IsCurrent(source))
+            {
+                return;
+            }
+            await LoadSourceAsync(directory, source.Snapshot, true, path);
+            if (_source is not { } selectedSource || !IsCurrent(selectedSource) || !_sourceReady
+                || !ReferenceEquals(selectedSource.Snapshot, source.Snapshot))
+            {
+                return;
+            }
+            var entry = _parentFiles.OfType<ScriptFileEntry>().FirstOrDefault(candidate =>
+                string.Equals(candidate.Source.FileSystemPath, path, StringComparison.OrdinalIgnoreCase));
+            if (entry is null)
+            {
+                window.SetLocalizedStatus("Status.ScriptFileUnavailable", Path.GetFileName(path));
+                return;
+            }
+            FilesListView.SelectedItem = entry;
+            window.SetLocalizedStatus("Status.ScriptFileLoaded", Path.GetFileName(path));
+        }
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
+            }
+        }
+    }
+
+    /// <summary>Opens a folder through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
         var path = await FolderPickerHelper.PickFolderAsync();
@@ -181,72 +230,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreFolderAsync(string path)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-        CancellationTokenSource? cts = null;
-        try
-        {
-            var loadCts = cts = BeginLoad(path, path);
-            var entries = await Task.Run(() =>
-            {
-                var loaded = new List<IListEntry>();
-                // Recursive to match the texture and mesh scanners, so one Explore source feeds every
-                // destination. Without it a build folder shows meshes and images but no scripts, because
-                // they sit a directory deeper; the full-path tie-breaker below already assumes the
-                // duplicate file names only a recursive walk can produce.
-                var scripts = Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
-                    .Select(filePath => (
-                        FilePath: filePath,
-                        Kind: ScriptAssetParser.ClassifyEntryName(Path.GetFileName(filePath))))
-                    .Where(static candidate => candidate.Kind != null)
-                    .OrderBy(static candidate => Path.GetFileName(candidate.FilePath),
-                        StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(static candidate => candidate.FilePath, StringComparer.Ordinal)
-                    .ToArray();
-
-                foreach (var (filePath, kind) in scripts)
-                {
-                    loadCts.Token.ThrowIfCancellationRequested();
-                    loaded.Add(CreateEntryWithMetadata(
-                        new FileSystemAssetSource(filePath), kind!.Value));
-                }
-
-                return loaded;
-            }, loadCts.Token);
-
-            if (!IsCurrentLoad(cts))
-            {
-                return;
-            }
-
-            PublishEntries(entries);
-            MainWindow.Instance?.SetStatus(entries.Count == 0
-                ? $"{Path.GetFileName(path)}: no script files found."
-                : $"Found {entries.Count} script file(s) in {Path.GetFileName(path)}.");
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancellation is the expected outcome of a superseded request.
-        }
-        catch (Exception ex)
-        {
-            if (!_disposed && (cts == null || IsCurrentLoad(cts)))
-            {
-                MainWindow.Instance?.SetStatus($"Failed to scan folder: {ex.Message}");
-            }
-        }
-        finally
-        {
-            ReleaseLoad(cts);
-        }
-    }
-
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Opens every archive family already supported by the script catalog.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
         var path = await FilePickerHelper.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
@@ -256,136 +240,105 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreArchiveAsync(string path)
+    /// <summary>Rejects path-only dispatch that cannot retain the window's source.</summary>
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Scans the exact current folder generation.</summary>
+    internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true);
+
+    /// <summary>Rejects path-only dispatch that would reopen the original archive.</summary>
+    internal Task LoadExploreArchiveAsync(string path) => LoadExploreArchiveAsync(path, null);
+
+    /// <summary>Borrows the original full archive filesystem, including nonlegacy formats.</summary>
+    internal Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, false);
+
+    /// <summary>Retires old browsing and acquires the new generation before scanning begins.</summary>
+    /// <param name="path">The exact source path supplied by Explore.</param>
+    /// <param name="snapshot">The window-owned source generation.</param>
+    /// <param name="directory">Whether this source is a loose folder.</param>
+    /// <param name="selectedFile">An optional single file to parse without enumerating its folder.</param>
+    private async Task LoadSourceAsync(string path, BrowserSnapshot? snapshot, bool directory, string? selectedFile = null)
     {
-        if (_disposed)
+        ArgumentNullException.ThrowIfNull(snapshot);
+        await ResetExploreAsync();
+        if (_disposed || snapshot.CancellationToken.IsCancellationRequested)
         {
             return;
         }
-        CancellationTokenSource? cts = null;
+        var source = new ExploreSourceLifetime(snapshot);
+        _source = source;
+        _details = new LatestOnlyJob(1);
+        _loadCts = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
+        InputPathText.Text = path;
+        var output = directory ? path : Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(output))
+        {
+            DefaultOutputToInput(output);
+        }
+        _scanTask = ScanAsync(path, directory, source, selectedFile, _loadCts.Token);
+        await _scanTask;
+    }
+
+    /// <summary>Parses metadata directly from retained entries without buffering every encoded script.</summary>
+    /// <param name="path">The exact source path.</param>
+    /// <param name="directory">Selects loose or archive discovery.</param>
+    /// <param name="source">Retains all root and nested readers before publication.</param>
+    /// <param name="selectedFile">A single selected input, or null to enumerate the complete source.</param>
+    /// <param name="token">Cancels the scan on replacement or shutdown.</param>
+    private async Task ScanAsync(string path, bool directory, ExploreSourceLifetime source, string? selectedFile,
+        CancellationToken token)
+    {
         try
         {
-            var loadCts = cts = BeginLoad(path, Path.GetDirectoryName(path));
-            var result = await Task.Run(() =>
+            var entries = await Task.Run(() =>
             {
-                using var catalog = ScriptArchiveCatalog.Open(path, loadCts.Token);
-                var loaded = new List<IListEntry>(catalog.Candidates.Count);
-                var unreadable = 0;
-
-                foreach (var candidate in catalog.Candidates)
+                if (selectedFile is not null)
                 {
-                    loadCts.Token.ThrowIfCancellationRequested();
-                    try
-                    {
-                        // Archive sources are lazy. Buffer each script before the
-                        // catalog is disposed so preview/export never depends on a
-                        // live archive handle after this load operation completes.
-                        var source = ScriptAssetParser.Materialize(candidate.Source);
-                        loaded.Add(CreateEntryWithMetadata(source, candidate.Kind));
-                    }
-                    catch (Exception ex) when (ex is InvalidDataException or IOException
-                                                   or EndOfStreamException or ArgumentException
-                                                   or OverflowException)
-                    {
-                        unreadable++;
-                    }
+                    var entry = CreateUnparsedEntry(ScriptSourceScanner.ScanFile(selectedFile, source, token));
+                    PopulateMetadata(entry);
+                    token.ThrowIfCancellationRequested();
+                    return new List<IListEntry> { entry };
                 }
-
-                return new ArchiveLoadResult(loaded, unreadable);
-            }, loadCts.Token);
-
-            if (!IsCurrentLoad(cts))
+                var assets = directory ? ScriptSourceScanner.ScanDirectory(path, source, token)
+                    : ScriptSourceScanner.ScanArchive(path, source, token);
+                var loaded = new List<IListEntry>(assets.Count);
+                foreach (var asset in assets)
+                {
+                    token.ThrowIfCancellationRequested();
+                    loaded.Add(CreateEntryWithMetadata(asset));
+                }
+                token.ThrowIfCancellationRequested();
+                return loaded;
+            }, token);
+            if (!IsCurrent(source) || token.IsCancellationRequested)
             {
                 return;
             }
-
-            PublishEntries(result.Entries);
-            var archiveName = Path.GetFileName(path);
-            var failureSuffix = result.UnreadableCount switch
-            {
-                0 => string.Empty,
-                1 => " (1 unreadable entry)",
-                _ => $" ({result.UnreadableCount} unreadable entries)"
-            };
-            MainWindow.Instance?.SetStatus(result.Entries.Count == 0
-                ? $"{archiveName}: no script files found{failureSuffix}."
-                : $"Found {result.Entries.Count} script file(s) in {archiveName}{failureSuffix}.");
+            source.CompleteScan();
+            _sourceReady = true;
+            PublishEntries(entries);
+            MainWindow.Instance?.SetLocalizedStatus("Status.ScriptsFound", entries.Count, Path.GetFileName(path));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Replacement is expected. */ }
+        catch (Exception error)
         {
-            // Cancellation is the expected outcome of a superseded request.
-        }
-        catch (Exception ex)
-        {
-            if (!_disposed && (cts == null || IsCurrentLoad(cts)))
+            if (IsCurrent(source))
             {
-                MainWindow.Instance?.SetStatus($"Failed to scan archive: {ex.Message}");
+                MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
             }
         }
         finally
         {
-            ReleaseLoad(cts);
-        }
-    }
-
-    /// <summary>Supersedes prior presentation while tracking this scan through its final UI continuation.</summary>
-    /// <param name="inputPath">The source path displayed for the new scan.</param>
-    /// <param name="defaultOutputDirectory">The default destination when the user has not chosen one.</param>
-    /// <returns>The cancellation owner released by the scan's finally block.</returns>
-    private CancellationTokenSource BeginLoad(string inputPath, string? defaultOutputDirectory)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        _sourceGeneration++;
-        _loadCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _loadDrains.Add(cts, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-        _loadCts = cts;
-        try
-        {
-            ExportProgress.Visibility = Visibility.Collapsed;
-            InputPathText.Text = inputPath;
-            if (!string.IsNullOrEmpty(defaultOutputDirectory))
+            if (IsCurrent(source))
             {
-                DefaultOutputToInput(defaultOutputDirectory);
+                UpdateUiState();
             }
-
-            ClearDetail();
-            _items.Clear();
-            _parentFiles.Clear();
-            UpdateUiState();
-            return cts;
-        }
-        catch
-        {
-            ReleaseLoad(cts);
-            throw;
         }
     }
 
-    private bool IsCurrentLoad(CancellationTokenSource cts) =>
-        !_disposed && !cts.IsCancellationRequested && ReferenceEquals(_loadCts, cts);
-
-    /// <summary>Releases a completed scan and signals any window retirement waiting for its continuation.</summary>
-    /// <param name="cts">The completed scan owner, or null if no scan was admitted.</param>
-    private void ReleaseLoad(CancellationTokenSource? cts)
-    {
-        if (cts == null)
-        {
-            return;
-        }
-
-        if (ReferenceEquals(_loadCts, cts))
-        {
-            _loadCts = null;
-        }
-
-        cts.Dispose();
-        if (_loadDrains.Remove(cts, out var completion))
-        {
-            completion.TrySetResult();
-        }
-    }
+    /// <summary>Checks both pane ownership and the real window source cancellation.</summary>
+    private bool IsCurrent(ExploreSourceLifetime source) => !_disposed && ReferenceEquals(_source, source)
+        && !source.Snapshot.CancellationToken.IsCancellationRequested;
 
     private void PublishEntries(IEnumerable<IListEntry> entries)
     {
@@ -398,43 +351,37 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         UpdateUiState();
     }
 
-    private static IListEntry CreateEntryWithMetadata(AssetSource source, ScriptAssetKind kind)
+    private static IListEntry CreateEntryWithMetadata(ScriptScanAsset asset)
     {
-        var entry = CreateUnparsedEntry(source, kind);
+        var entry = CreateUnparsedEntry(asset);
         try
         {
             PopulateMetadata(entry);
         }
-        catch
+        catch (Exception error)
         {
-            ((BaseFileEntry)entry).Status = ExtractionStatus.Error;
+            var script = (ScriptFileEntry)entry;
+            script.Status = ExtractionStatus.Error;
+            script.ExportError = error.Message;
         }
 
         return entry;
     }
 
-    private static IListEntry CreateParsedEntry(AssetSource source, ScriptAssetKind kind)
-    {
-        var entry = CreateUnparsedEntry(source, kind);
-        PopulateMetadata(entry);
-        return entry;
-    }
-
-    private static IListEntry CreateUnparsedEntry(AssetSource source, ScriptAssetKind kind) => kind switch
+    /// <summary>Creates a row retaining the exact source occurrence independently of display order.</summary>
+    private static IListEntry CreateUnparsedEntry(ScriptScanAsset asset) => asset.Kind switch
     {
         ScriptAssetKind.Qb => new QbFileEntry
         {
-            FileName = source.EntryName,
-            FilePath = source.DisplayName,
-            Source = source
+            FileName = asset.Source.EntryName, FilePath = asset.Source.DisplayName,
+            Source = asset.Source, Reference = asset.Reference
         },
         ScriptAssetKind.Trg => new TrgFileEntry
         {
-            FileName = source.EntryName,
-            FilePath = source.DisplayName,
-            Source = source
+            FileName = asset.Source.EntryName, FilePath = asset.Source.DisplayName,
+            Source = asset.Source, Reference = asset.Reference
         },
-        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown script asset kind.")
+        _ => throw new ArgumentOutOfRangeException(nameof(asset), asset.Kind, "Unknown script asset kind.")
     };
 
     private static void PopulateMetadata(IListEntry entry)
@@ -490,71 +437,67 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
-        ExportButton.IsEnabled = !_disposed && !_exporter.IsBusy && hasFiles && hasOutput;
+        ExportButton.IsEnabled = !_disposed && _sourceReady && !_exporter.IsBusy && hasFiles && hasOutput;
         ExportButton.Visibility = _exporter.IsBusy ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.Visibility = _exporter.IsBusy ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // ─── Selection: file → node list, node → detail ───────────────────────
+    // File selection populates the node list; node selection populates details.
 
+    /// <summary>Prepares one file's child list at a time and rejects obsolete selections and sources.</summary>
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_disposed)
+        if (_source is not { } source || !IsCurrent(source) || _details is not { } details)
         {
             return;
         }
         var selected = FilesListView.SelectedItem;
         _detailPresenter.ShowSelection(selected);
-
         var requestId = ++_nodeListRequestId;
         _nodeItems.Clear();
         NodesPlaceholderText.Text = "Select a file to list its nodes.";
         NodesPlaceholderText.Visibility = Visibility.Visible;
-
-        List<IListEntry> children;
-        switch (selected)
+        if (selected is not (TrgFileEntry or QbFileEntry))
         {
-            case TrgFileEntry trg:
-                children = await LoadChildrenAsync(() => GetTrgChildren(trg));
-                if (requestId != _nodeListRequestId)
+            details.Cancel();
+            return;
+        }
+        try
+        {
+            await details.RunAsync(_ => selected switch
+            {
+                TrgFileEntry trg => GetTrgChildren(trg),
+                QbFileEntry qb => GetQbChildren(qb),
+                _ => []
+            }, children =>
+            {
+                if (!IsCurrent(source) || requestId != _nodeListRequestId)
                 {
                     return;
                 }
-
-                RefreshTrgDisplay(trg);
-                break;
-
-            case QbFileEntry qb:
-                children = await LoadChildrenAsync(() => GetQbChildren(qb));
-                if (requestId != _nodeListRequestId)
+                if (selected is TrgFileEntry trg)
                 {
-                    return;
+                    RefreshTrgDisplay(trg);
                 }
-
-                RefreshQbDisplay(qb);
-                break;
-
-            default:
-                return;
+                else if (selected is QbFileEntry qb)
+                {
+                    RefreshQbDisplay(qb);
+                }
+                foreach (var child in children)
+                {
+                    _nodeItems.Add(child);
+                }
+                NodesPlaceholderText.Text = children.Count > 0 ? "Select a file to list its nodes." : "No nodes in this file.";
+                NodesPlaceholderText.Visibility = children.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+                _detailPresenter.ShowSelection(selected);
+            }, source.Snapshot.CancellationToken);
         }
-
-        foreach (var child in children)
+        catch (Exception error)
         {
-            _nodeItems.Add(child);
-        }
-
-        NodesPlaceholderText.Text = children.Count > 0
-            ? "Select a file to list its nodes."
-            : "No nodes in this file.";
-        NodesPlaceholderText.Visibility = children.Count > 0
-            ? Visibility.Collapsed
-            : Visibility.Visible;
-
-        // The file detail may have been shown before the parse finished —
-        // re-present it now that counts/version are known.
-        if (ReferenceEquals(FilesListView.SelectedItem, selected))
-        {
-            _detailPresenter.ShowSelection(selected);
+            if (IsCurrent(source) && requestId == _nodeListRequestId)
+            {
+                MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
+            }
         }
     }
 
@@ -564,18 +507,6 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         {
             _detailPresenter.ShowSelection(node);
         }
-    }
-
-    /// <summary>Retains a synchronous parser worker until it exits, including after selection or shutdown changes.</summary>
-    /// <param name="load">Builds the selected file's child rows without touching controls.</param>
-    /// <returns>The parsed rows; the caller checks selection identity before displaying them.</returns>
-    private async Task<List<IListEntry>> LoadChildrenAsync(Func<List<IListEntry>> load)
-    {
-        // These legacy parsers cannot interrupt a read; retain and drain the worker instead.
-        var task = Task.Run(load, CancellationToken.None);
-        _detailTasks.Add(task);
-        try { return await task; }
-        finally { _detailTasks.Remove(task); }
     }
 
     private static List<IListEntry> GetTrgChildren(TrgFileEntry parent)
@@ -670,19 +601,20 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
     {
-        var generation = _sourceGeneration;
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady)
+        {
+            return;
+        }
         await _exporter.ExportAsync(
             _parentFiles,
             _outputDir,
             DispatcherQueue,
-            () => !_disposed && generation == _sourceGeneration,
+            source,
+            () => IsCurrent(source),
             MainWindow.Instance?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts");
     }
 
     /// <summary>Cancels the accepted job while retaining its source until the worker exits.</summary>
     private void CancelButton_Click(object sender, RoutedEventArgs e) => _exporter.Cancel();
 
-    private sealed record ArchiveLoadResult(
-        IReadOnlyList<IListEntry> Entries,
-        int UnreadableCount);
 }

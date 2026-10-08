@@ -1,10 +1,11 @@
+using System.Text;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Trg;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
 /// <summary>
-///     Shared script-name policy and byte-based parser entry points. Keeping the
+///     Shared script-name policy and source-based parser entry points. Keeping the
 ///     source abstraction here lets callers treat filesystem files and archive
 ///     entries identically, without extracting archive entries to temporary files.
 /// </summary>
@@ -54,12 +55,21 @@ internal static class ScriptAssetParser
         return QbFile.Parse(source.ReadBytes(), source.EntryName);
     }
 
+    /// <summary>Parses a trigger script directly from a seekable original source cursor when available.</summary>
+    /// <param name="source">The exact original script input whose owner remains retained through parsing.</param>
+    /// <returns>The parsed trigger nodes with their original script entry name.</returns>
+    /// <remarks>Nonseekable cursors are buffered for the parser's offset reads; existing byte-only sources retain their OpenRead fallback.</remarks>
     public static TrgFile ParseTrg(AssetSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var bytes = source.ReadBytes();
-        using var stream = new MemoryStream(bytes, false);
-        using var reader = new BinaryReader(stream);
+        using var stream = source.OpenRead();
+        using var buffer = stream.CanSeek ? null : new MemoryStream();
+        if (buffer is not null)
+        {
+            stream.CopyTo(buffer);
+            buffer.Position = 0;
+        }
+        using var reader = new BinaryReader(buffer ?? stream, Encoding.UTF8, leaveOpen: true);
         return TrgFile.Parse(reader, source.EntryName);
     }
 
