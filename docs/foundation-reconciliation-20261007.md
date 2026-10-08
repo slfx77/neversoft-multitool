@@ -547,3 +547,51 @@ Remaining: expanded pseudo-localized Format/Items captions clip at default narro
 file-column widths despite complete accessible names/tooltips. Broader themes/DPI,
 other workflow interaction, clean locked/platform/publish checks, fidelity and
 quality remain open. Shared/AWE catalog cleanup retry integration remains separate.
+
+## Models and Levels preview retirement (October 8)
+
+Runtime **175a01f446c686b969878a98ba1fc00fe57c5a01** adopts exact Shared
+**7115012f84feec303b4a55446cbd089016517ed1**. Static and animated previews use
+Shared's bounded latest-only preparation owner. Replacement invalidates old
+publication, and clear/normal shutdown drains admitted preview work before the
+existing compatibility renderer is released. This component does not migrate the
+renderer, scanners, source sessions or exporters.
+
+The final NMT Windows build passes with **318 warnings / zero errors**. No new
+diagnostic remains; five existing S8949 findings in scan portions of changed
+paths remain. The initial Shared focused run passed **56 tests**; that historical
+run and its source boundary remain recorded separately while final Shared checks
+are completed. A later canonical Shared build does not replace the NMT payload
+built against its recorded pin.
+
+Actual GUI checks ran on that final payload (PID 7052), using the existing
+Spider-Man final `CD` folder without copying corpus assets. Selecting `spidey.psx`
+reported 516 triangles, 18 bones and 300 animations. `anim_0` played with advancing
+time; collapsing the file list preserved playback. Pause held at 0.65 seconds.
+Selecting `anim_3` displayed a 0.40-second clip and a visibly different crouch.
+Maps loaded `l1a3_g.psx`, reporting 6,935 triangles and 2,270 KB; collapsing its
+file list and choosing View > Top responded. Returning to Meshes preserved
+`anim_3` and the collapsed panel. These displayed counts are observations, not
+an independent geometry-parity result. Normal Close drained and the owned
+process/window exited; an exit code was not collected.
+
+UI Automation snapshots sometimes lagged or retained the previous pane tree.
+Navigation findings therefore use the reviewed visual evidence, without treating
+stale automation output as passing assertions. No claim is made that playback
+stopped while the Meshes pane was hidden.
+
+Bounded evidence in `../../Multitool.Shared/TestOutput/preview-retirement-20261008/`:
+`nmt-candidate.json` records six source hashes, the exact runtime/pin, three Windows
+payload hashes, build evidence and GUI observations. Reviewed visuals:
+[paused Spider-Man](../../Multitool.Shared/TestOutput/preview-retirement-20261008/nmt-spidey-paused.png)
+and [level top view](../../Multitool.Shared/TestOutput/preview-retirement-20261008/nmt-level-top.png).
+The final application build log is
+`../nmt-reconciliation-20261007/model-preview-windows-final.log` relative to that
+evidence directory.
+
+Still open: source/session and scan ownership, cancellation latency inside
+synchronous work, forced shutdown during active conversion, hidden-pane playback
+deactivation, native renderer adoption, conversion/export fidelity, and broader
+GUI/platform/quality/release acceptance. The four original staged deletions and
+unrelated work remain preserved. This checkpoint does not complete the application
+or the six-milestone program.
