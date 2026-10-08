@@ -20,6 +20,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
     private readonly int _height;
     private readonly int _frameCount;
     private readonly Func<int, CancellationToken, Vid1VideoFrame> _readFrame;
+    private readonly Func<int, Vid1SeekFrameInfo>? _getSeekInfo;
     private readonly bool _randomAccess;
     private readonly int _frameByteLength;
     private int _decodeIndex;
@@ -43,9 +44,41 @@ internal sealed class Vid1BgraPresentationFrameProvider
         _height = file.Height;
         _frameCount = file.Frames.Count;
         _readFrame = (index, _) => file.Frames[index];
+        _getSeekInfo = index =>
+        {
+            var frame = file.Frames[index];
+            return new Vid1SeekFrameInfo(frame.PreambleClass, frame.IsPartial, frame.CodedPayload.Length > 0);
+        };
         _randomAccess = true;
         _frameByteLength = file.Width * file.Height * 4;
         _decoder = options is null ? new Vid1Decoder(file) : new Vid1Decoder(file.Width, file.Height, options);
+        _anchors = enableSeekAnchors ? new Vid1SeekAnchorIndex() : null;
+    }
+
+    /// <summary>Retains production random access and optional seek anchors over caller-owned indexed compressed input.</summary>
+    /// <param name="header">Validated original dimensions, count and timing; production has no poster admission limits.</param>
+    /// <param name="readFrame">Loads one exact decode-order frame while honoring caller cancellation.</param>
+    /// <param name="getSeekInfo">Returns indexed header metadata without reading compressed packets.</param>
+    /// <param name="enableSeekAnchors">Whether to retain the existing bounded reference-state anchors.</param>
+    /// <param name="options">Fixed decoder settings, or null for the existing environment-based behavior.</param>
+    internal Vid1BgraPresentationFrameProvider(Vid1VideoHeader header,
+        Func<int, CancellationToken, Vid1VideoFrame> readFrame, Func<int, Vid1SeekFrameInfo> getSeekInfo,
+        bool enableSeekAnchors = false, Vid1DecoderOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(header);
+        ArgumentNullException.ThrowIfNull(readFrame);
+        ArgumentNullException.ThrowIfNull(getSeekInfo);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(header.Width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(header.Height);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(header.FrameCount);
+        _width = header.Width;
+        _height = header.Height;
+        _frameCount = header.FrameCount;
+        _readFrame = readFrame;
+        _getSeekInfo = getSeekInfo;
+        _randomAccess = true;
+        _frameByteLength = checked(header.Width * header.Height * 4);
+        _decoder = new Vid1Decoder(header.Width, header.Height, options);
         _anchors = enableSeekAnchors ? new Vid1SeekAnchorIndex() : null;
     }
 
@@ -221,9 +254,17 @@ internal sealed class Vid1BgraPresentationFrameProvider
     ///     <paramref name="isCancelled" /> is polled between frames so a newer
     ///     seek can supersede a scan in progress.
     /// </summary>
-    internal int SeekToEmissionOrdinal(int target, Func<bool>? isCancelled = null)
+    /// <param name="target">The requested presentation ordinal.</param>
+    /// <param name="isCancelled">The existing optional between-frame cancellation observer.</param>
+    /// <param name="cancellationToken">Cancels metadata indexing, packet reads and macroblock replay with original token identity.</param>
+    internal int SeekToEmissionOrdinal(int target, Func<bool>? isCancelled = null,
+        CancellationToken cancellationToken = default)
     {
-        if (!_randomAccess) throw new NotSupportedException("Sequential VID1 frames require an owner reset before seeking.");
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_randomAccess)
+        {
+            throw new NotSupportedException("Sequential VID1 frames require an owner reset before seeking.");
+        }
         target = Math.Max(0, target);
 
         // Pick the cheapest valid starting point at or below the target.
@@ -240,7 +281,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
         // restart point: those B-frames present before the intra and depend on
         // both the preceding and current reference. Safe indexed points either
         // are the initial reference or reach another reference before any B.
-        var intra = FindIntraAtOrBelow(target);
+        var intra = FindIntraAtOrBelow(target, cancellationToken);
         if (intra > bestStart)
         {
             RestartAtIntraFrame(intra);
@@ -254,18 +295,20 @@ internal sealed class Vid1BgraPresentationFrameProvider
 
         while (_emissionOrdinal < target)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (isCancelled?.Invoke() == true)
             {
                 break;
             }
 
-            if (!TryAdvancePresentationOnly())
+            if (!TryAdvancePresentationOnly(cancellationToken))
             {
                 RegenerateHeldBgraIfStale();
                 return -1;
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         RegenerateHeldBgraIfStale();
         return _emissionOrdinal;
     }
@@ -275,10 +318,12 @@ internal sealed class Vid1BgraPresentationFrameProvider
     ///     initial-reference bookkeeping as <see cref="TryDecodeNextFrame" />,
     ///     but the emitted pixels are discarded so only plane decodes run.
     /// </summary>
-    private bool TryAdvancePresentationOnly()
+    /// <param name="cancellationToken">Cancels packet reads and plane decoding before another frame is consumed.</param>
+    private bool TryAdvancePresentationOnly(CancellationToken cancellationToken)
     {
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (_decodeIndex >= _frameCount)
             {
                 if (_heldReferenceFrameIndex < 0)
@@ -291,10 +336,10 @@ internal sealed class Vid1BgraPresentationFrameProvider
                 return true;
             }
 
-            var frame = _readFrame(_decodeIndex++, CancellationToken.None);
+            var frame = _readFrame(_decodeIndex++, cancellationToken);
             if (frame.PreambleClass == 2 || !_emittedInitialReference)
             {
-                _decoder.DecodeFrameToPlanesOnly(frame);
+                _decoder.DecodeFrameToPlanesOnly(frame, cancellationToken);
                 if (frame.PreambleClass != 2)
                 {
                     _emittedInitialReference = true;
@@ -306,13 +351,13 @@ internal sealed class Vid1BgraPresentationFrameProvider
 
             if (_heldReferenceFrameIndex < 0)
             {
-                _decoder.DecodeFrameToPlanesOnly(frame);
+                _decoder.DecodeFrameToPlanesOnly(frame, cancellationToken);
                 _heldReferenceFrameIndex = frame.Index;
                 _heldBgraStale = true;
                 continue;
             }
 
-            _decoder.DecodeFrameToPlanesOnly(frame);
+            _decoder.DecodeFrameToPlanesOnly(frame, cancellationToken);
             _heldReferenceFrameIndex = frame.Index;
             _heldBgraStale = true;
             CompleteEmission();
@@ -367,17 +412,20 @@ internal sealed class Vid1BgraPresentationFrameProvider
     ///     Largest safe intra-frame container position at or below the target,
     ///     or -1. Later intra frames immediately followed by B-frames are unsafe.
     /// </summary>
-    private int FindIntraAtOrBelow(int target)
+    /// <param name="target">The desired presentation position.</param>
+    /// <param name="cancellationToken">Cancels metadata indexing and searching.</param>
+    private int FindIntraAtOrBelow(int target, CancellationToken cancellationToken)
     {
         if (_anchors == null)
         {
             return -1;
         }
 
-        _intraFramePositions ??= BuildIntraFrameIndex();
+        _intraFramePositions ??= BuildIntraFrameIndex(cancellationToken);
         var best = -1;
         foreach (var position in _intraFramePositions)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (position > target)
             {
                 break;
@@ -389,19 +437,22 @@ internal sealed class Vid1BgraPresentationFrameProvider
         return best;
     }
 
-    /// <summary>Indexes safe intra starts in the existing complete random-access frame source.</summary>
+    /// <summary>Indexes safe intra starts using the complete header census without loading compressed frames.</summary>
+    /// <param name="cancellationToken">Cancels between metadata entries without publishing a partial index.</param>
     /// <returns>Increasing decode indices with the original B-frame safety rules.</returns>
-    private int[] BuildIntraFrameIndex()
+    private int[] BuildIntraFrameIndex(CancellationToken cancellationToken)
     {
+        var getSeekInfo = _getSeekInfo ?? throw new InvalidOperationException("VID1 seek metadata is unavailable.");
         var positions = new List<int>();
         var hasReference = false;
         for (var i = 0; i < _frameCount; i++)
         {
-            var frame = _readFrame(i, CancellationToken.None);
-            if (frame is { PreambleClass: 0, IsPartial: false, CodedPayload.Length: > 0 })
+            cancellationToken.ThrowIfCancellationRequested();
+            var frame = getSeekInfo(i);
+            if (frame is { PreambleClass: 0, IsPartial: false, HasCodedPayload: true })
             {
                 var followedByBFrame = i + 1 < _frameCount &&
-                                       _readFrame(i + 1, CancellationToken.None).PreambleClass == 2;
+                                       getSeekInfo(i + 1).PreambleClass == 2;
                 if (!hasReference || !followedByBFrame)
                 {
                     positions.Add(i);
@@ -414,6 +465,7 @@ internal sealed class Vid1BgraPresentationFrameProvider
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return [.. positions];
     }
 

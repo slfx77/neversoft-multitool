@@ -139,9 +139,11 @@ public sealed class Vid1Decoder
     ///     Decode without the YUV→BGRA conversion — used by seek fast-forwards,
     ///     where the pixels are discarded and only the reference state matters.
     /// </summary>
-    internal void DecodeFrameToPlanesOnly(Vid1VideoFrame frame)
+    /// <param name="frame">The exact compressed frame and inherited header metadata.</param>
+    /// <param name="cancellationToken">Cancels replay between macroblocks; the caller resets interrupted reference state.</param>
+    internal void DecodeFrameToPlanesOnly(Vid1VideoFrame frame, CancellationToken cancellationToken = default)
     {
-        DecodeFrameToPlanes(frame);
+        DecodeFrameToPlanes(frame, cancellationToken);
     }
 
     /// <summary>Seek-anchor capture/restore of the cross-frame prediction state.</summary>
