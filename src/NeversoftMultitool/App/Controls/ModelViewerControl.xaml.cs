@@ -46,7 +46,6 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         // mid-InitializeComponent against not-yet-created elements.
         ProjectionCombo.SelectedIndex = (int)ViewerProjection.Perspective;
         UpdateModeUi("fly");
-        Unloaded += ModelViewerControl_Unloaded;
         LiveText.Strings.Changed += DisplayLanguage_Changed;
         RefreshTransportLabel();
     }
@@ -85,7 +84,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
 
         _disposed = true;
-        Unloaded -= ModelViewerControl_Unloaded;
+        Interlocked.Increment(ref _loadGeneration);
+        _webViewInitialized = false;
+        _pageReady?.TrySetCanceled();
+        LastGlbBytes = null;
         LiveText.Strings.Changed -= DisplayLanguage_Changed;
 
         // Unhook before Close so a message arriving mid-teardown can't run
@@ -97,8 +99,6 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
         _webMessageHooked = false;
 
-        // Deliberately NOT cancelling _pageReady: an init still waiting on it
-        // would complete into SetError against a dying control.
         try
         {
             ModelWebView.Close();
@@ -140,11 +140,6 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         return ExecuteScriptSafeAsync("setDisplayStrings(" + JsonSerializer.Serialize(values) + ")");
     }
 
-    private void ModelViewerControl_Unloaded(object sender, RoutedEventArgs e)
-    {
-        Dispose();
-    }
-
     /// <summary>Raised (on the UI thread) once a loaded model reports its animations.</summary>
     public event EventHandler? ModelLoaded;
 
@@ -174,6 +169,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         try
         {
             await ModelWebView.EnsureCoreWebView2Async();
+            if (_disposed)
+            {
+                return;
+            }
 
             var settings = ModelWebView.CoreWebView2.Settings;
 
@@ -205,6 +204,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
                 new UriBuilder(Uri.UriSchemeHttps, "model-viewer-assets")
                 { Path = "mesh-viewer.html" }.Uri.ToString());
             await _pageReady.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            if (_disposed)
+            {
+                return;
+            }
             _webViewInitialized = true;
             await RefreshViewerLanguageAsync();
             await ApplySurfaceAnimationSettingsAsync();
@@ -215,7 +218,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            SetError($"WebView2 init failed: {ex.Message}");
+            if (!_disposed)
+            {
+                SetError($"WebView2 init failed: {ex.Message}");
+            }
         }
     }
 
@@ -231,8 +237,14 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         byte[] glbBytes,
         bool isLevel = false,
         double? walkEyeHeight = null,
-        bool preserveCamera = false)
+        bool preserveCamera = false,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_disposed)
+        {
+            return;
+        }
         var generation = Interlocked.Increment(ref _loadGeneration);
         LastGlbBytes = glbBytes;
         HasAnimations = false;
@@ -246,8 +258,9 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
         }
 
         // Base64 of a multi-MB GLB is CPU-bound — keep it off the UI thread.
-        var base64 = await Task.Run(() => Convert.ToBase64String(glbBytes));
-        if (generation != Volatile.Read(ref _loadGeneration))
+        var base64 = await Task.Run(() => Convert.ToBase64String(glbBytes), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_disposed || generation != Volatile.Read(ref _loadGeneration))
         {
             return;
         }
@@ -256,7 +269,8 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
             ? JsonSerializer.Serialize(walkEyeHeight.Value)
             : "null";
         await ExecuteScriptSafeAsync($"setLightingMode('{_lightingMode}')");
-        if (generation != Volatile.Read(ref _loadGeneration))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_disposed || generation != Volatile.Read(ref _loadGeneration))
         {
             return;
         }
@@ -275,6 +289,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     public async Task ClearAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
         Interlocked.Increment(ref _loadGeneration);
         LastGlbBytes = null;
         HasAnimations = false;
@@ -295,11 +313,19 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     public void SetInfo(string text)
     {
+        if (_disposed)
+        {
+            return;
+        }
         InfoText.Text = text;
     }
 
     public void SetError(string? message)
     {
+        if (_disposed)
+        {
+            return;
+        }
         if (string.IsNullOrEmpty(message))
         {
             ErrorText.Visibility = Visibility.Collapsed;
@@ -312,6 +338,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     public void SetLoading(bool loading)
     {
+        if (_disposed)
+        {
+            return;
+        }
         LoadingRing.IsActive = loading;
         LoadingRing.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -520,6 +550,10 @@ public sealed partial class ModelViewerControl : UserControl, IDisposable
 
     private void OnWebMessageReceived(CoreWebView2 sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         string? json;
         try
         {

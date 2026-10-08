@@ -21,7 +21,7 @@ namespace NeversoftMultitool;
 ///     Selecting a skinned character resolves its skeleton and populates the
 ///     Animations pane; everything else previews statically.
 /// </summary>
-public sealed partial class MeshConverterTab : UserControl, IDisposable
+public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncDisposable
 {
     // ─── Blender availability (drives the Blend export controls) ─────────
 
@@ -49,6 +49,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private bool _blendExportAvailable = true;
     private DebouncedAction? _filesFilterDebounce;
     private string _filesFilterText = "";
+    private bool _disposed;
+    private Task? _disposeTask;
     private MeshConverterTabPreview? _preview;
     private CancellationTokenSource? _scanCts;
     private bool _suppressAnimationSelectionChanged;
@@ -99,7 +101,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
         ModelViewer.ModelLoaded += ModelViewer_ModelLoaded;
         _scan.Changed += OnScanSessionChanged;
-        Unloaded += MeshConverterTab_Unloaded;
 
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
@@ -125,20 +126,71 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         return _preview?.ClearAsync() ?? Task.CompletedTask;
     }
 
-    public void Dispose()
+    /// <summary>Starts observed asynchronous shutdown for legacy synchronous callers.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
+
+    /// <summary>Reports asynchronous cleanup failures without blocking the UI context.</summary>
+    private async Task ObserveDisposalAsync()
     {
+        try { await DisposeAsync(); }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError("Mesh pane retirement failed: {0}", error); }
+    }
+
+    /// <summary>Closes preview admission before awaiting conversions and releasing the renderer.</summary>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _disposed = true;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Visits each preview owner even when cancellation or renderer cleanup fails.</summary>
+    /// <param name="completion">The published pane shutdown marker.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
         UserSettings.Changed -= OnUserSettingsChanged;
-        Unloaded -= MeshConverterTab_Unloaded;
         ModelViewer.ModelLoaded -= ModelViewer_ModelLoaded;
-        _scan.Changed -= OnScanSessionChanged;
-        _scanCts?.Dispose();
-        _scanCts = null;
         _xbxSkeletonGeneration++;
-        CancelPendingXbxSkeletonLoad();
-        _preview?.Dispose();
-        _preview = null;
-        _animPanel.Dispose();
-        _operationCoordinator.Dispose();
+        try { CancelPendingXbxSkeletonLoad(); }
+        catch (Exception error) { failures.Add(error); }
+        _scan.Changed -= OnScanSessionChanged;
+        try
+        {
+            if (_scanCts is { } scanCancellation)
+            {
+                await scanCancellation.CancelAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try
+        {
+            if (_preview is not null)
+            {
+                await _preview.DisposeAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try { _animPanel.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        try { ModelViewer.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        try { _operationCoordinator.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        _filesFilterDebounce = null;
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Mesh pane retirement failed.", failures));
+        }
     }
 
     // ─── Scanning ─────────────────────────────────────────────────────────
@@ -365,6 +417,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     /// </summary>
     private void OnScanSessionChanged()
     {
+        if (_disposed)
+        {
+            return;
+        }
         if (!DispatcherQueue.HasThreadAccess)
         {
             DispatcherQueue.TryEnqueue(OnScanSessionChanged);
@@ -1137,6 +1193,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
 
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         InvalidateXbxSkeletonOperation();
         RenderPngButton.IsEnabled = false;
         RenderGifButton.IsEnabled = false;
@@ -1206,7 +1266,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
     private bool IsCurrentSelectedEntryState(
         MeshFileEntry entry,
         XbxSkeletonSelection? expectedTargetRig) =>
-        ReferenceEquals(FilesListView.SelectedItem, entry)
+        !_disposed && ReferenceEquals(FilesListView.SelectedItem, entry)
         && ReferenceEquals(entry.XbxSkeletonSelection, expectedTargetRig);
 
     private async Task<bool> LoadAnimationPaneAndPreviewAsync(
@@ -2089,8 +2149,4 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable
         return SkaCommand.GetOutputStem(fileName);
     }
 
-    private void MeshConverterTab_Unloaded(object sender, RoutedEventArgs e)
-    {
-        Dispose();
-    }
 }

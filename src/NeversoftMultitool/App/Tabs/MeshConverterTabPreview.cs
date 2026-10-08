@@ -1,83 +1,96 @@
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
-using NeversoftMultitool.Core.Formats.Mesh.Detection;
-using NeversoftMultitool.Core.Formats.Mesh.N64;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
-using NeversoftMultitool.Core.Formats.Mesh.Psx;
 using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Concurrency;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace NeversoftMultitool;
 
-/// <summary>
-///     Handles 3D model preview for the merged mesh/character tab. Converts
-///     selected mesh files (or character + animation pairs) to GLB on a
-///     background thread, then loads the result into the shared
-///     <see cref="ModelViewerControl" /> (WebView2 + three.js). Both preview
-///     flavors share ONE cancellation slot so a static preview and an animated
-///     preview can never race each other into the viewer.
-/// </summary>
-internal sealed class MeshConverterTabPreview : IDisposable
+/// <summary>Adapts game-specific static and animated previews to Shared's bounded, latest-only worker.</summary>
+/// <remarks>
+///     Both preview kinds share one preparation slot. Replacement invalidates publication immediately;
+///     clear and shutdown await all admitted preparation before callers release borrowed source owners.
+///     The compatibility renderer remains until each native rendering capability passes parity.
+/// </remarks>
+internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
 {
     private readonly ModelViewerControl _viewer;
-    private CancellationTokenSource? _previewCts;
+    private readonly LatestOnlyJob _preparation = new(maximumConcurrency: 1);
     private string? _previewSourcePath;
+    private bool _disposed;
+    private long _requestGeneration;
+    private Task? _shutdown;
 
+    /// <summary>Connects one retained viewer to the common preparation owner.</summary>
+    /// <param name="viewer">The pane's existing renderer, released by the pane after this controller drains.</param>
     public MeshConverterTabPreview(ModelViewerControl viewer)
     {
         _viewer = viewer;
         _viewer.ViewPoseCopied += OnViewPoseCopied;
     }
 
-    public void Dispose()
-    {
-        _viewer.ViewPoseCopied -= OnViewPoseCopied;
-        var cts = Interlocked.Exchange(ref _previewCts, null);
-        if (cts == null)
-        {
-            return;
-        }
+    /// <summary>Starts observed asynchronous retirement without blocking the UI context.</summary>
+    public void Dispose() => _ = ObserveShutdownAsync();
 
-        cts.Cancel();
-        cts.Dispose();
+    /// <summary>Rejects future work and waits for all conversions and renderer submissions.</summary>
+    /// <returns>The retained shutdown task, including any cancellation or renderer failure.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_shutdown is null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _shutdown = completion.Task;
+            _disposed = true;
+            _viewer.ViewPoseCopied -= OnViewPoseCopied;
+            _ = CompleteShutdownAsync(completion);
+        }
+        return new ValueTask(_shutdown);
     }
 
-    /// <summary>
-    ///     P in the viewer: put the current viewpoint on the clipboard as arguments
-    ///     the headless renderer can replay.
-    /// </summary>
-    /// <remarks>
-    ///     The source path is prepended as a comment because a viewpoint means nothing
-    ///     without the file it belongs to, and the viewer itself only ever sees GLB bytes.
-    /// </remarks>
+    /// <summary>Reports failures from callers which cannot await teardown.</summary>
+    private async Task ObserveShutdownAsync()
+    {
+        try { await DisposeAsync(); }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError("Mesh preview retirement failed: {0}", error); }
+    }
+
+    /// <summary>Invalidates the renderer immediately and drains preparations even if renderer clearing fails.</summary>
+    /// <param name="completion">The shutdown promise already visible to reentrant callers.</param>
+    private async Task CompleteShutdownAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            var drain = _preparation.DisposeAsync().AsTask();
+            var clear = _viewer.ClearAsync();
+            await Task.WhenAll(drain, clear);
+            completion.TrySetResult();
+        }
+        catch (Exception error) { completion.TrySetException(error); }
+    }
+
+    /// <summary>Copies the current camera with its original source path for the existing capture command.</summary>
     private void OnViewPoseCopied(object? sender, CapturedView view)
     {
         var arguments = view.ToArguments();
         var text = _previewSourcePath is { Length: > 0 } source
             ? $"# {source}{Environment.NewLine}{arguments}"
             : arguments;
-
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
-
         MainWindow.Instance?.SetStatus($"View copied: {arguments}");
     }
 
-    public Task InitializeAsync()
-    {
-        return _viewer.InitializeAsync();
-    }
+    /// <summary>Initializes the existing renderer unless shutdown has closed admission.</summary>
+    public Task InitializeAsync() => _disposed ? Task.CompletedTask : _viewer.InitializeAsync();
 
-    /// <summary>
-    ///     Level-scale content selects the viewer's default camera mode (levels
-    ///     start in Fly, everything else in Orbit) and walk-height tuning. The
-    ///     rule itself lives in <see cref="MeshLevelPolicy" /> so it is testable.
-    /// </summary>
+    /// <summary>Preserves the content-based default camera and walk-height policy.</summary>
     internal static bool IsLevelModel(MeshFileEntry entry) => entry.IsLevelContent;
 
-    public async Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
+    /// <summary>Prepares a static model with copied visibility options and the caller's resolved rig.</summary>
+    public Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
         MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
@@ -86,107 +99,21 @@ internal sealed class MeshConverterTabPreview : IDisposable
         XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false)
     {
-        var cts = await ReplacePreviewCancellationAsync();
-        if (cts == null)
+        var visibility = CopyVisibility(visibilityOverrides);
+        var isLevel = IsLevelModel(entry);
+        return RunPreviewAsync(entry, $"Converting {entry.FileName}...", token =>
         {
-            return null;
-        }
-
-        var token = cts.Token;
-
-        await _viewer.CancelPendingLoadAsync();
-        if (!IsCurrentPreview(cts))
-        {
-            return null;
-        }
-
-        _viewer.SetError(null);
-        _viewer.SetInfo($"Converting {entry.FileName}...");
-        _viewer.SetLoading(true);
-        await _viewer.SetViewerStatusAsync("Converting...");
-        if (!IsCurrentPreview(cts))
-        {
-            return null;
-        }
-
-        try
-        {
-            var (glbBytes, triangles, visibilityGroups) = await Task.Run(() =>
-                MeshConverterTabFileConverter.ConvertToGlbPreview(
-                    entry,
-                    worldzoneTimeOfDay,
-                    visibilityOverrides: visibilityOverrides,
-                    includeLevelObjects: includeLevelObjects,
-                    xbxSkeletonSelection: xbxSkeletonSelection,
-                    includeCollisionOverlay: includeCollisionOverlay,
-                    cancellationToken: token), token);
-
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
-            {
-                return null;
-            }
-
-            if (glbBytes == null || glbBytes.Length == 0)
-            {
-                // Clear the previous model so render buttons can't act on
-                // stale bytes under this file's name.
-                await _viewer.ClearAsync();
-                if (!IsCurrentPreview(cts))
-                {
-                    return null;
-                }
-
-                _viewer.SetInfo("No geometry in this file");
-                await _viewer.SetViewerStatusAsync("No geometry");
-                return visibilityGroups;
-            }
-
-            // Surface the count in the file list too — before this, the Triangles
-            // column stayed blank until a full Convert run.
-            entry.TriangleCount = triangles;
-
-            _viewer.SetInfo(
-                $"{entry.FormatDisplay} | {triangles:N0} triangles | {glbBytes.Length / 1024:N0} KB");
-            _viewer.SetLoading(false);
-            _previewSourcePath = entry.FilePath;
-            var isLevel = IsLevelModel(entry);
-            var walkEyeHeight = ResolveWalkEyeHeight(entry, isLevel);
-            await _viewer.LoadGlbAsync(
-                glbBytes,
-                isLevel,
-                walkEyeHeight,
-                preserveCamera);
-            return IsCurrentPreview(cts) ? visibilityGroups : null;
-        }
-        catch (OperationCanceledException)
-        {
-            // Expected when switching selection rapidly
-            return null;
-        }
-        catch (Exception ex)
-        {
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
-            {
-                return null;
-            }
-
-            await _viewer.ClearAsync();
-            if (!IsCurrentPreview(cts))
-            {
-                return null;
-            }
-
-            _viewer.SetError($"Preview failed: {ex.Message}");
-            await _viewer.SetViewerStatusAsync($"Error: {ex.Message}");
-            return null;
-        }
+            var (bytes, triangles, groups) = MeshConverterTabFileConverter.ConvertToGlbPreview(
+                entry, worldzoneTimeOfDay, visibilityOverrides: visibility,
+                includeLevelObjects: includeLevelObjects, xbxSkeletonSelection: xbxSkeletonSelection,
+                includeCollisionOverlay: includeCollisionOverlay, cancellationToken: token);
+            return new MeshPreviewResult(bytes, triangles, groups, null,
+                $"{entry.FormatDisplay} | {triangles:N0} triangles | {(bytes?.Length ?? 0) / 1024:N0} KB");
+        }, isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
     }
 
-    /// <summary>
-    ///     Build a single-animation preview GLB for a character and push it
-    ///     into the viewer (ported from the Character Preview tab).
-    /// </summary>
-    public async Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
+    /// <summary>Prepares one complete animated preview while the caller retains animation and rig inputs.</summary>
+    public Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
         MeshFileEntry character,
         AnimationProbe animation,
         IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
@@ -195,136 +122,97 @@ internal sealed class MeshConverterTabPreview : IDisposable
         bool oneShot = false,
         XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
-        var cts = await ReplacePreviewCancellationAsync();
-        if (cts == null)
+        var visibility = CopyVisibility(visibilityOverrides);
+        return RunPreviewAsync(character, $"Building preview for {animation.DisplayName}...", token =>
+        {
+            token.ThrowIfCancellationRequested();
+            var result = CharacterAnimationConverter.BuildAnimatedGlb(character, [animation], visibility,
+                animationSourceRig, oneShot, retainedXbxTargetRig);
+            token.ThrowIfCancellationRequested();
+            return new MeshPreviewResult(result.Triangles == 0 ? null : result.GlbBytes,
+                result.Triangles, result.VisibilityGroups, result.Error ?? "Preview build returned no geometry.",
+                $"{character.FormatDisplay} | {animation.DisplayName} | " +
+                $"{animation.DurationSec:0.00} s | {result.Triangles:N0} triangles");
+        }, false, null, preserveCamera);
+    }
+
+    /// <summary>Captures mutable view options before a background conversion can observe later UI changes.</summary>
+    private static Dictionary<string, bool>? CopyVisibility(IReadOnlyDictionary<string, bool>? values) =>
+        values is null ? null : new Dictionary<string, bool>(values, StringComparer.Ordinal);
+
+    /// <summary>Runs conversion and renderer submission as one tracked, latest-only operation.</summary>
+    /// <returns>Visibility groups only when this request still owns publication; null for obsolete or failed work.</returns>
+    private async Task<IReadOnlyList<ModelVisibilityGroup>?> RunPreviewAsync(MeshFileEntry entry,
+        string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
+        bool isLevel, double? walkEyeHeight, bool preserveCamera)
+    {
+        if (_disposed)
         {
             return null;
         }
-
-        var token = cts.Token;
-
-        await _viewer.CancelPendingLoadAsync();
-        if (!IsCurrentPreview(cts))
+        _requestGeneration++;
+        // Invalidate page-side parsing before waiting for an older conversion to relinquish the slot.
+        var invalidate = _viewer.CancelPendingLoadAsync();
+        IReadOnlyList<ModelVisibilityGroup>? groups = null;
+        await _preparation.RunOnContextAsync(async token =>
         {
-            return null;
-        }
-
-        _viewer.SetError(null);
-        _viewer.SetInfo($"Building preview for {animation.DisplayName}…");
-        _viewer.SetLoading(true);
-        await _viewer.SetViewerStatusAsync("Building preview...");
-        if (!IsCurrentPreview(cts))
-        {
-            return null;
-        }
-
-        try
-        {
-            var result = await Task.Run(
-                () => CharacterAnimationConverter.BuildAnimatedGlb(
-                    character,
-                    [animation],
-                    visibilityOverrides,
-                    animationSourceRig,
-                    oneShot,
-                    retainedXbxTargetRig),
-                token);
-
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
+            try
             {
-                return null;
-            }
-
-            if (result.GlbBytes == null || result.Triangles == 0)
-            {
-                // Clear the previous model so "Render GIF..." can't act on
-                // stale bytes for a failed selection.
-                await _viewer.ClearAsync();
-                if (!IsCurrentPreview(cts))
+                await invalidate;
+                token.ThrowIfCancellationRequested();
+                _viewer.SetError(null);
+                _viewer.SetInfo(loadingMessage);
+                _viewer.SetLoading(true);
+                await _viewer.SetViewerStatusAsync(loadingMessage);
+                token.ThrowIfCancellationRequested();
+                var result = await Task.Run(() => prepare(token), token);
+                token.ThrowIfCancellationRequested();
+                if (result.GlbBytes is not { Length: > 0 })
                 {
-                    return null;
+                    await _viewer.ClearAsync();
+                    token.ThrowIfCancellationRequested();
+                    _viewer.SetInfo("No geometry in this file");
+                    _viewer.SetError(result.Error);
+                    await _viewer.SetViewerStatusAsync("No geometry");
                 }
-
-                _viewer.SetError(result.Error ?? "Preview build returned no geometry.");
-                await _viewer.SetViewerStatusAsync("No preview");
+                else
+                {
+                    entry.TriangleCount = result.Triangles;
+                    _viewer.SetInfo(result.Description);
+                    _viewer.SetLoading(false);
+                    _previewSourcePath = entry.FilePath;
+                    await _viewer.LoadGlbAsync(result.GlbBytes, isLevel, walkEyeHeight, preserveCamera, token);
+                }
+                token.ThrowIfCancellationRequested();
                 return result.VisibilityGroups;
             }
-
-            // Animated character selection takes this path instead of the
-            // static preview path, so publish the already-computed count to
-            // the shared file-table row here as well.
-            character.TriangleCount = result.Triangles;
-            _viewer.SetInfo(
-                $"{character.FormatDisplay} | {animation.DisplayName} | "
-                + $"{animation.DurationSec:0.00} s | {result.Triangles:N0} triangles");
-            _viewer.SetLoading(false);
-            _previewSourcePath = character.FilePath;
-            await _viewer.LoadGlbAsync(
-                result.GlbBytes,
-                preserveCamera: preserveCamera);
-            return IsCurrentPreview(cts) ? result.VisibilityGroups : null;
-        }
-        catch (OperationCanceledException)
-        {
-            // Expected when switching selection rapidly.
-            return null;
-        }
-        catch (Exception ex)
-        {
-            if (token.IsCancellationRequested || !IsCurrentPreview(cts))
+            catch (Exception error) when (error is not OperationCanceledException && !token.IsCancellationRequested)
             {
+                await _viewer.ClearAsync();
+                token.ThrowIfCancellationRequested();
+                _viewer.SetError($"Preview failed: {error.Message}");
+                await _viewer.SetViewerStatusAsync($"Error: {error.Message}");
                 return null;
             }
-
-            await _viewer.ClearAsync();
-            if (!IsCurrentPreview(cts))
+            finally
             {
-                return null;
+                if (!token.IsCancellationRequested && !_disposed)
+                {
+                    _viewer.SetLoading(false);
+                }
             }
-
-            _viewer.SetError($"Preview failed: {ex.Message}");
-            return null;
-        }
+        }, result => groups = result);
+        return groups;
     }
 
-    private static double? ResolveWalkEyeHeight(MeshFileEntry entry, bool isLevel) =>
-        MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel);
-
+    /// <summary>Invalidates current output and drains every already admitted conversion, keeping admission open.</summary>
+    /// <remarks>A newer selection may start during drainage; this clear never touches its eventual output.</remarks>
     public async Task ClearAsync()
     {
-        var cts = Interlocked.Exchange(ref _previewCts, null);
-        if (cts != null)
-        {
-            await cts.CancelAsync();
-            cts.Dispose();
-        }
-
-        // A newer selection may have started while cancellation callbacks ran.
-        // In that case its preview owns the viewer and must not be cleared.
-        if (Volatile.Read(ref _previewCts) != null)
-        {
-            return;
-        }
-
-        await _viewer.ClearAsync();
+        _previewSourcePath = null;
+        var generation = ++_requestGeneration;
+        var drain = _preparation.CancelAndDrainAsync();
+        var clear = generation == _requestGeneration ? _viewer.ClearAsync() : Task.CompletedTask;
+        await Task.WhenAll(drain, clear);
     }
-
-    private async Task<CancellationTokenSource?> ReplacePreviewCancellationAsync()
-    {
-        // Publish the replacement before awaiting cancellation. Otherwise a
-        // newer request can install its CTS during the await and then be
-        // overwritten when this older request resumes.
-        var replacement = new CancellationTokenSource();
-        var previous = Interlocked.Exchange(ref _previewCts, replacement);
-        if (previous != null)
-        {
-            await previous.CancelAsync();
-            previous.Dispose();
-        }
-
-        return IsCurrentPreview(replacement) ? replacement : null;
-    }
-
-    private bool IsCurrentPreview(CancellationTokenSource cts) =>
-        ReferenceEquals(Volatile.Read(ref _previewCts), cts) && !cts.IsCancellationRequested;
 }
