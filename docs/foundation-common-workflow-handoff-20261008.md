@@ -8,10 +8,16 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-- Application runtime checkpoint: `86d7a475496d903f068baf3d5ca43d1269080139`.
-- Latest runtime: `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
+- Application runtime checkpoint: `6e880b7909a609c0a780eecc1b9f21b0e00f5ade`.
+- Latest runtime: `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
   (common DS output) and `c9fd68f5` (table adoption and Texture spacing).
-- Recorded Shared submodule: `52c3ca3765dbeb5a43dfae170124606eb5c7a185`.
+- Recorded Shared submodule: `ed3ff8b11f285059d4d10a1e6bcfb2077a7a1f19`.
+- Indexed VID1 MP4/PNG conversion and probing use retained packet reads and Shared
+  bounded process stdin. Original ordering, audio tracks, output policy and source
+  retirement remain. Full portable931/0, Windows988/0;31 Shared and114 NMT cases pass,
+  with30 explicit corpus cases unrun. All61 actual atvi MP4/PNG outputs match the prior
+  binary byte-for-byte. [Conversion receipt](../../Multitool.Shared/docs/validation/nmt-vid1-indexed-conversion-20261008.md).
+  GUI A/V, playback startup latency and the eager diagnostic MPEG4 rebuild remain open.
 - Indexed VID1 playback reads packets on demand with inherited sprite state and
   separate Shared video/audio cursors over the same retained handle. Full portable931/0,
   Windows344/0;106 distinct cases pass, including real packet/pixel/PCM and seek checks.
