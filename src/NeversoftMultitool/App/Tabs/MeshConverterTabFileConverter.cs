@@ -83,7 +83,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
-    /// <param name="preferNative">Admits only ordinary loose DDM; other paths preserve compatibility rendering.</param>
+    /// <param name="preferNative">Admits supported static DDM with retained loose or exact archive identity.</param>
     /// <returns>Owned scene arrays and their original document, or the existing encoded preview.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -97,8 +97,8 @@ internal static class MeshConverterTabFileConverter
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
-        if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && entry.Source.FileSystemPath is { } sourcePath &&
-            DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, Path.GetFullPath(sourcePath),
+        if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && GetNativeSourceIdentity(entry) is { } sourceIdentity &&
+            DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
                 out var scene, out unsupportedReason, cancellationToken))
         {
             var triangles = scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3));
@@ -116,6 +116,20 @@ internal static class MeshConverterTabFileConverter
         {
             UnsupportedReason = unsupportedReason
         };
+    }
+
+    /// <summary>Labels the retained input without replacing the exact row used for source navigation.</summary>
+    /// <param name="entry">The selected row whose source lease is held through preparation and presentation.</param>
+    /// <returns>A loose path or occurrence-qualified archive identity; null for other compatibility inputs.</returns>
+    /// <exception cref="ArgumentException">An archive row does not belong to its retained owner.</exception>
+    private static string? GetNativeSourceIdentity(MeshFileEntry entry)
+    {
+        if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
+        {
+            var reference = owner.GetReference(archive);
+            return $"{reference.SourceId}::{reference.OccurrenceId}::{reference.Path}";
+        }
+        return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) : null;
     }
 
     public static MeshExportResult ConvertFile(
