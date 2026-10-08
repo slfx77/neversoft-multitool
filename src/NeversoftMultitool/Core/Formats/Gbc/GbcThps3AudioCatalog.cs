@@ -193,6 +193,14 @@ public sealed class GbcThps3AudioCatalog
         return memory;
     }
 
+    internal byte[] ReadBank3DSequencerMemory()
+    {
+        var memory = new byte[0x8000];
+        _rom.AsSpan(0, 0x4000).CopyTo(memory);
+        _rom.AsSpan(0xF4000, 0x4000).CopyTo(memory.AsSpan(0x4000));
+        return memory;
+    }
+
     internal SourceBlock ResolvePendingBlock(int bank, int pointer, int remaining)
     {
         foreach (var stream in Streams)

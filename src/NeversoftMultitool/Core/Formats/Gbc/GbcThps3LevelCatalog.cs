@@ -11,8 +11,9 @@ namespace NeversoftMultitool.Core.Formats.Gbc;
 ///     selected by the verified THPS3 CGB level loader at 000:2E68. Nine selectors
 ///     are bounded by the native menu at 001:5D46; descriptors are 40 bytes at 3610.
 ///     Dictionary extents are the prefixes required by authored logical map indices.
-///     Subsequent map writes, live sprites, object scripts and collision simulation
-///     are outside this catalog. Source evidence: tools/research/gbc/THPS3-LEVELS.md.
+///     Explicit supplied maps can also be rendered within the same source bounds.
+///     Map mutation, live sprites, object scripts and collision simulation are
+///     outside this catalog. Source evidence: tools/research/gbc/THPS3-LEVELS.md.
 /// </summary>
 public sealed class GbcThps3LevelCatalog
 {
@@ -162,7 +163,56 @@ public sealed class GbcThps3LevelCatalog
         return Render(index, true, token);
     }
 
+    /// <summary>Renders supplied logical map words using this level's owned dictionary, tiles and authored palette.</summary>
+    public Image<Rgba32> RenderBackgroundFromMap(int index, ReadOnlySpan<ushort> visualMap,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = GetLevel(index);
+        if (visualMap.Length != level.WidthMetatiles * level.HeightMetatiles)
+            throw new ArgumentException("Visual map must contain this level's complete logical extent", nameof(visualMap));
+        var owned = visualMap.ToArray();
+        ValidateMapReferences(level.VisualDictionary, owned.Select(value => value & 0x7FF),
+            256, level.TileCount - 256, token);
+        return RenderMaps(index, false, owned, [], token);
+    }
+
+    /// <summary>Renders supplied logical collision indices with the original diagnostic tiles and palette.</summary>
+    public Image<Rgba32> RenderCollisionDiagnosticFromMap(int index, ReadOnlySpan<byte> collisionMap,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var level = GetLevel(index);
+        if (collisionMap.Length != level.WidthMetatiles * level.HeightMetatiles)
+            throw new ArgumentException("Collision map must contain this level's complete logical extent", nameof(collisionMap));
+        var owned = collisionMap.ToArray();
+        ValidateMapReferences(level.CollisionDictionary, owned.Select(value => (int)value), 62, 0, token);
+        return RenderMaps(index, true, [], owned, token);
+    }
+
+    private void ValidateMapReferences(DictionarySource dictionary, IEnumerable<int> references,
+        int bank0Tiles, int bank1Tiles, CancellationToken token)
+    {
+        var distinct = new HashSet<int>();
+        foreach (var record in references)
+        {
+            token.ThrowIfCancellationRequested();
+            if ((uint)record >= dictionary.ReferencedPrefixRecords)
+                throw new InvalidDataException("Supplied map references a record outside the owned dictionary prefix");
+            distinct.Add(record);
+        }
+        ValidateReferencedTiles(_rom, dictionary, distinct, bank0Tiles, bank1Tiles);
+    }
+
     private Image<Rgba32> Render(int index, bool collision, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        GetLevel(index);
+        return RenderMaps(index, collision, _visualMaps[index], _collisionMaps[index], token);
+    }
+
+    private Image<Rgba32> RenderMaps(int index, bool collision, ReadOnlySpan<ushort> visualMap,
+        ReadOnlySpan<byte> collisionMap, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var level = GetLevel(index);
@@ -184,14 +234,14 @@ public sealed class GbcThps3LevelCatalog
         var map = new byte[widthTiles * heightTiles];
         var attributes = new byte[map.Length];
         var dictionary = (collision ? level.CollisionDictionary : level.VisualDictionary).Source;
-        for (var cell = 0; cell < _visualMaps[index].Length; cell++)
+        for (var cell = 0; cell < level.WidthMetatiles * level.HeightMetatiles; cell++)
         {
             if (cell % level.WidthMetatiles == 0)
             {
                 token.ThrowIfCancellationRequested();
             }
 
-            var value = collision ? _collisionMaps[index][cell] : _visualMaps[index][cell];
+            var value = collision ? collisionMap[cell] : visualMap[cell];
             var record = collision ? value : value & 0x7ff;
             var flipX = !collision && (value & 0x2000) != 0;
             var flipY = !collision && (value & 0x4000) != 0;

@@ -8,13 +8,14 @@ public sealed class GbcBitmapCatalog
 {
     private GbcBitmapCatalog(GbcThps1ScreenCatalog? thps1, GbcThps2ScreenCatalog? thps2,
         GbcThps3BitmapCatalog? thps3, GbcThps2HighColorCatalog? highColor = null,
-        GbcThps3HighColorCatalog? thps3HighColor = null)
+        GbcThps3HighColorCatalog? thps3HighColor = null, GbcThps1ExtraScrollingCatalog? thps1ExtraScrolling = null)
     {
         Thps1 = thps1;
         Thps2 = thps2;
         Thps3 = thps3;
         Thps2HighColor = highColor;
         Thps3HighColor = thps3HighColor;
+        Thps1ExtraScrolling = thps1ExtraScrolling;
         Entry[] entries;
         if (thps1 != null)
         {
@@ -59,10 +60,22 @@ public sealed class GbcBitmapCatalog
             ];
         }
 
+        if (thps1ExtraScrolling != null)
+        {
+            var start = entries.Length;
+            entries =
+            [
+                .. entries, .. thps1ExtraScrolling.Backgrounds.Select(background => new Entry(start + background.Index,
+                    background.MapIndex, background.Name, background.PixelWidth, background.PixelHeight, 0, 0,
+                    "extra-scrolling"))
+            ];
+        }
+
         Entries = Array.AsReadOnly(entries);
     }
 
     public GbcThps1ScreenCatalog? Thps1 { get; }
+    public GbcThps1ExtraScrollingCatalog? Thps1ExtraScrolling { get; }
     public GbcThps2ScreenCatalog? Thps2 { get; }
     public GbcThps2HighColorCatalog? Thps2HighColor { get; }
     public GbcThps3BitmapCatalog? Thps3 { get; }
@@ -73,7 +86,7 @@ public sealed class GbcBitmapCatalog
     public string RomSha256 => Thps1?.RomSha256 ?? Thps2?.RomSha256 ?? Thps3!.RomSha256;
 
     public string RasterPolicy => Which(
-        GbcThps1ScreenCatalog.RasterPolicy,
+        GbcThps1ScreenCatalog.RasterPolicy + " Additional source-owned scrolling backgrounds retain their complete authored 512x512 maps before live camera placement, sprites or overlays.",
         "Source-owned ordinary CGB map layers plus one high-color title with its ROM scanline palette-half schedule; authored pixels before live fades, sprites or scene overlays",
         "Source-owned ordinary CGB bitmaps plus three high-color backgrounds with native scanline palette halves; authored backgrounds before scene overlays, with separate title-prompt source metadata");
 
@@ -103,7 +116,8 @@ public sealed class GbcBitmapCatalog
         token.ThrowIfCancellationRequested();
         if (GbcThps1ScreenCatalog.IsSupported(rom))
         {
-            return new GbcBitmapCatalog(GbcThps1ScreenCatalog.Load(rom, token), null, null);
+            return new GbcBitmapCatalog(GbcThps1ScreenCatalog.Load(rom, token), null, null,
+                thps1ExtraScrolling: GbcThps1ExtraScrollingCatalog.Load(rom, token));
         }
 
         if (GbcThps2ScreenCatalog.IsSupported(rom))
@@ -127,6 +141,12 @@ public sealed class GbcBitmapCatalog
         if ((uint)index >= (uint)Entries.Count)
         {
             throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        if (Entries[index].SourceKind == "extra-scrolling")
+        {
+            var background = Thps1ExtraScrolling!.Backgrounds.Single(value => value.MapIndex == Entries[index].SourceIndex);
+            return Thps1ExtraScrolling.RenderBackground(background.Index, token);
         }
 
         if (Entries[index].SourceKind == "high-color")
