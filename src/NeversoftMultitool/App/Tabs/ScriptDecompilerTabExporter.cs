@@ -1,252 +1,177 @@
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Script;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace NeversoftMultitool;
 
-internal sealed class ScriptDecompilerTabExporter : IDisposable
+/// <summary>Adapts script inputs to shared job execution and drains accepted exports before retirement.</summary>
+internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
 {
-    private readonly Lock _operationGate = new();
-    private CancellationTokenSource? _cts;
+    private readonly ExclusiveWorkflowOperation _operation;
+    private readonly Action<string, object?[]> _reportStatus;
+    private readonly Action<double> _reportProgress;
+    private CancellationTokenSource? _cancellation;
+    private long _jobGeneration;
     private bool _disposed;
 
-    public void Dispose()
+    /// <summary>Borrows presentation callbacks; admission and retirement run on the UI context.</summary>
+    /// <param name="refresh">Refreshes command availability when admission changes.</param>
+    /// <param name="reportStatus">Displays a localized job status and its arguments.</param>
+    /// <param name="reportProgress">Displays progress for the current source only.</param>
+    public ScriptDecompilerTabExporter(Action refresh, Action<string, object?[]> reportStatus,
+        Action<double> reportProgress)
     {
-        lock (_operationGate)
-        {
-            _disposed = true;
-            // The running ExportAsync invocation owns disposal and UI cleanup.
-            _cts?.Cancel();
-        }
+        _reportStatus = reportStatus;
+        _reportProgress = reportProgress;
+        _operation = new ExclusiveWorkflowOperation(refresh, refresh,
+            error => _reportStatus("Status.ScriptExportFailed", [error.Message]));
     }
 
-    public async Task ExportAsync(
-        IReadOnlyList<IListEntry> parentFiles,
-        string outputDir,
-        DispatcherQueue dispatcher,
-        Button exportButton,
-        Button cancelButton,
-        ProgressBar exportProgress)
+    /// <summary>Whether an accepted export still owns processing or completion callbacks.</summary>
+    public bool IsBusy => _operation.IsBusy;
+
+    /// <summary>Stops admission and cancels the worker before awaiting its full continuation.</summary>
+    /// <returns>Completion after the accepted export releases its captured sources.</returns>
+    public ValueTask DisposeAsync()
     {
-        if (parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
+        _disposed = true;
+        var drain = _operation.DisposeAsync();
+        _cancellation?.Cancel();
+        return drain;
+    }
+
+    /// <summary>Requests cancellation without releasing inputs while the parser or writer is using them.</summary>
+    public void Cancel() => _cancellation?.Cancel();
+
+    /// <summary>Captures the original rows, cached parses and output plan before asynchronous work begins.</summary>
+    /// <param name="parentFiles">Rows visible when export was requested.</param>
+    /// <param name="outputDir">The destination, independent of later navigation.</param>
+    /// <param name="dispatcher">The owning UI queue.</param>
+    /// <param name="isCurrentSource">Rejects presentation after source replacement.</param>
+    /// <param name="progressTitle">Localized independent job title.</param>
+    /// <returns>The complete operation, or immediate completion if busy or retired.</returns>
+    public Task ExportAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
+        DispatcherQueue dispatcher, Func<bool> isCurrentSource, string progressTitle) =>
+        _operation.RunAsync(() => ExportCapturedAsync(parentFiles, outputDir, dispatcher, isCurrentSource, progressTitle));
+
+    /// <summary>Runs the existing name policy and shared sequential processor off the UI thread.</summary>
+    /// <param name="parentFiles">Rows captured synchronously before the first await.</param>
+    /// <param name="outputDir">The captured output directory.</param>
+    /// <param name="dispatcher">Queue for guarded presentation updates.</param>
+    /// <param name="isCurrentSource">Tests the caller's source generation.</param>
+    /// <param name="progressTitle">The localized independent progress title.</param>
+    /// <returns>Completion after processing and status publication; earlier successful files are preserved.</returns>
+    private async Task ExportCapturedAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
+        DispatcherQueue dispatcher, Func<bool> isCurrentSource, string progressTitle)
+    {
+        if (_disposed || parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
         {
             return;
         }
-
-        CancellationTokenSource cts;
-        lock (_operationGate)
+        var entries = parentFiles.Cast<ScriptFileEntry>().ToArray();
+        var paths = ScriptOutputPathPlanner.Plan(entries.Select(entry => new ScriptOutputPathInput(
+            entry.FilePath, entry is QbFileEntry ? ScriptOutputKind.Qb : ScriptOutputKind.Trg)).ToArray());
+        var requests = entries.Select((entry, index) => entry switch
         {
-            if (_disposed || _cts != null)
-            {
-                // The visible export button is normally enough to prevent reentry;
-                // this also closes programmatic, event-ordering, and post-disposal
-                // races.
-                return;
-            }
-
-            cts = new CancellationTokenSource();
-            _cts = cts;
-        }
-
-        var ownsControls = false;
+            QbFileEntry qb => new ScriptExportRequest(qb.Source, ScriptAssetKind.Qb, Path.Combine(outputDir, paths[index]))
+                { ParsedQb = qb.CachedParsedFile },
+            TrgFileEntry trg => new ScriptExportRequest(trg.Source, ScriptAssetKind.Trg, Path.Combine(outputDir, paths[index]))
+                { ParsedTrg = trg.CachedParsedFile },
+            _ => throw new InvalidOperationException($"Unsupported script entry type '{entry.GetType().Name}'.")
+        }).ToArray();
+        using var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        var generation = ++_jobGeneration;
+        var stopwatch = Stopwatch.StartNew();
+        var processed = 0;
+        var failures = 0;
+        var outcomes = new ScriptExportOutcome?[entries.Length];
         try
         {
-            foreach (var file in parentFiles)
+            foreach (var entry in entries)
             {
-                if (file is BaseFileEntry baseEntry)
-                {
-                    baseEntry.Status = ExtractionStatus.Pending;
-                }
+                entry.Status = ExtractionStatus.Pending;
+                entry.ExportError = "";
             }
-
-            exportButton.Visibility = Visibility.Collapsed;
-            cancelButton.Visibility = Visibility.Visible;
-            exportProgress.Visibility = Visibility.Visible;
-            exportProgress.Value = 0;
-            ownsControls = true;
-
-            using var scope = GlobalProgress.Begin("Exporting scripts");
-
-            var stopwatch = Stopwatch.StartNew();
-            var filesProcessed = 0;
-            var filesSucceeded = 0;
-            var filesFailed = 0;
-            var totalFiles = parentFiles.Count;
-            var token = cts.Token;
-            var entries = parentFiles.ToList();
-            var outputPaths = ScriptOutputPathPlanner.Plan(entries
-                    .Select(static entry => entry switch
-                    {
-                        QbFileEntry qb => new ScriptOutputPathInput(qb.FilePath, ScriptOutputKind.Qb),
-                        TrgFileEntry trg => new ScriptOutputPathInput(trg.FilePath, ScriptOutputKind.Trg),
-                        _ => throw new InvalidOperationException(
-                            $"Unsupported script entry type '{entry.GetType().Name}'.")
-                    })
-                    .ToArray())
-                .Select(outputName => Path.Combine(outputDir, outputName))
-                .ToArray();
-
-            await Task.Run(() =>
-            {
-                token.ThrowIfCancellationRequested();
-                Directory.CreateDirectory(outputDir);
-
-                for (var entryIndex = 0; entryIndex < entries.Count; entryIndex++)
+            _reportProgress(0);
+            using var scope = GlobalProgress.Begin(progressTitle);
+            var operation = new SequentialOperation<ScriptExportRequest, ScriptExportOutcome>(new ScriptExportOperation());
+            var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(requests,
+                starting: (index, _) => dispatcher.TryEnqueue(() =>
                 {
-                    token.ThrowIfCancellationRequested();
-
-                    var entry = entries[entryIndex];
-                    var outputPath = outputPaths[entryIndex];
-                    switch (entry)
+                    if (!_disposed && _jobGeneration == generation && isCurrentSource())
                     {
-                        case TrgFileEntry trg:
-                            ExportTrgFile(
-                                trg, outputPath, dispatcher, exportProgress, scope,
-                                ref filesProcessed, ref filesSucceeded, ref filesFailed,
-                                totalFiles);
-                            break;
-                        case QbFileEntry qb:
-                            ExportQbFile(
-                                qb, outputPath, dispatcher, exportProgress, scope,
-                                ref filesProcessed, ref filesSucceeded, ref filesFailed,
-                                totalFiles);
-                            break;
+                        entries[index].Status = ExtractionStatus.Processing;
                     }
-                }
-
-                // Cancellation can arrive while the final file is being written.
-                token.ThrowIfCancellationRequested();
-            }, token);
-
-            token.ThrowIfCancellationRequested();
-            stopwatch.Stop();
-            exportProgress.Value = 100;
-            MainWindow.Instance?.SetStatus(
-                $"Export complete: {filesSucceeded} succeeded, {filesFailed} failed " +
-                $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                }),
+                completed: item =>
+                {
+                    outcomes[item.Index] = item.Result;
+                    var done = ++processed;
+                    if (!item.Result.Success)
+                    {
+                        failures++;
+                    }
+                    scope.Report(done, entries.Length);
+                    dispatcher.TryEnqueue(() =>
+                    {
+                        if (_disposed || _jobGeneration != generation || !isCurrentSource())
+                        {
+                            return;
+                        }
+                        entries[item.Index].Status = item.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                        entries[item.Index].ExportError = item.Result.ErrorMessage ?? "";
+                        _reportProgress(100.0 * done / entries.Length);
+                    });
+                });
+            await Task.Run(() => operation.ExecuteAsync(request, cancellation.Token), cancellation.Token);
+            if (!_disposed && isCurrentSource())
+            {
+                _reportStatus("Status.ScriptExportComplete", [processed - failures, failures, stopwatch.Elapsed.TotalSeconds]);
+            }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            MainWindow.Instance?.SetStatus("Export cancelled");
+            if (!_disposed && isCurrentSource())
+            {
+                _reportStatus("Status.ScriptExportCanceled", []);
+            }
+        }
+        catch (Exception error)
+        {
+            if (!_disposed && isCurrentSource())
+            {
+                _reportStatus("Status.ScriptExportFailed", [error.Message]);
+            }
+            else
+            {
+                Trace.TraceError("Script export failed during source retirement: {0}", error);
+            }
         }
         finally
         {
-            lock (_operationGate)
+            _cancellation = null;
+            // Retire queued callbacks, then settle rows from the completed worker snapshot.
+            // A canceled parser must not leave a row displaying an active export indefinitely.
+            _jobGeneration++;
+            if (!_disposed && isCurrentSource())
             {
-                if (ReferenceEquals(_cts, cts))
+                for (var index = 0; index < entries.Length; index++)
                 {
-                    // Keep the operation gate held until its controls are restored;
-                    // a replacement export cannot acquire ownership in between.
-                    if (ownsControls)
+                    var result = outcomes[index];
+                    entries[index].Status = result switch
                     {
-                        cancelButton.Visibility = Visibility.Collapsed;
-                        exportButton.Visibility = Visibility.Visible;
-                    }
-
-                    _cts = null;
-                    cts.Dispose();
+                        null => ExtractionStatus.Pending,
+                        { Success: true } => ExtractionStatus.Done,
+                        _ => ExtractionStatus.Error
+                    };
+                    entries[index].ExportError = result?.ErrorMessage ?? "";
                 }
+                _reportProgress(100.0 * processed / entries.Length);
             }
-        }
-    }
-
-    public Task CancelAsync()
-    {
-        lock (_operationGate)
-        {
-            // ExportAsync keeps both CTS and UI ownership until its worker exits.
-            _cts?.Cancel();
-        }
-
-        return Task.CompletedTask;
-    }
-
-    private static void ExportTrgFile(
-        TrgFileEntry entry,
-        string outputPath,
-        DispatcherQueue dispatcher,
-        ProgressBar exportProgress,
-        IGlobalProgressScope scope,
-        ref int filesProcessed,
-        ref int filesSucceeded,
-        ref int filesFailed,
-        int totalFiles)
-    {
-        dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
-
-        try
-        {
-            var trg = entry.CachedParsedFile ?? ScriptAssetParser.ParseTrg(entry.Source);
-            entry.CachedParsedFile ??= trg;
-
-            trg.WriteJson(outputPath);
-
-            Interlocked.Increment(ref filesSucceeded);
-            var processed = Interlocked.Increment(ref filesProcessed);
-            scope.Report(processed, totalFiles);
-            dispatcher.TryEnqueue(() =>
-            {
-                entry.Status = ExtractionStatus.Done;
-                exportProgress.Value = (double)processed / totalFiles * 100;
-            });
-        }
-        catch
-        {
-            Interlocked.Increment(ref filesFailed);
-            var processed = Interlocked.Increment(ref filesProcessed);
-            scope.Report(processed, totalFiles);
-            dispatcher.TryEnqueue(() =>
-            {
-                entry.Status = ExtractionStatus.Error;
-                exportProgress.Value = (double)processed / totalFiles * 100;
-            });
-        }
-    }
-
-    private static void ExportQbFile(
-        QbFileEntry entry,
-        string outputPath,
-        DispatcherQueue dispatcher,
-        ProgressBar exportProgress,
-        IGlobalProgressScope scope,
-        ref int filesProcessed,
-        ref int filesSucceeded,
-        ref int filesFailed,
-        int totalFiles)
-    {
-        dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
-
-        try
-        {
-            var qb = entry.CachedParsedFile ?? ScriptAssetParser.ParseQb(entry.Source);
-            entry.CachedParsedFile ??= qb;
-
-            var source = QbDecompiler.Decompile(qb);
-            File.WriteAllText(outputPath, source);
-
-            Interlocked.Increment(ref filesSucceeded);
-            var processed = Interlocked.Increment(ref filesProcessed);
-            scope.Report(processed, totalFiles);
-            dispatcher.TryEnqueue(() =>
-            {
-                entry.Status = ExtractionStatus.Done;
-                exportProgress.Value = (double)processed / totalFiles * 100;
-            });
-        }
-        catch
-        {
-            Interlocked.Increment(ref filesFailed);
-            var processed = Interlocked.Increment(ref filesProcessed);
-            scope.Report(processed, totalFiles);
-            dispatcher.TryEnqueue(() =>
-            {
-                entry.Status = ExtractionStatus.Error;
-                exportProgress.Value = (double)processed / totalFiles * 100;
-            });
         }
     }
 }

@@ -1,7 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats;
-using NeversoftMultitool.Core.Formats.Trg;
+using NeversoftMultitool.Core.Formats.Script;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -68,6 +68,7 @@ public static class TrgCommand
         var totalParsed = 0;
         var totalNodes = 0;
         var errors = 0;
+        var operation = new ScriptExportOperation();
 
         for (var fileIndex = 0; fileIndex < files.Length; fileIndex++)
         {
@@ -75,41 +76,31 @@ public static class TrgCommand
             var file = files[fileIndex];
             var filename = Path.GetFileName(file);
 
-            try
+            var result = operation.ExecuteAsync(new ScriptExportRequest(
+                    new FileSystemAssetSource(file), ScriptAssetKind.Trg, outputPaths[fileIndex],
+                    IncludeVerboseStatistics: verbose), cancellationToken)
+                .GetAwaiter().GetResult();
+
+            if (result.Success)
             {
-                var trg = TrgFile.Parse(file);
-                var outputPath = outputPaths[fileIndex];
-                var outputDir = Path.GetDirectoryName(outputPath);
-                if (!string.IsNullOrEmpty(outputDir))
-                {
-                    Directory.CreateDirectory(outputDir);
-                }
-
-                trg.WriteJson(outputPath);
-
                 totalParsed++;
-                totalNodes += trg.NodeCount;
+                totalNodes += result.NodeCount;
 
                 if (verbose)
                 {
-                    var typeSummary = trg.Nodes
-                        .GroupBy(n => n.Type)
-                        .OrderByDescending(g => g.Count())
-                        .Select(g => $"{g.Key}:{g.Count()}")
-                        .Take(5);
                     AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [green]{trg.NodeCount}[/] nodes " +
-                        $"(v{trg.VersionMajor}.{trg.VersionMinor}) " +
-                        $"[dim]{string.Join(", ", typeSummary)}[/]");
+                        $"  {Markup.Escape(filename)}: [green]{result.NodeCount}[/] nodes " +
+                        $"(v{result.VersionMajor}.{result.VersionMinor}) " +
+                        $"[dim]{result.NodeTypeSummary}[/]");
                 }
             }
-            catch (Exception ex)
+            else
             {
                 errors++;
                 if (verbose)
                 {
                     AnsiConsole.MarkupLine(
-                        $"  {Markup.Escape(filename)}: [red]{Markup.Escape(ex.Message)}[/]");
+                        $"  {Markup.Escape(filename)}: [red]{Markup.Escape(result.ErrorMessage ?? string.Empty)}[/]");
                 }
             }
         }

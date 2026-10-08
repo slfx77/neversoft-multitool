@@ -123,7 +123,9 @@
                     Grid.Column="3"
                     VerticalAlignment="Center"
                     Foreground="{Binding StatusColor}"
-                    Text="{Binding StatusDisplay}" />
+                    Text="{Binding StatusDisplay}"
+                    ToolTipService.ToolTip="{Binding ExportError, Mode=OneWay}"
+                    AutomationProperties.HelpText="{Binding ExportError, Mode=OneWay}" />
                 </Grid>
               </DataTemplate>
             </ListView.ItemTemplate>
@@ -408,11 +410,13 @@
         <!-- Cancel occupies Export's slot while an export runs. -->
         <Button
           x:Name="CancelButton"
+          AutomationProperties.AutomationId="Scripts.CancelExport"
           MinWidth="120"
           Click="CancelButton_Click"
           Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
         <Button
           x:Name="ExportButton"
+          AutomationProperties.AutomationId="Scripts.Export"
           Click="ExportButton_Click"
           IsEnabled="False"
           MinWidth="120"
