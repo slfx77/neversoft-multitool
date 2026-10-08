@@ -1,5 +1,6 @@
 namespace NeversoftMultitool;
 
+/// <summary>Identifies the existing texture reader and export policy without depending on UI rows.</summary>
 internal enum TextureFileFormat
 {
     Psx,
