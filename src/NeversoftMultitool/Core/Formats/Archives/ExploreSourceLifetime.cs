@@ -73,8 +73,17 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     /// <returns>The legacy backend, or null for a folder, raw ROM or unsupported archive family.</returns>
     internal ArchiveAssetBackend? BorrowArchive()
     {
+        return BorrowArchive(includeCut: false, includeZip: false);
+    }
+
+    /// <summary>Borrows the original root with explicit CUT and ZIP admission and registers it for nested opens.</summary>
+    /// <param name="includeCut">Allows CUT after the workflow has applied its physical-container gate.</param>
+    /// <param name="includeZip">Allows ZIP without changing the default enumerable archive set.</param>
+    /// <returns>A backend over the original filesystem and entries, or null for an excluded or nonarchive input.</returns>
+    internal ArchiveAssetBackend? BorrowArchive(bool includeCut, bool includeZip)
+    {
         EnsureScanning();
-        var backend = (Snapshot.Source as ExploreArchiveSource)?.BorrowLegacyBackend();
+        var backend = (Snapshot.Source as ExploreArchiveSource)?.BorrowBackend(includeCut, includeZip);
         if (backend is not null)
         {
             _backends.Add(backend);

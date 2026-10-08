@@ -241,20 +241,31 @@ internal static class MeshConverterTabFileScanner
     /// <summary>
     ///     Entry point used when the user picks a single archive file. Routes THAW
     ///     worldzone PAKs to the single-entry worldzone path; for other archive
-    ///     types (WAD, PRE, PRE3/PRX, PKR, non-worldzone PAK), opens the archive
+    ///     types (WAD, PRE, PRE3/PRX, PKR, non-worldzone PAK), borrows the retained archive
     ///     and enumerates every entry that looks like a supported mesh file —
     ///     including entries inside NESTED archives (THPS3 packs its level .bsp
     ///     and .skn inside .pre entries of SKATE3.WAD). Phase 1 walks the entry
     ///     tables breadth-first (collecting .iskin.ps2 stems across all levels so
     ///     pre-compiled skins defer to their companions); phase 2 probes the
-    ///     candidates in parallel. Every returned entry carries an
-    ///     <see cref="ArchiveAssetSource" />.
+    ///     candidates in parallel. Archive-backed rows preserve their original
+    ///     <see cref="ArchiveAssetSource" /> and companion lookup identity.
     /// </summary>
-    public static List<MeshFileEntry> ScanArchive(
+    /// <param name="archivePath">The exact physical container or raw cartridge retained by the source owner.</param>
+    /// <param name="sourceOwner">Owns the original archive and all nested archives used by the returned rows.</param>
+    /// <param name="progress">Receives the number of completed candidate probes.</param>
+    /// <param name="ct">Cancels scanning without discarding ownership of already opened children.</param>
+    /// <returns>Supported model and level rows in relative-path order.</returns>
+    /// <remarks>The caller completes the scan, retains the owner through row use, and drains readers before retirement.</remarks>
+    /// <exception cref="ArgumentException">The requested path does not belong to the retained source.</exception>
+    /// <exception cref="OperationCanceledException">The scan or source generation was canceled.</exception>
+    public static List<MeshFileEntry> ScanOwnedArchive(
         string archivePath,
+        ExploreSourceLifetime sourceOwner,
         IProgress<int>? progress = null,
         CancellationToken ct = default)
     {
+        sourceOwner.ValidateScanSource(archivePath, directory: false);
+        ct.ThrowIfCancellationRequested();
         if (EndsWith(archivePath, ".gbc"))
         {
             return GbcLevelTabOperations.Scan(new FileSystemAssetSource(archivePath), archivePath, "", ct);
@@ -277,9 +288,7 @@ internal static class MeshConverterTabFileScanner
         // mesh archive domain.
         var isPhysicalPspCut = Path.GetFileName(archivePath).EndsWith(
             ".cut.psp", StringComparison.OrdinalIgnoreCase);
-        var backend = isPhysicalPspCut
-            ? ArchiveAssetBackend.TryOpenIncludingCut(archivePath)
-            : ArchiveAssetBackend.TryOpenIncludingZip(archivePath);
+        var backend = sourceOwner.BorrowArchive(includeCut: isPhysicalPspCut, includeZip: true);
         if (backend == null)
         {
             return [];
@@ -287,7 +296,6 @@ internal static class MeshConverterTabFileScanner
 
         if (isPhysicalPspCut && backend.Type != ArchiveAssetType.Cut)
         {
-            backend.FileSystem.Dispose();
             return [];
         }
 
@@ -306,7 +314,7 @@ internal static class MeshConverterTabFileScanner
             _ = PspPakSkinRigResolver.TryRead(backend, out pspPakRigMap);
         }
 
-        var (workItems, iskinStems) = CollectArchiveWorkItems(backend, ct);
+        var (workItems, iskinStems) = CollectArchiveWorkItems(backend, sourceOwner, ct);
 
         var results = new ConcurrentBag<MeshFileEntry>();
         var processed = 0;
@@ -437,10 +445,14 @@ internal static class MeshConverterTabFileScanner
     ///     Breadth-first walk over an archive and its nested archives, returning
     ///     scan candidates plus the .iskin.ps2 stem set across ALL levels. Only
     ///     nested-container payloads are read here; candidate payloads wait for
-    ///     the parallel phase.
+    ///     the parallel phase. Every opened child is registered with the source owner.
     /// </summary>
+    /// <param name="root">The original borrowed root backend.</param>
+    /// <param name="sourceOwner">Retains every opened child through subsequent preview and export reads.</param>
+    /// <param name="ct">Cancels further traversal after preserving ownership of opened children.</param>
+    /// <returns>Ordered scan candidates and the complete set of precompiled-skin companion stems.</returns>
     private static (List<ArchiveScanItem> WorkItems, HashSet<string> IskinStems) CollectArchiveWorkItems(
-        ArchiveAssetBackend root, CancellationToken ct)
+        ArchiveAssetBackend root, ExploreSourceLifetime sourceOwner, CancellationToken ct)
     {
         var workItems = new List<ArchiveScanItem>();
         var iskinStems = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -499,7 +511,7 @@ internal static class MeshConverterTabFileScanner
                     }
                 }
 
-                var nested = backend.TryOpenNested(archiveEntry);
+                var nested = sourceOwner.OpenNested(backend, archiveEntry, ct);
                 if (nested != null)
                 {
                     pending.Enqueue(nested);

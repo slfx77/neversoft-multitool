@@ -36,9 +36,17 @@ object? Invoke(Type type, string method, params object?[] values) => type.GetMet
 void Require(bool valid, string message) { if (!valid) throw new InvalidDataException(message); }
 var inputHash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(input)));
 var fixtureHash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(fixture)));
-var direct = (IList)Invoke(scanner, "ScanArchive", input, null, CancellationToken.None)!;
+var directOwnership = await OpenArchiveSourceAsync(input);
+await using var directSession = directOwnership.Session;
+await using var directOwner = directOwnership.Owner;
+var direct = (IList)Invoke(scanner, "ScanOwnedArchive", input, directOwner, null, CancellationToken.None)!;
+directOwner.GetType().GetMethod("CompleteScan", InstanceFlags)!.Invoke(directOwner, null);
 var folder = (IList)Invoke(scanner, "ScanDirectory", Path.GetDirectoryName(input)!, null, CancellationToken.None)!;
-var archive = (IList)Invoke(scanner, "ScanArchive", fixture, null, CancellationToken.None)!;
+var archiveOwnership = await OpenArchiveSourceAsync(fixture);
+await using var archiveSession = archiveOwnership.Session;
+await using var archiveOwner = archiveOwnership.Owner;
+var archive = (IList)Invoke(scanner, "ScanOwnedArchive", fixture, archiveOwner, null, CancellationToken.None)!;
+archiveOwner.GetType().GetMethod("CompleteScan", InstanceFlags)!.Invoke(archiveOwner, null);
 Require(direct.Count == expected.GetArrayLength(), "Direct picker level count differs");
 Require(folder.Count == direct.Count, "Folder level count differs");
 Require(archive.Count == direct.Count, "Archive should include only the verified cartridge's levels");
@@ -84,3 +92,42 @@ var report = new { passed = true, application, input, inputHash, fixture, fixtur
 File.WriteAllText(Path.Combine(output, "ui-level-route-verification.json"),
     JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
 Console.WriteLine($"Windows Levels operations: {direct.Count} levels, three routes, {pixels} preview pixels, {rendered.Count} PNGs verified.");
+
+/// <summary>Uses the application's real source lifetime while retaining archives through every pixel and export check.</summary>
+/// <param name="path">The raw cartridge or archive tested through the single-file route.</param>
+/// <returns>The session and source owner; callers dispose the owner before the session after all row reads finish.</returns>
+async Task<(IAsyncDisposable Session, IAsyncDisposable Owner)> OpenArchiveSourceAsync(string path)
+{
+    var sessionType = Assembly.Load("Slfx77.Multitool.Core")
+        .GetType("Slfx77.Multitool.Core.Browsing.BrowserSession", throwOnError: true)!;
+    var sourceType = assembly.GetType("NeversoftMultitool.Core.Formats.ExploreArchiveSource", throwOnError: true)!;
+    var ownerType = assembly.GetType("NeversoftMultitool.Core.Formats.Archives.ExploreSourceLifetime", throwOnError: true)!;
+    var session = (IAsyncDisposable)Activator.CreateInstance(sessionType)!;
+    IAsyncDisposable? source = null;
+    try
+    {
+        source = (IAsyncDisposable)Activator.CreateInstance(sourceType, [path])!;
+        await (ValueTask)sessionType.GetMethod("ReplaceAsync")!
+            .Invoke(session, [source, CancellationToken.None])!;
+        var snapshot = Get(session, "Current")!;
+        var owner = (IAsyncDisposable)Activator.CreateInstance(ownerType, InstanceFlags,
+            binder: null, args: [snapshot], culture: null)!;
+        return (session, owner);
+    }
+    catch
+    {
+        try
+        {
+            var snapshot = Get(session, "Current");
+            if (source != null && (snapshot == null || !ReferenceEquals(Get(snapshot, "Source"), source)))
+            {
+                await source.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await session.DisposeAsync();
+        }
+        throw;
+    }
+}

@@ -93,6 +93,18 @@ public sealed class ExploreArchiveSource : IAssetSource
         return _legacyBackend.Value;
     }
 
+    /// <summary>Borrows the original archive with independent CUT and ZIP opt-ins, without reopening its path.</summary>
+    /// <param name="includeCut">Allows CUT after the workflow has applied its physical-container gate.</param>
+    /// <param name="includeZip">Allows ZIP without admitting DDX, BON or other excluded families.</param>
+    /// <returns>The cached legacy backend, an opted-in wrapper over the same filesystem and entries, or null.</returns>
+    /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>
+    /// <remarks>The caller retains this source's BrowserLease; only this source disposes the root filesystem.</remarks>
+    internal ArchiveAssetBackend? BorrowBackend(bool includeCut, bool includeZip)
+    {
+        var legacy = BorrowLegacyBackend();
+        return legacy ?? (_archive is null ? null : ArchiveAssetBackend.TryBorrow(_archive, includeCut, includeZip));
+    }
+
     /// <summary>Borrows the complete original archive filesystem without applying the legacy tab format filter.</summary>
     /// <returns>The retained filesystem, or null for an input that has no enumerable archive.</returns>
     /// <exception cref="ObjectDisposedException">This source has been disposed.</exception>

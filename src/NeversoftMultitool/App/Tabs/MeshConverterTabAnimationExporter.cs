@@ -9,9 +9,13 @@ namespace NeversoftMultitool;
 ///     skeleton-matching animations of the selected character. Shares the
 ///     tab's progress bar and Cancel button.
 /// </summary>
+/// <param name="operationCoordinator">The pane's existing progress and cancellation owner.</param>
+/// <param name="acquireSourceLeases">Retains the selected animation sources before asynchronous destination selection.</param>
+/// <param name="isDisposed">Rejects picker continuations after the owning pane begins retirement.</param>
 internal sealed class MeshConverterTabAnimationExporter(
     MeshConverterTabOperationCoordinator operationCoordinator,
-    Func<IEnumerable<AnimationProbe>, IDisposable> acquireSourceLeases)
+    Func<IEnumerable<AnimationProbe>, IDisposable> acquireSourceLeases,
+    Func<bool> isDisposed)
 {
     public async Task ExportGlbAsync(
         MeshFileEntry character,
@@ -20,6 +24,10 @@ internal sealed class MeshConverterTabAnimationExporter(
         SkaAnimationSourceRig? animationSourceRig = null,
         bool oneShot = false)
     {
+        if (isDisposed())
+        {
+            return;
+        }
         if (animations.Count == 0)
         {
             MainWindow.Instance?.SetStatus("Check at least one matching animation to export.");
@@ -36,7 +44,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             characterStem,
             ("glTF model", [".glb"]));
-        if (outputPath == null)
+        if (isDisposed() || outputPath == null)
         {
             return;
         }
@@ -99,6 +107,10 @@ internal sealed class MeshConverterTabAnimationExporter(
         SkaAnimationSourceRig? animationSourceRig = null,
         bool oneShot = false)
     {
+        if (isDisposed())
+        {
+            return;
+        }
         if (animations.Count == 0)
         {
             MainWindow.Instance?.SetStatus("Check at least one matching animation to export.");
@@ -112,7 +124,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         var outputPath = await FilePickerHelper.PickSaveFileAsync(
             characterStem,
             ("Blender model", [".blend"]));
-        if (outputPath == null)
+        if (isDisposed() || outputPath == null)
         {
             return;
         }

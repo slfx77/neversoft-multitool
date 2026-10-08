@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -22,6 +23,10 @@ public class MeshFileEntry : BaseFileEntry
     // Read bytes + resolve companions uniformly — filesystem or archive-backed.
     // Converter goes through this instead of opening FilePath directly.
     public required AssetSource Source { get; init; }
+
+    /// <summary>The completed Explore catalog retaining original source and nested archive identities.</summary>
+    /// <remarks>Consumers acquire a lease before asynchronous reading; this borrowed reference does not own cleanup.</remarks>
+    internal ExploreSourceLifetime? SourceLifetime { get; set; }
 
     // Display path relative to the browsed root. Falls back to FileName for
     // single-file inputs or when the scanner didn't populate it.

@@ -30,6 +30,7 @@ public sealed class ExploreSourceLifetimeTests
         var root = lifetime.BorrowArchive();
         Assert.NotNull(root);
         Assert.Same(source.BorrowLegacyBackend(), root);
+        Assert.Same(root, lifetime.BorrowArchive(includeCut: true, includeZip: true));
         var first = lifetime.OpenNested(root, root.Entries[0], TestContext.Current.CancellationToken);
         var second = lifetime.OpenNested(root, root.Entries[1], TestContext.Current.CancellationToken);
         Assert.NotNull(first);

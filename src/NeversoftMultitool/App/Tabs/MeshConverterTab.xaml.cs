@@ -40,6 +40,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
+    private readonly MeshExportWorkflow _exportWorkflow;
+    private readonly List<Exception> _nonRetryableDisposalFailures = [];
     private readonly PanelCollapseController _filePanel;
 
     // One scan serves both 3D tabs; this one renders its own slice of it.
@@ -55,6 +57,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private string _filesFilterText = "";
     private bool _disposed;
     private Task? _disposeTask;
+    private Exception? _scanDisposalFailure;
+    private Exception? _previewDisposalFailure;
+    private Exception? _animationDisposalFailure;
     private MeshConverterTabPreview? _preview;
     private BrowserSnapshot? _previewSnapshot;
     private readonly long _previewVisibilityToken;
@@ -101,9 +106,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
             ConversionProgress, ConvertButton, CancelButton);
+        _exportWorkflow = new MeshExportWorkflow(
+            () => _scan?.AcquireSourceLease() ?? throw new InvalidOperationException("No mesh scan is available for export."),
+            UpdateUiState, error => MainWindow.Instance?.SetStatus($"Export failed: {error.Message}"),
+            _operationCoordinator.Dispose);
         _animExporter = new MeshConverterTabAnimationExporter(
             _operationCoordinator,
-            _animPanel.AcquireSourceLeases);
+            _animPanel.AcquireSourceLeases,
+            () => _disposed);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
         ModelViewer.ModelLoaded += ModelViewer_ModelLoaded;
@@ -245,7 +255,57 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             _disposed = true;
             _ = CompleteDisposalAsync(completion);
         }
+        else if (_disposeTask.IsFaulted)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _ = RetrySourceDisposalAsync(completion);
+        }
         return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Retries failed input owners without repeating successful control teardown or hiding other failures.</summary>
+    /// <param name="completion">The published retry marker, visible before cleanup callbacks can reenter.</param>
+    private async Task RetrySourceDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [.. _nonRetryableDisposalFailures];
+        if (_scanDisposalFailure is not null)
+        {
+            try
+            {
+                await _scan!.CancelAndDrainAsync();
+                _scanDisposalFailure = null;
+            }
+            catch (Exception error) { _scanDisposalFailure = error; failures.Add(error); }
+        }
+        try { await _exportWorkflow.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (_previewDisposalFailure is not null)
+        {
+            try
+            {
+                await _preview!.DisposeAsync();
+                _previewDisposalFailure = null;
+            }
+            catch (Exception error) { _previewDisposalFailure = error; failures.Add(error); }
+        }
+        if (_animationDisposalFailure is not null)
+        {
+            try
+            {
+                await _animPanel.DisposeAsync();
+                _animationDisposalFailure = null;
+            }
+            catch (Exception error) { _animationDisposalFailure = error; failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            completion.TrySetException(new AggregateException("Mesh pane retirement failed.", failures));
+        }
+        else
+        {
+            completion.TrySetResult();
+        }
     }
 
     /// <summary>Visits each preview owner even when cancellation or renderer cleanup fails.</summary>
@@ -253,6 +313,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
+        var exportDrain = _exportWorkflow.DisposeAsync();
+        Exception? exportFailure = null;
         UserSettings.Changed -= OnUserSettingsChanged;
         ModelViewer.ModelLoaded -= ModelViewer_ModelLoaded;
         UnregisterPropertyChangedCallback(VisibilityProperty, _previewVisibilityToken);
@@ -274,7 +336,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 await _scan.CancelAndDrainAsync();
             }
         }
-        catch (Exception error) { failures.Add(error); }
+        catch (Exception error) { _scanDisposalFailure = error; }
+        try { await exportDrain; }
+        catch (Exception error) { exportFailure = error; }
         try
         {
             if (_preview is not null)
@@ -282,16 +346,31 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 await _preview.DisposeAsync();
             }
         }
-        catch (Exception error) { failures.Add(error); }
-        try { _animPanel.Dispose(); }
-        catch (Exception error) { failures.Add(error); }
+        catch (Exception error) { _previewDisposalFailure = error; }
+        try { await _animPanel.DisposeAsync(); }
+        catch (Exception error) { _animationDisposalFailure = error; }
         try { _filePanel.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        try { _operationCoordinator.Dispose(); }
-        catch (Exception error) { failures.Add(error); }
         _filesFilterDebounce = null;
+        _nonRetryableDisposalFailures.AddRange(failures);
+        if (_scanDisposalFailure is not null)
+        {
+            failures.Add(_scanDisposalFailure);
+        }
+        if (_previewDisposalFailure is not null)
+        {
+            failures.Add(_previewDisposalFailure);
+        }
+        if (_animationDisposalFailure is not null)
+        {
+            failures.Add(_animationDisposalFailure);
+        }
+        if (exportFailure is not null)
+        {
+            failures.Add(exportFailure);
+        }
         if (failures.Count == 0)
         {
             completion.TrySetResult();
@@ -395,7 +474,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             ? 0
             : _items.Count(i => i.IsChecked && !MatchesCurrentFilter(i));
         ConvertButton.Content = MeshGuiFileFilterPolicy.ConvertButtonLabel(checkedCount, hiddenChecked);
-        ConvertButton.IsEnabled = checkedCount > 0 && hasFormat;
+        ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true && checkedCount > 0 && hasFormat;
         UpdateRenderButtons();
     }
 
@@ -1747,7 +1826,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _animPanel?.RefreshFilter();
     }
 
-    private async void ConvertGlb_Click(object sender, RoutedEventArgs e)
+    private async void ConvertGlb_Click(object sender, RoutedEventArgs e) =>
+        await _exportWorkflow.RunAsync(ExportSelectedAnimationGlbAsync);
+
+    /// <summary>Captures the selected character and animation choices before the save picker opens.</summary>
+    private async Task ExportSelectedAnimationGlbAsync()
     {
         var character = _animPanel.Character;
         if (character == null)
@@ -1763,7 +1846,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             OneShotCheckBox.IsChecked == true);
     }
 
-    private async void ConvertBlend_Click(object sender, RoutedEventArgs e)
+    private async void ConvertBlend_Click(object sender, RoutedEventArgs e) =>
+        await _exportWorkflow.RunAsync(ExportSelectedAnimationBlendAsync);
+
+    /// <summary>Captures the selected character and animation choices for an independent Blender export.</summary>
+    private async Task ExportSelectedAnimationBlendAsync()
     {
         var character = _animPanel.Character;
         if (character == null)
@@ -1781,7 +1868,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     // ─── Convert (batch over checked files) ───────────────────────────────
 
-    private async void ConvertButton_Click(object sender, RoutedEventArgs e)
+    private async void ConvertButton_Click(object sender, RoutedEventArgs e) =>
+        await _exportWorkflow.RunAsync(ExportCheckedModelsAsync);
+
+    /// <summary>Retains the checked rows and their export options throughout destination selection and conversion.</summary>
+    private async Task ExportCheckedModelsAsync()
     {
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         if (checkedEntries.Count == 0)
@@ -1819,7 +1910,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         if (entries.Count > 1)
         {
             var folder = await FolderPickerHelper.PickFolderAsync();
-            if (folder == null)
+            if (_disposed || folder == null)
             {
                 return null;
             }
@@ -1840,7 +1931,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 stem,
                 ("glTF model", [".glb"]))
         };
-        if (path == null)
+        if (_disposed || path == null)
         {
             return null;
         }
@@ -1946,6 +2037,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void UpdateRenderButtons()
     {
+        if (_disposed || _exportWorkflow?.IsBusy == true)
+        {
+            RenderPngButton.IsEnabled = false;
+            RenderGifButton.IsEnabled = false;
+            return;
+        }
         var selectedEntry = FilesListView.SelectedItem as MeshFileEntry;
         if (MeshGuiRenderPolicy.IsSkeletonPreviewPending(
                 _xbxSkeletonPreviewEntry != null,
@@ -1965,7 +2062,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         RenderGifButton.IsEnabled = (hasGlb && ModelViewer.HasAnimations) || checkedCount > 1;
     }
 
-    private async void RenderPng_Click(object sender, RoutedEventArgs e)
+    private async void RenderPng_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderPngAsync);
+
+    /// <summary>Captures PNG inputs and settings before any picker or deferred viewport encoding yields.</summary>
+    private async Task RenderPngAsync()
     {
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var selectedEntry = FilesListView.SelectedItem as MeshFileEntry;
@@ -2103,7 +2203,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
     }
 
-    private async void RenderGif_Click(object sender, RoutedEventArgs e)
+    private async void RenderGif_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderGifAsync);
+
+    /// <summary>Captures animated preview bytes or checked model rows before choosing the GIF destination.</summary>
+    private async Task RenderGifAsync()
     {
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var previewGlb = ModelViewer.LastGlbBytes;

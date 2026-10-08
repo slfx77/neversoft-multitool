@@ -14,6 +14,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<Compile Include="..\..\tools\common\CorpusBuildAliases.cs" Link="Helpers\CorpusBuildAliases.cs" />
+		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\MeshExportWorkflow.cs" Link="App\MeshExportWorkflow.cs" />
 		<ProjectReference Include="..\..\src\NeversoftMultitool\NeversoftMultitool.csproj" />
 	</ItemGroup>
 </Project>
