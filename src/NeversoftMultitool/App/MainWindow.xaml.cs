@@ -42,7 +42,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public LocalizationController Localization { get; }
 
     /// <summary>Creates the application with Windows-first playback and an optional installed FFmpeg fallback.</summary>
-    public MainWindow() : this([new Core.Formats.Video.StrMediaDecoderProvider()])
+    public MainWindow() : this([new Core.Formats.Video.StrMediaDecoderProvider(),
+        new Core.Formats.Vid1.Vid1MediaDecoderProvider()])
     {
     }
 
