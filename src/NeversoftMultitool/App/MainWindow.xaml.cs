@@ -206,6 +206,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
+        var hashReviewerDisposal = HashReviewerTabContent.DisposeAsync();
         var scanDisposal = _meshScan?.DisposeAsync() ?? ValueTask.CompletedTask;
         var modelDisposal = MeshConverterTabContent.DisposeAsync();
         var levelDisposal = LevelsTabContent.DisposeAsync();
@@ -262,6 +263,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             failures.Add(exception);
         }
         try { await scanDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await hashReviewerDisposal; }
         catch (Exception exception) { failures.Add(exception); }
         try { await modelDisposal; }
         catch (Exception exception) { failures.Add(exception); }
