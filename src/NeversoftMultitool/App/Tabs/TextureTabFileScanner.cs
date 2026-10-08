@@ -17,8 +17,11 @@ namespace NeversoftMultitool;
 /// </summary>
 internal static class TextureTabFileScanner
 {
-    public static ScanResult ScanDirectory(string inputDir, IProgress<int>? progress, CancellationToken ct)
+    public static ScanResult ScanDirectory(string inputDir, TextureSourceLifetime lifetime,
+        IProgress<int>? progress, CancellationToken ct)
     {
+        lifetime.ValidateScanSource(inputDir, directory: true);
+        ct.ThrowIfCancellationRequested();
         var candidates = Directory.EnumerateFiles(inputDir, "*", SearchOption.AllDirectories)
             .Where(TextureTabTextureOperations.IsTextureFile)
             .ToList();
@@ -61,8 +64,10 @@ internal static class TextureTabFileScanner
             [.. unsupported.OrderBy(file => file.FileName, StringComparer.OrdinalIgnoreCase)]);
     }
 
-    public static ScanResult ScanArchive(string archivePath, IProgress<int>? progress, CancellationToken ct)
+    public static ScanResult ScanArchive(string archivePath, TextureSourceLifetime lifetime,
+        IProgress<int>? progress, CancellationToken ct)
     {
+        lifetime.ValidateScanSource(archivePath, directory: false);
         ct.ThrowIfCancellationRequested();
         // A cartridge has no filesystem, but the Texture tab's file picker can
         // open its source-bound image catalog directly.
@@ -84,7 +89,7 @@ internal static class TextureTabFileScanner
                 ], []);
         }
 
-        var backend = ArchiveAssetBackend.TryOpen(archivePath);
+        var backend = lifetime.BorrowArchive();
         if (backend == null)
         {
             return new ScanResult([], []);
@@ -209,7 +214,7 @@ internal static class TextureTabFileScanner
                     continue;
                 }
 
-                var nested = current.TryOpenNested(archiveEntry);
+                var nested = lifetime.OpenNested(current, archiveEntry, ct);
                 if (nested != null)
                 {
                     pending.Enqueue(nested);

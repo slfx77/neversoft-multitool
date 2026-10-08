@@ -6,10 +6,14 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Texture;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
 
-public sealed partial class TextureTab : UserControl, IDisposable
+public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposable
 {
     // .nds/.gob: the DS carts keep essentially all content in the GOB container,
     // which opens in place inside a cart or beside its .gfc once extracted.
@@ -28,40 +32,201 @@ public sealed partial class TextureTab : UserControl, IDisposable
     private bool _outputManuallySet;
     private CancellationTokenSource? _previewCts;
     private CancellationTokenSource? _scanCts;
+    private TextureSourceLifetime? _source;
+    private readonly List<TextureSourceLifetime> _retiredSources = [];
+    private readonly List<MediaInputLease> _failedExportLeases = [];
+    private readonly ExclusiveWorkflowOperation _extraction;
+    private Task _scanTask = Task.CompletedTask;
+    private Task _countTask = Task.CompletedTask;
+    private Task _previewTask = Task.CompletedTask;
+    private Task _expandTask = Task.CompletedTask;
+    private Task? _resetTask;
+    private Task? _disposeTask;
+    private bool _sourceReady;
 
+    /// <summary>Creates the retained texture presentation and its exclusive export coordinator.</summary>
     public TextureTab()
     {
         InitializeComponent();
+        _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
+            error => MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionFailed", error.Message));
         FilesListView.ItemsSource = _items;
         Unloaded += TextureTab_Unloaded;
     }
 
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    /// <returns>The current reset task, shared by overlapping source changes until its readers retire.</returns>
     internal Task ResetExploreAsync()
     {
-        _scanCts?.Cancel();
-        _previewCts?.Cancel();
-        ClearPreview();
+        if (_resetTask is { IsCompleted: false })
+        {
+            return _resetTask;
+        }
+        _resetTask = ResetSourceAsync();
+        return _resetTask;
+    }
+
+    /// <summary>Cancels obsolete presentation and drains readers before releasing their archive owners.</summary>
+    /// <returns>Completion after workers stop; failed source cleanup remains retained for a later retry.</returns>
+    private async Task ResetSourceAsync()
+    {
+        var cancellation = _scanCts;
+        _scanCts = null;
+        var source = _source;
+        _source = null;
+        _sourceReady = false;
+        if (source is not null)
+        {
+            _retiredSources.Add(source);
+        }
+        List<Exception> failures = [];
+        try
+        {
+            if (cancellation is not null)
+            {
+                await cancellation.CancelAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try { ClearPreview(); }
+        catch (Exception error) { failures.Add(error); }
         _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
-        return Task.CompletedTask;
+        SetScanIndicator(false, "");
+        try
+        {
+            await Task.WhenAll(_scanTask, _countTask, _previewTask, _expandTask);
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        finally
+        {
+            cancellation?.Dispose();
+            _scanTask = _countTask = _previewTask = _expandTask = Task.CompletedTask;
+        }
+        foreach (var retired in _retiredSources.ToArray())
+        {
+            try
+            {
+                await retired.DisposeAsync();
+                _retiredSources.Remove(retired);
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        try
+        {
+            await RetireFailedExportLeasesAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Texture source retirement failed.", failures);
+        }
     }
 
-    public void Dispose()
+    /// <summary>Starts observed cleanup for legacy synchronous owners.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
+
+    /// <summary>Stops admission and retains shutdown until all accepted work has released its sources.</summary>
+    /// <returns>The retained shutdown operation; a later call retries failed resource cleanup.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is null || _disposeTask.IsFaulted)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Observes failures when the synchronous unload event initiates cleanup.</summary>
+    /// <returns>Completion after shutdown settles and any failure is written to diagnostics.</returns>
+    private async Task ObserveDisposalAsync()
+    {
+        try
+        {
+            await DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Texture browser shutdown failed: {0}", error);
+        }
+    }
+
+    /// <summary>Drains exports and presentation independently before completing the published shutdown task.</summary>
+    /// <param name="completion">The marker already visible to reentrant disposal callers.</param>
+    /// <returns>Completion after all owners are visited and the shutdown marker receives their combined result.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            await DisposeCoreAsync();
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
+        }
+    }
+
+    /// <summary>Attempts source and job retirement while retaining every observed failure.</summary>
+    /// <returns>Completion after all cleanup owners are visited.</returns>
+    private async Task DisposeCoreAsync()
     {
         _disposed = true;
         Unloaded -= TextureTab_Unloaded;
-        // Detach before disposing the CTSes: teardown clears the list, which
-        // fires SelectionChanged and would re-enter the preview path.
         FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
-        _cts?.Dispose();
-        _cts = null;
-        _previewCts?.Dispose();
-        _previewCts = null;
-        _scanCts?.Cancel();
-        _scanCts?.Dispose();
-        _scanCts = null;
+        List<Exception> failures = [];
+        try
+        {
+            if (_cts is { } cancellation)
+            {
+                await cancellation.CancelAsync();
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        var exportDrain = _extraction.DisposeAsync();
+        try
+        {
+            await ResetExploreAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            await exportDrain;
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            await RetireFailedExportLeasesAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Texture browser shutdown failed.", failures);
+        }
     }
 
     /// <summary>Opens a source through the window's shared Explore session.</summary>
@@ -75,16 +240,33 @@ public sealed partial class TextureTab : UserControl, IDisposable
     }
 
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreFolderAsync(string path)
+    /// <param name="path">The folder supplied by the legacy registration signature.</param>
+    /// <returns>The generation-aware loader's task; path-only dispatch cannot admit source reads.</returns>
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Scans a folder while retaining the window's exact source generation.</summary>
+    /// <param name="path">The folder represented by the supplied snapshot.</param>
+    /// <param name="snapshot">The required window-owned snapshot, never a newly opened parallel source.</param>
+    /// <returns>Completion after scan results are accepted or the source is canceled.</returns>
+    /// <exception cref="ArgumentNullException">The caller did not supply the owning source snapshot.</exception>
+    internal async Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        await ResetExploreAsync();
+        if (_disposed || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
         _inputDir = path;
         InputPathText.Text = _inputDir;
         DefaultOutputToInput(path);
-
-        await RunScan(
+        var source = new TextureSourceLifetime(snapshot);
+        _source = source;
+        _scanTask = RunScan(
             $"Scanning {Path.GetFileName(path)}...",
-            (progress, token) => TextureTabFileScanner.ScanDirectory(path, progress, token),
-            "files probed");
+            (progress, token) => TextureTabFileScanner.ScanDirectory(path, source, progress, token),
+            "files probed", source);
+        await _scanTask;
     }
 
     /// <summary>Opens a source through the window's shared Explore session.</summary>
@@ -98,8 +280,23 @@ public sealed partial class TextureTab : UserControl, IDisposable
     }
 
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreArchiveAsync(string path)
+    /// <param name="path">The archive supplied by the legacy registration signature.</param>
+    /// <returns>The generation-aware loader's task; path-only dispatch cannot admit source reads.</returns>
+    internal Task LoadExploreArchiveAsync(string path) => LoadExploreArchiveAsync(path, null);
+
+    /// <summary>Scans the already opened archive and retains nested owners through dependent work.</summary>
+    /// <param name="path">The archive represented by the supplied snapshot.</param>
+    /// <param name="snapshot">The matching window-owned source generation.</param>
+    /// <returns>Completion after scan results are accepted or the source is canceled.</returns>
+    /// <exception cref="ArgumentNullException">The caller did not supply the owning source snapshot.</exception>
+    internal async Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        await ResetExploreAsync();
+        if (_disposed || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
         _inputDir = Path.GetDirectoryName(path) ?? "";
         InputPathText.Text = path;
         if (_inputDir.Length > 0)
@@ -107,32 +304,29 @@ public sealed partial class TextureTab : UserControl, IDisposable
             DefaultOutputToInput(_inputDir);
         }
 
-        await RunScan(
+        var source = new TextureSourceLifetime(snapshot);
+        _source = source;
+        _scanTask = RunScan(
             $"Scanning {Path.GetFileName(path)}...",
-            (progress, token) => TextureTabFileScanner.ScanArchive(path, progress, token),
-            "entries found");
+            (progress, token) => TextureTabFileScanner.ScanArchive(path, source, progress, token),
+            "entries found", source);
+        await _scanTask;
     }
 
     /// <summary>
-    ///     Shared scan driver: enumeration + probing run off-thread with progress
-    ///     (the old folder path did everything ON the UI thread — a 10k-file THUG
-    ///     tree froze the app for minutes with no indication), then results
-    ///     bulk-add on the dispatcher.
+    ///     Enumerates and probes off-thread, then publishes accepted results only to the current source generation.
     /// </summary>
+    /// <param name="statusPrefix">The workflow label displayed while files are probed.</param>
+    /// <param name="scan">The format-aware scanner running under the retained source lifetime.</param>
+    /// <param name="progressNoun">The label accompanying the scanner's completed-item count.</param>
+    /// <param name="source">The generation retaining archive owners throughout scan and follow-up reads.</param>
+    /// <returns>Completion after initial results are published or cancellation/failure is observed.</returns>
     private async Task RunScan(
         string statusPrefix,
         Func<IProgress<int>, CancellationToken, TextureTabFileScanner.ScanResult> scan,
-        string progressNoun)
+        string progressNoun, TextureSourceLifetime source)
     {
-        var previousScanCts = _scanCts;
-        if (previousScanCts != null)
-        {
-            _scanCts = null;
-            await previousScanCts.CancelAsync();
-            previousScanCts.Dispose();
-        }
-
-        var cts = new CancellationTokenSource();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(source.Snapshot.CancellationToken);
         _scanCts = cts;
         var token = cts.Token;
 
@@ -144,10 +338,15 @@ public sealed partial class TextureTab : UserControl, IDisposable
         try
         {
             var progress = new Progress<int>(count =>
-                SetScanIndicator(true, $"{statusPrefix} {count} {progressNoun}"));
+            {
+                if (IsCurrent(source) && !token.IsCancellationRequested)
+                {
+                    SetScanIndicator(true, $"{statusPrefix} {count} {progressNoun}");
+                }
+            });
 
             var result = await Task.Run(() => scan(progress, token), token);
-            if (_disposed || token.IsCancellationRequested)
+            if (!IsCurrent(source) || token.IsCancellationRequested)
             {
                 return;
             }
@@ -155,13 +354,15 @@ public sealed partial class TextureTab : UserControl, IDisposable
             if (result.Unsupported.Count > 0)
             {
                 var proceed = await ScanSummaryDialog.ShowIfNeeded(
-                    XamlRoot, result.Supported.Count, result.Unsupported);
-                if (!proceed)
+                    XamlRoot, result.Supported.Count, result.Unsupported, token);
+                if (!proceed || !IsCurrent(source) || token.IsCancellationRequested)
                 {
                     return;
                 }
             }
 
+            source.CompleteScan();
+            _sourceReady = true;
             foreach (var entry in result.Supported)
             {
                 _parentFiles.Add(entry);
@@ -173,7 +374,7 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 : $"Found {result.Supported.Count} texture file(s).");
 
             UpdateUiState();
-            RunCountEnumeration();
+            _countTask = RunCountEnumerationAsync(source, token);
         }
         catch (OperationCanceledException)
         {
@@ -181,21 +382,19 @@ public sealed partial class TextureTab : UserControl, IDisposable
         }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetStatus($"Scan failed: {ex.Message}");
+            if (IsCurrent(source))
+            {
+                MainWindow.Instance?.SetStatus($"Scan failed: {ex.Message}");
+            }
         }
         finally
         {
-            if (!_disposed)
+            if (IsCurrent(source))
             {
                 SetScanIndicator(false, "");
             }
 
-            if (ReferenceEquals(_scanCts, cts))
-            {
-                _scanCts = null;
-            }
-
-            cts.Dispose();
+            // This cancellation owner also governs counting and preview work until source retirement.
         }
     }
 
@@ -209,64 +408,86 @@ public sealed partial class TextureTab : UserControl, IDisposable
         }
     }
 
-    private void RunCountEnumeration()
+    /// <summary>Rejects queued presentation from a replaced or closing source.</summary>
+    /// <param name="source">The retained generation captured before the work was scheduled.</param>
+    /// <returns>Whether that exact generation still owns this pane and has not been canceled.</returns>
+    private bool IsCurrent(TextureSourceLifetime source) => !_disposed && ReferenceEquals(_source, source) &&
+        !source.Snapshot.CancellationToken.IsCancellationRequested;
+
+    /// <summary>Counts off-thread with bounded workers and generation-checked UI updates.</summary>
+    /// <param name="source">The retained source whose entries are counted.</param>
+    /// <param name="token">Cancels discovery when its source is retired.</param>
+    /// <returns>Completion after bounded count workers finish or observe source cancellation.</returns>
+    private async Task RunCountEnumerationAsync(TextureSourceLifetime source, CancellationToken token)
     {
         var entries = _parentFiles.ToList();
         var dispatcher = DispatcherQueue;
-        _ = Task.Run(() =>
+        try
         {
-            // Counting parses every file, so it parallelizes; UI updates flush in
-            // batches instead of one dispatcher hop per file.
-            var pendingUpdates = new ConcurrentQueue<(PsxFileEntry Entry, int Count)>();
-
-            void Flush()
+            await Task.Run(() =>
             {
-                if (pendingUpdates.IsEmpty)
+                // Counting parses every file, so it parallelizes; UI updates flush in
+                // batches instead of one dispatcher hop per file.
+                var pendingUpdates = new ConcurrentQueue<(PsxFileEntry Entry, int Count)>();
+
+                // Queue the completed count batch only for the still-current source generation.
+                void Flush()
                 {
-                    return;
+                    if (pendingUpdates.IsEmpty)
+                    {
+                        return;
+                    }
+
+                    var batch = new List<(PsxFileEntry Entry, int Count)>();
+                    while (pendingUpdates.TryDequeue(out var update))
+                    {
+                        batch.Add(update);
+                    }
+
+                    dispatcher.TryEnqueue(() =>
+                    {
+                        if (!IsCurrent(source) || token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+                        foreach (var (entry, count) in batch)
+                        {
+                            entry.TextureCount = count;
+                            entry.HasTextures = count > 0;
+                        }
+                    });
                 }
 
-                var batch = new List<(PsxFileEntry Entry, int Count)>();
-                while (pendingUpdates.TryDequeue(out var update))
-                {
-                    batch.Add(update);
-                }
-
-                dispatcher.TryEnqueue(() =>
-                {
-                    foreach (var (entry, count) in batch)
+                var processed = 0;
+                Parallel.ForEach(
+                    entries,
+                    new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4), CancellationToken = token },
+                    entry =>
                     {
-                        entry.TextureCount = count;
-                        entry.HasTextures = count > 0;
-                    }
-                });
-            }
+                        int count;
+                        try
+                        {
+                            count = TextureTabTextureOperations.CountTextures(entry.Source, entry.Format);
+                        }
+                        catch
+                        {
+                            count = 0;
+                        }
 
-            var processed = 0;
-            Parallel.ForEach(
-                entries,
-                new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
-                entry =>
-                {
-                    int count;
-                    try
-                    {
-                        count = TextureTabTextureOperations.CountTextures(entry.Source, entry.Format);
-                    }
-                    catch
-                    {
-                        count = 0;
-                    }
+                        pendingUpdates.Enqueue((entry, count));
+                        if (Interlocked.Increment(ref processed) % 64 == 0)
+                        {
+                            Flush();
+                        }
+                    });
 
-                    pendingUpdates.Enqueue((entry, count));
-                    if (Interlocked.Increment(ref processed) % 64 == 0)
-                    {
-                        Flush();
-                    }
-                });
-
-            Flush();
-        });
+                Flush();
+            }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Source retirement waits for this continuation before releasing its readers.
+        }
     }
 
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
@@ -302,12 +523,15 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
-        ExtractButton.IsEnabled = hasFiles && hasOutput;
+        var busy = _extraction?.IsBusy == true;
+        ExtractButton.IsEnabled = !_disposed && _sourceReady && hasFiles && hasOutput && !busy;
+        ExtractButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ExpandCollapse_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: PsxFileEntry parent })
+        if (_disposed || !_sourceReady || sender is not Button { Tag: PsxFileEntry parent })
         {
             return;
         }
@@ -346,7 +570,7 @@ public sealed partial class TextureTab : UserControl, IDisposable
         }
 
         parent.IsExpanded = true;
-        for (var i = 0; i < parent.CachedChildren!.Count; i++)
+        for (var i = 0; i < parent.CachedChildren.Count; i++)
         {
             _items.Insert(parentIndex + 1 + i, parent.CachedChildren[i]);
         }
@@ -386,24 +610,45 @@ public sealed partial class TextureTab : UserControl, IDisposable
         }
     }
 
-    private async void ExpandAll_Click(object sender, RoutedEventArgs e)
+    /// <summary>Starts one retained expansion operation for the active source.</summary>
+    /// <param name="sender">The native expand-all command.</param>
+    /// <param name="e">The routed command notification.</param>
+    private void ExpandAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_parentFiles.Count == 0)
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || !_expandTask.IsCompleted)
+        {
+            return;
+        }
+        _expandTask = ExpandAllAsync(source, _scanCts!.Token);
+    }
+
+    /// <summary>Retains and drains lazy expansion before source retirement.</summary>
+    /// <param name="source">The generation whose parent rows are expanded.</param>
+    /// <param name="token">Cancels further parsing when that generation is replaced.</param>
+    /// <returns>Completion after discovered children are published to the still-current source.</returns>
+    private async Task ExpandAllAsync(TextureSourceLifetime source, CancellationToken token)
+    {
+        var parents = _parentFiles.Where(p => p.HasTextures).ToList();
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (var parent in parents)
+                {
+                    token.ThrowIfCancellationRequested();
+                    EnsureChildren(parent);
+                }
+            }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return;
         }
 
-        // Children enumerate lazily (each parse opens the file) — build them
-        // off-thread, then rebuild the flat list in one pass.
-        var parents = _parentFiles.Where(p => p.HasTextures).ToList();
-        await Task.Run(() =>
+        if (!IsCurrent(source) || token.IsCancellationRequested)
         {
-            foreach (var parent in parents)
-            {
-                EnsureChildren(parent);
-            }
-        });
-
+            return;
+        }
         _items.Clear();
         foreach (var parent in _parentFiles)
         {
@@ -440,16 +685,36 @@ public sealed partial class TextureTab : UserControl, IDisposable
         }
     }
 
-    private async void ExtractButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Admits extraction through the retained coordinator, which observes failures and restores controls.</summary>
+    /// <param name="sender">The native extraction command.</param>
+    /// <param name="e">The routed command notification.</param>
+    private async void ExtractButton_Click(object sender, RoutedEventArgs e) =>
+        await _extraction.RunAsync(ExtractAsync);
+
+    /// <summary>Captures export inputs once and drains every worker before releasing its source lease.</summary>
+    /// <returns>Completion after all admitted outputs settle, including partial failures or cancellation.</returns>
+    private async Task ExtractAsync()
     {
-        if (_parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir))
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady ||
+            _parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir))
         {
             return;
         }
 
-        var imageOutputs = _parentFiles.Where(entry => entry.Format is TextureFileFormat.StandardImage
+        var entries = _parentFiles.ToList();
+        var outputDir = _outputDir;
+        var createSubDirs = CreateSubDirsCheckbox.IsChecked == true;
+        var writeDds = WriteDdsCheckbox.IsChecked == true;
+        var writeMipAtlas = WriteMipAtlasCheckbox.IsChecked == true;
+        await RetireFailedExportLeasesAsync();
+        if (!IsCurrent(source) || !_sourceReady)
+        {
+            return;
+        }
+
+        var imageOutputs = entries.Where(entry => entry.Format is TextureFileFormat.StandardImage
                 or TextureFileFormat.InfospaceImages or TextureFileFormat.GbcImages)
-            .Select(ImageOutputPath);
+            .Select(entry => ImageOutputPath(entry, outputDir, createSubDirs));
         if (imageOutputs.GroupBy(path => path, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
         {
             MainWindow.Instance?.SetStatus(
@@ -457,21 +722,8 @@ public sealed partial class TextureTab : UserControl, IDisposable
             return;
         }
 
-        var previousCts = _cts;
-        if (previousCts != null)
-        {
-            _cts = null;
-            await previousCts.CancelAsync();
-            previousCts.Dispose();
-        }
-
-        var cts = new CancellationTokenSource();
-        _cts = cts;
-        var createSubDirs = CreateSubDirsCheckbox.IsChecked == true;
-        var writeDds = WriteDdsCheckbox.IsChecked == true;
-        var writeMipAtlas = WriteMipAtlasCheckbox.IsChecked == true;
-
-        foreach (var file in _parentFiles)
+        using var cts = new CancellationTokenSource();
+        foreach (var file in entries)
         {
             file.TextureCount = 0;
             file.ExtractedCount = 0;
@@ -487,29 +739,28 @@ public sealed partial class TextureTab : UserControl, IDisposable
 
         var stopwatch = Stopwatch.StartNew();
         var filesProcessed = 0;
-        var totalFiles = _parentFiles.Count;
+        var failures = 0;
+        var totalFiles = entries.Count;
         var token = cts.Token;
         var dispatcher = DispatcherQueue;
-        var outputDir = _outputDir;
-
-        var entries = _parentFiles.ToList();
-
-        await Task.Run(() =>
+        var lease = source.AcquireLease();
+        Exception? operationFailure = null;
+        try
         {
-            var semaphore = new SemaphoreSlim(Environment.ProcessorCount);
-
-            var tasks = entries.Select(entry => Task.Run(async () =>
+            _cts = cts;
+            await Parallel.ForEachAsync(entries,
+                new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
+                (entry, workerToken) =>
             {
-                await semaphore.WaitAsync(token);
+                dispatcher.TryEnqueue(() =>
+                {
+                    if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                    {
+                        entry.Status = ExtractionStatus.Processing;
+                    }
+                });
                 try
                 {
-                    if (token.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
-
                     var (totalTex, writtenTex, skipped, success) =
                         TextureTabTextureOperations.ExtractTextures(
                             entry,
@@ -517,10 +768,14 @@ public sealed partial class TextureTab : UserControl, IDisposable
                             createSubDirs,
                             writeDds,
                             writeMipAtlas,
-                            token);
+                            workerToken);
 
                     dispatcher.TryEnqueue(() =>
                     {
+                        if (!IsCurrent(source) || !ReferenceEquals(_cts, cts))
+                        {
+                            return;
+                        }
                         entry.TextureCount = totalTex;
                         entry.ExtractedCount = writtenTex;
                         entry.Status = (skipped, success) switch
@@ -530,48 +785,131 @@ public sealed partial class TextureTab : UserControl, IDisposable
                             _ => ExtractionStatus.Error
                         };
 
-                        filesProcessed++;
-                        scope.Report(filesProcessed, totalFiles);
-                        ExtractionProgress.Value = (double)filesProcessed / totalFiles * 100;
+                    });
+                    if (!success && !skipped)
+                    {
+                        Interlocked.Increment(ref failures);
+                    }
+                }
+                catch (OperationCanceledException) when (workerToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception error)
+                {
+                    Interlocked.Increment(ref failures);
+                    Trace.TraceError("Texture export failed for {0}: {1}", entry.RelativePath, error);
+                    dispatcher.TryEnqueue(() =>
+                    {
+                        if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                        {
+                            entry.Status = ExtractionStatus.Error;
+                        }
                     });
                 }
-                finally
+                var processed = Interlocked.Increment(ref filesProcessed);
+                scope.Report(processed, totalFiles);
+                dispatcher.TryEnqueue(() =>
                 {
-                    semaphore.Release();
-                }
-            }, token)).ToArray();
-
-            Task.WaitAll(tasks, token);
-        }, token).ContinueWith(_ => { }, TaskScheduler.Default);
-
-        stopwatch.Stop();
-        ExtractionProgress.Value = 100;
-        CancelButton.Visibility = Visibility.Collapsed;
-        ExtractButton.Visibility = Visibility.Visible;
-        MainWindow.Instance?.SetStatus($"Completed in {stopwatch.Elapsed.TotalSeconds:F2}s");
-    }
-
-    private async void CancelButton_Click(object sender, RoutedEventArgs e)
-    {
-        var cts = _cts;
-        if (cts != null)
-        {
-            _cts = null;
-            await cts.CancelAsync();
-            cts.Dispose();
+                    if (IsCurrent(source) && ReferenceEquals(_cts, cts))
+                    {
+                        ExtractionProgress.Value = (double)Volatile.Read(ref filesProcessed) / totalFiles * 100;
+                    }
+                });
+                return ValueTask.CompletedTask;
+            });
         }
-
-        CancelButton.Visibility = Visibility.Collapsed;
-        ExtractButton.Visibility = Visibility.Visible;
-        MainWindow.Instance?.SetStatus("Extraction cancelled");
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Completed outputs remain; the captured source lease is released after all workers stop.
+        }
+        catch (Exception error)
+        {
+            operationFailure = error;
+        }
+        finally
+        {
+            if (ReferenceEquals(_cts, cts))
+            {
+                _cts = null;
+            }
+            try
+            {
+                await lease.DisposeAsync();
+            }
+            catch (Exception error)
+            {
+                _failedExportLeases.Add(lease);
+                operationFailure = operationFailure is null
+                    ? error
+                    : new AggregateException("Texture extraction and input cleanup failed.", operationFailure, error);
+            }
+        }
+        if (operationFailure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(operationFailure);
+        }
+        stopwatch.Stop();
+        if (IsCurrent(source))
+        {
+            ExtractionProgress.Value = token.IsCancellationRequested ? ExtractionProgress.Value : 100;
+            if (token.IsCancellationRequested)
+            {
+                MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionCancelled");
+            }
+            else
+            {
+                MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionCompleted",
+                    filesProcessed, failures, stopwatch.Elapsed.TotalSeconds);
+            }
+        }
     }
 
-    private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Retries original failed cleanup handles before admitting more work or completing shutdown.</summary>
+    /// <returns>Completion after all retained handles succeed; unsuccessful handles remain owned for another retry.</returns>
+    private async Task RetireFailedExportLeasesAsync()
     {
+        List<Exception> failures = [];
+        foreach (var lease in _failedExportLeases.ToArray())
+        {
+            try
+            {
+                await lease.DisposeAsync();
+                _failedExportLeases.Remove(lease);
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Texture export input cleanup failed.", failures);
+        }
+    }
+
+    /// <summary>Requests cancellation while the export coordinator continues to retain and drain its inputs.</summary>
+    /// <param name="sender">The native cancel command.</param>
+    /// <param name="e">The routed command notification.</param>
+    private void CancelButton_Click(object sender, RoutedEventArgs e)
+    {
+        _cts?.Cancel();
+        MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionCancelling");
+    }
+
+    /// <summary>Starts preview preparation for the focused entry without changing export selection.</summary>
+    /// <param name="sender">The retained texture list.</param>
+    /// <param name="e">The native selection notification.</param>
+    private void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady)
+        {
+            return;
+        }
         switch (FilesListView.SelectedItem)
         {
             case PsxTextureEntry texture:
-                await LoadTexturePreview(texture);
+                StartTexturePreview(source, texture.Parent, texture);
                 return;
 
             case PsxFileEntry { HasTextures: true } parent:
@@ -584,27 +922,11 @@ public sealed partial class TextureTab : UserControl, IDisposable
                 // is still dispatching SelectionChanged makes it regenerate every
                 // container; after it unwinds the inserts apply incrementally,
                 // same as the chevron path.
-                DispatcherQueue.TryEnqueue(async () =>
+                DispatcherQueue.TryEnqueue(() =>
                 {
-                    if (_disposed)
+                    if (IsCurrent(source) && ReferenceEquals(FilesListView.SelectedItem, parent))
                     {
-                        return;
-                    }
-
-                    await Task.Run(() => EnsureChildren(parent));
-                    if (_disposed)
-                    {
-                        return;
-                    }
-
-                    if (!parent.IsExpanded)
-                    {
-                        ExpandEntry(parent);
-                    }
-
-                    if (parent.CachedChildren is { Count: > 0 } children)
-                    {
-                        await LoadTexturePreview(children[0]);
+                        StartTexturePreview(source, parent, null);
                     }
                 });
                 return;
@@ -615,46 +937,59 @@ public sealed partial class TextureTab : UserControl, IDisposable
         }
     }
 
-    private async Task LoadTexturePreview(PsxTextureEntry texture)
+    /// <summary>Serializes preview preparation and cancels superseded selection without disposing live tokens.</summary>
+    /// <param name="source">The current retained source.</param>
+    /// <param name="parent">The selected texture container.</param>
+    /// <param name="texture">The selected child, or null to discover and preview the first child.</param>
+    private void StartTexturePreview(TextureSourceLifetime source, PsxFileEntry parent, PsxTextureEntry? texture)
     {
-        var previousPreviewCts = _previewCts;
-        if (previousPreviewCts != null)
-        {
-            _previewCts = null;
-            await previousPreviewCts.CancelAsync();
-            previousPreviewCts.Dispose();
-        }
-
-        var cts = new CancellationTokenSource();
+        _previewCts?.Cancel();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_scanCts!.Token);
         _previewCts = cts;
-        // Snapshot the token before any await: window close disposes _previewCts
-        // (the same object as this local) mid-flight, and the
-        // CancellationTokenSource.Token GETTER throws ObjectDisposedException —
-        // the token struct itself stays safe to read.
+        _previewTask = LoadTexturePreviewAsync(_previewTask, source, parent, texture, cts);
+    }
+
+    /// <summary>Drains the preceding selection, then decodes and publishes only the still-current preview.</summary>
+    /// <param name="previous">The full preceding continuation that may still be reading the same archive.</param>
+    /// <param name="source">The retained source generation.</param>
+    /// <param name="parent">The selected container.</param>
+    /// <param name="texture">An explicit child or null for first-child discovery.</param>
+    /// <param name="cts">Cancellation owned and disposed by this complete continuation.</param>
+    /// <returns>Completion after preparation, current-source presentation, and cancellation-owner disposal.</returns>
+    private async Task LoadTexturePreviewAsync(Task previous, TextureSourceLifetime source, PsxFileEntry parent,
+        PsxTextureEntry? texture, CancellationTokenSource cts)
+    {
         var token = cts.Token;
-
-        TexturePreview.SetLoading(true);
-        PreviewInfoText.Text = "";
-
-        var parent = texture.Parent;
-        if (!_parentFiles.Any(candidate => ReferenceEquals(candidate, parent)))
-        {
-            TexturePreview.Clear();
-            PreviewInfoText.Text = "Parent not found";
-            return;
-        }
-
-        var source = parent.Source;
-        var textureIndex = texture.Index;
-        var format = parent.Format;
-
         try
         {
+            await previous;
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrent(source) || !_parentFiles.Contains(parent))
+            {
+                return;
+            }
+            TexturePreview.SetLoading(true);
+            LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
+            if (texture is null)
+            {
+                await Task.Run(() => EnsureChildren(parent), token);
+                if (!IsCurrent(source) || token.IsCancellationRequested)
+                {
+                    return;
+                }
+                ExpandEntry(parent);
+                texture = parent.CachedChildren?.FirstOrDefault();
+                if (texture is null)
+                {
+                    TexturePreview.Clear();
+                    return;
+                }
+            }
             var result = await Task.Run(
-                () => TextureTabTextureOperations.GetPreviewRgba(source, textureIndex, format, token),
+                () => TextureTabTextureOperations.GetPreviewRgba(parent.Source, texture.Index, parent.Format, token),
                 token);
 
-            if (_disposed || token.IsCancellationRequested)
+            if (!IsCurrent(source) || token.IsCancellationRequested)
             {
                 return;
             }
@@ -663,28 +998,44 @@ public sealed partial class TextureTab : UserControl, IDisposable
             {
                 var (rgba, width, height) = result.Value;
                 TexturePreview.SetSource(BitmapHelper.CreateFromRgba(width, height, rgba));
-                PreviewInfoText.Text = $"{texture.PaletteType}\n{texture.NameDisplay}"
-                                       + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : "");
+                LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty,
+                    $"{texture.PaletteType}\n{texture.NameDisplay}"
+                    + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : ""));
             }
             else
             {
                 TexturePreview.Clear();
-                PreviewInfoText.Text = "Failed to decode";
+                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewUnavailable");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            // Superseded by a newer selection or torn down mid-decode.
+            // The next selection or source owns presentation.
+        }
+        catch (Exception error)
+        {
+            if (IsCurrent(source) && !token.IsCancellationRequested)
+            {
+                TexturePreview.Clear();
+                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewFailed", error.Message);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_previewCts, cts))
+            {
+                _previewCts = null;
+            }
+            cts.Dispose();
         }
     }
 
+    /// <summary>Cancels outstanding preview preparation and clears its presentation without retiring its source early.</summary>
     private void ClearPreview()
     {
         _previewCts?.Cancel();
-        _previewCts?.Dispose();
-        _previewCts = null;
         TexturePreview.Clear();
-        PreviewInfoText.Text = "";
+        LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
     }
 
     private void TextureTab_Unloaded(object sender, RoutedEventArgs e)
@@ -696,23 +1047,26 @@ public sealed partial class TextureTab : UserControl, IDisposable
     ///     Where one image entry's output lands. Each family owns its own naming, and
     ///     an entry with no relative path is named by its file name alone.
     /// </summary>
-    private string ImageOutputPath(PsxFileEntry entry)
+    /// <param name="entry">The captured input entry with its original relative path.</param>
+    /// <param name="outputDir">The destination captured when the user started export.</param>
+    /// <param name="subDirectories">The captured directory-layout option.</param>
+    /// <returns>The format-specific output name used to detect collisions before starting workers.</returns>
+    private static string ImageOutputPath(PsxFileEntry entry, string outputDir, bool subDirectories)
     {
         var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
-        var subDirectories = CreateSubDirsCheckbox.IsChecked == true;
         if (entry.Format == TextureFileFormat.GbcImages)
         {
             return Core.Formats.Gbc.GbcTextureOutput.GetOutputDirectory(
-                _outputDir, relative, subDirectories, Core.Formats.Gbc.GbcTextureSourceCache.Get(entry.Source));
+                outputDir, relative, subDirectories, Core.Formats.Gbc.GbcTextureSourceCache.Get(entry.Source));
         }
 
         if (entry.Format == TextureFileFormat.InfospaceImages)
         {
             return Core.Formats.Texture.InfospaceImageBank.GetOutputDirectory(
-                _outputDir, relative, subDirectories);
+                outputDir, relative, subDirectories);
         }
 
-        return Core.Formats.Texture.StandardImagePaths.GetOutputPath(_outputDir, relative, subDirectories);
+        return Core.Formats.Texture.StandardImagePaths.GetOutputPath(outputDir, relative, subDirectories);
     }
 
 }
