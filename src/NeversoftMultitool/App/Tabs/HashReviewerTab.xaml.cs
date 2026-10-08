@@ -1,4 +1,4 @@
-using Slfx77.Multitool.WinUI.Images;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Windows.ApplicationModel.DataTransfer;
@@ -6,12 +6,15 @@ using Windows.Storage.Pickers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.QbKey;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Media;
 using WinRT.Interop;
 
 namespace NeversoftMultitool;
 
-public sealed partial class HashReviewerTab : UserControl
+public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 {
     private const int PageSize = 10;
     private const string SessionFileName = "review_session.json";
@@ -30,6 +33,13 @@ public sealed partial class HashReviewerTab : UserControl
     private int _currentIndex = -1;
     private List<HashReviewEntry> _reviewQueue = [];
     private ReviewSession _session = new();
+    private readonly LatestOnlyJob _preview = new(1);
+    private readonly HashSet<Task> _previewRequests = [];
+    private long _previewRevision;
+    private long _inputRevision;
+    private bool _inputChanging;
+    private bool _disposed;
+    private Task? _disposal;
 
     public HashReviewerTab()
     {
@@ -40,8 +50,12 @@ public sealed partial class HashReviewerTab : UserControl
 
     private async void BuildsBrowse_Click(object sender, RoutedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (path == null || _disposed || !await RetirePreviewForInputAsync())
         {
             return;
         }
@@ -55,13 +69,17 @@ public sealed partial class HashReviewerTab : UserControl
 
     private async void CandidatesBrowse_Click(object sender, RoutedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         var picker = new FileOpenPicker();
         picker.FileTypeFilter.Add(".json");
         var hwnd = WindowNative.GetWindowHandle(MainWindow.Instance);
         InitializeWithWindow.Initialize(picker, hwnd);
 
         var file = await picker.PickSingleFileAsync();
-        if (file == null)
+        if (file == null || _disposed || !await RetirePreviewForInputAsync())
         {
             return;
         }
@@ -77,7 +95,7 @@ public sealed partial class HashReviewerTab : UserControl
 
     private void TryLoadAndStart()
     {
-        if (string.IsNullOrEmpty(_buildsDir) || string.IsNullOrEmpty(_candidatesPath))
+        if (_disposed || string.IsNullOrEmpty(_buildsDir) || string.IsNullOrEmpty(_candidatesPath))
         {
             return;
         }
@@ -203,6 +221,11 @@ public sealed partial class HashReviewerTab : UserControl
 
     private void NavigateToCurrentHash()
     {
+        if (_disposed || _inputChanging)
+        {
+            return;
+        }
+        InvalidatePreview();
         _candidatePage = 0;
         _candidateFilter = "";
         CandidateFilterText.Text = "";
@@ -255,6 +278,13 @@ public sealed partial class HashReviewerTab : UserControl
 
     private void UpdateCandidatesPage()
     {
+        if (_disposed || _reviewQueue.Count == 0 || _currentIndex < 0 || _currentIndex >= _reviewQueue.Count)
+        {
+            CandidatesListView.ItemsSource = null;
+            PrevPageButton.IsEnabled = false;
+            NextPageButton.IsEnabled = false;
+            return;
+        }
         var entry = _reviewQueue[_currentIndex];
         var allCandidates = entry.Candidates;
 
@@ -291,61 +321,190 @@ public sealed partial class HashReviewerTab : UserControl
         NextPageButton.IsEnabled = startIdx + PageSize < totalFiltered;
     }
 
+    /// <summary>Loads one captured texture request through Shared's bounded latest-only worker and image controls.</summary>
+    /// <param name="entry">The original selected hash row, retained solely for publication authority.</param>
+    /// <returns>Completion after lookup, publication and any accepted image-channel conversion have settled.</returns>
     private async Task LoadTexturePreviewAsync(HashReviewEntry entry)
     {
+        if (_disposed || _inputChanging)
+        {
+            return;
+        }
+        var revision = _previewRevision;
+        var buildsDir = _buildsDir;
+        var files = entry.Files.ToArray();
+        var hash = entry.HashValue;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _previewRequests.Add(completion.Task);
         try
         {
-            TexturePreview.Source = null;
-            TextureDimensionsText.Text = "";
-            NoPreviewIcon.Visibility = Visibility.Collapsed;
-
             // Mesh-only hashes can't be previewed as textures
             if (entry.Type == "mesh")
             {
-                NoPreviewIcon.Visibility = Visibility.Visible;
                 TextureDimensionsText.Text = "Mesh only";
                 return;
             }
 
-            if (entry.Files.Length == 0 || string.IsNullOrEmpty(_buildsDir))
+            if (files.Length == 0 || string.IsNullOrEmpty(buildsDir))
             {
-                NoPreviewIcon.Visibility = Visibility.Visible;
                 return;
             }
-
-            // Find all matching PSX files and try each until one decodes
-            var diagnostics = new List<string>();
-            var result = await Task.Run(() => TryExtractFromAllFiles(entry, diagnostics));
-
-            if (result == null)
+            TexturePreview.SetLoading(true);
+            await _preview.RunAsync(token =>
             {
-                NoPreviewIcon.Visibility = Visibility.Visible;
-                var fullDiag = string.Join("\n", diagnostics);
-                TextureDimensionsText.Text = diagnostics.Count switch
+                token.ThrowIfCancellationRequested();
+                var diagnostics = new List<string>();
+                // The existing lookup owns and closes each loose FileStream/BinaryReader inside this worker.
+                // It is synchronous: canceled in-flight parsing drains before this request releases its slot.
+                var pixels = PsxTextureReviewLookup.TryExtractFromAllFiles(buildsDir, files, hash, diagnostics);
+                token.ThrowIfCancellationRequested();
+                return (Pixels: pixels, Diagnostics: diagnostics.ToArray());
+            }, result =>
+            {
+                if (!IsCurrentPreview(entry, revision))
                 {
-                    0 => "No PSX files found",
-                    1 => diagnostics[0],
-                    _ => string.Join("; ", diagnostics)
-                };
-                TextureDimensionsText.SetValue(ToolTipService.ToolTipProperty, fullDiag);
-                return;
+                    return;
+                }
+                if (result.Pixels is not { } image)
+                {
+                    TexturePreview.Clear();
+                    var message = result.Diagnostics.Length == 0 ? "No PSX files found" : string.Join("; ", result.Diagnostics);
+                    TextureDimensionsText.Text = message;
+                    ToolTipService.SetToolTip(TextureDimensionsText, string.Join(Environment.NewLine, result.Diagnostics));
+                    return;
+                }
+                TexturePreview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
+                TextureDimensionsText.Text = $"{image.Width} x {image.Height}";
+            });
+            if (IsCurrentPreview(entry, revision))
+            {
+                await TexturePreview.ChannelUpdate;
+                if (IsCurrentPreview(entry, revision) && TexturePreview.ChannelError is { } channelError)
+                {
+                    TextureDimensionsText.Text = $"Preview failed: {channelError.Message}";
+                }
             }
-
-            var (rgba, width, height) = result.Value;
-            TexturePreview.Source = BitmapHelper.CreateFromRgba(width, height, rgba);
-            TextureDimensionsText.Text = $"{width} x {height}";
         }
         catch (Exception ex)
         {
-            NoPreviewIcon.Visibility = Visibility.Visible;
-            TextureDimensionsText.Text = $"Preview failed: {ex.Message}";
+            Trace.TraceError("Hash Reviewer preview failed: {0}", ex);
+            if (IsCurrentPreview(entry, revision))
+            {
+                TexturePreview.Clear();
+                TextureDimensionsText.Text = $"Preview failed: {ex.Message}";
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (IsCurrentPreview(entry, revision))
+                {
+                    TexturePreview.SetLoading(false);
+                }
+            }
+            finally
+            {
+                _previewRequests.Remove(completion.Task);
+                completion.TrySetResult();
+            }
         }
     }
 
-    private (byte[] Rgba, int Width, int Height)? TryExtractFromAllFiles(
-        HashReviewEntry entry, List<string> diagnostics)
+    /// <summary>Tests source and exact selection authority, including leaving and returning to the same hash.</summary>
+    /// <param name="entry">The original requested row.</param>
+    /// <param name="revision">The request's source-and-selection revision.</param>
+    /// <returns>Whether the request may still update the retained image view.</returns>
+    private bool IsCurrentPreview(HashReviewEntry entry, long revision) => !_disposed && !_inputChanging
+        && revision == _previewRevision && _currentIndex >= 0 && _currentIndex < _reviewQueue.Count
+        && ReferenceEquals(_reviewQueue[_currentIndex], entry);
+
+    /// <summary>Rejects old publication immediately while Shared retains any in-flight parser until it drains.</summary>
+    private void InvalidatePreview()
     {
-        return HashReviewerTextureLookup.TryExtractFromAllFiles(_buildsDir, entry, diagnostics);
+        _previewRevision++;
+        _preview.Cancel();
+        TexturePreview.Clear();
+        TextureDimensionsText.Text = string.Empty;
+        ToolTipService.SetToolTip(TextureDimensionsText, null);
+    }
+
+    /// <summary>Drains old loose-file readers and image conversions before accepting replacement tool inputs.</summary>
+    /// <returns>Whether the initiating input change still owns publication after the drain.</returns>
+    private async Task<bool> RetirePreviewForInputAsync()
+    {
+        var revision = ++_inputRevision;
+        _inputChanging = true;
+        IsEnabled = false;
+        try
+        {
+            InvalidatePreview();
+            await _preview.CancelAndDrainAsync();
+            await Task.WhenAll(_previewRequests.ToArray());
+            await TexturePreview.ChannelUpdate;
+            return !_disposed && revision == _inputRevision;
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Hash Reviewer input retirement failed: {0}", error);
+            if (!_disposed && revision == _inputRevision)
+            {
+                TextureDimensionsText.Text = $"Preview failed: {error.Message}";
+            }
+            return false;
+        }
+        finally
+        {
+            if (!_disposed && revision == _inputRevision)
+            {
+                _inputChanging = false;
+                IsEnabled = true;
+            }
+        }
+    }
+
+    /// <summary>Closes preview admission and awaits every accepted loose-file read before window resources retire.</summary>
+    /// <returns>The retained shutdown task; image cleanup failures may be retried without reopening admission.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposal is not null && !_disposal.IsFaulted && !_disposal.IsCanceled)
+        {
+            return new ValueTask(_disposal);
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposal = completion.Task;
+        _disposed = true;
+        _inputRevision++;
+        _previewRevision++;
+        IsEnabled = false;
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposal);
+    }
+
+    /// <summary>Completes the already-published shutdown marker after worker and native image cleanup attempts.</summary>
+    /// <param name="completion">The retained marker shared with window shutdown.</param>
+    /// <returns>Completion after all failures or success have been published to the marker.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        try { await _preview.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await Task.WhenAll(_previewRequests.ToArray()); }
+        catch (Exception error) { failures.Add(error); }
+        try
+        {
+            TexturePreview.Clear();
+            await TexturePreview.ChannelUpdate;
+        }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count > 0)
+        {
+            completion.TrySetException(new AggregateException("Hash Reviewer preview retirement failed.", failures));
+        }
+        else
+        {
+            completion.TrySetResult();
+        }
     }
 
     // ── Actions ─────────────────────────────────────────────────────────
