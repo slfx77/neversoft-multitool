@@ -8,15 +8,19 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-- Application runtime checkpoint: `5c851febc1997fbb0b17ea3980b631573b45bfe2`.
-- Latest runtime: `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
+- Application runtime checkpoint: `86d7a475496d903f068baf3d5ca43d1269080139`.
+- Latest runtime: `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
   (common DS output) and `c9fd68f5` (table adoption and Texture spacing).
 - Recorded Shared submodule: `52c3ca3765dbeb5a43dfae170124606eb5c7a185`.
+- Indexed VID1 playback reads packets on demand with inherited sprite state and
+  separate Shared video/audio cursors over the same retained handle. Full portable931/0,
+  Windows344/0;106 distinct cases pass, including real packet/pixel/PCM and seek checks.
+  One full parser census and live GUI acceptance remain open. [Indexed playback receipt](../../Multitool.Shared/docs/validation/nmt-vid1-indexed-playback-20261008.md).
 - VID1 native playback now uses Shared's bounded PCM stream over one session-owned
   scratch file, with streamed metadata/packet preparation and process cancellation.
   Full portable932/0, Windows345/0, 42 focused cases and one actual atvi sample/seek
   parity case pass. Desktop discovery timed out, so no new GUI acceptance is claimed.
-  Compressed video and decode-before-play latency remain open. [Separate VID1 receipt](../../Multitool.Shared/docs/validation/nmt-audio-streaming-20261008.md#vid1-playback-follow-up).
+  Compressed playback video is addressed above; decode-before-play latency remains open. [Separate VID1 receipt](../../Multitool.Shared/docs/validation/nmt-audio-streaming-20261008.md#vid1-playback-follow-up).
 - STR native playback now uses one sector of pending PCM and continuous predictor
   history. Full portable932/0, Windows345/0 and 39 focused cases pass without
   introduced findings. Existing Shared ownership and seek rounding are retained.
@@ -25,8 +29,8 @@ Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 - Bounded STR/XA and VID1 conversion audio: Full portable/test932/0,
   Windows345/0, 97 focused passes and 11 explicit corpus cases unrun. Six real
   WAV outputs match the preceding payload byte-for-byte. New analyzer findings
-  are resolved; existing debt remains. VID1 playback PCM is addressed above; compressed VID1
-  video and broader GUI/encoder retirement remain open.
+  are resolved; existing debt remains. VID1 playback PCM and compressed video are addressed above; broader GUI/encoder
+  retirement remains open.
   [Audio receipt](../../Multitool.Shared/docs/validation/nmt-audio-streaming-20261008.md).
 - STR conversion final Full portable/test932/0, Windows345/0 and43 focused
   cases pass, without changed-file findings. This increment has no new GUI
@@ -50,9 +54,10 @@ revalidates every earlier component at the latest pin.
 
 | Component | Implementation and integration | Acceptance |
 | --- | --- | --- |
-| VID1 native playback PCM | Committed `5c851feb`: Shared seekable PCM over owned scratch, bounded packet preparation and process retirement; original first-track/sample/seek policy retained. | 42 focused plus one real atvi sample/seek parity case pass; Full portable932/0, Windows345/0; no new findings. Desktop helper unavailable; loaded GUI checks, compressed video and preparation latency remain open. |
+| VID1 indexed playback video | Committed `86d7a475`: original codec and queue read indexed packets through Shared retained ranges; sprite inheritance, B-frame order, seek and input ownership preserved. | 106 distinct passes; Full portable931/0, Windows344/0; no new findings. Full parser census and live GUI A/V/retirement remain open; audio preparation latency and eager conversion are separate. |
+| VID1 native playback PCM | Committed `5c851feb`: Shared seekable PCM over owned scratch, bounded packet preparation and process retirement; original first-track/sample/seek policy retained. | 42 focused plus one real atvi sample/seek parity case pass; Full portable932/0, Windows345/0; no new findings. Desktop helper unavailable; loaded GUI checks and preparation latency remain open; compressed video is addressed above. |
 | STR native playback PCM | Committed `0ac4a9db`: bounded sector cursor in the existing Shared decoded-media adapter, header-only admission and exact replay history. | 39 focused passes; Full portable932/0, Windows345/0; no introduced findings. Actual loaded GUI A/V checks remain open; seeks deliberately replay from origin. |
-| Conversion audio buffering and process cancellation | Committed `87d829dc`: STR/XA sector decoding and VID1 packet streaming; existing Shared process runner and caller cancellation. Language/channel policy and successful outputs retained. | 97 focused passes; Full portable932/0, Windows345/0; six actual WAVs byte-identical. VID1 playback PCM is covered above; compressed VID1 video, malformed-XA legacy buffering and loaded GUI races remain open. |
+| Conversion audio buffering and process cancellation | Committed `87d829dc`: STR/XA sector decoding and VID1 packet streaming; existing Shared process runner and caller cancellation. Language/channel policy and successful outputs retained. | 97 focused passes; Full portable932/0, Windows345/0; six actual WAVs byte-identical. VID1 playback PCM and compressed video are covered above; malformed-XA legacy buffering and loaded GUI races remain open. |
 | STR conversion/probe buffering | Committed `fe196a9b`: one retained sector reader, metadata scan and frame-by-frame pipe delivery replace whole-input/all-frame materialization. Existing output policy and XA channel selection remain. | 43 focused passes; Full portable/test932/0 and Windows345/0. Conversion audio is covered by `87d829dc` above; playback is covered by `0ac4a9db` above; live encoder-retirement races and wider real-game A/V acceptance remain. |
 | Models/Levels conversion batch | Committed `e0527d8b`: `MeshConverterTabBatchRunner.ConvertAsync` reuses Shared sequencing through `MeshConversionBatchOperation`, retaining confirmed per-occurrence outcomes and reconciling original rows before queued-update retirement. Existing source leases, conversion service and PNG/GIF paths remain. | Full portable933/0, Windows346/0 and12 focused cases pass. Late cancellation, mixed errors, zero outputs, foreign cancellation and observer failure are covered in the portable adapter; forced GUI dispatcher/source-replacement and destination-picker acceptance remain open. [Receipt](../../Multitool.Shared/docs/validation/nmt-mesh-batch-20261008.md). |
 
@@ -70,7 +75,7 @@ limits; they are the references for the concise route map below.
 | Assets / Textures | Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
 | Assets / Bitmaps | Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
 | Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs. | Broader artwork/archive/codec coverage, large-batch cancellation and existing whole-payload/PCM paths. |
-| Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; remaining compressed VID1 video and decode-before-play latency; VID1 PCM now uses a retained bounded stream. Malformed XA retains compatibility buffering. |
+| Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner, gallery/search/cache, source leases and export-action ownership; eligible static DDM uses Shared native preview/inspection, including retained archive identities. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Richer native admission, materials/animation, non-DDM and actor artwork, and compatibility-viewer retirement remain on the fidelity track. |
 | Maps / Levels | Reuses the mesh scanner, browser/thumbnail adapter and retained export ownership; existing level interpretation and compatibility views remain usable. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Native world/map presentation, inspection and richer capture are not completed by the common browser adoption. Actual Levels and wider export checks remain open. |
 | Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; shared image preview for Hash Reviewer. Independent inputs remain separate from Explore. | Loaded picker/cancellation acceptance; legacy archive extractors still reopen physical paths and are not immutable input snapshots. Hash Reviewer loaded-input acceptance remains constrained by the separate picker process. |
