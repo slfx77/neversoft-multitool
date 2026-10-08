@@ -37,7 +37,7 @@ public sealed class Vid1DecodedMediaDecoderTests(TestPaths paths)
 
         foreach (var ordinal in new[] { 8, 1 })
         {
-            Assert.Equal(ordinal, expected.SeekToEmissionOrdinal(ordinal));
+            Assert.Equal(ordinal, expected.SeekToEmissionOrdinal(ordinal, cancellationToken: TestContext.Current.CancellationToken));
             await decoder.SeekAsync(new DecodedMediaSeekRequest(
                 TimeSpan.FromSeconds((ordinal + 0.25) / file.FrameRate), decoder.Selection), token);
             var legacy = Assert.IsType<Vid1DecodedBgraFrame>(expected.DecodeNextFrame(token));

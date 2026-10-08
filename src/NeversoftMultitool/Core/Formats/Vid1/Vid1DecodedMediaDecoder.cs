@@ -3,11 +3,12 @@ using Slfx77.Multitool.Core.Media;
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
 /// <summary>Owns the original VID1 presentation codec, bounded decode-ahead queue and optional first-track PCM.</summary>
-/// <remarks>The shared session serializes calls. Compressed video retains its existing whole-input representation;
+/// <remarks>The shared session serializes calls. Compressed video may be indexed over a retained stream;
 /// PCM is read from a bounded seekable source. Video work drains before audio and input prerequisites retire.</remarks>
 internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
 {
-    private readonly Vid1VideoFile _file;
+    private readonly double _frameRate;
+    private readonly int _frameCount;
     private readonly Vid1DecodeQueue _queue;
     private readonly MediaInputOwner _owner;
     private readonly ISeekableAudioSource? _audio;
@@ -33,14 +34,55 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
         IReadOnlyList<DecodedMediaTrack>? unsupportedAudioTracks = null, IAsyncDisposable? inputOwner = null,
         Vid1DecoderOptions? options = null, TimeProvider? timeProvider = null,
         long maximumBufferBytes = 128 * 1024 * 1024)
+        : this(GetHeader(file), file.Variant,
+            () => new Vid1BgraPresentationFrameProvider(file, enableSeekAnchors: true,
+                options: options ?? Vid1DecoderOptions.Capture()),
+            audio, unsupportedAudioTracks, inputOwner, timeProvider, maximumBufferBytes)
     {
-        ArgumentNullException.ThrowIfNull(file);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(file.FrameCount);
-        if (!double.IsFinite(file.FrameRate) || file.FrameRate <= 0)
+    }
+
+    /// <summary>Starts bounded video reads over a borrowed indexed source; ownership transfers only after construction succeeds.</summary>
+    /// <param name="source">The complete header census and random-access reader over retained compressed input.</param>
+    /// <param name="audio">Optional frame-zero PCM, with its final frame count available before this decoder is published.</param>
+    /// <param name="unsupportedAudioTracks">Present audio occurrences whose decoder is unavailable.</param>
+    /// <param name="inputOwner">Owns the borrowed video range and its input prerequisites, released after video and audio retire.</param>
+    /// <param name="options">One immutable diagnostic setting snapshot shared across related decoder reopens.</param>
+    /// <param name="timeProvider">Clock used only for the existing startup readiness deadline.</param>
+    /// <param name="maximumBufferBytes">Output slots plus recovery-image budget, without resizing frames.</param>
+    internal Vid1DecodedMediaDecoder(Vid1VideoStream source, ISeekableAudioSource? audio = null,
+        IReadOnlyList<DecodedMediaTrack>? unsupportedAudioTracks = null, IAsyncDisposable? inputOwner = null,
+        Vid1DecoderOptions? options = null, TimeProvider? timeProvider = null,
+        long maximumBufferBytes = 128 * 1024 * 1024)
+        : this(source?.Header ?? throw new ArgumentNullException(nameof(source)), source.Variant,
+            () => new Vid1BgraPresentationFrameProvider(source.Header, source.ReadFrame, source.GetSeekFrameInfo,
+                enableSeekAnchors: true, options: options ?? Vid1DecoderOptions.Capture()),
+            audio, unsupportedAudioTracks, inputOwner, timeProvider, maximumBufferBytes)
+    {
+    }
+
+    /// <summary>Validates both track descriptions before allocating codec planes or starting the shared retirement chain.</summary>
+    /// <param name="header">Original video dimensions, frame count and rational timing.</param>
+    /// <param name="variant">The original filename/container variant classification.</param>
+    /// <param name="createProvider">Creates codec state only after every admission check succeeds.</param>
+    /// <param name="audio">Optional first-track PCM source transferred on successful construction.</param>
+    /// <param name="unsupportedAudioTracks">Distinct unavailable audio occurrences and their reasons.</param>
+    /// <param name="inputOwner">Borrowed-input prerequisites retired after both decode paths.</param>
+    /// <param name="timeProvider">The existing startup readiness clock.</param>
+    /// <param name="maximumBufferBytes">The original decoded-frame allocation budget.</param>
+    private Vid1DecodedMediaDecoder(Vid1VideoHeader header, Vid1VideoVariant variant,
+        Func<Vid1BgraPresentationFrameProvider> createProvider, ISeekableAudioSource? audio,
+        IReadOnlyList<DecodedMediaTrack>? unsupportedAudioTracks, IAsyncDisposable? inputOwner,
+        TimeProvider? timeProvider, long maximumBufferBytes)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(header.FrameCount);
+        var frameRate = header.FrameRateDenominator > 0
+            ? header.FrameRateNumerator / (double)header.FrameRateDenominator
+            : 0;
+        if (!double.IsFinite(frameRate) || frameRate <= 0)
         {
-            throw new ArgumentException("VID1 playback requires a finite positive frame rate.", nameof(file));
+            throw new ArgumentException("VID1 playback requires a finite positive frame rate.", nameof(header));
         }
-        Vid1DecodeQueue.AdmitFrameBytes(file.Width, file.Height, maximumBufferBytes);
+        Vid1DecodeQueue.AdmitFrameBytes(header.Width, header.Height, maximumBufferBytes);
         if (audio is not null)
         {
             _audioSampleRate = audio.SampleRate;
@@ -62,9 +104,9 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
         }
         var tracks = new List<DecodedMediaTrack>
         {
-            new("video:0", DecodedMediaKind.Video, "vid1", true, Revision: file.Variant.ToString(),
-                Video: new DecodedVideoFormat(file.Width, file.Height, file.Width, file.Height,
-                    NominalFrameRate: (file.FrameRateNumerator, file.FrameRateDenominator)))
+            new("video:0", DecodedMediaKind.Video, "vid1", true, Revision: variant.ToString(),
+                Video: new DecodedVideoFormat(header.Width, header.Height, header.Width, header.Height,
+                    NominalFrameRate: (header.FrameRateNumerator, header.FrameRateDenominator)))
         };
         if (audio is not null)
         {
@@ -84,20 +126,20 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
                 tracks.Add(track);
             }
         }
-        Description = new DecodedMediaDescription(tracks.AsReadOnly(), TimeSpan.Zero, file.Duration,
+        Description = new DecodedMediaDescription(tracks.AsReadOnly(), TimeSpan.Zero, TimeSpan.FromSeconds(header.FrameCount / frameRate),
             DecodedMediaSeekKind.Indexed);
         Selection = new DecodedMediaTrackSelection("video:0", audio is null ? null : "audio:0");
-        _file = file;
+        _frameRate = frameRate;
+        _frameCount = header.FrameCount;
         _audio = audio;
-        var provider = new Vid1BgraPresentationFrameProvider(file, enableSeekAnchors: true,
-            options: options ?? Vid1DecoderOptions.Capture());
-        _queue = new Vid1DecodeQueue(file.Width, file.Height, file.FrameCount, file.FrameRate,
+        var provider = createProvider();
+        _queue = new Vid1DecodeQueue(header.Width, header.Height, header.FrameCount, frameRate,
             (destination, token) => provider.TryDecodeNextFrame(destination.Span, out _, token),
             (target, token) =>
             {
                 // A canceled macroblock can leave the active reference planes partial; saved completed anchors remain valid.
                 provider.Reset();
-                var actual = provider.SeekToEmissionOrdinal(target, () => token.IsCancellationRequested);
+                var actual = provider.SeekToEmissionOrdinal(target, () => token.IsCancellationRequested, token);
                 token.ThrowIfCancellationRequested();
                 return actual;
             }, timeProvider, maximumBufferBytes);
@@ -111,6 +153,16 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
             owners.Add(inputOwner);
         }
         _owner = new MediaInputOwner([.. owners]);
+    }
+
+    /// <summary>Adapts an eager document's metadata without allocating codec state or transferring its input ownership.</summary>
+    /// <param name="file">The existing parsed document, required before constructing the provider factory.</param>
+    /// <returns>The exact original video dimensions and timing.</returns>
+    private static Vid1VideoHeader GetHeader(Vid1VideoFile file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return new Vid1VideoHeader(file.Width, file.Height, file.FrameCount,
+            file.FrameRateNumerator, file.FrameRateDenominator);
     }
 
     /// <summary>The original video variant and every provided supported or unavailable audio occurrence.</summary>
@@ -209,12 +261,12 @@ internal sealed class Vid1DecodedMediaDecoder : IDecodedMediaDecoder
         {
             throw new NotSupportedException("The requested VID1 track selection is unavailable.");
         }
-        var target = (int)Math.Clamp(Math.Floor(request.Position.TotalSeconds * _file.FrameRate), 0, _file.FrameCount - 1);
+        var target = (int)Math.Clamp(Math.Floor(request.Position.TotalSeconds * _frameRate), 0, _frameCount - 1);
         _faulted = true;
         try
         {
             var actual = await _queue.SeekAsync(target, cancellationToken).ConfigureAwait(false);
-            var position = TimeSpan.FromSeconds(actual / _file.FrameRate);
+            var position = TimeSpan.FromSeconds(actual / _frameRate);
             if (_audio is not null)
             {
                 var bytes = checked(GetAudioFrameCount() * _audioFrameBytes);

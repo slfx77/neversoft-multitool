@@ -5,6 +5,14 @@ namespace NeversoftMultitool.Core.Formats.Vid1;
 
 public sealed class Vid1VideoFile
 {
+    /// <summary>The bounded VIDD prefix sufficient for every currently supported frame-header field.</summary>
+    /// <remarks>
+    /// The grammar needs at most 12 chunk/seed bytes, 128 bytes for two 64-entry matrices,
+    /// 12 rounded-up bytes for three sprite trajectories, and 11 rounded-up control/state/alignment bytes.
+    /// This conservative 163-byte bound fits within 512; compressed packet sizes remain unrestricted by this prefix.
+    /// </remarks>
+    internal const int MaximumFrameHeaderBytes = 512;
+
     private const int HeadChildOffset = 0x0C;
     private const int FrameChildOffset = 0x20;
     private const int ViddFlagSeedOffset = 4;
@@ -222,6 +230,35 @@ public sealed class Vid1VideoFile
         if (chunk.Tag != "VIDD") throw new InvalidDataException("VIDD chunk is missing.");
         if (!TryParseVideoFrame(frameChunk, chunk, frameIndex, ref spritePointCount, ref spriteWarpAccuracy,
                 out var frame, out error)) throw new InvalidDataException(error);
+        return frame;
+    }
+
+    /// <summary>Reads the complete supported header from an extent-checked prefix without loading the compressed packet.</summary>
+    /// <param name="prefix">Exactly the first min(declared VIDD size, MaximumFrameHeaderBytes) bytes, including its original header.</param>
+    /// <param name="frameIndex">Original decode-order index.</param>
+    /// <param name="spritePointCount">Inherited sprite-point state, updated exactly as by the full frame parser.</param>
+    /// <param name="spriteWarpAccuracy">Inherited sprite accuracy, including changes before a partial-header failure.</param>
+    /// <returns>The existing parsed frame shape with only prefix-sized payload windows; callers retain header metadata only.</returns>
+    /// <exception cref="InvalidDataException">The supplied prefix does not match a valid declared VIDD extent.</exception>
+    internal static Vid1VideoFrame ReadFrameHeaderPrefix(byte[] prefix, int frameIndex,
+        ref int? spritePointCount, ref int? spriteWarpAccuracy)
+    {
+        ArgumentNullException.ThrowIfNull(prefix);
+        if (prefix.Length < 16 || !prefix.AsSpan(0, 4).SequenceEqual("VIDD"u8))
+        {
+            throw new InvalidDataException("VIDD header prefix is missing or truncated.");
+        }
+        var size = ReadUInt32BigEndian(prefix, 4);
+        if (size > int.MaxValue || prefix.Length != Math.Min((int)size, MaximumFrameHeaderBytes))
+        {
+            throw new InvalidDataException("VIDD header prefix does not match its declared extent.");
+        }
+        var chunk = new Vid1Chunk("VIDD", 0, prefix.Length, prefix.Length);
+        if (!TryParseVideoFrame(prefix, chunk, frameIndex, ref spritePointCount, ref spriteWarpAccuracy,
+                out var frame, out var error))
+        {
+            throw new InvalidDataException(error);
+        }
         return frame;
     }
 

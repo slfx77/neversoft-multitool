@@ -1,11 +1,11 @@
-using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
 /// <summary>Admits original VID1 bytes to the existing game codec and its portable decode-ahead owner.</summary>
-/// <remarks>Compressed video retains its original materialized representation. First-track audio is prepared on disk
+/// <remarks>Compressed video uses indexed reads over a retained source handle. First-track audio is prepared on disk
 /// and read through Shared's bounded PCM cursor; cancellation drains preparation before source retirement.
 /// One options snapshot is reused by every open through this provider, including independent analysis reopens.</remarks>
 internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
@@ -49,14 +49,11 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
                 retained = null;
                 return null;
             }
-            if (stream.Length > Array.MaxLength)
-            {
-                throw new NotSupportedException("VID1 input exceeds the existing whole-file parser's addressable array.");
-            }
-            var data = new byte[(int)stream.Length];
-            stream.Position = 0;
-            await stream.ReadExactlyAsync(data, cancellationToken).ConfigureAwait(false);
-            var prepared = await Task.Run(() => CreateAsync(input, data, stream, cancellationToken), cancellationToken).ConfigureAwait(false);
+            var videoCursor = new ReadOnlyFileRangeStream(stream.SafeFileHandle, 0, stream.Length);
+            retained = new MediaInputOwner(videoCursor, stream);
+            var sourceOwner = retained;
+            var prepared = await Task.Run(() => CreateAsync(input, videoCursor, stream, sourceOwner,
+                cancellationToken), cancellationToken).ConfigureAwait(false);
             decoder = prepared.Decoder;
             retained = decoder;
             if (prepared.Audio is { } audio)
@@ -91,24 +88,22 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
 
     /// <summary>Captures metadata and establishes complete retirement ownership before audio preparation creates files.</summary>
     /// <param name="input">The original filename context and retained prepared path.</param>
-    /// <param name="data">One captured complete VID1 input.</param>
+    /// <param name="videoCursor">Independent positional-read cursor over the same protected file handle.</param>
+    /// <param name="audioCursor">Original file cursor used for metadata and first-track preparation.</param>
     /// <param name="sourceOwner">The protected read handle borrowed for metadata and transferred after construction succeeds.</param>
     /// <param name="cancellationToken">Cancels metadata scanning and executable discovery.</param>
     /// <returns>The owning decoder and optional unprepared audio source with its resolved decoder executable.</returns>
     private async Task<(Vid1DecodedMediaDecoder Decoder, Vid1PreparedAudio? Audio, string? Ffmpeg)> CreateAsync(
-        MediaDecoderInput input, byte[] data, FileStream sourceOwner,
+        MediaDecoderInput input, Stream videoCursor, FileStream audioCursor, IAsyncDisposable sourceOwner,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!Vid1VideoFile.TryParse(data, input.OriginalFileName, out var file, out var videoError))
-        {
-            throw new InvalidDataException(videoError);
-        }
+        var video = Vid1VideoStream.Open(videoCursor, input.OriginalFileName, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         IReadOnlyList<Vid1AudioExtractor.Vid1AudioProbeResult> audioTracks = [];
         var audioError = string.Empty;
-        if (HasAudioHeader(data, cancellationToken) &&
-            !Vid1AudioExtractor.TryProbeTracks(sourceOwner, out audioTracks, out audioError, cancellationToken))
+        if (video.HasAudio &&
+            !Vid1AudioExtractor.TryProbeTracks(audioCursor, out audioTracks, out audioError, cancellationToken))
         {
             throw new InvalidDataException(audioError);
         }
@@ -139,7 +134,7 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         }
         try
         {
-            return (new Vid1DecodedMediaDecoder(file!, audio, unavailable, sourceOwner, _options), audio, ffmpeg);
+            return (new Vid1DecodedMediaDecoder(video, audio, unavailable, sourceOwner, _options), audio, ffmpeg);
         }
         catch
         {
@@ -149,40 +144,5 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             }
             throw;
         }
-    }
-
-    /// <summary>Distinguishes an absent soundtrack from a malformed present AUDH without interpreting extractor diagnostics.</summary>
-    /// <param name="data">Bytes already admitted by the existing complete video parser.</param>
-    /// <param name="cancellationToken">Cancels bounded HEAD-child scanning.</param>
-    /// <returns>Whether an actual extent-checked AUDH child is present.</returns>
-    private static bool HasAudioHeader(byte[] data, CancellationToken cancellationToken)
-    {
-        var head = checked((int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4)));
-        var end = checked(head + (int)BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(head + 4)));
-        var offset = checked(head + 12);
-        while (offset < end)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var remaining = data.AsSpan(offset, end - offset);
-            if (remaining.IndexOfAnyExcept((byte)0) < 0)
-            {
-                return false;
-            }
-            if (remaining.Length < 8)
-            {
-                throw new InvalidDataException("VID1 HEAD child header is truncated.");
-            }
-            var size = BinaryPrimitives.ReadUInt32BigEndian(remaining[4..]);
-            if (size < 8 || size > remaining.Length)
-            {
-                throw new InvalidDataException("VID1 HEAD child extends beyond its declared container.");
-            }
-            if (remaining[..4].SequenceEqual("AUDH"u8))
-            {
-                return true;
-            }
-            offset += (int)size;
-        }
-        return false;
     }
 }

@@ -172,7 +172,7 @@ internal static class Vid1PosterReader
     /// <param name="end">Exclusive parent extent.</param>
     /// <param name="token">Cancellation for reads.</param>
     /// <returns>True only when the complete remaining extent is zero.</returns>
-    private static bool StartsZeroPadding(Stream source, long offset, long end, CancellationToken token)
+    internal static bool StartsZeroPadding(Stream source, long offset, long end, CancellationToken token)
     {
         Span<byte> prefix = stackalloc byte[8];
         ReadAt(source, offset, prefix, token);

@@ -38,7 +38,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         foreach (var target in new[] { 3, 4, 5 })
         {
             var provider = new Vid1BgraPresentationFrameProvider(file, true);
-            Assert.Equal(target, provider.SeekToEmissionOrdinal(target));
+            Assert.Equal(target, provider.SeekToEmissionOrdinal(target, cancellationToken: TestContext.Current.CancellationToken));
 
             var actual = DecodeRemaining(provider, file);
             Assert.Equal(expected.Count - target, actual.Count);
@@ -73,7 +73,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         // Backward, forward, and to-start seeks must all land on identical pixels.
         foreach (var target in new[] { 10, 35, 0, 22 })
         {
-            var resumed = provider.SeekToEmissionOrdinal(target);
+            var resumed = provider.SeekToEmissionOrdinal(target, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(target, resumed);
 
             for (var i = target; i < Math.Min(target + 3, LinearFrames); i++)
@@ -113,7 +113,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         // below-first-anchor fallback (intra-frame restart / stream reset).
         foreach (var target in new[] { 95, 125, 10 })
         {
-            var resumed = provider.SeekToEmissionOrdinal(target);
+            var resumed = provider.SeekToEmissionOrdinal(target, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(target, resumed);
 
             for (var i = target; i < Math.Min(target + 3, linearFrames); i++)
@@ -133,7 +133,7 @@ public sealed class Vid1SeekTests(TestPaths paths)
         Assert.True(Vid1VideoFile.TryParse(vidPath, out var file, out _));
 
         var provider = new Vid1BgraPresentationFrameProvider(file!, true);
-        Assert.Equal(-1, provider.SeekToEmissionOrdinal(int.MaxValue));
+        Assert.Equal(-1, provider.SeekToEmissionOrdinal(int.MaxValue, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     private static List<(int FrameIndex, byte[] Bgra)> DecodeRemaining(
