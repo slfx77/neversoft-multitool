@@ -124,7 +124,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             "SWAV" or "STRM" or "HWAS" => NdsAudioDecoder.ConvertToWav(path, output),
             "SND" => Thug2PcSndDecoder.ConvertToWav(path, output),
             "PSS" => PssAudioExtractor.ConvertToWav(path, output),
-            "VID" => Vid1AudioExtractor.ConvertToWav(path, output),
+            "VID" => Vid1AudioExtractor.ConvertToWav(path, output, trackIndex: null, cancellationToken: cancellationToken),
             "AT3" => At3Decoder.ConvertToWav(path, output, cancellationToken),
             "KAT" => KatExtractor.ExtractToWav(path, output),
             _ => null
@@ -156,7 +156,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                 LatePlatformAudio.ConvertToWav(data, request.FileName, stem, output, cancellationToken),
             "PSS" => PssAudioExtractor.ConvertToWav(data, stem, output),
             "PMF" => PsmfAudioExtractor.ConvertToWav(data, stem, output, cancellationToken),
-            "VID" => Vid1AudioExtractor.ConvertToWav(data, stem, output),
+            "VID" => Vid1AudioExtractor.ConvertToWav(data, stem, output, trackIndex: null, cancellationToken: cancellationToken),
             "FSB3" => Fsb3AudioBank.ConvertToWav(data, stem, output, cancellationToken),
             "KAT" => KatExtractor.ExtractToWav(data, stem, output),
             "SEQ" => SeqExtractor.ConvertToWav(request.Source, data, stem, output, cancellationToken),
