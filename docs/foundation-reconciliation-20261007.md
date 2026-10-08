@@ -1,5 +1,8 @@
 # Foundation adoption and retained media sources
 
+Latest component: structured script details, runtime `0da56cbb` (October 8).
+The dated component sections below retain their original verification boundaries.
+
 October 7, 2026. This checkpoint continues the six-milestone program and TB1–TB6.
 Neversoft is the active consumer; AWE's common implementation handoff is retained,
 with its deferred GUI, fidelity, quality and release requirements still open.
@@ -439,9 +442,64 @@ debt remains. No desktop input, WSL, backups, payload copies or publication.
 
 ## Next work
 
-Continue structured script presentation and the separate Shared/AWE catalog cleanup
+Continue sortable-header live localization and the separate Shared/AWE catalog cleanup
 retry follow-up recorded above, followed by
 remaining common operations and native scenes. Advanced AWE animation and deferred
 GUI/quality/platform/release checks remain independent open work. The four original
 staged deletions and unrelated source/research/README edits remain preserved.
 This checkpoint does not complete NMT or the six-milestone program.
+
+## Structured script details - October 8
+
+Runtime `0da56cbb929ad8b6698d67098318154be029c598` adopts the existing Shared
+`StructuredDocument` and native `StructuredDetailsView` at unchanged exact pin
+`dda6172340450a5c3567286904547b7ebc09a0a3`. The two private detail presenter/view
+classes and their duplicated XAML are removed. A portable NMT adapter retains
+TRG properties, positions, angles, commands, raw hex and links, and QB summary,
+item fields and exact decompiled source. Declared TRG node counts remain distinct
+from parsed occurrence counts.
+
+References use the retained snapshot generation, exact file occurrence and original
+node ordinal. Missing and duplicate declared TRG IDs remain explicit nonnavigable
+references. Sorting cannot retarget a link. Preparation runs on the existing bounded
+latest-only worker; stale callbacks cannot publish. Parsed rows remain inspectable
+if complete-file decompilation fails. Language changes update copied display labels
+without rebuilding documents or changing source text. Export behavior is unchanged.
+
+| Check | Result |
+| --- | --- |
+| Full portable test-project build | 928 existing warnings, zero errors; application 311, tests 617 |
+| Full x64 Windows application build | 318 existing warnings, zero errors |
+| Focused portable tests | 92 passed, zero failed/skipped, including 12 new adapter cases |
+| Actual GUI checks | 11 passed on generated QB/TRG inputs; three screenshots reviewed |
+
+No final diagnostic names an owned source file. The first portable build's
+introduced analyzer findings and their repairs remain in its original log.
+GUI checks cover original counts/properties, missing references, exact navigation
+after sorting, invariant QB text, keyboard item selection, retained pseudo-localized
+details, malformed input and source refresh. The original system-language preference
+was restored and the owned GUI exited normally. The Windows picker is visible but
+not targetable through the current desktop helper; the existing startup-source
+argument loaded the fixture folder instead. This is not picker acceptance.
+
+An existing common-table defect is newly observed: sortable headers stay in English
+during a language change even though the new details update immediately. It remains
+open, along with broader theme/DPI, large/archived scripts, pending-decoder replacement,
+quality, platform and release checks. Synchronous parser/decompiler calls still do
+not cancel mid-call. Shared's explicit 65,536-row document admission remains; excess
+content reports a failure rather than silently truncating.
+
+Bounded evidence: `../../Multitool.Shared/TestOutput/nmt-reconciliation-20261007/`:
+`script-details-manifest.json`, `script-details-portable-final.log`,
+`script-details-windows.log`, `script-details-tests.log` and
+`script-details-gui/results.json`. The manifest records six current source hashes,
+two removed paths and three built payload hashes. The GUI fixture generator and
+150 bytes of encoded fixtures are retained with the results.
+
+Visuals: [TRG fields and links](../../Multitool.Shared/TestOutput/nmt-reconciliation-20261007/script-details-gui/trg-node.png),
+[retained pseudo-localized details](../../Multitool.Shared/TestOutput/nmt-reconciliation-20261007/script-details-gui/trg-pseudo.png),
+and [QB source](../../Multitool.Shared/TestOutput/nmt-reconciliation-20261007/script-details-gui/qb-source.png).
+
+Original staging, unrelated source and peer claims remain preserved. Shared/AWE
+catalog cleanup retries and the remaining consumer adoption/fidelity work continue
+separately. No WSL, backups, payload copies or publication occurred.
