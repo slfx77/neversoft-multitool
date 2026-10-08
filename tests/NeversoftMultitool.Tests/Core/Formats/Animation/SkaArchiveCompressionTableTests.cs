@@ -101,8 +101,9 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
             TestContext.Current.CancellationToken));
     }
 
+    /// <summary>Keeps a failed table lookup immutable per backend while an asynchronously opened catalog observes repaired tables.</summary>
     [Fact]
-    public void FileSystemFallback_IsOneBackendSnapshotAndReopenSeesARepairedBuild()
+    public async Task FileSystemFallback_IsOneBackendSnapshotAndReopenSeesARepairedBuild()
     {
         var qTable = new byte[2048];
         var tTable = new byte[2048];
@@ -121,7 +122,8 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         // Deferred probes from one open catalog must keep the table decision they
         // were validated with. Reopening is the explicit rescan boundary.
         Assert.Null(SkaArchiveCompressionTableResolver.TryResolve(source));
-        using var reopened = ArchiveAnimationCatalog.Open(
+        await using var reopened = new ArchiveAnimationCatalog();
+        await reopened.LoadAsync(
             fixture.ArchivePath,
             1,
             cancellationToken: TestContext.Current.CancellationToken);
@@ -186,24 +188,27 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
         Assert.True(discovered.MatchesSkeleton);
     }
 
+    /// <summary>Keeps a discovered clip readable until its asynchronously owned archive is retired.</summary>
     [Fact]
-    public void ArchiveAnimationCatalog_KeepsDeferredProbeReadableUntilDisposed()
+    public async Task ArchiveAnimationCatalog_KeepsDeferredProbeReadableUntilDisposed()
     {
         var bytes = BuildUncompressedPlatformClip();
         using var fixture = OpenWad(("anims/idle.ska.ps2", bytes));
-        var catalog = ArchiveAnimationCatalog.Open(
+        await using var catalog = new ArchiveAnimationCatalog();
+        await catalog.LoadAsync(
             fixture.ArchivePath,
             1,
             cancellationToken: TestContext.Current.CancellationToken);
         var probe = Assert.Single(catalog.Probes);
 
         Assert.Equal(bytes, probe.Source.ReadBytes());
-        catalog.Dispose();
+        await catalog.DisposeAsync();
         Assert.ThrowsAny<Exception>(() => probe.Source.ReadBytes());
     }
 
+    /// <summary>Discovers all 463 known corpus clips using the verified build tables and the owning asynchronous catalog.</summary>
     [CorpusFact]
-    public void ThawXenPermArchive_UsesPinnedBuildTableAndDiscoversAll463Clips()
+    public async Task ThawXenPermArchive_UsesPinnedBuildTableAndDiscoversAll463Clips()
     {
         var pakPath = paths.FindSampleFiles(ThawXenBuild, "perm_anims.pak.xen")
             .SingleOrDefault(path => path.Replace('\\', '/').Contains(
@@ -217,12 +222,13 @@ public sealed class SkaArchiveCompressionTableTests(TestPaths paths)
 
         Assert.Equal(
             "07C5975374246679DD72C8CD1162C00AB01EF93C20342DBB385F710F5ACDD876",
-            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(qPath))));
+            Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(qPath, TestContext.Current.CancellationToken))));
         Assert.Equal(
             "504C8D229389C48841E2013DDDC586765652FE65191EE53A99908F9B07B33548",
-            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tPath))));
+            Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(tPath, TestContext.Current.CancellationToken))));
 
-        using var catalog = ArchiveAnimationCatalog.Open(
+        await using var catalog = new ArchiveAnimationCatalog();
+        await catalog.LoadAsync(
             pakPath,
             null,
             cancellationToken: TestContext.Current.CancellationToken);

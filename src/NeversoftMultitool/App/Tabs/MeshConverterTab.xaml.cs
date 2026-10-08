@@ -112,7 +112,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             _operationCoordinator.Dispose);
         _animExporter = new MeshConverterTabAnimationExporter(
             _operationCoordinator,
-            _animPanel.AcquireSourceLeases,
+            _animPanel.AcquireSourceLeasesAsync,
             () => _disposed);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
@@ -1535,57 +1535,74 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         UpdateRenderButtons();
     }
 
+    /// <summary>Loads a source-owned animation and reports preview or cleanup failures without escaping an event handler.</summary>
+    /// <param name="character">The original character row retained by the preview request.</param>
+    /// <param name="entry">The selected deferred animation and its original catalog identity.</param>
+    /// <param name="expectedTargetRig">The rig captured before any asynchronous work.</param>
+    /// <param name="preserveCamera">Whether a compatible current preview keeps its camera pose.</param>
+    /// <returns>Completion after preview work and the caller-side source lease release.</returns>
     private async Task LoadAnimationPreviewAsync(
         MeshFileEntry character,
         AnimationListEntry entry,
         XbxSkeletonSelection? expectedTargetRig,
         bool preserveCamera = false)
     {
-        // This method runs synchronously until its first await, so the source is
-        // pinned before a selection/reset event can dispose its archive catalog.
-        using var sourceLeases = _animPanel.AcquireSourceLeases([entry.Probe]);
-        ClearActiveAnimation();
+        try
+        {
+            // This method runs synchronously until its first await, so the source is
+            // pinned before a selection/reset event can dispose its archive catalog.
+            await using var sourceLeases = await _animPanel.AcquireSourceLeasesAsync([entry.Probe]);
+            ClearActiveAnimation();
 
-        if (_preview == null)
-        {
-            return;
-        }
+            if (_preview == null)
+            {
+                return;
+            }
 
-        if (!IsCurrentSelectedEntryState(character, expectedTargetRig))
-        {
-            return;
-        }
+            if (!IsCurrentSelectedEntryState(character, expectedTargetRig))
+            {
+                return;
+            }
 
-        if (!entry.MatchesSkeleton)
-        {
-            ModelViewer.SetError(entry.MismatchTooltip);
-            return;
-        }
+            if (!entry.MatchesSkeleton)
+            {
+                ModelViewer.SetError(entry.MismatchTooltip);
+                return;
+            }
 
-        entry.IsActive = true;
-        var sourceRig = _animPanel.SourceRig;
-        var groups = await _preview.LoadPreviewAsync(
-            character,
-            entry.Probe,
-            GetVisibilityOverridesSnapshot(character),
-            preserveCamera,
-            sourceRig,
-            OneShotCheckBox.IsChecked == true,
-            expectedTargetRig);
-        if (!IsCurrentSelectedEntryState(character, expectedTargetRig) ||
-            !ReferenceEquals(_animPanel.Character, character) ||
-            !ReferenceEquals(_animPanel.SourceRig, sourceRig))
-        {
-            return;
-        }
+            entry.IsActive = true;
+            var sourceRig = _animPanel.SourceRig;
+            var groups = await _preview.LoadPreviewAsync(
+                character,
+                entry.Probe,
+                GetVisibilityOverridesSnapshot(character),
+                preserveCamera,
+                sourceRig,
+                OneShotCheckBox.IsChecked == true,
+                expectedTargetRig);
+            if (!IsCurrentSelectedEntryState(character, expectedTargetRig) ||
+                !ReferenceEquals(_animPanel.Character, character) ||
+                !ReferenceEquals(_animPanel.SourceRig, sourceRig))
+            {
+                return;
+            }
 
-        if (groups != null)
-        {
-            ApplyVisibilityGroups(character, groups);
+            if (groups != null)
+            {
+                ApplyVisibilityGroups(character, groups);
+            }
+            else if (ReferenceEquals(_visibilityEntry, character))
+            {
+                VisibilityGroupsStatusText.Text = "Visibility groups unavailable for this preview.";
+            }
         }
-        else if (ReferenceEquals(_visibilityEntry, character))
+        catch (Exception error)
         {
-            VisibilityGroupsStatusText.Text = "Visibility groups unavailable for this preview.";
+            System.Diagnostics.Trace.TraceError("Animation preview or input retirement failed: {0}", error);
+            if (IsCurrentSelectedEntryState(character, expectedTargetRig))
+            {
+                ModelViewer.SetError($"Animation preview failed: {error.Message}");
+            }
         }
     }
 

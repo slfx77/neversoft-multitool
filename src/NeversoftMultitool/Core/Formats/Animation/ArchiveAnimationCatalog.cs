@@ -1,66 +1,57 @@
+using System.Runtime.ExceptionServices;
+using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Media;
+
 namespace NeversoftMultitool.Core.Formats.Animation;
 
 /// <summary>
-///     Deferred-decode animation probes from a root archive and its supported
-///     nested archives. Probes retain their exact backend/entry identity, so
-///     this catalog owns every backend until the caller removes those probes.
+///     Owns deferred animation probes and every root or nested archive opened during their discovery.
+///     Construct before loading so failed scans retain an owner whose cleanup can be retried.
 /// </summary>
-internal sealed class ArchiveAnimationCatalog : IDisposable
+internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
 {
     private readonly Lock _lifetimeLock = new();
+    private readonly Func<string, ArchiveAssetBackend?> _openArchive;
+    private IReadOnlyList<AnimationProbe> _probes = [];
+    private MediaInputOwner? _inputs;
+    private CancellationTokenSource? _scanCancellation;
+    private Task? _load;
+    private Task? _retirement;
     private bool _disposeRequested;
-    private int _leaseCount;
-    private List<ArchiveAssetBackend>? _ownedBackends;
 
-    private ArchiveAnimationCatalog(
-        List<ArchiveAssetBackend> ownedBackends,
-        IReadOnlyList<AnimationProbe> probes)
+    /// <summary>Creates an unloaded owner using the application's supported archive readers.</summary>
+    public ArchiveAnimationCatalog() : this(ArchiveAssetBackend.TryOpen)
     {
-        _ownedBackends = ownedBackends;
-        Probes = probes;
     }
 
-    public IReadOnlyList<AnimationProbe> Probes { get; }
-
-    public void Dispose()
+    /// <summary>Creates an unloaded owner with a deterministic root-opening seam for ownership tests.</summary>
+    /// <param name="openArchive">Opens a new owned root; null means the input is not supported.</param>
+    internal ArchiveAnimationCatalog(Func<string, ArchiveAssetBackend?> openArchive)
     {
-        List<ArchiveAssetBackend>? backends = null;
-        lock (_lifetimeLock)
-        {
-            if (_disposeRequested)
-            {
-                return;
-            }
+        ArgumentNullException.ThrowIfNull(openArchive);
+        _openArchive = openArchive;
+    }
 
-            _disposeRequested = true;
-            if (_leaseCount == 0)
-            {
-                backends = DetachBackends();
-            }
-        }
-
-        if (backends != null)
+    /// <summary>Gets the immutable discovery result, or an empty list until loading succeeds.</summary>
+    public IReadOnlyList<AnimationProbe> Probes
+    {
+        get
         {
-            DisposeBackends(backends);
+            lock (_lifetimeLock) { return _probes; }
         }
     }
 
-    /// <summary>
-    ///     Keeps every archive backend behind this catalog alive while a deferred
-    ///     probe is being decoded. Disposing the catalog requests shutdown, but
-    ///     the handles are released only after the final lease ends.
-    /// </summary>
-    internal IDisposable AcquireLease()
-    {
-        lock (_lifetimeLock)
-        {
-            ObjectDisposedException.ThrowIf(_disposeRequested, this);
-            _leaseCount++;
-            return new CatalogLease(this);
-        }
-    }
-
-    public static ArchiveAnimationCatalog Open(
+    /// <summary>Discovers probes once on a worker, retaining every opened backend even if discovery fails.</summary>
+    /// <param name="archivePath">The physical root archive to open.</param>
+    /// <param name="skeletonBoneCount">Optional character bone count used to qualify clips.</param>
+    /// <param name="includePsxAnimationBanks">Includes compatible PlayStation animation-bank formats.</param>
+    /// <param name="targetCharacterSource">Original character source used for game-specific animation binding.</param>
+    /// <param name="cancellationToken">Cancels discovery without prematurely releasing its backends.</param>
+    /// <returns>Completion after all probes are available; failure leaves cleanup to this catalog.</returns>
+    /// <exception cref="ObjectDisposedException">Retirement has begun.</exception>
+    /// <exception cref="InvalidOperationException">Loading was already admitted.</exception>
+    /// <exception cref="InvalidDataException">The root is not a supported enumerable archive.</exception>
+    public Task LoadAsync(
         string archivePath,
         int? skeletonBoneCount,
         bool includePsxAnimationBanks = false,
@@ -68,100 +59,132 @@ internal sealed class ArchiveAnimationCatalog : IDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);
-        cancellationToken.ThrowIfCancellationRequested();
+        lock (_lifetimeLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposeRequested, this);
+            if (_load is not null) { throw new InvalidOperationException("This animation catalog has already started loading."); }
+            _scanCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var scanToken = _scanCancellation.Token;
+            // Always run the worker's finally, including when cancellation precedes scheduling.
+            _load = Task.Run(() => Discover(archivePath, skeletonBoneCount,
+                includePsxAnimationBanks, targetCharacterSource, scanToken), CancellationToken.None);
+            return _load;
+        }
+    }
 
-        var root = ArchiveAssetBackend.TryOpen(archivePath)
-                   ?? throw new InvalidDataException(
-                       $"'{Path.GetFileName(archivePath)}' is not a supported enumerable archive.");
-        var owned = new List<ArchiveAssetBackend> { root };
+    /// <summary>Retains all probe backends until this independent reader releases its lease asynchronously.</summary>
+    /// <returns>A Shared lease; the final lease owns cleanup and explicit retries after catalog retirement.</returns>
+    /// <exception cref="ObjectDisposedException">Catalog retirement has begun.</exception>
+    /// <exception cref="InvalidOperationException">Loading has not completed successfully.</exception>
+    public MediaInputLease AcquireLease()
+    {
+        lock (_lifetimeLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposeRequested, this);
+            if (_load?.IsCompletedSuccessfully != true)
+            {
+                throw new InvalidOperationException("Animation discovery must finish before acquiring a probe lease.");
+            }
+            return _inputs!.AcquireLease();
+        }
+    }
 
+    /// <summary>Closes admission immediately, drains discovery, and retires archives after independent readers finish.</summary>
+    /// <returns>
+    ///     The shared retirement attempt. Failed cleanup can be retried through this owner, unless an outstanding
+    ///     final lease owns retirement; that same lease must then be retained and retried by its caller.
+    /// </returns>
+    public ValueTask DisposeAsync()
+    {
+        lock (_lifetimeLock)
+        {
+            _disposeRequested = true;
+            if (_retirement is null || _retirement.IsFaulted || _retirement.IsCanceled)
+            {
+                var cancellation = _scanCancellation?.CancelAsync() ?? Task.CompletedTask;
+                _retirement = RetireAsync(_load ?? Task.CompletedTask, cancellation);
+            }
+            return new ValueTask(_retirement);
+        }
+    }
+
+    /// <summary>Walks archives breadth first and freezes reverse-order ownership before the worker becomes terminal.</summary>
+    /// <param name="archivePath">Root path passed to the owned opener.</param>
+    /// <param name="skeletonBoneCount">Optional character bone count for discovery.</param>
+    /// <param name="includePsxAnimationBanks">Whether discovery includes PlayStation banks.</param>
+    /// <param name="targetCharacterSource">Character used for source-specific binding.</param>
+    /// <param name="cancellationToken">Stops scanning between archive operations.</param>
+    private void Discover(string archivePath, int? skeletonBoneCount, bool includePsxAnimationBanks,
+        AssetSource? targetCharacterSource, CancellationToken cancellationToken)
+    {
+        var owned = new List<ArchiveAssetBackend>();
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            var root = _openArchive(archivePath) ?? throw new InvalidDataException(
+                $"'{Path.GetFileName(archivePath)}' is not a supported enumerable archive.");
+            owned.Add(root);
             var probes = new List<AnimationProbe>();
             var pending = new Queue<ArchiveAssetBackend>();
             pending.Enqueue(root);
-
             while (pending.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var backend = pending.Dequeue();
-                probes.AddRange(AnimationDiscovery.FindInArchive(
-                    backend,
-                    skeletonBoneCount,
-                    cancellationToken,
-                    includePsxAnimationBanks,
-                    targetCharacterSource));
-
+                probes.AddRange(AnimationDiscovery.FindInArchive(backend, skeletonBoneCount, cancellationToken,
+                    includePsxAnimationBanks, targetCharacterSource));
                 foreach (var entry in backend.Entries)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     var nested = backend.TryOpenNested(entry);
-                    if (nested == null)
-                    {
-                        continue;
-                    }
-
+                    if (nested is null) { continue; }
                     owned.Add(nested);
                     pending.Enqueue(nested);
                 }
             }
-
-            return new ArchiveAnimationCatalog(owned, probes);
+            lock (_lifetimeLock)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _probes = probes.AsReadOnly();
+            }
         }
-        catch
+        finally
         {
-            DisposeBackends(owned);
-            throw;
+            // Every child was registered before another cancellation/failure could escape.
+            // Shared remembers successful releases and retains a failed child with its parents.
+            var resources = new IAsyncDisposable[owned.Count];
+            for (var index = 0; index < owned.Count; index++)
+            {
+                resources[index] = new ExploreArchiveOwner(owned[owned.Count - index - 1].FileSystem);
+            }
+            lock (_lifetimeLock) { _inputs = new MediaInputOwner(resources); }
         }
     }
 
-    private void ReleaseLease()
+    /// <summary>Observes a failed scan separately from cleanup and preserves cancellation and cleanup failures together.</summary>
+    /// <param name="scan">The single admitted worker, or completed work for an unloaded catalog.</param>
+    /// <param name="cancellation">Completion of scan cancellation callbacks.</param>
+    /// <returns>Ordered Shared cleanup completion; unsuccessful cleanup remains retryable.</returns>
+    private async Task RetireAsync(Task scan, Task cancellation)
     {
-        List<ArchiveAssetBackend>? backends = null;
+        await Task.Yield();
+        Exception? cancellationFailure = null;
+        try { await cancellation.ConfigureAwait(false); }
+        catch (Exception exception) { cancellationFailure = exception; }
+        // The LoadAsync caller receives discovery failures; cleanup must still run independently.
+        await scan.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        MediaInputOwner inputs;
         lock (_lifetimeLock)
         {
-            if (_leaseCount <= 0)
-            {
-                throw new InvalidOperationException("Archive animation catalog lease underflow.");
-            }
-
-            _leaseCount--;
-            if (_disposeRequested && _leaseCount == 0)
-            {
-                backends = DetachBackends();
-            }
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
+            inputs = _inputs ??= new MediaInputOwner();
         }
-
-        if (backends != null)
+        try { await inputs.DisposeAsync().ConfigureAwait(false); }
+        catch (Exception cleanupFailure) when (cancellationFailure is not null)
         {
-            DisposeBackends(backends);
+            throw new AggregateException(cancellationFailure, cleanupFailure);
         }
-    }
-
-    private List<ArchiveAssetBackend>? DetachBackends()
-    {
-        var backends = _ownedBackends;
-        _ownedBackends = null;
-        return backends;
-    }
-
-    private static void DisposeBackends(List<ArchiveAssetBackend> backends)
-    {
-        // Nested reload closures refer to their parents, so release children
-        // before the root handle.
-        for (var index = backends.Count - 1; index >= 0; index--)
-        {
-            backends[index].FileSystem.Dispose();
-        }
-    }
-
-    private sealed class CatalogLease(ArchiveAnimationCatalog owner) : IDisposable
-    {
-        private ArchiveAnimationCatalog? _owner = owner;
-
-        public void Dispose()
-        {
-            Interlocked.Exchange(ref _owner, null)?.ReleaseLease();
-        }
+        if (cancellationFailure is not null) { ExceptionDispatchInfo.Throw(cancellationFailure); }
     }
 }
