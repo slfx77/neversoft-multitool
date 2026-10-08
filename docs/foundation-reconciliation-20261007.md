@@ -856,3 +856,25 @@ remain open; original staging and unrelated source are preserved.
 ## Texture dispatch and terminal results — October 8
 
 Commits `a23f27bd` and `c15d102f` reuse the portable texture operation for NGC CLI extraction and retain completed four-worker GUI results through retirement. Shared stays pinned to `a09315f7`. All 28 focused cases pass; Full portable/test933/0 and Windows346/0 introduce no component findings. Actual checked GUI PNG/DDS bytes match CLI; source/check/options/OK counts survive Settings, and closure exits0 with empty stderr. Forced dispatch, late cancellation and cleanup-failure interaction remain untested; narrow columns and broader migration/fidelity/release gates remain open. [Shared receipt](../../Multitool.Shared/docs/validation/nmt-texture-results-20261008.md) links exact source/payloads and the actual screenshot. Original staging and unrelated source are preserved; duplicate GUI outputs were removed.
+
+## Reachable tables and DS output — October 8
+
+`c9fd68f5` adopts exact Shared `52c3ca37` and improves Texture column spacing.
+Actual default/narrow scrolling, retained checks across view modes, source and
+horizontal position through Settings, and normal exit0/empty stderr pass.
+The first consumer run exposed layout clipping despite passing gallery geometry;
+the repaired native probe adds hit visibility and passes59/59. Final Windows991/0
+introduces no component findings. [Table receipt](../../Multitool.Shared/docs/validation/table-horizontal-20261008.md)
+preserves the failure, source/payload hashes and actual before/after captures.
+
+`f988e3e8` shares the DS PNG-writing loop across CLI and GUI operations while
+retaining their distinct failure policies.34 focused tests pass, six explicit
+corpus cases remain unrun. The portable build1371/0 identified four invalid XML
+comments on local functions; the documentation-only correction is included in
+the final Windows build. [DS receipt](../../Multitool.Shared/docs/validation/nmt-nds-texture-output-20261008.md)
+records exact pixels, partial results, companion validation and source boundaries.
+This does not establish real DS GUI parity or new animated writer fidelity.
+
+Models/Levels terminal conversion-result handling is the next common operation
+slice. Broader codec/rendering fidelity, buffering, GUI/platform/quality/release
+acceptance and original staging remain open and preserved.
