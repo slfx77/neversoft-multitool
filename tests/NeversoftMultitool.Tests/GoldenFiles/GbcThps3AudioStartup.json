@@ -1,0 +1,3673 @@
+{
+  "schemaVersion": 1,
+  "romSha256": "1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec",
+  "nativeCases": [
+    {
+      "label": "native/11/Drain",
+      "operation": 11,
+      "phase": "Drain",
+      "frame": 14,
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16630,
+          "codeBank": 61,
+          "address": 65298,
+          "value": 1,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16634,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 128,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17095,
+          "codeBank": 61,
+          "address": 65303,
+          "value": 1,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17099,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 128,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 11
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 12
+        },
+        {
+          "kind": "Register",
+          "pc": 17642,
+          "codeBank": 61,
+          "address": 65313,
+          "value": 1,
+          "ordinal": 13
+        },
+        {
+          "kind": "Register",
+          "pc": 17646,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 128,
+          "ordinal": 14
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 128,
+          "ordinal": 15
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 16
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 17
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 18
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 343,
+      "readInputOriginalInstructions": 344
+    },
+    {
+      "label": "native/12/Update",
+      "operation": 12,
+      "phase": "Update",
+      "frame": 14,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 16630,
+          "codeBank": 61,
+          "address": 65298,
+          "value": 1,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 16634,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 128,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17095,
+          "codeBank": 61,
+          "address": 65303,
+          "value": 1,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17099,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 128,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17642,
+          "codeBank": 61,
+          "address": 65313,
+          "value": 1,
+          "ordinal": 11
+        },
+        {
+          "kind": "Register",
+          "pc": 17646,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 128,
+          "ordinal": 12
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 128,
+          "ordinal": 13
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 14
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 15
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 16
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 326,
+      "readInputOriginalInstructions": 327
+    },
+    {
+      "label": "native/17/Drain",
+      "operation": 17,
+      "phase": "Drain",
+      "frame": 15,
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010e104b00044b01010080fe694f0000fe644ffe5a4f00010e104b00064b01010080fe694f0000fe644ffe5a4f00010e164b00084b0000000000000000000000000000000000010e1c4b000a4b010100fe644ffe644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 11
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 12
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 291,
+      "readInputOriginalInstructions": 292
+    },
+    {
+      "label": "native/18/Update",
+      "operation": 18,
+      "phase": "Update",
+      "frame": 15,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010e104b00044b01010080fe694f0000fe644ffe5a4f00010e104b00064b01010080fe694f0000fe644ffe5a4f00010e164b00084b0000000000000000000000000000000000010e1c4b000a4b010100fe644ffe644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 10
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 274,
+      "readInputOriginalInstructions": 275
+    },
+    {
+      "label": "native/23/Drain",
+      "operation": 23,
+      "phase": "Drain",
+      "frame": 16,
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010e104b00044b01010080fe694f0000fe644ffe5a4f00010e104b00064b01010080fe694f0000fe644ffe5a4f00010e164b00084b0000000000000000000000000000000000010e1c4b000a4b010100fe644ffe644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010d104b00044b01010080fd694f0000fd644ffd5a4f00010d104b00064b01010080fd694f0000fd644ffd5a4f00010d164b00084b0000000000000000000000000000000000010d1c4b000a4b010100fd644ffd644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 11
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 12
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 291,
+      "readInputOriginalInstructions": 292
+    },
+    {
+      "label": "native/24/Update",
+      "operation": 24,
+      "phase": "Update",
+      "frame": 16,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010e104b00044b01010080fe694f0000fe644ffe5a4f00010e104b00064b01010080fe694f0000fe644ffe5a4f00010e164b00084b0000000000000000000000000000000000010e1c4b000a4b010100fe644ffe644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010d104b00044b01010080fd694f0000fd644ffd5a4f00010d104b00064b01010080fd694f0000fd644ffd5a4f00010d164b00084b0000000000000000000000000000000000010d1c4b000a4b010100fd644ffd644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 10
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 274,
+      "readInputOriginalInstructions": 275
+    },
+    {
+      "label": "native/30/Drain",
+      "operation": 30,
+      "phase": "Drain",
+      "frame": 17,
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010d104b00044b01010080fd694f0000fd644ffd5a4f00010d104b00064b01010080fd694f0000fd644ffd5a4f00010d164b00084b0000000000000000000000000000000000010d1c4b000a4b010100fd644ffd644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010c104b00044b01010080fc694f0000fc644ffc5a4f00010c104b00064b01010080fc694f0000fc644ffc5a4f00010c164b00084b0000000000000000000000000000000000010c1c4b000a4b010100fc644ffc644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 11
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 12
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 291,
+      "readInputOriginalInstructions": 292
+    },
+    {
+      "label": "native/31/Update",
+      "operation": 31,
+      "phase": "Update",
+      "frame": 17,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010d104b00044b01010080fd694f0000fd644ffd5a4f00010d104b00064b01010080fd694f0000fd644ffd5a4f00010d164b00084b0000000000000000000000000000000000010d1c4b000a4b010100fd644ffd644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010c104b00044b01010080fc694f0000fc644ffc5a4f00010c104b00064b01010080fc694f0000fc644ffc5a4f00010c164b00084b0000000000000000000000000000000000010c1c4b000a4b010100fc644ffc644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 10
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 274,
+      "readInputOriginalInstructions": 275
+    },
+    {
+      "label": "native/36/Drain",
+      "operation": 36,
+      "phase": "Drain",
+      "frame": 18,
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010c104b00044b01010080fc694f0000fc644ffc5a4f00010c104b00064b01010080fc694f0000fc644ffc5a4f00010c164b00084b0000000000000000000000000000000000010c1c4b000a4b010100fc644ffc644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010b104b00044b01010080fb694f0000fb644ffb5a4f00010b104b00064b01010080fb694f0000fb644ffb5a4f00010b164b00084b0000000000000000000000000000000000010b1c4b000a4b010100fb644ffb644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 11
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 12
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 291,
+      "readInputOriginalInstructions": 292
+    },
+    {
+      "label": "native/37/Update",
+      "operation": 37,
+      "phase": "Update",
+      "frame": 18,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010c104b00044b01010080fc694f0000fc644ffc5a4f00010c104b00064b01010080fc694f0000fc644ffc5a4f00010c164b00084b0000000000000000000000000000000000010c1c4b000a4b010100fc644ffc644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010b104b00044b01010080fb694f0000fb644ffb5a4f00010b104b00064b01010080fb694f0000fb644ffb5a4f00010b164b00084b0000000000000000000000000000000000010b1c4b000a4b010100fb644ffb644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 10
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 274,
+      "readInputOriginalInstructions": 275
+    },
+    {
+      "label": "native/42/Drain",
+      "operation": 42,
+      "phase": "Drain",
+      "frame": 19,
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010b104b00044b01010080fb694f0000fb644ffb5a4f00010b104b00064b01010080fb694f0000fb644ffb5a4f00010b164b00084b0000000000000000000000000000000000010b1c4b000a4b010100fb644ffb644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010a104b00044b01010080fa694f0000fa644ffa5a4f00010a104b00064b01010080fa694f0000fa644ffa5a4f00010a164b00084b0000000000000000000000000000000000010a1c4b000a4b010100fa644ffa644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 11
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 12
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 291,
+      "readInputOriginalInstructions": 292
+    },
+    {
+      "label": "native/43/Update",
+      "operation": 43,
+      "phase": "Update",
+      "frame": 19,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010b104b00044b01010080fb694f0000fb644ffb5a4f00010b104b00064b01010080fb694f0000fb644ffb5a4f00010b164b00084b0000000000000000000000000000000000010b1c4b000a4b010100fb644ffb644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010a104b00044b01010080fa694f0000fa644ffa5a4f00010a104b00064b01010080fa694f0000fa644ffa5a4f00010a164b00084b0000000000000000000000000000000000010a1c4b000a4b010100fa644ffa644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 16638,
+          "codeBank": 61,
+          "address": 65297,
+          "value": 128,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 16780,
+          "codeBank": 61,
+          "address": 65300,
+          "value": 0,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 16783,
+          "codeBank": 61,
+          "address": 65299,
+          "value": 44,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 17103,
+          "codeBank": 61,
+          "address": 65302,
+          "value": 128,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 17245,
+          "codeBank": 61,
+          "address": 65305,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 17248,
+          "codeBank": 61,
+          "address": 65304,
+          "value": 44,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17648,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 17682,
+          "codeBank": 61,
+          "address": 65314,
+          "value": 0,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17714,
+          "codeBank": 61,
+          "address": 65315,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 10
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 274,
+      "readInputOriginalInstructions": 275
+    },
+    {
+      "label": "native/50/Drain",
+      "operation": 50,
+      "phase": "Drain",
+      "frame": 20,
+      "entry": 8793,
+      "bank": 1,
+      "afterBank": 63,
+      "beforeHex": "010a104b00044b01010080fa694f0000fa644ffa5a4f00010a104b00064b01010080fa694f0000fa644ffa5a4f00010a164b00084b0000000000000000000000000000000000010a1c4b000a4b010100fa644ffa644f00000000000000000000000001010101000000003dfe54000001010180000000010181c90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "0110c14b00b54b0101018001bd5b000001b95b01af5b000110c14b00b74b0101018001bd5b000001b95b01af5b000110c74b00b94b01f048f04801bd5b000001b95b01b45b000110cd4b00bb4b01010101b95b01b95b000000000000000000ff00000101010100ff0a603dee0000000101010000000001007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        224
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [
+        {
+          "event": "673",
+          "kind": "ReadValue",
+          "operation": "54",
+          "phase": "StreamSetup",
+          "frame": "20",
+          "core_cycles": "655019",
+          "bank": "3D",
+          "PC": "4776",
+          "SP": "FFD6",
+          "A_hex": "BB",
+          "register": "FF25",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000003dfe540000",
+          "AFBCDEHL_hex": "bb803d0154ee54ee"
+        },
+        {
+          "event": "678",
+          "kind": "ReadValue",
+          "operation": "54",
+          "phase": "StreamSetup",
+          "frame": "20",
+          "core_cycles": "655046",
+          "bank": "3D",
+          "PC": "478B",
+          "SP": "FFD6",
+          "A_hex": "07",
+          "register": "FFFF",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000013dfe540000",
+          "AFBCDEHL_hex": "07003d0154ee54ee"
+        },
+        {
+          "event": "690",
+          "kind": "ReadValue",
+          "operation": "51",
+          "phase": "Switch",
+          "frame": "20",
+          "core_cycles": "655367",
+          "bank": "3D",
+          "PC": "22A7",
+          "SP": "FFDA",
+          "A_hex": "07",
+          "register": "FFFF",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000100013dee540000",
+          "AFBCDEHL_hex": "0720000150880000"
+        },
+        {
+          "event": "692",
+          "kind": "ReadValue",
+          "operation": "51",
+          "phase": "Switch",
+          "frame": "20",
+          "core_cycles": "655375",
+          "bank": "3D",
+          "PC": "22AD",
+          "SP": "FFDA",
+          "A_hex": "E0",
+          "register": "FF0F",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000100013dee540000",
+          "AFBCDEHL_hex": "e020000150880000"
+        }
+      ],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        255,
+        3,
+        224
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 61,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 61,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 18290,
+          "codeBank": 61,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 18296,
+          "codeBank": 61,
+          "address": 65317,
+          "value": 255,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 18300,
+          "codeBank": 61,
+          "address": 65307,
+          "value": 128,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 18304,
+          "codeBank": 61,
+          "address": 65308,
+          "value": 32,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 18307,
+          "codeBank": 61,
+          "address": 65309,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "Register",
+          "pc": 18317,
+          "codeBank": 61,
+          "address": 65535,
+          "value": 7,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 17584,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 9
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 8873,
+          "codeBank": 0,
+          "address": 65535,
+          "value": 3,
+          "ordinal": 11
+        },
+        {
+          "kind": "Register",
+          "pc": 8879,
+          "codeBank": 0,
+          "address": 65295,
+          "value": 224,
+          "ordinal": 12
+        },
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 63,
+          "ordinal": 13
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 63,
+          "ordinal": 14
+        },
+        {
+          "kind": "Register",
+          "pc": 18477,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 15
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65328,
+          "value": 0,
+          "ordinal": 16
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65329,
+          "value": 0,
+          "ordinal": 17
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65330,
+          "value": 0,
+          "ordinal": 18
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65331,
+          "value": 0,
+          "ordinal": 19
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65332,
+          "value": 0,
+          "ordinal": 20
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65333,
+          "value": 0,
+          "ordinal": 21
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65334,
+          "value": 0,
+          "ordinal": 22
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65335,
+          "value": 0,
+          "ordinal": 23
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65336,
+          "value": 0,
+          "ordinal": 24
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65337,
+          "value": 0,
+          "ordinal": 25
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65338,
+          "value": 0,
+          "ordinal": 26
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65339,
+          "value": 0,
+          "ordinal": 27
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65340,
+          "value": 0,
+          "ordinal": 28
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65341,
+          "value": 0,
+          "ordinal": 29
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65342,
+          "value": 0,
+          "ordinal": 30
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65343,
+          "value": 0,
+          "ordinal": 31
+        },
+        {
+          "kind": "Register",
+          "pc": 18495,
+          "codeBank": 63,
+          "address": 65318,
+          "value": 255,
+          "ordinal": 32
+        },
+        {
+          "kind": "Register",
+          "pc": 18499,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 128,
+          "ordinal": 33
+        },
+        {
+          "kind": "Register",
+          "pc": 18503,
+          "codeBank": 63,
+          "address": 65307,
+          "value": 16,
+          "ordinal": 34
+        },
+        {
+          "kind": "Register",
+          "pc": 18506,
+          "codeBank": 63,
+          "address": 65308,
+          "value": 0,
+          "ordinal": 35
+        },
+        {
+          "kind": "Register",
+          "pc": 18514,
+          "codeBank": 63,
+          "address": 65310,
+          "value": 128,
+          "ordinal": 36
+        },
+        {
+          "kind": "Register",
+          "pc": 18537,
+          "codeBank": 63,
+          "address": 65316,
+          "value": 119,
+          "ordinal": 37
+        },
+        {
+          "kind": "Register",
+          "pc": 18541,
+          "codeBank": 63,
+          "address": 65317,
+          "value": 255,
+          "ordinal": 38
+        },
+        {
+          "kind": "Register",
+          "pc": 18543,
+          "codeBank": 63,
+          "address": 65318,
+          "value": 255,
+          "ordinal": 39
+        },
+        {
+          "kind": "Register",
+          "pc": 18547,
+          "codeBank": 63,
+          "address": 65315,
+          "value": 1,
+          "ordinal": 40
+        },
+        {
+          "kind": "Register",
+          "pc": 18549,
+          "codeBank": 63,
+          "address": 65313,
+          "value": 1,
+          "ordinal": 41
+        },
+        {
+          "kind": "Register",
+          "pc": 18477,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 42
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65328,
+          "value": 0,
+          "ordinal": 43
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65329,
+          "value": 0,
+          "ordinal": 44
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65330,
+          "value": 0,
+          "ordinal": 45
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65331,
+          "value": 0,
+          "ordinal": 46
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65332,
+          "value": 0,
+          "ordinal": 47
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65333,
+          "value": 0,
+          "ordinal": 48
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65334,
+          "value": 0,
+          "ordinal": 49
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65335,
+          "value": 0,
+          "ordinal": 50
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65336,
+          "value": 0,
+          "ordinal": 51
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65337,
+          "value": 0,
+          "ordinal": 52
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65338,
+          "value": 0,
+          "ordinal": 53
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65339,
+          "value": 0,
+          "ordinal": 54
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65340,
+          "value": 0,
+          "ordinal": 55
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65341,
+          "value": 0,
+          "ordinal": 56
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65342,
+          "value": 0,
+          "ordinal": 57
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65343,
+          "value": 0,
+          "ordinal": 58
+        },
+        {
+          "kind": "Register",
+          "pc": 18495,
+          "codeBank": 63,
+          "address": 65318,
+          "value": 255,
+          "ordinal": 59
+        },
+        {
+          "kind": "Register",
+          "pc": 18499,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 128,
+          "ordinal": 60
+        },
+        {
+          "kind": "Register",
+          "pc": 18503,
+          "codeBank": 63,
+          "address": 65307,
+          "value": 16,
+          "ordinal": 61
+        },
+        {
+          "kind": "Register",
+          "pc": 18506,
+          "codeBank": 63,
+          "address": 65308,
+          "value": 0,
+          "ordinal": 62
+        },
+        {
+          "kind": "Register",
+          "pc": 18514,
+          "codeBank": 63,
+          "address": 65310,
+          "value": 128,
+          "ordinal": 63
+        },
+        {
+          "kind": "Register",
+          "pc": 18537,
+          "codeBank": 63,
+          "address": 65316,
+          "value": 119,
+          "ordinal": 64
+        },
+        {
+          "kind": "Register",
+          "pc": 18541,
+          "codeBank": 63,
+          "address": 65317,
+          "value": 255,
+          "ordinal": 65
+        },
+        {
+          "kind": "Register",
+          "pc": 18543,
+          "codeBank": 63,
+          "address": 65318,
+          "value": 255,
+          "ordinal": 66
+        },
+        {
+          "kind": "Register",
+          "pc": 18547,
+          "codeBank": 63,
+          "address": 65315,
+          "value": 1,
+          "ordinal": 67
+        },
+        {
+          "kind": "Register",
+          "pc": 18549,
+          "codeBank": 63,
+          "address": 65313,
+          "value": 1,
+          "ordinal": 68
+        },
+        {
+          "kind": "Register",
+          "pc": 17878,
+          "codeBank": 63,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 69
+        },
+        {
+          "kind": "Register",
+          "pc": 18239,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 70
+        },
+        {
+          "kind": "Register",
+          "pc": 18242,
+          "codeBank": 63,
+          "address": 65328,
+          "value": 0,
+          "ordinal": 71
+        },
+        {
+          "kind": "Register",
+          "pc": 18245,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 128,
+          "ordinal": 72
+        },
+        {
+          "kind": "Register",
+          "pc": 18252,
+          "codeBank": 63,
+          "address": 65310,
+          "value": 110,
+          "ordinal": 73
+        },
+        {
+          "kind": "Register",
+          "pc": 18257,
+          "codeBank": 63,
+          "address": 65309,
+          "value": 61,
+          "ordinal": 74
+        }
+      ],
+      "interruptActions": [
+        {
+          "pc": 18319,
+          "kind": "DI",
+          "afterWrites": 8
+        },
+        {
+          "pc": 18337,
+          "kind": "EI",
+          "afterWrites": 8
+        }
+      ],
+      "originalInstructions": 1661,
+      "readInputOriginalInstructions": 1662
+    },
+    {
+      "label": "native/51/Switch",
+      "operation": 51,
+      "phase": "Switch",
+      "frame": 20,
+      "entry": 8882,
+      "bank": 61,
+      "afterBank": 63,
+      "beforeHex": "010a104b00044b01010080fa694f0000fa644ffa5a4f00010a104b00064b01010080fa694f0000fa644ffa5a4f00010a164b00084b0000000000000000000000000000000000010a1c4b000a4b010100fa644ffa644f00000000000000000000000001010101000000003dfe54000001010180000000010181c90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "0101f64800b34b0001018001664f000001624f01584f000101f64800b54b0001018001664f000001624f01584f000101f64800b74b02f04800000000000000000000000000000101f64800b94b00010101624f01624f000000000000000000ff000001010101000107603dee00000001010100000000010181c90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        224
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [
+        {
+          "event": "673",
+          "kind": "ReadValue",
+          "operation": "54",
+          "phase": "StreamSetup",
+          "frame": "20",
+          "core_cycles": "655019",
+          "bank": "3D",
+          "PC": "4776",
+          "SP": "FFD6",
+          "A_hex": "BB",
+          "register": "FF25",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000003dfe540000",
+          "AFBCDEHL_hex": "bb803d0154ee54ee"
+        },
+        {
+          "event": "678",
+          "kind": "ReadValue",
+          "operation": "54",
+          "phase": "StreamSetup",
+          "frame": "20",
+          "core_cycles": "655046",
+          "bank": "3D",
+          "PC": "478B",
+          "SP": "FFD6",
+          "A_hex": "07",
+          "register": "FFFF",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000013dfe540000",
+          "AFBCDEHL_hex": "07003d0154ee54ee"
+        },
+        {
+          "event": "690",
+          "kind": "ReadValue",
+          "operation": "51",
+          "phase": "Switch",
+          "frame": "20",
+          "core_cycles": "655367",
+          "bank": "3D",
+          "PC": "22A7",
+          "SP": "FFDA",
+          "A_hex": "07",
+          "register": "FFFF",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000100013dee540000",
+          "AFBCDEHL_hex": "0720000150880000"
+        },
+        {
+          "event": "692",
+          "kind": "ReadValue",
+          "operation": "51",
+          "phase": "Switch",
+          "frame": "20",
+          "core_cycles": "655375",
+          "bank": "3D",
+          "PC": "22AD",
+          "SP": "FFDA",
+          "A_hex": "E0",
+          "register": "FF0F",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000100013dee540000",
+          "AFBCDEHL_hex": "e020000150880000"
+        }
+      ],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        255,
+        3,
+        224
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 18290,
+          "codeBank": 61,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 18296,
+          "codeBank": 61,
+          "address": 65317,
+          "value": 255,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 18300,
+          "codeBank": 61,
+          "address": 65307,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 18304,
+          "codeBank": 61,
+          "address": 65308,
+          "value": 32,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 18307,
+          "codeBank": 61,
+          "address": 65309,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 18317,
+          "codeBank": 61,
+          "address": 65535,
+          "value": 7,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17584,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 8
+        },
+        {
+          "kind": "Register",
+          "pc": 8873,
+          "codeBank": 0,
+          "address": 65535,
+          "value": 3,
+          "ordinal": 9
+        },
+        {
+          "kind": "Register",
+          "pc": 8879,
+          "codeBank": 0,
+          "address": 65295,
+          "value": 224,
+          "ordinal": 10
+        },
+        {
+          "kind": "Register",
+          "pc": 8863,
+          "codeBank": 0,
+          "address": 65419,
+          "value": 63,
+          "ordinal": 11
+        },
+        {
+          "kind": "Register",
+          "pc": 8865,
+          "codeBank": 0,
+          "address": 8528,
+          "value": 63,
+          "ordinal": 12
+        },
+        {
+          "kind": "Register",
+          "pc": 18477,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 13
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65328,
+          "value": 0,
+          "ordinal": 14
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65329,
+          "value": 0,
+          "ordinal": 15
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65330,
+          "value": 0,
+          "ordinal": 16
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65331,
+          "value": 0,
+          "ordinal": 17
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65332,
+          "value": 0,
+          "ordinal": 18
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65333,
+          "value": 0,
+          "ordinal": 19
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65334,
+          "value": 0,
+          "ordinal": 20
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65335,
+          "value": 0,
+          "ordinal": 21
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65336,
+          "value": 0,
+          "ordinal": 22
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65337,
+          "value": 0,
+          "ordinal": 23
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65338,
+          "value": 0,
+          "ordinal": 24
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65339,
+          "value": 0,
+          "ordinal": 25
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65340,
+          "value": 0,
+          "ordinal": 26
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65341,
+          "value": 0,
+          "ordinal": 27
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65342,
+          "value": 0,
+          "ordinal": 28
+        },
+        {
+          "kind": "Register",
+          "pc": 18486,
+          "codeBank": 63,
+          "address": 65343,
+          "value": 0,
+          "ordinal": 29
+        },
+        {
+          "kind": "Register",
+          "pc": 18495,
+          "codeBank": 63,
+          "address": 65318,
+          "value": 255,
+          "ordinal": 30
+        },
+        {
+          "kind": "Register",
+          "pc": 18499,
+          "codeBank": 63,
+          "address": 65306,
+          "value": 128,
+          "ordinal": 31
+        },
+        {
+          "kind": "Register",
+          "pc": 18503,
+          "codeBank": 63,
+          "address": 65307,
+          "value": 16,
+          "ordinal": 32
+        },
+        {
+          "kind": "Register",
+          "pc": 18506,
+          "codeBank": 63,
+          "address": 65308,
+          "value": 0,
+          "ordinal": 33
+        },
+        {
+          "kind": "Register",
+          "pc": 18514,
+          "codeBank": 63,
+          "address": 65310,
+          "value": 128,
+          "ordinal": 34
+        },
+        {
+          "kind": "Register",
+          "pc": 18537,
+          "codeBank": 63,
+          "address": 65316,
+          "value": 119,
+          "ordinal": 35
+        },
+        {
+          "kind": "Register",
+          "pc": 18541,
+          "codeBank": 63,
+          "address": 65317,
+          "value": 255,
+          "ordinal": 36
+        },
+        {
+          "kind": "Register",
+          "pc": 18543,
+          "codeBank": 63,
+          "address": 65318,
+          "value": 255,
+          "ordinal": 37
+        },
+        {
+          "kind": "Register",
+          "pc": 18547,
+          "codeBank": 63,
+          "address": 65315,
+          "value": 1,
+          "ordinal": 38
+        },
+        {
+          "kind": "Register",
+          "pc": 18549,
+          "codeBank": 63,
+          "address": 65313,
+          "value": 1,
+          "ordinal": 39
+        }
+      ],
+      "interruptActions": [
+        {
+          "pc": 18319,
+          "kind": "DI",
+          "afterWrites": 6
+        },
+        {
+          "pc": 18337,
+          "kind": "EI",
+          "afterWrites": 6
+        }
+      ],
+      "originalInstructions": 855,
+      "readInputOriginalInstructions": 856
+    },
+    {
+      "label": "native/53/Update",
+      "operation": 53,
+      "phase": "Update",
+      "frame": 20,
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "0101bf4700024b0001018001694f0000fa644ffa5a4f000101bf4700044b00010180fa694f0000fa644ffa5a4f000101bf4700064b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000003dfe54000001010180000000010181c90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000100013dee54000001010180000000010181c90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeEntryHardware": [
+        187,
+        7,
+        225
+      ],
+      "nativeHardwareReadObservations": [
+        {
+          "event": "673",
+          "kind": "ReadValue",
+          "operation": "54",
+          "phase": "StreamSetup",
+          "frame": "20",
+          "core_cycles": "655019",
+          "bank": "3D",
+          "PC": "4776",
+          "SP": "FFD6",
+          "A_hex": "BB",
+          "register": "FF25",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000003dfe540000",
+          "AFBCDEHL_hex": "bb803d0154ee54ee"
+        },
+        {
+          "event": "678",
+          "kind": "ReadValue",
+          "operation": "54",
+          "phase": "StreamSetup",
+          "frame": "20",
+          "core_cycles": "655046",
+          "bank": "3D",
+          "PC": "478B",
+          "SP": "FFD6",
+          "A_hex": "07",
+          "register": "FFFF",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b000101fa644ffa644f00000000000000000000000001010101000000013dfe540000",
+          "AFBCDEHL_hex": "07003d0154ee54ee"
+        }
+      ],
+      "hardwarePolicy": "Operation hardware contains explicit source read inputs. Native entry hardware is retained separately; Drain50 and Switch51 observe IFE1 at entry and IFE0 at the sole22AB read. No transition or interrupt schedule is inferred.",
+      "hardwareAfter": [
+        255,
+        7,
+        225
+      ],
+      "writes": [
+        {
+          "kind": "Register",
+          "pc": 18290,
+          "codeBank": 61,
+          "address": 65306,
+          "value": 0,
+          "ordinal": 1
+        },
+        {
+          "kind": "Register",
+          "pc": 18296,
+          "codeBank": 61,
+          "address": 65317,
+          "value": 255,
+          "ordinal": 2
+        },
+        {
+          "kind": "Register",
+          "pc": 18300,
+          "codeBank": 61,
+          "address": 65307,
+          "value": 128,
+          "ordinal": 3
+        },
+        {
+          "kind": "Register",
+          "pc": 18304,
+          "codeBank": 61,
+          "address": 65308,
+          "value": 32,
+          "ordinal": 4
+        },
+        {
+          "kind": "Register",
+          "pc": 18307,
+          "codeBank": 61,
+          "address": 65309,
+          "value": 0,
+          "ordinal": 5
+        },
+        {
+          "kind": "Register",
+          "pc": 18317,
+          "codeBank": 61,
+          "address": 65535,
+          "value": 7,
+          "ordinal": 6
+        },
+        {
+          "kind": "Register",
+          "pc": 17584,
+          "codeBank": 61,
+          "address": 65312,
+          "value": 0,
+          "ordinal": 7
+        },
+        {
+          "kind": "CartridgeControl",
+          "pc": 17729,
+          "codeBank": 61,
+          "address": 0,
+          "value": 224,
+          "ordinal": 8
+        }
+      ],
+      "interruptActions": [
+        {
+          "pc": 18319,
+          "kind": "DI",
+          "afterWrites": 6
+        },
+        {
+          "pc": 18337,
+          "kind": "EI",
+          "afterWrites": 6
+        }
+      ],
+      "originalInstructions": 472,
+      "readInputOriginalInstructions": 473
+    }
+  ],
+  "sourceCases": [
+    {
+      "label": "zero-pointer-tail/0",
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "inputRegisters": null,
+      "writes": [
+        {
+          "kind": "Register",
+          "ordinal": 1,
+          "pc": 16630,
+          "address": 65298,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 2,
+          "pc": 16634,
+          "address": 65300,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 3,
+          "pc": 16638,
+          "address": 65297,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 4,
+          "pc": 16780,
+          "address": 65300,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 5,
+          "pc": 16783,
+          "address": 65299,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 6,
+          "pc": 17095,
+          "address": 65303,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 7,
+          "pc": 17099,
+          "address": 65305,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 8,
+          "pc": 17103,
+          "address": 65302,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 9,
+          "pc": 17245,
+          "address": 65305,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 10,
+          "pc": 17248,
+          "address": 65304,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 11,
+          "pc": 17642,
+          "address": 65313,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 12,
+          "pc": 17646,
+          "address": 65315,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 13,
+          "pc": 17648,
+          "address": 65312,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 14,
+          "pc": 17682,
+          "address": 65314,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 15,
+          "pc": 17714,
+          "address": 65315,
+          "value": 0
+        },
+        {
+          "kind": "CartridgeControl",
+          "ordinal": 16,
+          "pc": 17729,
+          "address": 0,
+          "value": 224
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 327
+    },
+    {
+      "label": "zero-pointer-tail/255",
+      "entry": 16390,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f0000000000000000000000ff01010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f000000000000000000ff00ff01010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "inputRegisters": null,
+      "writes": [
+        {
+          "kind": "Register",
+          "ordinal": 1,
+          "pc": 16630,
+          "address": 65298,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 2,
+          "pc": 16634,
+          "address": 65300,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 3,
+          "pc": 16638,
+          "address": 65297,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 4,
+          "pc": 16780,
+          "address": 65300,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 5,
+          "pc": 16783,
+          "address": 65299,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 6,
+          "pc": 17095,
+          "address": 65303,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 7,
+          "pc": 17099,
+          "address": 65305,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 8,
+          "pc": 17103,
+          "address": 65302,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 9,
+          "pc": 17245,
+          "address": 65305,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 10,
+          "pc": 17248,
+          "address": 65304,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 11,
+          "pc": 17642,
+          "address": 65313,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 12,
+          "pc": 17646,
+          "address": 65315,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 13,
+          "pc": 17648,
+          "address": 65312,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 14,
+          "pc": 17682,
+          "address": 65314,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 15,
+          "pc": 17714,
+          "address": 65315,
+          "value": 0
+        },
+        {
+          "kind": "CartridgeControl",
+          "ordinal": 16,
+          "pc": 17729,
+          "address": 0,
+          "value": 224
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 328
+    }
+  ],
+  "continuousProgram": [
+    {
+      "label": "drain-with-cartridge-write",
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "inputRegisters": null,
+      "writes": [
+        {
+          "kind": "Register",
+          "ordinal": 1,
+          "pc": 8863,
+          "address": 65419,
+          "value": 61
+        },
+        {
+          "kind": "Register",
+          "ordinal": 2,
+          "pc": 8865,
+          "address": 8528,
+          "value": 61
+        },
+        {
+          "kind": "Register",
+          "ordinal": 3,
+          "pc": 16630,
+          "address": 65298,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 4,
+          "pc": 16634,
+          "address": 65300,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 5,
+          "pc": 16638,
+          "address": 65297,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 6,
+          "pc": 16780,
+          "address": 65300,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 7,
+          "pc": 16783,
+          "address": 65299,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 8,
+          "pc": 17095,
+          "address": 65303,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 9,
+          "pc": 17099,
+          "address": 65305,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 10,
+          "pc": 17103,
+          "address": 65302,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 11,
+          "pc": 17245,
+          "address": 65305,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 12,
+          "pc": 17248,
+          "address": 65304,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 13,
+          "pc": 17642,
+          "address": 65313,
+          "value": 1
+        },
+        {
+          "kind": "Register",
+          "ordinal": 14,
+          "pc": 17646,
+          "address": 65315,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 15,
+          "pc": 17648,
+          "address": 65312,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 16,
+          "pc": 17682,
+          "address": 65314,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 17,
+          "pc": 17714,
+          "address": 65315,
+          "value": 0
+        },
+        {
+          "kind": "CartridgeControl",
+          "ordinal": 18,
+          "pc": 17729,
+          "address": 0,
+          "value": 224
+        }
+      ],
+      "interruptActions": [],
+      "originalInstructions": 344
+    },
+    {
+      "label": "append-stream6",
+      "entry": 8646,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff80000000010181c90681000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "hardwareAfter": [
+        187,
+        7,
+        225
+      ],
+      "inputRegisters": [
+        129,
+        6,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "writes": [],
+      "interruptActions": [],
+      "originalInstructions": 22
+    },
+    {
+      "label": "drain-with-later-interrupt-actions",
+      "entry": 8793,
+      "bank": 61,
+      "afterBank": 61,
+      "beforeHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff80000000010181c90681000000000000000000000000000000000000000000000000000000000000",
+      "afterHex": "010e104b00044b01010080fe694f0000fe644ffe5a4f00010e104b00064b01010080fe694f0000fe644ffe5a4f00010e164b00084b0000000000000000000000000000000000010e1c4b000a4b010100fe644ffe644f0000000000000000000000000101010100fd00013ec45e00010000ff8000000001007fc90681000000000000000000000000000000000000000000000000000000000000",
+      "hardware": [
+        187,
+        7,
+        225
+      ],
+      "hardwareAfter": [
+        255,
+        7,
+        225
+      ],
+      "inputRegisters": null,
+      "writes": [
+        {
+          "kind": "Register",
+          "ordinal": 1,
+          "pc": 8863,
+          "address": 65419,
+          "value": 61
+        },
+        {
+          "kind": "Register",
+          "ordinal": 2,
+          "pc": 8865,
+          "address": 8528,
+          "value": 61
+        },
+        {
+          "kind": "Register",
+          "ordinal": 3,
+          "pc": 18290,
+          "address": 65306,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 4,
+          "pc": 18296,
+          "address": 65317,
+          "value": 255
+        },
+        {
+          "kind": "Register",
+          "ordinal": 5,
+          "pc": 18300,
+          "address": 65307,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 6,
+          "pc": 18304,
+          "address": 65308,
+          "value": 32
+        },
+        {
+          "kind": "Register",
+          "ordinal": 7,
+          "pc": 18307,
+          "address": 65309,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 8,
+          "pc": 18317,
+          "address": 65535,
+          "value": 7
+        },
+        {
+          "kind": "Register",
+          "ordinal": 9,
+          "pc": 16638,
+          "address": 65297,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 10,
+          "pc": 16780,
+          "address": 65300,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 11,
+          "pc": 16783,
+          "address": 65299,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 12,
+          "pc": 17103,
+          "address": 65302,
+          "value": 128
+        },
+        {
+          "kind": "Register",
+          "ordinal": 13,
+          "pc": 17245,
+          "address": 65305,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 14,
+          "pc": 17248,
+          "address": 65304,
+          "value": 44
+        },
+        {
+          "kind": "Register",
+          "ordinal": 15,
+          "pc": 17648,
+          "address": 65312,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 16,
+          "pc": 17682,
+          "address": 65314,
+          "value": 0
+        },
+        {
+          "kind": "Register",
+          "ordinal": 17,
+          "pc": 17714,
+          "address": 65315,
+          "value": 0
+        },
+        {
+          "kind": "CartridgeControl",
+          "ordinal": 18,
+          "pc": 17729,
+          "address": 0,
+          "value": 224
+        }
+      ],
+      "interruptActions": [
+        {
+          "pc": 18319,
+          "kind": "DI",
+          "afterWrites": 8
+        },
+        {
+          "pc": 18337,
+          "kind": "EI",
+          "afterWrites": 8
+        }
+      ],
+      "originalInstructions": 409
+    }
+  ],
+  "decPairs": [
+    {
+      "pair": 1,
+      "operation": 4,
+      "parent": 3,
+      "frame": 13,
+      "beforeEvent": 60,
+      "writeEvent": 61,
+      "afterEvent": 62,
+      "tailEvent": 64,
+      "afterNativeLdWrites": 40,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "0070000150880000",
+      "callbackGprs": "0010000150880000",
+      "afterGprs": "0050000150880000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 2,
+      "operation": 12,
+      "parent": 11,
+      "frame": 14,
+      "beforeEvent": 126,
+      "writeEvent": 127,
+      "afterEvent": 128,
+      "tailEvent": 130,
+      "afterNativeLdWrites": 57,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "007001004f530000",
+      "callbackGprs": "001001004f530000",
+      "afterGprs": "005001004f530000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "010f104b00044b01010080ff694f0000ff644fff5a4f00010f104b00064b01010080ff694f0000ff644fff5a4f00010f164b00084b0000000000000000000000000000000000010f1c4b000a4b010100ff644fff644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 3,
+      "operation": 18,
+      "parent": 17,
+      "frame": 15,
+      "beforeEvent": 218,
+      "writeEvent": 219,
+      "afterEvent": 220,
+      "tailEvent": 222,
+      "afterNativeLdWrites": 68,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "007001004f530000",
+      "callbackGprs": "001001004f530000",
+      "afterGprs": "005001004f530000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "010e104b00044b01010080fe694f0000fe644ffe5a4f00010e104b00064b01010080fe694f0000fe644ffe5a4f00010e164b00084b0000000000000000000000000000000000010e1c4b000a4b010100fe644ffe644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 4,
+      "operation": 24,
+      "parent": 23,
+      "frame": 16,
+      "beforeEvent": 342,
+      "writeEvent": 343,
+      "afterEvent": 344,
+      "tailEvent": 346,
+      "afterNativeLdWrites": 79,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "007001004f530000",
+      "callbackGprs": "001001004f530000",
+      "afterGprs": "005001004f530000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "010d104b00044b01010080fd694f0000fd644ffd5a4f00010d104b00064b01010080fd694f0000fd644ffd5a4f00010d164b00084b0000000000000000000000000000000000010d1c4b000a4b010100fd644ffd644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 5,
+      "operation": 31,
+      "parent": 30,
+      "frame": 17,
+      "beforeEvent": 398,
+      "writeEvent": 399,
+      "afterEvent": 400,
+      "tailEvent": 402,
+      "afterNativeLdWrites": 90,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "007001004f530000",
+      "callbackGprs": "001001004f530000",
+      "afterGprs": "005001004f530000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "010c104b00044b01010080fc694f0000fc644ffc5a4f00010c104b00064b01010080fc694f0000fc644ffc5a4f00010c164b00084b0000000000000000000000000000000000010c1c4b000a4b010100fc644ffc644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 6,
+      "operation": 37,
+      "parent": 36,
+      "frame": 18,
+      "beforeEvent": 482,
+      "writeEvent": 483,
+      "afterEvent": 484,
+      "tailEvent": 486,
+      "afterNativeLdWrites": 101,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "007001004f530000",
+      "callbackGprs": "001001004f530000",
+      "afterGprs": "005001004f530000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "010b104b00044b01010080fb694f0000fb644ffb5a4f00010b104b00064b01010080fb694f0000fb644ffb5a4f00010b164b00084b0000000000000000000000000000000000010b1c4b000a4b010100fb644ffb644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 7,
+      "operation": 43,
+      "parent": 42,
+      "frame": 19,
+      "beforeEvent": 598,
+      "writeEvent": 599,
+      "afterEvent": 600,
+      "tailEvent": 602,
+      "afterNativeLdWrites": 112,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "007001004f530000",
+      "callbackGprs": "001001004f530000",
+      "afterGprs": "005001004f530000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "010a104b00044b01010080fa694f0000fa644ffa5a4f00010a104b00064b01010080fa694f0000fa644ffa5a4f00010a164b00084b0000000000000000000000000000000000010a1c4b000a4b010100fa644ffa644f00000000000000000000000001010101000000003dfe5400000000ff8000000000007fc90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    },
+    {
+      "pair": 8,
+      "operation": 53,
+      "parent": 51,
+      "frame": 20,
+      "beforeEvent": 684,
+      "writeEvent": 685,
+      "afterEvent": 686,
+      "tailEvent": 688,
+      "afterNativeLdWrites": 121,
+      "sourceBank": 61,
+      "sourcePc": 17729,
+      "targetAddress": 0,
+      "immutableReadByte": 225,
+      "instructionDerivedWriteValue": 224,
+      "nativeWriteValuePresent": false,
+      "rawCallbackArguments": [],
+      "beforeGprs": "0070000150880000",
+      "callbackGprs": "0010000150880000",
+      "afterGprs": "0050000150880000",
+      "boundaryOriginalInstructions": 3,
+      "beforeHex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b000000000000000000000000000000000001101c4b000a4b01010101624f01624f00000000000000000000000001010101000100013dee54000001010180000000010181c90000000000000000000000000000000000000000000000000000000000000000",
+      "locallyUninterrupted": true
+    }
+  ],
+  "excludedNativeScopes": [
+    {
+      "operation": 3,
+      "phase": "Drain",
+      "beforeEvent": 10,
+      "afterEvent": 66,
+      "reason": "Native interrupt inside operation; retained nested states and register inputs, no clock inferred.",
+      "interrupts": [
+        {
+          "event": "26",
+          "kind": "InterruptVector",
+          "operation": "4",
+          "phase": "Update",
+          "frame": "13",
+          "core_cycles": "408958",
+          "bank": "3D",
+          "PC": "0050",
+          "SP": "FFE6",
+          "A_hex": "00",
+          "register": "0050",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b00000100000000000000000000000000000000000001010101000100013dee540000",
+          "AFBCDEHL_hex": "0000000154ee54ee"
+        }
+      ]
+    },
+    {
+      "operation": 4,
+      "phase": "Update",
+      "beforeEvent": 13,
+      "afterEvent": 65,
+      "reason": "Native interrupt inside operation; retained nested states and register inputs, no clock inferred.",
+      "interrupts": [
+        {
+          "event": "26",
+          "kind": "InterruptVector",
+          "operation": "4",
+          "phase": "Update",
+          "frame": "13",
+          "core_cycles": "408958",
+          "bank": "3D",
+          "PC": "0050",
+          "SP": "FFE6",
+          "A_hex": "00",
+          "register": "0050",
+          "state_hex": "0110104b00044b0101018001664f000001624f01584f000110104b00064b0101018001664f000001624f01584f000110164b00084b00000000000000000000000000000000000101bf4700084b00000100000000000000000000000000000000000001010101000100013dee540000",
+          "AFBCDEHL_hex": "0000000154ee54ee"
+        }
+      ]
+    }
+  ],
+  "policy": "Native callback proves address0000/write order and has no data arguments. E0 is instruction/read-derived; operation hardware supplies source read values, with native entry hardware retained separately. full native state and original continuation match. Original-only cases explicitly exercise the common tail and later DI/EI with shared bus ordinals. No cold default, ROM mutation or clock.",
+  "inputHashes": {
+    "Sample\\Builds\\Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)\\Tony Hawk's Pro Skater 3 (USA, Europe).gbc": "1320a14ccfcd0e36a578620ea943da13655f85ed2a99f31eb96bd43b7bde57ec",
+    "TestOutput\\gbc-bizhawk\\thps3-audio-startup-01\\startup-native-comparison.json": "4ffb022442d99ad1f603ba24116165abd78d1df32944140a2ddcc28a2d94444a",
+    "TestOutput\\gbc-bizhawk\\thps3-audio-startup-01\\states.tsv": "05146088b1682a0bb7d03be68fa166197793e206e3ed3d7e7540a4762ffbe9ab",
+    "TestOutput\\gbc-bizhawk\\thps3-audio-startup-01\\writes.tsv": "8267be828bd675e43f7a928613dda0737eea4a0bd61c5b703132b8d35ec8df23",
+    "TestOutput\\gbc-bizhawk\\thps3-audio-startup-01\\inputs.tsv": "2e365aae1c92e05077201fdf2fb68e131eff72fcd64deba303d2c2ba8ad98e55"
+  }
+}

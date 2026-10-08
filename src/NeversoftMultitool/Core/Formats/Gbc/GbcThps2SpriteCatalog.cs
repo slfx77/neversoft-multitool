@@ -35,13 +35,13 @@ public sealed class GbcThps2SpriteCatalog
         ("stop", 0), ("wait", 1), ("call", 2), ("return", 0), ("jump", 2), ("loopBegin", 1),
         ("loopEnd", 0), ("deleteObject", 0), ("timedVelocityY", 3), ("timedVelocityX", 3),
         ("timedVelocityXY", 5), ("stopVelocity", 0), ("setFrame", 1), ("incrementFrame", 0),
-        ("decrementFrame", 0), ("xorFlags", 1), ("toggleVisible", 0), ("selectPhysicsScript", 1),
+        ("decrementFrame", 0), ("xorFlags", 1), ("toggleVisible", 0), ("selectFrameProgram", 1),
         ("selectMovementCallback", 1), ("addY16", 2), ("addX16", 2), ("submitTransfer", 1),
         ("setFrameBase", 1), ("requestSkaterArt", 1), ("setObject22", 1), ("setObject10", 1),
         ("requestSound", 1), ("clearVelocityYHigh", 0), ("show", 0), ("hide", 0),
         ("soundIfVisible", 1), ("nullDispatch", null), ("setPaletteAddend", 1),
         ("setSkaterArtMode", 1), ("flashObjectPalette", 0), ("restoreObjectPalette", 0),
-        ("selectPhysicsFromFrame", 1)
+        ("selectFrameProgramFromFrame", 1)
     ];
 
     private readonly Dictionary<int, byte[]> _decodedArt = [];
@@ -205,6 +205,34 @@ public sealed class GbcThps2SpriteCatalog
         var frame = GetFrame(contextIndex, frameIndex);
         var art = _decodedArt[frame.Art.Descriptor.RomOffset];
         var palette = GetPaletteBytes(Contexts[contextIndex].CharacterIndex, clothingIndex);
+        return RenderBody(frame, art, palette, token);
+    }
+
+    /// <summary>
+    ///     Renders the selected authored body template using explicit VRAM and hardware OBJ palette bytes.
+    ///     All verified body templates use bank zero, tiles 0..31. Geometry selection does not imply that
+    ///     its matching artwork has been submitted. Live object flags, OAM assembly and timing are separate.
+    /// </summary>
+    public Image<Rgba32> RenderFrameFromVram(int contextIndex, int frameIndex, ReadOnlySpan<byte> vram,
+        ReadOnlySpan<byte> objectPalettes, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        if (vram.Length != GbcThps2SpriteArtService.VramBytes)
+        {
+            throw new ArgumentException("Rendering requires both complete 8 KiB VRAM banks", nameof(vram));
+        }
+
+        if (objectPalettes.Length != 64)
+        {
+            throw new ArgumentException("Rendering requires all 64 hardware OBJ palette bytes", nameof(objectPalettes));
+        }
+
+        return RenderBody(GetFrame(contextIndex, frameIndex), vram[..512], objectPalettes, token);
+    }
+
+    private static Image<Rgba32> RenderBody(Frame frame, ReadOnlySpan<byte> art, ReadOnlySpan<byte> palette,
+        CancellationToken token)
+    {
         var image = new Image<Rgba32>(32, 32);
         try
         {
@@ -213,7 +241,7 @@ public sealed class GbcThps2SpriteCatalog
             for (var color = 0; color < colors.Length; color++)
             {
                 colors[color] =
-                    GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.AsSpan(color * 2, 2)));
+                    GbcGraphics.DecodeColor(BinaryPrimitives.ReadUInt16LittleEndian(palette.Slice(color * 2, 2)));
             }
 
             for (var index = frame.Template.Pieces.Count - 1; index >= 0; index--)
@@ -221,8 +249,8 @@ public sealed class GbcThps2SpriteCatalog
                 token.ThrowIfCancellationRequested();
                 var piece = frame.Template.Pieces[index];
                 var flags = piece.XorFlags | piece.OrFlags;
-                GbcGraphics.DecodeTile(art.AsSpan(piece.Tile * 16, 16), indices[..64]);
-                GbcGraphics.DecodeTile(art.AsSpan((piece.Tile + 1) * 16, 16), indices[64..]);
+                GbcGraphics.DecodeTile(art.Slice(piece.Tile * 16, 16), indices[..64]);
+                GbcGraphics.DecodeTile(art.Slice((piece.Tile + 1) * 16, 16), indices[64..]);
                 for (var y = 0; y < 16; y++)
                 {
                     for (var x = 0; x < 8; x++)

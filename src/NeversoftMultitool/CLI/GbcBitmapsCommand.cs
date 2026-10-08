@@ -10,7 +10,7 @@ using Spectre.Console;
 namespace NeversoftMultitool.CLI;
 
 /// <summary>Exports source-proven GBC bitmap descriptors and their native streams.</summary>
-public static class GbcBitmapsCommand
+public static partial class GbcBitmapsCommand
 {
     public static Command Create()
     {
@@ -48,6 +48,11 @@ public static class GbcBitmapsCommand
             var metatilePrefixes = new List<MetatilePrefix>();
             HighColor? highColorMetadata = null;
             JsonElement? thps3HighColorMetadata = null;
+            JsonElement? extraScrollingMetadata = null;
+            if (catalog.Thps1ExtraScrolling is { } extraScrolling)
+            {
+                extraScrollingMetadata = ExportExtraScrolling(extraScrolling, Add, token);
+            }
             if (catalog.Thps1 is { } thps1)
             {
                 // Every authored map remains available, including null records and
@@ -226,7 +231,7 @@ public static class GbcBitmapsCommand
                     catalog.Thps3?.Bitmaps ?? [], rasters, catalog.TitleId, catalog.Entries,
                     catalog.Thps1?.Maps, catalog.Thps1?.Screens, catalog.Thps1 == null ? null : metatilePrefixes,
                     catalog.Thps2?.Maps, catalog.Thps2?.Screens, catalog.Thps2?.CompressedResources, highColorMetadata,
-                    thps3HighColorMetadata),
+                    thps3HighColorMetadata, extraScrollingMetadata),
                 GbcBitmapsJsonContext.Default.Manifest));
             var materialized = new List<(string Path, byte[] Bytes)>();
             long total = 0;
@@ -369,7 +374,9 @@ public static class GbcBitmapsCommand
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         HighColor? Thps2HighColor,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        JsonElement? Thps3HighColor);
+        JsonElement? Thps3HighColor,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        JsonElement? Thps1ExtraScrolling);
 }
 
 // Separate context avoids collisions with THPS2's nested Scanline/SourceEvidence records.

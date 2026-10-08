@@ -1,0 +1,4545 @@
+{
+  "schemaVersion": 1,
+  "romSha256": "a365aa4da19001f6894ce64ba1cf184e9144362353cdf3db3eae49ac8a8a347c",
+  "provenance": {
+    "policy": "Separate original-instruction proof for THPS1 initializer2/group0 frame6.\n\nRuns one initializer, both source creator fragments for owner IDs0..3, and one\nobject/OAM helper. No native emulator, scheduler, prior fixture or compiled renderer is\nexecuted. A new independent source raster and portable proof remain separate\nfrom the four-frame initializer4 catalog until reviewed.\n",
+    "inputs": [
+      {
+        "path": "Sample/Builds/Tony Hawk's Pro Skater (2000-3, GBC - Final)/Tony Hawk's Pro Skater (USA, Europe).gbc",
+        "bytes": 1048576,
+        "sha256": "a365aa4da19001f6894ce64ba1cf184e9144362353cdf3db3eae49ac8a8a347c",
+        "mtimeNs": 1788703565196149900
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/TestOutput/gbc-thps1-generic-remaining-audit-01/audit.json",
+        "bytes": 124147,
+        "sha256": "f01713e1046e5d3ed9a44040ce693d8ff0cd56dbabc7a8b9acee04d9c176a892",
+        "mtimeNs": 1788954302874324400
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/make_thps1_template2_sprite_reference.py",
+        "bytes": 11210,
+        "sha256": "070e913b0ba77258fa74ea7964ad73ef0d3ae9be9851625e2d455b73bcd2cb75",
+        "mtimeNs": 1788954756813696800
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps1_generic_remaining_audit.py",
+        "bytes": 11357,
+        "sha256": "2dbe6ec5c7324ae2b983e540b1400e78f6593626194ac19843ce31c950604b12",
+        "mtimeNs": 1788954293780658100
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps1_generic_art_audit.py",
+        "bytes": 11720,
+        "sha256": "b37c3f439f555e25ad81507f493692367715e7c9927211fbf96f1691b9aee2a8",
+        "mtimeNs": 1788952666078268000
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/make_thps1_generic_sprite_reference.py",
+        "bytes": 9266,
+        "sha256": "f628d642c4cb2970aa9f97a0ff496bbf6c6a60e4ad633fb4b13d04578844da0c",
+        "mtimeNs": 1788953066016172200
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps1_sprites.py",
+        "bytes": 22540,
+        "sha256": "3a62339a1503745e1367db7aef0eae46e0881ff13e20fb466ece0933c6deac8c",
+        "mtimeNs": 1788715651850635200
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps1_sprite_timeline.py",
+        "bytes": 34639,
+        "sha256": "f69262002442084cc05c2f845b6f46b0d199f231c52a03a51ca30cb8d5bc7adc",
+        "mtimeNs": 1788750832533937900
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps1_oam_runtime.py",
+        "bytes": 24376,
+        "sha256": "b23e4eb08b24f1a128c6f49c328484bac6c91ef11c34ba1c9c9f2b79e3f27fab",
+        "mtimeNs": 1788943069800481800
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps12_audio_instruction_probe.py",
+        "bytes": 21062,
+        "sha256": "90c0597f25b968396705942690dcaa6d648c0086873f38275f5625e5d0dc1971",
+        "mtimeNs": 1788706306113755900
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tools/research/gbc/thps2_oam_composition.py",
+        "bytes": 11341,
+        "sha256": "5236fe9986b0ac2d849bbbd8e7ed1628a24d2f4c8d5af5fe4443b627581f83b0",
+        "mtimeNs": 1788942269019662800
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tests/NeversoftMultitool.Tests/GoldenFiles/GbcThps1GenericSprites.json",
+        "bytes": 113726,
+        "sha256": "153c420740b2cfc8b21f7dd174edfe0e98060ea003c909952ea92a971117d079",
+        "mtimeNs": 1788953066940920000
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tests/NeversoftMultitool.Tests/GoldenFiles/GbcThps1Textures.json",
+        "bytes": 284259,
+        "sha256": "eea6b7db140b22b6d3ba1d707576b3f994bf5445e82eb7d8aaeb82ceb286b453",
+        "mtimeNs": 1788953823702228100
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/tests/NeversoftMultitool.Tests/GoldenFiles/GbcThps2Textures.json",
+        "bytes": 3389736,
+        "sha256": "ef92b66a11a983472a117438aea04a9d692f7271e23cc4d5de9e3ef3f5754d77",
+        "mtimeNs": 1788953823772006300
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/TestOutput/gbc-integration/GbcThps1Textures.json",
+        "bytes": 284259,
+        "sha256": "eea6b7db140b22b6d3ba1d707576b3f994bf5445e82eb7d8aaeb82ceb286b453",
+        "mtimeNs": 1788953537571082600
+      },
+      {
+        "path": "C:/Users/mmc99/source/repos/NeversoftMultitool/TestOutput/gbc-integration/GbcThps2Textures.json",
+        "bytes": 3389736,
+        "sha256": "ef92b66a11a983472a117438aea04a9d692f7271e23cc4d5de9e3ef3f5754d77",
+        "mtimeNs": 1788953538130795900
+      }
+    ]
+  },
+  "sources": [
+    {
+      "bank": 2,
+      "address": 20979,
+      "romOffset": 37363,
+      "bytes": 2,
+      "romEndExclusive": 37365,
+      "sha256": "4c71ee07f4af0873114ae817b1435866d31b9bf832d9490e4747e3e2d7a957c2",
+      "role": "initializer2Pointer",
+      "sourceHex": "6952"
+    },
+    {
+      "bank": 2,
+      "address": 21097,
+      "romOffset": 37481,
+      "bytes": 11,
+      "romEndExclusive": 37492,
+      "sha256": "0282b99e80e94e7774444aef58ae879c2d047a75d0939ab3d2a54d3f3e1de216",
+      "role": "initializer2",
+      "sourceHex": "c000060600013001050000"
+    },
+    {
+      "bank": 2,
+      "address": 16919,
+      "romOffset": 33303,
+      "bytes": 2,
+      "romEndExclusive": 33305,
+      "sha256": "98c285aead9825e1618aeee349981ecc50b0797ad086709e25ea04e2388fc089",
+      "role": "frame6Pointer",
+      "sourceHex": "b142"
+    },
+    {
+      "bank": 2,
+      "address": 17073,
+      "romOffset": 33457,
+      "bytes": 11,
+      "romEndExclusive": 33468,
+      "sha256": "19b49426517edd8a27975dbcd820e9124914f7d52863f16d808ba1df57a3dcb8",
+      "role": "frame6Pieces",
+      "sourceHex": "02f8f8180000f8001a0000"
+    },
+    {
+      "bank": 2,
+      "address": 21635,
+      "romOffset": 38019,
+      "bytes": 2,
+      "romEndExclusive": 38021,
+      "sha256": "4dfa8fb104701ed631ed9aa2d30d3222c5b9f4fe08c22de5b14b746ae94a7f6e",
+      "role": "script5Pointer",
+      "sourceHex": "5455"
+    },
+    {
+      "bank": 2,
+      "address": 21844,
+      "romOffset": 38228,
+      "bytes": 3,
+      "romEndExclusive": 38231,
+      "sha256": "ac1ea5c05483bcda2392c1e41b1a8ef0f76af027a8321b023ded9c22deaa47a9",
+      "role": "script5",
+      "sourceHex": "02080e"
+    },
+    {
+      "bank": 5,
+      "address": 20781,
+      "romOffset": 86317,
+      "bytes": 26,
+      "romEndExclusive": 86343,
+      "sha256": "cd80083c56309256152682be21b549ee08dd35c79a2ff7e99bc93bc849c6bbb7",
+      "role": "caller1",
+      "sourceHex": "0e00cd3a600100003e02cd7931111d0019fa1cc38722233e0877"
+    },
+    {
+      "bank": 5,
+      "address": 24336,
+      "romOffset": 89872,
+      "bytes": 26,
+      "romEndExclusive": 89898,
+      "sha256": "3ccce35024693352d73ffd95c7ff712e45178b7f30044cc97f86fbe690757ebd",
+      "role": "caller2",
+      "sourceHex": "0e00cd3a600100003e02cd7931111d0019fa1cc38722233ef877"
+    },
+    {
+      "bank": 5,
+      "address": 24634,
+      "romOffset": 90170,
+      "bytes": 17,
+      "romEndExclusive": 90187,
+      "sha256": "11f9acaa4f49ee1641b36cf8b8dfeda5bb577b748debfa1156a692dfdf106933",
+      "role": "ownerRelativeObjectSlotSelector",
+      "sourceHex": "fa1cc38787814f0600213d2b092a666fc9"
+    },
+    {
+      "bank": 0,
+      "address": 11069,
+      "romOffset": 11069,
+      "bytes": 16,
+      "romEndExclusive": 11085,
+      "sha256": "b345f8a39e59e29c0bd7451ecebc5a25d8ffafa5994e65f309ee90cbec7457a3",
+      "role": "objectSlotPointers",
+      "sourceHex": "23c8afc846c8d2c869c8f5c88cc818c9"
+    },
+    {
+      "bank": 7,
+      "address": 16436,
+      "romOffset": 114740,
+      "bytes": 6,
+      "romEndExclusive": 114746,
+      "sha256": "92fde77f6d0b2d3667eba2fec4901ac614a8411ef67fbe80e61e0f95fbfa5676",
+      "role": "transfer4",
+      "sourceHex": "1c1100400083"
+    },
+    {
+      "bank": 17,
+      "address": 16384,
+      "romOffset": 278528,
+      "bytes": 448,
+      "romEndExclusive": 278976,
+      "sha256": "74225e95fe6769b45da327be685de021c577f050072565ae5ed9c04681a622f0",
+      "role": "transfer4CompleteUpload",
+      "sourceHex": "00000000000001010302010100000000000000000000010103020101000000003030487884fc84fc84fc84fc84fc84fc84fc84fc84fc84fc84fc84fc84fc7878010001000100010001000100010001000100010001000001010000010100000110881088984498449844108810889844dc22aa5544bbaa5554aa887610cc009801000100010001000100010001000100010001000001010000010100000101001088108898449844dc22dc22dc22dc2298441088885454aa887654aa885410880100010001000100010001000100010001000100010000010100000101000001984498441088108898449844dc22ee11ee11ee1154aa887610cc885410cc885400000000000000001f003c1f783f783f7c3f7e3f381f1f0000000000000000000000000000000000f00838f4fcfa7cfa3cfa3cfa78f4f008000000000000000000000101030307070e0f1d1e1b3c753e567b717f3e3f1d1f0b0f030702020000e0e0f0f088f86cdcaa7ed63eae7e5cfcb8f870f0e0e0c0c0808000000000000000000100e301ff637f3f3f1f1f0f7f1fff7f7f3f3f1f1f0f3f1f3f19792060008000c880d880ffd0fffefefcfcf8f8f0fcf8fefcfffefefcfcf8fecccf828300"
+    },
+    {
+      "bank": 17,
+      "address": 16768,
+      "romOffset": 278912,
+      "bytes": 64,
+      "romEndExclusive": 278976,
+      "sha256": "13f50f0d06e8a480b49ca0b7d52c0ae67b67a03aebde284145f35bdb60400576",
+      "role": "frame6Artwork",
+      "sourceHex": "00000100e301ff637f3f3f1f1f0f7f1fff7f7f3f3f1f1f0f3f1f3f19792060008000c880d880ffd0fffefefcfcf8f8f0fcf8fefcfffefefcfcf8fecccf828300"
+    },
+    {
+      "bank": 4,
+      "address": 22801,
+      "romOffset": 71953,
+      "bytes": 8,
+      "romEndExclusive": 71961,
+      "sha256": "db1d3d5ea1c9f602addb88d04496855edd7b19bd4ef902fe0f0c7f5662d56b0b",
+      "role": "fixedPalette6",
+      "sourceHex": "00001f000600ff02"
+    },
+    {
+      "bank": 0,
+      "address": 8638,
+      "romOffset": 8638,
+      "bytes": 25,
+      "romEndExclusive": 8663,
+      "sha256": "6a4802147a042ed16257084a3491821467ce735ff5e846b45f6ad5cf34b2caf4",
+      "role": "commonSpriteTransfers",
+      "sourceHex": "3e04cd1e093e05cd1e093e0fcd1e093e10cd1e09cd5d09afc9"
+    },
+    {
+      "bank": 0,
+      "address": 8663,
+      "romOffset": 8663,
+      "bytes": 33,
+      "romEndExclusive": 8696,
+      "sha256": "6212ed11c46ad9ea5e9f1fc155fd67e34f5b269496c9645d6a56e6676a01dbea",
+      "role": "perLevelTransfers",
+      "sourceHex": "fa46c487874f060021f821090e042ab72807c5e5cd1e09e1c10d20f2cd5d09afc9"
+    },
+    {
+      "bank": 0,
+      "address": 8696,
+      "romOffset": 8696,
+      "bytes": 20,
+      "romEndExclusive": 8716,
+      "sha256": "d5606ef4674d9baa6159fedba6b1c82db3f7d6421ce798dfce2fc8818cd785b1",
+      "role": "perLevelTransferIds",
+      "sourceHex": "090a0b141112138135363738393a3b3c3e3f4041"
+    },
+    {
+      "bank": 0,
+      "address": 8906,
+      "romOffset": 8906,
+      "bytes": 19,
+      "romEndExclusive": 8925,
+      "sha256": "3690110fdd017c3121ce2b68c1e5932f56da677807bf193d1057cb0b4b35ec2a",
+      "role": "finalUiTransfer",
+      "sourceHex": "3e04cf0e00cd4041c03e06cd1e09cd5d09afc9"
+    },
+    {
+      "bank": 0,
+      "address": 8475,
+      "romOffset": 8475,
+      "bytes": 21,
+      "romEndExclusive": 8496,
+      "sha256": "86fe2b63e0a5d3aff23926076faaeffae17e728db93fcc78a86139371c28d3ed",
+      "role": "levelScriptSelector",
+      "sourceHex": "fa46c4874f0600213422092a5f56c3351d14022804"
+    },
+    {
+      "bank": 0,
+      "address": 8756,
+      "romOffset": 8756,
+      "bytes": 10,
+      "romEndExclusive": 8766,
+      "sha256": "1cb67d322727bdfb9dd577c70ecb5af14e1f5a6f7beded2bac38f0616d678994",
+      "role": "levelScriptPointers",
+      "sourceHex": "3e225a2276229222ae22"
+    },
+    {
+      "bank": 0,
+      "address": 8501,
+      "romOffset": 8501,
+      "bytes": 121,
+      "romEndExclusive": 8622,
+      "sha256": "1744c209d323b8ebb747982c12d3596da13d0326b6bd8518bd80dc4e6de0936f",
+      "role": "gameplayPaletteSetup",
+      "sourceHex": "fa43c4fe022000fa46c44f0600210c2209460e001600cdf80a210ec13ee422223e1b77fa46c4874f0600211122092aea16c17eea17c1fa21c0e0fa3e04cf21015911b8c10e202a12130d20fa21d5c41198c10e04e5c57e8787874f060021b158090e082a12130d20fac1e1d511080019d10d20e0f0facfafc9"
+    },
+    {
+      "bank": 0,
+      "address": 8721,
+      "romOffset": 8721,
+      "bytes": 10,
+      "romEndExclusive": 8731,
+      "sha256": "3ba59ef69dcfe4cd61e035593b9b0c3f63c9224b655c8615b69490c133c2ce41",
+      "role": "paletteSelectionPairs",
+      "sourceHex": "04020502060208021e02"
+    },
+    {
+      "bank": 4,
+      "address": 18361,
+      "romOffset": 67513,
+      "bytes": 2,
+      "romEndExclusive": 67515,
+      "sha256": "aab195184135c9a356e7b2723784e0e488e088ff29a4d0ea1ea1ac34a269bcf5",
+      "role": "palette2Pointer",
+      "sourceHex": "98c1"
+    },
+    {
+      "bank": 0,
+      "address": 8563,
+      "romOffset": 8563,
+      "bytes": 14,
+      "romEndExclusive": 8577,
+      "sha256": "c271ce1419cb746616daa709911fc520d494b907d1f16e002fd54140c26d9e49",
+      "role": "fixedPaletteCopy",
+      "sourceHex": "21015911b8c10e202a12130d20fa"
+    },
+    {
+      "bank": 4,
+      "address": 22785,
+      "romOffset": 71937,
+      "bytes": 32,
+      "romEndExclusive": 71969,
+      "sha256": "81e95891fb6ec847aba95a7f80867d1a0f2905b2e2ffa96f42752bf39bc6d113",
+      "role": "fixedPalette4Through7",
+      "sourceHex": "0000ff7f097c63140000ff7fd235210400001f000600ff020000ff7fbf012104"
+    },
+    {
+      "bank": 4,
+      "address": 18202,
+      "romOffset": 67354,
+      "bytes": 119,
+      "romEndExclusive": 67473,
+      "sha256": "e47410fde22e05bd43eaa5c59acd330669feca158030adf93a7d4535247d7145",
+      "role": "paletteRepack",
+      "sourceHex": "c52aea02c02aea03c0e52102c02a4fe61fea04c046cb11cb10cb11cb10cb11cb1078e61fea05c07ecb3fcb3fea06c0d51e032104c0fa07c04f3e04913c4f7e47af0d28038018facb3fcb3f221d20e62104c02a4f2a47cb37cb27b14fcb38cb38cb387ecb27cb27b047d1e1791213781213c10dc21a47c9"
+    },
+    {
+      "bank": 0,
+      "address": 12665,
+      "romOffset": 12665,
+      "bytes": 87,
+      "romEndExclusive": 12752,
+      "sha256": "59edb79f533c6f240e479e7fa2b4e74080ced377acc3286d6db551c8bb9941e5",
+      "role": "initializer",
+      "sourceHex": "d5e5e5160087cb125f21ef51193e02df2a565fe11a13221a13221a13221a13221a1322af22227822af222279221a1322af221a13221a13221a1377010800091a13221a137701060009af0e04220d20fce1d1fa21c0cfc9"
+    },
+    {
+      "bank": 2,
+      "address": 16603,
+      "romOffset": 32987,
+      "bytes": 148,
+      "romEndExclusive": 33135,
+      "sha256": "776afd0e11d363c69f14fa4f44378ee896d7d1a8b35782d2d9fd24ea4cdf4a91",
+      "role": "cgbObjectHelper",
+      "sourceHex": "e5d52ae60f875f2ae6f0472ae0fe2a4f2a81874f23232acb702802d610e0fb23232acb682802d608e0fc23237ee0fd160021fb41192a666f59192a666f2a4fd1c52acb7028022f3c4ff0fb81fea03806232323231838f52acb6828022f3c4ff0fc81fea83806f123232318224ff11213791213f0fd4f2a8112132aa8b6234ff0fe811213f0fa3de0fa2003c1e1c9c10d20aee1c9"
+    },
+    {
+      "bank": 0,
+      "address": 8,
+      "romOffset": 8,
+      "bytes": 7,
+      "romEndExclusive": 15,
+      "sha256": "5a01a0a6bd14a39a3000557400794edf85bce9883eb283a406834b131778d308",
+      "role": "mapperSelectAndScratch",
+      "sourceHex": "ea21c0ea0021c9"
+    },
+    {
+      "bank": 0,
+      "address": 24,
+      "romOffset": 24,
+      "bytes": 4,
+      "romEndExclusive": 28,
+      "sha256": "4c8b68eb189ea05d022f30e9e571d32b49d0e8fd9f36bc91ec071523d6b085af",
+      "role": "mapperSelectOnly",
+      "sourceHex": "ea0021c9"
+    },
+    {
+      "bank": 0,
+      "address": 8766,
+      "romOffset": 8766,
+      "bytes": 28,
+      "romEndExclusive": 8794,
+      "sha256": "f1b1e6e55967b1bcd502e01c6b7cbf5c083edc952cd50e54c53d41b30a9c8882",
+      "role": "level0SetupScript",
+      "sourceHex": "24be2124d721187017b0002435211602200070170000600124ca2200"
+    },
+    {
+      "bank": 0,
+      "address": 8794,
+      "romOffset": 8794,
+      "bytes": 28,
+      "romEndExclusive": 8822,
+      "sha256": "f1b1e6e55967b1bcd502e01c6b7cbf5c083edc952cd50e54c53d41b30a9c8882",
+      "role": "level1SetupScript",
+      "sourceHex": "24be2124d721187017b0002435211602200070170000600124ca2200"
+    },
+    {
+      "bank": 0,
+      "address": 8822,
+      "romOffset": 8822,
+      "bytes": 28,
+      "romEndExclusive": 8850,
+      "sha256": "a5c7aecc368eec2af82a52cd9e39c3b188fcb62998b18ecbd8a212b6c21b45df",
+      "role": "level2SetupScript",
+      "sourceHex": "24be2124d72118701fb00024352116022000701f0000600124ca2200"
+    },
+    {
+      "bank": 0,
+      "address": 8850,
+      "romOffset": 8850,
+      "bytes": 28,
+      "romEndExclusive": 8878,
+      "sha256": "a5c7aecc368eec2af82a52cd9e39c3b188fcb62998b18ecbd8a212b6c21b45df",
+      "role": "level3SetupScript",
+      "sourceHex": "24be2124d72118701fb00024352116022000701f0000600124ca2200"
+    },
+    {
+      "bank": 0,
+      "address": 8878,
+      "romOffset": 8878,
+      "bytes": 28,
+      "romEndExclusive": 8906,
+      "sha256": "3450f5e365b355f696ab3434221282f886e88e1d1bfe256cb8da5bf14a34fb2a",
+      "role": "level4SetupScript",
+      "sourceHex": "24be2124d721187027b0002435211602200070270000600124ca2200"
+    }
+  ],
+  "initializer": {
+    "index": 2,
+    "source": {
+      "bank": 2,
+      "address": 21097,
+      "romOffset": 37481,
+      "bytes": 11,
+      "romEndExclusive": 37492,
+      "sha256": "0282b99e80e94e7774444aef58ae879c2d047a75d0939ab3d2a54d3f3e1de216"
+    },
+    "sourceHex": "c000060600013001050000",
+    "group": 0,
+    "initialFrameBase": 6,
+    "initialFrameOffset": 0,
+    "tileAddend": 48,
+    "paletteAddend": 6,
+    "programIndex": 5,
+    "program": {
+      "index": 5,
+      "pointer": {
+        "bank": 2,
+        "address": 21635,
+        "romOffset": 38019,
+        "bytes": 2,
+        "romEndExclusive": 38021,
+        "sha256": "4dfa8fb104701ed631ed9aa2d30d3222c5b9f4fe08c22de5b14b746ae94a7f6e"
+      },
+      "address": 21844,
+      "outcome": "clearObject",
+      "commands": [
+        21844,
+        21846
+      ],
+      "dynamicEdges": []
+    },
+    "commands": [
+      {
+        "address": 21844,
+        "opcode": 2,
+        "name": "waitObjectUpdates",
+        "source": {
+          "bank": 2,
+          "address": 21844,
+          "romOffset": 38228,
+          "bytes": 2,
+          "romEndExclusive": 38230,
+          "sha256": "5e85a80a2860b31e0ded88814142b091df90bce3c3b7bd4000b8dd611ae1f752"
+        },
+        "hex": "0208"
+      },
+      {
+        "address": 21846,
+        "opcode": 14,
+        "name": "clearObject",
+        "source": {
+          "bank": 2,
+          "address": 21846,
+          "romOffset": 38230,
+          "bytes": 1,
+          "romEndExclusive": 38231,
+          "sha256": "4d7b3ef7300acf70c892d8327db8272f54434adbc61a4e130a563cb59a0d0f47"
+        },
+        "hex": "0e"
+      }
+    ],
+    "nominalScriptFrames": [
+      6
+    ],
+    "alreadyOwnedGeometry": [],
+    "policy": "Initial base plus initial/explicit script offsets only; external writes and setup ownership must be traced separately."
+  },
+  "initializerCall": {
+    "entry": 12665,
+    "beforeRegisters": {
+      "A": 2,
+      "B": 48,
+      "C": 88,
+      "D": 190,
+      "E": 239,
+      "F": 16,
+      "H": 200,
+      "L": 35,
+      "SP": 65502,
+      "PC": 12665,
+      "rom_bank": 5
+    },
+    "afterRegisters": {
+      "A": 5,
+      "B": 0,
+      "C": 0,
+      "D": 190,
+      "E": 239,
+      "F": 192,
+      "H": 200,
+      "L": 35,
+      "SP": 65504,
+      "PC": 16383,
+      "rom_bank": 5
+    },
+    "originalInstructions": 88,
+    "instructionPcs": [
+      12665,
+      12666,
+      12667,
+      12668,
+      12670,
+      12671,
+      12673,
+      12674,
+      12677,
+      12678,
+      12680,
+      24,
+      27,
+      12681,
+      12682,
+      12683,
+      12684,
+      12685,
+      12686,
+      12687,
+      12688,
+      12689,
+      12690,
+      12691,
+      12692,
+      12693,
+      12694,
+      12695,
+      12696,
+      12697,
+      12698,
+      12699,
+      12700,
+      12701,
+      12702,
+      12703,
+      12704,
+      12705,
+      12706,
+      12707,
+      12708,
+      12709,
+      12710,
+      12711,
+      12712,
+      12713,
+      12714,
+      12715,
+      12716,
+      12717,
+      12718,
+      12719,
+      12720,
+      12721,
+      12722,
+      12723,
+      12724,
+      12727,
+      12728,
+      12729,
+      12730,
+      12731,
+      12732,
+      12733,
+      12734,
+      12737,
+      12738,
+      12739,
+      12741,
+      12742,
+      12743,
+      12741,
+      12742,
+      12743,
+      12741,
+      12742,
+      12743,
+      12741,
+      12742,
+      12743,
+      12745,
+      12746,
+      12747,
+      12750,
+      8,
+      11,
+      14,
+      12751
+    ],
+    "orderedWrites": [
+      {
+        "pc": 12665,
+        "address": 65501,
+        "value": 190,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12665,
+        "address": 65500,
+        "value": 239,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12666,
+        "address": 65499,
+        "value": 200,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12666,
+        "address": 65498,
+        "value": 35,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12667,
+        "address": 65497,
+        "value": 200,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12667,
+        "address": 65496,
+        "value": 35,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12680,
+        "address": 65495,
+        "value": 49,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12680,
+        "address": 65494,
+        "value": 137,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12687,
+        "address": 51235,
+        "value": 192,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12690,
+        "address": 51236,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12693,
+        "address": 51237,
+        "value": 6,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12696,
+        "address": 51238,
+        "value": 6,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12699,
+        "address": 51239,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12701,
+        "address": 51240,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12702,
+        "address": 51241,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12704,
+        "address": 51242,
+        "value": 48,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12706,
+        "address": 51243,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12707,
+        "address": 51244,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12709,
+        "address": 51245,
+        "value": 88,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12712,
+        "address": 51246,
+        "value": 1,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12714,
+        "address": 51247,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12717,
+        "address": 51248,
+        "value": 48,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12720,
+        "address": 51249,
+        "value": 1,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12723,
+        "address": 51250,
+        "value": 5,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12730,
+        "address": 51258,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12733,
+        "address": 51259,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12741,
+        "address": 51265,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12741,
+        "address": 51266,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12741,
+        "address": 51267,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12741,
+        "address": 51268,
+        "value": 0,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12750,
+        "address": 65501,
+        "value": 49,
+        "afterCommand": -1
+      },
+      {
+        "pc": 12750,
+        "address": 65500,
+        "value": 207,
+        "afterCommand": -1
+      },
+      {
+        "pc": 8,
+        "address": 49185,
+        "value": 5,
+        "afterCommand": -1
+      }
+    ],
+    "beforeWramSha256": "0772b090d211418a2f073ae1df964e482c9e0ee6d4eb34c7a8149708fcda0c9a",
+    "afterWramSha256": "86b0b239d50fd5b7f77a05c0c13b5d1e65cb7d8cfb9d6d4c78b20e9c69221552",
+    "returnPolicy": "Direct bounded call with declared synthetic return3FFF atFFDE; no source caller or timing is inferred.",
+    "selector": 2,
+    "objectAddress": 51235,
+    "beforeObjectHex": "22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c",
+    "afterObjectHex": "c00006060000003000005801003001057297bce1062b500000bfe4092e53000000000c",
+    "independentObjectHex": "c00006060000003000005801003001057297bce1062b500000bfe4092e53000000000c"
+  },
+  "creatorCalls": [
+    {
+      "entry": 20781,
+      "end": 20807,
+      "bank": 5,
+      "ownerId": 0,
+      "objectAddress": 51235,
+      "displacement": 8,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 20781,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 8,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 128,
+        "H": 200,
+        "L": 66,
+        "SP": 65504,
+        "PC": 20807,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "c8f11a436c95bee71039628bb4dd062f5881aad3fc254e77a0c9f21b446d96bfe8113a",
+      "afterObjectHex": "c00006060000000000000001003001055881aad3fc254e0000c9f21b4400000800003a",
+      "independentObjectHex": "c00006060000000000000001003001055881aad3fc254e0000c9f21b4400000800003a",
+      "beforeWramSha256": "3520461b5957d3dd0bc3ddfbc729dd5a886a8306a864093ef4258a18f5c24db3",
+      "afterWramSha256": "e7ea2b64d4fbf96d22f7f4c5ac448d4d1eb73bbfc81dda4a4bcd08b080ae7e26",
+      "orderedWrites": [
+        {
+          "pc": 20783,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20783,
+          "address": 65502,
+          "value": 50,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65502,
+          "value": 58,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 35,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 35,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51235,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51236,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51237,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51238,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51239,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51240,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51241,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51242,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51243,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51244,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51245,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51246,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51247,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51248,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51249,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51250,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51258,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51259,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51265,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51266,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51267,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51268,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20802,
+          "address": 51264,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20806,
+          "address": 51266,
+          "value": 8,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        20781,
+        20783,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        20786,
+        20789,
+        20791,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        20794,
+        20797,
+        20798,
+        20801,
+        20802,
+        20803,
+        20804,
+        20806
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 20781,
+      "end": 20807,
+      "bank": 5,
+      "ownerId": 1,
+      "objectAddress": 51270,
+      "displacement": 8,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 20781,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 8,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 0,
+        "H": 200,
+        "L": 101,
+        "SP": 65504,
+        "PC": 20807,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "7aa3ccf51e477099c2eb143d668fb8e10a335c85aed70029527ba4cdf61f48719ac3ec",
+      "afterObjectHex": "c00006060000000000000001003001050a335c85aed70000007ba4cdf60200080000ec",
+      "independentObjectHex": "c00006060000000000000001003001050a335c85aed70000007ba4cdf60200080000ec",
+      "beforeWramSha256": "b7aa87737f36fda530c8c210a5339c01b11af583eb2b26017d96d0cafdb0fe50",
+      "afterWramSha256": "5308ac50665416c3fbe9561a2e5b14150f1420ebcdcc9c63a8ee707849ff67b3",
+      "orderedWrites": [
+        {
+          "pc": 20783,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20783,
+          "address": 65502,
+          "value": 50,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65502,
+          "value": 58,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 70,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 70,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51270,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51271,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51272,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51273,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51274,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51275,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51276,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51277,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51278,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51279,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51280,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51281,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51282,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51283,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51284,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51285,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51293,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51294,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51300,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51301,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51302,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51303,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20802,
+          "address": 51299,
+          "value": 2,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20806,
+          "address": 51301,
+          "value": 8,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        20781,
+        20783,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        20786,
+        20789,
+        20791,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        20794,
+        20797,
+        20798,
+        20801,
+        20802,
+        20803,
+        20804,
+        20806
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 20781,
+      "end": 20807,
+      "bank": 5,
+      "ownerId": 2,
+      "objectAddress": 51305,
+      "displacement": 8,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 20781,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 8,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 0,
+        "H": 200,
+        "L": 136,
+        "SP": 65504,
+        "PC": 20807,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "2c557ea7d0f9224b749dc6ef18416a93bce50e376089b2db042d567fa8d1fa234c759e",
+      "afterObjectHex": "c0000606000000000000000100300105bce50e376089b200002d567fa804000800009e",
+      "independentObjectHex": "c0000606000000000000000100300105bce50e376089b200002d567fa804000800009e",
+      "beforeWramSha256": "5bd9046ec4a82750e71544524756622694e957cbeefa17dfe971fd5a8bf49220",
+      "afterWramSha256": "b6b6cb4a7ae92a8a69809735cd4b2428858f74f637bee0d642e07ec0d8211377",
+      "orderedWrites": [
+        {
+          "pc": 20783,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20783,
+          "address": 65502,
+          "value": 50,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65502,
+          "value": 58,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 105,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 105,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51305,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51306,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51307,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51308,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51309,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51310,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51311,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51312,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51313,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51314,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51315,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51316,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51317,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51318,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51319,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51320,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51328,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51329,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51335,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51336,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51337,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51338,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20802,
+          "address": 51334,
+          "value": 4,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20806,
+          "address": 51336,
+          "value": 8,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        20781,
+        20783,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        20786,
+        20789,
+        20791,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        20794,
+        20797,
+        20798,
+        20801,
+        20802,
+        20803,
+        20804,
+        20806
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 20781,
+      "end": 20807,
+      "bank": 5,
+      "ownerId": 3,
+      "objectAddress": 51340,
+      "displacement": 8,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 20781,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 8,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 0,
+        "H": 200,
+        "L": 171,
+        "SP": 65504,
+        "PC": 20807,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "de07305982abd4fd264f78a1caf31c456e97c0e9123b648db6df08315a83acd5fe2750",
+      "afterObjectHex": "c00006060000000000000001003001056e97c0e9123b640000df08315a060008000050",
+      "independentObjectHex": "c00006060000000000000001003001056e97c0e9123b640000df08315a060008000050",
+      "beforeWramSha256": "f3f3d244affe4c4c02b000ad05d95c1c9cc42adcf742dc29fd1ad1c41dc64fcb",
+      "afterWramSha256": "d0111670ae1eaaa0e56dae29ea430dcec0ffdd3b0e40023c119e75f94e6863ad",
+      "orderedWrites": [
+        {
+          "pc": 20783,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20783,
+          "address": 65502,
+          "value": 50,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65503,
+          "value": 81,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20791,
+          "address": 65502,
+          "value": 58,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 140,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 140,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51340,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51341,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51342,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51343,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51344,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51345,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51346,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51347,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51348,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51349,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51350,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51351,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51352,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51353,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51354,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51355,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51363,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51364,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51370,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51371,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51372,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51373,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20802,
+          "address": 51369,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 20806,
+          "address": 51371,
+          "value": 8,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        20781,
+        20783,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        20786,
+        20789,
+        20791,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        20794,
+        20797,
+        20798,
+        20801,
+        20802,
+        20803,
+        20804,
+        20806
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 24336,
+      "end": 24362,
+      "bank": 5,
+      "ownerId": 0,
+      "objectAddress": 51235,
+      "displacement": 248,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 24336,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 248,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 128,
+        "H": 200,
+        "L": 66,
+        "SP": 65504,
+        "PC": 24362,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "abd4fd264f78a1caf31c456e97c0e9123b648db6df08315a83acd5fe275079a2cbf41d",
+      "afterObjectHex": "c00006060000000000000001003001053b648db6df08310000acd5fe270000f800001d",
+      "independentObjectHex": "c00006060000000000000001003001053b648db6df08310000acd5fe270000f800001d",
+      "beforeWramSha256": "74e1b9a9836e61f417ccce73e6012b967a3473232e42b2740917c282496cce5c",
+      "afterWramSha256": "829b8b20747e8a0111e3f1f1a34811b9666e95a6a182b73a4309f46aa125fa69",
+      "orderedWrites": [
+        {
+          "pc": 24338,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24338,
+          "address": 65502,
+          "value": 21,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65502,
+          "value": 29,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 35,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 35,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51235,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51236,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51237,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51238,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51239,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51240,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51241,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51242,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51243,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51244,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51245,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51246,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51247,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51248,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51249,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51250,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51258,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51259,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51265,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51266,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51267,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51268,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24357,
+          "address": 51264,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24361,
+          "address": 51266,
+          "value": 248,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        24336,
+        24338,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        24341,
+        24344,
+        24346,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        24349,
+        24352,
+        24353,
+        24356,
+        24357,
+        24358,
+        24359,
+        24361
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 24336,
+      "end": 24362,
+      "bank": 5,
+      "ownerId": 1,
+      "objectAddress": 51270,
+      "displacement": 248,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 24336,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 248,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 0,
+        "H": 200,
+        "L": 101,
+        "SP": 65504,
+        "PC": 24362,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "5d86afd8012a537ca5cef72049729bc4ed163f6891bae30c355e87b0d9022b547da6cf",
+      "afterObjectHex": "c0000606000000000000000100300105ed163f6891bae300005e87b0d90200f80000cf",
+      "independentObjectHex": "c0000606000000000000000100300105ed163f6891bae300005e87b0d90200f80000cf",
+      "beforeWramSha256": "d19562147c04b1a147b18cd5472e4d3ce636428a0eeaf9375bf465074f61b97a",
+      "afterWramSha256": "b673e5e8eb3755f077ade45c142865ad560fdf6e434905cc81c193c9bcfbc3ad",
+      "orderedWrites": [
+        {
+          "pc": 24338,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24338,
+          "address": 65502,
+          "value": 21,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65502,
+          "value": 29,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 70,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 70,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51270,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51271,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51272,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51273,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51274,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51275,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51276,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51277,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51278,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51279,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51280,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51281,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51282,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51283,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51284,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51285,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51293,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51294,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51300,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51301,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51302,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51303,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24357,
+          "address": 51299,
+          "value": 2,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24361,
+          "address": 51301,
+          "value": 248,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        24336,
+        24338,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        24341,
+        24344,
+        24346,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        24349,
+        24352,
+        24353,
+        24356,
+        24357,
+        24358,
+        24359,
+        24361
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 24336,
+      "end": 24362,
+      "bank": 5,
+      "ownerId": 2,
+      "objectAddress": 51305,
+      "displacement": 248,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 24336,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 248,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 0,
+        "H": 200,
+        "L": 136,
+        "SP": 65504,
+        "PC": 24362,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "0f38618ab3dc052e5780a9d2fb244d769fc8f11a436c95bee71039628bb4dd062f5881",
+      "afterObjectHex": "c00006060000000000000001003001059fc8f11a436c9500001039628b0400f8000081",
+      "independentObjectHex": "c00006060000000000000001003001059fc8f11a436c9500001039628b0400f8000081",
+      "beforeWramSha256": "897a7530a38844397fe97e4944b4d211a201df6fdadee4ea11aa2910acebacc7",
+      "afterWramSha256": "8972d5217c9bdca46b6ad0f1f655db4a0be16ace7a6e1b0663915e473db50984",
+      "orderedWrites": [
+        {
+          "pc": 24338,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24338,
+          "address": 65502,
+          "value": 21,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65502,
+          "value": 29,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 105,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 105,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51305,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51306,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51307,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51308,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51309,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51310,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51311,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51312,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51313,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51314,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51315,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51316,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51317,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51318,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51319,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51320,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51328,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51329,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51335,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51336,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51337,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51338,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24357,
+          "address": 51334,
+          "value": 4,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24361,
+          "address": 51336,
+          "value": 248,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        24336,
+        24338,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        24341,
+        24344,
+        24346,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        24349,
+        24352,
+        24353,
+        24356,
+        24357,
+        24358,
+        24359,
+        24361
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    },
+    {
+      "entry": 24336,
+      "end": 24362,
+      "bank": 5,
+      "ownerId": 3,
+      "objectAddress": 51340,
+      "displacement": 248,
+      "beforeRegisters": {
+        "A": 99,
+        "B": 194,
+        "C": 94,
+        "D": 190,
+        "E": 239,
+        "F": 16,
+        "H": 199,
+        "L": 119,
+        "SP": 65504,
+        "PC": 24336,
+        "rom_bank": 5
+      },
+      "afterRegisters": {
+        "A": 248,
+        "B": 0,
+        "C": 0,
+        "D": 0,
+        "E": 29,
+        "F": 0,
+        "H": 200,
+        "L": 171,
+        "SP": 65504,
+        "PC": 24362,
+        "rom_bank": 5
+      },
+      "beforeObjectHex": "c1ea133c658eb7e009325b84add6ff28517aa3ccf51e477099c2eb143d668fb8e10a33",
+      "afterObjectHex": "c0000606000000000000000100300105517aa3ccf51e470000c2eb143d0600f8000033",
+      "independentObjectHex": "c0000606000000000000000100300105517aa3ccf51e470000c2eb143d0600f8000033",
+      "beforeWramSha256": "47a85c0ae818425763d7313fd62f6d1d9898301908ed8b028d36035067bcda36",
+      "afterWramSha256": "e814b6f4aad08864b93b2af6a7a71358cb7259a51304f3945e7f9ef8d99a36af",
+      "orderedWrites": [
+        {
+          "pc": 24338,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24338,
+          "address": 65502,
+          "value": 21,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65503,
+          "value": 95,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24346,
+          "address": 65502,
+          "value": 29,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65501,
+          "value": 190,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12665,
+          "address": 65500,
+          "value": 239,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65499,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12666,
+          "address": 65498,
+          "value": 140,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65497,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12667,
+          "address": 65496,
+          "value": 140,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65495,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12680,
+          "address": 65494,
+          "value": 137,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12687,
+          "address": 51340,
+          "value": 192,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12690,
+          "address": 51341,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12693,
+          "address": 51342,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12696,
+          "address": 51343,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12699,
+          "address": 51344,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12701,
+          "address": 51345,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12702,
+          "address": 51346,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12704,
+          "address": 51347,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12706,
+          "address": 51348,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12707,
+          "address": 51349,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12709,
+          "address": 51350,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12712,
+          "address": 51351,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12714,
+          "address": 51352,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12717,
+          "address": 51353,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12720,
+          "address": 51354,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12723,
+          "address": 51355,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12730,
+          "address": 51363,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12733,
+          "address": 51364,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51370,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51371,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51372,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12741,
+          "address": 51373,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65501,
+          "value": 49,
+          "afterCommand": -1
+        },
+        {
+          "pc": 12750,
+          "address": 65500,
+          "value": 207,
+          "afterCommand": -1
+        },
+        {
+          "pc": 8,
+          "address": 49185,
+          "value": 5,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24357,
+          "address": 51369,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 24361,
+          "address": 51371,
+          "value": 248,
+          "afterCommand": -1
+        }
+      ],
+      "originalInstructions": 113,
+      "instructionPcs": [
+        24336,
+        24338,
+        24634,
+        24637,
+        24638,
+        24639,
+        24640,
+        24641,
+        24643,
+        24646,
+        24647,
+        24648,
+        24649,
+        24650,
+        24341,
+        24344,
+        24346,
+        12665,
+        12666,
+        12667,
+        12668,
+        12670,
+        12671,
+        12673,
+        12674,
+        12677,
+        12678,
+        12680,
+        24,
+        27,
+        12681,
+        12682,
+        12683,
+        12684,
+        12685,
+        12686,
+        12687,
+        12688,
+        12689,
+        12690,
+        12691,
+        12692,
+        12693,
+        12694,
+        12695,
+        12696,
+        12697,
+        12698,
+        12699,
+        12700,
+        12701,
+        12702,
+        12703,
+        12704,
+        12705,
+        12706,
+        12707,
+        12708,
+        12709,
+        12710,
+        12711,
+        12712,
+        12713,
+        12714,
+        12715,
+        12716,
+        12717,
+        12718,
+        12719,
+        12720,
+        12721,
+        12722,
+        12723,
+        12724,
+        12727,
+        12728,
+        12729,
+        12730,
+        12731,
+        12732,
+        12733,
+        12734,
+        12737,
+        12738,
+        12739,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12741,
+        12742,
+        12743,
+        12745,
+        12746,
+        12747,
+        12750,
+        8,
+        11,
+        14,
+        12751,
+        24349,
+        24352,
+        24353,
+        24356,
+        24357,
+        24358,
+        24359,
+        24361
+      ],
+      "policy": "Exact straight-line source fragment plus original nested calls, entered with an explicit bounded owner ID; stops before the following controller instruction. No invented caller return or full task reachability."
+    }
+  ],
+  "setupContexts": [
+    {
+      "level": 0,
+      "orderedTransfers": [
+        4,
+        5,
+        15,
+        16,
+        9,
+        10,
+        11,
+        20,
+        6
+      ],
+      "finalOwner": 4,
+      "destinationBank": 0,
+      "destinationAddress": 33920,
+      "bytes": 64,
+      "objPaletteSelector": 2
+    },
+    {
+      "level": 1,
+      "orderedTransfers": [
+        4,
+        5,
+        15,
+        16,
+        17,
+        18,
+        19,
+        129,
+        6
+      ],
+      "finalOwner": 4,
+      "destinationBank": 0,
+      "destinationAddress": 33920,
+      "bytes": 64,
+      "objPaletteSelector": 2
+    },
+    {
+      "level": 2,
+      "orderedTransfers": [
+        4,
+        5,
+        15,
+        16,
+        53,
+        54,
+        55,
+        56,
+        6
+      ],
+      "finalOwner": 4,
+      "destinationBank": 0,
+      "destinationAddress": 33920,
+      "bytes": 64,
+      "objPaletteSelector": 2
+    },
+    {
+      "level": 3,
+      "orderedTransfers": [
+        4,
+        5,
+        15,
+        16,
+        57,
+        58,
+        59,
+        60,
+        6
+      ],
+      "finalOwner": 4,
+      "destinationBank": 0,
+      "destinationAddress": 33920,
+      "bytes": 64,
+      "objPaletteSelector": 2
+    },
+    {
+      "level": 4,
+      "orderedTransfers": [
+        4,
+        5,
+        15,
+        16,
+        62,
+        63,
+        64,
+        65,
+        6
+      ],
+      "finalOwner": 4,
+      "destinationBank": 0,
+      "destinationAddress": 33920,
+      "bytes": 64,
+      "objPaletteSelector": 2
+    }
+  ],
+  "frames": [
+    {
+      "group": 0,
+      "frameIndex": 6,
+      "initializerIndex": 2,
+      "frameBase": 6,
+      "frameOffset": 0,
+      "tileAddend": 48,
+      "paletteAddend": 6,
+      "record": {
+        "group": 0,
+        "selector": 6,
+        "groupPointer": {
+          "bank": 2,
+          "address": 16891,
+          "romOffset": 33275,
+          "bytes": 2,
+          "romEndExclusive": 33277,
+          "sha256": "9405d5c8efbce24ec52a0e17ea751e81167be5d45f5aea4b0dc6e144a36e94b2"
+        },
+        "framePointer": {
+          "bank": 2,
+          "address": 16919,
+          "romOffset": 33303,
+          "bytes": 2,
+          "romEndExclusive": 33305,
+          "sha256": "98c285aead9825e1618aeee349981ecc50b0797ad086709e25ea04e2388fc089"
+        },
+        "source": {
+          "bank": 2,
+          "address": 17073,
+          "romOffset": 33457,
+          "bytes": 11,
+          "romEndExclusive": 33468,
+          "sha256": "19b49426517edd8a27975dbcd820e9124914f7d52863f16d808ba1df57a3dcb8"
+        },
+        "hex": "02f8f8180000f8001a0000",
+        "pieces": [
+          {
+            "index": 0,
+            "yOffset": -8,
+            "xOffset": -8,
+            "tileOffset": 24,
+            "flagsXor": 0,
+            "attributesOr": 0
+          },
+          {
+            "index": 1,
+            "yOffset": -8,
+            "xOffset": 0,
+            "tileOffset": 26,
+            "flagsXor": 0,
+            "attributesOr": 0
+          }
+        ]
+      },
+      "sourceBounds": {
+        "left": -8,
+        "top": -8,
+        "width": 16,
+        "height": 16
+      },
+      "sourceAnchor": {
+        "x": 8,
+        "y": 8
+      },
+      "objectAnchor": {
+        "x": 16,
+        "y": 24
+      },
+      "normalizedOamHex": "1008480610104a06f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000",
+      "nativeObservationCount": 0
+    }
+  ],
+  "originalCalls": [
+    {
+      "entry": 16603,
+      "beforeRegisters": {
+        "A": 0,
+        "B": 18,
+        "C": 52,
+        "D": 222,
+        "E": 0,
+        "F": 0,
+        "H": 200,
+        "L": 35,
+        "SP": 65502,
+        "PC": 16603,
+        "rom_bank": 2
+      },
+      "afterRegisters": {
+        "A": 38,
+        "B": 0,
+        "C": 0,
+        "D": 222,
+        "E": 8,
+        "F": 192,
+        "H": 200,
+        "L": 35,
+        "SP": 65504,
+        "PC": 16383,
+        "rom_bank": 2
+      },
+      "originalInstructions": 143,
+      "instructionPcs": [
+        16603,
+        16604,
+        16605,
+        16606,
+        16608,
+        16609,
+        16610,
+        16611,
+        16613,
+        16614,
+        16615,
+        16617,
+        16618,
+        16619,
+        16620,
+        16621,
+        16622,
+        16623,
+        16624,
+        16625,
+        16626,
+        16628,
+        16632,
+        16634,
+        16635,
+        16636,
+        16637,
+        16639,
+        16643,
+        16645,
+        16646,
+        16647,
+        16648,
+        16650,
+        16652,
+        16655,
+        16656,
+        16657,
+        16658,
+        16659,
+        16660,
+        16661,
+        16662,
+        16663,
+        16664,
+        16665,
+        16666,
+        16667,
+        16668,
+        16669,
+        16671,
+        16675,
+        16676,
+        16678,
+        16679,
+        16681,
+        16689,
+        16690,
+        16691,
+        16693,
+        16697,
+        16698,
+        16700,
+        16701,
+        16703,
+        16711,
+        16712,
+        16713,
+        16714,
+        16715,
+        16716,
+        16717,
+        16718,
+        16720,
+        16721,
+        16722,
+        16723,
+        16724,
+        16725,
+        16726,
+        16727,
+        16728,
+        16729,
+        16730,
+        16732,
+        16733,
+        16734,
+        16735,
+        16737,
+        16738,
+        16740,
+        16745,
+        16746,
+        16747,
+        16667,
+        16668,
+        16669,
+        16671,
+        16675,
+        16676,
+        16678,
+        16679,
+        16681,
+        16689,
+        16690,
+        16691,
+        16693,
+        16697,
+        16698,
+        16700,
+        16701,
+        16703,
+        16711,
+        16712,
+        16713,
+        16714,
+        16715,
+        16716,
+        16717,
+        16718,
+        16720,
+        16721,
+        16722,
+        16723,
+        16724,
+        16725,
+        16726,
+        16727,
+        16728,
+        16729,
+        16730,
+        16732,
+        16733,
+        16734,
+        16735,
+        16737,
+        16738,
+        16740,
+        16745,
+        16746,
+        16747,
+        16749,
+        16750
+      ],
+      "orderedWrites": [
+        {
+          "pc": 16603,
+          "address": 65501,
+          "value": 200,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16603,
+          "address": 65500,
+          "value": 35,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16604,
+          "address": 65499,
+          "value": 222,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16604,
+          "address": 65498,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16615,
+          "address": 65534,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16632,
+          "address": 65531,
+          "value": 24,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16643,
+          "address": 65532,
+          "value": 16,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16648,
+          "address": 65533,
+          "value": 48,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16667,
+          "address": 65499,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16667,
+          "address": 65498,
+          "value": 2,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16689,
+          "address": 65497,
+          "value": 16,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16689,
+          "address": 65496,
+          "value": 80,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16713,
+          "address": 56832,
+          "value": 16,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16716,
+          "address": 56833,
+          "value": 8,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16723,
+          "address": 56834,
+          "value": 72,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16733,
+          "address": 56835,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16738,
+          "address": 65530,
+          "value": 39,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16667,
+          "address": 65499,
+          "value": 0,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16667,
+          "address": 65498,
+          "value": 1,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16689,
+          "address": 65497,
+          "value": 16,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16689,
+          "address": 65496,
+          "value": 80,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16713,
+          "address": 56836,
+          "value": 16,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16716,
+          "address": 56837,
+          "value": 16,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16723,
+          "address": 56838,
+          "value": 74,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16733,
+          "address": 56839,
+          "value": 6,
+          "afterCommand": -1
+        },
+        {
+          "pc": 16738,
+          "address": 65530,
+          "value": 38,
+          "afterCommand": -1
+        }
+      ],
+      "beforeWramSha256": "5a6b79da0236815b93f7d8a9787ea2801893afd375a63bedf5332f429b9d9260",
+      "afterWramSha256": "293227b226e19e5fd45efaa0b10b9872a259ce95a49105a5e3721a2e1d2f858b",
+      "returnPolicy": "Direct bounded call with declared synthetic return3FFF atFFDE; no source caller or timing is inferred.",
+      "group": 0,
+      "frameIndex": 6,
+      "objectAddress": 51235,
+      "objectHex": "c00006060000001800001001003001057297bce1062b500000bfe4092e53000000000c",
+      "initialCapacity": 40,
+      "returnedCapacity": 38,
+      "beforeOamHex": "f018293af05c6d7ef0a0b1c2f0e4f506f028394af06c7d8ef0b0c1d2f0f40516f038495af07c8d9ef0c0d1e2f0041526f048596af08c9daef0d0e1f2f0142536f058697af09cadbef0e0f102f0243546f068798af0acbdcef0f00112f0344556f078899af0bccddef0001122f0445566f08899aaf0ccddeef0102132f0546576f098a9baf0dcedfef0203142f0647586f0a8b9caf0ecfd0ef0304152f0748596",
+      "originalOamHex": "1008480610104a06f0a0b1c2f0e4f506f028394af06c7d8ef0b0c1d2f0f40516f038495af07c8d9ef0c0d1e2f0041526f048596af08c9daef0d0e1f2f0142536f058697af09cadbef0e0f102f0243546f068798af0acbdcef0f00112f0344556f078899af0bccddef0001122f0445566f08899aaf0ccddeef0102132f0546576f098a9baf0dcedfef0203142f0647586f0a8b9caf0ecfd0ef0304152f0748596",
+      "independentEmittedHex": "1008480610104a06",
+      "afterScratchHex": "2618103006"
+    }
+  ],
+  "tileUploadHex": "00000100e301ff637f3f3f1f1f0f7f1fff7f7f3f3f1f1f0f3f1f3f19792060008000c880d880ffd0fffefefcfcf8f8f0fcf8fefcfffefefcfcf8fecccf828300",
+  "tileUploadPolicy": "Only the complete64 source-owned bytes needed by frame6; transfer4 complete448-byte descriptor/upload retained separately.",
+  "rawPaletteHex": "00001f000600ff02",
+  "effectivePaletteHex": "00001f000600ff02",
+  "paletteHex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001f000600ff020000000000000000",
+  "palettePolicy": "Fixed palette6 in slot6 of an explicit64-byte projection; unreferenced slots zero. Live palette effects remain external.",
+  "rasters": [
+    {
+      "group": 0,
+      "frameIndex": 6,
+      "width": 16,
+      "height": 16,
+      "rgbaSha256": "5a5d780ef6ebf9e1d29f306b97d2743b9e31bd0c657b2baede8ac0417215bff1",
+      "opaquePixels": 176,
+      "nativeObservationCount": 0
+    }
+  ],
+  "totals": {
+    "frames": 1,
+    "rasters": 1,
+    "rgbaPixels": 256,
+    "opaquePixels": 176,
+    "sourcePieces": 2,
+    "originalCalls": 10,
+    "originalInitializerCalls": 1,
+    "originalCreatorFragments": 8,
+    "originalOamCalls": 1,
+    "originalInstructions": 1135,
+    "sourceLevelBindings": 5,
+    "nativeCalls": 0,
+    "nativeFramebuffers": 0
+  }
+}

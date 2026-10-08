@@ -1,0 +1,751 @@
+{
+  "schemaVersion": 1,
+  "romSha256": "9b3505986288ff7f7648472e3caa555c044ec1f6b0e8f656f64811fd65b489a3",
+  "provenance": {
+    "audit": {
+      "path": "TestOutput/gbc-thps2-kind1-widgets-01/audit.json",
+      "bytes": 35017,
+      "sha256": "8c39d58fd872101ac8364ae6c169de25b9b24e15c7a0605c2e4e0e100606c921",
+      "mtimeNs": 1788952002390799800
+    },
+    "generator": {
+      "path": "tools/research/gbc/make_thps2_kind1_widget_reference.py",
+      "bytes": 7864,
+      "sha256": "af33262306fc44a03f50b0e78921482fda9fd5283143c044fc4f5ea12bbd839c",
+      "mtimeNs": 1788952288390569000
+    },
+    "dependencies": [
+      {
+        "path": "tools/research/gbc/thps2_oam.py",
+        "bytes": 16579,
+        "sha256": "c3ce9fc1f73e100f8168bc93c2ec9c6f4a948d4c7fafb0ef1cd346b1079a17fb",
+        "mtimeNs": 1788941977033732400
+      },
+      {
+        "path": "tools/research/gbc/thps2_sprites.py",
+        "bytes": 44874,
+        "sha256": "9c0da77d5af7cc406bddaf59b31aefeaae215697ef58f2726d18edc5cb7877f6",
+        "mtimeNs": 1788943613627649600
+      },
+      {
+        "path": "tools/research/gbc/thps2_oam_composition.py",
+        "bytes": 11341,
+        "sha256": "5236fe9986b0ac2d849bbbd8e7ed1628a24d2f4c8d5af5fe4443b627581f83b0",
+        "mtimeNs": 1788942269019662800
+      }
+    ],
+    "unchangedKind0Fixture": {
+      "path": "tests/NeversoftMultitool.Tests/GoldenFiles/GbcThps2GenericSprites.json",
+      "bytes": 207006,
+      "sha256": "0e6cb1b18163ab25bb2ddd014d80df19f3ccc03fba8c892f364b4b845b2345b2",
+      "mtimeNs": 1788951019908187300
+    },
+    "policy": "Two original08:40A6 helper calls validate explicit normalized kind1 geometry. Independent Python CGB composition supplies two source-owned asset rasters. Authored initial positions remain metadata; no global gate, fade, natural timing or framebuffer claim."
+  },
+  "records": [
+    {
+      "kind": 1,
+      "frameIndex": 40,
+      "initializer": 11,
+      "initializerPointer": {
+        "bank": 3,
+        "address": 19202,
+        "romOffset": 51970,
+        "bytes": 2,
+        "sha256": "e791ab06baf9b24f5a7d618df3e638b127107d0eb1c613ed20d8ea422f3b0248",
+        "sourceHex": "994b"
+      },
+      "initializerSource": {
+        "bank": 3,
+        "address": 19353,
+        "romOffset": 52121,
+        "bytes": 11,
+        "sha256": "9a1cd8796b6ceb88cf243dd984af8e49e0d4905e7f5d2c9cea358e178b34762e",
+        "sourceHex": "c100002800000000000000"
+      },
+      "objectAddress": 51512,
+      "objectY": 44,
+      "objectX": 52,
+      "objectDrawEnabled": true,
+      "globalDrawEnable": "C025/C026 remain external; these objects occupy first-pool slots8/9.",
+      "pointer": {
+        "bank": 8,
+        "address": 18835,
+        "romOffset": 133523,
+        "bytes": 2,
+        "sha256": "0b138310d05d433ce4ba82c22c11a13098ab930be7b8e074716d1e00829d1849",
+        "sourceHex": "2e4e"
+      },
+      "frame": {
+        "bank": 8,
+        "address": 20014,
+        "romOffset": 134702,
+        "bytes": 11,
+        "sha256": "6ae8aaccc0a30141f0cd15930fd2055b14e643369ca241b2150726ab3481a29c",
+        "sourceHex": "0200000000000008020000"
+      },
+      "pieces": [
+        {
+          "sourceX": 0,
+          "sourceY": 0,
+          "tile": 0,
+          "attributes": 0,
+          "tileSource": {
+            "bank": 127,
+            "address": 18800,
+            "romOffset": 2083184,
+            "bytes": 32,
+            "sha256": "2594c9d7af251ce2633bab2adbef80bb054877895efacb18201f13a359428eec",
+            "sourceHex": "ffff80ffbfc0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0bfff00ff7f00"
+          }
+        },
+        {
+          "sourceX": 8,
+          "sourceY": 0,
+          "tile": 2,
+          "attributes": 0,
+          "tileSource": {
+            "bank": 127,
+            "address": 18832,
+            "romOffset": 2083216,
+            "bytes": 32,
+            "sha256": "df3b8fa45613be4a5a774082f2aa3e22aa9feb7ec1a456456bafe5a305e7d85d",
+            "sourceHex": "fcfe01fefd060506050605060506050605060506050605060506fdfe01feff00"
+          }
+        }
+      ],
+      "tileAddend": 0,
+      "paletteAddend": 0,
+      "transferIndex": 55,
+      "transfer": {
+        "bank": 7,
+        "address": 29494,
+        "romOffset": 127798,
+        "bytes": 6,
+        "sha256": "a019ddfa2628825b14cfd4a1a979ea0e47953369d217104f7ef225ac26a15a0d",
+        "sourceHex": "047f70490080"
+      },
+      "tileUpload": {
+        "bank": 127,
+        "address": 18800,
+        "romOffset": 2083184,
+        "bytes": 64,
+        "sha256": "471aae77333bf4957ac83c9ef30e1b1018f0c8e4c0087d5314de5a0813126996",
+        "sourceHex": "ffff80ffbfc0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0bfff00ff7f00fcfe01fefd060506050605060506050605060506050605060506fdfe01feff00"
+      },
+      "destinationBank": 0,
+      "destinationAddress": 32768,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "width": 16,
+        "height": 16
+      },
+      "normalizedOamHex": "1008000010100200f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000",
+      "tileUploadHex": "ffff80ffbfc0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0bfff00ff7f00fcfe01fefd060506050605060506050605060506050605060506fdfe01feff00",
+      "sourceAnchor": {
+        "x": 0,
+        "y": 0
+      },
+      "previewOamOrigin": {
+        "x": 8,
+        "y": 16
+      }
+    },
+    {
+      "kind": 1,
+      "frameIndex": 39,
+      "initializer": 12,
+      "initializerPointer": {
+        "bank": 3,
+        "address": 19204,
+        "romOffset": 51972,
+        "bytes": 2,
+        "sha256": "022a302d176c1e40348475484269cd11b019821abf2184b202e988bc2cd93544",
+        "sourceHex": "a44b"
+      },
+      "initializerSource": {
+        "bank": 3,
+        "address": 19364,
+        "romOffset": 52132,
+        "bytes": 11,
+        "sha256": "c2ff2c60edd92677f993fabc0659014ab7302777909a119c06cf0184a42259fc",
+        "sourceHex": "c100012700001000000000"
+      },
+      "objectAddress": 51551,
+      "objectY": 92,
+      "objectX": 32,
+      "objectDrawEnabled": true,
+      "globalDrawEnable": "C025/C026 remain external; these objects occupy first-pool slots8/9.",
+      "pointer": {
+        "bank": 8,
+        "address": 18833,
+        "romOffset": 133521,
+        "bytes": 2,
+        "sha256": "220430bc9b6dfce9eb39011944229fd1fec869485ff44d90bbd0c7fb2526849f",
+        "sourceHex": "284e"
+      },
+      "frame": {
+        "bank": 8,
+        "address": 20008,
+        "romOffset": 134696,
+        "bytes": 6,
+        "sha256": "853011ed81683556a75351d8f546e20b4f07fa013b1a3f5b9bf9688dfc4f1951",
+        "sourceHex": "010000040000"
+      },
+      "pieces": [
+        {
+          "sourceX": 0,
+          "sourceY": 0,
+          "tile": 20,
+          "attributes": 1,
+          "tileSource": {
+            "bank": 18,
+            "address": 28944,
+            "romOffset": 307472,
+            "bytes": 32,
+            "sha256": "71c473dd4c9b7c20cacf61ab96625e6204c1f31a7a0ebce034996fe2cb37b159",
+            "sourceHex": "0000000000000000303028382c3c263e263a2c34382830300000000000000000"
+          }
+        }
+      ],
+      "tileAddend": 16,
+      "paletteAddend": 1,
+      "transferIndex": 87,
+      "transfer": {
+        "bank": 7,
+        "address": 29686,
+        "romOffset": 127990,
+        "bytes": 6,
+        "sha256": "d9ca6204cd220d55dfeae89078c47829dc73c1882b0725b3b4a26bd1a6c9d74b",
+        "sourceHex": "0612d0700081"
+      },
+      "tileUpload": {
+        "bank": 18,
+        "address": 28880,
+        "romOffset": 307408,
+        "bytes": 96,
+        "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+        "sourceHex": "0101030307070d0f1d1f393f717fa1ffc1bfe15f712f39171d0b0f05070303018080c0c0e0e0b0f0b8f89cfc8efe85ff83fd87fa8ef49ce8b8d0f0a0e0c0c0800000000000000000303028382c3c263e263a2c34382830300000000000000000"
+      },
+      "destinationBank": 0,
+      "destinationAddress": 33024,
+      "bounds": {
+        "left": 0,
+        "top": 0,
+        "width": 8,
+        "height": 16
+      },
+      "normalizedOamHex": "10081401f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000",
+      "tileUploadHex": "0101030307070d0f1d1f393f717fa1ffc1bfe15f712f39171d0b0f05070303018080c0c0e0e0b0f0b8f89cfc8efe85ff83fd87fa8ef49ce8b8d0f0a0e0c0c0800000000000000000303028382c3c263e263a2c34382830300000000000000000",
+      "sourceAnchor": {
+        "x": 0,
+        "y": 0
+      },
+      "previewOamOrigin": {
+        "x": 8,
+        "y": 16
+      }
+    }
+  ],
+  "sources": [
+    {
+      "bank": 6,
+      "address": 28189,
+      "romOffset": 110109,
+      "bytes": 47,
+      "sha256": "8b2d3f0a7430962b77d7ddd8b00abd58d0c04cec435cc1bc2ddc12eb8511ffd3",
+      "sourceHex": "2800140d02021c2a000000000e04353655560e03375776244c6e020224566e24036f12e4e4e4151614080202280600",
+      "roles": [
+        "displayScript"
+      ]
+    },
+    {
+      "bank": 4,
+      "address": 18260,
+      "romOffset": 67412,
+      "bytes": 2,
+      "sha256": "6edf376afe6ae946cd2ee28bb9960bf70067c66f2f7e1bc90545a263f4caa844",
+      "sourceHex": "144d",
+      "roles": [
+        "palettePointer"
+      ]
+    },
+    {
+      "bank": 4,
+      "address": 19732,
+      "romOffset": 68884,
+      "bytes": 64,
+      "sha256": "bb16ff104c7da9cd1345f7c53fd6c243f9fed6d30915119ec6c49f930e7234a4",
+      "sourceHex": "ea3e0000bf01ff03ea3e00001f00ff7f00000000000000000000000000000000000000000000000000000000000000000000000000000000203ebd771f000a00",
+      "roles": [
+        "palette"
+      ]
+    },
+    {
+      "bank": 7,
+      "address": 29164,
+      "romOffset": 127468,
+      "bytes": 6,
+      "sha256": "041130f4c88525bf10897b4b0d970c5f9e240c0f74c17f8f5dab91ed3f1c6d0d",
+      "sourceHex": "400100d00098",
+      "roles": [
+        "followingMapUpload"
+      ]
+    },
+    {
+      "bank": 6,
+      "address": 27319,
+      "romOffset": 109239,
+      "bytes": 6,
+      "sha256": "22d6238970066d639077ad76f1b22861cf8f68ed4031146698ff00c181bd1a3b",
+      "sourceHex": "111d6ecd0a19",
+      "roles": [
+        "scriptStarter"
+      ]
+    },
+    {
+      "bank": 6,
+      "address": 28374,
+      "romOffset": 110294,
+      "bytes": 45,
+      "sha256": "d878229511261d2dd54ef50ddf8860ff5e9a9ef5c1aeebcb708ca325f1fe8a89",
+      "sourceHex": "afeab0c1eab2c13e2ceaafc13e34eab1c12138c93e0bcd372d3e5ceaafc13e20eab1c1215fc93e0ccd372dafc9",
+      "roles": [
+        "widgetCreator"
+      ]
+    },
+    {
+      "bank": 6,
+      "address": 28419,
+      "romOffset": 110339,
+      "bytes": 9,
+      "sha256": "e614cde0c9312636a8082d625209e4325984e26aafa0fb5cd59bb2c927be60ed",
+      "sourceHex": "afcd0c08cd4b08afc9",
+      "roles": [
+        "mapUploadAfterWidgets"
+      ]
+    },
+    {
+      "bank": 0,
+      "address": 11575,
+      "romOffset": 11575,
+      "bytes": 101,
+      "sha256": "e0f85b7588512fd420d1128534d2640dd3247ece328f0f5f821070686f3374f4",
+      "sourceHex": "d5e5e5160087cb125f21ec4a193e03df2a565fe11a13221a13221a13221a13221a1322af222222faafc122fab0c122af222222fab1c122fab2c1221a1322af221a13221a13221a1377010800091a13221a137701060009af0e04220d20fce1d1fa21c0cfc9",
+      "roles": [
+        "initializer"
+      ]
+    },
+    {
+      "bank": 8,
+      "address": 16550,
+      "romOffset": 131238,
+      "bytes": 289,
+      "sha256": "8b210386f00f73fafade1120810f76313fd4c1400920765c937f023436d91022",
+      "sourceHex": "e5d52ae61f875f2ae6f0472ae0fe2a4f2a81874f2323232acb70280dd610ea14c02ade00ea15c01807ea14c02aea15c02323232acb68280dd608ea16c02ade00ea17c01807ea16c02aea17c023237ee0fdfa07c0b72838fa67c4b7281626006fcb7f280125fa14c085ea14c0fa15c08cea15c0fa68c4b7281626006fcb7f280125fa16c085ea16c0fa17c08cea17c0160021c741192a666f59192a666f2ab72003d1e1c94fd1c5d516002acb7028022f3c5fcb7f280115fa14c0835ffa15c08ab720057bfea03807d123232323184ce0fb16002acb6828022f3c5fcb7f280115fa16c0835ffa17c08ab720057bfea83806d123232318244fd1f0fb1213791213f0fd4f2a8112132aa8b6234ff0fe811213f0fa3de0fa2003c1e1c9c10d2087e1c9",
+      "roles": [
+        "drawHelper"
+      ]
+    },
+    {
+      "bank": 8,
+      "address": 16841,
+      "romOffset": 131529,
+      "bytes": 2,
+      "sha256": "fe8ee15bb86d27a77f2a62bd71bc65936156c99fe5b58537b347cbad1761fd95",
+      "sourceHex": "4349",
+      "roles": [
+        "kind1Root"
+      ]
+    },
+    {
+      "bank": 3,
+      "address": 19202,
+      "romOffset": 51970,
+      "bytes": 2,
+      "sha256": "e791ab06baf9b24f5a7d618df3e638b127107d0eb1c613ed20d8ea422f3b0248",
+      "sourceHex": "994b",
+      "roles": [
+        "kind1Frame40-initializerPointer"
+      ]
+    },
+    {
+      "bank": 3,
+      "address": 19353,
+      "romOffset": 52121,
+      "bytes": 11,
+      "sha256": "9a1cd8796b6ceb88cf243dd984af8e49e0d4905e7f5d2c9cea358e178b34762e",
+      "sourceHex": "c100002800000000000000",
+      "roles": [
+        "kind1Frame40-initializerSource"
+      ]
+    },
+    {
+      "bank": 8,
+      "address": 18835,
+      "romOffset": 133523,
+      "bytes": 2,
+      "sha256": "0b138310d05d433ce4ba82c22c11a13098ab930be7b8e074716d1e00829d1849",
+      "sourceHex": "2e4e",
+      "roles": [
+        "kind1Frame40-pointer"
+      ]
+    },
+    {
+      "bank": 8,
+      "address": 20014,
+      "romOffset": 134702,
+      "bytes": 11,
+      "sha256": "6ae8aaccc0a30141f0cd15930fd2055b14e643369ca241b2150726ab3481a29c",
+      "sourceHex": "0200000000000008020000",
+      "roles": [
+        "kind1Frame40-frame"
+      ]
+    },
+    {
+      "bank": 7,
+      "address": 29494,
+      "romOffset": 127798,
+      "bytes": 6,
+      "sha256": "a019ddfa2628825b14cfd4a1a979ea0e47953369d217104f7ef225ac26a15a0d",
+      "sourceHex": "047f70490080",
+      "roles": [
+        "kind1Frame40-transfer"
+      ]
+    },
+    {
+      "bank": 127,
+      "address": 18800,
+      "romOffset": 2083184,
+      "bytes": 64,
+      "sha256": "471aae77333bf4957ac83c9ef30e1b1018f0c8e4c0087d5314de5a0813126996",
+      "sourceHex": "ffff80ffbfc0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0bfff00ff7f00fcfe01fefd060506050605060506050605060506050605060506fdfe01feff00",
+      "roles": [
+        "kind1Frame40-tileUpload"
+      ]
+    },
+    {
+      "bank": 127,
+      "address": 18800,
+      "romOffset": 2083184,
+      "bytes": 32,
+      "sha256": "2594c9d7af251ce2633bab2adbef80bb054877895efacb18201f13a359428eec",
+      "sourceHex": "ffff80ffbfc0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0a0c0bfff00ff7f00",
+      "roles": [
+        "kind1Frame40-piece0Tiles"
+      ]
+    },
+    {
+      "bank": 127,
+      "address": 18832,
+      "romOffset": 2083216,
+      "bytes": 32,
+      "sha256": "df3b8fa45613be4a5a774082f2aa3e22aa9feb7ec1a456456bafe5a305e7d85d",
+      "sourceHex": "fcfe01fefd060506050605060506050605060506050605060506fdfe01feff00",
+      "roles": [
+        "kind1Frame40-piece1Tiles"
+      ]
+    },
+    {
+      "bank": 3,
+      "address": 19204,
+      "romOffset": 51972,
+      "bytes": 2,
+      "sha256": "022a302d176c1e40348475484269cd11b019821abf2184b202e988bc2cd93544",
+      "sourceHex": "a44b",
+      "roles": [
+        "kind1Frame39-initializerPointer"
+      ]
+    },
+    {
+      "bank": 3,
+      "address": 19364,
+      "romOffset": 52132,
+      "bytes": 11,
+      "sha256": "c2ff2c60edd92677f993fabc0659014ab7302777909a119c06cf0184a42259fc",
+      "sourceHex": "c100012700001000000000",
+      "roles": [
+        "kind1Frame39-initializerSource"
+      ]
+    },
+    {
+      "bank": 8,
+      "address": 18833,
+      "romOffset": 133521,
+      "bytes": 2,
+      "sha256": "220430bc9b6dfce9eb39011944229fd1fec869485ff44d90bbd0c7fb2526849f",
+      "sourceHex": "284e",
+      "roles": [
+        "kind1Frame39-pointer"
+      ]
+    },
+    {
+      "bank": 8,
+      "address": 20008,
+      "romOffset": 134696,
+      "bytes": 6,
+      "sha256": "853011ed81683556a75351d8f546e20b4f07fa013b1a3f5b9bf9688dfc4f1951",
+      "sourceHex": "010000040000",
+      "roles": [
+        "kind1Frame39-frame"
+      ]
+    },
+    {
+      "bank": 7,
+      "address": 29686,
+      "romOffset": 127990,
+      "bytes": 6,
+      "sha256": "d9ca6204cd220d55dfeae89078c47829dc73c1882b0725b3b4a26bd1a6c9d74b",
+      "sourceHex": "0612d0700081",
+      "roles": [
+        "kind1Frame39-transfer"
+      ]
+    },
+    {
+      "bank": 18,
+      "address": 28880,
+      "romOffset": 307408,
+      "bytes": 96,
+      "sha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+      "sourceHex": "0101030307070d0f1d1f393f717fa1ffc1bfe15f712f39171d0b0f05070303018080c0c0e0e0b0f0b8f89cfc8efe85ff83fd87fa8ef49ce8b8d0f0a0e0c0c0800000000000000000303028382c3c263e263a2c34382830300000000000000000",
+      "roles": [
+        "kind1Frame39-tileUpload"
+      ]
+    },
+    {
+      "bank": 18,
+      "address": 28944,
+      "romOffset": 307472,
+      "bytes": 32,
+      "sha256": "71c473dd4c9b7c20cacf61ab96625e6204c1f31a7a0ebce034996fe2cb37b159",
+      "sourceHex": "0000000000000000303028382c3c263e263a2c34382830300000000000000000",
+      "roles": [
+        "kind1Frame39-piece0Tiles"
+      ]
+    }
+  ],
+  "paletteIndex": 22,
+  "paletteHex": "ea3e0000bf01ff03ea3e00001f00ff7f00000000000000000000000000000000000000000000000000000000000000000000000000000000203ebd771f000a00",
+  "originalCalls": [
+    {
+      "kind": 1,
+      "frameIndex": 40,
+      "entry": 16550,
+      "objectAddress": 51512,
+      "authoredInitialObjectHex": "c1000028000000002c000000003400000000000000000000000000000000000000000000000000",
+      "normalizedInputObjectHex": "c10000280000000010000000000800000000000000000000000000000000000000000000000000",
+      "cursor": 56832,
+      "initialCapacity": 40,
+      "returnedCapacity": 38,
+      "normalizedOamHex": "1008000010100200f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000",
+      "independentEmittedHex": "1008000010100200",
+      "originalInstructions": 194,
+      "orderedWrites": [
+        [
+          16562,
+          65534,
+          0
+        ],
+        [
+          16591,
+          49172,
+          16
+        ],
+        [
+          16595,
+          49173,
+          0
+        ],
+        [
+          16619,
+          49174,
+          8
+        ],
+        [
+          16623,
+          49175,
+          0
+        ],
+        [
+          16629,
+          65533,
+          0
+        ],
+        [
+          16757,
+          65531,
+          16
+        ],
+        [
+          16801,
+          56832,
+          16
+        ],
+        [
+          16804,
+          56833,
+          8
+        ],
+        [
+          16811,
+          56834,
+          0
+        ],
+        [
+          16821,
+          56835,
+          0
+        ],
+        [
+          16826,
+          65530,
+          39
+        ],
+        [
+          16757,
+          65531,
+          16
+        ],
+        [
+          16801,
+          56836,
+          16
+        ],
+        [
+          16804,
+          56837,
+          16
+        ],
+        [
+          16811,
+          56838,
+          2
+        ],
+        [
+          16821,
+          56839,
+          0
+        ],
+        [
+          16826,
+          65530,
+          38
+        ]
+      ]
+    },
+    {
+      "kind": 1,
+      "frameIndex": 39,
+      "entry": 16550,
+      "objectAddress": 51551,
+      "authoredInitialObjectHex": "c1000127000000005c000000002000000010000000000000000000000000000000000000000000",
+      "normalizedInputObjectHex": "c10001270000000010000000000800000010000000000000000000000000000000000000000000",
+      "cursor": 56832,
+      "initialCapacity": 40,
+      "returnedCapacity": 39,
+      "normalizedOamHex": "10081401f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000f0000000",
+      "independentEmittedHex": "10081401",
+      "originalInstructions": 127,
+      "orderedWrites": [
+        [
+          16562,
+          65534,
+          1
+        ],
+        [
+          16591,
+          49172,
+          16
+        ],
+        [
+          16595,
+          49173,
+          0
+        ],
+        [
+          16619,
+          49174,
+          8
+        ],
+        [
+          16623,
+          49175,
+          0
+        ],
+        [
+          16629,
+          65533,
+          16
+        ],
+        [
+          16757,
+          65531,
+          16
+        ],
+        [
+          16801,
+          56832,
+          16
+        ],
+        [
+          16804,
+          56833,
+          8
+        ],
+        [
+          16811,
+          56834,
+          20
+        ],
+        [
+          16821,
+          56835,
+          1
+        ],
+        [
+          16826,
+          65530,
+          39
+        ]
+      ]
+    }
+  ],
+  "rasters": [
+    {
+      "kind": 1,
+      "frameIndex": 40,
+      "width": 16,
+      "height": 16,
+      "rgbaHex": "ffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffff6b00ff00000000ffff00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ff000000ffffff00ffff6b00ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ffffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ff000000ff00000000000000000000000000000000000000000000000000000000000000000000000000000000ffff00ffff6b00ff000000ffffff00ffff6b00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffffff00ffff6b00ff000000ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ffff6b00ff000000ff00000000000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff",
+      "rgbaSha256": "693993fc4d68088707fbc34ae25bd3899750713a729238b5550ba38974efed6c",
+      "paletteSha256": "bb16ff104c7da9cd1345f7c53fd6c243f9fed6d30915119ec6c49f930e7234a4",
+      "tileUploadSha256": "471aae77333bf4957ac83c9ef30e1b1018f0c8e4c0087d5314de5a0813126996",
+      "normalizedOamSha256": "fcd44e86e6625d20de9fd7070fcc101ee9db794b035e812209d55f2cf590845f",
+      "opaquePixels": 154
+    },
+    {
+      "kind": 1,
+      "frameIndex": 39,
+      "width": 8,
+      "height": 16,
+      "rgbaHex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ffffffffffffffff000000000000000000000000000000000000000000000000ffffffffff0000ffffffffff0000000000000000000000000000000000000000ffffffffff0000ffffffffffffffffff00000000000000000000000000000000ffffffffff0000ffff0000ffffffffffffffffff000000000000000000000000ffffffffff0000ffff0000ff000000ffffffffff000000000000000000000000ffffffffff0000ff000000ffffffffff00000000000000000000000000000000ffffffff000000ffffffffff0000000000000000000000000000000000000000ffffffffffffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "rgbaSha256": "4ea2afc78ec4c1aa9f11b143cec6b1c40aa1a9e00e6a64ca49d48d5f15deca53",
+      "paletteSha256": "bb16ff104c7da9cd1345f7c53fd6c243f9fed6d30915119ec6c49f930e7234a4",
+      "tileUploadSha256": "b9e9a6b0f01010a81a499055cc70c475592f048ac64cf5898ca41cf0f4e976e0",
+      "normalizedOamSha256": "4a4e99667fb19e1f7caa79dc643a072b226e18263517ed6f62196062d03b78b7",
+      "opaquePixels": 28
+    }
+  ],
+  "totals": {
+    "frames": 2,
+    "sources": 25,
+    "sourceBytes": 886,
+    "originalCalls": 2,
+    "originalInstructions": 321,
+    "nativeCalls": 0,
+    "rasters": 2,
+    "rgbaPixels": 384,
+    "opaquePixels": 182
+  }
+}

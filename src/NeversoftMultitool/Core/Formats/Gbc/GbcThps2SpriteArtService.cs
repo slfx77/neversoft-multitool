@@ -400,6 +400,7 @@ public sealed partial class GbcThps2SpriteArtService
         internal Ownership Prepared = Unknown;
         internal Ownership[] Queued = [Unknown, Unknown];
         internal ulong ScriptCommandOrdinal;
+        internal ulong FrameProgramCommandOrdinal;
         internal Ownership Submitted = Unknown;
 
         internal MutableState Clone()
@@ -413,7 +414,8 @@ public sealed partial class GbcThps2SpriteArtService
                 Queued = (Ownership[])Queued.Clone(),
                 Prepared = Prepared,
                 Submitted = Submitted,
-                ScriptCommandOrdinal = ScriptCommandOrdinal
+                ScriptCommandOrdinal = ScriptCommandOrdinal,
+                FrameProgramCommandOrdinal = FrameProgramCommandOrdinal
             };
         }
     }
