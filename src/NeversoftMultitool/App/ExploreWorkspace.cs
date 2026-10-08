@@ -158,7 +158,6 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             _archive = archive;
             _sourceToolbar.SourcePath = _path;
             _loaded.Clear();
-            MeshTabScanSession.Instance.Clear();
             foreach (var view in _views.Values)
             {
                 await view.ResetAsync();

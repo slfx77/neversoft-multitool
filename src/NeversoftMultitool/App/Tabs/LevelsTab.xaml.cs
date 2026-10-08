@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
 using System.Collections.ObjectModel;
@@ -36,7 +37,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
-    private readonly MeshTabScanSession _scan = MeshTabScanSession.Instance;
+    private MeshTabScanSession? _scan;
 
     private readonly Dictionary<string, bool> _visibilityOverrides = new(StringComparer.Ordinal);
 
@@ -57,7 +58,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
     private bool _refillingDirections;
 
-    private CancellationTokenSource? _scanCts;
 
     /// <summary>The user's explicit choice, once made; null means "use the level's default".</summary>
     private bool? _userChoseTwoDimensional;
@@ -77,7 +77,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             ConversionProgress, ConvertButton, CancelButton);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
-        _scan.Changed += OnScanSessionChanged;
 
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
@@ -99,7 +98,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _ = new PanelWidthClamp(
             ContentColumnsGrid, FileListColumn, ViewerColumn, SidePanelColumn);
 
-        OnScanSessionChanged();
     }
 
     private MeshConverterTabPreview Preview => _preview!;
@@ -117,11 +115,37 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             ? v
             : LevelExportProjections.Directions(SelectedProjection)[0];
 
-    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
-    internal Task ResetExploreAsync()
+    /// <summary>Binds the catalog owned by this window before either pane loads a source.</summary>
+    /// <param name="scan">The same scan owner supplied to Models and Levels.</param>
+    internal void BindScanSession(MeshTabScanSession scan)
     {
-        _scanCts?.Cancel();
-        return _preview?.ClearAsync() ?? Task.CompletedTask;
+        ArgumentNullException.ThrowIfNull(scan);
+        if (_scan is not null)
+        {
+            _scan.Changed -= OnScanSessionChanged;
+        }
+        _scan = scan;
+        _scan.Changed += OnScanSessionChanged;
+        OnScanSessionChanged();
+    }
+
+    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    internal async Task ResetExploreAsync()
+    {
+        try
+        {
+            if (_scan is not null)
+            {
+                await _scan.CancelAndDrainAsync();
+            }
+        }
+        finally
+        {
+            if (_preview is not null)
+            {
+                await _preview.ClearAsync();
+            }
+        }
     }
 
     /// <summary>Starts observed asynchronous shutdown for legacy synchronous callers.</summary>
@@ -152,12 +176,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
-        _scan.Changed -= OnScanSessionChanged;
+        if (_scan is not null)
+        {
+            _scan.Changed -= OnScanSessionChanged;
+        }
         try
         {
-            if (_scanCts is { } scanCancellation)
+            if (_scan is not null)
             {
-                await scanCancellation.CancelAsync();
+                await _scan.CancelAndDrainAsync();
             }
         }
         catch (Exception error) { failures.Add(error); }
@@ -196,12 +223,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreFolderAsync(string path)
-    {
-        InputPathText.Text = path;
-        await RunRecursiveScan(path);
-    }
+    /// <summary>Requires the exact Explore generation rather than reopening a path-only source.</summary>
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Loads the shared window catalog from its retained folder generation.</summary>
+    internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadScanAsync(path, false, snapshot);
 
     /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
@@ -217,104 +243,28 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreArchiveAsync(string path)
+    /// <summary>Requires the exact Explore generation rather than reopening a path-only source.</summary>
+    internal Task LoadExploreArchiveAsync(string path) => LoadExploreArchiveAsync(path, null);
+
+    /// <summary>Loads the shared window catalog from its retained archive generation.</summary>
+    internal Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadScanAsync(path, true, snapshot);
+
+    /// <summary>Delegates discovery and cancellation to the single window-owned scan coordinator.</summary>
+    /// <param name="path">The original folder or archive path.</param>
+    /// <param name="archive">Whether the source is an archive.</param>
+    /// <param name="snapshot">The exact source retained through scanning.</param>
+    private async Task LoadScanAsync(string path, bool archive, BrowserSnapshot? snapshot)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (_disposed)
+        {
+            return;
+        }
+        var scan = _scan ?? throw new InvalidOperationException("The mesh scan session is not bound.");
         InputPathText.Text = path;
-        await CancelInFlightScan();
-        _scan.Clear();
-
-        var cts = new CancellationTokenSource();
-        _scanCts = cts;
-        var token = cts.Token;
-
-        try
+        await scan.LoadAsync(path, archive, snapshot, () => DescribeScanResult(archive ? Path.GetFileName(path) : null));
+        if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested)
         {
-            MainWindow.Instance?.SetStatus($"Scanning {Path.GetFileName(path)}...");
-            var progress = new Progress<int>(count =>
-                MainWindow.Instance?.SetStatus(
-                    $"Scanning {Path.GetFileName(path)}: {count} entries probed..."));
-
-            var entries = await Task.Run(
-                () => MeshConverterTabFileScanner.ScanArchive(path, progress, token), token);
-            token.ThrowIfCancellationRequested();
-
-            _scan.Publish(path, entries);
-            ReportScanResult(Path.GetFileName(path));
-        }
-        catch (OperationCanceledException)
-        {
-            MainWindow.Instance?.SetStatus("Scan cancelled");
-        }
-        catch (Exception ex)
-        {
-            MainWindow.Instance?.SetStatus($"Scan failed: {ex.Message}");
-        }
-        finally
-        {
-            if (ReferenceEquals(_scanCts, cts))
-            {
-                _scanCts = null;
-            }
-
-            cts.Dispose();
-            UpdateUiState();
-        }
-    }
-
-    private async Task RunRecursiveScan(string rootDir)
-    {
-        await CancelInFlightScan();
-        _scan.Clear();
-
-        var cts = new CancellationTokenSource();
-        _scanCts = cts;
-        var token = cts.Token;
-
-        MainWindow.Instance?.SetStatus("Scanning directory...");
-
-        try
-        {
-            var scanSummary = await Task.Run(
-                () => MeshConverterTabFileScanner.AnalyzeDirectory(rootDir, token), token);
-
-            if (scanSummary.UnsupportedFiles.Count > 0)
-            {
-                var proceed = await ScanSummaryDialog.ShowIfNeeded(
-                    XamlRoot, scanSummary.SupportedCount, [.. scanSummary.UnsupportedFiles]);
-                if (!proceed)
-                {
-                    MainWindow.Instance?.SetStatus("Scan cancelled");
-                    return;
-                }
-            }
-
-            var progress = new Progress<int>(count =>
-                MainWindow.Instance?.SetStatus($"Scanning: {count} files probed..."));
-
-            var entries = await Task.Run(
-                () => MeshConverterTabFileScanner.ScanDirectory(rootDir, progress, token), token);
-            token.ThrowIfCancellationRequested();
-
-            _scan.Publish(rootDir, entries);
-            ReportScanResult(null);
-        }
-        catch (OperationCanceledException)
-        {
-            MainWindow.Instance?.SetStatus("Scan cancelled");
-        }
-        catch (Exception ex)
-        {
-            MainWindow.Instance?.SetStatus($"Scan failed: {ex.Message}");
-        }
-        finally
-        {
-            if (ReferenceEquals(_scanCts, cts))
-            {
-                _scanCts = null;
-            }
-
-            cts.Dispose();
             UpdateUiState();
         }
     }
@@ -323,32 +273,21 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     ///     A scan finding only characters is a normal outcome here, not a failure —
     ///     say where they went rather than reporting nothing found.
     /// </summary>
-    private void ReportScanResult(string? archiveName)
+    private string DescribeScanResult(string? archiveName)
     {
-        var levels = _scan.CountIn(MeshScanSlice.Levels);
-        var models = _scan.CountIn(MeshScanSlice.Models);
+        var levels = (_scan?.CountIn(MeshScanSlice.Levels) ?? 0);
+        var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
         var where = archiveName == null ? "" : $" in {archiveName}";
 
-        MainWindow.Instance?.SetStatus(levels switch
+        return levels switch
         {
             0 when models == 0 => $"No supported mesh entries found{where}.",
             0 => $"No levels{where} — {models:N0} model(s) are in Meshes & Characters.",
             _ when models == 0 => $"Found {levels:N0} level(s){where}.",
             _ => $"Found {levels:N0} level(s){where}; {models:N0} model(s) are in Meshes & Characters."
-        });
+        };
     }
 
-    private async Task CancelInFlightScan()
-    {
-        var existing = _scanCts;
-        if (existing == null)
-        {
-            return;
-        }
-
-        _scanCts = null;
-        await existing.CancelAsync();
-    }
 
     private void OnScanSessionChanged()
     {
@@ -362,6 +301,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
+        if (_scan is null)
+        {
+            return;
+        }
         _scan.FillSlice(Slice, _items);
         if (InputPathText != null && _scan.SourcePath.Length > 0)
         {
@@ -373,7 +316,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void GoToModels_Click(object sender, RoutedEventArgs e)
     {
-        var models = _scan.CountIn(MeshScanSlice.Models);
+        var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
         MainWindow.Instance?.SelectTab("MeshConverter");
         // After the jump: NavView_SelectionChanged clears the status bar.
         MainWindow.Instance?.SetStatus($"{models:N0} model(s) from the last scan.");
@@ -388,7 +331,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
 
-        var models = _scan.CountIn(MeshScanSlice.Models);
+        var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
         if (!hasFiles && models > 0)
         {
             EmptyStateTitle.Text = "No levels in this scan";
@@ -1063,18 +1006,24 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
+        var timeOfDay = GetSelectedExportWorldzoneTimeOfDay();
+        var visibilityEntry = _visibilityEntry;
+        var overrides = _visibilityOverrides.Count == 0
+            ? null : new Dictionary<string, bool>(_visibilityOverrides, StringComparer.Ordinal);
+        var includeLevelObjects = ShouldIncludeLevelObjectsInExport();
+        var includeCollisionOverlay = ShouldIncludeCollisionOverlayInExport();
         var outputDir = await FolderPickerHelper.PickFolderAsync();
-        if (outputDir == null)
+        if (_disposed || outputDir == null)
         {
             return;
         }
 
         await _batchRunner.ConvertAsync(
-            entries, outputDir, GetSelectedExportWorldzoneTimeOfDay(), worldzoneScale, format.Value,
-            visibilityEntry: _visibilityEntry,
-            visibilityOverrides: _visibilityOverrides.Count == 0 ? null : _visibilityOverrides,
-            includeLevelObjects: ShouldIncludeLevelObjectsInExport(),
-            includeCollisionOverlay: ShouldIncludeCollisionOverlayInExport());
+            entries, outputDir, timeOfDay, worldzoneScale, format.Value,
+            visibilityEntry: visibilityEntry,
+            visibilityOverrides: overrides,
+            includeLevelObjects: includeLevelObjects,
+            includeCollisionOverlay: includeCollisionOverlay);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
@@ -1096,7 +1045,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var elevation = view.Elevation;
         var checkedEntries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
         var selected = FilesListView.SelectedItem as MeshFileEntry;
-        var overrides = _visibilityOverrides.Count == 0 ? null : _visibilityOverrides;
+        var overrides = !ReferenceEquals(_visibilityEntry, selected) || _visibilityOverrides.Count == 0
+            ? null : new Dictionary<string, bool>(_visibilityOverrides, StringComparer.Ordinal);
+        var timeOfDay = GetSelectedExportWorldzoneTimeOfDay();
         var includeLevelObjects = ShouldIncludeLevelObjectsInExport();
         var includeCollisionOverlay = ShouldIncludeCollisionOverlayInExport();
 
@@ -1115,14 +1066,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         if (checkedEntries.Count > 1)
         {
             var outputDir = await FolderPickerHelper.PickFolderAsync();
-            if (outputDir == null)
+            if (_disposed || outputDir == null)
             {
                 return;
             }
 
             await _batchRunner.RenderPngBatchAsync(
                 checkedEntries, outputDir, size, azimuth, elevation, false,
-                GetSelectedExportWorldzoneTimeOfDay(), worldzoneScale, selected, overrides,
+                timeOfDay, worldzoneScale, selected, overrides,
                 includeLevelObjects: includeLevelObjects,
                 includeCollisionOverlay: includeCollisionOverlay);
             return;
@@ -1135,9 +1086,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName)
-                   + SelectedDirection.StemSuffix;
+                   + view.StemSuffix;
+        var previewGlb = ReferenceEquals(entry, selected) ? ModelViewer.LastGlbBytes : null;
+        var requiresEntryRebuild = MeshGuiRenderPolicy.RequiresEntryRebuild(
+            entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
+            entry.SupportsExplicitXbxSkeleton, entry.HasSupportedCollisionOverlayCompanion);
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
-        if (target == null)
+        if (_disposed || target == null)
         {
             return;
         }
@@ -1147,15 +1102,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         // A worldzone or level-object companion has to be rebuilt with export
         // settings rather than reusing the preview GLB.
-        if (MeshGuiRenderPolicy.RequiresEntryRebuild(
-                entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
-                entry.SupportsExplicitXbxSkeleton,
-                entry.HasSupportedCollisionOverlayCompanion)
-            || ModelViewer.LastGlbBytes is not { Length: > 0 } glb)
+        if (requiresEntryRebuild || previewGlb is not { Length: > 0 } glb)
         {
             await _batchRunner.RenderPngEntryAsync(
                 entry, dir, saveStem, size, azimuth, elevation, false,
-                GetSelectedExportWorldzoneTimeOfDay(), worldzoneScale, overrides,
+                timeOfDay, worldzoneScale, overrides,
                 includeLevelObjects: includeLevelObjects,
                 includeCollisionOverlay: includeCollisionOverlay);
             return;

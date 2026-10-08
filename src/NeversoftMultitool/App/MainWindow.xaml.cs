@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
 
     private ExploreWorkspace? _exploreWorkspace;
+    private MeshTabScanSession? _meshScan;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
     private readonly DecodedMediaProviderChain _mediaDecoders;
@@ -113,6 +114,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Creates the shared shell around the existing app-local browse and export controls.</summary>
     private void InitializeExploreWorkspace()
     {
+        _meshScan = new MeshTabScanSession(SetStatus, (summary, token) => ScanSummaryDialog.ShowIfNeeded(
+            ((FrameworkElement)Content).XamlRoot, summary.SupportedCount, [.. summary.UnsupportedFiles], token));
+        MeshConverterTabContent.BindScanSession(_meshScan);
+        LevelsTabContent.BindScanSession(_meshScan);
+
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
@@ -134,8 +140,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync),
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync,
                 MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
-                MeshConverterTabContent.LoadExploreFolderAsync, BindSource: MeshConverterTabContent.BindPreviewSource),
-            ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync),
+                MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource),
+            ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync,
+                LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync),
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
@@ -184,6 +191,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
+        var scanDisposal = _meshScan?.DisposeAsync() ?? ValueTask.CompletedTask;
         var modelDisposal = MeshConverterTabContent.DisposeAsync();
         var levelDisposal = LevelsTabContent.DisposeAsync();
         IDisposable[] panes = [ArchiveExtractorTabContent, UnpackTabContent];
@@ -238,6 +246,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             failures.Add(exception);
         }
+        try { await scanDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
         try { await modelDisposal; }
         catch (Exception exception) { failures.Add(exception); }
         try { await levelDisposal; }
