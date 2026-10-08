@@ -1,4 +1,6 @@
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
 using Windows.Graphics;
@@ -32,14 +34,24 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private ExploreWorkspace? _exploreWorkspace;
     private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
+    private readonly DecodedMediaProviderChain _mediaDecoders;
 
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(ExploreStrings.Create);
     /// <summary>The common binding owner for this window's retained controls.</summary>
     public LocalizationController Localization { get; }
 
-    public MainWindow()
+    /// <summary>Creates the application with Windows-first playback and an optional installed FFmpeg fallback.</summary>
+    public MainWindow() : this(Array.Empty<IMediaDecoderProvider>())
     {
+    }
+
+    /// <summary>Registers game codecs after the shared platform and optional FFmpeg playback paths.</summary>
+    /// <param name="applicationMediaDecoders">Reusable codec providers which borrow retained prepared inputs.</param>
+    internal MainWindow(IEnumerable<IMediaDecoderProvider> applicationMediaDecoders)
+    {
+        ArgumentNullException.ThrowIfNull(applicationMediaDecoders);
+        _mediaDecoders = new DecodedMediaProviderChain(applicationMediaDecoders.Prepend(new FfmpegDecoderProvider()));
         Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
@@ -93,6 +105,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Creates the shared shell around the existing app-local browse and export controls.</summary>
     private void InitializeExploreWorkspace()
     {
+        AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
+        TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
         {

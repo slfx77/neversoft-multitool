@@ -26,6 +26,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
     private readonly ObservableCollection<IListEntry> _items = [];
     private readonly List<PsxFileEntry> _parentFiles = [];
+    private readonly TextureBrowserPresentation _browser;
     private CancellationTokenSource? _cts;
     private bool _disposed;
     private string _inputDir = "";
@@ -51,8 +52,74 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         InitializeComponent();
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error => MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionFailed", error.Message));
-        FilesListView.ItemsSource = _items;
+        _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
+        _browser.PreviewRequested += Browser_PreviewRequested;
+        _browser.ChecksChanged += Browser_ChecksChanged;
+        Loaded += TextureTab_Loaded;
         Unloaded += TextureTab_Unloaded;
+    }
+
+    /// <summary>Shares the window's existing bounded cache with lazy texture thumbnails.</summary>
+    internal void ConfigureThumbnailCache(Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache cache) =>
+        _browser.ConfigureThumbnailCache(cache);
+
+    /// <summary>Restores browser preferences after the window localization owner is available.</summary>
+    private async void TextureTab_Loaded(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (!_disposed && MainWindow.Instance is { } window)
+            {
+                foreach (var item in TextureActionsMenu.Items)
+                {
+                    Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, window.Localization);
+                }
+                await _browser.InitializeAsync(window.Localization);
+            }
+        }
+        catch (Exception error)
+        {
+            MainWindow.Instance?.SetLocalizedStatus("Status.TexturePreviewFailed", error.Message);
+        }
+    }
+
+    /// <summary>Refreshes checked extraction availability without changing preview focus.</summary>
+    private void Browser_ChecksChanged(object? sender, EventArgs args) => UpdateUiState();
+
+    /// <summary>Initializes recycled native list checks using the gallery's shared check presentation.</summary>
+    private void TextureCheck_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox check)
+        {
+            TextureGallery.InitializeExportCheck(check);
+        }
+    }
+
+    /// <summary>Applies a user check only through current gallery membership.</summary>
+    private void TextureCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _sourceReady && sender is CheckBox check)
+        {
+            TextureGallery.ApplyExportCheck(check);
+        }
+    }
+
+    /// <summary>Checks visible containers while leaving all hidden checks intact.</summary>
+    private void CheckVisible_Click(object sender, RoutedEventArgs args)
+    {
+        if (_source is { } source && IsCurrent(source) && _sourceReady)
+        {
+            _browser.CheckVisible();
+        }
+    }
+
+    /// <summary>Clears the current source's container checks independently of selection.</summary>
+    private void ClearChecks_Click(object sender, RoutedEventArgs args)
+    {
+        if (_source is { } source && IsCurrent(source) && _sourceReady)
+        {
+            _browser.ClearChecks();
+        }
     }
 
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
@@ -91,13 +158,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         catch (Exception error) { failures.Add(error); }
         try { ClearPreview(); }
         catch (Exception error) { failures.Add(error); }
+        var thumbnails = _browser.ClearAsync();
         _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
         SetScanIndicator(false, "");
         try
         {
-            await Task.WhenAll(_scanTask, _countTask, _previewTask, _expandTask);
+            await Task.WhenAll(_scanTask, _countTask, _previewTask, _expandTask, thumbnails);
         }
         catch (Exception error)
         {
@@ -186,7 +254,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     {
         _disposed = true;
         Unloaded -= TextureTab_Unloaded;
-        FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
+        Loaded -= TextureTab_Loaded;
+        _browser.PreviewRequested -= Browser_PreviewRequested;
+        _browser.ChecksChanged -= Browser_ChecksChanged;
         List<Exception> failures = [];
         try
         {
@@ -224,6 +294,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             failures.Add(error);
         }
+        try { await _browser.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0)
         {
             throw new AggregateException("Texture browser shutdown failed.", failures);
@@ -368,6 +440,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             {
                 _parentFiles.Add(entry);
                 _items.Add(entry);
+            }
+            await _browser.ReplaceItemsAsync(_parentFiles, source);
+            if (!IsCurrent(source) || token.IsCancellationRequested)
+            {
+                return;
             }
 
             MainWindow.Instance?.SetStatus(result.Supported.Count == 0
@@ -526,6 +603,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
         var busy = _extraction?.IsBusy == true;
         ExtractButton.IsEnabled = !_disposed && _sourceReady && hasFiles && hasOutput && !busy;
+        ExtractCheckedButton.IsEnabled = !_disposed && _sourceReady && hasOutput && !busy && _browser.CheckedCount > 0;
         ExtractButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -575,6 +653,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             _items.Insert(parentIndex + 1 + i, parent.CachedChildren[i]);
         }
+        _browser.Refresh();
     }
 
     private void CollapseEntry(PsxFileEntry parent)
@@ -591,6 +670,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             _items.RemoveAt(removeIndex);
         }
+        _browser.Refresh();
     }
 
     private static void EnsureChildren(PsxFileEntry parent)
@@ -665,6 +745,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 _items.Add(child);
             }
         }
+        _browser.Refresh();
     }
 
     private void CollapseAll_Click(object sender, RoutedEventArgs e)
@@ -684,17 +765,23 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             _items.Add(parent);
         }
+        _browser.Refresh();
     }
 
     /// <summary>Admits extraction through the retained coordinator, which observes failures and restores controls.</summary>
     /// <param name="sender">The native extraction command.</param>
     /// <param name="e">The routed command notification.</param>
     private async void ExtractButton_Click(object sender, RoutedEventArgs e) =>
-        await _extraction.RunAsync(ExtractAsync);
+        await _extraction.RunAsync(() => ExtractAsync(false));
+
+    /// <summary>Extracts only checked original containers; child focus is exclusively a preview choice.</summary>
+    private async void ExtractChecked_Click(object sender, RoutedEventArgs e) =>
+        await _extraction.RunAsync(() => ExtractAsync(true));
 
     /// <summary>Captures export inputs once and drains every worker before releasing its source lease.</summary>
+    /// <param name="checkedOnly">Uses the exact checked containers; false retains the legacy extract-all behavior.</param>
     /// <returns>Completion after all admitted outputs settle, including partial failures or cancellation.</returns>
-    private async Task ExtractAsync()
+    private async Task ExtractAsync(bool checkedOnly)
     {
         if (_source is not { } source || !IsCurrent(source) || !_sourceReady ||
             _parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir))
@@ -702,7 +789,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             return;
         }
 
-        var entries = _parentFiles.ToList();
+        var entries = checkedOnly ? _browser.CaptureChecked().ToList() : _parentFiles.ToList();
+        if (entries.Count == 0)
+        {
+            return;
+        }
         var outputDir = _outputDir;
         var createSubDirs = CreateSubDirsCheckbox.IsChecked == true;
         var writeDds = WriteDdsCheckbox.IsChecked == true;
@@ -900,14 +991,14 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
     /// <summary>Starts preview preparation for the focused entry without changing export selection.</summary>
     /// <param name="sender">The retained texture list.</param>
-    /// <param name="e">The native selection notification.</param>
-    private void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <param name="selected">The original row whose preview focus changed.</param>
+    private void Browser_PreviewRequested(object? sender, IListEntry selected)
     {
         if (_source is not { } source || !IsCurrent(source) || !_sourceReady)
         {
             return;
         }
-        switch (FilesListView.SelectedItem)
+        switch (selected)
         {
             case PsxTextureEntry texture:
                 StartTexturePreview(source, texture.Parent, texture);
@@ -925,7 +1016,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 // same as the chevron path.
                 DispatcherQueue.TryEnqueue(() =>
                 {
-                    if (IsCurrent(source) && ReferenceEquals(FilesListView.SelectedItem, parent))
+                    if (IsCurrent(source) && _browser.IsFocused(parent))
                     {
                         StartTexturePreview(source, parent, null);
                     }

@@ -167,7 +167,7 @@ public sealed class WiiDspRoutingSourceContractTests
         AssertBefore(freeze, "_nested[_nested.Count - i - 1]", "owners[^1] = _sourceLease");
         // The owning snapshot outlives every preview, metadata probe, conversion and child enumeration.
         var reset = Method(source, "private async Task ResetSourceAsync()");
-        AssertBefore(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, conversionDrain,",
+        AssertBefore(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain,",
             "await retired.DisposeAsync()");
         Assert.Contains("Task.WhenAll(_childLoads.Values)", reset);
     }
