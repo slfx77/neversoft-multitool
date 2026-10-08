@@ -39,7 +39,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="1*" MinWidth="200" />
         <ColumnDefinition Width="8" />
-        <ColumnDefinition Width="2*" MinWidth="220" />
+        <ColumnDefinition Width="1*" MinWidth="220" />
       </Grid.ColumnDefinitions>
 
       <controls:GridSplitter
@@ -88,19 +88,19 @@
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="32" />
                     <ColumnDefinition Width="28" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="0.7*" />
+                    <ColumnDefinition Width="*" MinWidth="140" />
+                    <ColumnDefinition Width="0.7*" MinWidth="100" />
                     <ColumnDefinition Width="70" />
                     <ColumnDefinition Width="70" />
                     <ColumnDefinition Width="90" />
                   </Grid.ColumnDefinitions>
-                  <Button Grid.Column="2" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                  <Button Grid.Column="2" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
                           local:FileTableBehavior.SortProperty="FileName" loc:LiveText.Keys="Content=UI.FileName" />
-                  <Button Grid.Column="3" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                  <Button Grid.Column="3" Margin="0,0,8,0" Style="{StaticResource SortableColumnHeaderButtonStyle}"
                           local:FileTableBehavior.SortProperty="FolderDisplay" loc:LiveText.Keys="Content=UI.Folder" />
-                  <TextBlock Grid.Column="4" loc:LiveText.Keys="Text=Explore.Textures" />
-                  <TextBlock Grid.Column="5" loc:LiveText.Keys="Text=UI.Extracted" />
-                  <TextBlock Grid.Column="6" loc:LiveText.Keys="Text=UI.Status" />
+                  <TextBlock Grid.Column="4" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" loc:LiveText.Keys="Text=Explore.Textures" />
+                  <TextBlock Grid.Column="5" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" loc:LiveText.Keys="Text=UI.Extracted" />
+                  <TextBlock Grid.Column="6" Margin="0,0,8,0" TextTrimming="CharacterEllipsis" loc:LiveText.Keys="Text=UI.Status" />
                 </Grid>
               </browsing:ThumbnailGallery.ListHeader>
               <browsing:ThumbnailGallery.ListItemTemplate>
@@ -109,8 +109,8 @@
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="32" />
                       <ColumnDefinition Width="28" />
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="0.7*" />
+                      <ColumnDefinition Width="*" MinWidth="140" />
+                      <ColumnDefinition Width="0.7*" MinWidth="100" />
                       <ColumnDefinition Width="70" />
                       <ColumnDefinition Width="70" />
                       <ColumnDefinition Width="90" />
@@ -125,12 +125,16 @@
                             AutomationProperties.Name="{x:Bind DisplayName, Mode=OneWay}">
                       <FontIcon FontSize="10" Glyph="{x:Bind ChevronGlyph, Mode=OneWay}" />
                     </Button>
-                    <TextBlock Grid.Column="2" Margin="{x:Bind NameIndent}" Text="{x:Bind DisplayName, Mode=OneWay}"
+                    <TextBlock Grid.Column="2" Margin="{x:Bind NameIndent}" Padding="0,0,8,0" Text="{x:Bind DisplayName, Mode=OneWay}"
                                TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Metadata, Mode=OneWay}" />
-                    <TextBlock Grid.Column="3" Text="{x:Bind FolderDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="4" Text="{x:Bind TextureCountDisplay, Mode=OneWay}" />
-                    <TextBlock Grid.Column="5" Text="{x:Bind ExtractedCountDisplay, Mode=OneWay}" />
-                    <TextBlock Grid.Column="6" Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+                    <TextBlock Grid.Column="3" Margin="0,0,8,0" Text="{x:Bind FolderDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind FolderDisplay, Mode=OneWay}" />
+                    <TextBlock Grid.Column="4" Margin="0,0,8,0" Text="{x:Bind TextureCountDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind TextureCountDisplay, Mode=OneWay}" />
+                    <TextBlock Grid.Column="5" Margin="0,0,8,0" Text="{x:Bind ExtractedCountDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind ExtractedCountDisplay, Mode=OneWay}" />
+                    <TextBlock Grid.Column="6" Margin="0,0,8,0" Text="{x:Bind StatusDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis"
+                               ToolTipService.ToolTip="{x:Bind StatusDisplay, Mode=OneWay}" />
                   </Grid>
                 </DataTemplate>
               </browsing:ThumbnailGallery.ListItemTemplate>
