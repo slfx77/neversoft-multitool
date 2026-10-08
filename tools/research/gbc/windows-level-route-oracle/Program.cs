@@ -93,9 +93,9 @@ File.WriteAllText(Path.Combine(output, "ui-level-route-verification.json"),
     JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }) + Environment.NewLine);
 Console.WriteLine($"Windows Levels operations: {direct.Count} levels, three routes, {pixels} preview pixels, {rendered.Count} PNGs verified.");
 
-/// <summary>Uses the application's real source lifetime while retaining archives through every pixel and export check.</summary>
-/// <param name="path">The raw cartridge or archive tested through the single-file route.</param>
-/// <returns>The session and source owner; callers dispose the owner before the session after all row reads finish.</returns>
+// Uses the application's real source lifetime while retaining archives through every pixel and export check.
+// The path is the raw cartridge or archive tested through the single-file route.
+// Returns the session and source owner; dispose the owner before the session after all row reads finish.
 async Task<(IAsyncDisposable Session, IAsyncDisposable Owner)> OpenArchiveSourceAsync(string path)
 {
     var sessionType = Assembly.Load("Slfx77.Multitool.Core")
