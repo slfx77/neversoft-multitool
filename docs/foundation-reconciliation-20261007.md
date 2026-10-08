@@ -878,3 +878,17 @@ This does not establish real DS GUI parity or new animated writer fidelity.
 Models/Levels terminal conversion-result handling is the next common operation
 slice. Broader codec/rendering fidelity, buffering, GUI/platform/quality/release
 acceptance and original staging remain open and preserved.
+
+## Models/Levels conversion accounting — October 8
+
+`e0527d8b` adopts Shared sequential execution while retaining each confirmed
+conversion result before cancellation or observer failure. Original rows are
+reconciled under the existing source/operation authority before queued callbacks
+retire. Existing service, output plans, source leases, PNG/GIF and CLI behavior
+remain. Full portable933/0 and Windows346/0 pass with no introduced findings;
+12 focused cases pass, none skipped. Actual forced dispatcher/source replacement
+and export-picker interaction remain open; prior Texture captures do not validate
+this increment. [Component receipt](../../Multitool.Shared/docs/validation/nmt-mesh-batch-20261008.md)
+and [common-workflow handoff](foundation-common-workflow-handoff-20261008.md)
+separate integrated work from remaining implementation, fidelity and acceptance.
+Shared remains52c3ca37; original staged deletions and unrelated changes survive.
