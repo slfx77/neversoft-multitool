@@ -6,6 +6,8 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+  xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -64,33 +66,34 @@
             VerticalAlignment="Stretch"
             Style="{StaticResource CardBorderStyle}"
             Visibility="Collapsed">
-            <Grid x:Name="FilesTableHost"
-                  VerticalAlignment="Stretch"
-                  local:FileTableBehavior.IsEnabled="True">
+            <Grid RowSpacing="8">
               <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
               </Grid.RowDefinitions>
-
-              <!-- Batch-selection toolbar -->
-              <StackPanel Grid.Row="0"
-                          Orientation="Horizontal"
-                          Padding="0,0,8,4"
-                          Spacing="8">
-                <Button
-                        Click="FilesSelectAll_Click"  loc:LiveText.Keys="Content=UI.SelectAll" />
-                <Button
-                        Click="FilesSelectNone_Click"  loc:LiveText.Keys="Content=UI.SelectNone" />
-                <TextBox x:Name="FilesFilterBox"
-                         MinWidth="200"
-                         VerticalAlignment="Center"
-                         TextChanged="FilesFilterBox_TextChanged"  loc:LiveText.Keys="PlaceholderText=UI.FilterFileNames;AutomationProperties.Name=UI.FilterFileNames" />
-              </StackPanel>
-
+              <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar" Margin="0,0,28,0"
+                                               AutomationProperties.AutomationId="Models.BrowserToolbar">
+                <browsing:BrowserFilterToolbar.Actions>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button AutomationProperties.AutomationId="Models.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
+                      <Button.Flyout>
+                        <MenuFlyout>
+                          <MenuFlyoutItem Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Models.CheckVisible"
+                                          loc:LiveText.Keys="Text=UI.SelectAll" />
+                          <MenuFlyoutItem Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Models.ClearVisibleChecks"
+                                          loc:LiveText.Keys="Text=UI.SelectNone" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                    <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" />
+                  </StackPanel>
+                </browsing:BrowserFilterToolbar.Actions>
+              </browsing:BrowserFilterToolbar>
+              <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
+                <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser">
+                  <browsing:ThumbnailGallery.ListHeader>
               <!-- Column headers -->
-              <Grid Grid.Row="1"
-                    Style="{StaticResource ColumnHeaderGridStyle}">
+              <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="32" />
                   <ColumnDefinition Width="*" />
@@ -104,39 +107,41 @@
                 <Button Grid.Column="1"
                         Margin="8,0,0,0"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        AutomationProperties.AutomationId="Models.SortRelativePath"
                         local:FileTableBehavior.SortProperty="RelativePath"  loc:LiveText.Keys="Content=UI.FileName" />
                 <Button Grid.Column="2"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        AutomationProperties.AutomationId="Models.SortFormat"
                         local:FileTableBehavior.SortProperty="Format"  loc:LiveText.Keys="Content=UI.Format" />
                 <Button Grid.Column="3"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        AutomationProperties.AutomationId="Models.SortObjectCount"
                         local:FileTableBehavior.SortProperty="ObjectCount"  loc:LiveText.Keys="Content=UI.Objects" />
                 <Button Grid.Column="4"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        AutomationProperties.AutomationId="Models.SortMeshCount"
                         local:FileTableBehavior.SortProperty="MeshCount"  loc:LiveText.Keys="Content=Explore.Meshes" />
                 <Button Grid.Column="5"
                         HorizontalContentAlignment="Center"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        AutomationProperties.AutomationId="Models.SortTriangleCount"
                         local:FileTableBehavior.SortProperty="TriangleCount"  loc:LiveText.Keys="Content=UI.Triangles" />
                 <Button Grid.Column="6"
                         Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        AutomationProperties.AutomationId="Models.SortStatus"
                         local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
               </Grid>
 
-              <!-- Files ListView -->
-              <ListView
-                x:Name="FilesListView"
-                Grid.Row="2"
-                SelectionMode="Single"
-                SelectionChanged="FilesListView_SelectionChanged"
-                Style="{StaticResource FileListViewStyle}">
-                <ListView.ItemTemplate>
-                  <DataTemplate x:DataType="local:MeshFileEntry">
+                  </browsing:ThumbnailGallery.ListHeader>
+                  <browsing:ThumbnailGallery.ListItemTemplate>
+                  <DataTemplate x:DataType="local:MeshBrowserTile">
                     <Grid Style="{StaticResource ListItemRowGridStyle}"
-                          local:FileTableBehavior.IsRow="True">
+                          local:FileTableBehavior.IsRow="True"
+                          ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="32" />
                         <ColumnDefinition Width="*" />
@@ -151,31 +156,33 @@
                         VerticalAlignment="Center"
                         Margin="6,0,0,0"
                         MinWidth="24"
-                        IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
-                        Click="FileCheckbox_Click" />
+                        sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                        Loaded="FileCheckbox_Loaded" Click="FileCheckbox_Click"
+                        AutomationProperties.AutomationId="Models.ExportCheck"
+                        AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="1"
                         VerticalAlignment="Center"
                         Margin="8,0,0,0"
-                        Text="{x:Bind RelativePath}"
+                        Text="{x:Bind RelativePath, Mode=OneWay}"
                         TextTrimming="CharacterEllipsis"
-                        ToolTipService.ToolTip="{x:Bind FilePath}" />
+                        ToolTipService.ToolTip="{x:Bind FilePath, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="2"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind FormatDisplay}" />
+                        Text="{x:Bind FormatDisplay, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="3"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
-                        Text="{x:Bind ObjectsDisplay}" />
+                        Text="{x:Bind ObjectsDisplay, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="4"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
-                        Text="{x:Bind MeshesDisplay}" />
+                        Text="{x:Bind MeshesDisplay, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="5"
                         VerticalAlignment="Center"
@@ -188,8 +195,9 @@
                         Text="{x:Bind StatusDisplay, Mode=OneWay}" />
                     </Grid>
                   </DataTemplate>
-                </ListView.ItemTemplate>
-              </ListView>
+                  </browsing:ThumbnailGallery.ListItemTemplate>
+                </browsing:ThumbnailGallery>
+              </Grid>
             </Grid>
           </Border>
 

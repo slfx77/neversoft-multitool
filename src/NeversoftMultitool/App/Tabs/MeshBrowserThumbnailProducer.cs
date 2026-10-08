@@ -1,0 +1,264 @@
+using System.Numerics;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.WinUI.Images;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
+
+namespace NeversoftMultitool;
+
+/// <summary>Captures admitted static DDM artwork on bounded gallery workers using Shared native rendering and persistence.</summary>
+/// <remarks>
+///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
+///     Unsupported formats and placed levels remain diagnostic-only; this producer does not render compatibility GLBs.
+///     Outer source roots remain retained until native retirement is proven, so a native input lease never becomes
+///     the final source releaser. Failed native or source cleanup stops admission and remains retryable on disposal.
+/// </remarks>
+internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
+{
+    private const int MaximumPixels = 1024;
+    private const long Mebibyte = 1024L * 1024;
+    private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private readonly ApplicationThumbnailCache? _cache;
+    private NativeSceneThumbnailProducer _producer;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly List<MediaInputOwner> _pendingInputs = [];
+    private volatile bool _stopping;
+    private bool _disposed;
+
+    /// <summary>Retains the application cache without creating a device or opening any source.</summary>
+    /// <param name="cache">Existing per-application 512 MiB storage, or null to omit persistent caching.</param>
+    public MeshBrowserThumbnailProducer(ApplicationThumbnailCache? cache)
+    {
+        _cache = cache;
+        _producer = new NativeSceneThumbnailProducer(cache);
+    }
+
+    /// <summary>Produces one owned image on a bounded ThumbnailLoader worker, retaining its original source throughout.</summary>
+    /// <param name="entry">Original catalog row and its completed source lifetime.</param>
+    /// <param name="pixels">Square output size from 1 through 1024 pixels.</param>
+    /// <param name="token">The worker token, linked here to the original source generation.</param>
+    /// <returns>Real captured pixels, or explicit unsupported-content diagnostics without artwork.</returns>
+    /// <remarks>Do not call from the UI thread. Source acquisition, capture and cleanup require no UI dispatch.</remarks>
+    public ThumbnailContent Produce(MeshFileEntry entry, int pixels, CancellationToken token)
+    {
+        try { return ProduceAsync(entry, pixels, token).ConfigureAwait(false).GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception error)
+        {
+            // Retained native/source owners still retire through DisposeAsync; only the display result changes.
+            System.Diagnostics.Trace.TraceError("Model thumbnail failed: {0}", error);
+            return new ThumbnailContent(null, [DocumentText.Resource("Models.Thumbnail.Failed", error.Message)]);
+        }
+    }
+
+    /// <summary>Stops admission, drains all preparations, then retires native readers before retrying retained source roots.</summary>
+    /// <returns>Completion after every owned native input and source lease has retired.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        _stopping = true;
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            if (_disposed)
+            {
+                return;
+            }
+            await _producer.DisposeAsync().ConfigureAwait(false);
+            while (_pendingInputs.Count > 0)
+            {
+                await ReleaseInputAsync(_pendingInputs[0]).ConfigureAwait(false);
+            }
+            _disposed = true;
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>Serializes source preparation and binds exact read fingerprints to one native capture recipe.</summary>
+    /// <param name="entry">Immutable scan facts and original source ownership.</param>
+    /// <param name="pixels">Bounded output extent.</param>
+    /// <param name="cancellationToken">Cancels queued and active work without interrupting retirement.</param>
+    /// <returns>Fully owned pixels and retained diagnostics for this exact row.</returns>
+    private async Task<ThumbnailContent> ProduceAsync(MeshFileEntry entry, int pixels, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(pixels);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pixels, MaximumPixels);
+        ObjectDisposedException.ThrowIf(_stopping, this);
+        using var cancellation = entry.SourceLifetime is { } original
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, original.Snapshot.CancellationToken)
+            : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var token = cancellation.Token;
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_stopping, this);
+            token.ThrowIfCancellationRequested();
+            if (entry.Format != "DDM" || entry.IsLevelContent || entry.IsAnimatableCharacter)
+            {
+                return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
+            }
+            if (entry.SourceLifetime is not { } owner)
+            {
+                return Diagnostic(DocumentText.Resource("Models.Thumbnail.SourceUnavailable"));
+            }
+
+            var inputs = new MediaInputOwner(owner.AcquireLease());
+            _pendingInputs.Add(inputs);
+            ThumbnailContent result;
+            var nativePending = false;
+            try
+            {
+                var reference = GetReference(entry, owner);
+                using var observed = new MeshThumbnailIdentitySource(entry.Source, token);
+                var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
+                    includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
+                    preparationSource: observed, encodeCompatibility: false, cancellationToken: token);
+                if (prepared.SharedScene is not { } scene)
+                {
+                    result = Diagnostic(prepared.UnsupportedReason is { } reason
+                        ? DocumentText.Raw(reason)
+                        : DocumentText.Resource("Models.Thumbnail.CompatibilityRequired"));
+                }
+                else
+                {
+                    var key = observed.Complete(reference, Recipe + ";" + PortraitFraming.RecipeVersion, pixels);
+                    var request = CreateRequest(pixels);
+                    nativePending = true;
+                    DecodedImage image;
+                    try
+                    {
+                        image = await _producer.GetAsync(key,
+                            captureToken => AcquireAsync(scene, inputs, captureToken), request, token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        // Shared reports cancellation only after successful native retirement; cleanup failures use another exception.
+                        nativePending = false;
+                        throw;
+                    }
+                    nativePending = false;
+                    token.ThrowIfCancellationRequested();
+                    result = new ThumbnailContent(image, scene.Diagnostics.Select(static item => item.Message));
+                }
+            }
+            catch (Exception failure)
+            {
+                if (nativePending)
+                {
+                    // A single capture failure must not prevent later valid artwork when retirement can be proven.
+                    try
+                    {
+                        await _producer.DisposeAsync().ConfigureAwait(false);
+                        while (_pendingInputs.Count > 0)
+                        {
+                            await ReleaseInputAsync(_pendingInputs[0]).ConfigureAwait(false);
+                        }
+                        // A concurrent pane shutdown closes admission before waiting for this gate.
+                        if (!_stopping)
+                        {
+                            _producer = new NativeSceneThumbnailProducer(_cache);
+                        }
+                    }
+                    catch (Exception cleanup)
+                    {
+                        _stopping = true;
+                        throw new AggregateException(failure, cleanup);
+                    }
+                }
+                else
+                {
+                    try { await ReleaseInputAsync(inputs).ConfigureAwait(false); }
+                    catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+                }
+                throw;
+            }
+            await ReleaseInputAsync(inputs).ConfigureAwait(false);
+            return result;
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>Identifies exact nested occurrences or validates a loose file against its retained folder.</summary>
+    /// <param name="entry">Original source-bearing row.</param>
+    /// <param name="owner">Completed source lifetime retaining that row.</param>
+    /// <returns>A stable reference without session generations or ambiguous concatenated identity fields.</returns>
+    private static AssetReference GetReference(MeshFileEntry entry, ExploreSourceLifetime owner)
+    {
+        if (entry.Source is ArchiveAssetSource archive)
+        {
+            return owner.GetReference(archive);
+        }
+        if (entry.Source.FileSystemPath is not { } path || owner.Snapshot.Source is not FolderAssetSource folder)
+        {
+            throw new NotSupportedException("The model source has no supported native thumbnail identity.");
+        }
+        var relative = Path.GetRelativePath(new Uri(folder.Id).LocalPath, Path.GetFullPath(path));
+        // AssetReference rejects rooted paths and upward traversal instead of admitting a foreign file.
+        return new AssetReference(folder.Id, relative);
+    }
+
+    /// <summary>Transfers a nonfinal child lease only after scene validation, inside the native acquisition factory.</summary>
+    /// <param name="scene">Prepared immutable scene from the existing DDM adapter.</param>
+    /// <param name="inputs">Outer root retained until proven native retirement.</param>
+    /// <param name="token">Current native acquisition cancellation.</param>
+    /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
+    private static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
+        CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var lease = inputs.AcquireLease();
+        try { return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease); }
+        catch
+        {
+            // The outer root is still held, so releasing this unclaimed child cannot retire the source.
+            await lease.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>Removes only successfully retired roots and closes admission after an observable cleanup failure.</summary>
+    /// <param name="inputs">The exact root whose capture has retired or whose preparation never reached native code.</param>
+    private async Task ReleaseInputAsync(MediaInputOwner inputs)
+    {
+        try { await inputs.DisposeAsync().ConfigureAwait(false); }
+        catch { _stopping = true; throw; }
+        _pendingInputs.Remove(inputs);
+    }
+
+    /// <summary>Uses Shared's accepted orthographic prop framing and explicit native preparation/allocation bounds.</summary>
+    /// <param name="pixels">Bounded square image extent.</param>
+    /// <returns>Transparent, static artwork with the model's negative-Z front facing lower-left.</returns>
+    private static NativeSceneCaptureRequest CreateRequest(int pixels)
+    {
+        var appearance = new NativeSceneAppearance(new CameraPose(new(0, 0, -5), Vector3.UnitZ, Vector3.UnitY),
+            CameraLens.Orthographic(2, .01f, 100), new Vector3(.04f), Vector3.UnitY, 1, Vector3.One);
+        return new NativeSceneCaptureRequest(pixels, pixels, appearance)
+        {
+            BackgroundAlpha = 0,
+            TimeSeconds = 0,
+            LoopClip = false,
+            FrameCamera = static (bounds, aspect) => PortraitFraming.Create(
+                bounds ?? throw new InvalidDataException("The model has no frameable geometry."),
+                -Vector3.UnitZ, Vector3.UnitY, aspect, .01, region: null,
+                orientation: PortraitFramingOrientation.ObjectFrontLowerLeft),
+            Preparation = new NativeScenePreparationOptions(256 * Mebibyte, 16 * (int)Mebibyte, 256 * Mebibyte),
+            // Shared offscreen capture uses four samples; reserve bounded color/resolve storage.
+            Limits = new NativeSceneLimits(256 * (ulong)Mebibyte, 512 * (ulong)Mebibyte, 32 * (ulong)Mebibyte,
+                inspectionBytes: 0, presentedNormalBytes: 0, transmissionBytes: 0, multisampleColorBytes: 32 * (ulong)Mebibyte),
+            MaximumTargetBytes = 32 * Mebibyte,
+            MaximumReadbackBytes = 64 * Mebibyte
+        };
+    }
+
+    /// <summary>Keeps unsupported artwork explicit and separate from successfully rendered pixels.</summary>
+    /// <param name="message">Actual preparation or capability limitation.</param>
+    /// <returns>Diagnostic-only content that the shared gallery can expose accessibly.</returns>
+    private static ThumbnailContent Diagnostic(DocumentText message) => new(null, [message]);
+}

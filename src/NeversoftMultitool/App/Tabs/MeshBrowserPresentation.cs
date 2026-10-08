@@ -1,0 +1,516 @@
+using System.ComponentModel;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Localization;
+using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
+
+namespace NeversoftMultitool;
+
+/// <summary>Connects Models and Levels to Shared browser controls while preserving their original rows and jobs.</summary>
+internal sealed class MeshBrowserPresentation : IAsyncDisposable
+{
+    private readonly ThumbnailGallery _gallery;
+    private readonly BrowserFilterToolbar _toolbar;
+    private readonly ThumbnailCacheControl _cacheControl;
+    private readonly Grid _tableHost;
+    private readonly string _workflowId;
+    private readonly Action<Exception> _failure;
+    private readonly Dictionary<MeshFileEntry, MeshBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<MeshFileEntry> _visible = new(ReferenceEqualityComparer.Instance);
+    private readonly BrowserFilterController<MeshBrowserTile> _filter;
+    private readonly List<MediaInputOwner> _retiringOwners = [];
+    private IReadOnlyList<MeshFileEntry> _entries = [];
+    private IStringCatalog _catalog = ExploreStrings.Create();
+    private LocalizationController? _localization;
+    private ApplicationThumbnailCache? _cache;
+    private ExploreSourceLifetime? _source;
+    private ThumbnailLoader<MeshFileEntry>? _loader;
+    private MediaInputOwner? _owner;
+    private MeshFileEntry? _selected;
+    private long _revision;
+    private bool _active;
+    private bool _batchChecks;
+    private bool _restoring;
+    private bool _disposed;
+    private bool _galleryDisposed;
+    private Task? _disposal;
+
+    /// <summary>Attaches existing native controls without reading any source or taking ownership of the window cache.</summary>
+    /// <param name="gallery">The workflow's retained Shared gallery.</param>
+    /// <param name="toolbar">The Shared search and view toolbar.</param>
+    /// <param name="cacheControl">The Shared application-cache action.</param>
+    /// <param name="tableHost">The existing native table behavior host.</param>
+    /// <param name="workflowId">The stable view-preference and automation namespace.</param>
+    /// <param name="failure">Reports asynchronous presentation failures to the owning pane.</param>
+    internal MeshBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
+        ThumbnailCacheControl cacheControl, Grid tableHost, string workflowId, Action<Exception> failure)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(workflowId);
+        ArgumentNullException.ThrowIfNull(failure);
+        _gallery = gallery;
+        _toolbar = toolbar;
+        _cacheControl = cacheControl;
+        _tableHost = tableHost;
+        _workflowId = workflowId;
+        _failure = failure;
+        _filter = new BrowserFilterController<MeshBrowserTile>(tile =>
+            [tile.FileName, tile.RelativePath, tile.FilePath, tile.FormatDisplay, tile.StatusDisplay]);
+        SharedTable.SetHeader(tableHost, gallery.ListHeader as Grid);
+        SharedTable.SetItemsView(tableHost, gallery.ItemsView);
+        gallery.ViewMode = BrowserViewMode.List;
+        gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
+        gallery.ItemsView.ItemsSource = _filter.VisibleItems;
+        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ThumbnailRequested += OnThumbnailRequested;
+        gallery.ViewModeChanged += OnViewModeChanged;
+        toolbar.SearchChanged += OnSearchChanged;
+        toolbar.SettingsFailed += OnFailure;
+        cacheControl.Failed += OnFailure;
+    }
+
+    /// <summary>The exact focused row, including while a visibility-only filter hides it.</summary>
+    internal MeshFileEntry? SelectedEntry => _selected;
+    /// <summary>The unchanged user query owned by the Shared toolbar.</summary>
+    internal string Query => _toolbar.Query;
+    /// <summary>Requests a preview only for an actual different user-selected occurrence.</summary>
+    internal event EventHandler<MeshFileEntry?>? PreviewRequested;
+    /// <summary>Reports authoritative export-check changes independently of preview focus.</summary>
+    internal event EventHandler? ChecksChanged;
+    /// <summary>Rejects requests after detachment, shutdown, or source-generation cancellation.</summary>
+    private bool IsCurrent => !_disposed && _active && _source?.Snapshot.CancellationToken.IsCancellationRequested != true;
+
+    /// <summary>Borrows the window's bounded disk cache for all future thumbnail sessions.</summary>
+    /// <param name="cache">The application-wide cache owner.</param>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(cache);
+        if (_cache is not null && !ReferenceEquals(_cache, cache))
+        {
+            throw new InvalidOperationException("The mesh browser already has a thumbnail cache.");
+        }
+        _cache = cache;
+        if (_localization is { } localization)
+        {
+            _cacheControl.Initialize(cache, localization, _workflowId + ".ThumbnailCache.Clear");
+        }
+    }
+
+    /// <summary>Restores only the workflow view mode and connects live display-language updates.</summary>
+    /// <param name="localization">The existing window localization owner.</param>
+    /// <returns>Completion of the Shared preference read.</returns>
+    internal async Task InitializeAsync(LocalizationController localization)
+    {
+        if (_disposed || _localization is not null)
+        {
+            return;
+        }
+        ArgumentNullException.ThrowIfNull(localization);
+        _localization = localization;
+        _catalog = localization.Language.Catalog;
+        localization.Language.Changed += OnLanguageChanged;
+        if (_cache is { } cache)
+        {
+            _cacheControl.Initialize(cache, localization, _workflowId + ".ThumbnailCache.Clear");
+        }
+        foreach (var tile in _tiles.Values)
+        {
+            tile.UpdateLanguage(_catalog);
+        }
+        var path = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("NeversoftMultitool"))!, "workflow.json");
+        await _toolbar.InitializeAsync(_gallery, localization,
+            new BrowserViewSettings(new WorkflowSettingsStore(path), _workflowId));
+    }
+
+    /// <summary>Adopts exact original rows after draining the previous thumbnail session and retaining their common input.</summary>
+    /// <param name="entries">A completed scan's rows; source owners must match by reference.</param>
+    /// <returns>Completion after replacement, or a retained cleanup failure; superseded replacements never attach.</returns>
+    internal async Task ReplaceItemsAsync(IReadOnlyList<MeshFileEntry> entries)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(entries);
+        if (IsCurrent && entries.SequenceEqual(_entries, ReferenceEqualityComparer.Instance))
+        {
+            return;
+        }
+        var captured = entries.ToArray();
+        var source = captured.FirstOrDefault()?.SourceLifetime;
+        if (captured.Any(entry => !ReferenceEquals(entry.SourceLifetime, source)))
+        {
+            throw new ArgumentException("Mesh browser rows must belong to one completed source.", nameof(entries));
+        }
+        var revision = ++_revision;
+        await ClearCoreAsync();
+        if (_disposed || revision != _revision)
+        {
+            return;
+        }
+        source?.Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        MediaInputLease? lease = null;
+        MeshBrowserThumbnailProducer? producer = null;
+        ThumbnailLoader<MeshFileEntry>? loader = null;
+        try
+        {
+            lease = source?.AcquireLease();
+            producer = new MeshBrowserThumbnailProducer(_cache);
+            var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
+            var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
+            loader = new ThumbnailLoader<MeshFileEntry>(_gallery.DispatcherQueue, pixels, scale);
+        }
+        catch (Exception creationError)
+        {
+            var owners = new List<IAsyncDisposable>();
+            if (loader is not null)
+            {
+                owners.Add(loader);
+            }
+            if (producer is not null)
+            {
+                owners.Add(producer);
+            }
+            if (lease is not null)
+            {
+                owners.Add(lease);
+            }
+            _retiringOwners.Add(new MediaInputOwner([.. owners]));
+            try { await RetireOwnersAsync(); }
+            catch (Exception cleanupError) { throw new AggregateException(creationError, cleanupError); }
+            throw;
+        }
+        _owner = lease is null ? new MediaInputOwner(loader, producer) : new MediaInputOwner(loader, producer, lease);
+        _loader = loader;
+        _source = source;
+        _entries = captured;
+        _active = true;
+        try
+        {
+            loader.BeginContentSession(producer.Produce, source?.Snapshot.CancellationToken ?? CancellationToken.None);
+            foreach (var entry in captured)
+            {
+                if (_tiles.ContainsKey(entry))
+                {
+                    continue;
+                }
+                var tile = new MeshBrowserTile(entry, _catalog);
+                tile.BindExportCheck(() => entry.IsChecked, value =>
+                {
+                    if (IsCurrent && _tiles.ContainsKey(entry))
+                    {
+                        entry.IsChecked = value;
+                    }
+                });
+                _tiles.Add(entry, tile);
+                entry.PropertyChanged += OnEntryChanged;
+            }
+            _filter.ReplaceItems(captured.Select(entry => _tiles[entry]));
+            UpdateVisible();
+        }
+        catch (Exception attachmentError)
+        {
+            try { await ClearCoreAsync(); }
+            catch (Exception cleanupError) { throw new AggregateException(attachmentError, cleanupError); }
+            throw;
+        }
+    }
+
+    /// <summary>Answers visibility from the Shared projection rather than implementing a second search rule.</summary>
+    /// <param name="entry">An original scanned row.</param>
+    /// <returns>Whether the same row belongs to the active visible projection.</returns>
+    internal bool MatchesFilter(MeshFileEntry entry) => IsCurrent && _visible.Contains(entry);
+
+    /// <summary>Changes only visible original checks, retaining filtered export selections and preview focus.</summary>
+    /// <param name="value">The check state to apply to visible rows.</param>
+    internal void CheckVisible(bool value)
+    {
+        if (!IsCurrent)
+        {
+            return;
+        }
+        _batchChecks = true;
+        try
+        {
+            foreach (var entry in _visible)
+            {
+                entry.IsChecked = value;
+            }
+        }
+        finally { _batchChecks = false; }
+        ChecksChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Reveals an existing occurrence without reopening its preview or changing checked exports.</summary>
+    /// <param name="entry">The exact retained source row requested by current inspection.</param>
+    internal void Reveal(MeshFileEntry entry)
+    {
+        if (!IsCurrent || !ReferenceEquals(_selected, entry) || !_tiles.TryGetValue(entry, out var tile))
+        {
+            return;
+        }
+        if (!_visible.Contains(entry))
+        {
+            _toolbar.Query = string.Empty;
+            ApplyFilter();
+        }
+        RestoreFocus();
+        _gallery.ItemsView.ScrollIntoView(tile);
+        var revision = _revision;
+        _gallery.DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry)
+                || !_visible.Contains(entry) || !ReferenceEquals(_gallery.ItemsView.SelectedItem, tile))
+            {
+                return;
+            }
+            if (_gallery.ItemsView.ContainerFromItem(tile) is Control row)
+            {
+                row.Focus(FocusState.Programmatic);
+            }
+            else
+            {
+                _gallery.ItemsView.Focus(FocusState.Programmatic);
+            }
+        });
+    }
+
+    /// <summary>Refreshes row checks or query-sensitive metadata without replacing source objects.</summary>
+    /// <param name="sender">The original row reporting a change.</param>
+    /// <param name="args">The changed source property.</param>
+    private void OnEntryChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (!IsCurrent)
+        {
+            return;
+        }
+        if (args.PropertyName == nameof(MeshFileEntry.IsChecked))
+        {
+            if (!_batchChecks)
+            {
+                ChecksChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+        else if (args.PropertyName == nameof(MeshFileEntry.Status))
+        {
+            ApplyFilter();
+        }
+    }
+
+    /// <summary>Commits the Shared query and restores retained focus after native collection notifications settle.</summary>
+    private void ApplyFilter()
+    {
+        _filter.SetFilter(_toolbar.Query);
+        var membershipChanged = UpdateVisible();
+        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        if (membershipChanged)
+        {
+            ChecksChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Caches current projection membership for existing pane selection and command checks.</summary>
+    /// <returns>Whether visibility changed, requiring checked-versus-visible command labels to refresh.</returns>
+    private bool UpdateVisible()
+    {
+        var membershipChanged = _visible.Count != _filter.VisibleItems.Count
+            || _filter.VisibleItems.Any(tile => !_visible.Contains(tile.Entry));
+        _visible.Clear();
+        foreach (var tile in _filter.VisibleItems)
+        {
+            _visible.Add(tile.Entry);
+        }
+        return membershipChanged;
+    }
+
+    /// <summary>Applies visibility-only search while preserving hidden focus and checks.</summary>
+    /// <param name="sender">The existing Shared toolbar.</param>
+    /// <param name="args">The committed search change.</param>
+    private void OnSearchChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            ApplyFilter();
+        }
+    }
+
+    /// <summary>Restores the same original focused row after Shared changes its native layout.</summary>
+    /// <param name="sender">The retained gallery.</param>
+    /// <param name="args">The completed view-mode change.</param>
+    private void OnViewModeChanged(object? sender, EventArgs args) => _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+
+    /// <summary>Restores visible native selection without treating projection changes as preview requests.</summary>
+    private void RestoreFocus()
+    {
+        if (!IsCurrent || _selected is null || !_visible.Contains(_selected)
+            || !_tiles.TryGetValue(_selected, out var tile) || !_gallery.ItemsView.Items.Contains(tile))
+        {
+            return;
+        }
+        _restoring = true;
+        try { _gallery.ItemsView.SelectedItem = tile; }
+        finally { _restoring = false; }
+    }
+
+    /// <summary>Requests only a new original user-selected occurrence, ignoring table and filter publication.</summary>
+    /// <param name="sender">The Shared native item view.</param>
+    /// <param name="args">The native selection notification.</param>
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!IsCurrent || _restoring || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost)
+            || _gallery.ItemsView.SelectedItem is not MeshBrowserTile tile || ReferenceEquals(_selected, tile.Entry)
+            || !_tiles.TryGetValue(tile.Entry, out var current) || !ReferenceEquals(tile, current))
+        {
+            return;
+        }
+        _selected = tile.Entry;
+        PreviewRequested?.Invoke(this, tile.Entry);
+    }
+
+    /// <summary>Admits a realized current tile to the existing bounded worker without reopening its source.</summary>
+    /// <param name="sender">The Shared gallery.</param>
+    /// <param name="tile">The realized thumbnail adapter.</param>
+    private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
+    {
+        if (IsCurrent && tile is MeshBrowserTile mesh && _tiles.TryGetValue(mesh.Entry, out var current)
+            && ReferenceEquals(mesh, current))
+        {
+            _loader?.Request(mesh);
+        }
+    }
+
+    /// <summary>Refreshes localized metadata and filters without recreating previews or tile identities.</summary>
+    /// <param name="sender">The window language owner.</param>
+    /// <param name="args">The committed language change.</param>
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _localization is null)
+        {
+            return;
+        }
+        _catalog = _localization.Language.Catalog;
+        foreach (var tile in _tiles.Values)
+        {
+            tile.UpdateLanguage(_catalog);
+        }
+        ApplyFilter();
+    }
+
+    /// <summary>Forwards Shared settings and cache failures to the injected pane status owner.</summary>
+    /// <param name="sender">The reporting Shared control.</param>
+    /// <param name="error">The original failure.</param>
+    private void OnFailure(object? sender, Exception error) => _failure(error);
+
+    /// <summary>Invalidates pending replacement callbacks and detaches rows before draining their thumbnail work.</summary>
+    /// <returns>Completion of retained cleanup attempts; failed owners remain available for another call.</returns>
+    internal Task ClearAsync()
+    {
+        _revision++;
+        return ClearCoreAsync();
+    }
+
+    /// <summary>Detaches visual references synchronously, then retires workers, producers, and inputs in order.</summary>
+    /// <returns>Completion after every retained owner has been attempted.</returns>
+    private async Task ClearCoreAsync()
+    {
+        _active = false;
+        _source = null;
+        _selected = null;
+        _loader = null;
+        if (_owner is { } owner) { _retiringOwners.Add(owner); _owner = null; }
+        _filter.ReplaceItems([]);
+        _visible.Clear();
+        foreach (var pair in _tiles)
+        {
+            pair.Key.PropertyChanged -= OnEntryChanged;
+            pair.Value.Dispose();
+        }
+        _tiles.Clear();
+        _entries = [];
+        if (!_disposed)
+        {
+            _gallery.ResetScrollPositions();
+        }
+        await RetireOwnersAsync();
+    }
+
+    /// <summary>Uses Shared ordered retirement to retry failed prerequisites without repeating successful cleanup.</summary>
+    /// <returns>Completion, or all current cleanup failures with ownership retained.</returns>
+    private async Task RetireOwnersAsync()
+    {
+        List<Exception> failures = [];
+        foreach (var owner in _retiringOwners.ToArray())
+        {
+            try { await owner.DisposeAsync(); _retiringOwners.Remove(owner); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Mesh browser source retirement failed.", failures);
+        }
+    }
+
+    /// <summary>Stops admission, detaches observers, and shares the current cleanup attempt with shutdown callers.</summary>
+    /// <returns>Completion after control and source cleanup; failed ownership cleanup can be retried.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposal is not null && !_disposal.IsFaulted && !_disposal.IsCanceled)
+        {
+            return new ValueTask(_disposal);
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposal = completion.Task;
+        if (!_disposed)
+        {
+            _disposed = true;
+            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _gallery.ViewModeChanged -= OnViewModeChanged;
+            _toolbar.SearchChanged -= OnSearchChanged;
+            _toolbar.SettingsFailed -= OnFailure;
+            _cacheControl.Failed -= OnFailure;
+            FileTableBehavior.SetIsEnabled(_tableHost, false);
+            SharedTable.SetHeader(_tableHost, null);
+            SharedTable.SetItemsView(_tableHost, null);
+            if (_localization is { } localization)
+            {
+                localization.Language.Changed -= OnLanguageChanged;
+            }
+        }
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposal);
+    }
+
+    /// <summary>Attempts all retained source and control cleanup, keeping failed attempts observable to the pane.</summary>
+    /// <param name="completion">The retirement marker published before any cleanup callback can reenter.</param>
+    /// <returns>Completion after failures have been transferred to the published marker.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        try { await ClearAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await _toolbar.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await _cacheControl.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (!_galleryDisposed)
+        {
+            try { _gallery.Dispose(); _galleryDisposed = true; }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            completion.TrySetException(new AggregateException("Mesh browser cleanup failed.", failures));
+        }
+        else
+        {
+            completion.TrySetResult();
+        }
+    }
+}

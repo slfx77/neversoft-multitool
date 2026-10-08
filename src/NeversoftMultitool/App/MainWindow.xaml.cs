@@ -116,6 +116,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         _meshScan = new MeshTabScanSession(SetStatus, (summary, token) => ScanSummaryDialog.ShowIfNeeded(
             ((FrameworkElement)Content).XamlRoot, summary.SupportedCount, [.. summary.UnsupportedFiles], token));
+        MeshConverterTabContent.ConfigureThumbnailCache(_thumbnailCache, ReportMeshBrowserFailure);
+        LevelsTabContent.ConfigureThumbnailCache(_thumbnailCache, ReportMeshBrowserFailure);
         MeshConverterTabContent.BindScanSession(_meshScan);
         LevelsTabContent.BindScanSession(_meshScan);
 
@@ -159,6 +161,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         NativeContentGrid.Loaded += OnExploreLoaded;
     }
 
+    /// <summary>Reports browser preparation failures through this window's existing localized status.</summary>
+    private void ReportMeshBrowserFailure(Exception error) =>
+        SetStatus(Localization.Language.Catalog.Format("MeshBrowser.Failed", error.Message));
+
     /// <summary>Loads portable global preferences and any startup source once the window's visual root is ready.</summary>
     private async void OnExploreLoaded(object sender, RoutedEventArgs args)
     {
@@ -166,6 +172,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         if (_windowLifetime?.IsClosing != true && _exploreWorkspace is not null)
         {
             await _exploreWorkspace.InitializeAsync();
+            await MeshConverterTabContent.InitializeBrowserAsync(Localization);
+            await LevelsTabContent.InitializeBrowserAsync(Localization);
             // The picker distinguishes the two source kinds the same way: a directory browses loose files,
             // anything else is handed to the archive families.
             if (App.StartupSource is { } source)

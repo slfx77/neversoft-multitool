@@ -1,6 +1,8 @@
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Localization;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Xaml;
@@ -35,6 +37,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private const MeshScanSlice Slice = MeshScanSlice.Levels;
 
     private readonly MeshConverterTabBatchRunner _batchRunner;
+    private readonly MeshBrowserPresentation _browser;
+    private readonly HashSet<Task> _browserTasks = [];
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshExportWorkflow _exportWorkflow;
@@ -46,8 +50,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Set while the code is driving the pickers, so their handlers stand down.</summary>
     private bool _applyingViewMode;
 
-    private DebouncedAction? _filesFilterDebounce;
-    private string _filesFilterText = "";
+    private long _browserGeneration;
+    private long _previewGeneration;
+    private bool _resettingBrowser;
 
     /// <summary>The 2D source for the selected level, or null when it has no picture.</summary>
     private ILevel2DSource? _level2D;
@@ -57,6 +62,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Task? _disposeTask;
     private Exception? _scanDisposalFailure;
     private Exception? _previewDisposalFailure;
+    private Exception? _browserDisposalFailure;
+    private Action<Exception>? _browserFailure;
     private MeshConverterTabPreview? _preview;
 
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
@@ -72,10 +79,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     {
         InitializeComponent();
         _preview = new MeshConverterTabPreview(ModelViewer);
-        FilesListView.ItemsSource = _items;
-
-        _filesFilterDebounce = new DebouncedAction(
-            DispatcherQueue, TimeSpan.FromMilliseconds(400), ApplyFilesFilter);
+        _browser = new MeshBrowserPresentation(LevelsGallery, LevelsSearchToolbar, LevelsCacheActions,
+            FilesTableHost, "Levels", ReportBrowserFailure);
+        _browser.PreviewRequested += Browser_PreviewRequested;
+        _browser.ChecksChanged += Browser_ChecksChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
             ConversionProgress, ConvertButton, CancelButton);
@@ -110,6 +117,33 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private MeshConverterTabPreview Preview => _preview!;
 
+    /// <summary>Borrows the window's bounded thumbnail cache for level artwork.</summary>
+    /// <param name="cache">The application cache retained until browser retirement completes.</param>
+    /// <param name="failure">The containing window's localized browser failure reporter.</param>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache, Action<Exception> failure)
+    {
+        _browserFailure = failure;
+        _browser.ConfigureThumbnailCache(cache);
+    }
+
+    /// <summary>Restores level-browser preferences and borrows the window's live localization.</summary>
+    /// <param name="localization">The containing window's retained localization owner.</param>
+    /// <returns>Completion after the saved browser mode has been restored.</returns>
+    internal Task InitializeBrowserAsync(LocalizationController localization) => _browser.InitializeAsync(localization);
+
+    /// <summary>Refreshes export availability without replacing the selected preview.</summary>
+    /// <param name="sender">The retained browser adapter.</param>
+    /// <param name="args">The committed check notification.</param>
+    private void Browser_ChecksChanged(object? sender, EventArgs args) => UpdateUiState();
+
+    /// <summary>Reports observed browser failures through the existing window status and diagnostic trace.</summary>
+    /// <param name="error">The original asynchronous browser failure.</param>
+    private void ReportBrowserFailure(Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Level browser failed: {0}", error);
+        _browserFailure?.Invoke(error);
+    }
+
     private bool ShowingTwoDimensional =>
         ReferenceEquals(ViewModeSelector.SelectedItem, View2DItem);
 
@@ -140,19 +174,35 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
     internal async Task ResetExploreAsync()
     {
+        _resettingBrowser = true;
+        _browserGeneration++;
+        _previewGeneration++;
+        List<Exception> failures = [];
         try
         {
+            var browserDrain = _browser.ClearAsync();
+            var previewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
+            try { await browserDrain; }
+            catch (Exception error) { failures.Add(error); }
+            try { await previewDrain; }
+            catch (Exception error) { failures.Add(error); }
+            await DrainBrowserTasksAsync();
             if (_scan is not null)
             {
-                await _scan.CancelAndDrainAsync();
+                try { await _scan.CancelAndDrainAsync(); }
+                catch (Exception error) { failures.Add(error); }
             }
+            _items.Clear();
+            _visibilityEntry = null;
+            _visibilityOverrides.Clear();
+            BindTwoDimensionalSource(null);
+            UpdateDisplaySettingsVisibility(null);
+            UpdateUiState();
         }
-        finally
+        finally { _resettingBrowser = false; }
+        if (failures.Count > 0)
         {
-            if (_preview is not null)
-            {
-                await _preview.ClearAsync();
-            }
+            throw new AggregateException("Level browser retirement failed.", failures);
         }
     }
 
@@ -174,6 +224,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
             _disposed = true;
+            _browserGeneration++;
+            _previewGeneration++;
             _ = CompleteDisposalAsync(completion);
         }
         else if (_disposeTask.IsFaulted)
@@ -190,6 +242,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task RetrySourceDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [.. _nonRetryableDisposalFailures];
+        if (_browserDisposalFailure is not null)
+        {
+            try { await _browser.DisposeAsync(); _browserDisposalFailure = null; }
+            catch (Exception error) { _browserDisposalFailure = error; failures.Add(error); }
+        }
         if (_scanDisposalFailure is not null)
         {
             try
@@ -227,10 +284,25 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         List<Exception> failures = [];
         var exportDrain = _exportWorkflow.DisposeAsync();
         Exception? exportFailure = null;
+        _browser.PreviewRequested -= Browser_PreviewRequested;
+        _browser.ChecksChanged -= Browser_ChecksChanged;
         if (_scan is not null)
         {
             _scan.Changed -= OnScanSessionChanged;
         }
+        var previewDrain = Task.CompletedTask;
+        try
+        {
+            if (_preview is not null)
+            {
+                var disposal = _preview.DisposeAsync();
+                previewDrain = disposal.AsTask();
+            }
+        }
+        catch (Exception error) { _previewDisposalFailure = error; }
+        try { await _browser.DisposeAsync(); }
+        catch (Exception error) { _browserDisposalFailure = error; }
+        await DrainBrowserTasksAsync();
         try
         {
             if (_scan is not null)
@@ -241,18 +313,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         catch (Exception error) { _scanDisposalFailure = error; }
         try { await exportDrain; }
         catch (Exception error) { exportFailure = error; }
-        try
-        {
-            if (_preview is not null)
-            {
-                await _preview.DisposeAsync();
-            }
-        }
+        try { await previewDrain; }
         catch (Exception error) { _previewDisposalFailure = error; }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        _filesFilterDebounce = null;
         _nonRetryableDisposalFailures.AddRange(failures);
+        if (_browserDisposalFailure is not null)
+        {
+            failures.Add(_browserDisposalFailure);
+        }
         if (_scanDisposalFailure is not null)
         {
             failures.Add(_scanDisposalFailure);
@@ -355,7 +424,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void OnScanSessionChanged()
     {
-        if (_disposed)
+        if (_disposed || _resettingBrowser)
         {
             return;
         }
@@ -369,13 +438,99 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
+        var previousEntries = _items.ToArray();
         _scan.FillSlice(Slice, _items);
+        var scan = _scan;
+        var entries = _items.ToArray();
         if (InputPathText != null && _scan.SourcePath.Length > 0)
         {
             InputPathText.Text = _scan.SourcePath;
         }
 
         UpdateUiState();
+        if (previousEntries.SequenceEqual(entries, ReferenceEqualityComparer.Instance))
+        {
+            return;
+        }
+        var generation = ++_browserGeneration;
+        _previewGeneration++;
+        StartBrowserTask(() => ReplaceBrowserItemsAsync(scan, entries, generation),
+            () => !_disposed && !_resettingBrowser && generation == _browserGeneration && ReferenceEquals(_scan, scan));
+    }
+
+    /// <summary>Publishes only the current scan slice after prior thumbnail ownership has drained.</summary>
+    /// <param name="scan">The captured window-owned scan session.</param>
+    /// <param name="entries">The exact original rows for this publication.</param>
+    /// <param name="generation">The pane's captured browser publication generation.</param>
+    /// <returns>Completion after current browser and empty-selection preview updates.</returns>
+    private async Task ReplaceBrowserItemsAsync(MeshTabScanSession scan, MeshFileEntry[] entries, long generation)
+    {
+        if (_disposed || _resettingBrowser || generation != _browserGeneration || !ReferenceEquals(_scan, scan))
+        {
+            return;
+        }
+        await _browser.ReplaceItemsAsync(entries);
+        if (_disposed || _resettingBrowser || generation != _browserGeneration || !ReferenceEquals(_scan, scan))
+        {
+            return;
+        }
+        if (_browser.SelectedEntry is null)
+        {
+            await PreviewSelectionAsync(null, ++_previewGeneration);
+        }
+        if (!_disposed && generation == _browserGeneration)
+        {
+            UpdateUiState();
+        }
+    }
+
+    /// <summary>Publishes complete callback work before browser or preview events can reenter the pane.</summary>
+    /// <param name="action">The complete browser or selection callback.</param>
+    /// <param name="isCurrent">Whether a failure may still update this pane's status.</param>
+    private void StartBrowserTask(Func<Task> action, Func<bool> isCurrent)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _browserTasks.Add(completion.Task);
+        _ = CompleteBrowserTaskAsync(action, isCurrent, completion);
+    }
+
+    /// <summary>Observes event failures and settles the admitted marker after all callback work ends.</summary>
+    /// <param name="action">The complete admitted callback.</param>
+    /// <param name="isCurrent">Whether this callback still owns status updates.</param>
+    /// <param name="completion">The marker published before invoking callbacks.</param>
+    /// <returns>Completion after callback failures have been reported.</returns>
+    private async Task CompleteBrowserTaskAsync(Func<Task> action, Func<bool> isCurrent, TaskCompletionSource completion)
+    {
+        try { await action(); }
+        catch (Exception error)
+        {
+            if (error is not OperationCanceledException)
+            {
+                if (isCurrent())
+                {
+                    ReportBrowserFailure(error);
+                }
+                else
+                {
+                    System.Diagnostics.Trace.TraceError("Retired level browser request failed: {0}", error);
+                }
+            }
+        }
+        finally
+        {
+            completion.TrySetResult();
+            _browserTasks.Remove(completion.Task);
+        }
+    }
+
+    /// <summary>Drains event continuations before the borrowed source and preview controls can retire.</summary>
+    /// <returns>Completion after every admitted browser callback ends.</returns>
+    private async Task DrainBrowserTasksAsync()
+    {
+        while (_browserTasks.Count > 0)
+        {
+            await Task.WhenAll(_browserTasks.ToArray());
+        }
     }
 
     private void GoToModels_Click(object sender, RoutedEventArgs e)
@@ -574,7 +729,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private async void DisplayIncludeLevelObjectsCheckbox_Click(object sender, RoutedEventArgs e)
     {
-        if (FilesListView.SelectedItem is not MeshFileEntry
+        if (_browser.SelectedEntry is not MeshFileEntry
             {
                 HasSupportedLevelObjectCompanion: true
             } entry)
@@ -587,7 +742,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private async void DisplayIncludeCollisionOverlayCheckbox_Click(object sender, RoutedEventArgs e)
     {
-        if (FilesListView.SelectedItem is not MeshFileEntry entry ||
+        if (_browser.SelectedEntry is not MeshFileEntry entry ||
             !entry.HasSupportedCollisionOverlayCompanion)
         {
             return;
@@ -605,7 +760,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         var selectedTime = GetSelectedPreviewWorldzoneTimeOfDay();
-        if (FilesListView?.SelectedItem is not MeshFileEntry { IsPakWorldzone: true } entry)
+        if (_browser?.SelectedEntry is not MeshFileEntry { IsPakWorldzone: true } entry)
         {
             await ModelViewer.SetLightingModeAsync("day");
             return;
@@ -617,7 +772,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         await Preview.InitializeAsync();
         // A newer selection or another lighting change may have landed while the
         // viewer round-tripped; that request owns the preview, not this one.
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry) ||
+        if (!ReferenceEquals(_browser.SelectedEntry, entry) ||
             GetSelectedPreviewWorldzoneTimeOfDay() != selectedTime)
         {
             return;
@@ -854,7 +1009,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        if (FilesListView?.SelectedItem is not MeshFileEntry)
+        if (_browser?.SelectedEntry is not MeshFileEntry)
         {
             OutputSizeText.Text = "Select a level to render.";
             return;
@@ -877,51 +1032,31 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         UpdateUiState();
     }
 
-    private void FileCheckbox_Click(object sender, RoutedEventArgs e) => UpdateUiState();
-
-    private void FilesSelectAll_Click(object sender, RoutedEventArgs e)
+    /// <summary>Initializes a recycled list checkbox without changing its original entry.</summary>
+    /// <param name="sender">The loaded checkbox in the shared gallery's list template.</param>
+    /// <param name="args">The completed load notification.</param>
+    private void FileCheckbox_Loaded(object sender, RoutedEventArgs args)
     {
-        foreach (var item in _items.Where(MatchesCurrentFilter))
+        if (!_disposed && sender is CheckBox check)
         {
-            item.IsChecked = true;
+            LevelsGallery.InitializeExportCheck(check);
         }
-
-        UpdateUiState();
     }
 
-    private void FilesSelectNone_Click(object sender, RoutedEventArgs e)
+    /// <summary>Applies one explicit export check independently of preview focus.</summary>
+    /// <param name="sender">The checkbox activated by the user.</param>
+    /// <param name="args">The completed click notification.</param>
+    private void FileCheckbox_Click(object sender, RoutedEventArgs args)
     {
-        foreach (var item in _items.Where(MatchesCurrentFilter))
+        if (!_disposed && sender is CheckBox check)
         {
-            item.IsChecked = false;
+            LevelsGallery.ApplyExportCheck(check);
         }
-
-        UpdateUiState();
     }
 
-    private void FilesFilterBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (FilesFilterBox == null)
-        {
-            return;
-        }
+    private void FilesSelectAll_Click(object sender, RoutedEventArgs e) => _browser.CheckVisible(true);
 
-        _filesFilterDebounce?.Invoke();
-    }
-
-    private bool MatchesCurrentFilter(MeshFileEntry entry) =>
-        MeshGuiFileFilterPolicy.Matches(entry.RelativePath, entry.FileName, _filesFilterText);
-
-    private void ApplyFilesFilter()
-    {
-        _filesFilterText = FilesFilterBox.Text?.Trim() ?? "";
-        FileTableBehavior.SetRowFilter(
-            FilesTableHost,
-            _filesFilterText.Length == 0
-                ? null
-                : item => item is MeshFileEntry entry && MatchesCurrentFilter(entry));
-        UpdateUiState();
-    }
+    private void FilesSelectNone_Click(object sender, RoutedEventArgs e) => _browser.CheckVisible(false);
 
     private void PanelSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -938,13 +1073,26 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     // ---- Preview ----
 
-    private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void Browser_PreviewRequested(object? sender, MeshFileEntry? entry)
     {
-        if (_disposed)
+        if (_disposed || _resettingBrowser)
         {
             return;
         }
-        var entry = FilesListView.SelectedItem as MeshFileEntry;
+        var generation = ++_previewGeneration;
+        StartBrowserTask(() => PreviewSelectionAsync(entry, generation), () => IsPreviewCurrent(entry, generation));
+    }
+
+    /// <summary>Changes the central preview only for the adapter's exact current original entry.</summary>
+    /// <param name="entry">The retained original selection, or null to clear the preview.</param>
+    /// <param name="generation">The captured selection generation.</param>
+    /// <returns>Completion after current selection presentation or retirement.</returns>
+    private async Task PreviewSelectionAsync(MeshFileEntry? entry, long generation)
+    {
+        if (!IsPreviewCurrent(entry, generation))
+        {
+            return;
+        }
         if (!ReferenceEquals(entry, _visibilityEntry))
         {
             _visibilityEntry = entry;
@@ -956,8 +1104,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             UpdateDisplaySettingsVisibility(null);
             BindTwoDimensionalSource(null);
             await ModelViewer.SetLightingModeAsync("day");
+            if (!IsPreviewCurrent(entry, generation))
+            {
+                return;
+            }
             await Preview.ClearAsync();
-            UpdateRenderButtons();
+            if (IsPreviewCurrent(entry, generation))
+            {
+                UpdateRenderButtons();
+            }
             return;
         }
 
@@ -971,19 +1126,33 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 await _preview.ClearAsync();
             }
 
-            UpdateUiState();
+            if (IsPreviewCurrent(entry, generation))
+            {
+                UpdateUiState();
+            }
             return;
         }
 
         await ModelViewer.SetLightingModeAsync(
             entry.IsPakWorldzone ? GetSelectedPreviewLightingMode() : "day");
-        if (_disposed || !ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (!IsPreviewCurrent(entry, generation))
         {
             return;
         }
         await Preview.InitializeAsync();
+        if (!IsPreviewCurrent(entry, generation))
+        {
+            return;
+        }
         await ReloadPreviewAsync(entry, preserveCamera: false);
     }
+
+    /// <summary>Rejects late selection continuations while preserving focus hidden by filters or view changes.</summary>
+    /// <param name="entry">The captured original selection.</param>
+    /// <param name="generation">The captured selection generation.</param>
+    /// <returns>Whether the callback still owns central preview updates.</returns>
+    private bool IsPreviewCurrent(MeshFileEntry? entry, long generation) => !_disposed && !_resettingBrowser &&
+        generation == _previewGeneration && ReferenceEquals(_browser.SelectedEntry, entry);
 
     /// <summary>
     ///     Rebuild the preview for one entry with the current worldzone lighting
@@ -991,7 +1160,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// </summary>
     private async Task ReloadPreviewAsync(MeshFileEntry entry, bool preserveCamera)
     {
-        if (_disposed || entry.IsGbcLevel || !ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (_disposed || entry.IsGbcLevel || !ReferenceEquals(_browser.SelectedEntry, entry))
         {
             return;
         }
@@ -1003,7 +1172,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             preserveCamera,
             ShouldIncludeLevelObjectsInPreview(),
             includeCollisionOverlay: ShouldIncludeCollisionOverlayInPreview());
-        if (!_disposed && groups != null && ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (!_disposed && groups != null && ReferenceEquals(_browser.SelectedEntry, entry))
         {
             PopulateVisibilityGroups(groups);
         }
@@ -1117,7 +1286,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var azimuth = view.Azimuth;
         var elevation = view.Elevation;
         var checkedEntries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
-        var selected = FilesListView.SelectedItem as MeshFileEntry;
+        var selected = _browser.SelectedEntry;
         var overrides = !ReferenceEquals(_visibilityEntry, selected) || _visibilityOverrides.Count == 0
             ? null : new Dictionary<string, bool>(_visibilityOverrides, StringComparer.Ordinal);
         var timeOfDay = GetSelectedExportWorldzoneTimeOfDay();
@@ -1203,7 +1372,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        if (FilesListView.SelectedItem is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
+        if (_browser.SelectedEntry is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
         {
             var layer = _level2DLayer;
             var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
@@ -1244,7 +1413,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(
-                       FilesListView.SelectedItem is MeshFileEntry entry
+                       _browser.SelectedEntry is MeshFileEntry entry
                            ? entry.FileName
                            : _level2D.DisplayName)
                    + Level2DViewPolicy.LayerStemSuffix(_level2DLayer);
