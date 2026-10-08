@@ -70,7 +70,8 @@ internal static class MeshConverterTabFileConverter
             CancellationToken cancellationToken = default)
     {
         var result = PreparePreview(entry, worldzoneTimeOfDay, worldzoneScale, visibilityOverrides,
-            includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay, preferNative: false, cancellationToken);
+            includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay, preferNative: false,
+            cancellationToken: cancellationToken);
         return (result.GlbBytes, result.Triangles, result.VisibilityGroups ?? []);
     }
 
@@ -84,16 +85,20 @@ internal static class MeshConverterTabFileConverter
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
     /// <param name="preferNative">Admits supported static DDM with retained loose or exact archive identity.</param>
-    /// <returns>Owned scene arrays and their original document, or the existing encoded preview.</returns>
+    /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
+    /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
+    /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
         float worldzoneScale = 1f, IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true, XbxSkeletonSelection? xbxSkeletonSelection = null,
-        bool includeCollisionOverlay = false, bool preferNative = true, CancellationToken cancellationToken = default)
+        bool includeCollisionOverlay = false, bool preferNative = true, AssetSource? preparationSource = null,
+        bool encodeCompatibility = true, CancellationToken cancellationToken = default)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
-            visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay, cancellationToken));
+            visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay,
+            preparationSource, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
@@ -107,6 +112,13 @@ internal static class MeshConverterTabFileConverter
             {
                 SharedScene = scene,
                 SourceDocument = document
+            };
+        }
+        if (!encodeCompatibility)
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null, entry.FormatDisplay)
+            {
+                UnsupportedReason = unsupportedReason
             };
         }
         var (glbBytes, count) = ModelExportService.BuildGlbBytes(document);
@@ -156,7 +168,7 @@ internal static class MeshConverterTabFileConverter
             includeLevelObjects,
             xbxSkeletonSelection,
             includeCollisionOverlay,
-            cancellationToken));
+            cancellationToken: cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         return ModelExportService.Export(
             document,
@@ -172,6 +184,17 @@ internal static class MeshConverterTabFileConverter
             });
     }
 
+    /// <summary>Snapshots existing GUI choices while optionally observing the exact source reads used for thumbnails.</summary>
+    /// <param name="entry">Original selected row; identity and format facts remain authoritative.</param>
+    /// <param name="worldzoneTimeOfDay">Selected world variant.</param>
+    /// <param name="worldzoneScale">Existing world coordinate scale.</param>
+    /// <param name="visibilityOverrides">Copied source visibility selections.</param>
+    /// <param name="includeLevelObjects">Includes supported companion placements.</param>
+    /// <param name="xbxSkeletonSelection">Retained explicit rig choice.</param>
+    /// <param name="includeCollisionOverlay">Includes the existing supported collision overlay.</param>
+    /// <param name="cancellationToken">Cancels parsing.</param>
+    /// <param name="preparationSource">Optional observer of the same primary and companion reads; null uses the original source.</param>
+    /// <returns>An import request preserving all existing defaults and source-specific choices.</returns>
     private static MeshImportRequest CreateImportRequest(
         MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
@@ -180,6 +203,7 @@ internal static class MeshConverterTabFileConverter
         bool includeLevelObjects = true,
         XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false,
+        AssetSource? preparationSource = null,
         CancellationToken cancellationToken = default)
     {
         var preparedSkeleton = XbxPreparedSkeletonRequest.Create(
@@ -188,7 +212,7 @@ internal static class MeshConverterTabFileConverter
         return new MeshImportRequest
         {
             CancellationToken = cancellationToken,
-            Source = entry.Source,
+            Source = preparationSource ?? entry.Source,
             FileName = entry.FileName,
             OutputStem = GetOutputStem(entry),
             SourceKind = GetSourceKind(entry),

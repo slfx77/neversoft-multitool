@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
@@ -39,6 +41,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshConverterTabAnimationPanel _animPanel;
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
+    private readonly MeshBrowserPresentation _browser;
+    private readonly HashSet<Task> _browserTasks = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshExportWorkflow _exportWorkflow;
     private readonly List<Exception> _nonRetryableDisposalFailures = [];
@@ -53,8 +57,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         new(StringComparer.Ordinal);
 
     private bool _blendExportAvailable = true;
-    private DebouncedAction? _filesFilterDebounce;
-    private string _filesFilterText = "";
+    private long _browserGeneration;
+    private long _previewGeneration;
+    private bool _resettingBrowser;
+    private Exception? _browserDisposalFailure;
+    private Action<Exception>? _browserFailure;
     private bool _disposed;
     private Task? _disposeTask;
     private Exception? _scanDisposalFailure;
@@ -75,7 +82,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         InitializeComponent();
         _previewVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty,
             static (owner, _) => ((MeshConverterTab)owner).UpdatePreviewActivity());
-        FilesListView.ItemsSource = _items;
+        _browser = new MeshBrowserPresentation(FilesGallery, FilesSearchToolbar, FilesCacheActions,
+            FilesTableHost, "Models", ReportBrowserFailure);
+        _browser.PreviewRequested += Browser_PreviewRequested;
+        _browser.ChecksChanged += Browser_ChecksChanged;
 
         _animPanel = new MeshConverterTabAnimationPanel(
             AnimDiscoveryStatusText,
@@ -97,10 +107,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // SelectionChanged can't fire before _animPanel exists.
         AnimFilterCombo.SelectedIndex = 0;
 
-        // Debounced like the audio volume slider: applying per keystroke
-        // would rebuild the sorted view on every character.
-        _filesFilterDebounce = new DebouncedAction(
-            DispatcherQueue, TimeSpan.FromMilliseconds(400), ApplyFilesFilter);
         RefreshBlendExportAvailability();
         UserSettings.Changed += OnUserSettingsChanged;
 
@@ -135,6 +141,26 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             ContentColumnsGrid, FileListColumn, ViewerColumn, SidePanelColumn);
     }
 
+    /// <summary>Borrows the window's bounded thumbnail cache for model artwork.</summary>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache, Action<Exception> failure)
+    {
+        _browserFailure = failure;
+        _browser.ConfigureThumbnailCache(cache);
+    }
+
+    /// <summary>Restores browser preferences and borrows the window's live localization.</summary>
+    internal Task InitializeBrowserAsync(LocalizationController localization) => _browser.InitializeAsync(localization);
+
+    /// <summary>Updates export availability while retaining the selected preview.</summary>
+    private void Browser_ChecksChanged(object? sender, EventArgs args) => UpdateUiState();
+
+    /// <summary>Reports browser failures through the existing status and diagnostic services.</summary>
+    private void ReportBrowserFailure(Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Model browser failed: {0}", error);
+        _browserFailure?.Invoke(error);
+    }
+
     /// <summary>Injects the existing window's graphics and presentation services into the retained model preview.</summary>
     /// <param name="graphics">The window graphics owner, released only after this pane retires.</param>
     /// <param name="window">The owning window's localization, status and diagnostics.</param>
@@ -156,37 +182,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         var snapshot = _previewSnapshot;
         if (_disposed || snapshot is null || snapshot.CancellationToken.IsCancellationRequested ||
-            !ReferenceEquals(FilesListView.SelectedItem, entry) ||
+            !ReferenceEquals(_browser.SelectedEntry, entry) ||
             !_items.Any(item => ReferenceEquals(item, entry)))
         {
             return;
         }
-        // Use the pending text as well as the applied projection so a debounce cannot hide the revealed row afterward.
-        if (!MeshGuiFileFilterPolicy.Matches(entry.RelativePath, entry.FileName, FilesFilterBox.Text?.Trim() ?? ""))
-        {
-            FilesFilterBox.Text = string.Empty;
-        }
-        ApplyFilesFilter();
         _filePanel.SetCollapsed(false);
-        FilesListView.ScrollIntoView(entry);
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            // Allow normal layout to realize the row, then reject any intervening source, pane or selection change.
-            if (_disposed || Visibility != Visibility.Visible || snapshot.CancellationToken.IsCancellationRequested ||
-                !ReferenceEquals(snapshot, _previewSnapshot) || !ReferenceEquals(FilesListView.SelectedItem, entry) ||
-                !_items.Any(item => ReferenceEquals(item, entry)))
-            {
-                return;
-            }
-            if (FilesListView.ContainerFromItem(entry) is Control row)
-            {
-                row.Focus(FocusState.Programmatic);
-            }
-            else
-            {
-                FilesListView.Focus(FocusState.Programmatic);
-            }
-        });
+        _browser.Reveal(entry);
     }
 
     /// <summary>Binds source identity even when Levels already populated the shared mesh catalog.</summary>
@@ -219,19 +221,33 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     internal async Task ResetExploreAsync()
     {
         _previewSnapshot = null;
+        _resettingBrowser = true;
+        _browserGeneration++;
+        _previewGeneration++;
+        List<Exception> failures = [];
         try
         {
+            var browserDrain = _browser.ClearAsync();
+            var previewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
+            try { await browserDrain; }
+            catch (Exception error) { failures.Add(error); }
+            try { await previewDrain; }
+            catch (Exception error) { failures.Add(error); }
+            await DrainBrowserTasksAsync();
             if (_scan is not null)
             {
-                await _scan.CancelAndDrainAsync();
+                try { await _scan.CancelAndDrainAsync(); }
+                catch (Exception error) { failures.Add(error); }
             }
+            _items.Clear();
+            ResetVisibilityGroups(null);
+            _animPanel.Reset("Select a skinned character to scan for animations.");
+            UpdateUiState();
         }
-        finally
+        finally { _resettingBrowser = false; }
+        if (failures.Count > 0)
         {
-            if (_preview is not null)
-            {
-                await _preview.ClearAsync();
-            }
+            throw new AggregateException("Model browser retirement failed.", failures);
         }
     }
 
@@ -253,6 +269,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
             _disposed = true;
+            _browserGeneration++;
+            _previewGeneration++;
             _ = CompleteDisposalAsync(completion);
         }
         else if (_disposeTask.IsFaulted)
@@ -269,6 +287,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task RetrySourceDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [.. _nonRetryableDisposalFailures];
+        if (_browserDisposalFailure is not null)
+        {
+            try { await _browser.DisposeAsync(); _browserDisposalFailure = null; }
+            catch (Exception error) { _browserDisposalFailure = error; failures.Add(error); }
+        }
         if (_scanDisposalFailure is not null)
         {
             try
@@ -315,6 +338,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         List<Exception> failures = [];
         var exportDrain = _exportWorkflow.DisposeAsync();
         Exception? exportFailure = null;
+        _browser.PreviewRequested -= Browser_PreviewRequested;
+        _browser.ChecksChanged -= Browser_ChecksChanged;
         UserSettings.Changed -= OnUserSettingsChanged;
         ModelViewer.ModelLoaded -= ModelViewer_ModelLoaded;
         UnregisterPropertyChangedCallback(VisibilityProperty, _previewVisibilityToken);
@@ -329,6 +354,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             _scan.Changed -= OnScanSessionChanged;
         }
+        var previewDrain = _preview?.DisposeAsync() ?? ValueTask.CompletedTask;
+        try { await _browser.DisposeAsync(); }
+        catch (Exception error) { _browserDisposalFailure = error; }
+        await DrainBrowserTasksAsync();
         try
         {
             if (_scan is not null)
@@ -339,13 +368,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         catch (Exception error) { _scanDisposalFailure = error; }
         try { await exportDrain; }
         catch (Exception error) { exportFailure = error; }
-        try
-        {
-            if (_preview is not null)
-            {
-                await _preview.DisposeAsync();
-            }
-        }
+        try { await previewDrain; }
         catch (Exception error) { _previewDisposalFailure = error; }
         try { await _animPanel.DisposeAsync(); }
         catch (Exception error) { _animationDisposalFailure = error; }
@@ -353,8 +376,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        _filesFilterDebounce = null;
         _nonRetryableDisposalFailures.AddRange(failures);
+        if (_browserDisposalFailure is not null)
+        {
+            failures.Add(_browserDisposalFailure);
+        }
         if (_scanDisposalFailure is not null)
         {
             failures.Add(_scanDisposalFailure);
@@ -470,23 +496,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // Conversion operates on every checked entry, including rows the
         // filename filter is hiding — the label calls those out instead of
         // letting the narrowed view misrepresent the batch.
-        var hiddenChecked = _filesFilterText.Length == 0
+        var hiddenChecked = _browser.Query.Length == 0
             ? 0
-            : _items.Count(i => i.IsChecked && !MatchesCurrentFilter(i));
+            : _items.Count(i => i.IsChecked && !_browser.MatchesFilter(i));
         ConvertButton.Content = MeshGuiFileFilterPolicy.ConvertButtonLabel(checkedCount, hiddenChecked);
         ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true && checkedCount > 0 && hasFormat;
         UpdateRenderButtons();
-    }
-
-    private void FilesFilterBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        // Fires during InitializeComponent before later-declared elements exist.
-        if (FilesFilterBox == null)
-        {
-            return;
-        }
-
-        _filesFilterDebounce?.Invoke();
     }
 
     /// <summary>
@@ -497,7 +512,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// </summary>
     private void OnScanSessionChanged()
     {
-        if (_disposed)
+        if (_disposed || _resettingBrowser)
         {
             return;
         }
@@ -506,32 +521,81 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             DispatcherQueue.TryEnqueue(OnScanSessionChanged);
             return;
         }
-
         if (_scan is null)
         {
             return;
         }
+        var previousEntries = _items.ToArray();
         _scan.FillSlice(Slice, _items);
-        if (InputPathText != null && _scan.SourcePath.Length > 0)
+        var scan = _scan;
+        var entries = _items.ToArray();
+        if (InputPathText != null && scan.SourcePath.Length > 0)
         {
-            InputPathText.Text = _scan.SourcePath;
+            InputPathText.Text = scan.SourcePath;
         }
-
         UpdateUiState();
+        if (previousEntries.SequenceEqual(entries, ReferenceEqualityComparer.Instance))
+        {
+            return;
+        }
+        var generation = ++_browserGeneration;
+        _previewGeneration++;
+        StartBrowserTask(() => ReplaceBrowserItemsAsync(scan, entries, generation));
     }
 
-    private bool MatchesCurrentFilter(MeshFileEntry entry) =>
-        MeshGuiFileFilterPolicy.Matches(entry.RelativePath, entry.FileName, _filesFilterText);
-
-    private void ApplyFilesFilter()
+    /// <summary>Publishes the current catalog slice after previous thumbnail work has retired.</summary>
+    private async Task ReplaceBrowserItemsAsync(MeshTabScanSession scan, MeshFileEntry[] entries, long generation)
     {
-        _filesFilterText = FilesFilterBox.Text?.Trim() ?? "";
-        FileTableBehavior.SetRowFilter(
-            FilesTableHost,
-            _filesFilterText.Length == 0
-                ? null
-                : item => item is MeshFileEntry entry && MatchesCurrentFilter(entry));
-        UpdateUiState();
+        if (_disposed || _resettingBrowser || generation != _browserGeneration || !ReferenceEquals(_scan, scan))
+        {
+            return;
+        }
+        await _browser.ReplaceItemsAsync(entries);
+        if (_disposed || _resettingBrowser || generation != _browserGeneration || !ReferenceEquals(_scan, scan))
+        {
+            return;
+        }
+        if (_browser.SelectedEntry is null)
+        {
+            await PreviewSelectionAsync(null, ++_previewGeneration);
+        }
+        if (!_disposed && generation == _browserGeneration)
+        {
+            UpdateUiState();
+        }
+    }
+
+    /// <summary>Registers complete callback work before browser events can reenter the pane.</summary>
+    private void StartBrowserTask(Func<Task> action)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _browserTasks.Add(completion.Task);
+        _ = CompleteBrowserTaskAsync(action, completion);
+    }
+
+    /// <summary>Observes event failures and settles the marker after callback work completes.</summary>
+    private async Task CompleteBrowserTaskAsync(Func<Task> action, TaskCompletionSource completion)
+    {
+        try { await action(); }
+        catch (OperationCanceledException)
+        {
+            // Source replacement and pane retirement cancel obsolete browser work.
+        }
+        catch (Exception error) { ReportBrowserFailure(error); }
+        finally
+        {
+            completion.TrySetResult();
+            _browserTasks.Remove(completion.Task);
+        }
+    }
+
+    /// <summary>Drains browser and preview callbacks before their borrowed controls and inputs retire.</summary>
+    private async Task DrainBrowserTasksAsync()
+    {
+        while (_browserTasks.Count > 0)
+        {
+            await Task.WhenAll(_browserTasks.ToArray());
+        }
     }
 
     private void ExportFormatCheckbox_Changed(object sender, RoutedEventArgs e)
@@ -545,33 +609,27 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         UpdateUiState();
     }
 
-    private void FileCheckbox_Click(object sender, RoutedEventArgs e)
+    /// <summary>Initializes a recycled list checkbox without changing its original entry.</summary>
+    private void FileCheckbox_Loaded(object sender, RoutedEventArgs args)
     {
-        UpdateUiState();
-    }
-
-    private void FilesSelectAll_Click(object sender, RoutedEventArgs e)
-    {
-        // Visible rows only: with a filter active, "all"/"none" mean the rows
-        // the user can see. Hidden rows keep their checked state (and hidden
-        // checked rows still convert — the Convert label counts them).
-        foreach (var item in _items.Where(MatchesCurrentFilter))
+        if (!_disposed && sender is CheckBox check)
         {
-            item.IsChecked = true;
+            FilesGallery.InitializeExportCheck(check);
         }
-
-        UpdateUiState();
     }
 
-    private void FilesSelectNone_Click(object sender, RoutedEventArgs e)
+    /// <summary>Applies one explicit export check independently of preview focus.</summary>
+    private void FileCheckbox_Click(object sender, RoutedEventArgs args)
     {
-        foreach (var item in _items.Where(MatchesCurrentFilter))
+        if (!_disposed && sender is CheckBox check)
         {
-            item.IsChecked = false;
+            FilesGallery.ApplyExportCheck(check);
         }
-
-        UpdateUiState();
     }
+
+    private void FilesSelectAll_Click(object sender, RoutedEventArgs args) => _browser.CheckVisible(true);
+
+    private void FilesSelectNone_Click(object sender, RoutedEventArgs args) => _browser.CheckVisible(false);
 
     // ─── Right panel pane switching ───────────────────────────────────────
 
@@ -596,7 +654,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private async void ChooseXbxSkeleton_Click(object sender, RoutedEventArgs e)
     {
-        if (FilesListView.SelectedItem is not MeshFileEntry
+        if (_browser.SelectedEntry is not MeshFileEntry
             {
                 SupportsExplicitXbxSkeleton: true
             } entry)
@@ -736,14 +794,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             completedAsOwner = CompleteXbxSkeletonOperation(cts);
             if (completedAsOwner && failure != null &&
-                ReferenceEquals(FilesListView.SelectedItem, entry))
+                ReferenceEquals(_browser.SelectedEntry, entry))
             {
                 XbxSkeletonStatusText.Text = failure;
             }
         }
 
         if (!completedAsOwner || installed == null ||
-            !ReferenceEquals(FilesListView.SelectedItem, entry) ||
+            !ReferenceEquals(_browser.SelectedEntry, entry) ||
             !ReferenceEquals(entry.XbxSkeletonSelection, installed))
         {
             return;
@@ -761,7 +819,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private async void ChooseXbxArchiveSkeleton_Click(object sender, RoutedEventArgs e)
     {
-        if (FilesListView.SelectedItem is not MeshFileEntry
+        if (_browser.SelectedEntry is not MeshFileEntry
             {
                 SupportsExplicitXbxSkeleton: true
             } entry)
@@ -896,14 +954,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             completedAsOwner = CompleteXbxSkeletonOperation(cts);
             if (completedAsOwner && failure != null &&
-                ReferenceEquals(FilesListView.SelectedItem, entry))
+                ReferenceEquals(_browser.SelectedEntry, entry))
             {
                 XbxSkeletonStatusText.Text = failure;
             }
         }
 
         if (!completedAsOwner || installed == null ||
-            !ReferenceEquals(FilesListView.SelectedItem, entry) ||
+            !ReferenceEquals(_browser.SelectedEntry, entry) ||
             !ReferenceEquals(entry.XbxSkeletonSelection, installed))
         {
             return;
@@ -921,7 +979,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private async void ClearXbxSkeleton_Click(object sender, RoutedEventArgs e)
     {
-        if (FilesListView.SelectedItem is not MeshFileEntry
+        if (_browser.SelectedEntry is not MeshFileEntry
             {
                 SupportsExplicitXbxSkeleton: true,
                 XbxSkeletonSelection: not null
@@ -1017,7 +1075,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _xbxSkeletonPreviewEntry = null;
         _xbxSkeletonPreviewSelection = null;
         ApplyXbxSkeletonControlState();
-        if (ReferenceEquals(FilesListView.SelectedItem, entry)
+        if (ReferenceEquals(_browser.SelectedEntry, entry)
             && ReferenceEquals(entry.XbxSkeletonSelection, selection))
         {
             UpdateRenderButtons();
@@ -1040,7 +1098,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         CancellationTokenSource cts,
         long generation) =>
         !cts.IsCancellationRequested
-        && ReferenceEquals(FilesListView.SelectedItem, entry)
+        && ReferenceEquals(_browser.SelectedEntry, entry)
         && ReferenceEquals(_xbxSkeletonLoadCts, cts)
         && _xbxSkeletonGeneration == generation;
 
@@ -1077,7 +1135,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private void ApplyXbxSkeletonControlState()
     {
-        var entry = FilesListView?.SelectedItem as MeshFileEntry;
+        var entry = _browser?.SelectedEntry;
         var state = XbxSkeletonControlState.Create(
             entry?.SupportsExplicitXbxSkeleton == true,
             entry?.XbxSkeletonSelection != null,
@@ -1120,7 +1178,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         MeshFileEntry entry,
         IReadOnlyList<ModelVisibilityGroup> groups)
     {
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry) ||
+        if (!ReferenceEquals(_browser.SelectedEntry, entry) ||
             !ReferenceEquals(_visibilityEntry, entry))
         {
             return;
@@ -1184,7 +1242,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         if (sender is not CheckBox { Tag: ModelVisibilityGroup group } toggle ||
             _visibilityEntry is not { } entry ||
-            !ReferenceEquals(FilesListView.SelectedItem, entry))
+            !ReferenceEquals(_browser.SelectedEntry, entry))
         {
             return;
         }
@@ -1215,7 +1273,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     private async Task ReloadPreviewForVisibilityAsync(MeshFileEntry entry)
     {
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (!ReferenceEquals(_browser.SelectedEntry, entry))
         {
             return;
         }
@@ -1257,7 +1315,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             preserveCamera,
             includeLevelObjects: true,
             xbxSkeletonSelection: xbxSkeletonSelection);
-        if (!ReferenceEquals(FilesListView.SelectedItem, entry) ||
+        if (!ReferenceEquals(_browser.SelectedEntry, entry) ||
             !ReferenceEquals(entry.XbxSkeletonSelection, xbxSkeletonSelection))
         {
             return;
@@ -1275,9 +1333,21 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     // ─── Selection reconciliation ─────────────────────────────────────────
 
-    private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Starts observed preview work only when the original focused entry changes.</summary>
+    private void Browser_PreviewRequested(object? sender, MeshFileEntry? entry)
     {
-        if (_disposed)
+        if (_disposed || _resettingBrowser)
+        {
+            return;
+        }
+        var generation = ++_previewGeneration;
+        StartBrowserTask(() => PreviewSelectionAsync(entry, generation));
+    }
+
+    /// <summary>Updates the retained central preview for the current source-qualified browser selection.</summary>
+    private async Task PreviewSelectionAsync(MeshFileEntry? selected, long generation)
+    {
+        if (_disposed || _resettingBrowser || generation != _previewGeneration || !ReferenceEquals(_browser.SelectedEntry, selected))
         {
             return;
         }
@@ -1285,7 +1355,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         RenderPngButton.IsEnabled = false;
         RenderGifButton.IsEnabled = false;
 
-        if (FilesListView.SelectedItem is not MeshFileEntry entry)
+        if (_browser.SelectedEntry is not MeshFileEntry entry)
         {
             ApplyXbxSkeletonControlState();
             ResetVisibilityGroups(null);
@@ -1295,7 +1365,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 await _preview.ClearAsync();
             }
 
-            if (FilesListView.SelectedItem != null)
+            if (_disposed || _resettingBrowser || generation != _previewGeneration || _browser.SelectedEntry != null)
             {
                 return;
             }
@@ -1350,7 +1420,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private bool IsCurrentSelectedEntryState(
         MeshFileEntry entry,
         XbxSkeletonSelection? expectedTargetRig) =>
-        !_disposed && ReferenceEquals(FilesListView.SelectedItem, entry)
+        !_disposed && ReferenceEquals(_browser.SelectedEntry, entry)
         && ReferenceEquals(entry.XbxSkeletonSelection, expectedTargetRig);
 
     private async Task<bool> LoadAnimationPaneAndPreviewAsync(
@@ -1631,7 +1701,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         var character = _animPanel.Character;
         if (character == null || !character.SupportsAnimationSourceRig ||
-            !ReferenceEquals(FilesListView.SelectedItem, character))
+            !ReferenceEquals(_browser.SelectedEntry, character))
         {
             return;
         }
@@ -1675,7 +1745,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     {
         var character = _animPanel.Character;
         if (character == null || !character.SupportsAnimationSourceRig ||
-            !ReferenceEquals(FilesListView.SelectedItem, character))
+            !ReferenceEquals(_browser.SelectedEntry, character))
         {
             return;
         }
@@ -1731,7 +1801,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async void ClearAnimSourceRig_Click(object sender, RoutedEventArgs e)
     {
         var character = _animPanel.Character;
-        if (character == null || !ReferenceEquals(FilesListView.SelectedItem, character) ||
+        if (character == null || !ReferenceEquals(_browser.SelectedEntry, character) ||
             !_animPanel.ClearSourceRig())
         {
             return;
@@ -1900,7 +1970,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
 
         var outputFormat = GetSelectedOutputFormat();
-        var visibilityEntry = FilesListView.SelectedItem as MeshFileEntry;
+        var visibilityEntry = _browser.SelectedEntry;
         var visibilityOverrides = visibilityEntry == null ? null : GetVisibilityOverridesSnapshot(visibilityEntry);
         var destination = await PickConvertDestinationAsync(checkedEntries, outputFormat);
         if (_disposed || destination == null)
@@ -2060,7 +2130,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             RenderGifButton.IsEnabled = false;
             return;
         }
-        var selectedEntry = FilesListView.SelectedItem as MeshFileEntry;
+        var selectedEntry = _browser.SelectedEntry;
         if (MeshGuiRenderPolicy.IsSkeletonPreviewPending(
                 _xbxSkeletonPreviewEntry != null,
                 ReferenceEquals(_xbxSkeletonPreviewEntry, selectedEntry),
@@ -2085,7 +2155,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async Task RenderPngAsync()
     {
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
-        var selectedEntry = FilesListView.SelectedItem as MeshFileEntry;
+        var selectedEntry = _browser.SelectedEntry;
         var selectedStem = GetSelectedStem();
         var visibilityOverrides = selectedEntry == null
             ? null
@@ -2123,13 +2193,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         catch (OperationCanceledException) { return; }
         catch (Exception error)
         {
-            if (!_disposed && ReferenceEquals(FilesListView.SelectedItem, selectedEntry))
+            if (!_disposed && ReferenceEquals(_browser.SelectedEntry, selectedEntry))
             {
                 MainWindow.Instance?.SetLocalizedStatus("Status.ModelCapturePreparationFailed", error.Message);
             }
             return;
         }
-        if (_disposed || !ReferenceEquals(FilesListView.SelectedItem, selectedEntry))
+        if (_disposed || !ReferenceEquals(_browser.SelectedEntry, selectedEntry))
         {
             return;
         }
@@ -2228,7 +2298,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var previewGlb = ModelViewer.LastGlbBytes;
         var hasAnimatedPreview = previewGlb != null && ModelViewer.HasAnimations;
-        var selectedEntry = FilesListView.SelectedItem as MeshFileEntry;
+        var selectedEntry = _browser.SelectedEntry;
         var visibilityOverrides = selectedEntry == null
             ? null
             : GetVisibilityOverridesSnapshot(selectedEntry);
@@ -2275,7 +2345,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// </summary>
     private string GetSelectedStem()
     {
-        if (FilesListView.SelectedItem is not MeshFileEntry entry)
+        if (_browser.SelectedEntry is not MeshFileEntry entry)
         {
             return "render";
         }
