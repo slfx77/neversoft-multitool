@@ -367,5 +367,12 @@
   "Models.Thumbnail.UnsupportedFormat": "Native thumbnails currently support ordinary static DDM props; this input retains its existing preview.",
   "Models.Thumbnail.SourceUnavailable": "The model has no retained source catalog for native thumbnail preparation.",
   "Models.Thumbnail.CompatibilityRequired": "This model's materials or geometry require the existing compatibility preview.",
-  "Models.Thumbnail.Failed": "Thumbnail unavailable: {0}"
+  "Models.Thumbnail.Failed": "Thumbnail unavailable: {0}",
+  "AudioBrowser.Metadata.Field": "{0}: {1}",
+  "AudioBrowser.Unknown": "Unknown",
+  "AudioBrowser.SourcePath": "Source path",
+  "AudioBrowser.Expand": "Expand bank",
+  "AudioBrowser.Collapse": "Collapse bank",
+  "AudioBrowser.Failed": "Audio browser failed: {0}",
+  "AudioBrowser.ArtworkFailed": "Artwork unavailable: {0}"
 }

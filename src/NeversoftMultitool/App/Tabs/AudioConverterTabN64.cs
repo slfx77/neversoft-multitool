@@ -12,7 +12,7 @@ public sealed partial class AudioConverterTab
     /// <returns>Whether the request still owns the visible preview.</returns>
     private bool IsCurrentPreview(IListEntry item, CancellationTokenSource cts, CancellationToken token) =>
         _sourceReady && _source is { } source && IsCurrent(source) && !token.IsCancellationRequested && ReferenceEquals(_previewCts, cts)
-        && ReferenceEquals(FilesListView.SelectedItem, item);
+        && ReferenceEquals(_browser.SelectedEntry, item);
 
     private void ShowUnavailableSample(AudioSampleEntry sample)
     {

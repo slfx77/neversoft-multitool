@@ -6,143 +6,89 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
-    xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
+  xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
   <UserControl.Resources>
-    <local:ExpandableListTemplateSelector x:Key="ListTemplateSelector">
-
-      <!-- Parent row: audio file -->
-      <local:ExpandableListTemplateSelector.ParentTemplate>
-        <DataTemplate x:DataType="local:AudioFileEntry">
-          <Grid Style="{StaticResource ListItemRowGridStyle}"
-                local:FileTableBehavior.IsRow="True">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="32" MinWidth="32" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="0.6*" />
-              <ColumnDefinition Width="60" />
-              <ColumnDefinition Width="70" />
-              <ColumnDefinition Width="70" />
-              <ColumnDefinition Width="80" />
-              <ColumnDefinition Width="90" />
-            </Grid.ColumnDefinitions>
-            <Button
-              Grid.Column="0"
-              Padding="0"
-              MinWidth="0"
-              MinHeight="0"
-              Width="24" Height="24"
-              Background="Transparent"
-              BorderThickness="0"
-              HorizontalAlignment="Left"
-              Click="ExpandCollapse_Click"
-              Tag="{x:Bind}"
-              Visibility="{x:Bind ExpanderVisibility, Mode=OneWay}"
-              VerticalAlignment="Center">
-              <FontIcon
-                FontSize="10"
-                Glyph="{x:Bind ChevronGlyph, Mode=OneWay}" />
-            </Button>
-            <TextBlock
-              Grid.Column="1"
-              VerticalAlignment="Center"
-              Text="{x:Bind FileName}"
-              TextTrimming="CharacterEllipsis"
-              ToolTipService.ToolTip="{x:Bind RelativePath}" />
-            <TextBlock
-              Grid.Column="2"
-              VerticalAlignment="Center"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="{x:Bind FolderDisplay}"
-              TextTrimming="CharacterEllipsis"
-              ToolTipService.ToolTip="{x:Bind FolderDisplay}" />
-            <TextBlock
-              Grid.Column="3"
-              VerticalAlignment="Center"
-              Text="{x:Bind AudioFormatDisplay}"
-              ToolTipService.ToolTip="{x:Bind AudioFormatToolTip, Mode=OneWay}" />
-            <TextBlock
-              Grid.Column="4"
-              VerticalAlignment="Center"
-              HorizontalAlignment="Center"
-              Text="{x:Bind SampleCountDisplay, Mode=OneWay}" />
-            <TextBlock
-              Grid.Column="5"
-              VerticalAlignment="Center"
-              HorizontalAlignment="Right"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="{x:Bind DurationDisplay, Mode=OneWay}" />
-            <TextBlock
-              Grid.Column="6"
-              VerticalAlignment="Center"
-              HorizontalAlignment="Right"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="{x:Bind SizeDisplay}" />
-            <TextBlock
-              Grid.Column="7"
-              VerticalAlignment="Center"
-              Foreground="{x:Bind StatusColor, Mode=OneWay}"
-              Text="{x:Bind StatusDisplay, Mode=OneWay}"
-              ToolTipService.ToolTip="{x:Bind Details, Mode=OneWay}" />
-          </Grid>
-        </DataTemplate>
-      </local:ExpandableListTemplateSelector.ParentTemplate>
-
-      <!-- Child row: individual audio sample -->
-      <local:ExpandableListTemplateSelector.ChildTemplate>
-        <DataTemplate x:DataType="local:AudioSampleEntry">
-          <Grid Style="{StaticResource ListItemRowGridStyle}"
-                local:FileTableBehavior.IsRow="True">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="32" MinWidth="32" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="0.6*" />
-              <ColumnDefinition Width="60" />
-              <ColumnDefinition Width="70" />
-              <ColumnDefinition Width="70" />
-              <ColumnDefinition Width="80" />
-              <ColumnDefinition Width="90" />
-            </Grid.ColumnDefinitions>
-            <Grid
-              Grid.Column="1"
-              Grid.ColumnSpan="4"
-              Margin="16,0,0,0"
-              ColumnSpacing="8"
-              VerticalAlignment="Center">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <TextBlock
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="{x:Bind IndexDisplay}"
-                ToolTipService.ToolTip="{x:Bind IndexDisplay}" />
-              <TextBlock
-                Grid.Column="1"
-                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                Text="{x:Bind InfoDisplay}"
-                TextTrimming="CharacterEllipsis"
-                ToolTipService.ToolTip="{x:Bind InfoDisplay}" />
-            </Grid>
-            <TextBlock
-              Grid.Column="5"
-              VerticalAlignment="Center"
-              HorizontalAlignment="Right"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="{x:Bind DurationDisplay}" />
-            <TextBlock
-              Grid.Column="6"
-              VerticalAlignment="Center"
-              HorizontalAlignment="Right"
-              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-              Text="{x:Bind SizeDisplay}" />
-          </Grid>
-        </DataTemplate>
-      </local:ExpandableListTemplateSelector.ChildTemplate>
-
-    </local:ExpandableListTemplateSelector>
-
+    <DataTemplate x:Key="AudioRowTemplate" x:DataType="local:AudioBrowserTile">
+      <Grid Style="{StaticResource ListItemRowGridStyle}"
+            local:FileTableBehavior.IsRow="True"
+            ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
+            AutomationProperties.HelpText="{x:Bind PresentationMetadata, Mode=OneWay}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="32" MinWidth="32" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="0.6*" />
+          <ColumnDefinition Width="60" />
+          <ColumnDefinition Width="70" />
+          <ColumnDefinition Width="70" />
+          <ColumnDefinition Width="80" />
+          <ColumnDefinition Width="90" />
+        </Grid.ColumnDefinitions>
+        <Button
+          Grid.Column="0"
+          Padding="0"
+          MinWidth="0"
+          MinHeight="0"
+          Width="24" Height="24"
+          Background="Transparent"
+          BorderThickness="0"
+          HorizontalAlignment="Left"
+          Click="ExpandCollapse_Click"
+          AutomationProperties.AutomationId="Audio.ExpandRow"
+          AutomationProperties.Name="{x:Bind ExpansionLabel, Mode=OneWay}"
+          Tag="{x:Bind}"
+          Visibility="{x:Bind ExpanderVisibility, Mode=OneWay}"
+          VerticalAlignment="Center">
+          <FontIcon
+            FontSize="10"
+            Glyph="{x:Bind ChevronGlyph, Mode=OneWay}" />
+        </Button>
+        <TextBlock
+          Grid.Column="1"
+          VerticalAlignment="Center"
+          Text="{x:Bind FileName, Mode=OneWay}"
+          Margin="{x:Bind NameIndent, Mode=OneWay}"
+          TextTrimming="CharacterEllipsis"
+          ToolTipService.ToolTip="{x:Bind RelativePath, Mode=OneWay}" />
+        <TextBlock
+          Grid.Column="2"
+          VerticalAlignment="Center"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="{x:Bind FolderDisplay, Mode=OneWay}"
+          TextTrimming="CharacterEllipsis"
+          ToolTipService.ToolTip="{x:Bind FolderDisplay, Mode=OneWay}" />
+        <TextBlock
+          Grid.Column="3"
+          VerticalAlignment="Center"
+          Text="{x:Bind AudioFormatDisplay, Mode=OneWay}"
+          ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}" />
+        <TextBlock
+          Grid.Column="4"
+          VerticalAlignment="Center"
+          HorizontalAlignment="Center"
+          Text="{x:Bind SampleCountDisplay, Mode=OneWay}" />
+        <TextBlock
+          Grid.Column="5"
+          VerticalAlignment="Center"
+          HorizontalAlignment="Right"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="{x:Bind DurationDisplay, Mode=OneWay}" />
+        <TextBlock
+          Grid.Column="6"
+          VerticalAlignment="Center"
+          HorizontalAlignment="Right"
+          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+          Text="{x:Bind SizeDisplay, Mode=OneWay}" />
+        <TextBlock
+          Grid.Column="7"
+          VerticalAlignment="Center"
+          Foreground="{x:Bind StatusColor, Mode=OneWay}"
+          Text="{x:Bind StatusDisplay, Mode=OneWay}"
+          ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}" />
+      </Grid>
+    </DataTemplate>
   </UserControl.Resources>
 
   <Grid Padding="16"
@@ -185,74 +131,77 @@
         VerticalAlignment="Stretch"
         Style="{StaticResource CardBorderStyle}"
         Visibility="Collapsed">
-        <Grid VerticalAlignment="Stretch"
-              local:FileTableBehavior.IsEnabled="True">
+        <Grid RowSpacing="8">
           <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
+          <browsing:BrowserFilterToolbar x:Name="BrowserToolbar" Margin="8,8,8,0"
+                                        AutomationProperties.AutomationId="Audio.BrowserToolbar">
+            <browsing:BrowserFilterToolbar.Actions>
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Click="ExpandAll_Click" loc:LiveText.Keys="Content=UI.ExpandAll"
+                        AutomationProperties.AutomationId="Audio.ExpandAll" />
+                <Button Click="CollapseAll_Click" loc:LiveText.Keys="Content=UI.CollapseAll"
+                        AutomationProperties.AutomationId="Audio.CollapseAll" />
+                <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions"
+                                                AutomationProperties.AutomationId="Audio.ThumbnailCache.Clear" />
+              </StackPanel>
+            </browsing:BrowserFilterToolbar.Actions>
+          </browsing:BrowserFilterToolbar>
+          <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
+            <browsing:ThumbnailGallery x:Name="AudioGallery"
+                                      AutomationProperties.AutomationId="Audio.Files"
+                                      ListItemTemplate="{StaticResource AudioRowTemplate}">
+              <browsing:ThumbnailGallery.ListHeader>
+                <Grid
+                      Style="{StaticResource ColumnHeaderGridStyle}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="32" MinWidth="32" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="0.6*" />
+                    <ColumnDefinition Width="60" />
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="70" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="90" />
+                  </Grid.ColumnDefinitions>
+                  <Button Grid.Column="1"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.FileName"
+                          local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
+                  <Button Grid.Column="2"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.FolderDisplay"
+                          local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
+                  <Button Grid.Column="3"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.AudioFormat"
+                          local:FileTableBehavior.SortProperty="AudioFormat"  loc:LiveText.Keys="Content=UI.Format" />
+                  <Button Grid.Column="4"
+                          HorizontalContentAlignment="Center"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.SampleCount"
+                          local:FileTableBehavior.SortProperty="SampleCount"  loc:LiveText.Keys="Content=UI.Samples" />
+                  <Button Grid.Column="5"
+                          HorizontalContentAlignment="Right"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.DurationSeconds"
+                          local:FileTableBehavior.SortProperty="DurationSeconds"  loc:LiveText.Keys="Content=UI.Duration" />
+                  <Button Grid.Column="6"
+                          HorizontalContentAlignment="Right"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.Size"
+                          local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
+                  <Button Grid.Column="7"
+                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                          AutomationProperties.AutomationId="Audio.Sort.Status"
+                          local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+                </Grid>
 
-          <!-- Table actions are separate from sortable headers so the
-               expand/collapse controls cannot be mistaken for sort arrows. -->
-          <StackPanel Grid.Row="0"
-                      Margin="8,8,8,4"
-                      Orientation="Horizontal"
-                      HorizontalAlignment="Right"
-                      Spacing="8">
-            <Button
-                    Click="ExpandAll_Click"  loc:LiveText.Keys="Content=UI.ExpandAll" />
-            <Button
-                    Click="CollapseAll_Click"  loc:LiveText.Keys="Content=UI.CollapseAll" />
-          </StackPanel>
-
-          <!-- Column headers -->
-          <Grid Grid.Row="1"
-                Style="{StaticResource ColumnHeaderGridStyle}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="32" MinWidth="32" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="0.6*" />
-              <ColumnDefinition Width="60" />
-              <ColumnDefinition Width="70" />
-              <ColumnDefinition Width="70" />
-              <ColumnDefinition Width="80" />
-              <ColumnDefinition Width="90" />
-            </Grid.ColumnDefinitions>
-            <Button Grid.Column="1"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
-            <Button Grid.Column="2"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
-            <Button Grid.Column="3"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="AudioFormat"  loc:LiveText.Keys="Content=UI.Format" />
-            <Button Grid.Column="4"
-                    HorizontalContentAlignment="Center"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="SampleCount"  loc:LiveText.Keys="Content=UI.Samples" />
-            <Button Grid.Column="5"
-                    HorizontalContentAlignment="Right"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="DurationSeconds"  loc:LiveText.Keys="Content=UI.Duration" />
-            <Button Grid.Column="6"
-                    HorizontalContentAlignment="Right"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
-            <Button Grid.Column="7"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+              </browsing:ThumbnailGallery.ListHeader>
+            </browsing:ThumbnailGallery>
           </Grid>
-
-          <!-- Files ListView -->
-          <ListView
-            x:Name="FilesListView"
-            Grid.Row="2"
-            SelectionMode="Single"
-            Style="{StaticResource FileListViewStyle}"
-            SelectionChanged="FilesListView_SelectionChanged"
-            ItemTemplateSelector="{StaticResource ListTemplateSelector}" />
         </Grid>
       </Border>
 
