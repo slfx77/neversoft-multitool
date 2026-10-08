@@ -5,9 +5,10 @@ namespace NeversoftMultitool.Core.Formats.Video;
 ///     unique directory. Preserving the leaf keeps filename-derived output and
 ///     VID1 variant behavior deterministic.
 /// </summary>
-internal sealed class ArchiveVideoTempFile : IDisposable
+internal sealed class ArchiveVideoTempFile : IDisposable, IAsyncDisposable
 {
     private string? _directory;
+    private readonly object _retirementGate = new();
 
     /// <summary>Retains the private staging directory and its original video leaf name.</summary>
     /// <param name="directory">The exclusively owned staging directory.</param>
@@ -24,10 +25,36 @@ internal sealed class ArchiveVideoTempFile : IDisposable
     /// <summary>Attempts to retire the owned stage once; cleanup failures do not replace a conversion failure.</summary>
     public void Dispose()
     {
-        var directory = Interlocked.Exchange(ref _directory, null);
-        if (directory != null)
+        try
         {
-            TryDeleteDirectory(directory);
+            RetireDirectory();
+        }
+        catch (IOException) { /* Preserve legacy best-effort conversion cleanup; the handle remains retryable. */ }
+        catch (UnauthorizedAccessException) { /* Preserve legacy best-effort conversion cleanup. */ }
+    }
+
+    /// <summary>Retires the private stage after decoder shutdown, retaining its path when cleanup fails.</summary>
+    /// <returns>Synchronous completion; filesystem failures propagate for ownership-preserving retry.</returns>
+    public ValueTask DisposeAsync()
+    {
+        RetireDirectory();
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Deletes only this stage's owned directory and retains it if deletion fails.</summary>
+    private void RetireDirectory()
+    {
+        lock (_retirementGate)
+        {
+            if (_directory is not { } directory)
+            {
+                return;
+            }
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+            _directory = null;
         }
     }
 

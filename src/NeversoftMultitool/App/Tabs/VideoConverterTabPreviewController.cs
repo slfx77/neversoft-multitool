@@ -3,6 +3,9 @@ using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
@@ -19,11 +22,17 @@ namespace NeversoftMultitool;
 internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDisposable
 {
     private static readonly TimeSpan CacheMaxAge = TimeSpan.FromDays(30);
+    private const string StagingRetirementKey = "NeversoftMultitool.VideoPreview.StagingRetirement";
 
     private readonly string _cacheDir;
     private readonly VideoPreviewView _view;
     private bool _disposed;
     private MediaPlayer? _mediaPlayer;
+    private readonly NativeMediaSession _sharedMedia;
+    private MediaPlayer? _sharedObservedPlayer;
+    private DecodedMediaProviderChain? _decoders;
+    private Task _playbackRetirement = Task.CompletedTask;
+    private readonly List<IAsyncDisposable> _retiredSourceOwners = [];
     private CancellationTokenSource? _previewCts;
     private Task _previewTask = Task.CompletedTask;
     private Task? _disposeTask;
@@ -53,6 +62,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     public VideoConverterTabPreviewController(VideoPreviewView view)
     {
         _view = view;
+        _sharedMedia = new NativeMediaSession(view.VideoPlayer);
+        _sharedMedia.PlayerReplaced += SharedPlayerReplaced;
+        _sharedMedia.Failed += SharedPlaybackFailed;
         _cacheDir = Path.Combine(view.TempDir, "cache");
         _ = Task.Run(PruneStaleCacheEntries);
     }
@@ -60,12 +72,20 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <summary>Invoked on the UI thread when a new source finishes opening.</summary>
     public Action? MediaOpened { get; set; }
 
+    /// <summary>Injects the existing window codec chain without opening files or discovering executables.</summary>
+    /// <param name="decoders">Windows fallback providers in their registered order.</param>
+    internal void ConfigureMediaDecoders(DecodedMediaProviderChain decoders)
+    {
+        ArgumentNullException.ThrowIfNull(decoders);
+        _decoders = decoders;
+    }
+
     /// <summary>Natural pixel size of the currently opened stream, if any.</summary>
     public (uint Width, uint Height)? NaturalVideoSize
     {
         get
         {
-            var session = _mediaPlayer?.PlaybackSession;
+            var session = (_sharedMedia.Player ?? _mediaPlayer)?.PlaybackSession;
             if (session == null || session.NaturalVideoWidth == 0)
             {
                 return null;
@@ -82,13 +102,23 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <returns>The retained shutdown task on repeated calls.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        if (_disposed && _disposeTask is { IsFaulted: false, IsCanceled: false })
         {
-            return new ValueTask(_disposeTask ?? _previewTask);
+            return new ValueTask(_disposeTask);
         }
         _disposed = true;
-        _disposeTask = RetirePreviewAsync(clearShell: false);
+        _disposeTask = DisposeOwnersAsync();
         return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Drains preparation and native requests before retiring the shared playback owner.</summary>
+    private async Task DisposeOwnersAsync()
+    {
+        await RetirePreviewAsync(clearShell: false);
+        ObserveSharedPlayer(null);
+        _sharedMedia.PlayerReplaced -= SharedPlayerReplaced;
+        _sharedMedia.Failed -= SharedPlaybackFailed;
+        await _sharedMedia.DisposeAsync();
     }
 
     /// <summary>
@@ -118,10 +148,18 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             }
             return staged;
         }
-        catch
+        catch (Exception failure)
         {
             // A source may fail during disposal after copying has completed.
-            staged?.Dispose();
+            if (staged is not null)
+            {
+                try { await staged.DisposeAsync(); }
+                catch (Exception cleanup)
+                {
+                    failure.Data[StagingRetirementKey] = staged;
+                    failure.Data["NeversoftMultitool.VideoPreview.StagingCleanupFailure"] = cleanup;
+                }
+            }
             throw;
         }
     }
@@ -185,11 +223,17 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         Task previousTask, CancellationTokenSource? previousCancellation)
     {
         var token = cancellation.Token;
+        var sourceOwner = lease is null ? new MediaInputOwner() : new MediaInputOwner(lease);
         try
         {
             var priorCancellation = previousCancellation?.CancelAsync() ?? Task.CompletedTask;
             try { StopPlayback(); }
-            finally { await ObserveRetirementAsync(Task.WhenAll(previousTask, priorCancellation)); }
+            finally
+            {
+                try { await Task.WhenAll(ObserveRetirementAsync(previousTask), priorCancellation, _playbackRetirement); }
+                finally { previousCancellation?.Dispose(); }
+                await RetrySourceRetirementsAsync();
+            }
             token.ThrowIfCancellationRequested();
             if (!IsCurrentPreview(generation, token))
             {
@@ -200,30 +244,38 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             {
                 throw new InvalidOperationException("The archive entry does not belong to this preview source.");
             }
-            await PreparePreviewAsync(entry, ffmpegAvailable, autoplay, generation, token);
+            var reference = snapshot is null ? null
+                : VideoPosterReference.TryCreate(snapshot.Source, entry.Source, entry.RelativePath);
+            await PreparePreviewAsync(entry, ffmpegAvailable, sourceOwner, reference, autoplay, generation, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception exception) { ShowCurrentPreviewError(generation, token, $"Preview error: {exception.Message}"); }
         finally
         {
-            if (ReferenceEquals(_previewCts, cancellation))
+            // The current token owns native fallback and decoding for the full selected-source lifetime.
+            if (!ReferenceEquals(_previewCts, cancellation))
             {
-                _previewCts = null;
+                cancellation.Dispose();
             }
-            cancellation.Dispose();
-            if (lease is not null)
+            try { await sourceOwner.DisposeAsync(); }
+            catch (Exception cleanup)
             {
-                await lease.DisposeAsync();
+                _retiredSourceOwners.Add(sourceOwner);
+                System.Diagnostics.Trace.TraceError("Video source retirement failed: {0}", cleanup);
+                ShowCurrentPreviewError(generation, token, $"Source retirement failed: {cleanup.Message}");
             }
         }
     }
 
     /// <summary>Prepares direct or converted native media under the caller's complete operation lifetime.</summary>
     /// <param name="entry">The validated occurrence.</param><param name="ffmpegAvailable">The captured fallback capability.</param>
+    /// <param name="sourceOwner">Existing source lifetime, retained independently by ongoing decoded playback.</param>
+    /// <param name="reference">Exact source occurrence when the original snapshot can represent it.</param>
     /// <param name="autoplayVersion">Captured activation.</param>
     /// <param name="generation">The current preview identity.</param><param name="token">The source-linked token.</param>
     /// <returns>Completion after staging and decoding/conversion have finished.</returns>
-    private async Task PreparePreviewAsync(SfdFileEntry entry, bool ffmpegAvailable,
+    private async Task PreparePreviewAsync(SfdFileEntry entry, bool ffmpegAvailable, MediaInputOwner sourceOwner,
+        AssetReference? reference,
         long? autoplayVersion, long generation, CancellationToken token)
     {
         if (!IsCurrentPreview(generation, token))
@@ -231,6 +283,12 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return;
         }
         ShowPreviewShell(entry);
+
+        if (OrdinalIsStr(entry.FileName))
+        {
+            await StartSharedStrPlaybackAsync(entry, sourceOwner, reference, autoplayVersion, generation, token);
+            return;
+        }
 
         ArchiveVideoTempFile? stagedPreview;
         try
@@ -242,23 +300,21 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
         catch (Exception ex)
         {
+            if (ex.Data[StagingRetirementKey] is IAsyncDisposable stagedOwner)
+            {
+                _retiredSourceOwners.Add(new MediaInputOwner(stagedOwner, sourceOwner.AcquireLease()));
+            }
             ShowCurrentPreviewError(generation, token, $"Preview prep failed: {ex.Message}");
             return;
         }
 
-        // Direct STR/VID preview fully materializes its media source, while
+        // The retained legacy VID preview fully materializes its media source, while
         // fallback conversion moves the result to the cache. The archive stage
         // is therefore needed only until this preview attempt completes.
         using var previewStage = stagedPreview;
         token.ThrowIfCancellationRequested();
         var previewPath = stagedPreview?.Path ?? entry.Source.FileSystemPath
             ?? throw new InvalidOperationException("The video source has no prepared input path.");
-
-        if (OrdinalIsStr(entry.FileName)
-            && await TryStartDirectStrPlaybackAsync(previewPath, autoplayVersion, generation, token))
-        {
-            return;
-        }
 
         if (OrdinalIsVid(entry.FileName)
             && await TryStartDirectVidPlaybackAsync(previewPath, autoplayVersion, generation, token))
@@ -351,7 +407,8 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         _view.PreviewLoading.IsActive = false;
         if (mp4Path != null && File.Exists(mp4Path))
         {
-            StartPlayback(MediaSource.CreateFromUri(new Uri(mp4Path)), autoplayVersion, generation, token);
+            await _sharedMedia.ReplaceAsync(_ => Task.FromResult(PreparedMediaInput.FromFile(mp4Path)),
+                ShouldAutoPlay(autoplayVersion), token);
             return;
         }
 
@@ -399,7 +456,23 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                 _view.PreviewErrorText.Visibility = Visibility.Collapsed;
             }
         }
-        finally { await Task.WhenAll(previousTask, cancellation); }
+        finally
+        {
+            try
+            {
+                try
+                {
+                    await Task.WhenAll(ObserveRetirementAsync(previousTask), cancellation, _playbackRetirement);
+                }
+                finally
+                {
+                    // A factory canceled during Clear can publish a failed cleanup handle while draining.
+                    await _sharedMedia.ClearAsync();
+                    await RetrySourceRetirementsAsync();
+                }
+            }
+            finally { previousCancellation?.Dispose(); }
+        }
     }
 
     /// <summary>Observes asynchronous failures without discarding the task retained by the controller.</summary>
@@ -408,6 +481,16 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     {
         try { await retirement; }
         catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video preview retirement failed: {0}", exception); }
+    }
+
+    /// <summary>Retries failed source cleanup without losing the source or later prerequisites on another failure.</summary>
+    private async Task RetrySourceRetirementsAsync()
+    {
+        foreach (var owner in _retiredSourceOwners.ToArray())
+        {
+            await owner.DisposeAsync();
+            _retiredSourceOwners.Remove(owner);
+        }
     }
 
     /// <summary>Checks selection identity and source cancellation before updating native controls.</summary>
@@ -510,38 +593,107 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     private static bool OrdinalIsVid(string fileName)
         => fileName.EndsWith(".vid", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Retains direct STR materialization and rejects media completed for a retired selection.</summary>
-    /// <param name="filePath">The retained loose or staged input.</param><param name="autoplayVersion">Captured activation.</param>
-    /// <param name="generation">The selected preview.</param><param name="cancellationToken">The source-linked token.</param>
-    /// <returns>True when this selection accepts direct playback; false preserves the existing fallback path.</returns>
-    private async Task<bool> TryStartDirectStrPlaybackAsync(string filePath, long? autoplayVersion, long generation, CancellationToken cancellationToken)
+    /// <summary>Lets Windows admit STR before the shared FFmpeg/application codec chain and native delivery bridge.</summary>
+    /// <param name="entry">The exact loose or archived occurrence.</param>
+    /// <param name="sourceOwner">The retained original source; its lease remains until native decoding drains.</param>
+    /// <param name="reference">The exact optional source occurrence, never a display-name identity.</param>
+    /// <param name="autoplayVersion">Captured pane activation.</param><param name="generation">Selection identity.</param>
+    /// <param name="token">Cancellation for the complete playback lifetime.</param>
+    private async Task StartSharedStrPlaybackAsync(SfdFileEntry entry, MediaInputOwner sourceOwner, AssetReference? reference,
+        long? autoplayVersion, long generation, CancellationToken token)
     {
-        try
+        var decoders = _decoders ?? throw new InvalidOperationException("Video codec providers were not configured.");
+        await _sharedMedia.ReplaceAsync(async preparationToken =>
         {
-            var strData = await Task.Run(() => File.ReadAllBytes(filePath), cancellationToken);
-            if (cancellationToken.IsCancellationRequested)
+            var sourceRetention = sourceOwner.AcquireLease();
+            IAsyncDisposable? retained = sourceRetention;
+            try
             {
-                return false;
+                var path = entry.Source.FileSystemPath;
+                if (path is null)
+                {
+                    path = await Task.Run(async () =>
+                    {
+                        // Retain even the original read cursor until all prepared-input consumers drain.
+                        var cursor = entry.Source.OpenRead(preparationToken);
+                        var cursorOwner = new MediaInputOwner(cursor, sourceRetention);
+                        retained = cursorOwner;
+                        var staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName,
+                            cursor, preparationToken).ConfigureAwait(false);
+                        retained = new MediaInputOwner(staged, cursorOwner);
+                        return staged.Path;
+                    }, preparationToken);
+                }
+                var input = new MediaDecoderInput(path, Path.GetFileName(entry.FileName), reference);
+                var transferred = retained ?? throw new InvalidOperationException("Prepared video ownership was lost.");
+                retained = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
+                return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders, preparationToken);
             }
-
-            var mediaSource = await Task.Run(() => StrMediaSource.Create(strData), cancellationToken);
-            if (!IsCurrentPreview(generation, cancellationToken) || mediaSource == null)
+            catch (Exception failure)
             {
-                mediaSource?.Dispose();
-                return false;
+                if (retained is not null)
+                {
+                    if (failure.Data[WindowsFirstMediaInput.RetirementDataKey] is IAsyncDisposable partial)
+                    {
+                        retained = new MediaInputOwner(partial, retained);
+                    }
+                    try { await retained.DisposeAsync(); }
+                    catch (Exception cleanup)
+                    {
+                        failure.Data[WindowsFirstMediaInput.RetirementDataKey] = retained;
+                        failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanup;
+                    }
+                }
+                throw;
             }
-
+        }, ShouldAutoPlay(autoplayVersion), token);
+        if (IsCurrentPreview(generation, token))
+        {
             _view.PreviewLoading.IsActive = false;
-            StartPlayback(mediaSource, autoplayVersion, generation, cancellationToken);
-            return true;
         }
-        catch (OperationCanceledException)
+    }
+
+    /// <summary>Preserves the activation captured before any preparation instead of autoplaying a revisited pane.</summary>
+    private bool ShouldAutoPlay(long? activation)
+        => _view.VideoPlayer.IsPresentationActive && activation == _view.VideoPlayer.PresentationVersion;
+
+    /// <summary>Moves size observation to the current shared player after fallback or decoded presentation replacement.</summary>
+    private void SharedPlayerReplaced(object? sender, EventArgs args)
+    {
+        ObserveSharedPlayer(_sharedMedia.Player);
+        if (!_disposed)
         {
-            return false;
+            MediaOpened?.Invoke();
         }
-        catch
+    }
+
+    /// <summary>Moves the size notification subscription, including a player already retired during native fallback.</summary>
+    private void ObserveSharedPlayer(MediaPlayer? player)
+    {
+        var previous = _sharedObservedPlayer;
+        _sharedObservedPlayer = null;
+        if (previous is not null)
         {
-            return false;
+            try { previous.MediaOpened -= MediaPlayer_MediaOpened; }
+            catch (ObjectDisposedException) { /* Shared already closed the previous native player. */ }
+            catch (System.Runtime.InteropServices.COMException error) when (error.HResult == unchecked((int)0x80000013))
+            {
+                // RO_E_CLOSED is expected when fallback retired the former native source before notifying us.
+            }
+        }
+        _sharedObservedPlayer = player;
+        if (player is not null)
+        {
+            player.MediaOpened += MediaPlayer_MediaOpened;
+        }
+    }
+
+    /// <summary>Displays native admission and asynchronous decoder failures for the session's current selection.</summary>
+    private void SharedPlaybackFailed(object? sender, string message)
+    {
+        if (!_disposed)
+        {
+            ShowPreviewError(message);
         }
     }
 
@@ -665,6 +817,9 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <summary>Detaches the stock media element before disposing this controller's native player.</summary>
     private void StopPlayback()
     {
+        ObserveSharedPlayer(null);
+        _playbackRetirement = _sharedMedia.ClearAsync().AsTask();
+        _ = ObserveRetirementAsync(_playbackRetirement);
         DetachSeekCommands();
         _view.VideoPlayer.LayoutUpdated -= TraceTransportLayoutUpdated;
         foreach (var button in _traceButtons)
@@ -681,9 +836,10 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             _traceCommandManager.PositionReceived -= TracePositionReceived;
             _traceCommandManager = null;
         }
-        _view.VideoPlayer.SetPlayer(null);
         if (_mediaPlayer is not null)
         {
+            // Shared drains decoded requests before detaching its player. Only the legacy VID owner detaches here.
+            _view.VideoPlayer.SetPlayer(null);
             if (_traceSession is not null)
             {
                 _traceSession.PlaybackStateChanged -= TracePlaybackStateChanged;
@@ -1051,7 +1207,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     {
         _view.VideoPlayer.DispatcherQueue.TryEnqueue(() =>
         {
-            if (!_disposed && ReferenceEquals(sender, _mediaPlayer))
+            if (!_disposed && (ReferenceEquals(sender, _mediaPlayer) || ReferenceEquals(sender, _sharedMedia.Player)))
             {
                 MediaOpened?.Invoke();
             }

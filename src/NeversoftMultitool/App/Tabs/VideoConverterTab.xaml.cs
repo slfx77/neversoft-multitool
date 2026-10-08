@@ -220,6 +220,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="cache">The application cache owner belonging to this window.</param>
     internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache) => _browser.ConfigureThumbnailCache(cache);
 
+    /// <summary>Uses the window's Windows-first fallback codec registration for video previews.</summary>
+    /// <param name="decoders">Optional FFmpeg followed by application codec providers.</param>
+    internal void ConfigureMediaDecoders(Slfx77.Multitool.Media.Playback.DecodedMediaProviderChain decoders)
+        => _previewController.ConfigureMediaDecoders(decoders);
+
     /// <summary>Scans the current folder and lets lazy posters retain their own source lease.</summary>
     /// <param name="path">The folder selected by the window's Explore session.</param>
     /// <param name="snapshot">The matching source snapshot; null retains the legacy metadata-only presentation.</param>
