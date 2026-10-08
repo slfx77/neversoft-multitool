@@ -1,490 +1,578 @@
-using Slfx77.Multitool.WinUI.Images;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
-using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Rle;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Images;
 
 namespace NeversoftMultitool;
 
-public sealed partial class BitmapConverterTab : UserControl, IDisposable
+/// <summary>Adapts bitmap decoding and width options to shared browsing, preview scheduling and conversion jobs.</summary>
+public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyncDisposable
 {
-    private static readonly string[] ArchiveExtensions =
-        [".ps2", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64"];
-
-    private readonly ObservableCollection<RleFileEntry> _files = [];
-    private CancellationTokenSource? _debounceCts;
+    private readonly List<RleFileEntry> _files = [];
+    private readonly BitmapBrowserPresentation _browser;
+    private readonly ExclusiveWorkflowOperation _conversion;
+    private readonly List<IAsyncDisposable> _retired = [];
+    private readonly List<MediaInputLease> _failedJobLeases = [];
+    private ExploreSourceLifetime? _source;
+    private LatestOnlyJob? _preview;
+    private CancellationTokenSource? _scanCts;
+    private CancellationTokenSource? _conversionCts;
+    private Task _scanTask = Task.CompletedTask;
+    private Task? _resetTask;
+    private Task? _disposeTask;
+    private RleFileEntry? _focused;
     private string _inputDir = "";
     private string _outputDir = "";
     private bool _outputManuallySet;
-    private CancellationTokenSource? _previewCts;
     private bool _suppressWidthEvents;
+    private bool _sourceReady;
+    private bool _disposed;
+    private long _conversionGeneration;
 
+    /// <summary>Creates retained shared presentation and independent conversion admission.</summary>
     public BitmapConverterTab()
     {
         InitializeComponent();
-        FilesListView.ItemsSource = _files;
+        _browser = new BitmapBrowserPresentation(BitmapGallery, BitmapSearchToolbar, BitmapCacheActions, BitmapTableHost);
+        _conversion = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
+            error => MainWindow.Instance?.SetLocalizedStatus("Status.BitmapConversionFailed", error.Message));
+        _browser.PreviewRequested += Browser_PreviewRequested;
+        _browser.ChecksChanged += Browser_ChecksChanged;
+        Loaded += BitmapConverterTab_Loaded;
         Unloaded += BitmapConverterTab_Unloaded;
     }
 
-    /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
+    /// <summary>Borrows the window's bounded persistent thumbnail cache.</summary>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache) => _browser.ConfigureThumbnailCache(cache);
+
+    /// <summary>Restores view preferences and localizes unopened menus without recreating the pane.</summary>
+    private async void BitmapConverterTab_Loaded(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (!_disposed && MainWindow.Instance is { } window)
+            {
+                foreach (var item in BitmapActionsMenu.Items)
+                {
+                    Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, window.Localization);
+                }
+                await _browser.InitializeAsync(window.Localization);
+                if (_focused is { } focused)
+                {
+                    await PreviewAsync(focused, false);
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            MainWindow.Instance?.SetLocalizedStatus("Status.BitmapPreviewFailed", error.Message);
+        }
+    }
+
+    /// <summary>Stops hidden preview work while retaining selection, checks and layout for navigation back.</summary>
+    private void BitmapConverterTab_Unloaded(object sender, RoutedEventArgs args) => _preview?.Cancel();
+
+    /// <summary>Refreshes conversion availability independently of preview focus.</summary>
+    private void Browser_ChecksChanged(object? sender, EventArgs args) => UpdateUiState();
+
+    /// <summary>Initializes checks when shared list containers are recycled.</summary>
+    private void BitmapCheck_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox check)
+        {
+            BitmapGallery.InitializeExportCheck(check);
+        }
+    }
+
+    /// <summary>Updates only a checkbox belonging to the current source projection.</summary>
+    private void BitmapCheck_Click(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && _sourceReady && sender is CheckBox check)
+        {
+            BitmapGallery.ApplyExportCheck(check);
+        }
+    }
+
+    /// <summary>Checks visible rows without changing hidden checks or preview focus.</summary>
+    private void CheckVisible_Click(object sender, RoutedEventArgs args)
+    {
+        if (_source is { } source && IsCurrent(source) && _sourceReady)
+        {
+            _browser.CheckVisible();
+        }
+    }
+
+    /// <summary>Clears export checks without changing focus.</summary>
+    private void ClearChecks_Click(object sender, RoutedEventArgs args)
+    {
+        if (_source is { } source && IsCurrent(source) && _sourceReady)
+        {
+            _browser.ClearChecks();
+        }
+    }
+
+    /// <summary>Shares an in-flight source retirement across overlapping window requests.</summary>
     internal Task ResetExploreAsync()
     {
-        _previewCts?.Cancel();
-        _debounceCts?.Cancel();
-        ClearPreview();
-        _files.Clear();
-        UpdateUiState();
-        return Task.CompletedTask;
-    }
-
-    public void Dispose()
-    {
-        Unloaded -= BitmapConverterTab_Unloaded;
-        _debounceCts?.Dispose();
-        _debounceCts = null;
-        _previewCts?.Dispose();
-        _previewCts = null;
-    }
-
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
-    private async void InputBrowse_Click(object sender, RoutedEventArgs e)
-    {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_resetTask is not { IsCompleted: false })
         {
-            await window.OpenExploreSourceAsync(path, false);
+            _resetTask = ResetSourceAsync();
         }
+        return _resetTask;
     }
 
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreFolderAsync(string path)
+    /// <summary>Drains obsolete scans, previews and thumbnails before retiring their original archives.</summary>
+    private async Task ResetSourceAsync()
     {
-        _inputDir = path;
-        InputPathText.Text = _inputDir;
-        DefaultOutputToInput(path);
-
-        _files.Clear();
-
-        await Task.Run(() =>
+        var scanCancellation = _scanCts;
+        _scanCts = null;
+        var preview = _preview;
+        _preview = null;
+        if (_source is { } source)
         {
-            var bitmapFiles = Directory.EnumerateFiles(_inputDir, "*", SearchOption.AllDirectories)
-                .Where(BitmapFile.IsSupportedExtension)
-                .OrderBy(f => MakeRelativePath(f, _inputDir), StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            var entries = bitmapFiles.Select(file => new RleFileEntry
-            {
-                FileName = Path.GetFileName(file),
-                Source = new FileSystemAssetSource(file),
-                RelativePath = MakeRelativePath(file, _inputDir),
-                DetectedWidth = BitmapFile.DetectWidth(file)
-            }).ToList();
-
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                foreach (var entry in entries)
-                {
-                    _files.Add(entry);
-                }
-
-                UpdateUiState();
-            });
-        });
-    }
-
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
-    private async void SelectArchive_Click(object sender, RoutedEventArgs e)
-    {
-        var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path is not null && MainWindow.Instance is { } window)
-        {
-            await window.OpenExploreSourceAsync(path, true);
+            _retired.Add(source);
         }
-    }
-
-    /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreArchiveAsync(string path)
-    {
-        _inputDir = Path.GetDirectoryName(path) ?? "";
-        InputPathText.Text = path;
-        if (_inputDir.Length > 0)
-        {
-            DefaultOutputToInput(_inputDir);
-        }
-
-        _files.Clear();
-
-        await Task.Run(() =>
-        {
-            var backend = ArchiveAssetBackend.TryOpen(path);
-            if (backend == null)
-            {
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    MainWindow.Instance?.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
-                    UpdateUiState();
-                });
-                return;
-            }
-
-            var archiveName = Path.GetFileName(path);
-            var entries = new List<RleFileEntry>();
-            foreach (var archiveEntry in backend.Entries)
-            {
-                var name = archiveEntry.Name;
-                if (!BitmapFile.IsSupportedExtension(name))
-                {
-                    continue;
-                }
-
-                var source = new ArchiveAssetSource(backend, archiveEntry);
-                var detectedWidth = BitmapFile.DetectWidth(source.ReadBytes(), name);
-                entries.Add(new RleFileEntry
-                {
-                    FileName = name,
-                    Source = source,
-                    RelativePath = $"{archiveName}::{archiveEntry.FullName}",
-                    DetectedWidth = detectedWidth
-                });
-            }
-
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                foreach (var entry in entries)
-                {
-                    _files.Add(entry);
-                }
-
-                MainWindow.Instance?.SetStatus(entries.Count == 0
-                    ? $"{archiveName}: no supported bitmap entries."
-                    : $"Found {entries.Count} bitmap entrie(s) in {archiveName}.");
-                UpdateUiState();
-            });
-        });
-    }
-
-    private static string MakeRelativePath(string file, string rootDir)
-    {
-        if (string.IsNullOrEmpty(rootDir))
-        {
-            return Path.GetFileName(file);
-        }
-
+        _source = null;
+        _sourceReady = false;
+        _focused = null;
+        List<Exception> failures = [];
         try
         {
-            return Path.GetRelativePath(rootDir, file);
+            if (scanCancellation is not null)
+            {
+                await scanCancellation.CancelAsync();
+            }
         }
-        catch
+        catch (Exception error) { failures.Add(error); }
+        var previewDrain = preview?.DisposeAsync().AsTask() ?? Task.CompletedTask;
+        var thumbnailDrain = _browser.ClearAsync();
+        _files.Clear();
+        BitmapPreview.Clear();
+        LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
+        UpdateUiState();
+        ScanProgressRing.IsActive = false;
+        ScanProgressRing.Visibility = Visibility.Collapsed;
+        try { await Task.WhenAll(_scanTask, previewDrain, thumbnailDrain); }
+        catch (Exception error) { failures.Add(error); }
+        finally
         {
-            return Path.GetFileName(file);
+            scanCancellation?.Dispose();
+            _scanTask = Task.CompletedTask;
+        }
+        foreach (var owner in _retired.ToArray())
+        {
+            try { await owner.DisposeAsync(); _retired.Remove(owner); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        try { await RetireFailedJobLeasesAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Bitmap source retirement failed.", failures);
         }
     }
 
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
+    /// <summary>Rejects path-only dispatch that cannot retain the window source.</summary>
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Scans loose files from the exact window-owned folder generation.</summary>
+    internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true);
+
+    /// <summary>Rejects path-only dispatch that cannot retain original archive occurrences.</summary>
+    internal Task LoadExploreArchiveAsync(string path) => LoadExploreArchiveAsync(path, null);
+
+    /// <summary>Borrows the window's opened archive and retains nested containers.</summary>
+    internal Task LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, false);
+
+    /// <summary>Retires the previous generation and starts one captured scan without reopening its root.</summary>
+    private async Task LoadSourceAsync(string path, BrowserSnapshot? snapshot, bool directory)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        ArgumentNullException.ThrowIfNull(snapshot);
+        await ResetExploreAsync();
+        if (_disposed || snapshot.CancellationToken.IsCancellationRequested)
         {
             return;
         }
+        _inputDir = directory ? path : Path.GetDirectoryName(path) ?? "";
+        if (!_outputManuallySet)
+        {
+            _outputDir = _inputDir;
+            OutputPathText.Text = _outputDir;
+        }
+        var source = new ExploreSourceLifetime(snapshot);
+        _source = source;
+        _preview = new LatestOnlyJob(1);
+        _scanCts = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
+        _scanTask = ScanAsync(path, directory, source, _scanCts.Token);
+        await _scanTask;
+    }
 
+    /// <summary>Publishes only a complete current scan; partial scans remain owned until reset.</summary>
+    private async Task ScanAsync(string path, bool directory, ExploreSourceLifetime source, CancellationToken token)
+    {
+        ScanProgressRing.IsActive = true;
+        ScanProgressRing.Visibility = Visibility.Visible;
+        try
+        {
+            var entries = await Task.Run(() => directory
+                ? BitmapSourceScanner.ScanDirectory(path, source, token)
+                : BitmapSourceScanner.ScanArchive(path, source, token), token);
+            if (!IsCurrent(source) || token.IsCancellationRequested)
+            {
+                return;
+            }
+            source.CompleteScan();
+            _files.AddRange(entries.Select(entry => new RleFileEntry
+            {
+                Source = entry.Source, FileName = entry.FileName, RelativePath = entry.RelativePath,
+                DetectedWidth = entry.DetectedWidth, Reference = entry.Reference
+            }));
+            await _browser.ReplaceItemsAsync(_files, source);
+            if (IsCurrent(source) && !token.IsCancellationRequested)
+            {
+                _sourceReady = true;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Source replacement is normal. */ }
+        catch (Exception error)
+        {
+            if (IsCurrent(source))
+            {
+                MainWindow.Instance?.SetLocalizedStatus("Status.BitmapScanFailed", error.Message);
+            }
+        }
+        finally
+        {
+            if (IsCurrent(source))
+            {
+                ScanProgressRing.IsActive = false;
+                ScanProgressRing.Visibility = Visibility.Collapsed;
+                UpdateUiState();
+            }
+        }
+    }
+
+    /// <summary>Determines whether asynchronous presentation still belongs to this pane's current source.</summary>
+    private bool IsCurrent(ExploreSourceLifetime source) => !_disposed && ReferenceEquals(_source, source)
+        && !source.Snapshot.CancellationToken.IsCancellationRequested;
+
+    /// <summary>Allows the destination to change independently of an already captured conversion job.</summary>
+    private async void OutputBrowse_Click(object sender, RoutedEventArgs args)
+    {
+        var path = await FolderPickerHelper.PickFolderAsync();
+        if (path is null || _disposed)
+        {
+            return;
+        }
         _outputDir = path;
         _outputManuallySet = true;
-        OutputPathText.Text = _outputDir;
+        OutputPathText.Text = path;
         UpdateUiState();
     }
 
-    private void DefaultOutputToInput(string dir)
-    {
-        if (_outputManuallySet)
-        {
-            return;
-        }
-
-        _outputDir = dir;
-        OutputPathText.Text = dir;
-        UpdateUiState();
-    }
-
+    /// <summary>Updates native command state without changing search, checks or preview focus.</summary>
     private void UpdateUiState()
     {
-        var hasFiles = _files.Count > 0;
-        var hasOutput = !string.IsNullOrEmpty(_outputDir);
-
-        EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
-        FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
-        ConvertButton.IsEnabled = hasFiles && hasOutput;
+        var ready = !_disposed && _sourceReady && _files.Count > 0;
+        var idle = _conversion?.IsBusy != true;
+        EmptyStatePanel.Visibility = _files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        FileListCard.Visibility = _files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ConvertButton.IsEnabled = ready && idle && _outputDir.Length > 0;
+        ConvertCheckedButton.IsEnabled = ConvertButton.IsEnabled && _browser.CheckedCount > 0;
+        CancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private async void AutoWidthCheckbox_Changed(object sender, RoutedEventArgs e)
+    /// <summary>Starts a preview for one original row, leaving its export check unchanged.</summary>
+    private async void Browser_PreviewRequested(object? sender, RleFileEntry entry)
     {
-        var isAuto = AutoWidthCheckbox.IsChecked == true;
-        WidthNumberBox.IsEnabled = !isAuto && AutoWidthCheckbox.IsEnabled;
-
-        if (_suppressWidthEvents)
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady)
         {
             return;
         }
-
-        if (FilesListView.SelectedItem is not RleFileEntry entry)
-        {
-            return;
-        }
-
+        _focused = entry;
         _suppressWidthEvents = true;
-        if (isAuto)
-        {
-            entry.WidthOverride = null;
-            WidthNumberBox.Value = entry.DetectedWidth;
-        }
-        else
-        {
-            entry.WidthOverride = (int)WidthNumberBox.Value;
-        }
-
-        _suppressWidthEvents = false;
-
-        await LoadBitmapPreview(entry);
-    }
-
-    private async void ConvertButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_files.Count == 0 || string.IsNullOrEmpty(_outputDir))
-        {
-            return;
-        }
-
-        foreach (var file in _files)
-        {
-            file.Status = ExtractionStatus.Pending;
-        }
-
-        ConvertButton.IsEnabled = false;
-        ConversionProgress.Visibility = Visibility.Visible;
-        ConversionProgress.Value = 0;
-
-        using var scope = GlobalProgress.Begin("Converting bitmaps");
-
-        var stopwatch = Stopwatch.StartNew();
-        var filesProcessed = 0;
-        var entries = _files.ToList();
-        var outputPlans = BitmapOutputPathPlanner.Plan(
-            entries.Select(static entry => entry.Source.DisplayName).ToArray(),
-            _inputDir);
-        var totalFiles = entries.Count;
-        var outputDir = _outputDir;
-        var dispatcher = DispatcherQueue;
-
-        await Task.Run(() =>
-        {
-            for (var index = 0; index < entries.Count; index++)
-            {
-                var entry = entries[index];
-                dispatcher.TryEnqueue(() => entry.Status = ExtractionStatus.Processing);
-
-                var data = entry.Source.ReadBytes();
-                var result = BitmapFile.Convert(data, entry.FileName,
-                    entry.WidthOverride ?? entry.EffectiveWidth);
-
-                if (result.Success)
-                {
-                    var outputFile = Path.Combine(outputDir, outputPlans[index].RelativePngPath);
-                    // Mip-chain TIFFs also write their lower levels as
-                    // _mipN.png companions (the N64 exporter's convention).
-                    if (!BitmapOutputPathPlanner.IsInPlaceFileSystemOutput(entry.Source, outputFile))
-                    {
-                        BitmapFile.SavePngWithMipLevels(result, data, entry.FileName, outputFile);
-                    }
-                }
-
-                var status = result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
-                var processed = Interlocked.Increment(ref filesProcessed);
-                scope.Report(processed, totalFiles);
-
-                dispatcher.TryEnqueue(() =>
-                {
-                    entry.Status = status;
-                    ConversionProgress.Value = (double)processed / totalFiles * 100;
-                });
-            }
-        });
-
-        stopwatch.Stop();
-        ConversionProgress.Value = 100;
-        ConvertButton.IsEnabled = true;
-        MainWindow.Instance?.SetStatus($"Completed in {stopwatch.Elapsed.TotalSeconds:F2}s");
-    }
-
-    private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        var previousDebounceCts = _debounceCts;
-        if (previousDebounceCts != null)
-        {
-            _debounceCts = null;
-            await previousDebounceCts.CancelAsync();
-            previousDebounceCts.Dispose();
-        }
-
-        if (FilesListView.SelectedItem is RleFileEntry entry)
-        {
-            _suppressWidthEvents = true;
-
-            // Width detection/override only applies to headerless Neversoft
-            // formats; standard images carry their own dimensions.
-            var selfDescribed = BitmapFile.HasSelfDescribedDimensions(entry.FileName);
-            AutoWidthCheckbox.IsEnabled = !selfDescribed;
-
-            if (!selfDescribed && entry.WidthOverride.HasValue)
-            {
-                AutoWidthCheckbox.IsChecked = false;
-                WidthNumberBox.IsEnabled = true;
-                WidthNumberBox.Value = entry.WidthOverride.Value;
-            }
-            else
-            {
-                AutoWidthCheckbox.IsChecked = true;
-                WidthNumberBox.IsEnabled = false;
-                WidthNumberBox.Value = entry.DetectedWidth;
-            }
-
-            _suppressWidthEvents = false;
-
-            await LoadBitmapPreview(entry);
-        }
-        else
-        {
-            ClearPreview();
-        }
-    }
-
-    private async Task LoadBitmapPreview(RleFileEntry entry)
-    {
-        var previousPreviewCts = _previewCts;
-        if (previousPreviewCts != null)
-        {
-            _previewCts = null;
-            await previousPreviewCts.CancelAsync();
-            previousPreviewCts.Dispose();
-        }
-
-        var cts = new CancellationTokenSource();
-        _previewCts = cts;
-        // Snapshot the token before any await: tab teardown disposes _previewCts
-        // (this same object) mid-flight, and the CancellationTokenSource.Token
-        // GETTER throws ObjectDisposedException — the token struct stays safe.
-        var token = cts.Token;
-
-        BitmapPreview.SetLoading(true);
-        PreviewInfoText.Text = "";
-
-        var source = entry.Source;
-        var fileName = entry.FileName;
-        var width = entry.EffectiveWidth;
-
         try
         {
-            var result = await Task.Run(
-                () => BitmapFile.Convert(source.ReadBytes(), fileName, width),
-                token);
+            var selfDescribed = BitmapFile.HasSelfDescribedDimensions(entry.FileName);
+            AutoWidthCheckbox.IsEnabled = !selfDescribed;
+            AutoWidthCheckbox.IsChecked = selfDescribed || !entry.WidthOverride.HasValue;
+            WidthNumberBox.IsEnabled = !selfDescribed && entry.WidthOverride.HasValue;
+            WidthNumberBox.Value = entry.EffectiveWidth;
+        }
+        finally { _suppressWidthEvents = false; }
+        await PreviewAsync(entry, false);
+    }
 
-            if (token.IsCancellationRequested)
-            {
-                return;
-            }
+    /// <summary>Restores detected width or applies the current manual width to the focused image.</summary>
+    private async void AutoWidthCheckbox_Changed(object sender, RoutedEventArgs args)
+    {
+        if (_suppressWidthEvents || _focused is not { } entry)
+        {
+            return;
+        }
+        var automatic = AutoWidthCheckbox.IsChecked == true;
+        WidthNumberBox.IsEnabled = !automatic && AutoWidthCheckbox.IsEnabled;
+        entry.WidthOverride = automatic ? null : (int)Math.Clamp(WidthNumberBox.Value, 1, 1024);
+        _suppressWidthEvents = true;
+        try { WidthNumberBox.Value = entry.EffectiveWidth; }
+        finally { _suppressWidthEvents = false; }
+        await PreviewAsync(entry, false);
+    }
 
-            if (result.Success)
+    /// <summary>Debounces manual width changes through the same bounded preview scheduler.</summary>
+    private async void WidthNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_suppressWidthEvents || !double.IsFinite(args.NewValue) || _focused is not { } entry
+            || AutoWidthCheckbox.IsChecked == true)
+        {
+            return;
+        }
+        entry.WidthOverride = (int)Math.Clamp(args.NewValue, 1, 1024);
+        await PreviewAsync(entry, true);
+    }
+
+    /// <summary>Uses one shared decode worker and rejects obsolete width, selection and source results.</summary>
+    private async Task PreviewAsync(RleFileEntry entry, bool debounce)
+    {
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _preview is not { } preview)
+        {
+            return;
+        }
+        var width = entry.EffectiveWidth;
+        var widthKey = entry.WidthOverride.HasValue ? "BitmapBrowser.ManualDimensions" : "BitmapBrowser.AutoDimensions";
+        if (BitmapFile.HasSelfDescribedDimensions(entry.FileName))
+        {
+            widthKey = "BitmapBrowser.HeaderDimensions";
+        }
+        BitmapPreview.SetLoading(true);
+        LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");
+        try
+        {
+            await preview.RunOnContextAsync(async token =>
             {
-                var bitmap = result.RgbaPixels is { Length: > 0 }
-                    ? BitmapHelper.CreateFromRgba(result.Width, result.Height, result.RgbaPixels)
-                    : BitmapHelper.CreateFromRgb(result.Width, result.Height, result.RgbPixels);
-                BitmapPreview.SetSource(bitmap);
-                if (BitmapFile.HasSelfDescribedDimensions(fileName))
+                if (debounce)
                 {
-                    PreviewInfoText.Text = "Dimensions from file header";
+                    await Task.Delay(300, token);
+                }
+                return await Task.Run(() => BitmapFile.Convert(BitmapConversion.ReadBytes(entry.Source, token),
+                    entry.FileName, width), token);
+            }, result =>
+            {
+                if (!IsCurrent(source) || !ReferenceEquals(_focused, entry) || entry.EffectiveWidth != width)
+                {
+                    return;
+                }
+                if (result.Success)
+                {
+                    var bitmap = result.RgbaPixels is { Length: > 0 }
+                        ? BitmapHelper.CreateFromRgba(result.Width, result.Height, result.RgbaPixels)
+                        : BitmapHelper.CreateFromRgb(result.Width, result.Height, result.RgbPixels);
+                    BitmapPreview.SetSource(bitmap);
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, widthKey, result.Width, result.Height);
                 }
                 else
                 {
-                    PreviewInfoText.Text = entry.WidthOverride.HasValue
-                        ? "Manual width override"
-                        : "Width auto-detected";
+                    BitmapPreview.Clear();
+                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.BitmapPreviewFailed", result.ErrorMessage ?? "");
                 }
-            }
-            else
+            }, source.Snapshot.CancellationToken);
+        }
+        catch (Exception error)
+        {
+            if (IsCurrent(source) && ReferenceEquals(_focused, entry) && entry.EffectiveWidth == width)
             {
                 BitmapPreview.Clear();
-                PreviewInfoText.Text = result.ErrorMessage ?? "Failed to decode";
+                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.BitmapPreviewFailed", error.Message);
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Superseded by a newer selection or torn down mid-decode.
         }
     }
 
-    private async void WidthNumberBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    /// <summary>Preserves the original convert-all action under shared exclusive admission.</summary>
+    private async void ConvertButton_Click(object sender, RoutedEventArgs args) =>
+        await _conversion.RunAsync(() => ConvertAsync(false));
+
+    /// <summary>Converts checked inputs even when a search currently hides them.</summary>
+    private async void ConvertChecked_Click(object sender, RoutedEventArgs args) =>
+        await _conversion.RunAsync(() => ConvertAsync(true));
+
+    /// <summary>Captures options and output names once, then runs shared ordered processing with partial failure reporting.</summary>
+    private async Task ConvertAsync(bool checkedOnly)
     {
-        if (_suppressWidthEvents)
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _outputDir.Length == 0)
         {
             return;
         }
-
-        if (double.IsNaN(args.NewValue))
+        var entries = checkedOnly ? _browser.CaptureChecked().ToArray() : _files.ToArray();
+        if (entries.Length == 0)
         {
             return;
         }
-
-        if (FilesListView.SelectedItem is not RleFileEntry entry)
+        // Include unchecked PNGs in reservations so in-place conversion cannot replace an authored source.
+        var plans = BitmapOutputPathPlanner.Plan(_files.Select(entry => entry.Source.DisplayName).ToArray(), _inputDir);
+        var paths = _files.Select((entry, index) => (entry, plans[index].RelativePngPath))
+            .ToDictionary(item => item.entry, item => item.RelativePngPath);
+        var requests = entries.Select(entry => new BitmapConversionRequest(entry.Source, entry.EffectiveWidth,
+            Path.Combine(_outputDir, paths[entry]))).ToArray();
+        await RetireFailedJobLeasesAsync();
+        if (!IsCurrent(source) || !_sourceReady)
         {
             return;
         }
-
-        if (AutoWidthCheckbox.IsChecked == true)
+        var lease = source.AcquireLease();
+        using var cancellation = new CancellationTokenSource();
+        _conversionCts = cancellation;
+        var token = cancellation.Token;
+        var generation = ++_conversionGeneration;
+        foreach (var entry in entries)
         {
-            return;
+            entry.Status = ExtractionStatus.Pending;
+            entry.ConversionError = "";
         }
-
-        entry.WidthOverride = (int)args.NewValue;
-
-        var previousDebounceCts = _debounceCts;
-        if (previousDebounceCts != null)
-        {
-            _debounceCts = null;
-            await previousDebounceCts.CancelAsync();
-            previousDebounceCts.Dispose();
-        }
-
-        var cts = new CancellationTokenSource();
-        _debounceCts = cts;
-        var token = cts.Token;
-
+        ConversionProgress.Visibility = Visibility.Visible;
+        ConversionProgress.Value = 0;
+        using var scope = GlobalProgress.Begin(MainWindow.Instance?.Localization.Language.Catalog.GetString("BitmapBrowser.Converting") ?? "Converting bitmaps");
+        var stopwatch = Stopwatch.StartNew();
+        var processed = 0;
+        var failures = 0;
+        Exception? operationFailure = null;
         try
         {
-            await Task.Delay(300, token);
-            if (!token.IsCancellationRequested)
+            var operation = new SequentialOperation<BitmapConversionRequest, BitmapConversionOutcome>(new BitmapConversionOperation());
+            var request = new SequentialOperationRequest<BitmapConversionRequest, BitmapConversionOutcome>(requests,
+                starting: (index, _) => DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (IsCurrent(source) && _conversionGeneration == generation)
+                    {
+                        entries[index].Status = ExtractionStatus.Processing;
+                    }
+                }),
+                completed: item =>
+                {
+                    var done = Interlocked.Increment(ref processed);
+                    if (!item.Result.Success)
+                    {
+                        Interlocked.Increment(ref failures);
+                    }
+                    scope.Report(done, entries.Length);
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (!IsCurrent(source) || _conversionGeneration != generation)
+                        {
+                            return;
+                        }
+                        entries[item.Index].Status = item.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                        entries[item.Index].ConversionError = item.Result.ErrorMessage ?? "";
+                        ConversionProgress.Value = 100.0 * done / entries.Length;
+                    });
+                });
+            await Task.Run(() => operation.ExecuteAsync(request, token), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Completed outputs remain valid. */ }
+        catch (Exception error) { operationFailure = error; }
+        finally
+        {
+            _conversionCts = null;
+            try { await lease.DisposeAsync(); }
+            catch (Exception error)
             {
-                await LoadBitmapPreview(entry);
+                _failedJobLeases.Add(lease);
+                operationFailure = operationFailure is null ? error : new AggregateException(operationFailure, error);
             }
         }
-        catch (TaskCanceledException)
+        if (operationFailure is not null)
         {
-            // Debounce cancelled — newer value incoming
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(operationFailure);
+        }
+        if (IsCurrent(source))
+        {
+            MainWindow.Instance?.SetLocalizedStatus(
+                token.IsCancellationRequested ? "Status.BitmapConversionCancelled" : "Status.BitmapConversionCompleted",
+                processed, failures, stopwatch.Elapsed.TotalSeconds);
         }
     }
 
-    private void ClearPreview()
+    /// <summary>Cancels the active conversion independently of browser navigation.</summary>
+    private void CancelButton_Click(object sender, RoutedEventArgs args) => _conversionCts?.Cancel();
+
+    /// <summary>Retries failed input cleanup without losing the original lease handle.</summary>
+    private async Task RetireFailedJobLeasesAsync()
     {
-        _previewCts?.Cancel();
-        _previewCts?.Dispose();
-        _previewCts = null;
-        BitmapPreview.Clear();
-        PreviewInfoText.Text = "";
+        List<Exception> failures = [];
+        foreach (var lease in _failedJobLeases.ToArray())
+        {
+            try { await lease.DisposeAsync(); _failedJobLeases.Remove(lease); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Bitmap conversion input cleanup failed.", failures);
+        }
     }
 
-    private void BitmapConverterTab_Unloaded(object sender, RoutedEventArgs e)
+    /// <summary>Starts observed shutdown for callers that cannot await it.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
+
+    /// <summary>Stops admission and retains a retryable shutdown until all accepted work has drained.</summary>
+    public ValueTask DisposeAsync()
     {
-        Dispose();
+        if (_disposeTask is null || _disposeTask.IsFaulted)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Observes shutdown failures for legacy synchronous callers.</summary>
+    private async Task ObserveDisposalAsync()
+    {
+        try { await DisposeAsync(); }
+        catch (Exception error) { Trace.TraceError("Bitmap browser shutdown failed: {0}", error); }
+    }
+
+    /// <summary>Visits all cleanup owners and completes the marker already visible to reentrant callers.</summary>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        _disposed = true;
+        Loaded -= BitmapConverterTab_Loaded;
+        Unloaded -= BitmapConverterTab_Unloaded;
+        _browser.PreviewRequested -= Browser_PreviewRequested;
+        _browser.ChecksChanged -= Browser_ChecksChanged;
+        List<Exception> failures = [];
+        try
+        {
+            if (_conversionCts is { } cancellation)
+            {
+                await cancellation.CancelAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        var conversionDrain = _conversion.DisposeAsync();
+        try { await ResetExploreAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await conversionDrain; }
+        catch (Exception error) { failures.Add(error); }
+        try { await RetireFailedJobLeasesAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await _browser.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Bitmap browser shutdown failed.", failures));
+        }
     }
 }

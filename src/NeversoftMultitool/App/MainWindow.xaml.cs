@@ -109,13 +109,16 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
+        RleBitmapTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
         {
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
                 TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
                 TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync),
-            ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync),
+            ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync,
+                RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync,
+                RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync),
             ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync,
                 AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync,
                 AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync),
@@ -168,7 +171,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
         var textureDisposal = TextureTabContent.DisposeAsync();
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
-        IDisposable[] panes = [RleBitmapTabContent, MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
+        var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
+        IDisposable[] panes = [MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
             ArchiveExtractorTabContent, UnpackTabContent];
         foreach (var pane in panes)
         {
@@ -200,6 +204,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try
         {
             await audioDisposal;
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
+        try
+        {
+            await bitmapDisposal;
         }
         catch (Exception exception)
         {

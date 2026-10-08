@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Assets;
 
 namespace NeversoftMultitool;
 
@@ -6,9 +7,20 @@ public class RleFileEntry : BaseFileEntry
 {
     private int _detectedWidth = 512;
     private int? _widthOverride;
+    private string _conversionError = "";
 
     public required string FileName { get; init; }
     public required AssetSource Source { get; init; }
+
+    /// <summary>Exact source and occurrence identity captured by the window-owned scan.</summary>
+    public AssetReference? Reference { get; init; }
+
+    /// <summary>Per-input conversion failure, retained for accessible metadata without discarding successful outputs.</summary>
+    public string ConversionError
+    {
+        get => _conversionError;
+        set { _conversionError = value; OnPropertyChanged(); }
+    }
 
     /// <summary>Display path relative to the browsed root ("archive.wad::frame.rle" for archive sources).</summary>
     public string RelativePath { get; init; } = "";

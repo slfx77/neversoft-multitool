@@ -126,10 +126,25 @@ public static class BitmapFile
     /// </summary>
     public static int SavePngWithMipLevels(
         RleConversionResult result, byte[] data, string name, string outputPath)
+        => SavePngWithMipLevels(result, data, name, outputPath, CancellationToken.None);
+
+    /// <summary>Writes the existing top image and mip outputs with cancellation between each synchronous codec step.</summary>
+    /// <param name="result">The successfully decoded top image.</param>
+    /// <param name="data">The original encoded input used to decode stored TIFF levels.</param>
+    /// <param name="name">The original source name selecting the existing decoder.</param>
+    /// <param name="outputPath">The planned output filename for the top PNG.</param>
+    /// <param name="cancellationToken">Cancels before and after each decode or PNG write; complete earlier outputs remain.</param>
+    /// <returns>The count of complete outputs, excluding damaged lower levels skipped by the existing policy.</returns>
+    public static int SavePngWithMipLevels(
+        RleConversionResult result, byte[] data, string name, string outputPath,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         SavePng(result, outputPath);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var levels = IsStandardExtension(name) ? GetStandardLevelCount(data, name) : 1;
+        cancellationToken.ThrowIfCancellationRequested();
         if (levels <= 1)
         {
             return 1;
@@ -140,15 +155,22 @@ public static class BitmapFile
         var written = 1;
         for (var level = 1; level < levels; level++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 using var image = DecodeStandardLevel(data, name, level);
+                cancellationToken.ThrowIfCancellationRequested();
                 var rgba = new byte[image.Width * image.Height * 4];
                 image.CopyPixelDataTo(rgba);
+                cancellationToken.ThrowIfCancellationRequested();
                 ImageWriter.WritePng(
                     Path.Combine(directory, $"{stem}_mip{level}.png"),
                     image.Width, image.Height, rgba);
                 written++;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -157,6 +179,7 @@ public static class BitmapFile
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return written;
     }
 
