@@ -34,7 +34,7 @@ internal sealed class Vid1VideoStream
     /// <summary>Gets the existing classification, including original-basename overrides.</summary>
     internal Vid1VideoVariant Variant { get; }
 
-    /// <summary>Gets whether HEAD contains audio; an unsupported or malformed soundtrack is not classified as absent.</summary>
+    /// <summary>Gets playback's complete HEAD audio presence; conversion-mode callers probe audio independently instead.</summary>
     internal bool HasAudio { get; }
 
     /// <summary>Checks container extents and bounded frame prefixes without loading compressed frame bodies.</summary>
@@ -48,6 +48,31 @@ internal sealed class Vid1VideoStream
     internal static Vid1VideoStream Open(Stream source, string? sourceName,
         CancellationToken cancellationToken = default)
     {
+        return OpenCore(source, sourceName, inspectAudioHeader: true, cancellationToken);
+    }
+
+    /// <summary>Indexes video with the eager converter's first-VIDH admission policy for optional HEAD data.</summary>
+    /// <param name="source">Borrowed readable, seekable input retained throughout conversion.</param>
+    /// <param name="sourceName">Original filename used by variant classification.</param>
+    /// <param name="cancellationToken">Cancels bounded metadata and frame-prefix reads.</param>
+    /// <returns>The complete video index; HasAudio is intentionally not an audio-presence contract in this mode.</returns>
+    /// <remarks>Conversion probes audio separately through its existing parser. Damaged optional HEAD children after
+    /// the first valid VIDH do not turn an otherwise valid legacy video-only conversion into a failure.</remarks>
+    internal static Vid1VideoStream OpenForVideoConversion(Stream source, string? sourceName,
+        CancellationToken cancellationToken = default)
+    {
+        return OpenCore(source, sourceName, inspectAudioHeader: false, cancellationToken);
+    }
+
+    /// <summary>Shares input validation and bounded indexing across explicit playback and conversion HEAD policies.</summary>
+    /// <param name="source">The borrowed stable input cursor.</param>
+    /// <param name="sourceName">Original filename for variant precedence.</param>
+    /// <param name="inspectAudioHeader">Whether all HEAD children must be checked to establish audio presence.</param>
+    /// <param name="cancellationToken">Cancellation for indexing and each bounded read.</param>
+    /// <returns>The indexed video metadata without retaining packet bodies.</returns>
+    private static Vid1VideoStream OpenCore(Stream source, string? sourceName, bool inspectAudioHeader,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(source);
         if (!source.CanRead || !source.CanSeek)
         {
@@ -56,7 +81,7 @@ internal sealed class Vid1VideoStream
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return Scan(source, sourceName, cancellationToken);
+            return Scan(source, sourceName, inspectAudioHeader, cancellationToken);
         }
         catch (EndOfStreamException error)
         {
@@ -110,9 +135,10 @@ internal sealed class Vid1VideoStream
     /// <summary>Builds descriptors incrementally from validated frames, never allocating from a declared frame count.</summary>
     /// <param name="source">Stable borrowed input cursor.</param>
     /// <param name="sourceName">Original name for variant precedence.</param>
+    /// <param name="inspectAudioHeader">Whether the complete HEAD is required, or the first valid VIDH ends header admission.</param>
     /// <param name="token">Cancellation for every header read and census step.</param>
     /// <returns>A complete index with inherited state but no compressed packet bodies.</returns>
-    private static Vid1VideoStream Scan(Stream source, string? sourceName, CancellationToken token)
+    private static Vid1VideoStream Scan(Stream source, string? sourceName, bool inspectAudioHeader, CancellationToken token)
     {
         var length = source.Length;
         var root = Vid1PosterReader.ReadChunk(source, 0, length, token);
@@ -125,7 +151,7 @@ internal sealed class Vid1VideoStream
         {
             throw new InvalidDataException("VID1 HEAD chunk is missing or truncated.");
         }
-        var (header, hasAudio) = ReadHeader(source, head, token);
+        var (header, hasAudio) = ReadHeader(source, head, inspectAudioHeader, token);
         var classifier = new Vid1VariantClassifier(sourceName);
         List<Vid1IndexedVideoFrame> frames = [];
         int? points = null;
@@ -179,13 +205,14 @@ internal sealed class Vid1VideoStream
         return new Vid1VideoStream(source, length, header, classifier.Variant, hasAudio, frames);
     }
 
-    /// <summary>Uses the first VIDH field parser and checks every HEAD child to distinguish absent audio from malformed audio.</summary>
+    /// <summary>Uses the first VIDH parser, optionally checking all HEAD children for playback audio-presence admission.</summary>
     /// <param name="source">Stable borrowed input cursor.</param>
     /// <param name="head">Validated HEAD container extent.</param>
+    /// <param name="inspectAudioHeader">Whether optional children after VIDH are inspected for playback audio presence.</param>
     /// <param name="token">Cancellation before each bounded header or padding read.</param>
     /// <returns>The original video metadata and whether an AUDH child is present.</returns>
     private static (Vid1VideoHeader Header, bool HasAudio) ReadHeader(Stream source, Vid1PosterChunk head,
-        CancellationToken token)
+        bool inspectAudioHeader, CancellationToken token)
     {
         Vid1VideoHeader? header = null;
         var hasAudio = false;
@@ -210,6 +237,10 @@ internal sealed class Vid1VideoStream
                 var prefix = new byte[0x20];
                 Vid1PosterReader.ReadAt(source, child.Offset, prefix, token);
                 header = Vid1VideoFile.ReadPosterHeader(prefix);
+                if (!inspectAudioHeader)
+                {
+                    return (header, false);
+                }
             }
             offset = child.End;
         }

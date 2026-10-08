@@ -319,7 +319,7 @@ public class Vid1DecoderTests(TestPaths paths)
         var before = GC.GetAllocatedBytesForCurrentThread();
         var sw = Stopwatch.StartNew();
         var decoded = 0;
-        while (decoded < frameLimit && provider.TryDecodeNextFrame(destination, out _))
+        while (decoded < frameLimit && provider.TryDecodeNextFrame(destination, out _, TestContext.Current.CancellationToken))
         {
             sink.Write(destination, 0, destination.Length);
             decoded++;
