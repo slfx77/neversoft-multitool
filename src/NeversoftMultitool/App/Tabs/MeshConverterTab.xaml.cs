@@ -1,4 +1,7 @@
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Direct3D12;
+using Slfx77.Multitool.WinUI.Workflows;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Text;
@@ -52,6 +55,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private bool _disposed;
     private Task? _disposeTask;
     private MeshConverterTabPreview? _preview;
+    private BrowserSnapshot? _previewSnapshot;
+    private readonly long _previewVisibilityToken;
     private CancellationTokenSource? _scanCts;
     private bool _suppressAnimationSelectionChanged;
     private MeshFileEntry? _visibilityEntry;
@@ -63,6 +68,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     public MeshConverterTab()
     {
         InitializeComponent();
+        _previewVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty,
+            static (owner, _) => ((MeshConverterTab)owner).UpdatePreviewActivity());
         FilesListView.ItemsSource = _items;
 
         _animPanel = new MeshConverterTabAnimationPanel(
@@ -119,9 +126,36 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             ContentColumnsGrid, FileListColumn, ViewerColumn, SidePanelColumn);
     }
 
+    /// <summary>Injects the existing window's graphics and presentation services into the retained model preview.</summary>
+    /// <param name="graphics">The window graphics owner, released only after this pane retires.</param>
+    /// <param name="window">The owning window's localization, status and diagnostics.</param>
+    internal void ConfigureNativePreview(Direct3D12Graphics graphics, IWindowWorkflowServices window)
+    {
+        if (_preview is not null)
+        {
+            throw new InvalidOperationException("Model preview is already configured.");
+        }
+        _preview = new MeshConverterTabPreview(ModelViewer, NativeModelHost, graphics, window, () => _previewSnapshot);
+        _preview.PreviewChanged += ModelViewer_ModelLoaded;
+        UpdatePreviewActivity();
+    }
+
+    /// <summary>Binds source identity even when Levels already populated the shared mesh catalog.</summary>
+    /// <param name="snapshot">The existing window source, never a newly created session.</param>
+    /// <param name="isArchive">Archive previews retain compatibility until their exact occurrence ownership is adopted.</param>
+    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool isArchive) =>
+        _previewSnapshot = isArchive ? null : snapshot;
+
+    /// <summary>Stops the native presentation when navigation hides this retained pane.</summary>
+    private void UpdatePreviewActivity() => _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible);
+
+    /// <summary>Whether the window can safely release the graphics borrowed by this pane.</summary>
+    internal bool NativeResourcesRetired => _preview?.NativeResourcesRetired != false;
+
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
     internal Task ResetExploreAsync()
     {
+        _previewSnapshot = null;
         _scanCts?.Cancel();
         return _preview?.ClearAsync() ?? Task.CompletedTask;
     }
@@ -156,6 +190,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         List<Exception> failures = [];
         UserSettings.Changed -= OnUserSettingsChanged;
         ModelViewer.ModelLoaded -= ModelViewer_ModelLoaded;
+        UnregisterPropertyChangedCallback(VisibilityProperty, _previewVisibilityToken);
+        if (_preview is not null)
+        {
+            _preview.PreviewChanged -= ModelViewer_ModelLoaded;
+        }
         _xbxSkeletonGeneration++;
         try { CancelPendingXbxSkeletonLoad(); }
         catch (Exception error) { failures.Add(error); }
@@ -206,8 +245,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     }
 
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
-    internal async Task LoadExploreFolderAsync(string path)
+    internal Task LoadExploreFolderAsync(string path) => LoadExploreFolderAsync(path, null);
+
+    /// <summary>Retains the exact folder generation for directly prepared, source-bound native previews.</summary>
+    /// <param name="path">The folder already opened by Explore.</param>
+    /// <param name="snapshot">Its borrowed current snapshot, or null for a legacy independent caller.</param>
+    internal async Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot)
     {
+        _previewSnapshot = snapshot;
         InputPathText.Text = path;
         await RunRecursiveScan(path);
     }
@@ -226,6 +271,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
     internal async Task LoadExploreArchiveAsync(string path)
     {
+        _previewSnapshot = null;
         InputPathText.Text = path;
 
         await CancelInFlightScan();
@@ -297,7 +343,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 var proceed = await ScanSummaryDialog.ShowIfNeeded(
                     XamlRoot,
                     scanSummary.SupportedCount,
-                    [.. scanSummary.UnsupportedFiles]);
+                    [.. scanSummary.UnsupportedFiles], token);
                 if (!proceed)
                 {
                     MainWindow.Instance?.SetStatus("Scan cancelled");
@@ -1394,7 +1440,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        await ModelViewer.SetWireframeEnabledAsync(WireframeToggle.IsOn);
+        if (_preview is not null)
+        {
+            await _preview.SetWireframeAsync(WireframeToggle.IsOn);
+        }
+        else
+        {
+            await ModelViewer.SetWireframeEnabledAsync(WireframeToggle.IsOn);
+        }
     }
 
     /// <summary>
@@ -1949,7 +2002,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
 
-        var hasGlb = ModelViewer.LastGlbBytes != null;
+        var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes != null;
         var checkedCount = _items.Count(i => i.IsChecked);
         RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
         RenderGifButton.IsEnabled = (hasGlb && ModelViewer.HasAnimations) || checkedCount > 1;
@@ -1958,7 +2011,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private async void RenderPng_Click(object sender, RoutedEventArgs e)
     {
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
-        var previewGlb = ModelViewer.LastGlbBytes;
         var selectedEntry = FilesListView.SelectedItem as MeshFileEntry;
         var visibilityOverrides = selectedEntry == null
             ? null
@@ -1988,6 +2040,22 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
                 WorldzoneTimeOfDay.Day, 1f,
                 selectedEntry, visibilityOverrides,
                 includeLevelObjects: true);
+            return;
+        }
+
+        byte[]? previewGlb;
+        try { previewGlb = _preview is not null ? await _preview.GetCaptureGlbAsync() : ModelViewer.LastGlbBytes; }
+        catch (OperationCanceledException) { return; }
+        catch (Exception error)
+        {
+            if (!_disposed && ReferenceEquals(FilesListView.SelectedItem, selectedEntry))
+            {
+                MainWindow.Instance?.SetLocalizedStatus("Status.ModelCapturePreparationFailed", error.Message);
+            }
+            return;
+        }
+        if (_disposed || !ReferenceEquals(FilesListView.SelectedItem, selectedEntry))
+        {
             return;
         }
 

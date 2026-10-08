@@ -10,6 +10,8 @@ namespace NeversoftMultitool;
 /// <param name="ResetAsync">Stops and drains source-dependent presentation before resetting the view.</param>
 /// <param name="LoadFolderWithSnapshot">Optional folder adapter receiving the window's leased snapshot.</param>
 /// <param name="LoadArchiveWithSnapshot">Optional archive adapter receiving the same owner used by Explore.</param>
+/// <param name="BindSource">Binds the current borrowed source and archive kind even when another pane already populated a shared catalog.</param>
 internal sealed record ExploreView(UserControl Content, Func<string, Task> LoadFolder, Func<string, Task> LoadArchive,
     Func<Task> ResetAsync, Func<string, BrowserSnapshot, Task>? LoadFolderWithSnapshot = null,
-    Func<string, BrowserSnapshot, Task>? LoadArchiveWithSnapshot = null);
+    Func<string, BrowserSnapshot, Task>? LoadArchiveWithSnapshot = null,
+    Action<BrowserSnapshot?, bool>? BindSource = null);

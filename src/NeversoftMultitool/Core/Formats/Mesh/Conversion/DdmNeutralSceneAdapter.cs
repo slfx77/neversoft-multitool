@@ -11,7 +11,24 @@ internal static class DdmNeutralSceneAdapter
 {
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
     internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
-        out string? unsupportedReason, CancellationToken cancellationToken)
+        out string? unsupportedReason, CancellationToken cancellationToken) =>
+        TryAdapt(document, out scene, out unsupportedReason, false, cancellationToken);
+
+    /// <summary>Prepares ordinary opaque DDM geometry for direct native rendering, including the existing normal treatment.</summary>
+    /// <param name="document">The stable parsed source; its vertices and materials remain unchanged.</param>
+    /// <param name="scene">An owned neutral snapshot when both geometry and preview capabilities are supported.</param>
+    /// <param name="unsupportedReason">The capability requiring the compatibility viewer, or null on success.</param>
+    /// <param name="cancellationToken">Cancels admission, normal aggregation and copying.</param>
+    /// <returns>True when a complete direct-preview snapshot was produced.</returns>
+    /// <exception cref="OperationCanceledException">Preparation was canceled.</exception>
+    internal static bool TryAdaptForNativePreview(ModelDocument document,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken) =>
+        TryAdapt(document, out scene, out unsupportedReason, true, cancellationToken);
+
+    /// <summary>Copies one admitted scene, smoothing only direct-preview copies while preserving the export boundary.</summary>
+    private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
+        out string? unsupportedReason, bool forNativePreview, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
@@ -21,6 +38,14 @@ internal static class DdmNeutralSceneAdapter
         if (unsupportedReason is not null)
         {
             return false;
+        }
+        if (forNativePreview)
+        {
+            unsupportedReason = NativePreviewUnsupportedReason(document, cancellationToken);
+            if (unsupportedReason is not null)
+            {
+                return false;
+            }
         }
 
         var images = new List<SceneImage>(document.Textures.Count);
@@ -55,10 +80,13 @@ internal static class DdmNeutralSceneAdapter
         {
             cancellationToken.ThrowIfCancellationRequested();
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
-            foreach (var primitive in mesh.Primitives)
+            var smoothing = forNativePreview && !document.PreserveVertexNormals
+                ? DdmNormalSmoothing.Create(mesh, document.Materials.Count, cancellationToken) : null;
+            for (var primitiveIndex = 0; primitiveIndex < mesh.Primitives.Count; primitiveIndex++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var vertices = Vertices(primitive, cancellationToken);
+                var primitive = mesh.Primitives[primitiveIndex];
+                var vertices = Vertices(primitive, primitiveIndex, smoothing, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : fallbackIndex;
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
@@ -84,68 +112,51 @@ internal static class DdmNeutralSceneAdapter
         {
             cancellationToken.ThrowIfCancellationRequested();
             var mesh = document.Meshes[meshIndex];
-            // The native MeshBuilder combines primitives using the same material, then
-            // welds complete vertex values before the existing normal smoother runs.
-            var materialGroups = mesh.Primitives.Select((primitive, index) => (Primitive: primitive, Index: index))
-                .GroupBy(item => (uint)item.Primitive.MaterialIndex < (uint)document.Materials.Count
-                    ? item.Primitive.MaterialIndex : -1);
-            foreach (var materialGroup in materialGroups)
+            var smoothing = DdmNormalSmoothing.Create(mesh, document.Materials.Count, cancellationToken);
+            for (var primitiveIndex = 0; primitiveIndex < mesh.Primitives.Count; primitiveIndex++)
             {
-                var unique = new HashSet<ModelVertex>();
-                var sums = new Dictionary<(int X, int Y, int Z), (Vector3 Sum, int Count)>();
-                foreach (var primitive in materialGroup.Select(static item => item.Primitive))
+                cancellationToken.ThrowIfCancellationRequested();
+                var primitive = mesh.Primitives[primitiveIndex];
+                var accessor = model.LogicalMeshes[meshIndex].Primitives[primitiveIndex].GetVertexAccessor("NORMAL");
+                var normals = accessor.AsVector3Array();
+                for (var index = 0; index < primitive.Vertices.Length; index++)
                 {
-                    for (var corner = 0; corner < primitive.Indices.Length; corner++)
+                    if ((index & 1023) == 0)
                     {
-                        if ((corner & 1023) == 0)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                        }
-                        var vertex = primitive.Vertices[primitive.Indices[corner]];
-                        if (!unique.Add(vertex))
-                        {
-                            continue;
-                        }
-                        var key = SmoothingPosition(vertex.Position);
-                        sums.TryGetValue(key, out var group);
-                        sums[key] = (group.Sum + vertex.Normal, group.Count + 1);
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                    if (smoothing.TryGetNormal(primitiveIndex, primitive.Vertices[index].Position, out var normal))
+                    {
+                        normals[index] = normal;
                     }
                 }
-                var averages = new Dictionary<(int X, int Y, int Z), Vector3>();
-                foreach (var (key, group) in sums)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var length = group.Sum.Length();
-                    if (group.Count > 1 && length > 0.001f)
-                    {
-                        averages.Add(key, group.Sum / length);
-                    }
-                }
-                foreach (var item in materialGroup)
-                {
-                    var accessor = model.LogicalMeshes[meshIndex].Primitives[item.Index].GetVertexAccessor("NORMAL");
-                    var normals = accessor.AsVector3Array();
-                    for (var index = 0; index < item.Primitive.Vertices.Length; index++)
-                    {
-                        if ((index & 1023) == 0)
-                        {
-                            cancellationToken.ThrowIfCancellationRequested();
-                        }
-                        if (averages.TryGetValue(SmoothingPosition(item.Primitive.Vertices[index].Position), out var normal))
-                        {
-                            normals[index] = normal;
-                        }
-                    }
-                    accessor.UpdateBounds();
-                }
+                accessor.UpdateBounds();
             }
         }
     }
 
-    /// <summary>Uses the existing native smoother's 1/1024-unit position groups and midpoint rounding.</summary>
-    private static (int X, int Y, int Z) SmoothingPosition(Vector3 position) =>
-        ((int)MathF.Round(position.X * 1024f), (int)MathF.Round(position.Y * 1024f),
-            (int)MathF.Round(position.Z * 1024f));
+    /// <summary>Retains unresolved textures and active DDM blend effects on the compatibility viewer without restricting exports.</summary>
+    private static string? NativePreviewUnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
+    {
+        foreach (var material in document.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var metadata in material.NativeMetadata.OfType<DdmBlendRenderMetadata>())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (metadata.BlendMode != 0)
+                {
+                    return "DDM blend effects retain the compatibility viewer.";
+                }
+                if (!string.IsNullOrWhiteSpace(metadata.TextureName) &&
+                    (material.TextureIndex is not { } textureIndex || (uint)textureIndex >= (uint)document.Textures.Count))
+                {
+                    return "An unresolved named DDM texture retains the compatibility viewer.";
+                }
+            }
+        }
+        return null;
+    }
 
     /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
     private static string? UnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
@@ -262,7 +273,8 @@ internal static class DdmNeutralSceneAdapter
     }
 
     /// <summary>Copies exact vertex values while allowing cancellation during large source enumerations.</summary>
-    private static IEnumerable<SceneVertex> Vertices(ModelPrimitive primitive, CancellationToken cancellationToken)
+    private static IEnumerable<SceneVertex> Vertices(ModelPrimitive primitive, int primitiveIndex,
+        DdmNormalSmoothing? smoothing, CancellationToken cancellationToken)
     {
         for (var index = 0; index < primitive.Vertices.Length; index++)
         {
@@ -271,7 +283,9 @@ internal static class DdmNeutralSceneAdapter
                 cancellationToken.ThrowIfCancellationRequested();
             }
             var vertex = primitive.Vertices[index];
-            yield return new SceneVertex(vertex.Position, vertex.Normal, vertex.Color, vertex.TexCoord);
+            var normal = smoothing is not null && smoothing.TryGetNormal(primitiveIndex, vertex.Position, out var smoothed)
+                ? smoothed : vertex.Normal;
+            yield return new SceneVertex(vertex.Position, normal, vertex.Color, vertex.TexCoord);
         }
     }
 

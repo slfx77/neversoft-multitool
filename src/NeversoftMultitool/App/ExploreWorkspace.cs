@@ -412,6 +412,11 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             "maps" => "Levels",
             _ => _selectedAsset
         };
+        // Models and Levels share a catalog, but each preview still needs this exact source generation.
+        foreach (var pane in _views.Values)
+        {
+            pane.BindSource?.Invoke(_session.Current, _archive);
+        }
         var group = tag is "Levels" or "MeshConverter" ? "meshes" : tag;
         if (_loaded.Contains(group))
         {
