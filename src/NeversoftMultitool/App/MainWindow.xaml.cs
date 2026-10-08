@@ -96,7 +96,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         VideoConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         _exploreWorkspace = new ExploreWorkspace(this, NativeContentGrid, new Dictionary<string, ExploreView>
         {
-            ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync),
+            ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
+                TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
+                TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync),
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync),
             ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync),
             ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
@@ -146,25 +148,64 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         NavView.SelectionChanged -= NavView_SelectionChanged;
         List<Exception> failures = [];
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
-        IDisposable[] panes = [AudioConverterTabContent, TextureTabContent,
+        var textureDisposal = TextureTabContent.DisposeAsync();
+        IDisposable[] panes = [AudioConverterTabContent,
             RleBitmapTabContent, MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
             ArchiveExtractorTabContent, UnpackTabContent];
         foreach (var pane in panes)
         {
-            try { pane.Dispose(); }
-            catch (Exception exception) { failures.Add(exception); }
+            try
+            {
+                pane.Dispose();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
         }
-        try { await videoDisposal; }
-        catch (Exception exception) { failures.Add(exception); }
+        try
+        {
+            await videoDisposal;
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
+        try
+        {
+            await textureDisposal;
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
         if (_exploreWorkspace is not null)
         {
-            try { await _exploreWorkspace.DisposeAsync(); }
-            catch (Exception exception) { failures.Add(exception); }
+            try
+            {
+                await _exploreWorkspace.DisposeAsync();
+            }
+            catch (Exception exception)
+            {
+                failures.Add(exception);
+            }
         }
-        try { _windowChrome?.Dispose(); }
-        catch (Exception exception) { failures.Add(exception); }
-        try { Localization.Dispose(); }
-        catch (Exception exception) { failures.Add(exception); }
+        try
+        {
+            _windowChrome?.Dispose();
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
+        try
+        {
+            Localization.Dispose();
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
         if (failures.Count > 0)
         {
             throw new AggregateException("Window owner cleanup failed.", failures);

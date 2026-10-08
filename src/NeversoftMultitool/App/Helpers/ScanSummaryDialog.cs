@@ -16,11 +16,19 @@ public static class ScanSummaryDialog
     ///     Shows the dialog if there are unsupported files. Returns true to continue, false to cancel.
     ///     If no unsupported files, returns true immediately (no dialog shown).
     /// </summary>
+    /// <param name="xamlRoot">The retained window root hosting the dialog.</param>
+    /// <param name="supportedCount">The count of supported entries from this scan.</param>
+    /// <param name="unsupportedFiles">Unsupported entries and their format-specific reasons.</param>
+    /// <param name="cancellationToken">Dismisses the dialog when its scan or window is retired.</param>
+    /// <returns>Whether the still-current scan was accepted.</returns>
+    /// <exception cref="OperationCanceledException">The scan was already canceled before dialog admission.</exception>
     public static async Task<bool> ShowIfNeeded(
         XamlRoot xamlRoot,
         int supportedCount,
-        IReadOnlyList<UnsupportedFile> unsupportedFiles)
+        IReadOnlyList<UnsupportedFile> unsupportedFiles,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedFiles.Count == 0)
         {
             return true;
@@ -93,8 +101,10 @@ public static class ScanSummaryDialog
             XamlRoot = xamlRoot
         };
 
+        var dispatcher = dialog.DispatcherQueue;
+        using var registration = cancellationToken.Register(() => dispatcher.TryEnqueue(dialog.Hide));
         var result = await dialog.ShowAsync();
-        return result == ContentDialogResult.Primary;
+        return !cancellationToken.IsCancellationRequested && result == ContentDialogResult.Primary;
     }
 
     public record UnsupportedFile(string FileName, string Reason);
