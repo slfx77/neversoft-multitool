@@ -74,7 +74,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (ffmpegPath, _, audioPaths, stagePath, _, cancellationToken,
+                (ffmpegPath, _, _, audioPaths, stagePath, _, cancellationToken,
                     out error) =>
                 {
                     Assert.Equal("synthetic-ffmpeg", ffmpegPath);
@@ -119,7 +119,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (ffmpegPath, _, audioPaths, stagePath, _, cancellationToken,
+                (ffmpegPath, _, _, audioPaths, stagePath, _, cancellationToken,
                     out error) =>
                 {
                     Assert.Equal("synthetic-ffmpeg", ffmpegPath);
@@ -160,7 +160,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (_, _, _, stagePath, _, _,
+                (_, _, _, _, stagePath, _, _,
                     out error) =>
                 {
                     stagedOutputPath = stagePath;
@@ -198,7 +198,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (_, _, _, stagePath, _, _,
+                (_, _, _, _, stagePath, _, _,
                     out error) =>
                 {
                     stagedOutputPath = stagePath;
@@ -240,7 +240,7 @@ public sealed class Vid1VideoConverterTests(TestPaths paths)
         try
         {
             Vid1VideoConverter.NativeDecodePipelineRunner pipeline =
-                (_, _, _, stagePath, _, _,
+                (_, _, _, _, stagePath, _, _,
                     out error) =>
                 {
                     stagedOutputPath = stagePath;

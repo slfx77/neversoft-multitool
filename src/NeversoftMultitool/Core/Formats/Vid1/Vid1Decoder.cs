@@ -129,10 +129,17 @@ public sealed class Vid1Decoder
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    internal void DecodeFrameToRgb(Vid1VideoFrame frame, Span<byte> destination)
+    /// <summary>Decodes into caller-owned RGB storage with cancellation between macroblocks.</summary>
+    /// <param name="frame">Compressed frame using the current reference state.</param>
+    /// <param name="destination">Storage for Width times Height tightly packed RGB pixels.</param>
+    /// <param name="cancellationToken">Cancels decoding; an interrupted decoder must be reset or discarded.</param>
+    internal void DecodeFrameToRgb(Vid1VideoFrame frame, Span<byte> destination,
+        CancellationToken cancellationToken = default)
     {
-        DecodeFrameToPlanes(frame);
+        DecodeFrameToPlanes(frame, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         Vid1YuvToRgb.ConvertToRgb(_context.OutputY, _context.OutputCb, _context.OutputCr, Width, Height, destination);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>

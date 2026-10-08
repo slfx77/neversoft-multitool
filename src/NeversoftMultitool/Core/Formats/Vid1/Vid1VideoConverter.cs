@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Text;
+using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
@@ -27,7 +28,7 @@ public static class Vid1VideoConverter
         return ConvertToMp4(
             inputPath,
             outputDir,
-            SfdConverter.FindFfmpeg,
+            () => SfdConverter.FindFfmpeg(cancellationToken),
             RunNativeDecodePipeline,
             progress,
             null,
@@ -44,13 +45,22 @@ public static class Vid1VideoConverter
         return ConvertToMp4(
             inputPath,
             outputDir,
-            SfdConverter.FindFfmpeg,
+            () => SfdConverter.FindFfmpeg(cancellationToken),
             RunNativeDecodePipeline,
             progress,
             outputStem,
             cancellationToken);
     }
 
+    /// <summary>Converts a retained indexed input while preserving staged publication and every available audio track.</summary>
+    /// <param name="inputPath">The original source path, also used for variant and audio-track naming.</param>
+    /// <param name="outputDir">The destination directory.</param>
+    /// <param name="findFfmpeg">Resolves the existing encoder executable.</param>
+    /// <param name="runNativeDecodePipeline">Consumes indexed frames and retains its input lease through encoder retirement.</param>
+    /// <param name="progress">Receives the existing preparation, frame-write and completion milestones.</param>
+    /// <param name="outputStem">Optional validated output stem; it does not change source identity.</param>
+    /// <param name="cancellationToken">Cancels indexing, audio extraction, frame decoding and encoding.</param>
+    /// <returns>The existing staged-output result; failed process retirement escapes with its retry owner.</returns>
     internal static SfdConvertResult ConvertToMp4(
         string inputPath,
         string outputDir,
@@ -63,50 +73,40 @@ public static class Vid1VideoConverter
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(findFfmpeg);
         ArgumentNullException.ThrowIfNull(runNativeDecodePipeline);
-
-        if (!TryProbe(inputPath, out _, out var error))
-        {
-            return new SfdConvertResult { ErrorMessage = error };
-        }
-
-        var ffmpeg = findFfmpeg();
-        if (ffmpeg == null)
-        {
-            return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
-        }
-
-        if (outputStem != null && !VideoOutputStemPlanner.IsSafeOutputStem(outputStem))
-        {
-            return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
-        }
-
-        Directory.CreateDirectory(outputDir);
-        var stem = Path.GetFileNameWithoutExtension(inputPath);
-        var outputPath = Path.Combine(outputDir, (outputStem ?? stem) + ".mp4");
-        var stagedOutputPath = Path.Combine(outputDir, $".{Guid.NewGuid():N}.tmp.mp4");
-        var tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Vid1Video", Guid.NewGuid().ToString("N"));
-        var tempVideoPath = Path.Combine(tempDir, stem + ".m4v");
-        var tempAudioDir = Path.Combine(tempDir, "audio");
-
+        MediaInputOwner? inputOwner = null;
+        MediaInputLease? pipelineLease = null;
+        var retainResources = false;
+        string? stagedOutputPath = null;
+        string? tempDir = null;
         try
         {
-            Directory.CreateDirectory(tempDir);
+            var input = File.OpenRead(inputPath);
+            inputOwner = new MediaInputOwner(input);
+            var file = Vid1VideoStream.OpenForVideoConversion(input, Path.GetFileName(inputPath), cancellationToken);
+            var ffmpeg = findFfmpeg();
+            if (ffmpeg == null)
+            {
+                return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
+            }
+            if (outputStem != null && !VideoOutputStemPlanner.IsSafeOutputStem(outputStem))
+            {
+                return new SfdConvertResult { ErrorMessage = "Output stem must be a safe file-name stem." };
+            }
+
+            Directory.CreateDirectory(outputDir);
+            var stem = Path.GetFileNameWithoutExtension(inputPath);
+            var outputPath = Path.Combine(outputDir, (outputStem ?? stem) + ".mp4");
+            stagedOutputPath = Path.Combine(outputDir, $".{Guid.NewGuid():N}.tmp.mp4");
+            tempDir = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Vid1Video", Guid.NewGuid().ToString("N"));
+            var tempAudioDir = Path.Combine(tempDir, "audio");
             Directory.CreateDirectory(tempAudioDir);
             progress?.Report(0.05);
 
-            if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
-            {
-                return new SfdConvertResult { ErrorMessage = error };
-            }
-
-            // Converts every dubbed-language audio track; each becomes its own
-            // selectable audio stream in the muxed MP4.
+            // Every dubbed-language track keeps its original name and order in the muxed MP4.
+            // The retained read-only source prevents replacement while the audio adapter opens its own cursor.
             var audioResult = Vid1AudioExtractor.ConvertToWav(inputPath, tempAudioDir,
                 trackIndex: null, cancellationToken: cancellationToken);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
-            }
+            cancellationToken.ThrowIfCancellationRequested();
             var audioPaths = new List<string>();
             if (audioResult.Success)
             {
@@ -121,31 +121,33 @@ public static class Vid1VideoConverter
             }
 
             progress?.Report(0.10);
-
-            if (!runNativeDecodePipeline(ffmpeg, file!, audioPaths, stagedOutputPath,
-                    progress, cancellationToken, out error))
+            pipelineLease = inputOwner.AcquireLease();
+            if (!runNativeDecodePipeline(ffmpeg, file, pipelineLease, audioPaths, stagedOutputPath,
+                    progress, cancellationToken, out var error))
             {
                 return new SfdConvertResult { ErrorMessage = error };
             }
-
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
-            }
-
+            cancellationToken.ThrowIfCancellationRequested();
             if (!IsNonEmptyRegularFile(stagedOutputPath))
             {
                 return new SfdConvertResult { ErrorMessage = MissingMp4Error };
             }
-
             progress?.Report(1.0);
-            if (cancellationToken.IsCancellationRequested)
-            {
-                return new SfdConvertResult { ErrorMessage = "Cancelled" };
-            }
-
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(stagedOutputPath, outputPath, true);
             return new SfdConvertResult { Success = true, OutputPath = outputPath };
+        }
+        catch (Exception failure) when (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable)
+        {
+            // The process retains the lease and retry handle. Its stage and audio inputs must remain available.
+            retainResources = true;
+            failure.Data["Vid1VideoConverter.StagedOutputPath"] = stagedOutputPath;
+            failure.Data["Vid1VideoConverter.ScratchDirectory"] = tempDir;
+            throw;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new SfdConvertResult { ErrorMessage = "Cancelled" };
         }
         catch (Exception ex)
         {
@@ -153,10 +155,22 @@ public static class Vid1VideoConverter
         }
         finally
         {
-            TryDeleteStagedOutput(stagedOutputPath);
-            TryDeleteFile(tempVideoPath);
-            TryDeleteDirectory(tempAudioDir);
-            TryDeleteDirectory(tempDir);
+            if (!retainResources && pipelineLease is not null)
+            {
+                pipelineLease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            if (inputOwner is not null)
+            {
+                RetireNativeEncoderAsync(encoder: null, inputOwner, failure: null).GetAwaiter().GetResult();
+            }
+            if (!retainResources)
+            {
+                if (stagedOutputPath is not null)
+                {
+                    TryDeleteStagedOutput(stagedOutputPath);
+                }
+                TryDeleteDirectory(tempDir);
+            }
         }
     }
 
@@ -211,72 +225,103 @@ public static class Vid1VideoConverter
         }
     }
 
+    /// <summary>Exports native RGB presentation frames while retaining the indexed source through encoder retirement.</summary>
+    /// <param name="inputPath">The original video path and output basename.</param>
+    /// <param name="outputDir">The directory retaining completed PNGs, including partial exports on failure.</param>
+    /// <param name="cancellationToken">Cancels input reads, macroblocks and encoder writes.</param>
+    /// <returns>The existing export result; failed retirement escapes with the retained process owner.</returns>
     internal static SfdConvertResult DecodeNativeFrames(
         string inputPath,
         string outputDir,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-
-        if (!TryProbe(inputPath, out _, out var error))
-        {
-            return new SfdConvertResult { ErrorMessage = error };
-        }
-
-        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
-        if (ffmpeg == null)
-        {
-            return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
-        }
-
-        Directory.CreateDirectory(outputDir);
-
+        MediaInputOwner? inputOwner = null;
+        MediaInputLease? pipelineLease = null;
+        var retainResources = false;
         try
         {
-            if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
+            var input = File.OpenRead(inputPath);
+            inputOwner = new MediaInputOwner(input);
+            var file = Vid1VideoStream.OpenForVideoConversion(input, Path.GetFileName(inputPath), cancellationToken);
+            var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
+            if (ffmpeg == null)
             {
-                return new SfdConvertResult { ErrorMessage = error };
+                return new SfdConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
             }
-
+            Directory.CreateDirectory(outputDir);
             var framePattern = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}_%04d.png");
-            if (!RunNativeFrameExport(ffmpeg, file!, framePattern, cancellationToken, out error))
+            pipelineLease = inputOwner.AcquireLease();
+            if (!RunNativeFrameExport(ffmpeg, file, pipelineLease, framePattern, cancellationToken, out var error))
             {
                 return new SfdConvertResult { ErrorMessage = error };
             }
-
+            cancellationToken.ThrowIfCancellationRequested();
             return new SfdConvertResult { Success = true, OutputPath = outputDir };
+        }
+        catch (Exception failure) when (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable)
+        {
+            retainResources = true;
+            throw;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new SfdConvertResult { ErrorMessage = "Cancelled" };
         }
         catch (Exception ex)
         {
             return new SfdConvertResult { ErrorMessage = ex.Message };
         }
+        finally
+        {
+            if (!retainResources && pipelineLease is not null)
+            {
+                pipelineLease.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            }
+            if (inputOwner is not null)
+            {
+                RetireNativeEncoderAsync(encoder: null, inputOwner, failure: null).GetAwaiter().GetResult();
+            }
+        }
     }
 
+    /// <summary>Probes video metadata through bounded header reads and keeps the existing audio validation policy.</summary>
+    /// <param name="inputPath">The original input path and filename variant identity.</param>
+    /// <param name="probe">Receives the original dimensions, duration and first available audio metadata.</param>
+    /// <param name="error">Receives an input or video-parser failure, without promoting unavailable audio into a video failure.</param>
+    /// <returns>Whether the complete indexed video census is valid.</returns>
     internal static bool TryProbe(string inputPath, out Vid1VideoProbeResult? probe, out string error)
     {
         probe = null;
-        if (!Vid1VideoFile.TryParse(inputPath, out var file, out error))
+        try
         {
+            using var input = File.OpenRead(inputPath);
+            var file = Vid1VideoStream.OpenForVideoConversion(input, Path.GetFileName(inputPath));
+            Vid1AudioExtractor.TryProbeTracks(input, out var audioProbes, out _);
+            var audioProbe = audioProbes.Count > 0 ? audioProbes[0] : null;
+            var header = file.Header;
+            var frameRate = header.FrameRateNumerator / (double)header.FrameRateDenominator;
+            probe = new Vid1VideoProbeResult
+            {
+                Duration = TimeSpan.FromSeconds(header.FrameCount / frameRate),
+                Width = header.Width,
+                Height = header.Height,
+                FrameCount = header.FrameCount,
+                FrameRate = frameRate,
+                Variant = file.Variant,
+                FileSize = input.Length,
+                HasAudio = audioProbe != null,
+                AudioSampleRate = audioProbe?.SampleRate ?? 0,
+                AudioChannels = audioProbe?.Channels ?? 0
+            };
+            error = "";
+            return true;
+        }
+        catch (Exception failure)
+        {
+            error = failure.Message;
             return false;
         }
-
-        var audioProbe = Vid1AudioExtractor.Probe(inputPath);
-        var fileInfo = new FileInfo(inputPath);
-        probe = new Vid1VideoProbeResult
-        {
-            Duration = file!.Duration,
-            Width = file.Width,
-            Height = file.Height,
-            FrameCount = file.FrameCount,
-            FrameRate = file.FrameRate,
-            Variant = file.Variant,
-            FileSize = fileInfo.Length,
-            HasAudio = audioProbe != null,
-            AudioSampleRate = audioProbe?.SampleRate ?? 0,
-            AudioChannels = audioProbe?.Channels ?? 0
-        };
-        error = "";
-        return true;
     }
 
     internal static bool TryWriteDeterministicVideoStream(string inputPath, string outputPath, out string error)
@@ -373,300 +418,291 @@ public static class Vid1VideoConverter
         }
     }
 
-    private static bool RunNativeDecodePipeline(
-        string ffmpegPath,
-        Vid1VideoFile file,
-        List<string> audioPaths,
-        string outputPath,
-        IProgress<double>? progress,
-        CancellationToken cancellationToken,
-        out string error)
+    /// <summary>Runs the native MP4 encoder with the original track mapping and a retained input lease.</summary>
+    /// <param name="ffmpegPath">The resolved encoder.</param>
+    /// <param name="file">Indexed compressed frames over the retained source.</param>
+    /// <param name="inputOwner">The lease transferred to the shared process owner.</param>
+    /// <param name="audioPaths">All available language WAVs, in original track order.</param>
+    /// <param name="outputPath">The private MP4 stage promoted only after success.</param>
+    /// <param name="progress">The original frame-write progress sink.</param>
+    /// <param name="cancellationToken">Cancels frame production and encoding.</param>
+    /// <param name="error">The original result diagnostic, unless retirement must be retried.</param>
+    /// <returns>Whether the process and producer completed successfully and retired.</returns>
+    private static bool RunNativeDecodePipeline(string ffmpegPath, Vid1VideoStream file, IAsyncDisposable inputOwner,
+        List<string> audioPaths, string outputPath, IProgress<double>? progress,
+        CancellationToken cancellationToken, out string error)
+    {
+        return TryRunNativeEncoder(ffmpegPath, BuildNativeDecodeArguments(file.Header, audioPaths, outputPath),
+            file, inputOwner, allowEarlyPipeClose: true, progress, TimeSpan.FromSeconds(60),
+            "native decode failed", cancellationToken, out error);
+    }
+
+    /// <summary>Runs the native PNG exporter while preserving partial outputs and one PNG per presentation frame.</summary>
+    /// <param name="ffmpegPath">The resolved encoder.</param>
+    /// <param name="file">Indexed compressed frames over the retained source.</param>
+    /// <param name="inputOwner">The lease transferred to the shared process owner.</param>
+    /// <param name="framePattern">The original numbered PNG output pattern.</param>
+    /// <param name="cancellationToken">Cancels frame production and encoding.</param>
+    /// <param name="error">The original result diagnostic, unless retirement must be retried.</param>
+    /// <returns>Whether the complete export and process retirement succeeded.</returns>
+    private static bool RunNativeFrameExport(string ffmpegPath, Vid1VideoStream file, IAsyncDisposable inputOwner,
+        string framePattern, CancellationToken cancellationToken, out string error)
+    {
+        return TryRunNativeEncoder(ffmpegPath, BuildNativeFrameExportArguments(file.Header, framePattern),
+            file, inputOwner, allowEarlyPipeClose: false, progress: null, TimeSpan.FromSeconds(120),
+            "native frame export failed", cancellationToken, out error);
+    }
+
+    /// <summary>Adapts the shared asynchronous process owner to the existing synchronous conversion result.</summary>
+    /// <param name="ffmpegPath">The resolved encoder.</param>
+    /// <param name="arguments">Literal native encoder options.</param>
+    /// <param name="file">The borrowed indexed input.</param>
+    /// <param name="inputOwner">The input lease retained through all process callbacks.</param>
+    /// <param name="allowEarlyPipeClose">Whether successful early MP4 completion may close stdin.</param>
+    /// <param name="progress">Optional frame-write progress.</param>
+    /// <param name="completionGrace">The existing post-production completion deadline.</param>
+    /// <param name="failurePrefix">The existing native decode or export failure label.</param>
+    /// <param name="cancellationToken">Caller cancellation, preserved by the shared owner.</param>
+    /// <param name="error">The result diagnostic for failures whose resources retired.</param>
+    /// <returns>True after successful encoding and complete retirement.</returns>
+    private static bool TryRunNativeEncoder(string ffmpegPath, IReadOnlyList<string> arguments,
+        Vid1VideoStream file, IAsyncDisposable inputOwner, bool allowEarlyPipeClose, IProgress<double>? progress,
+        TimeSpan completionGrace, string failurePrefix, CancellationToken cancellationToken, out string error)
     {
         error = "";
+        try
+        {
+            RunNativeEncoderAsync(ffmpegPath, arguments, file, inputOwner, allowEarlyPipeClose, progress,
+                completionGrace, failurePrefix, cancellationToken).GetAwaiter().GetResult();
+            cancellationToken.ThrowIfCancellationRequested();
+            return true;
+        }
+        catch (Exception failure) when (failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            error = "Cancelled";
+            return false;
+        }
+        catch (TimeoutException)
+        {
+            error = "ffmpeg timed out";
+            return false;
+        }
+        catch (Exception failure)
+        {
+            error = failure.Message;
+            return false;
+        }
+    }
 
-        var videoInput = $"-y -f rawvideo -pix_fmt rgb24 -s {file.Width}x{file.Height} " +
-                         $"-r {file.FrameRate.ToString("F2", CultureInfo.InvariantCulture)} -i pipe:0";
+    /// <summary>Streams native frames to the shared encoder owner and drains its bounded output before releasing the source.</summary>
+    /// <param name="ffmpegPath">The resolved encoder.</param>
+    /// <param name="arguments">Literal process arguments.</param>
+    /// <param name="file">The indexed source borrowed by the producer until it retires.</param>
+    /// <param name="inputOwner">The input lease transferred to the shared process owner.</param>
+    /// <param name="allowEarlyPipeClose">MP4's existing shortest-track pipe policy.</param>
+    /// <param name="progress">Optional frame-write progress sink.</param>
+    /// <param name="completionGrace">The existing deadline after producer EOF or child exit.</param>
+    /// <param name="failurePrefix">The original label for producer failures.</param>
+    /// <param name="cancellationToken">Cancels production, output consumption and process completion.</param>
+    /// <returns>Completion after the producer, child process, diagnostic/output drains and input lease retire.</returns>
+    private static async Task RunNativeEncoderAsync(string ffmpegPath, IReadOnlyList<string> arguments,
+        Vid1VideoStream file, IAsyncDisposable inputOwner, bool allowEarlyPipeClose, IProgress<double>? progress,
+        TimeSpan completionGrace, string failurePrefix, CancellationToken cancellationToken)
+    {
+        StreamingMediaProcess? encoder = null;
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (var argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+            var frameLimit = GetDebugFrameLimit(file.Header.FrameCount);
+            encoder = await StreamingMediaProcess.StartAsync(startInfo,
+                options: new StreamingMediaProcessOptions(completionGrace: completionGrace, diagnosticName: "ffmpeg"),
+                inputOwner: inputOwner, cancellationToken: cancellationToken,
+                produceStandardInput: async (stdin, token) =>
+                {
+                    try
+                    {
+                        await PipeNativeFramesAsync(stdin, file, frameLimit, allowEarlyPipeClose, progress, token)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception failure)
+                    {
+                        throw new InvalidDataException($"{failurePrefix}: {failure.Message}", failure);
+                    }
+                }).ConfigureAwait(false);
+            var outputBuffer = new byte[4096];
+            while (await encoder.StandardOutput.ReadAsync(outputBuffer, cancellationToken).ConfigureAwait(false) != 0)
+            {
+                // These encoders write files. Unexpected stdout is drained, never retained or treated as output media.
+            }
+            await encoder.CompleteAsync(cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (Exception failure)
+        {
+            await RetireNativeEncoderAsync(encoder, inputOwner, failure).ConfigureAwait(false);
+            throw;
+        }
+        await RetireNativeEncoderAsync(encoder, inputOwner, failure: null).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
 
-        string args;
+    /// <summary>Preserves a retryable shared owner if process or input retirement cannot finish.</summary>
+    /// <param name="encoder">The successfully published process owner, if launch completed.</param>
+    /// <param name="inputOwner">The lease still owned by this adapter if launch failed before ownership transfer.</param>
+    /// <param name="failure">The original conversion failure, whose identity and cleanup data are retained.</param>
+    /// <returns>Completion only after retirement; failures carry the exact owner needed for retry.</returns>
+    private static async Task RetireNativeEncoderAsync(StreamingMediaProcess? encoder,
+        IAsyncDisposable inputOwner, Exception? failure)
+    {
+        // Synchronous conversion callers may own a UI context; invoke yielding prerequisite disposal off that context.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        var retirement = encoder ?? failure?.Data[StreamingMediaProcess.RetirementDataKey] as IAsyncDisposable
+            ?? inputOwner;
+        try
+        {
+            await retirement.DisposeAsync().ConfigureAwait(false);
+            failure?.Data.Remove(StreamingMediaProcess.RetirementDataKey);
+            failure?.Data.Remove("StreamingMediaProcess.CleanupFailure");
+        }
+        catch (Exception cleanup)
+        {
+            var error = failure ?? cleanup;
+            error.Data[StreamingMediaProcess.RetirementDataKey] = retirement;
+            if (failure is not null)
+            {
+                error.Data["StreamingMediaProcess.CleanupFailure"] = cleanup;
+            }
+            ExceptionDispatchInfo.Capture(error).Throw();
+        }
+    }
+
+    /// <summary>Builds the original native MP4 encoder arguments as literal process arguments.</summary>
+    /// <param name="header">Original coded dimensions and rational frame rate.</param>
+    /// <param name="audioPaths">Every successfully extracted language track in original order.</param>
+    /// <param name="outputPath">The private staged MP4 destination.</param>
+    /// <returns>The unchanged RGB24, H.264, AAC and stream-mapping options.</returns>
+    internal static IReadOnlyList<string> BuildNativeDecodeArguments(Vid1VideoHeader header,
+        IReadOnlyList<string> audioPaths, string outputPath)
+    {
+        var arguments = BuildNativeVideoInputArguments(header);
+        foreach (var audioPath in audioPaths)
+        {
+            arguments.AddRange(["-i", audioPath]);
+        }
         if (audioPaths.Count > 0)
         {
-            // Each dubbed-language track becomes its own selectable audio stream
-            // (input 0 is the raw video pipe, audio tracks follow as inputs 1..N).
-            var audioInputs = string.Join(' ', audioPaths.Select(static path => $"-i \"{path}\""));
-            var videoMap = "-map 0:v:0";
-            var audioMaps = string.Join(' ', Enumerable.Range(1, audioPaths.Count).Select(static i => $"-map {i}:a:0"));
-            var audioTitles = string.Join(' ', Enumerable.Range(0, audioPaths.Count)
-                .Select(static i => $"-metadata:s:a:{i} title=\"Track {i + 1}\""));
-
-            args = $"{videoInput} {audioInputs} {videoMap} {audioMaps} " +
-                   $"-c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart " +
-                   $"-c:a aac -b:a 192k {audioTitles} -shortest \"{outputPath}\"";
+            arguments.AddRange(["-map", "0:v:0"]);
+            for (var index = 1; index <= audioPaths.Count; index++)
+            {
+                arguments.AddRange(["-map", string.Create(CultureInfo.InvariantCulture, $"{index}:a:0")]);
+            }
+        }
+        arguments.AddRange(["-c:v", "libx264", "-preset", "fast", "-crf", "23",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart"]);
+        if (audioPaths.Count > 0)
+        {
+            arguments.AddRange(["-c:a", "aac", "-b:a", "192k"]);
+            for (var index = 0; index < audioPaths.Count; index++)
+            {
+                arguments.AddRange([string.Create(CultureInfo.InvariantCulture, $"-metadata:s:a:{index}"),
+                    string.Create(CultureInfo.InvariantCulture, $"title=Track {index + 1}")]);
+            }
+            arguments.Add("-shortest");
         }
         else
         {
-            args =
-                $"{videoInput} -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart -an \"{outputPath}\"";
+            arguments.Add("-an");
         }
-
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = ffmpegPath,
-            Arguments = args,
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-
-        var stderrBuf = new StringBuilder();
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data != null)
-            {
-                stderrBuf.AppendLine(e.Data);
-            }
-        };
-
-        using var killOnCancel = cancellationToken.Register(static state =>
-        {
-            try
-            {
-                if (state is Process child)
-                {
-                    child.Kill();
-                }
-            }
-            catch
-            {
-                /* already dead */
-            }
-        }, process);
-
-        process.Start();
-        process.BeginErrorReadLine();
-
-        var provider = new Vid1PresentationFrameProvider(file);
-        var rgbBuffer = new byte[file.Width * file.Height * 3];
-        var frameLimit = GetDebugFrameLimit(file.Frames.Count);
-        var totalFrames = frameLimit;
-        var decodeProgressBase = 0.10;
-        var decodeProgressSpan = 0.85;
-
-        try
-        {
-            using var stdin = process.StandardInput.BaseStream;
-            for (var i = 0; i < frameLimit; i++)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    try
-                    {
-                        process.Kill();
-                    }
-                    catch
-                    {
-                        /* already dead */
-                    }
-
-                    TryDeleteFile(outputPath);
-                    error = "Cancelled";
-                    return false;
-                }
-
-                if (!provider.TryDecodeNextFrame(rgbBuffer, out _))
-                {
-                    break;
-                }
-
-                try
-                {
-                    stdin.Write(rgbBuffer, 0, rgbBuffer.Length);
-                }
-                catch (IOException)
-                {
-                    // ffmpeg exited early — stop piping.
-                    break;
-                }
-
-                if (totalFrames > 0)
-                {
-                    progress?.Report(decodeProgressBase + decodeProgressSpan * (i + 1) / totalFrames);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            try
-            {
-                process.Kill();
-            }
-            catch
-            {
-                /* already dead */
-            }
-
-            TryDeleteFile(outputPath);
-            error = $"native decode failed: {ex.Message}";
-            return false;
-        }
-
-        if (!process.WaitForExit(60_000))
-        {
-            try
-            {
-                process.Kill();
-            }
-            catch
-            {
-                /* already dead */
-            }
-
-            TryDeleteFile(outputPath);
-            error = "ffmpeg timed out";
-            return false;
-        }
-
-        if (process.ExitCode != 0)
-        {
-            TryDeleteFile(outputPath);
-            var tail = stderrBuf.ToString();
-            error = string.IsNullOrWhiteSpace(tail)
-                ? $"ffmpeg exited with code {process.ExitCode}"
-                : $"ffmpeg exited with code {process.ExitCode}: {tail.Trim()}";
-            return false;
-        }
-
-        return true;
+        arguments.Add(outputPath);
+        return arguments;
     }
 
-    private static bool RunNativeFrameExport(
-        string ffmpegPath,
-        Vid1VideoFile file,
-        string framePattern,
-        CancellationToken cancellationToken,
-        out string error)
+    /// <summary>Builds native RGB-to-PNG arguments without dropping or duplicating presentation frames.</summary>
+    /// <param name="header">Original video dimensions and rational frame rate.</param>
+    /// <param name="framePattern">The original basename and numbered PNG destination pattern.</param>
+    /// <returns>The literal raw-video input and passthrough output arguments.</returns>
+    internal static IReadOnlyList<string> BuildNativeFrameExportArguments(Vid1VideoHeader header, string framePattern)
     {
-        error = "";
-
-        // -fps_mode passthrough keeps the piped frames one-for-one; see the note in
-        // the decoded-frame export above for why -vsync 0 cannot be used.
-        var args = $"-y -f rawvideo -pix_fmt rgb24 -s {file.Width}x{file.Height} " +
-                   $"-r {file.FrameRate.ToString("F2", CultureInfo.InvariantCulture)} -i pipe:0 " +
-                   $"-fps_mode passthrough \"{framePattern}\"";
-
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = ffmpegPath,
-            Arguments = args,
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-
-        var stderrBuf = new StringBuilder();
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data != null)
-            {
-                stderrBuf.AppendLine(e.Data);
-            }
-        };
-
-        using var killOnCancel = cancellationToken.Register(static state =>
-        {
-            try
-            {
-                if (state is Process child)
-                {
-                    child.Kill();
-                }
-            }
-            catch
-            {
-                /* already dead */
-            }
-        }, process);
-
-        process.Start();
-        process.BeginErrorReadLine();
-
-        var provider = new Vid1PresentationFrameProvider(file);
-        var rgbBuffer = new byte[file.Width * file.Height * 3];
-        var frameLimit = GetDebugFrameLimit(file.Frames.Count);
-
-        try
-        {
-            using var stdin = process.StandardInput.BaseStream;
-            for (var i = 0; i < frameLimit; i++)
-            {
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    try
-                    {
-                        process.Kill();
-                    }
-                    catch
-                    {
-                        /* already dead */
-                    }
-
-                    error = "Cancelled";
-                    return false;
-                }
-
-                if (!provider.TryDecodeNextFrame(rgbBuffer, out _))
-                {
-                    break;
-                }
-
-                stdin.Write(rgbBuffer, 0, rgbBuffer.Length);
-            }
-        }
-        catch (Exception ex)
-        {
-            try
-            {
-                process.Kill();
-            }
-            catch
-            {
-                /* already dead */
-            }
-
-            error = $"native frame export failed: {ex.Message}";
-            return false;
-        }
-
-        if (!process.WaitForExit(120_000))
-        {
-            try
-            {
-                process.Kill();
-            }
-            catch
-            {
-                /* already dead */
-            }
-
-            error = "ffmpeg timed out";
-            return false;
-        }
-
-        if (process.ExitCode == 0)
-        {
-            return true;
-        }
-
-        var tail = stderrBuf.ToString();
-        error = string.IsNullOrWhiteSpace(tail)
-            ? $"ffmpeg exited with code {process.ExitCode}"
-            : $"ffmpeg exited with code {process.ExitCode}: {tail.Trim()}";
-        return false;
+        var arguments = BuildNativeVideoInputArguments(header);
+        arguments.AddRange(["-fps_mode", "passthrough", framePattern]);
+        return arguments;
     }
 
+    /// <summary>Preserves the native RGB24 input layout and existing two-decimal frame-rate formatting.</summary>
+    /// <param name="header">The indexed source's validated video header.</param>
+    /// <returns>The common literal input arguments, ready for output-specific options.</returns>
+    private static List<string> BuildNativeVideoInputArguments(Vid1VideoHeader header)
+    {
+        var frameRate = header.FrameRateNumerator / (double)header.FrameRateDenominator;
+        return ["-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
+            string.Create(CultureInfo.InvariantCulture, $"{header.Width}x{header.Height}"), "-r",
+            frameRate.ToString("F2", CultureInfo.InvariantCulture), "-i", "pipe:0"];
+    }
+
+    /// <summary>Decodes and writes successive native RGB frames with bounded packet/image storage and pipe backpressure.</summary>
+    /// <param name="stdin">The borrowed encoder pipe, retained and closed by its process owner.</param>
+    /// <param name="source">The retained indexed input, read only when the previous presentation frame has been written.</param>
+    /// <param name="frameLimit">The existing debug limit, bounded by the complete video census.</param>
+    /// <param name="allowEarlyPipeClose">Preserves MP4's successful early-close policy for the encoder's shortest-track option.</param>
+    /// <param name="progress">Receives the original 0.10 to 0.95 progress range after complete frame writes.</param>
+    /// <param name="cancellationToken">Cancels source reads, macroblocks and pending pipe writes.</param>
+    /// <returns>Completion after the selected frame range has been written or the permitted encoder pipe closes.</returns>
+    internal static async Task PipeNativeFramesAsync(Stream stdin, Vid1VideoStream source, int frameLimit,
+        bool allowEarlyPipeClose, IProgress<double>? progress, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stdin);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentOutOfRangeException.ThrowIfNegative(frameLimit);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frameLimit, source.Header.FrameCount);
+        cancellationToken.ThrowIfCancellationRequested();
+        var provider = new Vid1PresentationFrameProvider(source.Header, source.ReadFrame);
+        var rgbBuffer = new byte[checked(source.Header.Width * source.Header.Height * 3)];
+        for (var index = 0; index < frameLimit; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!provider.TryDecodeNextFrame(rgbBuffer, out _, cancellationToken))
+            {
+                break;
+            }
+            try
+            {
+                await stdin.WriteAsync(rgbBuffer, cancellationToken).ConfigureAwait(false);
+            }
+            catch (IOException) when (allowEarlyPipeClose)
+            {
+                // Only the sink's broken pipe is tolerated; source and codec failures remain conversion failures.
+                cancellationToken.ThrowIfCancellationRequested();
+                break;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report(0.10 + 0.85 * (index + 1) / frameLimit);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Retains the existing positive environment override without changing the source frame census.</summary>
+    /// <param name="availableFrames">The complete indexed frame count.</param>
+    /// <returns>The requested positive limit clamped to available frames, or the full count.</returns>
     private static int GetDebugFrameLimit(int availableFrames)
     {
         var value = Environment.GetEnvironmentVariable("VID1_MAX_FRAMES");
@@ -753,9 +789,20 @@ public static class Vid1VideoConverter
         }
     }
 
+    /// <summary>Consumes indexed native frames while retaining the supplied lease until all encoder work retires.</summary>
+    /// <param name="ffmpegPath">The resolved encoder.</param>
+    /// <param name="file">Indexed frames over the protected original source.</param>
+    /// <param name="inputOwner">The input lease to release on completion, or retain with failed-retirement exception data.</param>
+    /// <param name="audioPaths">All available language WAVs in original order.</param>
+    /// <param name="outputPath">The private staged MP4 destination.</param>
+    /// <param name="progress">The original frame-write progress sink.</param>
+    /// <param name="cancellationToken">Cancellation for frame production and process completion.</param>
+    /// <param name="error">The conversion diagnostic after resources retire.</param>
+    /// <returns>Whether native encoding completed successfully.</returns>
     internal delegate bool NativeDecodePipelineRunner(
         string ffmpegPath,
-        Vid1VideoFile file,
+        Vid1VideoStream file,
+        IAsyncDisposable inputOwner,
         List<string> audioPaths,
         string outputPath,
         IProgress<double>? progress,
