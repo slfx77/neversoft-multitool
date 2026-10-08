@@ -67,7 +67,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]WAD[/] archive detected");
                         var wadEntries = WadArchive.GetFileList(input, cancellationToken);
                         AnsiConsole.MarkupLine($"Found [green]{wadEntries.Count}[/] files");
-                        WadArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Wad, wadEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -76,14 +77,15 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(wadEntries[current - 1].FullName));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".pkr":
                         AnsiConsole.MarkupLine("[blue]PKR3[/] archive detected");
                         var pkrEntries = PkrArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{pkrEntries.Count}[/] files");
-                        PkrArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Pkr, pkrEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -92,14 +94,15 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(pkrEntries[current - 1].FullName));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".ddx":
                         AnsiConsole.MarkupLine("[blue]DDX[/] texture archive detected");
                         var ddxEntries = DdxArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{ddxEntries.Count}[/] textures");
-                        DdxArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Ddx, ddxEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -108,14 +111,15 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(ddxEntries[current - 1].Name));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".bon":
                         AnsiConsole.MarkupLine("[blue]BON[/] model archive detected");
                         var bonEntries = BonArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{bonEntries.Count}[/] textures");
-                        BonArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Bon, bonEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -124,7 +128,7 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(bonEntries[current - 1].Name));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".pre" when CompressedPreArchive.IsCompressedPre(input):
@@ -135,7 +139,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]PRE v3[/] archive detected (LZSS compressed)");
                         var compressedPreEntries = CompressedPreArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{compressedPreEntries.Count}[/] files");
-                        CompressedPreArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.CompressedPre, compressedPreEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -144,7 +149,7 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(compressedPreEntries[current - 1].FullName));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".pre":
@@ -154,7 +159,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
                         var preEntries = PreArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{preEntries.Count}[/] files");
-                        PreArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Pre, preEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -163,7 +169,7 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(preEntries[current - 1].Name));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".pak" when PakArchive.IsPakArchive(input):
@@ -171,7 +177,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]PAK[/] archive detected");
                         var pakEntries = PakArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{pakEntries.Count}[/] files");
-                        PakArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Pak, pakEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -180,7 +187,7 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(pakEntries[current - 1].FullName));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".pak":
@@ -191,32 +198,33 @@ public static class ArchiveCommand
 
                     case ".jar" when JarArchive.IsJar(input):
                         filesExtracted = ExtractMobile(input, output, "JAR", verbose, JarArchive.GetFileList,
-                            JarArchive.ExtractFiles, cancellationToken);
+                            ArchiveExtractionFormat.Jar, cancellationToken);
                         break;
                     case ".raw" when J2MeResourceArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "J2ME resources", verbose,
                             J2MeResourceArchive.GetFileList,
-                            J2MeResourceArchive.ExtractFiles, cancellationToken);
+                            ArchiveExtractionFormat.J2meResource, cancellationToken);
                         break;
                     case ".dat" when ZodiacArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "Zodiac THSL", verbose, ZodiacArchive.GetFileList,
-                            ZodiacArchive.ExtractFiles, cancellationToken);
+                            ArchiveExtractionFormat.Zodiac, cancellationToken);
                         break;
                     case ".0" when JamdatArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "JAMDAT split bundle", verbose,
                             JamdatArchive.GetFileList,
-                            JamdatArchive.ExtractFiles, cancellationToken);
+                            ArchiveExtractionFormat.Jamdat, cancellationToken);
                         break;
                     case ".dz" when DtrzArchive.IsArchive(input):
                         filesExtracted = ExtractMobile(input, output, "N-Gage DTRZ", verbose, DtrzArchive.GetFileList,
-                            DtrzArchive.ExtractFiles, cancellationToken);
+                            ArchiveExtractionFormat.Dtrz, cancellationToken);
                         break;
 
                     case ".zip" when QZipArchive.IsZip(input):
                         AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
                         var zipEntries = QZipArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{zipEntries.Count}[/] files");
-                        QZipArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Zip, zipEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -225,7 +233,7 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(zipEntries[current - 1].FullName));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".zip":
@@ -236,7 +244,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
                         var cutEntries = CutArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{cutEntries.Count}[/] files");
-                        CutArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Cut, cutEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -245,7 +254,7 @@ public static class ArchiveCommand
                                     $"  [[{current}/{total}]] " +
                                     Markup.Escape(cutEntries[current - 1].FullName));
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".cut":
@@ -266,14 +275,15 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]N64 ROM[/] detected (ERZ sub-file packing)");
                         var romEntries = N64RomArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{romEntries.Count}[/] entries");
-                        N64RomArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.N64, romEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
                             {
                                 AnsiConsole.MarkupLine($"  [[{current}/{total}]]");
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".z64":
@@ -286,14 +296,15 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]NDS ROM[/] detected (Nitro filesystem)");
                         var ndsEntries = NdsRomArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{ndsEntries.Count}[/] entries");
-                        NdsRomArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Nds, ndsEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
                             {
                                 AnsiConsole.MarkupLine($"  [[{current}/{total}]]");
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".nds":
@@ -305,7 +316,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]GBA ROM[/] detected (Vicarious Visions level table)");
                         var gbaEntries = GbaLevelCarver.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{gbaEntries.Count}[/] entries");
-                        GbaLevelCarver.ExtractFiles(input, output, cancellationToken);
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Gba, gbaEntries.Count), cancellationToken);
                         filesExtracted = gbaEntries.Count;
                         break;
 
@@ -321,7 +333,8 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine(
                             $"Found [green]{gobEntries.Count}[/] files " +
                             $"([green]{namedGob}[/] named, [yellow]{gobEntries.Count - namedGob}[/] keyed by hash)");
-                        GobArchive.ExtractFiles(input, output, (current, total) =>
+                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                            ArchiveExtractionFormat.Gob, gobEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
                             if (verbose)
@@ -329,7 +342,7 @@ public static class ArchiveCommand
                                 AnsiConsole.MarkupLine(
                                     $"  [[{current}/{total}]] {Markup.Escape(gobEntries[current - 1].FullName)}");
                             }
-                        }, cancellationToken);
+                        }), cancellationToken);
                         break;
 
                     case ".gob":
@@ -366,7 +379,8 @@ public static class ArchiveCommand
         var entries = DiscImageArchive.GetFileList(input);
         AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
         var filesExtracted = 0;
-        DiscImageArchive.ExtractFiles(input, output, (current, total) =>
+        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+            ArchiveExtractionFormat.Disc, entries.Count, (current, total) =>
         {
             filesExtracted = current;
             if (verbose)
@@ -375,26 +389,26 @@ public static class ArchiveCommand
                     $"  [[{current}/{total}]] " +
                     Markup.Escape(entries[current - 1].FullName));
             }
-        }, cancellationToken);
+        }), cancellationToken);
         return filesExtracted;
     }
 
     private static int ExtractMobile(string input, string output, string label, bool verbose,
         Func<string, List<ArchiveEntry>> list,
-        Action<string, string, Action<int, int>?, CancellationToken> extract, CancellationToken cancellationToken)
+        ArchiveExtractionFormat format, CancellationToken cancellationToken)
     {
         AnsiConsole.MarkupLine($"[blue]{Markup.Escape(label)}[/] archive detected");
         var entries = list(input);
         AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
         var count = 0;
-        extract(input, output, (current, total) =>
+        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output, format, entries.Count, (current, total) =>
         {
             count = current;
             if (verbose)
             {
                 AnsiConsole.MarkupLine($"  [[{current}/{total}]] {Markup.Escape(entries[current - 1].FullName)}");
             }
-        }, cancellationToken);
+        }), cancellationToken);
         return count;
     }
 }

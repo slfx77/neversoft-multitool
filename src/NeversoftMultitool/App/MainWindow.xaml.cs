@@ -1,5 +1,6 @@
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
@@ -37,6 +38,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
     private readonly DecodedMediaProviderChain _mediaDecoders;
+    private readonly ExclusiveWorkflowOperation _shellActions;
 
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(ExploreStrings.Create);
@@ -58,6 +60,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        _shellActions = new ExclusiveWorkflowOperation(static () => { }, static () => { }, ReportShellActionFailure);
         ApplicationFrame.BindLocalization(Localization);
         NavView.SelectionChanged += NavView_SelectionChanged;
         ApplicationFrame.SettingsNavigationItem.Tag = "Settings";
@@ -175,12 +178,23 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private async void OnExploreLoaded(object sender, RoutedEventArgs args)
     {
         NativeContentGrid.Loaded -= OnExploreLoaded;
+        await _shellActions.RunAsync(InitializeExploreAsync);
+    }
+
+    /// <summary>Loads persistent browser preferences while retaining the window until every admitted initializer settles.</summary>
+    /// <returns>Completion after initialization or an intervening shutdown prevents the next step.</returns>
+    private async Task InitializeExploreAsync()
+    {
         if (_windowLifetime?.IsClosing != true && _exploreWorkspace is not null)
         {
             await _exploreWorkspace.InitializeAsync();
+            if (_windowLifetime?.IsClosing == true) { return; }
             await MeshConverterTabContent.InitializeBrowserAsync(Localization);
+            if (_windowLifetime?.IsClosing == true) { return; }
             await LevelsTabContent.InitializeBrowserAsync(Localization);
+            if (_windowLifetime?.IsClosing == true) { return; }
             await AudioConverterTabContent.InitializeBrowserAsync(Localization);
+            if (_windowLifetime?.IsClosing == true) { return; }
             // The picker distinguishes the two source kinds the same way: a directory browses loose files,
             // anything else is handed to the archive families.
             if (App.StartupSource is { } source)
@@ -201,27 +215,19 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         NativeContentGrid.Loaded -= OnExploreLoaded;
         NavView.SelectionChanged -= NavView_SelectionChanged;
         List<Exception> failures = [];
+        var shellDisposal = _shellActions.DisposeAsync();
+        var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
         var textureDisposal = TextureTabContent.DisposeAsync();
         var audioDisposal = AudioConverterTabContent.DisposeAsync();
         var bitmapDisposal = RleBitmapTabContent.DisposeAsync();
         var scriptDisposal = ScriptDecompilerTabContent.DisposeAsync();
         var hashReviewerDisposal = HashReviewerTabContent.DisposeAsync();
+        var archiveDisposal = ArchiveExtractorTabContent.DisposeAsync();
+        var unpackDisposal = UnpackTabContent.DisposeAsync();
         var scanDisposal = _meshScan?.DisposeAsync() ?? ValueTask.CompletedTask;
         var modelDisposal = MeshConverterTabContent.DisposeAsync();
         var levelDisposal = LevelsTabContent.DisposeAsync();
-        IDisposable[] panes = [ArchiveExtractorTabContent, UnpackTabContent];
-        foreach (var pane in panes)
-        {
-            try
-            {
-                pane.Dispose();
-            }
-            catch (Exception exception)
-            {
-                failures.Add(exception);
-            }
-        }
         try
         {
             await videoDisposal;
@@ -266,6 +272,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         try { await hashReviewerDisposal; }
         catch (Exception exception) { failures.Add(exception); }
+        try { await archiveDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await unpackDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
         try { await modelDisposal; }
         catch (Exception exception) { failures.Add(exception); }
         try { await levelDisposal; }
@@ -275,17 +285,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             try { _nativeGraphics?.Dispose(); _nativeGraphics = null; }
             catch (Exception exception) { failures.Add(exception); }
         }
-        if (_exploreWorkspace is not null)
-        {
-            try
-            {
-                await _exploreWorkspace.DisposeAsync();
-            }
-            catch (Exception exception)
-            {
-                failures.Add(exception);
-            }
-        }
+        try { await workspaceDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await shellDisposal; }
+        catch (Exception exception) { failures.Add(exception); }
         try
         {
             _windowChrome?.Dispose();
@@ -436,10 +439,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     // ─── Settings drawer ──────────────────────────────────────────────────
 
+    /// <summary>Retains the entire dependency picker action until its settings and presentation callbacks settle.</summary>
     private async void LocateBlender_Click(object sender, RoutedEventArgs e)
+        => await _shellActions.RunAsync(SelectBlenderAsync);
+
+    /// <summary>Adopts a chosen Blender path only while the window remains open.</summary>
+    /// <returns>Completion after the picker and any live settings update finish.</returns>
+    private async Task SelectBlenderAsync()
     {
+        if (_windowLifetime?.IsClosing == true) { return; }
         var path = await FilePickerHelper.PickFileAsync([".exe"]);
-        if (path == null)
+        if (path == null || _windowLifetime?.IsClosing == true)
         {
             return;
         }
@@ -459,6 +469,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private void BlenderAutoDetect_Click(object sender, RoutedEventArgs e)
     {
+        if (_windowLifetime?.IsClosing == true || _shellActions.IsBusy) { return; }
         try
         {
             UserSettings.BlenderPath = null;
@@ -491,18 +502,22 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     }
 
     private async void LocateMidiSoundFont_Click(object sender, RoutedEventArgs e)
-        => await SelectMidiDependencyAsync(soundFont: true);
+        => await _shellActions.RunAsync(() => SelectMidiDependencyAsync(soundFont: true));
 
     private async void LocateFluidSynthLibrary_Click(object sender, RoutedEventArgs e)
-        => await SelectMidiDependencyAsync(soundFont: false);
+        => await _shellActions.RunAsync(() => SelectMidiDependencyAsync(soundFont: false));
 
+    /// <summary>Persists a MIDI dependency only if its picker returns before window retirement.</summary>
+    /// <param name="soundFont">True selects an SF2 bank; false selects the native FluidSynth library.</param>
+    /// <returns>Completion after the full live selection and status update.</returns>
     private async Task SelectMidiDependencyAsync(bool soundFont)
     {
+        if (_windowLifetime?.IsClosing == true) { return; }
         var label = soundFont ? "SoundFont" : "FluidSynth library";
         try
         {
             var path = await FilePickerHelper.PickFileAsync([soundFont ? ".sf2" : ".dll"]);
-            if (path == null)
+            if (path == null || _windowLifetime?.IsClosing == true)
             {
                 return;
             }
@@ -520,10 +535,21 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         catch (Exception ex)
         {
+            if (_windowLifetime?.IsClosing == true) { throw; }
             SetStatus($"Could not select {label}: {ex.Message}");
         }
 
         UpdateMidiPathStatus();
+    }
+
+    /// <summary>Reports an unexpected initialization or dependency-picker failure only before the window starts closing.</summary>
+    /// <param name="exception">The original initialization, picker or presentation failure.</param>
+    private void ReportShellActionFailure(Exception exception)
+    {
+        if (_windowLifetime?.IsClosing != true)
+        {
+            SetLocalizedStatus("Status.WindowOperationFailed", exception.Message);
+        }
     }
 
     private void ClearMidiSoundFont_Click(object sender, RoutedEventArgs e) => ClearMidiDependency(soundFont: true);
@@ -533,6 +559,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private void ClearMidiDependency(bool soundFont)
     {
+        if (_windowLifetime?.IsClosing == true || _shellActions.IsBusy) { return; }
         try
         {
             if (soundFont)

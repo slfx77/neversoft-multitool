@@ -10,414 +10,508 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Workflows;
 using WinRT.Interop;
 
 namespace NeversoftMultitool;
 
-public sealed partial class ArchiveExtractorTab : UserControl, IDisposable
+/// <summary>Owns independent archive inputs and drains listing, pickers and extraction before window retirement.</summary>
+public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
 {
     private readonly ObservableCollection<ArchiveFileEntry> _files = [];
+    private readonly LatestOnlyJob _listing = new(1);
+    private readonly ExclusiveWorkflowOperation _openAction;
+    private readonly ExclusiveWorkflowOperation _outputAction;
+    private readonly ExclusiveWorkflowOperation _extraction;
     private string _archivePath = "";
     private string _archiveType = "";
+    private ArchiveExtractionFormat? _format;
     private CancellationTokenSource? _cts;
+    private Task _cancellationDrain = Task.CompletedTask;
     private string _outputDir = "";
     private bool _outputManuallySet;
+    private bool _loading;
+    private bool _disposed;
+    private long _sourceRevision;
+    private long _outputRevision;
+    private long _jobRevision;
+    private Task? _shutdown;
 
+    /// <summary>Connects the existing table to independent input actions and one complete extraction job.</summary>
     public ArchiveExtractorTab()
     {
         InitializeComponent();
         FilesListView.ItemsSource = _files;
-        Unloaded += ArchiveExtractorTab_Unloaded;
+        _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
+        _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
+        _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
     }
 
-    public void Dispose()
-    {
-        Unloaded -= ArchiveExtractorTab_Unloaded;
-        DisposeCancellationTokenSource();
-    }
-
+    /// <summary>Tracks the archive picker and its complete listing continuation.</summary>
     private async void OpenArchiveButton_Click(object sender, RoutedEventArgs e)
     {
+        await _openAction.RunAsync(OpenArchiveAsync);
+    }
+
+    /// <summary>Loads only the current selected path without blocking the UI or borrowing Explore's source.</summary>
+    /// <returns>Completion after the picker, listing and conditional publication settle.</returns>
+    private async Task OpenArchiveAsync()
+    {
+        var revision = _sourceRevision;
         var picker = new FileOpenPicker();
         foreach (var extension in ArchiveExtractorRoute.PickerExtensions)
         {
             picker.FileTypeFilter.Add(extension);
         }
-
-        var hwnd = WindowNative.GetWindowHandle(MainWindow.Instance);
-        InitializeWithWindow.Initialize(picker, hwnd);
-
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
         var file = await picker.PickSingleFileAsync();
-        if (file == null)
+        if (file is null || !IsCurrentSource(revision))
         {
             return;
         }
 
-        _archivePath = file.Path;
-        InputPathText.Text = _archivePath;
-        var ext = ArchiveExtractorRoute.ResolveExtension(_archivePath);
-
+        var path = file.Path;
+        revision = ++_sourceRevision;
+        _listing.Cancel();
+        _archivePath = path;
+        _archiveType = "";
+        _format = null;
+        _loading = true;
         _files.Clear();
-
+        InputPathText.Text = path;
+        ArchiveInfoCard.Visibility = Visibility.Collapsed;
+        FileListCard.Visibility = Visibility.Collapsed;
+        EmptyStatePanel.Visibility = Visibility.Visible;
+        UpdateUiState();
         try
         {
-            List<ArchiveEntry> entries;
-
-            switch (ext)
+            await _listing.RunAsync(token => ReadArchive(path, token), result =>
             {
-                case ".wad":
-                    _archiveType = "WAD";
-                    entries = WadArchive.GetFileList(_archivePath);
-                    break;
-                case ".pkr":
-                    _archiveType = "PKR3";
-                    entries = PkrArchive.GetFileList(_archivePath);
-                    break;
-                case ".pre" when CompressedPreArchive.IsCompressedPre(_archivePath):
-                case ".prd" when CompressedPreArchive.IsCompressedPre(_archivePath):
-                case ".prf" when CompressedPreArchive.IsCompressedPre(_archivePath):
-                case ".prg" when CompressedPreArchive.IsCompressedPre(_archivePath):
-                case ".prx":
-                    _archiveType = "PRE3";
-                    entries = CompressedPreArchive.GetFileList(_archivePath);
-                    break;
-                case ".pre":
-                case ".prd":
-                case ".prf":
-                case ".prg":
-                    _archiveType = "PRE";
-                    entries = PreArchive.GetFileList(_archivePath);
-                    break;
-                case ".ddx":
-                    _archiveType = "DDX";
-                    entries = DdxArchive.GetFileList(_archivePath);
-                    break;
-                case ".bon":
-                    _archiveType = "BON";
-                    entries = BonArchive.GetFileList(_archivePath);
-                    break;
-                case ".jar" when JarArchive.IsJar(_archivePath):
-                    _archiveType = "JAR";
-                    entries = JarArchive.GetFileList(_archivePath);
-                    break;
-                case ".raw" when J2MeResourceArchive.IsArchive(_archivePath):
-                    _archiveType = "J2ME Resources";
-                    entries = J2MeResourceArchive.GetFileList(_archivePath);
-                    break;
-                case ".dat" when ZodiacArchive.IsArchive(_archivePath):
-                    _archiveType = "Zodiac DAT";
-                    entries = ZodiacArchive.GetFileList(_archivePath);
-                    break;
-                case ".0" when JamdatArchive.IsArchive(_archivePath):
-                    _archiveType = "JAMDAT";
-                    entries = JamdatArchive.GetFileList(_archivePath);
-                    break;
-                case ".dz" when DtrzArchive.IsArchive(_archivePath):
-                    _archiveType = "DTRZ";
-                    entries = DtrzArchive.GetFileList(_archivePath);
-                    break;
-                case ".zip" or ".wpc" or ".ngc" when QZipArchive.IsZip(_archivePath):
-                    _archiveType = "ZIP";
-                    entries = QZipArchive.GetFileList(_archivePath);
-                    break;
-                case ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(_archivePath):
-                    _archiveType = "CUT";
-                    entries = CutArchive.GetFileList(_archivePath);
-                    break;
-                case ".pak" or ".apk" or ".ps2" or ".ngc" or ".xen" when PakArchive.IsPakArchive(_archivePath):
-                    _archiveType = "PAK";
-                    entries = PakArchive.GetFileList(_archivePath);
-                    break;
-                case ".iso" or ".cue" or ".gdi" or ".img" or ".bin"
-                    when DiscImageArchive.IsDiscImage(_archivePath):
-                    _archiveType = "DISC";
-                    entries = DiscImageArchive.GetFileList(_archivePath);
-                    break;
-                case ".z64" when N64RomArchive.IsN64Rom(_archivePath):
-                    _archiveType = "N64";
-                    entries = N64RomArchive.GetFileList(_archivePath);
-                    break;
-                case ".z64":
-                    // .v64/.n64 byte orders and non-ROM files get the precise
-                    // re-dump message instead of a generic failure.
-                    MainWindow.Instance?.SetStatus(
-                        N64RomArchive.ClassifyRom(_archivePath) ?? "Not an N64 ROM");
-                    return;
-                case ".nds" when NdsRomArchive.IsNdsRom(_archivePath):
-                    _archiveType = "NDS";
-                    entries = NdsRomArchive.GetFileList(_archivePath);
-                    break;
-                case ".nds":
-                    MainWindow.Instance?.SetStatus(
-                        "Not a Nintendo DS ROM (header/logo CRC or FNT/FAT check failed)");
-                    return;
-                case ".gob" when GobArchive.IsGobArchive(_archivePath):
-                    _archiveType = "GOB";
-                    entries = GobArchive.GetFileList(_archivePath);
-                    break;
-                case ".gob":
-                    MainWindow.Instance?.SetStatus(
-                        "Not a GOB container (no companion .gfc index, or it does not describe this file)");
-                    return;
-                case ".gba" when GbaLevelCarver.IsVvLevelRom(_archivePath):
-                    _archiveType = "GBA";
-                    entries = GbaLevelCarver.GetFileList(_archivePath);
-                    break;
-                case ".gba":
-                    MainWindow.Instance?.SetStatus(
-                        "Not a supported GBA ROM (no Vicarious Visions level table found)");
-                    return;
-                default:
-                    var probe = FormatProbe.ProbeArchive(_archivePath);
-                    var reason = probe.UnsupportedReason ?? $"Unsupported archive format: {ext}";
-                    MainWindow.Instance?.SetStatus(reason);
-                    return;
-            }
-
-            foreach (var entry in entries)
-            {
-                _files.Add(new ArchiveFileEntry
+                if (!IsCurrentSource(revision))
                 {
-                    FileName = entry.Name,
-                    Folder = entry.Directory.Replace('\\', '/'),
-                    Size = entry.Size
-                });
-            }
-
-            // Default the output next to the archive unless the user chose one.
-            if (!_outputManuallySet && Path.GetDirectoryName(_archivePath) is { Length: > 0 } archiveDir)
-            {
-                _outputDir = archiveDir;
-                OutputPathText.Text = archiveDir;
-            }
-
-            ArchiveNameText.Text = Path.GetFileName(_archivePath);
-            ArchiveTypeText.Text = _archiveType;
-            ArchiveFileCountText.Text = entries.Count.ToString();
-
-            ArchiveInfoCard.Visibility = Visibility.Visible;
-            EmptyStatePanel.Visibility = Visibility.Collapsed;
-            FileListCard.Visibility = Visibility.Visible;
-        }
-        catch (NotSupportedException ex)
-        {
-            MainWindow.Instance?.SetStatus(ex.Message);
-            return;
-        }
-        catch (FileNotFoundException ex)
-        {
-            MainWindow.Instance?.SetStatus(ex.Message);
-            return;
-        }
-        catch (Exception ex)
-        {
-            MainWindow.Instance?.SetStatus($"Error loading archive: {ex.Message}");
-            return;
-        }
-
-        UpdateUiState();
-    }
-
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
-    {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
-        {
-            return;
-        }
-
-        _outputDir = path;
-        _outputManuallySet = true;
-        OutputPathText.Text = _outputDir;
-        UpdateUiState();
-    }
-
-    private void UpdateUiState()
-    {
-        var hasFiles = _files.Count > 0;
-        var hasOutput = !string.IsNullOrEmpty(_outputDir);
-
-        ExtractButton.IsEnabled = hasFiles && hasOutput;
-    }
-
-    private async void ExtractButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_files.Count == 0 || string.IsNullOrEmpty(_outputDir) || string.IsNullOrEmpty(_archivePath))
-        {
-            return;
-        }
-
-        var previousCts = _cts;
-        if (previousCts != null)
-        {
-            _cts = null;
-            await previousCts.CancelAsync();
-            previousCts.Dispose();
-        }
-
-        var cts = new CancellationTokenSource();
-        _cts = cts;
-
-        // Reset state
-        foreach (var file in _files)
-        {
-            file.Status = ExtractionStatus.Pending;
-        }
-
-        ExtractButton.Visibility = Visibility.Collapsed;
-        CancelButton.Visibility = Visibility.Visible;
-        ExtractionProgress.Visibility = Visibility.Visible;
-        ExtractionProgress.Value = 0;
-
-        var stopwatch = Stopwatch.StartNew();
-        var archivePath = _archivePath;
-        var outputDir = _outputDir;
-        var archiveType = _archiveType;
-        var token = cts.Token;
-        var dispatcher = DispatcherQueue;
-        var fileEntries = _files;
-
-        var scope = GlobalProgress.Begin($"Extracting {archiveType} archive");
-
-        try
-        {
-            await Task.Run(() =>
-            {
-                Action<int, int> onProgress = (current, total) =>
+                    return;
+                }
+                if (result.Error is { } error)
                 {
-                    scope.Report(current, total);
-                    dispatcher.TryEnqueue(() =>
+                    MainWindow.Instance?.SetStatus(error);
+                    return;
+                }
+                _format = result.Format;
+                _archiveType = result.Type;
+                foreach (var entry in result.Entries)
+                {
+                    _files.Add(new ArchiveFileEntry
                     {
-                        if (current - 1 < fileEntries.Count)
-                        {
-                            fileEntries[current - 1].Status = ExtractionStatus.Done;
-                        }
-
-                        if (current < fileEntries.Count)
-                        {
-                            fileEntries[current].Status = ExtractionStatus.Processing;
-                        }
-
-                        ExtractionProgress.Value = (double)current / total * 100;
+                        FileName = entry.Name,
+                        Folder = entry.Directory.Replace('\\', '/'),
+                        Size = entry.Size
                     });
-                };
-
-                switch (archiveType)
-                {
-                    case "WAD":
-                        WadArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "PKR3":
-                        PkrArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "DDX":
-                        DdxArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "BON":
-                        BonArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "PRE3":
-                        CompressedPreArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "PRE":
-                        PreArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "PAK":
-                        PakArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "ZIP":
-                        QZipArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "JAR":
-                        JarArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "J2ME Resources":
-                        J2MeResourceArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "Zodiac DAT":
-                        ZodiacArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "JAMDAT":
-                        JamdatArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "DTRZ":
-                        DtrzArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "CUT":
-                        CutArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "DISC":
-                        DiscImageArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "N64":
-                        N64RomArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "NDS":
-                        NdsRomArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "GOB":
-                        GobArchive.ExtractFiles(archivePath, outputDir, onProgress, token);
-                        break;
-                    case "GBA":
-                        GbaLevelCarver.ExtractFiles(archivePath, outputDir, token);
-                        break;
                 }
-            }, token);
-
-            // Mark all remaining as done
-            foreach (var file in fileEntries)
+                if (!_outputManuallySet && Path.GetDirectoryName(path) is { Length: > 0 } archiveDir)
+                {
+                    _outputDir = archiveDir;
+                    OutputPathText.Text = archiveDir;
+                }
+                ArchiveNameText.Text = Path.GetFileName(path);
+                ArchiveTypeText.Text = result.Type;
+                ArchiveFileCountText.Text = result.Entries.Count.ToString();
+                ArchiveInfoCard.Visibility = Visibility.Visible;
+                EmptyStatePanel.Visibility = Visibility.Collapsed;
+                FileListCard.Visibility = Visibility.Visible;
+            }, CancellationToken.None);
+        }
+        catch (Exception error)
+        {
+            if (IsCurrentSource(revision))
             {
-                if (file.Status == ExtractionStatus.Pending || file.Status == ExtractionStatus.Processing)
-                {
-                    file.Status = ExtractionStatus.Done;
-                }
+                MainWindow.Instance?.SetStatus(error is NotSupportedException or FileNotFoundException
+                    ? error.Message : $"Error loading archive: {error.Message}");
             }
-
-            stopwatch.Stop();
-            ExtractionProgress.Value = 100;
-            MainWindow.Instance?.SetStatus(
-                $"Extracted {fileEntries.Count} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
-        }
-        catch (OperationCanceledException)
-        {
-            MainWindow.Instance?.SetStatus("Extraction cancelled");
-        }
-        catch (Exception ex)
-        {
-            MainWindow.Instance?.SetStatus($"Error: {ex.Message}");
         }
         finally
         {
-            scope.Dispose();
-            DisposeCancellationTokenSource();
-            CancelButton.Visibility = Visibility.Collapsed;
-            ExtractButton.Visibility = Visibility.Visible;
+            if (IsCurrentSource(revision))
+            {
+                _loading = false;
+                UpdateUiState();
+            }
         }
     }
 
-    private async void CancelButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Applies the GUI's existing content gates and listing rules on the bounded preparation worker.</summary>
+    /// <param name="path">The captured independent archive path, also used to resolve companions.</param>
+    /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
+    /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
+    /// <remarks>Legacy readers own and close their listing streams; extraction still reopens the physical inputs.</remarks>
+    private static (ArchiveExtractionFormat? Format, string Type, List<ArchiveEntry> Entries, string? Error)
+        ReadArchive(string path, CancellationToken cancellationToken)
     {
-        var cts = _cts;
-        if (cts != null)
+        cancellationToken.ThrowIfCancellationRequested();
+        var ext = ArchiveExtractorRoute.ResolveExtension(path);
+        string archiveType;
+        List<ArchiveEntry> entries;
+
+        switch (ext)
         {
-            _cts = null;
-            await cts.CancelAsync();
-            cts.Dispose();
+            case ".wad":
+                archiveType = "WAD";
+                entries = WadArchive.GetFileList(path, cancellationToken);
+                break;
+            case ".pkr":
+                archiveType = "PKR3";
+                entries = PkrArchive.GetFileList(path);
+                break;
+            case ".pre" when CompressedPreArchive.IsCompressedPre(path):
+            case ".prd" when CompressedPreArchive.IsCompressedPre(path):
+            case ".prf" when CompressedPreArchive.IsCompressedPre(path):
+            case ".prg" when CompressedPreArchive.IsCompressedPre(path):
+            case ".prx":
+                archiveType = "PRE3";
+                entries = CompressedPreArchive.GetFileList(path);
+                break;
+            case ".pre":
+            case ".prd":
+            case ".prf":
+            case ".prg":
+                archiveType = "PRE";
+                entries = PreArchive.GetFileList(path);
+                break;
+            case ".ddx":
+                archiveType = "DDX";
+                entries = DdxArchive.GetFileList(path);
+                break;
+            case ".bon":
+                archiveType = "BON";
+                entries = BonArchive.GetFileList(path);
+                break;
+            case ".jar" when JarArchive.IsJar(path):
+                archiveType = "JAR";
+                entries = JarArchive.GetFileList(path);
+                break;
+            case ".raw" when J2MeResourceArchive.IsArchive(path):
+                archiveType = "J2ME Resources";
+                entries = J2MeResourceArchive.GetFileList(path);
+                break;
+            case ".dat" when ZodiacArchive.IsArchive(path):
+                archiveType = "Zodiac DAT";
+                entries = ZodiacArchive.GetFileList(path);
+                break;
+            case ".0" when JamdatArchive.IsArchive(path):
+                archiveType = "JAMDAT";
+                entries = JamdatArchive.GetFileList(path);
+                break;
+            case ".dz" when DtrzArchive.IsArchive(path):
+                archiveType = "DTRZ";
+                entries = DtrzArchive.GetFileList(path);
+                break;
+            case ".zip" or ".wpc" or ".ngc" when QZipArchive.IsZip(path):
+                archiveType = "ZIP";
+                entries = QZipArchive.GetFileList(path);
+                break;
+            case ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path):
+                archiveType = "CUT";
+                entries = CutArchive.GetFileList(path);
+                break;
+            case ".pak" or ".apk" or ".ps2" or ".ngc" or ".xen" when PakArchive.IsPakArchive(path):
+                archiveType = "PAK";
+                entries = PakArchive.GetFileList(path);
+                break;
+            case ".iso" or ".cue" or ".gdi" or ".img" or ".bin"
+                when DiscImageArchive.IsDiscImage(path):
+                archiveType = "DISC";
+                entries = DiscImageArchive.GetFileList(path);
+                break;
+            case ".z64" when N64RomArchive.IsN64Rom(path):
+                archiveType = "N64";
+                entries = N64RomArchive.GetFileList(path);
+                break;
+            case ".z64":
+                // .v64/.n64 byte orders and non-ROM files get the precise
+                // re-dump message instead of a generic failure.
+                return (null, "", [], N64RomArchive.ClassifyRom(path) ?? "Not an N64 ROM");
+            case ".nds" when NdsRomArchive.IsNdsRom(path):
+                archiveType = "NDS";
+                entries = NdsRomArchive.GetFileList(path);
+                break;
+            case ".nds":
+                return (null, "", [], "Not a Nintendo DS ROM (header/logo CRC or FNT/FAT check failed)");
+            case ".gob" when GobArchive.IsGobArchive(path):
+                archiveType = "GOB";
+                entries = GobArchive.GetFileList(path);
+                break;
+            case ".gob":
+                return (null, "", [], "Not a GOB container (no companion .gfc index, or it does not describe this file)");
+            case ".gba" when GbaLevelCarver.IsVvLevelRom(path):
+                archiveType = "GBA";
+                entries = GbaLevelCarver.GetFileList(path);
+                break;
+            case ".gba":
+                return (null, "", [], "Not a supported GBA ROM (no Vicarious Visions level table found)");
+            default:
+                var probe = FormatProbe.ProbeArchive(path);
+                var reason = probe.UnsupportedReason ?? $"Unsupported archive format: {ext}";
+                return (null, "", [], reason);
         }
-
-        CancelButton.Visibility = Visibility.Collapsed;
-        ExtractButton.Visibility = Visibility.Visible;
-        MainWindow.Instance?.SetStatus("Extraction cancelled");
+        cancellationToken.ThrowIfCancellationRequested();
+        var format = archiveType switch
+        {
+            "WAD" => ArchiveExtractionFormat.Wad,
+            "PKR3" => ArchiveExtractionFormat.Pkr,
+            "PRE3" => ArchiveExtractionFormat.CompressedPre,
+            "PRE" => ArchiveExtractionFormat.Pre,
+            "DDX" => ArchiveExtractionFormat.Ddx,
+            "BON" => ArchiveExtractionFormat.Bon,
+            "JAR" => ArchiveExtractionFormat.Jar,
+            "J2ME Resources" => ArchiveExtractionFormat.J2meResource,
+            "Zodiac DAT" => ArchiveExtractionFormat.Zodiac,
+            "JAMDAT" => ArchiveExtractionFormat.Jamdat,
+            "DTRZ" => ArchiveExtractionFormat.Dtrz,
+            "ZIP" => ArchiveExtractionFormat.Zip,
+            "CUT" => ArchiveExtractionFormat.Cut,
+            "PAK" => ArchiveExtractionFormat.Pak,
+            "DISC" => ArchiveExtractionFormat.Disc,
+            "N64" => ArchiveExtractionFormat.N64,
+            "NDS" => ArchiveExtractionFormat.Nds,
+            "GOB" => ArchiveExtractionFormat.Gob,
+            "GBA" => ArchiveExtractionFormat.Gba,
+            _ => throw new InvalidOperationException("Unknown archive listing route.")
+        };
+        return (format, archiveType, entries, null);
     }
 
-    private void ArchiveExtractorTab_Unloaded(object sender, RoutedEventArgs e)
+    /// <summary>Retains the output picker until completion and rejects a choice superseded by a new input.</summary>
+    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        Dispose();
+        await _outputAction.RunAsync(async () =>
+        {
+            var sourceRevision = _sourceRevision;
+            var outputRevision = ++_outputRevision;
+            var path = await FolderPickerHelper.PickFolderAsync();
+            if (path is null || !IsCurrentSource(sourceRevision) || outputRevision != _outputRevision)
+            {
+                return;
+            }
+            _outputDir = path;
+            _outputManuallySet = true;
+            OutputPathText.Text = path;
+            UpdateUiState();
+        });
     }
 
-    private void DisposeCancellationTokenSource()
+    /// <summary>Derives extraction admission from complete job ownership, never merely from cancellation being requested.</summary>
+    private void UpdateUiState()
     {
-        _cts?.Dispose();
-        _cts = null;
+        if (_disposed)
+        {
+            return;
+        }
+        var busy = _extraction.IsBusy;
+        ExtractButton.IsEnabled = !busy && !_loading && !_openAction.IsBusy && !_outputAction.IsBusy
+            && _format.HasValue && _files.Count > 0 && !string.IsNullOrEmpty(_outputDir);
+        ExtractButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        CancelButton.IsEnabled = busy && _cts is { IsCancellationRequested: false };
+    }
+
+    /// <summary>Admits and drains one captured extraction, including result publication and source-handle closure.</summary>
+    private async void ExtractButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _loading || _openAction.IsBusy || _outputAction.IsBusy || _format is null
+            || _files.Count == 0 || string.IsNullOrEmpty(_outputDir))
+        {
+            return;
+        }
+        await _extraction.RunAsync(ExtractAsync);
+    }
+
+    /// <summary>Runs the common operation against captured original rows and suppresses obsolete UI callbacks.</summary>
+    /// <returns>Completion after the extractor closes inputs, progress stops and the original token is disposed.</returns>
+    private async Task ExtractAsync()
+    {
+        var sourceRevision = _sourceRevision;
+        var jobRevision = ++_jobRevision;
+        var rows = _files.ToArray();
+        var path = _archivePath;
+        var output = _outputDir;
+        var format = _format!.Value;
+        var dispatcher = DispatcherQueue;
+        using var cancellation = new CancellationTokenSource();
+        _cts = cancellation;
+        try
+        {
+            foreach (var row in rows)
+            {
+                row.Status = ExtractionStatus.Pending;
+            }
+            ExtractionProgress.Visibility = Visibility.Visible;
+            ExtractionProgress.Value = 0;
+            UpdateUiState();
+            var stopwatch = Stopwatch.StartNew();
+            using var scope = GlobalProgress.Begin($"Extracting {_archiveType} archive");
+            var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>
+            {
+                scope.Report(current, total);
+                dispatcher.TryEnqueue(() =>
+                {
+                    if (!IsCurrentJob(sourceRevision, jobRevision))
+                    {
+                        return;
+                    }
+                    if (current > 0 && current <= rows.Length)
+                    {
+                        rows[current - 1].Status = ExtractionStatus.Done;
+                    }
+                    if (current >= 0 && current < rows.Length)
+                    {
+                        rows[current].Status = ExtractionStatus.Processing;
+                    }
+                    ExtractionProgress.Value = total > 0 ? (double)current / total * 100 : 0;
+                });
+            });
+            await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
+            if (IsCurrentJob(sourceRevision, jobRevision))
+            {
+                foreach (var row in rows.Where(row => row.Status is ExtractionStatus.Pending or ExtractionStatus.Processing))
+                {
+                    row.Status = ExtractionStatus.Done;
+                }
+                ExtractionProgress.Value = 100;
+                MainWindow.Instance?.SetStatus($"Extracted {rows.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            if (IsCurrentJob(sourceRevision, jobRevision))
+            {
+                MainWindow.Instance?.SetStatus("Extraction cancelled");
+            }
+        }
+        catch (Exception error)
+        {
+            if (IsCurrentJob(sourceRevision, jobRevision))
+            {
+                ReportFailure(error);
+            }
+            else
+            {
+                Trace.TraceError("Archive extraction failed for {0}: {1}", path, error);
+            }
+        }
+        finally
+        {
+            try
+            {
+                await _cancellationDrain;
+            }
+            finally
+            {
+                if (ReferenceEquals(_cts, cancellation))
+                {
+                    _cts = null;
+                }
+                if (_jobRevision == jobRevision)
+                {
+                    ++_jobRevision;
+                }
+            }
+        }
+    }
+
+    /// <summary>Requests cancellation without releasing job ownership or disposing a token still used by the worker.</summary>
+    private void CancelButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            _cts?.Cancel();
+        }
+        catch (Exception error)
+        {
+            ReportFailure(error);
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Checks publication authority for the independently loaded archive.</summary>
+    /// <param name="revision">The captured source generation.</param>
+    /// <returns>Whether this pane still presents that source.</returns>
+    private bool IsCurrentSource(long revision) => !_disposed && revision == _sourceRevision;
+
+    /// <summary>Rejects callbacks from replaced sources and completed or canceled job owners.</summary>
+    /// <param name="sourceRevision">The source captured by the job.</param>
+    /// <param name="jobRevision">The complete action's identity.</param>
+    /// <returns>Whether publication belongs to the active job and current source.</returns>
+    private bool IsCurrentJob(long sourceRevision, long jobRevision)
+        => IsCurrentSource(sourceRevision) && jobRevision == _jobRevision;
+
+    /// <summary>Reports an admitted action failure only while the pane can still present it.</summary>
+    /// <param name="error">The original picker, dispatch or callback failure.</param>
+    private void ReportFailure(Exception error)
+    {
+        if (!_disposed)
+        {
+            MainWindow.Instance?.SetStatus($"Error: {error.Message}");
+        }
+    }
+
+    /// <summary>Closes admission synchronously, cancels processing and drains full actions before the window closes.</summary>
+    /// <returns>The single shutdown completion, including outstanding native pickers and noncancellable readers.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_shutdown is null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _shutdown = completion.Task;
+            _disposed = true;
+            ++_sourceRevision;
+            ++_outputRevision;
+            ++_jobRevision;
+            IsEnabled = false;
+            _ = CompleteShutdownAsync(completion);
+        }
+        return new ValueTask(_shutdown);
+    }
+
+    /// <summary>Observes every owner even if cancellation or another independent action reports a failure.</summary>
+    /// <param name="completion">The shutdown marker published before callbacks can reenter.</param>
+    private async Task CompleteShutdownAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        Task[] drains =
+        [
+            _openAction.DisposeAsync().AsTask(), _outputAction.DisposeAsync().AsTask(),
+            _extraction.DisposeAsync().AsTask(), _listing.DisposeAsync().AsTask()
+        ];
+        try
+        {
+            if (_cts is { } cancellation)
+            {
+                _cancellationDrain = cancellation.CancelAsync();
+                await _cancellationDrain;
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        foreach (var drain in drains)
+        {
+            try
+            {
+                await drain;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        if (failures.Count > 0)
+        {
+            completion.TrySetException(new AggregateException("Archive extractor shutdown failed.", failures));
+        }
+        else
+        {
+            completion.TrySetResult();
+        }
     }
 }

@@ -11,6 +11,7 @@ using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Controls;
 
 namespace NeversoftMultitool;
@@ -21,6 +22,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     private readonly MainWindow _window;
     private readonly BrowserSession _session = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
+    private readonly ExclusiveWorkflowOperation _sourceActions;
     private readonly Dictionary<string, ExploreView> _views;
     private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
     private readonly DisplayLanguage _strings = LiveText.Strings;
@@ -40,6 +42,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     {
         _window = window;
         _views = views;
+        _sourceActions = new ExclusiveWorkflowOperation(
+            () => SetBusy(true), () => SetBusy(false), ReportSourceFailure);
         Shell = new ExploreShell(_strings) { Margin = new Thickness(12, 8, 12, 8) };
         foreach (var content in views.Values.Select(view => view.Content))
         {
@@ -107,6 +111,10 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     /// <returns>True when the item belongs to this workspace.</returns>
     public bool TrySelectNavigation(object? item)
     {
+        if (_disposed || _sourceActions.IsBusy)
+        {
+            return false;
+        }
         if (item is NavigationViewItem { Tag: string tag } navigation &&
             _assetItems.TryGetValue(tag, out var registered) && ReferenceEquals(navigation, registered))
         {
@@ -116,11 +124,27 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     }
 
     /// <summary>Loads portable preferences without changing existing conversion-tool path settings.</summary>
-    public Task InitializeAsync() => _settings.InitializeAsync();
+    /// <returns>The settings owner's initialization task, or a completed task after retirement begins.</returns>
+    public Task InitializeAsync() => _disposed ? Task.CompletedTask : _settings.InitializeAsync();
 
-    /// <summary>Opens one folder or archive for all browsing views while serializing native scan transitions.</summary>
-    public async Task OpenAsync(string path, bool archive)
+    /// <summary>Admits one complete source-open action, including startup callers, while the workspace remains live.</summary>
+    /// <param name="path">The captured folder or archive path.</param>
+    /// <param name="archive">Whether the existing archive factory should open the path.</param>
+    /// <returns>Completion after adoption, scanning and reporting; competing or retired actions are rejected.</returns>
+    public Task OpenAsync(string path, bool archive) => _disposed
+        ? Task.CompletedTask
+        : _sourceActions.RunAsync(() => OpenCoreAsync(path, archive));
+
+    /// <summary>Runs an already admitted source action without nesting admission inside its picker.</summary>
+    /// <param name="path">The path captured by the caller or accepted picker.</param>
+    /// <param name="archive">Whether to use the existing archive source factory.</param>
+    /// <returns>Completion after source ownership, native scans and temporary-source cleanup settle.</returns>
+    private async Task OpenCoreAsync(string path, bool archive)
     {
+        if (_disposed)
+        {
+            return;
+        }
         await _loadGate.WaitAsync();
         IAssetSource? source = null;
         try
@@ -207,7 +231,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     /// <summary>Selects the shared view corresponding to an existing cross-tab navigation identifier.</summary>
     public bool Select(string tag)
     {
-        if (!_views.ContainsKey(tag))
+        if (_disposed || _sourceActions.IsBusy || !_views.ContainsKey(tag))
         {
             return false;
         }
@@ -241,7 +265,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         return true;
     }
 
-    /// <summary>Retires the session and drains active scans before the window finishes closing.</summary>
+    /// <summary>Closes source and navigation admission, then drains complete actions and scans before retiring settings.</summary>
     /// <returns>The retained shutdown task shared by concurrent or reentrant owners.</returns>
     public ValueTask DisposeAsync()
     {
@@ -255,18 +279,26 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         return new ValueTask(_disposeTask);
     }
 
-    /// <summary>Completes shutdown after source retirement, scan completion and preference disposal are all attempted.</summary>
+    /// <summary>Starts source cancellation and waits for admitted picker, open and navigation actions before settings retire.</summary>
     /// <param name="completion">The task source published before cancellation callbacks can reenter shutdown.</param>
     /// <returns>Completion after success or all cleanup failures have been retained.</returns>
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         var failures = new List<Exception>();
+        var actions = _sourceActions.DisposeAsync();
         try
         {
             Shell.SelectedViewChanged -= OnViewChanged;
             _strings.Changed -= OnLanguageChanged;
+            SetBusy(true);
+        }
+        catch (Exception exception) { failures.Add(exception); }
+        try
+        {
             await _session.DisposeAsync();
         }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await actions; }
         catch (Exception exception) { failures.Add(exception); }
         try
         {
@@ -297,7 +329,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         _sourceToolbar.AddCommand("Explore.OpenArchive", "Explore.OpenArchive", new FontIcon { Glyph = "\uE8E5" }, OnOpenArchive);
         _sourceToolbar.AddCommand("Explore.Refresh", "Explore.Refresh", new FontIcon { Glyph = "\uE72C" }, OnRefresh);
         _sourceToolbar.AddCommand("Explore.DependencyTools", "Explore.DependencyTools", new FontIcon { Glyph = "\uE90F" },
-            (_, _) => showDependencyTools());
+            (_, _) => { if (!_disposed) { showDependencyTools(); } });
         return _sourceToolbar;
     }
 
@@ -313,60 +345,67 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     }
 
     /// <summary>Updates shared navigation labels while retaining source leases and all native view instances.</summary>
-    private void OnLanguageChanged(object? sender, EventArgs args) => Shell.RefreshLocalization(_strings.Catalog);
-
-    /// <summary>Opens a folder using the common source controls.</summary>
-    private async void OnOpenFolder(object sender, RoutedEventArgs args)
+    private void OnLanguageChanged(object? sender, EventArgs args)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null)
-        {
-            await OpenAsync(path, false);
-        }
+        if (!_disposed) { Shell.RefreshLocalization(_strings.Catalog); }
     }
 
+    /// <summary>Owns the complete folder-picker continuation through source adoption or cancellation.</summary>
+    private void OnOpenFolder(object sender, RoutedEventArgs args) =>
+        _ = _sourceActions.RunAsync(() => PickAndOpenAsync(archive: false));
+
     /// <summary>Opens an archive or ROM without constraining native format detection to one pane's suffix list.</summary>
-    private async void OnOpenArchive(object sender, RoutedEventArgs args)
+    private void OnOpenArchive(object sender, RoutedEventArgs args) =>
+        _ = _sourceActions.RunAsync(() => PickAndOpenAsync(archive: true));
+
+    /// <summary>Preserves the accepted source on picker cancellation and rejects late results after retirement.</summary>
+    /// <param name="archive">Whether to show the archive picker instead of the folder picker.</param>
+    /// <returns>Completion of the picker and any accepted source-open action.</returns>
+    private async Task PickAndOpenAsync(bool archive)
     {
-        var path = await FilePickerHelper.PickFileAsync(["*"]);
-        if (path is not null)
+        if (_disposed)
         {
-            await OpenAsync(path, true);
+            return;
+        }
+        var path = archive
+            ? await FilePickerHelper.PickFileAsync(["*"])
+            : await FolderPickerHelper.PickFolderAsync();
+        if (!_disposed && path is not null)
+        {
+            await OpenCoreAsync(path, archive);
         }
     }
 
     /// <summary>Refreshes the current source and clears cached per-view discovery.</summary>
-    private async void OnRefresh(object sender, RoutedEventArgs args)
+    private void OnRefresh(object sender, RoutedEventArgs args)
     {
-        if (_path is not null)
+        if (!_disposed && _path is not null)
         {
-            await OpenAsync(_path, _archive);
+            _ = OpenAsync(_path, _archive);
         }
     }
 
     /// <summary>Loads the newly selected top-level view from the already opened source.</summary>
-    private async void OnViewChanged(object? sender, string view) => await EnsureSelectedAsync();
+    private void OnViewChanged(object? sender, string view) => _ = LoadSelectedAssetAsync();
 
-    /// <summary>Loads the selected category and reports unexpected failures at the navigation boundary.</summary>
-    /// <returns>A task completed after the serialized scan or its failure notification.</returns>
-    private async Task LoadSelectedAssetAsync()
+    /// <summary>Owns navigation's complete scan and failure callback alongside source actions.</summary>
+    /// <returns>A task completed after the admitted scan and reporting, or immediately when busy or retiring.</returns>
+    private Task LoadSelectedAssetAsync() => _sourceActions.RunAsync(async () =>
     {
-        try
+        try { await EnsureSelectedAsync(); }
+        catch (Exception exception) when (!_disposed)
         {
-            await EnsureSelectedAsync();
+            _window.SetLocalizedStatus("Status.ViewLoad", exception.Message);
         }
-        catch (Exception exception)
-        {
-            if (!_disposed)
-            {
-                _window.SetLocalizedStatus("Status.ViewLoad", exception.Message);
-            }
-        }
-    }
+    });
 
     /// <summary>Serializes lazy native scans and prevents two panes from publishing competing mesh scans.</summary>
     private async Task EnsureSelectedAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
         await _loadGate.WaitAsync();
         try
         {
@@ -400,7 +439,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     /// <summary>Runs the selected native scan once for the current source and retains its source lease until completion.</summary>
     private async Task LoadSelectedAsync()
     {
-        if (_path is null)
+        if (_disposed || _path is null)
         {
             return;
         }
@@ -414,10 +453,11 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         // Models and Levels share a catalog, but each preview still needs this exact source generation.
         foreach (var pane in _views.Values)
         {
+            if (_disposed) { return; }
             pane.BindSource?.Invoke(_session.Current, _archive);
         }
         var group = tag is "Levels" or "MeshConverter" ? "meshes" : tag;
-        if (_loaded.Contains(group))
+        if (_disposed || _loaded.Contains(group))
         {
             return;
         }
@@ -447,9 +487,11 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         }
     }
 
-    /// <summary>Disables source and category changes during native scans while keeping native cancel controls active.</summary>
+    /// <summary>Disables source and Explore navigation during complete actions or retirement, retaining native cancel controls.</summary>
+    /// <param name="busy">Whether a gate-owned scan is still active.</param>
     private void SetBusy(bool busy)
     {
+        busy |= _disposed || _sourceActions.IsBusy;
         foreach (var button in _sourceToolbar.PrimaryCommands.OfType<AppBarButton>())
         {
             button.IsEnabled = !busy;
@@ -458,5 +500,16 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         {
             item.IsEnabled = !busy;
         }
+        foreach (var item in Shell.NavigationItems)
+        {
+            item.IsEnabled = !busy;
+        }
+    }
+
+    /// <summary>Reports unexpected source-action failures while their window presentation remains live.</summary>
+    /// <param name="exception">The original picker, source-open or presentation failure.</param>
+    private void ReportSourceFailure(Exception exception)
+    {
+        if (!_disposed) { _window.SetLocalizedStatus("Status.SourceOpen", exception.Message); }
     }
 }

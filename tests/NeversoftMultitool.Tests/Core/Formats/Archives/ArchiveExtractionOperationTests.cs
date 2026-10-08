@@ -1,0 +1,189 @@
+using System.IO.Compression;
+using System.Text;
+using NeversoftMultitool.Core.Formats.Archives;
+
+namespace NeversoftMultitool.Tests.Core.Formats.Archives;
+
+/// <summary>Checks shared dispatch against actual archive output, cancellation and companion behavior.</summary>
+public sealed class ArchiveExtractionOperationTests : IDisposable
+{
+    private readonly string _outputRoot;
+    private readonly string _directory;
+
+    /// <summary>Creates a unique synthetic fixture directory under this checkout's TestOutput folder.</summary>
+    public ArchiveExtractionOperationTests()
+    {
+        DirectoryInfo? repository = new(AppContext.BaseDirectory);
+        while (repository != null && !File.Exists(Path.Combine(repository.FullName, "NeversoftMultitool.slnx")))
+        {
+            repository = repository.Parent;
+        }
+
+        if (repository == null)
+        {
+            throw new DirectoryNotFoundException("Cannot locate the NeversoftMultitool test checkout.");
+        }
+
+        _outputRoot = Path.Combine(repository.FullName, "TestOutput");
+        _directory = Path.Combine(_outputRoot, "archive-operation-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_directory);
+    }
+
+    /// <summary>Stored and deflated entries preserve distinct folders, compound archive names and source bytes.</summary>
+    [Fact]
+    public async Task ZipPreservesPathsPayloadsAndSource()
+    {
+        var input = Path.Combine(_directory, "texture.tex.zip.wpc");
+        var output = Path.Combine(_directory, "output");
+        byte[] first = [0x10, 0x20, 0x30, 0x40];
+        var second = Encoding.ASCII.GetBytes(new string('a', 1024));
+        WriteZip(input, ("Textures/same.bin", first), ("Audio/same.bin", second));
+        var original = await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken);
+        var progress = new List<(int Current, int Total)>();
+
+        var result = await new ArchiveExtractionOperation().ExecuteAsync(
+            new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Zip, 2,
+                (current, total) => progress.Add((current, total))), TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, result.ProcessedEntryCount);
+        Assert.Equal([(1, 2), (2, 2)], progress);
+        Assert.Equal(first, await File.ReadAllBytesAsync(Path.Combine(output, "texture.tex.zip", "Textures", "same.bin"), TestContext.Current.CancellationToken));
+        Assert.Equal(second, await File.ReadAllBytesAsync(Path.Combine(output, "texture.tex.zip", "Audio", "same.bin"), TestContext.Current.CancellationToken));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Cancellation before dispatch neither creates output nor invokes progress or modifies the archive.</summary>
+    [Fact]
+    public void PreCanceledZipDoesNotCreateOutput()
+    {
+        var input = Path.Combine(_directory, "fixture.zip");
+        var output = Path.Combine(_directory, "output");
+        WriteZip(input, ("payload.bin", [0x10]));
+        var original = File.ReadAllBytes(input);
+        var callbacks = 0;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+
+        Assert.ThrowsAny<OperationCanceledException>(() => ArchiveExtractionOperation.Execute(
+            new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Zip, 1,
+                (_, _) => callbacks++), cancellation.Token));
+
+        Assert.Equal(0, callbacks);
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    /// <summary>Canceling after a completed write retains that output and prevents the next entry from being written.</summary>
+    [Fact]
+    public void CancellationAfterFirstZipEntryPreservesPartialOutput()
+    {
+        var input = Path.Combine(_directory, "fixture.zip");
+        var output = Path.Combine(_directory, "output");
+        byte[] first = [0x10, 0x20];
+        WriteZip(input, ("first.bin", first), ("next/second.bin", [0x30, 0x40]));
+        var original = File.ReadAllBytes(input);
+        var progress = new List<(int Current, int Total)>();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => ArchiveExtractionOperation.Execute(
+            new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Zip, 2,
+                (current, total) =>
+                {
+                    progress.Add((current, total));
+                    cancellation.Cancel();
+                }), cancellation.Token));
+
+        Assert.Equal([(1, 2)], progress);
+        Assert.Equal(first, File.ReadAllBytes(Path.Combine(output, "fixture", "first.bin")));
+        Assert.False(File.Exists(Path.Combine(output, "fixture", "next", "second.bin")));
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    /// <summary>WAD dispatch reads its HED companion and keeps processed counts distinct from successfully written files.</summary>
+    [Fact]
+    public void WadCompanionPreservesExternalAndOutOfRangeSkipCounts()
+    {
+        var input = Path.Combine(_directory, "fixture.wad");
+        var output = Path.Combine(_directory, "output");
+        byte[] payload = [0x10, 0x20, 0x30, 0x40];
+        File.WriteAllBytes(input, payload);
+        var companion = WadArchive.GetHedPath(input);
+        using (var writer = new BinaryWriter(File.Create(companion), Encoding.ASCII))
+        {
+            WriteThugEntry(writer, "textures/real.bin", 0, 4);
+            WriteThugEntry(writer, "external/skip.bin", 0, 0x80000004);
+            WriteThugEntry(writer, "missing.bin", 32, 4);
+            writer.Write(uint.MaxValue);
+        }
+
+        var originalCompanion = File.ReadAllBytes(companion);
+        var progress = new List<(int Current, int Total)>();
+        var result = ArchiveExtractionOperation.Execute(
+            new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Wad, 3,
+                (current, total) => progress.Add((current, total))), TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, result.ProcessedEntryCount);
+        Assert.Equal([(1, 3), (2, 3), (3, 3)], progress);
+        Assert.Equal(payload, File.ReadAllBytes(Path.Combine(output, "fixture", "textures", "real.bin")));
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+        Assert.Equal(payload, File.ReadAllBytes(input));
+        Assert.Equal(originalCompanion, File.ReadAllBytes(companion));
+    }
+
+    /// <summary>Missing WAD companions remain an extraction error rather than a successful empty conversion.</summary>
+    [Fact]
+    public void WadMissingCompanionFailsWithoutOutput()
+    {
+        var input = Path.Combine(_directory, "fixture.wad");
+        var output = Path.Combine(_directory, "output");
+        File.WriteAllBytes(input, [0x10]);
+
+        Assert.Throws<FileNotFoundException>(() => ArchiveExtractionOperation.Execute(
+            new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Wad, 1),
+            TestContext.Current.CancellationToken));
+
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(new byte[] { 0x10 }, File.ReadAllBytes(input));
+    }
+
+    /// <summary>Writes seekable ZIP local headers with alternating stored and deflated payloads.</summary>
+    /// <param name="path">The synthetic archive path owned by this test.</param>
+    /// <param name="entries">Entry names and bytes in their extraction order.</param>
+    private static void WriteZip(string path, params (string Name, byte[] Payload)[] entries)
+    {
+        using var stream = File.Create(path);
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var entry = archive.CreateEntry(entries[index].Name,
+                index % 2 == 0 ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
+            using var payload = entry.Open();
+            payload.Write(entries[index].Payload);
+        }
+    }
+
+    /// <summary>Writes one THUG HED row, preserving the external-file flag in its raw size.</summary>
+    /// <param name="writer">The open companion writer.</param>
+    /// <param name="name">The archive-relative name.</param>
+    /// <param name="offset">The byte offset in the WAD.</param>
+    /// <param name="rawSize">The size with any NO_WAD flag.</param>
+    private static void WriteThugEntry(BinaryWriter writer, string name, uint offset, uint rawSize)
+    {
+        writer.Write(offset);
+        writer.Write(rawSize);
+        writer.Write(Encoding.ASCII.GetBytes(name));
+        writer.Write((byte)0);
+        while (writer.BaseStream.Position % 4 != 0)
+        {
+            writer.Write((byte)0);
+        }
+    }
+
+    /// <summary>Removes only this test's verified synthetic fixture directory, rejecting unexpected paths or links.</summary>
+    public void Dispose()
+    {
+        TestDirectoryCleanup.Delete(_directory, _outputRoot, "archive-operation-");
+    }
+}

@@ -52,6 +52,7 @@
   "Navigation.Tools": "Tools",
   "Status.PreferencesRead": "Preferences could not be read: {0}",
   "Status.PreferencesSave": "Preferences could not be saved: {0}",
+  "Status.WindowOperationFailed": "The window operation could not complete: {0}",
   "Status.SourceCleanup": "The previous source could not finish cleanup: {0}",
   "Status.SourceOpen": "Explore could not open the source: {0}",
   "Status.ViewLoad": "Explore could not load the selected view: {0}",

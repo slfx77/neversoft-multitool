@@ -177,7 +177,16 @@ public sealed class WadLanguageIndexRoutingTests
         Assert.Contains("WiiDspAudio.ConvertToWav(source, stem, output, cancellationToken)", operation);
         var archiveCli = ReadSource("CLI/ArchiveCommand.cs");
         Assert.Contains("WadArchive.GetFileList(input", archiveCli);
-        Assert.Contains("WadArchive.ExtractFiles(input, output", archiveCli);
+        var wadDispatch = archiveCli[archiveCli.IndexOf("case \".wad\":", StringComparison.Ordinal)..
+            archiveCli.IndexOf("case \".pkr\":", StringComparison.Ordinal)];
+        Assert.Contains("ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,", wadDispatch);
+        Assert.Contains("ArchiveExtractionFormat.Wad, wadEntries.Count", wadDispatch);
+        var archiveOperation = Method(ReadSource("Core/Formats/Archives/ArchiveExtractionOperation.cs"),
+            "internal static ArchiveExtractionResult Execute(");
+        Assert.Contains("var input = request.InputPath;", archiveOperation);
+        Assert.Contains("var output = request.OutputDirectory;", archiveOperation);
+        Assert.Contains("case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(input, output, progress, cancellationToken)",
+            archiveOperation);
         var audioCli = Method(ReadSource("CLI/AudioCommand.cs"), "internal static int Execute(");
         Assert.Contains("Directory.GetFiles(input)", audioCli);
         Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", audioCli);

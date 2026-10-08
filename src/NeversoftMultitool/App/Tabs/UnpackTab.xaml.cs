@@ -3,74 +3,171 @@ using System.Diagnostics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Workflows;
 
 namespace NeversoftMultitool;
 
-public sealed partial class UnpackTab : UserControl, IDisposable
+public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposable
 {
     private readonly ObservableCollection<UnpackArchiveEntry> _archives = [];
-    private CancellationTokenSource? _cts;
+    private readonly LatestOnlyJob _scans = new(1);
+    private readonly OperationCoordinator _operations = new();
+    private readonly ExclusiveWorkflowOperation _unpacking;
+    private readonly HashSet<Task> _requests = [];
+    private Task _unpackTask = Task.CompletedTask;
+    private Task? _disposal;
+    private long _inputRevision;
+    private long _generation;
+    private bool _scanning;
+    private bool _disposed;
     private string _rootDir = "";
-    private IGlobalProgressScope? _unpackScope;
 
     public UnpackTab()
     {
         InitializeComponent();
+        _unpacking = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
         ArchivesListView.ItemsSource = _archives;
-        Unloaded += UnpackTab_Unloaded;
     }
 
-    public void Dispose()
+    /// <summary>Starts shutdown without blocking the UI context needed by pending picker and worker continuations.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
+
+    /// <summary>Closes admission and drains every picker, scan and complete unpack action.</summary>
+    /// <returns>The shared shutdown task, including cancellation or cleanup failures.</returns>
+    public ValueTask DisposeAsync()
     {
-        Unloaded -= UnpackTab_Unloaded;
-        _unpackScope?.Dispose();
-        _unpackScope = null;
-        DisposeCancellationTokenSource();
+        if (_disposal is not null)
+        {
+            return new ValueTask(_disposal);
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposal = completion.Task;
+        _disposed = true;
+        _inputRevision++;
+        _generation++;
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(_disposal);
     }
 
+    /// <summary>Observes the synchronous compatibility API's asynchronous retirement.</summary>
+    private async Task ObserveDisposalAsync()
+    {
+        try { await DisposeAsync(); }
+        catch (Exception error) { Trace.TraceError("Unpack pane retirement failed: {0}", error); }
+    }
+
+    /// <summary>Attempts all independent drains before reporting retained shutdown failures.</summary>
+    /// <param name="completion">The shutdown marker published before callbacks can reenter.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        var unpackDrain = _unpacking.DisposeAsync().AsTask();
+        var scanDrain = _scans.DisposeAsync().AsTask();
+        try { _operations.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        var pending = Task.WhenAll(unpackDrain, scanDrain, _unpackTask, Task.WhenAll(_requests.ToArray()));
+        try { await pending; }
+        catch (Exception error)
+        {
+            if (pending.Exception is { } aggregate) { failures.AddRange(aggregate.InnerExceptions); }
+            else { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            completion.TrySetException(new AggregateException("Unpack pane retirement failed.", failures));
+        }
+        else
+        {
+            completion.TrySetResult();
+        }
+    }
+
+    /// <summary>Tracks picker completion and scans only the latest accepted independent input.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (_disposed)
         {
             return;
         }
-
-        _rootDir = path;
-        InputPathText.Text = _rootDir;
-        _archives.Clear();
-
-        var rootDir = _rootDir;
-        var dispatcher = DispatcherQueue;
-
-        await Task.Run(() =>
+        var revision = ++_inputRevision;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _requests.Add(completion.Task);
+        long? acceptedGeneration = null;
+        try
         {
-            var discovered = RecursiveUnpacker.Scan(rootDir);
-            dispatcher.TryEnqueue(() =>
+            var path = await FolderPickerHelper.PickFolderAsync();
+            if (path is null || !IsCurrentInput(revision))
             {
-                foreach (var info in discovered)
+                return;
+            }
+            var generation = ++_generation;
+            acceptedGeneration = generation;
+            _scanning = true;
+            UpdateUiState();
+            var scanDrain = _scans.CancelAndDrainAsync();
+            await Task.WhenAll(scanDrain, CancelAndDrainUnpackAsync());
+            if (!IsCurrentGeneration(generation))
+            {
+                return;
+            }
+            _rootDir = path;
+            InputPathText.Text = path;
+            _archives.Clear();
+            UpdateStats();
+            await _scans.RunAsync(token =>
                 {
-                    _archives.Add(new UnpackArchiveEntry
+                    token.ThrowIfCancellationRequested();
+                    var discovered = RecursiveUnpacker.Scan(path);
+                    token.ThrowIfCancellationRequested();
+                    return discovered;
+                }, discovered =>
+                {
+                    if (!IsCurrentGeneration(generation))
                     {
-                        FilePath = info.FilePath,
-                        RelativePath = Path.GetRelativePath(rootDir, info.FilePath),
-                        ArchiveType = info.ArchiveType,
-                        Pass = info.Pass,
-                        Status = info.AlreadyExtracted
-                            ? ExtractionStatus.Skipped
-                            : ExtractionStatus.Pending
-                    });
+                        return;
+                    }
+                    foreach (var info in discovered)
+                    {
+                        var entry = FindOrAddEntry(info, path);
+                        entry.Status = info.AlreadyExtracted ? ExtractionStatus.Skipped : ExtractionStatus.Pending;
+                    }
+                    UpdateStats();
+                    EmptyStatePanel.Visibility = Visibility.Collapsed;
+                    FileListCard.Visibility = Visibility.Visible;
+                    StatsCard.Visibility = Visibility.Visible;
+                });
+        }
+        catch (Exception error)
+        {
+            if (acceptedGeneration is { } generation
+                    ? IsCurrentGeneration(generation)
+                    : IsCurrentInput(revision))
+            {
+                ReportFailure(error);
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (acceptedGeneration is { } generation && IsCurrentGeneration(generation))
+                {
+                    _scanning = false;
+                    UpdateUiState();
                 }
-
-                UpdateStats();
-                UpdateUiState();
-            });
-        });
-
-        EmptyStatePanel.Visibility = Visibility.Collapsed;
-        FileListCard.Visibility = Visibility.Visible;
-        StatsCard.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                _requests.Remove(completion.Task);
+                completion.TrySetResult();
+            }
+        }
     }
+
+    /// <summary>Rejects picker results from a replaced request or retired pane without invalidating accepted scans.</summary>
+    /// <param name="revision">The input request captured before opening its picker.</param>
+    private bool IsCurrentInput(long revision) => !_disposed && revision == _inputRevision;
 
     private void UpdateStats()
     {
@@ -81,123 +178,161 @@ public sealed partial class UnpackTab : UserControl, IDisposable
 
     private void UpdateUiState()
     {
-        UnpackButton.IsEnabled = _archives.Any(a => a.Status == ExtractionStatus.Pending);
-    }
-
-    private async void UnpackButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_archives.Count == 0 || string.IsNullOrEmpty(_rootDir))
+        if (_disposed)
         {
             return;
         }
+        var busy = _unpacking.IsBusy;
+        UnpackButton.IsEnabled = !busy && !_scanning && _archives.Any(a => a.Status == ExtractionStatus.Pending);
+        UnpackButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
+        CancelButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        CancelButton.IsEnabled = busy;
+    }
 
-        var previousCts = _cts;
-        if (previousCts != null)
+    /// <summary>Admits one complete extraction action using the current independent input.</summary>
+    private async void UnpackButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_disposed || _scanning || _unpacking.IsBusy || !_unpackTask.IsCompleted
+            || _archives.Count == 0 || string.IsNullOrEmpty(_rootDir))
         {
-            _cts = null;
-            await previousCts.CancelAsync();
-            previousCts.Dispose();
+            return;
         }
-
-        var cts = new CancellationTokenSource();
-        _cts = cts;
-        UnpackButton.Visibility = Visibility.Collapsed;
-        CancelButton.Visibility = Visibility.Visible;
-        UnpackProgress.Visibility = Visibility.Visible;
-        UnpackProgress.Value = 0;
-
-        _unpackScope?.Dispose();
-        _unpackScope = GlobalProgress.Begin("Unpacking archives");
-
         var rootDir = _rootDir;
-        var token = cts.Token;
-        var dispatcher = DispatcherQueue;
-        var stopwatch = Stopwatch.StartNew();
-
+        var generation = _generation;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _unpackTask = completion.Task;
         try
         {
+            await _unpacking.RunAsync(() => RunUnpackAsync(rootDir, generation));
+        }
+        finally { completion.TrySetResult(); }
+    }
+
+    /// <summary>Runs the unchanged recursive algorithm while fencing callbacks to its exact pane generation.</summary>
+    /// <param name="rootDir">The input captured before processing starts.</param>
+    /// <param name="generation">The generation permitted to publish rows and terminal status.</param>
+    private async Task RunUnpackAsync(string rootDir, long generation)
+    {
+        var operation = _operations.Begin();
+        var token = operation.Token;
+        var dispatcher = DispatcherQueue;
+        var stopwatch = Stopwatch.StartNew();
+        // Callback delivery can lag behind worker completion. Replay terminal results before closing
+        // the operation, then reject every queued callback rather than depending on dispatcher order.
+        List<RecursiveUnpacker.ArchiveInfo> discovered = [];
+        List<RecursiveUnpacker.ArchiveInfo> completed = [];
+        IGlobalProgressScope? scope = null;
+        try
+        {
+            var progress = GlobalProgress.Begin("Unpacking archives");
+            scope = progress;
+            UnpackProgress.Visibility = Visibility.Visible;
+            UnpackProgress.Value = 0;
             await Task.Run(() =>
             {
                 RecursiveUnpacker.ExtractAll(
                     rootDir,
                     archive =>
                     {
-                        dispatcher.TryEnqueue(() =>
+                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
                         {
+                            if (!IsCurrentGeneration(generation)) { return; }
                             var entry = FindOrAddEntry(archive, rootDir);
                             entry.Status = ExtractionStatus.Processing;
-                        });
+                        }));
                     },
                     archive =>
                     {
-                        dispatcher.TryEnqueue(() =>
+                        completed.Add(archive);
+                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
                         {
-                            var entry = FindEntry(archive.FilePath);
-                            if (entry != null)
-                            {
-                                entry.Status = archive.Error != null
-                                    ? ExtractionStatus.Error
-                                    : ExtractionStatus.Done;
-                                entry.ErrorMessage = archive.Error;
-                            }
-
-                            UpdateProgress();
+                            if (!IsCurrentGeneration(generation)) { return; }
+                            ApplyCompletedArchive(archive, rootDir);
+                            UpdateProgress(progress);
                             UpdateStats();
-                        });
+                        }));
                     },
-                    (pass, newArchives) =>
+                    (_, newArchives) =>
                     {
-                        dispatcher.TryEnqueue(() =>
+                        discovered.AddRange(newArchives);
+                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
                         {
+                            if (!IsCurrentGeneration(generation)) { return; }
                             foreach (var info in newArchives)
                             {
-                                if (FindEntry(info.FilePath) != null)
-                                {
-                                    continue;
-                                }
-
-                                _archives.Add(new UnpackArchiveEntry
-                                {
-                                    FilePath = info.FilePath,
-                                    RelativePath = Path.GetRelativePath(rootDir, info.FilePath),
-                                    ArchiveType = info.ArchiveType,
-                                    Pass = pass,
-                                    Status = ExtractionStatus.Pending
-                                });
+                                FindOrAddEntry(info, rootDir);
                             }
 
                             UpdateStats();
-                        });
+                        }));
                     },
                     token);
             }, token);
-
+            // A final synchronous scan can return no archives after cancellation without throwing.
+            token.ThrowIfCancellationRequested();
             stopwatch.Stop();
-            UnpackProgress.Value = 100;
-            var doneCount = _archives.Count(a => a.Status == ExtractionStatus.Done);
-            var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
-            MainWindow.Instance?.SetStatus(
-                $"Unpacked {doneCount} archives" +
-                (errorCount > 0 ? $" ({errorCount} errors)" : "") +
-                $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            operation.TryApplyUnlessCancellationRequested(() =>
+            {
+                if (!IsCurrentGeneration(generation)) { return; }
+                foreach (var archive in completed) { ApplyCompletedArchive(archive, rootDir); }
+                UnpackProgress.Value = 100;
+                var doneCount = _archives.Count(a => a.Status == ExtractionStatus.Done);
+                var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
+                MainWindow.Instance?.SetStatus(
+                    $"Unpacked {doneCount} archives" +
+                    (errorCount > 0 ? $" ({errorCount} errors)" : "") +
+                    $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
+            });
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            MainWindow.Instance?.SetStatus("Unpack cancelled");
+            operation.TryApply(() =>
+            {
+                if (IsCurrentGeneration(generation)) { MainWindow.Instance?.SetStatus("Unpack cancelled"); }
+            });
         }
-        catch (Exception ex)
+        catch (Exception error)
         {
-            MainWindow.Instance?.SetStatus($"Error: {ex.Message}");
+            if (!operation.TryApply(() =>
+            {
+                if (IsCurrentGeneration(generation)) { ReportFailure(error); }
+            }))
+            {
+                throw;
+            }
         }
         finally
         {
-            _unpackScope?.Dispose();
-            _unpackScope = null;
-            DisposeCancellationTokenSource();
-            CancelButton.Visibility = Visibility.Collapsed;
-            UnpackButton.Visibility = Visibility.Visible;
-            UpdateUiState();
+            try
+            {
+                operation.Complete(() =>
+                {
+                    if (!IsCurrentGeneration(generation)) { return; }
+                    foreach (var archive in discovered) { FindOrAddEntry(archive, rootDir); }
+                    foreach (var archive in completed) { ApplyCompletedArchive(archive, rootDir); }
+                    foreach (var entry in _archives.Where(entry => entry.Status == ExtractionStatus.Processing))
+                    {
+                        entry.Status = ExtractionStatus.Pending;
+                    }
+                    UpdateStats();
+                });
+            }
+            finally { scope?.Dispose(); }
         }
+    }
+
+    /// <summary>Rejects queued rows and terminal status after input replacement or shutdown.</summary>
+    /// <param name="generation">The generation captured by the unpack action.</param>
+    private bool IsCurrentGeneration(long generation) => !_disposed && generation == _generation;
+
+    /// <summary>Publishes a real completed archive without losing results whose progress callback was still queued.</summary>
+    /// <param name="archive">The unchanged recursive algorithm's completed archive result.</param>
+    /// <param name="rootDir">The original input used to display relative paths.</param>
+    private void ApplyCompletedArchive(RecursiveUnpacker.ArchiveInfo archive, string rootDir)
+    {
+        var entry = FindOrAddEntry(archive, rootDir);
+        entry.Status = archive.Error is not null ? ExtractionStatus.Error : ExtractionStatus.Done;
+        entry.ErrorMessage = archive.Error;
     }
 
     private UnpackArchiveEntry? FindEntry(string filePath)
@@ -225,39 +360,53 @@ public sealed partial class UnpackTab : UserControl, IDisposable
         return entry;
     }
 
-    private void UpdateProgress()
+    private void UpdateProgress(IGlobalProgressScope scope)
     {
         var total = _archives.Count(a => a.Status != ExtractionStatus.Skipped);
         var done = _archives.Count(a =>
             a.Status is ExtractionStatus.Done or ExtractionStatus.Error);
-        _unpackScope?.Report(done, total);
+        scope.Report(done, total);
         UnpackProgress.Value = total > 0 ? (double)done / total * 100 : 0;
     }
 
     private async void CancelButton_Click(object sender, RoutedEventArgs e)
     {
-        var cts = _cts;
-        if (cts != null)
+        if (_disposed)
         {
-            _cts = null;
-            await cts.CancelAsync();
-            cts.Dispose();
+            return;
         }
-
-        CancelButton.Visibility = Visibility.Collapsed;
-        UnpackButton.Visibility = Visibility.Visible;
-        UpdateUiState();
-        MainWindow.Instance?.SetStatus("Unpack cancelled");
+        var generation = _generation;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _requests.Add(completion.Task);
+        try
+        {
+            CancelButton.IsEnabled = false;
+            await CancelAndDrainUnpackAsync();
+        }
+        catch (Exception error)
+        {
+            if (IsCurrentGeneration(generation)) { ReportFailure(error); }
+        }
+        finally
+        {
+            _requests.Remove(completion.Task);
+            completion.TrySetResult();
+        }
     }
 
-    private void UnpackTab_Unloaded(object sender, RoutedEventArgs e)
+    /// <summary>Cancels only the captured unpack action and waits for worker, reporting and cleanup completion.</summary>
+    private async Task CancelAndDrainUnpackAsync()
     {
-        Dispose();
+        var pending = _unpackTask;
+        try { _operations.CancelCurrent(); }
+        finally { await pending; }
     }
 
-    private void DisposeCancellationTokenSource()
+    /// <summary>Reports live failures while keeping shutdown diagnostics independent of window controls.</summary>
+    /// <param name="error">The original scan, extraction or callback failure.</param>
+    private void ReportFailure(Exception error)
     {
-        _cts?.Dispose();
-        _cts = null;
+        Trace.TraceError("Unpack pane failed: {0}", error);
+        if (!_disposed) { MainWindow.Instance?.SetStatus($"Error: {error.Message}"); }
     }
 }
