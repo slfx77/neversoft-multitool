@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
+using NeversoftMultitool.Tools;
 
 [assembly: AssemblyFixture(typeof(TestPaths))]
 
@@ -12,6 +13,15 @@ namespace NeversoftMultitool.Tests.Helpers;
 public class TestPaths
 {
     private readonly ConcurrentDictionary<string, FrozenDictionary<string, string>> _buildIndex = new();
+    private readonly CorpusBuildAliases _buildAliases;
+
+    public TestPaths() => _buildAliases = CorpusBuildAliases.LoadDefault();
+
+    internal TestPaths(string buildsRoot, CorpusBuildAliases aliases)
+    {
+        SampleBuildsDir = buildsRoot;
+        _buildAliases = aliases;
+    }
 
     public string? TestDataDir { get; } = FindDirectory("tests", "TestData");
     public string? GoldenFilesDir { get; } = FindDirectory("tests", "NeversoftMultitool.Tests", "GoldenFiles");
@@ -51,6 +61,9 @@ public class TestPaths
     public bool HasTestData => TestDataDir != null && Directory.Exists(TestDataDir);
     public bool HasGoldenFiles => GoldenFilesDir != null && Directory.Exists(GoldenFilesDir);
 
+    /// <summary>Resolves a historical build label for directory inventory comparisons.</summary>
+    public string ResolveBuildName(string buildName) => _buildAliases.ResolveName(buildName);
+
     /// <summary>
     ///     Locates a file by its bare filename inside Sample/Builds/{buildName}/. The first call for a
     ///     given build builds an in-memory index by walking the build tree; subsequent calls hit the
@@ -74,10 +87,19 @@ public class TestPaths
             return [];
         }
 
-        var buildDir = Path.Combine(SampleBuildsDir, buildName);
+        var buildDir = _buildAliases.ResolveDirectory(SampleBuildsDir, buildName);
         return Directory.Exists(buildDir)
             ? Directory.EnumerateFiles(buildDir, searchPattern, SearchOption.AllDirectories)
             : [];
+    }
+
+    /// <summary>
+    ///     The cartridge ROM of a Game Boy Color build. Each build holds exactly one, under the name
+    ///     it has inside its source ZIP; null when the build is not staged.
+    /// </summary>
+    public string? FindGbcRom(string buildName)
+    {
+        return FindSampleFiles(buildName, "*.gbc").SingleOrDefault();
     }
 
     private FrozenDictionary<string, string> GetBuildIndex(string buildName)
@@ -92,7 +114,7 @@ public class TestPaths
             return FrozenDictionary<string, string>.Empty;
         }
 
-        var buildDir = Path.Combine(SampleBuildsDir, buildName);
+        var buildDir = _buildAliases.ResolveDirectory(SampleBuildsDir, buildName);
         if (!Directory.Exists(buildDir))
         {
             return FrozenDictionary<string, string>.Empty;
