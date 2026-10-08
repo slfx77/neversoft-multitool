@@ -751,3 +751,36 @@ narrow columns and whole-array reads remain; common conversion dispatch is next.
 links eight source/three final Windows payload hashes and actual screenshots.
 Four original staged deletions, unrelated work and peer pins are preserved.
 No backup, payload copy, WSL or publication.
+
+## Audio operation and Hash Reviewer checkpoint — October 8
+
+Audio `e2b8ca2e` moves common per-input decoder dispatch into a portable executable
+operation used by GUI conversion/preview and CLI. Caller rate defaults, original
+source/companion namespace, existing physical streaming, partial results and CLI
+failures remain. N64/GAX/cue orchestration and the existing batch loops are retained;
+this does not complete all streaming or batch extraction.
+
+Hash Reviewer `48ddae18` adopts Shared image presentation and latest-only preview
+ownership. Captured inputs, exact row/revision guards, worker/channel draining and
+awaited window shutdown replace unguarded background image publication. Ranking,
+confirmation and paging stay application-owned. Synchronous PSX parsing drains on
+cancellation; it cannot be interrupted within a parse.
+
+Exact Shared pin remains `a09315f72354c95d6c9f3e9d39be98eada9c8fe7`.
+Full portable build 1368 warnings/0 errors; affected test rebuild 622/0; Windows
+348/0. No findings on the changed components; repository diagnostic debt remains.
+Focused run: 143 passed, one explicit corpus case skipped. The initial 21 stale
+source-wiring failures are retained in the receipt and repaired across the actual
+dispatch/lifecycle owners, including baseline browser/source migrations.
+
+Actual GUI VAG preview shows the four-second timeline and waveform. GUI conversion
+and CLI export produce identical 176444-byte WAVs; row/status report success.
+Hash Reviewer opens and picker cancellation works, but loaded-data GUI acceptance
+remains open: Computer Use cannot target the separate PickerHost process. The
+application exited normally with code 0 and empty stderr; no interactive app remains.
+[Canonical evidence](../../Multitool.Shared/docs/validation/nmt-audio-operation-20261008.md)
+links 16 source/five payload hashes and the genuine conversion screenshot.
+
+Next: Archive Extractor and Game Unpacker operation/task lifetime. Broader media,
+native fidelity, quality and release acceptance remain open. Original staged
+deletions, unrelated edits and peer source/pins remain preserved.
