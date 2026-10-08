@@ -386,10 +386,61 @@ final checks. Initial logs remain for their recorded source. Static WinUI review
 covered worker dispatch, snapshot guards, export admission and retirement; it does
 not establish interaction acceptance. No desktop, WSL, backups, copies or publication.
 
+## Root source cleanup retry integration - October 8
+
+Runtime `6eaa0a3cbec0b74a24ed298c4a150ef6c0812b3e` adopts canonical Shared
+`dda6172340450a5c3567286904547b7ebc09a0a3`. Browser sessions retain failed retired
+sources; root and final-lease cleanup can be retried without decrementing ownership
+twice or repeating successful cleanup. Cancellation callbacks finish before source
+cleanup begins. Observed leases retain the same retry behavior and emit release
+tracing once. A replacement source remains usable when an older source fails cleanup.
+
+NMT's real archive source and base filesystem now share active disposal attempts,
+keep reads closed after retirement starts, and retry failed cleanup. Concurrent
+callers observe the same outcome. Synchronous cleanup reentry is rejected before
+self-wait. The S3877 suppression covers only that throw: returning would falsely
+report completed disposal, while waiting would deadlock. Subclasses must tolerate
+retry after partial cleanup; the existing File, Gob and Jar hooks were reviewed.
+
+| Gate | Current result |
+| --- | --- |
+| Shared implementation | Seven files committed; Full final incremental build 320 warnings/0 errors, with no owned-file findings; 73 focused tests pass, zero failed/skipped |
+| Consumer integration | Five NMT source/test files and exact submodule pin committed; locked restore passes |
+| Portable build | Full final 928 warnings/0 errors: application 311, tests 617; no owned-file findings |
+| Windows build | Full 421 warnings/0 errors: Shared WinUI 103, application 318; no owned-file findings |
+| Focused acceptance | 114 passed, zero failed, four explicit corpus cases unrun; 3.839 seconds. Includes eleven new retirement cases and the unchanged worldzone compatibility regression |
+| GUI/release acceptance | Deferred; these portable ownership tests and Windows compilation do not establish interaction, clean-checkout, platform or release qualification |
+
+The new cases reach the actual ArchiveFileSystemBase cleanup hook through both
+BrowserSession and final BrowserLease ownership. They cover failure/retry, shared
+concurrent outcomes, reentry, closed read admission, and invalid-path ownership.
+Shared tests additionally cover canceled cleanup, blocked cancellation callbacks,
+multiple failed generations, replacement preservation and single trace reporting.
+
+The first NMT build failed on an xUnit ValueTask-to-Task mismatch and reported two
+runtime findings. The test consumes that ValueTask once via AsTask; constructor
+validation now uses the actual parameter scope; the reentry exception is documented
+above. Earlier failures remain in their original logs. No parser, CLI default or
+worldzone regression test was changed.
+
+A separate Shared/AWE caller gap remains: BrowserSourceLoad discards a lease after
+failed final cleanup. A complete follow-up must retain those leases, expose cleanup
+retries, drain every outer load through AWE SharedFolderBinding and its seven panes,
+and keep a retry route reachable through window/workspace shutdown. Existing
+one-shot shutdown tasks are not that route. AWE's pin remains unchanged; this receipt
+qualifies NMT's retained raw-lease chain only.
+
+Local evidence under Shared `TestOutput/nmt-reconciliation-20261007/`:
+`root-retirement-shared-manifest.json` and `root-retirement-nmt-manifest.json`
+record source/payload hashes; `root-retirement-shared-tests-final.log`,
+`root-retirement-nmt-tests.log`, `root-retirement-nmt-portable-final.log` and
+`root-retirement-nmt-windows.log` record the passing checks. Existing diagnostic
+debt remains. No desktop input, WSL, backups, payload copies or publication.
+
 ## Next work
 
-Repair root source cleanup retries in canonical Shared and the NMT archive adapter,
-then deliberately adopt the tested pin. Continue structured script presentation,
+Continue structured script presentation and the separate Shared/AWE catalog cleanup
+retry follow-up recorded above, followed by
 remaining common operations and native scenes. Advanced AWE animation and deferred
 GUI/quality/platform/release checks remain independent open work. The four original
 staged deletions and unrelated source/research/README edits remain preserved.
