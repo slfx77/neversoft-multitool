@@ -1,6 +1,5 @@
 using System.CommandLine;
 using System.Globalization;
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Texture.Nds;
 using Spectre.Console;
@@ -18,6 +17,8 @@ namespace NeversoftMultitool.CLI;
 /// </summary>
 public static class NdsTextureCommand
 {
+    /// <summary>Creates the DS texture command with its existing input, output and reporting options.</summary>
+    /// <returns>The command whose handler retains cancellation at each container-entry boundary.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -46,6 +47,14 @@ public static class NdsTextureCommand
         return command;
     }
 
+    /// <summary>Discovers validated texture banks in the original container and exports their supported records.</summary>
+    /// <param name="input">The cartridge or GOB path; GOB input retains its companion GFC lookup.</param>
+    /// <param name="outputDir">The requested output directory, or null for the established sibling destination.</param>
+    /// <param name="verbose">Whether to report each written or skipped record.</param>
+    /// <param name="cancellationToken">Cancels before reading each container entry, not partway through a bank.</param>
+    /// <returns>Zero when at least one texture is written; otherwise one.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation is observed at a container-entry boundary.</exception>
+    /// <exception cref="IOException">An input or output operation fails outside the recoverable record policy.</exception>
     internal static int Execute(
         string input, string? outputDir, bool verbose, CancellationToken cancellationToken = default)
     {
@@ -86,9 +95,36 @@ public static class NdsTextureCommand
             }
         }
 
+        // Gets the declared companion size for the original pixel-file identifier, or null when absent.
         long? PixelLength(uint id)
         {
             return byPixelId.TryGetValue(id, out var e) ? e.Size : null;
+        }
+
+        // Reads the original pixel-file companion through the container, or returns null when absent.
+        byte[]? ReadTexels(uint id)
+        {
+            return byPixelId.TryGetValue(id, out var entry) ? container.ReadEntry(entry) : null;
+        }
+
+        // Reports the completed PNG path and decoded dimensions/format with the existing verbose layout.
+        void ReportWritten(NdsTextureEntry texture, string path)
+        {
+            if (verbose)
+            {
+                AnsiConsole.MarkupLine(
+                    $"  {Markup.Escape(Path.GetFileName(path))} " +
+                    $"[grey]{texture.Width}x{texture.Height} {texture.Format}[/]");
+            }
+        }
+
+        // Reports the skipped record identifier and unchanged recoverable decoder/companion diagnostic.
+        void ReportSkipped(NdsTextureEntry texture, Exception error)
+        {
+            if (verbose)
+            {
+                AnsiConsole.MarkupLine($"  [yellow]skip[/] {texture.PixelId:x8}: {Markup.Escape(error.Message)}");
+            }
         }
 
         var banks = 0;
@@ -116,37 +152,11 @@ public static class NdsTextureCommand
 
             banks++;
             var stem = Path.GetFileNameWithoutExtension(entry.Name);
-            for (var i = 0; i < textures.Count; i++)
-            {
-                var texture = textures[i];
-                if (!byPixelId.TryGetValue(texture.PixelId, out var pixelEntry))
-                {
-                    missing++;
-                    continue;
-                }
-
-                try
-                {
-                    var rgba = NdsTextureDecoder.Decode(texture, container.ReadEntry(pixelEntry));
-                    var path = Path.Combine(output, $"{stem}_{i:D3}_{texture.PixelId:x8}.png");
-                    ImageWriter.WritePng(path, texture.Width, texture.Height, rgba);
-                    written++;
-                    if (verbose)
-                    {
-                        AnsiConsole.MarkupLine(
-                            $"  {Markup.Escape(Path.GetFileName(path))} " +
-                            $"[grey]{texture.Width}x{texture.Height} {texture.Format}[/]");
-                    }
-                }
-                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
-                {
-                    skipped++;
-                    if (verbose)
-                    {
-                        AnsiConsole.MarkupLine($"  [yellow]skip[/] {texture.PixelId:x8}: {Markup.Escape(ex.Message)}");
-                    }
-                }
-            }
+            var result = NdsTextureOutput.WritePngs(textures, ReadTexels, output, stem,
+                skipUnsupported: true, onWritten: ReportWritten, onSkipped: ReportSkipped);
+            written += result.Written;
+            missing += result.Missing;
+            skipped += result.Unsupported;
         }
 
         AnsiConsole.MarkupLine(

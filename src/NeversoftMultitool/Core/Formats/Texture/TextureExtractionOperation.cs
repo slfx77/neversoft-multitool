@@ -178,23 +178,8 @@ internal sealed class TextureExtractionOperation : IExecutableOperation<TextureE
         }
 
         Directory.CreateDirectory(outputDir);
-        var written = 0;
-        for (var i = 0; i < bank.Count; i++)
-        {
-            var record = bank[i];
-            var pixels = texels(record.PixelId);
-            if (pixels == null)
-            {
-                continue;
-            }
-            // Same names the nds-texture command writes, so both surfaces agree.
-            var path = Path.Combine(outputDir, $"{stem}_{i:D3}_{record.PixelId:x8}.png");
-            ImageWriter.WritePng(path, record.Width, record.Height,
-                NdsTextureDecoder.Decode(record, pixels));
-            written++;
-        }
-
-        return new(bank.Count, written, false, written > 0);
+        var result = NdsTextureOutput.WritePngs(bank, texels, outputDir, stem);
+        return new(bank.Count, result.Written, false, result.Written > 0);
     }
 
     /// <summary>Exports the existing font atlas and metrics manifest together.</summary>
