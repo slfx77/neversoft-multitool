@@ -1,6 +1,7 @@
 # Foundation adoption and retained media sources
 
-Latest component: window-owned mesh scans, runtime `59791abd` (October 8), exact Shared pin `72292476`.
+Latest component: STR streaming conversion/probe, runtime `fe196a9b` (October 8), exact Shared pin `52c3ca37`.
+The [current common-workflow handoff](foundation-common-workflow-handoff-20261008.md) separates implementation from remaining GUI, fidelity and release work.
 The dated component sections below retain their original verification boundaries.
 
 October 7, 2026. This checkpoint continues the six-milestone program and TB1–TB6.
