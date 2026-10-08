@@ -29,7 +29,7 @@ namespace NeversoftMultitool;
 ///         both lists bound to the same mutable row.
 ///     </para>
 /// </remarks>
-public sealed partial class LevelsTab : UserControl, IDisposable
+public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposable
 {
     private const MeshScanSlice Slice = MeshScanSlice.Levels;
 
@@ -50,6 +50,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     private ILevel2DSource? _level2D;
 
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
+    private bool _disposed;
+    private Task? _disposeTask;
     private MeshConverterTabPreview? _preview;
 
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
@@ -65,6 +67,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     public LevelsTab()
     {
         InitializeComponent();
+        _preview = new MeshConverterTabPreview(ModelViewer);
         FilesListView.ItemsSource = _items;
 
         _filesFilterDebounce = new DebouncedAction(
@@ -75,7 +78,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
         _scan.Changed += OnScanSessionChanged;
-        Unloaded += LevelsTab_Unloaded;
 
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
@@ -100,7 +102,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         OnScanSessionChanged();
     }
 
-    private MeshConverterTabPreview Preview => _preview ??= new MeshConverterTabPreview(ModelViewer);
+    private MeshConverterTabPreview Preview => _preview!;
 
     private bool ShowingTwoDimensional =>
         ReferenceEquals(ViewModeSelector.SelectedItem, View2DItem);
@@ -122,21 +124,64 @@ public sealed partial class LevelsTab : UserControl, IDisposable
         return _preview?.ClearAsync() ?? Task.CompletedTask;
     }
 
-    public void Dispose()
+    /// <summary>Starts observed asynchronous shutdown for legacy synchronous callers.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
+
+    /// <summary>Reports asynchronous cleanup failures without blocking the UI context.</summary>
+    private async Task ObserveDisposalAsync()
     {
-        _scan.Changed -= OnScanSessionChanged;
-        Unloaded -= LevelsTab_Unloaded;
-        _scanCts?.Dispose();
-        _scanCts = null;
-        _preview?.Dispose();
-        _preview = null;
-        _operationCoordinator.Dispose();
-        _filesFilterDebounce = null;
+        try { await DisposeAsync(); }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError("Mesh pane retirement failed: {0}", error); }
     }
 
-    private void LevelsTab_Unloaded(object sender, RoutedEventArgs e)
+    /// <summary>Closes preview admission before awaiting conversions and releasing the renderer.</summary>
+    public ValueTask DisposeAsync()
     {
-        Dispose();
+        if (_disposeTask is null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _disposed = true;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Visits each preview owner even when cancellation or renderer cleanup fails.</summary>
+    /// <param name="completion">The published pane shutdown marker.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        _scan.Changed -= OnScanSessionChanged;
+        try
+        {
+            if (_scanCts is { } scanCancellation)
+            {
+                await scanCancellation.CancelAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try
+        {
+            if (_preview is not null)
+            {
+                await _preview.DisposeAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try { ModelViewer.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        try { _operationCoordinator.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        _filesFilterDebounce = null;
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Mesh pane retirement failed.", failures));
+        }
     }
 
     // ---- Scanning ----
@@ -307,6 +352,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private void OnScanSessionChanged()
     {
+        if (_disposed)
+        {
+            return;
+        }
         if (!DispatcherQueue.HasThreadAccess)
         {
             DispatcherQueue.TryEnqueue(OnScanSessionChanged);
@@ -881,6 +930,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_disposed)
+        {
+            return;
+        }
         var entry = FilesListView.SelectedItem as MeshFileEntry;
         if (!ReferenceEquals(entry, _visibilityEntry))
         {
@@ -914,6 +967,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable
 
         await ModelViewer.SetLightingModeAsync(
             entry.IsPakWorldzone ? GetSelectedPreviewLightingMode() : "day");
+        if (_disposed || !ReferenceEquals(FilesListView.SelectedItem, entry))
+        {
+            return;
+        }
         await Preview.InitializeAsync();
         await ReloadPreviewAsync(entry, preserveCamera: false);
     }
@@ -924,7 +981,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
     /// </summary>
     private async Task ReloadPreviewAsync(MeshFileEntry entry, bool preserveCamera)
     {
-        if (entry.IsGbcLevel || !ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (_disposed || entry.IsGbcLevel || !ReferenceEquals(FilesListView.SelectedItem, entry))
         {
             return;
         }
@@ -936,7 +993,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable
             preserveCamera,
             ShouldIncludeLevelObjectsInPreview(),
             includeCollisionOverlay: ShouldIncludeCollisionOverlayInPreview());
-        if (groups != null && ReferenceEquals(FilesListView.SelectedItem, entry))
+        if (!_disposed && groups != null && ReferenceEquals(FilesListView.SelectedItem, entry))
         {
             PopulateVisibilityGroups(groups);
         }
