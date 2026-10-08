@@ -1,5 +1,4 @@
 using NeversoftMultitool.Core;
-using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Font;
 using NeversoftMultitool.Core.Formats.Gbc;
@@ -10,7 +9,6 @@ using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.NextGen;
 using NeversoftMultitool.Core.Formats.Texture.Ps2;
-using NeversoftMultitool.Core.Formats.Texture.Ps2Scene.ZoneTex;
 using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
@@ -26,14 +24,7 @@ internal static class TextureTabTextureOperations
     // so admitting bare .bin would add ~13,000 rejected rows per cart for no gain.
     private const string NdsTextureBankSuffix = ".textureinfo.bin";
 
-    private static readonly string[] CompoundTextureExtensions =
-    [
-        ".tex.xbx", ".img.xbx", ".tex.wpc", ".img.wpc",
-        ".tex.xen", ".stex.xen", ".img.xen", ".tex.ps3", ".stex.ps3", ".img.ps3", ".tex.dat",
-        Thps4PcDatTextureFile.Suffix,
-        ".tex.ps2", ".img.ps2", ".tex.stex.ngc", ".stex.ngc", ".tex.ngc", ".img.ngc", ".stex",
-        ".tex.n64", ".tex.psp", ".img.psp"
-    ];
+    private static readonly string[] CompoundTextureExtensions = TextureSourceDecoding.CompoundTextureExtensions;
 
     private static readonly string[] N64TexExtensions = [".tex.n64"];
 
@@ -188,14 +179,14 @@ internal static class TextureTabTextureOperations
             TextureFileFormat.InfospaceImages => CountParsedTextures(InfospaceImageBank.Parse(data)),
             TextureFileFormat.Ps2Tex => CountParsedTextures(Ps2TextureParser.Parse(data)),
             TextureFileFormat.NgcTex => CountParsedTextures(NgcTexFile.Parse(data)),
-            TextureFileFormat.NextGenTex => CountParsedTextures(ParseNextGenTextures(source, data)),
+            TextureFileFormat.NextGenTex => CountParsedTextures(TextureSourceDecoding.ParseNextGenTextures(source, data)),
             TextureFileFormat.Ps3Img => CountParsedTextures(Ps3ImgFile.Parse(source, data)),
-            TextureFileFormat.XbxTex => CountParsedTextures(ParseXbxTextures(data, format)),
-            TextureFileFormat.XbxImg => CountParsedTextures(ParseXbxTextures(data, format)),
-            TextureFileFormat.Thps4PcDatImg => CountParsedTextures(ParseXbxTextures(data, format)),
+            TextureFileFormat.XbxTex => CountParsedTextures(TextureSourceDecoding.ParseXbxTextures(data, format)),
+            TextureFileFormat.XbxImg => CountParsedTextures(TextureSourceDecoding.ParseXbxTextures(data, format)),
+            TextureFileFormat.Thps4PcDatImg => CountParsedTextures(TextureSourceDecoding.ParseXbxTextures(data, format)),
             TextureFileFormat.Pvr => PvrFileDecoder.DecodeToRgba(data) != null ? 1 : 0,
             TextureFileFormat.N64Tex => N64TexFile.IsN64Texture(data) ? 1 : 0,
-            TextureFileFormat.Fnt => TryParseFnt(data)?.Glyphs.Length ?? 0,
+            TextureFileFormat.Fnt => TextureSourceDecoding.TryParseFnt(data)?.Glyphs.Length ?? 0,
             TextureFileFormat.GbaImage => GbaRomImages.ScanFullScreenImages(data).Count,
             TextureFileFormat.NdsTextureBank =>
                 NdsTextureCompanions.TryParseBank(source, data, out var nds, out _) ? nds.Count : 0,
@@ -231,6 +222,14 @@ internal static class TextureTabTextureOperations
         };
     }
 
+    /// <summary>Executes the portable texture operation using the original UI row's borrowed source and options.</summary>
+    /// <param name="entry">The original row; its source owner remains retained by the caller.</param>
+    /// <param name="outputDir">The captured destination directory.</param>
+    /// <param name="createSubDirs">Whether applicable formats create their established per-input directories.</param>
+    /// <param name="writeDds">Whether PSX extraction includes DDS output.</param>
+    /// <param name="writeMipAtlas">Whether PSX extraction includes its mip atlas.</param>
+    /// <param name="cancellationToken">Cancels admission and the existing cancellable format branches.</param>
+    /// <returns>The established row counters and skip/success flags.</returns>
     public static (int totalTex, int writtenTex, bool skipped, bool success) ExtractTextures(
         PsxFileEntry entry,
         string outputDir,
@@ -239,45 +238,10 @@ internal static class TextureTabTextureOperations
         bool writeMipAtlas,
         CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (entry.Format == TextureFileFormat.GbcImages)
-        {
-            return ExtractGbcImages(entry, GbcTextureSourceCache.Get(entry.Source, cancellationToken), outputDir,
-                createSubDirs, cancellationToken);
-        }
-
-        var stem = StripCompoundExtension(entry.FileName);
-        var data = entry.Source.ReadBytes();
-
-        return entry.Format switch
-        {
-            TextureFileFormat.StandardImage => ExtractStandardImage(entry, data, outputDir, createSubDirs),
-            TextureFileFormat.InfospaceImages => ExtractInfospaceImages(entry, data, outputDir, createSubDirs),
-            TextureFileFormat.Ps2Tex => ExtractPs2Textures(data, outputDir, stem),
-            TextureFileFormat.NgcTex => ExtractNgcTextures(data, outputDir, stem),
-            TextureFileFormat.NextGenTex =>
-                ExtractNextGenTextures(entry.Source, data, outputDir, stem),
-            TextureFileFormat.Ps3Img =>
-                ExtractPs3Img(entry.Source, data, outputDir, stem, createSubDirs),
-            TextureFileFormat.XbxTex => ExtractXbxTextures(data, outputDir, stem, entry.Format),
-            TextureFileFormat.XbxImg => ExtractXbxImage(data, outputDir, stem, createSubDirs, entry.Format),
-            TextureFileFormat.Thps4PcDatImg =>
-                ExtractXbxImage(data, outputDir, stem, createSubDirs, entry.Format),
-            TextureFileFormat.Pvr => ExtractPvr(data, outputDir, stem, createSubDirs),
-            TextureFileFormat.N64Tex => ExtractN64Texture(data, outputDir, stem, createSubDirs),
-            TextureFileFormat.GbaImage => ExtractGbaImages(data, outputDir, stem),
-            TextureFileFormat.NdsTextureBank =>
-                ExtractNdsTextures(entry.Source, data, outputDir, stem),
-            // A font is one packed atlas plus one metrics manifest rather than a PNG per glyph,
-            // and .fnt is a simple extension the compound-suffix stripper leaves intact.
-            TextureFileFormat.Fnt => ExtractFnt(
-                data,
-                outputDir,
-                Path.GetFileNameWithoutExtension(entry.FileName),
-                entry.FileName,
-                createSubDirs),
-            _ => ExtractPsxTextures(data, entry.FileName, outputDir, createSubDirs, writeDds, writeMipAtlas)
-        };
+        var result = TextureExtractionOperation.Execute(new TextureExtractionRequest(
+            entry.Source, entry.FileName, entry.RelativePath, entry.Format, outputDir,
+            createSubDirs, writeDds, writeMipAtlas), cancellationToken);
+        return (result.TotalTextures, result.TexturesWritten, result.Skipped, result.Success);
     }
 
     public static (byte[] rgba, int width, int height)? GetPreviewRgba(
@@ -319,15 +283,15 @@ internal static class TextureTabTextureOperations
             case TextureFileFormat.NgcTex:
                 return GetPreviewTexture(NgcTexFile.Parse(data), textureIndex);
             case TextureFileFormat.NextGenTex:
-                return GetPreviewTexture(ParseNextGenTextures(source, data), textureIndex);
+                return GetPreviewTexture(TextureSourceDecoding.ParseNextGenTextures(source, data), textureIndex);
             case TextureFileFormat.Ps3Img:
                 return GetPreviewTexture(Ps3ImgFile.Parse(source, data), textureIndex);
             case TextureFileFormat.XbxTex:
-                return GetPreviewTexture(ParseXbxTextures(data, format), textureIndex);
+                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format), textureIndex);
             case TextureFileFormat.XbxImg:
-                return GetPreviewTexture(ParseXbxTextures(data, format), textureIndex);
+                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format), textureIndex);
             case TextureFileFormat.Thps4PcDatImg:
-                return GetPreviewTexture(ParseXbxTextures(data, format), textureIndex);
+                return GetPreviewTexture(TextureSourceDecoding.ParseXbxTextures(data, format), textureIndex);
             case TextureFileFormat.Pvr:
                 return textureIndex == 0 ? PvrFileDecoder.DecodeToRgba(data) : null;
             case TextureFileFormat.N64Tex:
@@ -337,7 +301,7 @@ internal static class TextureTabTextureOperations
                         return null;
                     }
 
-                    var texture = TryDecodeN64(data);
+                    var texture = TextureSourceDecoding.TryDecodeN64(data);
                     // A record remains one selectable texture. Preview its
                     // authored level zero; extraction writes any stored mips.
                     return texture != null ? (texture.Rgba, texture.Width, texture.Height) : null;
@@ -358,7 +322,7 @@ internal static class TextureTabTextureOperations
                 }
             case TextureFileFormat.Fnt:
                 {
-                    var font = TryParseFnt(data);
+                    var font = TextureSourceDecoding.TryParseFnt(data);
                     if (font == null || textureIndex < 0 || textureIndex >= font.Glyphs.Length)
                     {
                         return null;
@@ -387,37 +351,6 @@ internal static class TextureTabTextureOperations
         return result.Success ? result.Textures.Count(texture => texture.Pixels != null) : 0;
     }
 
-    private static (int, int, bool, bool) ExtractInfospaceImages(
-        PsxFileEntry entry, byte[] data, string outputDir, bool createSubDirs)
-    {
-        var records = InfospaceImageBank.Read(data);
-        var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
-        var directory = InfospaceImageBank.GetOutputDirectory(outputDir, relative, createSubDirs);
-        var written = 0;
-        for (var index = 0; index < records.Count; index++)
-        {
-            var record = records[index];
-            var path = Path.Combine(directory, record.FileName(index));
-            if (File.Exists(path))
-            {
-                continue;
-            }
-
-            CLI.SourceSafeOutputFile.WriteTransactionally(path, [entry.Source.FileSystemPath], temporary =>
-                ImageWriter.WritePng(temporary, record.Width, record.Height, record.Pixels));
-            written++;
-        }
-
-        var manifestPath = Path.Combine(directory, "images.json");
-        if (!File.Exists(manifestPath))
-        {
-            CLI.SourceSafeOutputFile.WriteAllTextTransactionally(manifestPath,
-                InfospaceImageBank.CreateManifest(relative, data, records), [entry.Source.FileSystemPath]);
-        }
-
-        return (records.Count, written, written == 0, true);
-    }
-
     private static List<PsxTextureEntry> BuildStandardImageEntries(byte[] data, PsxFileEntry parent)
     {
         var result = StandardImageFile.Parse(data);
@@ -435,29 +368,6 @@ internal static class TextureTabTextureOperations
                 PaletteType = texture.Name ?? "RGBA", ResolvedName = parent.FileName
             }
         ];
-    }
-
-    private static (int, int, bool, bool) ExtractStandardImage(
-        PsxFileEntry entry, byte[] data, string outputDir, bool createSubDirs)
-    {
-        var result = StandardImageFile.Parse(data);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var path = StandardImagePaths.GetOutputPath(outputDir,
-            string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath, createSubDirs);
-        // Existing source images and prior exports must never be silently replaced.
-        if (File.Exists(path))
-        {
-            return (1, 0, true, true);
-        }
-
-        var texture = result.Textures[0];
-        CLI.SourceSafeOutputFile.WriteTransactionally(path, [entry.Source.FileSystemPath], temporary =>
-            ImageWriter.WritePng(temporary, texture.Width, texture.Height, texture.Pixels!));
-        return (1, 1, false, true);
     }
 
     private static List<PsxTextureEntry> BuildPs2Entries(Ps2TexResult result, PsxFileEntry parent)
@@ -503,7 +413,7 @@ internal static class TextureTabTextureOperations
         // The label reflects the decoder that actually succeeded — .stex is
         // shared between THAW PC DXT containers and PS2 zone TEX, so the
         // extension family alone must not claim "Xbox".
-        var result = ParseXbxTextures(data, parent.Format, out var formatLabel);
+        var result = TextureSourceDecoding.ParseXbxTextures(data, parent.Format, out var formatLabel);
         return result.Success
             ? result.Textures.Select((texture, index) => (Texture: texture, Index: index))
                 .Where(item => item.Texture.Pixels != null)
@@ -526,7 +436,7 @@ internal static class TextureTabTextureOperations
         byte[] data,
         PsxFileEntry parent)
     {
-        var result = ParseNextGenTextures(source, data);
+        var result = TextureSourceDecoding.ParseNextGenTextures(source, data);
         return result.Success
             ? result.Textures.Select((texture, index) => (Texture: texture, Index: index))
                 .Where(item => item.Texture.Pixels != null)
@@ -561,7 +471,7 @@ internal static class TextureTabTextureOperations
                     Height = item.Texture.Height,
                     PaletteType = DescribeNextGenFormat(item.Texture.Psm),
                     Index = item.Index,
-                    ResolvedName = StripCompoundExtension(parent.FileName)
+                    ResolvedName = TextureSourceDecoding.StripCompoundExtension(parent.FileName)
                 })
                 .ToList()
             : [];
@@ -624,37 +534,9 @@ internal static class TextureTabTextureOperations
         return rows;
     }
 
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractNdsTextures(
-        AssetSource source, byte[] data, string outputDir, string stem)
-    {
-        if (!NdsTextureCompanions.TryParseBank(source, data, out var bank, out var texels))
-        {
-            return (0, 0, false, false);
-        }
-
-        Directory.CreateDirectory(outputDir);
-        var written = 0;
-        for (var i = 0; i < bank.Count; i++)
-        {
-            var record = bank[i];
-            var pixels = texels(record.PixelId);
-            if (pixels == null)
-            {
-                continue;
-            }
-            // Same names the nds-texture command writes, so both surfaces agree.
-            var path = Path.Combine(outputDir, $"{stem}_{i:D3}_{record.PixelId:x8}.png");
-            ImageWriter.WritePng(path, record.Width, record.Height,
-                NdsTextureDecoder.Decode(record, pixels));
-            written++;
-        }
-
-        return (bank.Count, written, false, written > 0);
-    }
-
     private static List<PsxTextureEntry> BuildN64Entries(byte[] data, PsxFileEntry parent)
     {
-        var texture = TryDecodeN64(data);
+        var texture = TextureSourceDecoding.TryDecodeN64(data);
         return texture != null
             ?
             [
@@ -666,7 +548,7 @@ internal static class TextureTabTextureOperations
                     Height = texture.Height,
                     PaletteType = $"N64 {texture.Format}",
                     Index = 0,
-                    ResolvedName = texture.Name ?? StripCompoundExtension(parent.FileName)
+                    ResolvedName = texture.Name ?? TextureSourceDecoding.StripCompoundExtension(parent.FileName)
                 }
             ]
             : [];
@@ -674,7 +556,7 @@ internal static class TextureTabTextureOperations
 
     private static List<PsxTextureEntry> BuildFntEntries(byte[] data, PsxFileEntry parent)
     {
-        var font = TryParseFnt(data);
+        var font = TextureSourceDecoding.TryParseFnt(data);
         if (font == null)
         {
             return [];
@@ -695,31 +577,6 @@ internal static class TextureTabTextureOperations
                 ResolvedName = $"glyph {glyph.Index:D3}"
             })
             .ToList();
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractFnt(
-        byte[] data,
-        string outputDir,
-        string stem,
-        string sourceFile,
-        bool createSubDirs)
-    {
-        var font = TryParseFnt(data);
-        if (font == null)
-        {
-            return (0, 0, false, false);
-        }
-
-        // Honour the per-file subdirectory option the same way the single-texture formats do,
-        // keeping the atlas and its manifest together.
-        var directory = createSubDirs ? Path.Combine(outputDir, stem) : outputDir;
-        FntOutput.Write(directory, stem, sourceFile, font);
-        return (font.Glyphs.Length, font.Glyphs.Length, false, true);
-    }
-
-    private static FntFile? TryParseFnt(byte[] data)
-    {
-        return FntFile.TryParse(data, out var font) ? font : null;
     }
 
     private static List<PsxTextureEntry> BuildGbcImageEntries(GbcTextureCatalog catalog, PsxFileEntry parent)
@@ -753,52 +610,6 @@ internal static class TextureTabTextureOperations
         }).ToList();
     }
 
-    private static (int, int, bool, bool) ExtractGbcImages(
-        PsxFileEntry entry, GbcTextureCatalog catalog, string outputDir, bool createSubDirs, CancellationToken token)
-    {
-        var relative = string.IsNullOrEmpty(entry.RelativePath) ? entry.FileName : entry.RelativePath;
-        var directory = GbcTextureOutput.GetOutputDirectory(outputDir, relative, createSubDirs, catalog);
-        var sourcePath = entry.Source.FileSystemPath ?? (entry.Source as ArchiveAssetSource)?.Backend.ArchivePath;
-        using var heldSource = sourcePath == null
-            ? null
-            : new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (entry.Source.FileSystemPath != null && heldSource != null &&
-            (heldSource.Length is not (1048576 or 2097152) ||
-             Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(heldSource)) != catalog.RomSha256))
-        {
-            throw new InvalidDataException("GBC cartridge changed after the texture source was read");
-        }
-
-        if (entry.Source is ArchiveAssetSource)
-        {
-            var current = entry.Source.ReadBytes();
-            if (Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(current)) != catalog.RomSha256)
-            {
-                throw new InvalidDataException("Archived GBC cartridge changed after the texture source was read");
-            }
-        }
-
-        var sources = new List<string?> { sourcePath };
-        if (sourcePath != null)
-        {
-            long bytes = 0;
-            foreach (var adjacent in Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(sourcePath))!))
-            {
-                token.ThrowIfCancellationRequested();
-                bytes += new FileInfo(adjacent).Length;
-                if (sources.Count >= 4096 || bytes > 128 * 1024 * 1024)
-                {
-                    throw new InvalidDataException("GBC adjacent source inventory exceeds its bound");
-                }
-
-                sources.Add(adjacent);
-            }
-        }
-
-        var written = GbcTextureOutput.WritePngs(catalog, directory, sources, token);
-        return (catalog.Entries.Count, written, false, true);
-    }
-
     private static List<PsxTextureEntry> BuildGbaEntries(byte[] data, PsxFileEntry parent)
     {
         return GbaRomImages.ScanFullScreenImages(data)
@@ -813,18 +624,6 @@ internal static class TextureTabTextureOperations
                 ResolvedName = image.Name
             })
             .ToList();
-    }
-
-    private static N64TexFile.N64Texture? TryDecodeN64(byte[] data)
-    {
-        try
-        {
-            return N64TexFile.IsN64Texture(data) ? N64TexFile.Decode(data) : null;
-        }
-        catch (InvalidDataException)
-        {
-            return null;
-        }
     }
 
     private static List<PsxTextureEntry> BuildPsxEntries(byte[] data, PsxFileEntry parent)
@@ -843,197 +642,9 @@ internal static class TextureTabTextureOperations
             .ToList();
     }
 
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractPs2Textures(
-        byte[] data,
-        string outputDir,
-        string stem)
-    {
-        var result = Ps2TextureParser.Parse(data);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var written = Ps2TexFile.SaveAllAsPng(result, outputDir, stem);
-        return (result.Textures.Count, written, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractNgcTextures(
-        byte[] data,
-        string outputDir,
-        string stem)
-    {
-        var result = NgcTexFile.Parse(data);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var written = NgcTexFile.SaveAllAsPng(result, outputDir, stem);
-        return (result.Textures.Count, written, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractXbxTextures(
-        byte[] data,
-        string outputDir,
-        string stem,
-        TextureFileFormat format)
-    {
-        var result = ParseXbxTextures(data, format);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var written = XbxTexFile.SaveAllAsPng(result, outputDir, stem);
-        return (result.Textures.Count, written, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractNextGenTextures(
-        AssetSource source,
-        byte[] data,
-        string outputDir,
-        string stem)
-    {
-        var result = ParseNextGenTextures(source, data);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var written = XbxTexFile.SaveAllAsPng(result, outputDir, stem);
-        return (result.Textures.Count, written, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractPs3Img(
-        AssetSource source,
-        byte[] data,
-        string outputDir,
-        string stem,
-        bool createSubDirs)
-    {
-        var result = Ps3ImgFile.Parse(source, data);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var outPath = BuildSingleTextureOutputPath(outputDir, stem, createSubDirs);
-        var written = XbxImgFile.SaveAsPng(result, outPath);
-        return (1, written, false, written == 1);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractXbxImage(
-        byte[] data,
-        string outputDir,
-        string stem,
-        bool createSubDirs,
-        TextureFileFormat format)
-    {
-        var result = ParseXbxTextures(data, format);
-        if (!result.Success)
-        {
-            return (0, 0, false, false);
-        }
-
-        var outPath = BuildSingleTextureOutputPath(outputDir, stem, createSubDirs);
-        var written = XbxImgFile.SaveAsPng(result, outPath);
-        return (1, written, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractPvr(
-        byte[] data,
-        string outputDir,
-        string stem,
-        bool createSubDirs)
-    {
-        var outPath = BuildSingleTextureOutputPath(outputDir, stem, createSubDirs);
-        var ok = PvrFileDecoder.DecodeToPng(data, outPath);
-        return (1, ok ? 1 : 0, false, ok);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractN64Texture(
-        byte[] data,
-        string outputDir,
-        string stem,
-        bool createSubDirs)
-    {
-        var texture = TryDecodeN64(data);
-        if (texture == null)
-        {
-            return (0, 0, false, false);
-        }
-
-        var outPath = BuildSingleTextureOutputPath(outputDir, stem, createSubDirs);
-        // The row still represents one logical texture, so the extraction
-        // count remains one. Stored lower-resolution levels are written as
-        // deterministic _mipN companions beside the historical top-level PNG.
-        N64TextureOutput.WritePngLevels(texture, outPath);
-        return (1, 1, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractGbaImages(
-        byte[] data,
-        string outputDir,
-        string stem)
-    {
-        var images = GbaRomImages.ScanFullScreenImages(data);
-        if (images.Count == 0)
-        {
-            return (0, 0, false, false);
-        }
-
-        // A ROM yields many anonymous screens; group them under the ROM's own
-        // folder so distinct carts extracted together never collide. (.gba is a
-        // simple extension the compound-suffix stripper leaves on the stem.)
-        var dir = Path.Combine(outputDir, Path.GetFileNameWithoutExtension(stem));
-        Directory.CreateDirectory(dir);
-        var written = 0;
-        foreach (var image in images)
-        {
-            ImageWriter.WritePng(
-                Path.Combine(dir, image.Name + ".png"),
-                GbaRomImages.ScreenWidth, GbaRomImages.ScreenHeight, image.Rgba);
-            written++;
-        }
-
-        return (images.Count, written, false, true);
-    }
-
-    private static (int totalTex, int writtenTex, bool skipped, bool success) ExtractPsxTextures(
-        byte[] data,
-        string label,
-        string outputDir,
-        bool createSubDirs,
-        bool writeDds,
-        bool writeMipAtlas)
-    {
-        var result = PsxLibrary.ExtractTextures(data, label, outputDir, createSubDirs, writeDds, writeMipAtlas);
-        return (result.TotalTextures, result.TexturesWritten, result.Skipped, result.Success);
-    }
-
-    private static string BuildSingleTextureOutputPath(string outputDir, string stem, bool createSubDirs)
-    {
-        var outPath = createSubDirs
-            ? Path.Combine(outputDir, stem, stem + ".png")
-            : Path.Combine(outputDir, stem + ".png");
-
-        if (createSubDirs)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(outPath)!);
-        }
-
-        return outPath;
-    }
-
     private static (byte[] rgba, int width, int height)? GetPreviewTexture(Ps2TexResult result, int textureIndex)
     {
         return TexturePreviewSelector.Select(result, textureIndex);
-    }
-
-    private static Ps2TexResult ParseNextGenTextures(AssetSource source, byte[] data)
-    {
-        return NextGenTexFile.Parse(source, data);
     }
 
     private static string DescribeNextGenFormat(uint format)
@@ -1053,78 +664,4 @@ internal static class TextureTabTextureOperations
         };
     }
 
-    private static Ps2TexResult ParseXbxTextures(byte[] data, TextureFileFormat format)
-    {
-        return ParseXbxTextures(data, format, out _);
-    }
-
-    private static Ps2TexResult ParseXbxTextures(
-        byte[] data,
-        TextureFileFormat format,
-        out string formatLabel)
-    {
-        if (format == TextureFileFormat.Thps4PcDatImg)
-        {
-            formatLabel = "THPS4 PC IMG";
-            return Thps4PcDatImageFile.Parse(data);
-        }
-
-        if (format == TextureFileFormat.XbxImg)
-        {
-            formatLabel = "Xbox 360 IMG";
-            var xenResult = XenImgFile.Parse(data);
-            if (xenResult.Success || XenImgFile.IsXenImg(data))
-            {
-                return xenResult;
-            }
-
-            formatLabel = "Xbox IMG";
-            var result = XbxImgFile.Parse(data);
-            if (result.Success)
-            {
-                return result;
-            }
-
-            formatLabel = "THAW PC IMG";
-            return ThawImgFile.Parse(data);
-        }
-
-        formatLabel = "Xbox TEX";
-        var texResult = XbxTexFile.Parse(data);
-        if (texResult.Success)
-        {
-            return texResult;
-        }
-
-        var thawResult = ThawTexFile.Parse(data);
-        if (thawResult.Success)
-        {
-            formatLabel = "THAW PC TEX";
-            return thawResult;
-        }
-
-        // THAW PS2 .stex zone textures (per-file decode; the CLI merges VRAM
-        // across a zone's files, but every texture also decodes standalone).
-        if (ThawZoneTexFile.IsThawZoneTex(data))
-        {
-            var textures = ThawZoneTexFile.DecodeAllFromFile(data);
-            if (textures.Count > 0)
-            {
-                formatLabel = "THAW Zone TEX (PS2)";
-                return new Ps2TexResult(textures);
-            }
-        }
-
-        return thawResult;
-    }
-
-    private static string StripCompoundExtension(string filename)
-    {
-        if (Thps4PcDatImageFile.IsCandidateFileName(filename))
-        {
-            return filename[..^Thps4PcDatImageFile.Suffix.Length];
-        }
-
-        return OrdinalFileName.StripCompoundSuffix(filename, CompoundTextureExtensions);
-    }
 }

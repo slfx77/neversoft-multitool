@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Diagnostics;
-using NeversoftMultitool.Core.Formats.Texture.Psx;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Texture;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -82,12 +83,16 @@ public static class PsxCommand
         var totalTextures = 0;
         var totalWritten = 0;
         var errors = 0;
+        var operation = new TextureExtractionOperation();
 
         foreach (var file in psxFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var filename = Path.GetFileName(file);
-            var result = PsxLibrary.ExtractTextures(file, output, subdirs, !noDds, !noDds);
+            var request = new TextureExtractionRequest(new FileSystemAssetSource(file), filename, filename,
+                TextureFileFormat.Psx, output, subdirs, !noDds, !noDds, UseFileStream: true);
+            // Cancellation remains at the original per-file boundary; the legacy reader is synchronous.
+            var result = operation.ExecuteAsync(request, CancellationToken.None).GetAwaiter().GetResult();
 
             totalTextures += result.TotalTextures;
             totalWritten += result.TexturesWritten;
