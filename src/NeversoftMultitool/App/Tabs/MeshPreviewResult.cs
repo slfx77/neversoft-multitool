@@ -2,11 +2,21 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool;
 
-/// <summary>One borrowed conversion result published only by its current preview request.</summary>
+/// <summary>One owned preparation result published only by its current preview request.</summary>
 /// <param name="GlbBytes">Compatibility-renderer payload, or null when no geometry was produced.</param>
 /// <param name="Triangles">The original conversion's triangle count.</param>
 /// <param name="VisibilityGroups">Source-authored visibility options in their original order.</param>
 /// <param name="Error">An explicit conversion diagnostic for an empty result.</param>
 /// <param name="Description">The current result's display summary.</param>
 internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
-    IReadOnlyList<ModelVisibilityGroup>? VisibilityGroups, string? Error, string Description);
+    IReadOnlyList<ModelVisibilityGroup>? VisibilityGroups, string? Error, string Description)
+{
+    /// <summary>Owned neutral arrays admitted for static native preview without encoding a GLB.</summary>
+    public Slfx77.Multitool.Core.Models.ModelDocument? SharedScene { get; init; }
+
+    /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
+    public ModelDocument? SourceDocument { get; init; }
+
+    /// <summary>The explicit capability reason for keeping the compatibility renderer.</summary>
+    public string? UnsupportedReason { get; init; }
+}

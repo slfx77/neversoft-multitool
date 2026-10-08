@@ -1,41 +1,80 @@
+using System.Numerics;
+using Microsoft.UI.Xaml;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Presentation;
+using Slfx77.Multitool.WinUI.Direct3D12;
+using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
+using Slfx77.Multitool.WinUI.Workflows;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace NeversoftMultitool;
 
-/// <summary>Adapts game-specific static and animated previews to Shared's bounded, latest-only worker.</summary>
-/// <remarks>
-///     Both preview kinds share one preparation slot. Replacement invalidates publication immediately;
-///     clear and shutdown await all admitted preparation before callers release borrowed source owners.
-///     The compatibility renderer remains until each native rendering capability passes parity.
-/// </remarks>
+/// <summary>Adapts game-specific previews to Shared's bounded worker and native scene presenter.</summary>
+/// <remarks>Preparation, fallback and lazy GLB encoding share one slot. The window retains graphics through retirement.</remarks>
 internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
 {
     private readonly ModelViewerControl _viewer;
     private readonly LatestOnlyJob _preparation = new(maximumConcurrency: 1);
+    private readonly NativeScenePreview? _nativeHost;
+    private readonly NativeScenePresenter? _native;
+    private readonly IWindowWorkflowServices? _window;
+    private readonly Func<BrowserSnapshot?>? _snapshot;
+    private readonly HashSet<Task> _retirements = [];
+    private PreviewRequest? _current;
     private string? _previewSourcePath;
     private bool _disposed;
+    private bool _active = true;
+    private bool _wireframe;
+    private bool _nativeRetired;
     private long _requestGeneration;
     private Task? _shutdown;
 
-    /// <summary>Connects one retained viewer to the common preparation owner.</summary>
-    /// <param name="viewer">The pane's existing renderer, released by the pane after this controller drains.</param>
+    /// <summary>Preserves the compatibility-only controller used by Levels.</summary>
     public MeshConverterTabPreview(ModelViewerControl viewer)
     {
         _viewer = viewer;
         _viewer.ViewPoseCopied += OnViewPoseCopied;
     }
 
+    /// <summary>Borrows window graphics and services for the retained native model host.</summary>
+    public MeshConverterTabPreview(ModelViewerControl viewer, NativeScenePreview host,
+        Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot)
+        : this(viewer)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        _nativeHost = host;
+        _window = window;
+        _snapshot = snapshot;
+        try { _native = new NativeScenePresenter(host, graphics, window); }
+        catch
+        {
+            _viewer.ViewPoseCopied -= OnViewPoseCopied;
+            throw;
+        }
+        _native.PresentationFailed += OnNativePresentationFailed;
+        host.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Reports current prepared content without requiring a compatibility encoding.</summary>
+    public bool HasPreview => _current is { Published: true } request && IsCurrent(request);
+
+    /// <summary>Reports completed native drainage, never just the renderer's initial Disposed state.</summary>
+    public bool NativeResourcesRetired => _native is null ||
+        (_nativeRetired && _nativeHost!.View.Snapshot.RetainedCleanupFailures == 0);
+
+    /// <summary>Notifies the pane when preview-dependent commands should refresh.</summary>
+    public event EventHandler? PreviewChanged;
+
     /// <summary>Starts observed asynchronous retirement without blocking the UI context.</summary>
     public void Dispose() => _ = ObserveShutdownAsync();
 
-    /// <summary>Rejects future work and waits for all conversions and renderer submissions.</summary>
-    /// <returns>The retained shutdown task, including any cancellation or renderer failure.</returns>
+    /// <summary>Closes admission and drains every preparation before retiring the borrowed native presenter.</summary>
     public ValueTask DisposeAsync()
     {
         if (_shutdown is null)
@@ -43,87 +82,108 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
+            _requestGeneration++;
             _viewer.ViewPoseCopied -= OnViewPoseCopied;
-            _ = CompleteShutdownAsync(completion);
+            if (_native is not null)
+            {
+                _native.PresentationFailed -= OnNativePresentationFailed;
+            }
+            var previous = _current;
+            _current = null;
+            _previewSourcePath = null;
+            _ = CompleteShutdownAsync(previous, completion);
         }
         return new ValueTask(_shutdown);
     }
 
-    /// <summary>Reports failures from callers which cannot await teardown.</summary>
+    /// <summary>Contains the diagnostic observation for synchronous teardown callers.</summary>
     private async Task ObserveShutdownAsync()
     {
         try { await DisposeAsync(); }
         catch (Exception error) { System.Diagnostics.Trace.TraceError("Mesh preview retirement failed: {0}", error); }
     }
 
-    /// <summary>Invalidates the renderer immediately and drains preparations even if renderer clearing fails.</summary>
-    /// <param name="completion">The shutdown promise already visible to reentrant callers.</param>
-    private async Task CompleteShutdownAsync(TaskCompletionSource completion)
+    /// <summary>Preserves every cleanup outcome while continuing through all native owners.</summary>
+    private async Task CompleteShutdownAsync(PreviewRequest? previous, TaskCompletionSource completion)
     {
+        List<Exception> failures = [];
         try
         {
-            var drain = _preparation.DisposeAsync().AsTask();
-            var clear = _viewer.ClearAsync();
-            await Task.WhenAll(drain, clear);
+            var cancellation = Start(() => previous?.Lifetime.CancelAsync() ?? Task.CompletedTask);
+            var drain = Start(() =>
+            {
+                var retirement = _preparation.DisposeAsync();
+                return retirement.AsTask();
+            });
+            var clear = Start(_viewer.ClearAsync);
+            await CollectAsync([cancellation, drain, clear, previous?.Finished.Task ?? Task.CompletedTask,
+                previous?.CaptureTask ?? Task.CompletedTask, previous?.FallbackTask ?? Task.CompletedTask,
+                .. _retirements], failures);
+            previous?.Lifetime.Dispose();
+            if (_native is not null)
+            {
+                try
+                {
+                    await _native.DisposeAsync();
+                    _nativeRetired = true;
+                }
+                catch (Exception error) { failures.Add(error); }
+            }
+            if (failures.Count != 0)
+            {
+                throw new AggregateException("Mesh preview retirement failed.", failures);
+            }
             completion.TrySetResult();
         }
         catch (Exception error) { completion.TrySetException(error); }
     }
 
-    /// <summary>Copies the current camera with its original source path for the existing capture command.</summary>
+    /// <summary>Copies the existing compatibility camera with the selected source path.</summary>
     private void OnViewPoseCopied(object? sender, CapturedView view)
     {
         var arguments = view.ToArguments();
         var text = _previewSourcePath is { Length: > 0 } source
-            ? $"# {source}{Environment.NewLine}{arguments}"
-            : arguments;
+            ? $"# {source}{Environment.NewLine}{arguments}" : arguments;
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
         MainWindow.Instance?.SetStatus($"View copied: {arguments}");
     }
 
-    /// <summary>Initializes the existing renderer unless shutdown has closed admission.</summary>
-    public Task InitializeAsync() => _disposed ? Task.CompletedTask : _viewer.InitializeAsync();
+    /// <summary>Leaves WebView creation deferred for native-capable panes until compatibility is needed.</summary>
+    public Task InitializeAsync() => _disposed || _native is not null ? Task.CompletedTask : _viewer.InitializeAsync();
 
-    /// <summary>Preserves the content-based default camera and walk-height policy.</summary>
+    /// <summary>Preserves the content-based camera and walk-height policy.</summary>
     internal static bool IsLevelModel(MeshFileEntry entry) => entry.IsLevelContent;
 
-    /// <summary>Prepares a static model with copied visibility options and the caller's resolved rig.</summary>
+    /// <summary>Prepares static content, admitting native arrays only under an exact current browser snapshot.</summary>
     public Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
-        MeshFileEntry entry,
-        WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
-        bool preserveCamera = false,
-        bool includeLevelObjects = true,
-        XbxSkeletonSelection? xbxSkeletonSelection = null,
+        MeshFileEntry entry, WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
+        IReadOnlyDictionary<string, bool>? visibilityOverrides = null, bool preserveCamera = false,
+        bool includeLevelObjects = true, XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false)
     {
         var visibility = CopyVisibility(visibilityOverrides);
+        var snapshot = _snapshot?.Invoke();
+        var preferNative = _native is not null && snapshot is not null;
         var isLevel = IsLevelModel(entry);
-        return RunPreviewAsync(entry, $"Converting {entry.FileName}...", token =>
-        {
-            var (bytes, triangles, groups) = MeshConverterTabFileConverter.ConvertToGlbPreview(
-                entry, worldzoneTimeOfDay, visibilityOverrides: visibility,
-                includeLevelObjects: includeLevelObjects, xbxSkeletonSelection: xbxSkeletonSelection,
-                includeCollisionOverlay: includeCollisionOverlay, cancellationToken: token);
-            return new MeshPreviewResult(bytes, triangles, groups, null,
-                $"{entry.FormatDisplay} | {triangles:N0} triangles | {(bytes?.Length ?? 0) / 1024:N0} KB");
-        }, isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
+        return RunPreviewAsync(entry, snapshot, $"Converting {entry.FileName}...", token =>
+            MeshConverterTabFileConverter.PreparePreview(entry, worldzoneTimeOfDay,
+                visibilityOverrides: visibility, includeLevelObjects: includeLevelObjects,
+                xbxSkeletonSelection: xbxSkeletonSelection, includeCollisionOverlay: includeCollisionOverlay,
+                cancellationToken: token, preferNative: preferNative),
+            isLevel, MeshLevelPolicy.ResolveWalkEyeHeight(entry.LevelFacts, isLevel), preserveCamera);
     }
 
-    /// <summary>Prepares one complete animated preview while the caller retains animation and rig inputs.</summary>
+    /// <summary>Keeps animated input on the existing compatibility preparation route.</summary>
     public Task<IReadOnlyList<ModelVisibilityGroup>?> LoadPreviewAsync(
-        MeshFileEntry character,
-        AnimationProbe animation,
-        IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
-        bool preserveCamera = false,
-        SkaAnimationSourceRig? animationSourceRig = null,
-        bool oneShot = false,
+        MeshFileEntry character, AnimationProbe animation,
+        IReadOnlyDictionary<string, bool>? visibilityOverrides = null, bool preserveCamera = false,
+        SkaAnimationSourceRig? animationSourceRig = null, bool oneShot = false,
         XbxSkeletonSelection? retainedXbxTargetRig = null)
     {
         var visibility = CopyVisibility(visibilityOverrides);
-        return RunPreviewAsync(character, $"Building preview for {animation.DisplayName}...", token =>
+        return RunPreviewAsync(character, _snapshot?.Invoke(), $"Building preview for {animation.DisplayName}...", token =>
         {
             token.ThrowIfCancellationRequested();
             var result = CharacterAnimationConverter.BuildAnimatedGlb(character, [animation], visibility,
@@ -136,83 +196,462 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }, false, null, preserveCamera);
     }
 
-    /// <summary>Captures mutable view options before a background conversion can observe later UI changes.</summary>
+    /// <summary>Copies mutable options before the worker observes them.</summary>
     private static Dictionary<string, bool>? CopyVisibility(IReadOnlyDictionary<string, bool>? values) =>
         values is null ? null : new Dictionary<string, bool>(values, StringComparer.Ordinal);
 
-    /// <summary>Runs conversion and renderer submission as one tracked, latest-only operation.</summary>
-    /// <returns>Visibility groups only when this request still owns publication; null for obsolete or failed work.</returns>
+    /// <summary>Serializes parser work and adoption while retaining cancellation after the worker completes.</summary>
     private async Task<IReadOnlyList<ModelVisibilityGroup>?> RunPreviewAsync(MeshFileEntry entry,
-        string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
+        BrowserSnapshot? snapshot, string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
         bool isLevel, double? walkEyeHeight, bool preserveCamera)
     {
         if (_disposed)
         {
             return null;
         }
-        _requestGeneration++;
-        // Invalidate page-side parsing before waiting for an older conversion to relinquish the slot.
-        var invalidate = _viewer.CancelPendingLoadAsync();
+        var previous = _current;
+        var camera = preserveCamera && ReferenceEquals(previous?.Snapshot, snapshot) ? _native?.CaptureCameraState() : null;
+        var request = new PreviewRequest(++_requestGeneration, snapshot, isLevel, walkEyeHeight, preserveCamera);
+        _current = request;
+        _previewSourcePath = null;
         IReadOnlyList<ModelVisibilityGroup>? groups = null;
-        await _preparation.RunOnContextAsync(async token =>
+        try
         {
-            try
+            var invalidate = InvalidateAsync(previous, clearViewer: false);
+            PreviewChanged?.Invoke(this, EventArgs.Empty);
+            if (!IsCurrent(request))
             {
-                await invalidate;
-                token.ThrowIfCancellationRequested();
-                _viewer.SetError(null);
-                _viewer.SetInfo(loadingMessage);
-                _viewer.SetLoading(true);
-                await _viewer.SetViewerStatusAsync(loadingMessage);
-                token.ThrowIfCancellationRequested();
-                var result = await Task.Run(() => prepare(token), token);
-                token.ThrowIfCancellationRequested();
-                if (result.GlbBytes is not { Length: > 0 })
-                {
-                    await _viewer.ClearAsync();
-                    token.ThrowIfCancellationRequested();
-                    _viewer.SetInfo("No geometry in this file");
-                    _viewer.SetError(result.Error);
-                    await _viewer.SetViewerStatusAsync("No geometry");
-                }
-                else
-                {
-                    entry.TriangleCount = result.Triangles;
-                    _viewer.SetInfo(result.Description);
-                    _viewer.SetLoading(false);
-                    _previewSourcePath = entry.FilePath;
-                    await _viewer.LoadGlbAsync(result.GlbBytes, isLevel, walkEyeHeight, preserveCamera, token);
-                }
-                token.ThrowIfCancellationRequested();
-                return result.VisibilityGroups;
-            }
-            catch (Exception error) when (error is not OperationCanceledException && !token.IsCancellationRequested)
-            {
-                await _viewer.ClearAsync();
-                token.ThrowIfCancellationRequested();
-                _viewer.SetError($"Preview failed: {error.Message}");
-                await _viewer.SetViewerStatusAsync($"Error: {error.Message}");
                 return null;
             }
-            finally
+            await _preparation.RunOnContextAsync(async token =>
             {
-                if (!token.IsCancellationRequested && !_disposed)
+                try
                 {
-                    _viewer.SetLoading(false);
+                    await invalidate;
+                    RequireCurrent(request, token);
+                    _viewer.SetError(null);
+                    _viewer.SetInfo(loadingMessage);
+                    _viewer.SetLoading(true);
+                    var result = await Task.Run(() => prepare(token), token);
+                    RequireCurrent(request, token);
+                    request.Result = result;
+                    request.GlbBytes = result.GlbBytes;
+                    if (result.SharedScene is { } scene && _native is not null && snapshot is not null)
+                    {
+                        try
+                        {
+                            await Task.Run(() => NativeSceneMaterialAdmission.Validate(scene,
+                                scene.DefaultSceneIndex, token), token);
+                            RequireCurrent(request, token);
+                            await _viewer.ClearAsync();
+                            RequireCurrent(request, token);
+                            _nativeHost!.Visibility = Visibility.Visible;
+                            _viewer.Visibility = Visibility.Collapsed;
+                            var shown = await _native.TryShowAsync(_ => Task.FromResult<NativeScenePresentation?>(
+                                new NativeScenePresentation(scene, result, Frame)), snapshot,
+                                preserveCamera, null, camera, request.Lifetime.Token);
+                            RequireCurrent(request, token);
+                            if (!shown)
+                            {
+                                throw _nativeHost.View.Snapshot.Failure ??
+                                    new InvalidOperationException("Native scene adoption was rejected.");
+                            }
+                            request.NativeShown = true;
+                            _nativeHost.View.SetWireframe(_wireframe);
+                            _native.SetPresentationActive(_active);
+                        }
+                        catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
+                        {
+                            RecordNativeFailure(request, error);
+                            RequireCurrent(request, token);
+                            await _native.ClearAsync();
+                            RequireCurrent(request, token);
+                            await ShowCompatibilityAsync(request, token);
+                        }
+                    }
+                    else
+                    {
+                        await ShowCompatibilityAsync(request, token);
+                    }
+                    RequireCurrent(request, token);
+                    entry.TriangleCount = result.Triangles;
+                    _previewSourcePath = entry.FilePath;
+                    request.Published = request.NativeShown || request.GlbBytes is { Length: > 0 };
+                    _viewer.SetInfo(result.Description);
+                    PreviewChanged?.Invoke(this, EventArgs.Empty);
+                    return result.VisibilityGroups;
                 }
-            }
-        }, result => groups = result);
-        return groups;
+                catch (Exception error) when (error is not OperationCanceledException && IsCurrent(request))
+                {
+                    request.Published = false;
+                    await _viewer.ClearAsync();
+                    RequireCurrent(request, token);
+                    _viewer.Visibility = Visibility.Visible;
+                    if (_nativeHost is not null)
+                    {
+                        _nativeHost.Visibility = Visibility.Collapsed;
+                    }
+                    _viewer.SetError($"Preview failed: {error.Message}");
+                    _window?.ReportFailure(nameof(MeshConverterTabPreview), error);
+                    PreviewChanged?.Invoke(this, EventArgs.Empty);
+                    return null;
+                }
+                finally
+                {
+                    if (IsCurrent(request))
+                    {
+                        _viewer.SetLoading(false);
+                    }
+                }
+            }, result => groups = result, request.Lifetime.Token);
+            return groups;
+        }
+        finally { request.Finished.TrySetResult(); }
     }
 
-    /// <summary>Invalidates current output and drains every already admitted conversion, keeping admission open.</summary>
-    /// <remarks>A newer selection may start during drainage; this clear never touches its eventual output.</remarks>
+    /// <summary>Uses shared finite framing with explicit NMT model-view orientation and navigation bounds.</summary>
+    private static CameraNavigationState Frame(Bounds3 bounds, float aspect)
+    {
+        var frame = CameraFraming.Perspective(bounds, new Vector3(0.45f, 0.28f, -0.85f), Vector3.UnitY,
+            MathF.PI / 3, aspect, minimumRadius: 0.01);
+        var radius = Math.Max(bounds.Radius, 0.01);
+        var distance = Vector3.Distance(frame.Pose.Position, bounds.Center);
+        var maximumDistance = Math.Max(distance * 20d, radius * 40d);
+        var lens = CameraLens.Perspective(frame.Lens.VerticalExtent, (float)(radius * 0.001),
+            (float)(maximumDistance + radius * 2));
+        return new CameraNavigationState(frame.Pose.Position, bounds.Center, Vector3.UnitY, lens,
+            new CameraNavigationLimits(radius * 0.01, maximumDistance,
+                (float)(radius * 0.01), (float)(radius * 40)));
+    }
+
+    /// <summary>Encodes only on compatibility demand and submits under the same source and request authority.</summary>
+    private async Task ShowCompatibilityAsync(PreviewRequest request, CancellationToken token)
+    {
+        RequireCurrent(request, token);
+        request.NativeShown = false;
+        if (_nativeHost is not null)
+        {
+            _nativeHost.Visibility = Visibility.Collapsed;
+        }
+        _viewer.Visibility = Visibility.Visible;
+        var bytes = await EncodeCompatibilityAsync(request, token);
+        RequireCurrent(request, token);
+        if (bytes is not { Length: > 0 })
+        {
+            await _viewer.ClearAsync();
+            RequireCurrent(request, token);
+            _viewer.SetInfo("No geometry in this file");
+            _viewer.SetError(request.Result?.Error);
+            return;
+        }
+        await _viewer.InitializeAsync();
+        RequireCurrent(request, token);
+        await _viewer.LoadGlbAsync(bytes, request.IsLevel, request.WalkEyeHeight, request.PreserveCamera, token);
+        RequireCurrent(request, token);
+        await _viewer.SetWireframeEnabledAsync(_wireframe);
+        RequireCurrent(request, token);
+        if (request.NativeFailure is { } error)
+        {
+            _viewer.SetError($"Native preview failed: {error.Message}");
+        }
+    }
+
+    /// <summary>Creates the compatibility payload from the retained original document inside the sole worker slot.</summary>
+    private async Task<byte[]?> EncodeCompatibilityAsync(PreviewRequest request, CancellationToken token)
+    {
+        if (request.GlbBytes is { } bytes)
+        {
+            return bytes;
+        }
+        if (request.Result?.SourceDocument is not { } document)
+        {
+            return null;
+        }
+        var converted = await Task.Run(() =>
+        {
+            token.ThrowIfCancellationRequested();
+            var result = ModelExportService.BuildGlbBytes(document);
+            token.ThrowIfCancellationRequested();
+            return result.GlbBytes;
+        }, token);
+        RequireCurrent(request, token);
+        request.GlbBytes = converted;
+        return converted;
+    }
+
+    /// <summary>Shares lazy capture encoding without switching the displayed native scene to compatibility.</summary>
+    public Task<byte[]?> GetCaptureGlbAsync()
+    {
+        if (_current is not { Published: true } request || !IsCurrent(request))
+        {
+            return Task.FromResult<byte[]?>(null);
+        }
+        if (request.GlbBytes is { } bytes)
+        {
+            return Task.FromResult<byte[]?>(bytes);
+        }
+        if (request.CaptureTask is not null)
+        {
+            return request.CaptureTask;
+        }
+        var completion = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        request.CaptureTask = completion.Task;
+        _ = CompleteCaptureAsync(request, completion);
+        return completion.Task;
+    }
+
+    /// <summary>Queues encoding after adoption and any already pending fallback, without adding another worker.</summary>
+    private async Task CompleteCaptureAsync(PreviewRequest request, TaskCompletionSource<byte[]?> completion)
+    {
+        try
+        {
+            await request.Finished.Task;
+            if (request.FallbackTask is { } fallback)
+            {
+                await fallback;
+            }
+            byte[]? bytes = null;
+            if (IsCurrent(request))
+            {
+                await _preparation.RunOnContextAsync(token => EncodeCompatibilityAsync(request, token),
+                    result => bytes = result, request.Lifetime.Token);
+            }
+            completion.TrySetResult(IsCurrent(request) ? bytes : null);
+        }
+        catch (Exception error) { completion.TrySetException(error); }
+    }
+
+    /// <summary>Tracks deferred rendering failure only for the exact adopted model, source and native request.</summary>
+    private void OnNativePresentationFailed(object identity, BrowserSnapshot? snapshot, long nativeRequest, Exception error)
+    {
+        if (_current is not { } request || !IsCurrent(request) || request.FallbackTask is not null ||
+            !ReferenceEquals(request.Result, identity) || !ReferenceEquals(request.Snapshot, snapshot) ||
+            _native?.IsCurrent(identity, snapshot, nativeRequest) != true)
+        {
+            return;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        request.FallbackTask = completion.Task;
+        Track(completion.Task);
+        _ = CompleteFallbackAsync(request, nativeRequest, error, completion);
+    }
+
+    /// <summary>Rechecks event authority after adoption settles, then falls back through the single preparation slot.</summary>
+    private async Task CompleteFallbackAsync(PreviewRequest request, long nativeRequest, Exception error,
+        TaskCompletionSource completion)
+    {
+        try
+        {
+            await Task.Yield();
+            await request.Finished.Task;
+            if (!IsCurrent(request) || _native?.IsCurrent(request.Result!, request.Snapshot, nativeRequest) != true)
+            {
+                return;
+            }
+            RecordNativeFailure(request, error);
+            if (!IsCurrent(request) || !_native.IsCurrent(request.Result!, request.Snapshot, nativeRequest))
+            {
+                return;
+            }
+            await _preparation.RunOnContextAsync(async token =>
+            {
+                RequireCurrent(request, token);
+                if (!_native.IsCurrent(request.Result!, request.Snapshot, nativeRequest))
+                {
+                    return false;
+                }
+                await _native.ClearAsync();
+                RequireCurrent(request, token);
+                await ShowCompatibilityAsync(request, token);
+                RequireCurrent(request, token);
+                request.Published = request.GlbBytes is { Length: > 0 };
+                PreviewChanged?.Invoke(this, EventArgs.Empty);
+                return true;
+            }, static _ => { }, request.Lifetime.Token);
+        }
+        catch (Exception failure)
+        {
+            Exception combined = new AggregateException("Native preview and compatibility fallback failed.", error, failure);
+            if (IsCurrent(request))
+            {
+                request.Published = false;
+                request.NativeShown = false;
+                try
+                {
+                    await _viewer.ClearAsync();
+                    if (IsCurrent(request))
+                    {
+                        _viewer.SetError($"Preview failed: {failure.Message}");
+                        PreviewChanged?.Invoke(this, EventArgs.Empty);
+                        if (IsCurrent(request))
+                        {
+                            _window?.ReportFailure(nameof(MeshConverterTabPreview), combined);
+                        }
+                    }
+                }
+                catch (Exception diagnostic) { combined = new AggregateException(combined, diagnostic); }
+            }
+            completion.TrySetException(combined);
+        }
+        finally { completion.TrySetResult(); }
+    }
+
+    /// <summary>Preserves the original renderer error even if the diagnostic sink also fails.</summary>
+    private void RecordNativeFailure(PreviewRequest request, Exception error)
+    {
+        request.NativeFailure = error;
+        try { _window?.ReportFailure(nameof(MeshConverterTabPreview), error); }
+        catch (Exception diagnostic) { request.NativeFailure = new AggregateException(error, diagnostic); }
+    }
+
+    /// <summary>Publishes retained-pane activity to the shared presenter without replacing its camera or source.</summary>
+    public void SetPresentationActive(bool active)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _active = active;
+        _native?.SetPresentationActive(active);
+    }
+
+    /// <summary>Applies the existing wireframe preference to the active renderer.</summary>
+    public Task SetWireframeAsync(bool enabled)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+        _wireframe = enabled;
+        if (_current is { NativeShown: true } request && IsCurrent(request))
+        {
+            _nativeHost!.View.SetWireframe(enabled);
+            return Task.CompletedTask;
+        }
+        return _viewer.SetWireframeEnabledAsync(enabled);
+    }
+
+    /// <summary>Invalidates current publication and drains admitted work without closing future selection admission.</summary>
     public async Task ClearAsync()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _requestGeneration++;
+        var previous = _current;
+        _current = null;
         _previewSourcePath = null;
-        var generation = ++_requestGeneration;
-        var drain = _preparation.CancelAndDrainAsync();
-        var clear = generation == _requestGeneration ? _viewer.ClearAsync() : Task.CompletedTask;
-        await Task.WhenAll(drain, clear);
+        var clear = InvalidateAsync(previous, clearViewer: true);
+        PreviewChanged?.Invoke(this, EventArgs.Empty);
+        await clear;
+    }
+
+    /// <summary>Starts cancellation and native invalidation before any await and retains the old lifetime through drainage.</summary>
+    private Task InvalidateAsync(PreviewRequest? previous, bool clearViewer)
+    {
+        var cancellation = Start(() => previous?.Lifetime.CancelAsync() ?? Task.CompletedTask);
+        var drain = Start(_preparation.CancelAndDrainAsync);
+        var nativeClear = Start(() => _native?.ClearAsync() ?? Task.CompletedTask);
+        var viewerClear = Start(clearViewer ? _viewer.ClearAsync : _viewer.CancelPendingLoadAsync);
+        var retired = RetireRequestAsync(previous, [cancellation, drain, nativeClear, viewerClear]);
+        Track(retired);
+        return retired;
+    }
+
+    /// <summary>Disposes one canceled selection lifetime only after every caller and renderer has stopped using it.</summary>
+    private static async Task RetireRequestAsync(PreviewRequest? request, Task[] retirement)
+    {
+        List<Exception> failures = [];
+        await CollectAsync(retirement, failures);
+        // Operation errors have their own callers/observers; only unresolved retirement blocks a new selection.
+        await Task.WhenAll(request?.Finished.Task ?? Task.CompletedTask,
+            request?.CaptureTask ?? Task.CompletedTask, request?.FallbackTask ?? Task.CompletedTask)
+            .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        request?.Lifetime.Dispose();
+        if (failures.Count != 0)
+        {
+            throw new AggregateException("Previous preview retirement failed.", failures);
+        }
+    }
+
+    /// <summary>Keeps incomplete or failed cleanup reachable until shutdown observes it.</summary>
+    private void Track(Task task)
+    {
+        _retirements.Add(task);
+        _ = ObserveRetirementAsync(task);
+    }
+
+    /// <summary>Removes only successfully drained work; failed tasks remain reachable for shutdown aggregation.</summary>
+    private async Task ObserveRetirementAsync(Task task)
+    {
+        await task.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (task.IsCompletedSuccessfully)
+        {
+            _retirements.Remove(task);
+        }
+        else if (task.Exception is { } error)
+        {
+            System.Diagnostics.Trace.TraceError("Preview cleanup failed: {0}", error);
+        }
+    }
+
+    /// <summary>Captures synchronous cleanup failures so independent owners still drain.</summary>
+    private static Task Start(Func<Task> action)
+    {
+        try { return action(); }
+        catch (Exception error) { return Task.FromException(error); }
+    }
+
+    /// <summary>Observes every complete operation and retains all independent errors.</summary>
+    private static async Task CollectAsync(Task[] tasks, List<Exception> failures)
+    {
+        var drain = Task.WhenAll(tasks);
+        await drain.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        if (drain.Exception is { } error)
+        {
+            failures.AddRange(error.InnerExceptions);
+        }
+        else if (drain.IsCanceled)
+        {
+            failures.Add(new TaskCanceledException(drain));
+        }
+    }
+
+    /// <summary>Checks source and selection authority without acquiring or transferring a browser lease.</summary>
+    private bool IsCurrent(PreviewRequest request) => !_disposed && ReferenceEquals(_current, request) &&
+        request.Generation == _requestGeneration && !request.Lifetime.IsCancellationRequested &&
+        (request.Snapshot is null || !request.Snapshot.CancellationToken.IsCancellationRequested &&
+            ReferenceEquals(request.Snapshot, _snapshot?.Invoke()));
+
+    /// <summary>Rejects obsolete continuations before they can mutate either renderer.</summary>
+    private void RequireCurrent(PreviewRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!IsCurrent(request))
+        {
+            throw new OperationCanceledException("The preview source or selection was replaced.", token);
+        }
+    }
+
+    /// <summary>Retains one selected document and its cancellation independently of a completed worker invocation.</summary>
+    private sealed class PreviewRequest(long generation, BrowserSnapshot? snapshot, bool isLevel,
+        double? walkEyeHeight, bool preserveCamera)
+    {
+        internal long Generation { get; } = generation;
+        internal BrowserSnapshot? Snapshot { get; } = snapshot;
+        internal CancellationTokenSource Lifetime { get; } = CancellationTokenSource.CreateLinkedTokenSource(
+            snapshot?.CancellationToken ?? CancellationToken.None);
+        internal TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool IsLevel { get; } = isLevel;
+        internal double? WalkEyeHeight { get; } = walkEyeHeight;
+        internal bool PreserveCamera { get; } = preserveCamera;
+        internal MeshPreviewResult? Result { get; set; }
+        internal byte[]? GlbBytes { get; set; }
+        internal bool NativeShown { get; set; }
+        internal bool Published { get; set; }
+        internal Exception? NativeFailure { get; set; }
+        internal Task<byte[]?>? CaptureTask { get; set; }
+        internal Task? FallbackTask { get; set; }
     }
 }

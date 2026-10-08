@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
 
     private ExploreWorkspace? _exploreWorkspace;
+    private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
     private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
     private readonly DecodedMediaProviderChain _mediaDecoders;
 
@@ -62,6 +63,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ExploreNavigationItem.Tag = "Explore";
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);
         InitializeExploreWorkspace();
+        _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
+        var nativeServices = new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
+            SetStatus, SetLocalizedStatus,
+            static (workflow, error) => System.Diagnostics.Trace.TraceError("{0}: {1}", workflow, error));
+        MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, nativeServices);
 
         // Set window size and constraints. AppWindow.Resize takes PHYSICAL
         // pixels, so scale the logical default by the monitor DPI (otherwise
@@ -99,7 +105,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
         _windowLifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
-            DisposeWindowOwnersAsync, ReportShutdownFailure);
+            DisposeWindowOwnersAsync, ReportShutdownFailure,
+            () => MeshConverterTabContent.NativeResourcesRetired && _nativeGraphics is null);
 
     }
 
@@ -125,7 +132,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
                 VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
                 VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync),
-            ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync),
+            ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync,
+                MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
+                MeshConverterTabContent.LoadExploreFolderAsync, BindSource: MeshConverterTabContent.BindPreviewSource),
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync),
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
@@ -233,6 +242,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         try { await levelDisposal; }
         catch (Exception exception) { failures.Add(exception); }
+        if (MeshConverterTabContent.NativeResourcesRetired)
+        {
+            try { _nativeGraphics?.Dispose(); _nativeGraphics = null; }
+            catch (Exception exception) { failures.Add(exception); }
+        }
         if (_exploreWorkspace is not null)
         {
             try

@@ -357,5 +357,6 @@
   "Script.Detail.AmbiguousLink": "{0} (ambiguous: {1} matches)",
   "Script.Detail.NodeCaption": "Node #{0}  |  Offset 0x{1}",
   "Script.Detail.ItemCaption": "Item #{0}  |  {1}",
-  "Script.Detail.Kind": "Kind"
+  "Script.Detail.Kind": "Kind",
+  "Status.ModelCapturePreparationFailed": "Preview capture preparation failed: {0}"
 }

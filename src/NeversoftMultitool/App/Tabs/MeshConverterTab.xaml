@@ -6,6 +6,7 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
+  xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
   <Grid Padding="16"
@@ -255,7 +256,12 @@
       <!-- Middle: 3D viewer -->
       <Grid Grid.Column="2">
         <Border Style="{StaticResource CardBorderStyle}">
-          <local:ModelViewerControl x:Name="ModelViewer" />
+          <Grid>
+            <local:ModelViewerControl x:Name="ModelViewer" />
+            <native:NativeScenePreview x:Name="NativeModelHost"
+                                      Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="Models.NativePreview" />
+          </Grid>
         </Border>
       </Grid>
 

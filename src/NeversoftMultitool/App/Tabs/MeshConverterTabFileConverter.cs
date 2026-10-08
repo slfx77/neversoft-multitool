@@ -69,22 +69,52 @@ internal static class MeshConverterTabFileConverter
             bool includeCollisionOverlay = false,
             CancellationToken cancellationToken = default)
     {
-        var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(
-            entry.IsPakWorldzone, worldzoneScale);
-        var document = Parser.Parse(CreateImportRequest(
-            entry,
-            worldzoneTimeOfDay,
-            effectiveWorldzoneScale,
-            visibilityOverrides,
-            includeLevelObjects,
-            xbxSkeletonSelection,
-            includeCollisionOverlay,
-            cancellationToken));
+        var result = PreparePreview(entry, worldzoneTimeOfDay, worldzoneScale, visibilityOverrides,
+            includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay, preferNative: false, cancellationToken);
+        return (result.GlbBytes, result.Triangles, result.VisibilityGroups ?? []);
+    }
+
+    /// <summary>Parses once, retaining a directly admitted static scene or the existing compatibility payload.</summary>
+    /// <param name="entry">The selected entry whose source remains valid through preparation.</param>
+    /// <param name="worldzoneTimeOfDay">The existing world variant selection.</param>
+    /// <param name="worldzoneScale">The existing world coordinate scale.</param>
+    /// <param name="visibilityOverrides">Copied source-authored visibility options.</param>
+    /// <param name="includeLevelObjects">Whether the existing reader includes supported companion placements.</param>
+    /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
+    /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
+    /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
+    /// <param name="preferNative">Admits only ordinary loose DDM; other paths preserve compatibility rendering.</param>
+    /// <returns>Owned scene arrays and their original document, or the existing encoded preview.</returns>
+    internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
+        WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
+        float worldzoneScale = 1f, IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
+        bool includeLevelObjects = true, XbxSkeletonSelection? xbxSkeletonSelection = null,
+        bool includeCollisionOverlay = false, bool preferNative = true, CancellationToken cancellationToken = default)
+    {
+        var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
+            MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
+            visibilityOverrides, includeLevelObjects, xbxSkeletonSelection, includeCollisionOverlay, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
-        var (glbBytes, triangles) = ModelExportService.BuildGlbBytes(document);
+        string? unsupportedReason = null;
+        if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && entry.Source.FileSystemPath is not null &&
+            DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, out var scene, out unsupportedReason, cancellationToken))
+        {
+            var triangles = scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3));
+            return new MeshPreviewResult(null, triangles, groups, null,
+                $"{entry.FormatDisplay} | {triangles:N0} triangles")
+            {
+                SharedScene = scene,
+                SourceDocument = document
+            };
+        }
+        var (glbBytes, count) = ModelExportService.BuildGlbBytes(document);
         cancellationToken.ThrowIfCancellationRequested();
-        return (glbBytes, triangles, groups);
+        return new MeshPreviewResult(glbBytes, count, groups, null,
+            $"{entry.FormatDisplay} | {count:N0} triangles | {(glbBytes?.Length ?? 0) / 1024:N0} KB")
+        {
+            UnsupportedReason = unsupportedReason
+        };
     }
 
     public static MeshExportResult ConvertFile(
