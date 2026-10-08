@@ -7,7 +7,8 @@ with its deferred GUI, fidelity, quality and release requirements still open.
 ## Committed source
 
 - Recovered foundation source and exact dependency adoption: `d938af3e`.
-- Current Audio and shared source-lifetime runtime: `e0d33bdac949a792235d68a4106f216a11c740ec`.
+- Current shared Audio session and Textures browser runtime: `dc8bcc11ce1cdf00f30a50152441166b88788bff`.
+- Preceding Audio source-lifetime runtime: `e0d33bdac949a792235d68a4106f216a11c740ec`.
 - Texture lifetime checkpoint: `30490934c8dcd4e0d45832da039221ab17b08932`;
   preceding compatibility repair: `0e6270e10a02ca584beedc042d88bb196adb167a`.
 - Recorded and working Shared pin: `00d66df3435dcf09575db0dabeffde7986f3942e`.
@@ -119,17 +120,59 @@ output; its wrapper log contains only coordinator admission/command information.
 The existing untracked contract inventory has only the corresponding renamed
 N64 test ID updated; it remains outside this scoped source checkpoint.
 
+## Native audio and texture browsing - October 7
+
+Runtime `dc8bcc11` adopts Shared `NativeMediaSession`, Windows-first original
+encoded audio preparation, optional FFmpeg/application decoder providers, and
+progressive waveforms. Existing game-specific preparation remains for repaired
+MP3 carriers, VID1, N64, VAB, MIDI and other specialized inputs. Original encoded
+inputs use bounded streaming copies. This does not complete all codec streaming.
+Source replacement drains playback and late preparation before releasing inputs;
+failed cleanup retains owners. Pane-owned temporary previews are retired after
+successful source reset. Navigation stops playback; language-only updates retain it.
+
+Textures now instantiates Shared search, List/Thumbnail selection, gallery, cache
+controls and bounded thumbnail workers, retaining its existing image viewer.
+Preview focus is separate from whole-container export checks. Checked extraction
+captures original entries, options and its own source lease. View mode persists;
+list/gallery scrolling and focus survive presentation changes. Tooltips retain all
+list metadata, including extracted counts and palette information.
+
+The existing 512 MiB application cache is shared with Video. Eligible thumbnails
+use exact content hashes and occurrence/recipe identities. Nested or companion-
+dependent routes bypass persistent caching until complete invalidation is available.
+Input and output bounds are explicit; existing decoder allocations before the
+post-decode dimension check remain a limitation.
+
+| Check | Result |
+| --- | --- |
+| Full portable build | Initial 928 warnings/0 errors; final test project 617/0 |
+| Full x64 Windows build | Final 323 warnings/0 errors; no changed-file diagnostics |
+| Focused portable checks | 169 pass, zero fail; two explicit corpus cases unrun |
+| Source/payload correspondence | All 18 owned source hashes and built DLL hashes recorded |
+| Interactive GUI | Deferred; no native fallback, waveform or new browser interaction accepted |
+
+New tests exercise exact bounded staging, cancellation and retryable retirement;
+thumbnail pixels, identities, invalidation and cache bypass. Existing source,
+N64/DSP/cue, cache and unchanged worldzone checks remain included. The prior
+checkpoint's two explicit corpus passes remain historical, not fresh acceptance.
+Review repaired missing tooltip values. Ten introduced Windows diagnostics and
+one stale source-contract assertion were fixed before final verification.
+
+Compact evidence remains in the existing `nmt-reconciliation-20261007` directory:
+`media-browser-source-manifest.json`, `media-browser-portable-build.log`,
+`media-browser-portable-final.log`, `media-browser-focused-final.log`, and
+`media-browser-windows-final.log`. Earlier failing logs are retained. Existing
+warning debt, unrelated dirty source and four staged deletions remain; this is
+not clean-checkout, platform publish or release qualification.
+
 ## Next work
 
-Continue NMT shared browser/image composition, Audio playback-session/waveform
-and operation adoption. This increment establishes ownership and retirement;
-it does not replace every whole-payload decoder, complete BYOC/media admission,
-or establish native playback and game-rendering parity.
-
-Textures still needs real source-switching, pending-dialog shutdown and export
-retirement interaction checks. Shared browser/image composition, executable
-operation consolidation, codec/native fidelity, platform publishes, repository
-quality and licensing remain separate unfinished work.
+Adapt STR through Shared's decoded-media interface and native playback owner,
+then address VID1 while retaining its proven startup queue until equivalent
+preroll passes. Continue browser composition, executable operation consolidation
+and native scene adoption. Whole-payload game decoding, broader fidelity,
+interactive acceptance, repository quality and release readiness remain open.
 
 No desktop windows/input, WSL startup, backup generation, payload copy or public
 publication was used for this checkpoint.
