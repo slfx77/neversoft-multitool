@@ -6,7 +6,8 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+  xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+  xmlns:documents="using:Slfx77.Multitool.WinUI.Documents">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -88,7 +89,7 @@
 
           <!-- Files ListView (TrgFileEntry / QbFileEntry share the row shape) -->
           <ListView
-            x:Name="FilesListView"
+            x:Name="FilesListView" AutomationProperties.AutomationId="Scripts.Files"
             Grid.Row="1"
             SelectionMode="Single"
             Style="{StaticResource FileListViewStyle}"
@@ -188,7 +189,7 @@
 
           <!-- Nodes ListView (TrgNodeEntry / QbItemEntry share the row shape) -->
           <ListView
-            x:Name="NodesListView"
+            x:Name="NodesListView" AutomationProperties.AutomationId="Scripts.Nodes"
             Grid.Row="1"
             SelectionMode="Single"
             Style="{StaticResource FileListViewStyle}"
@@ -243,114 +244,15 @@
         Style="{StaticResource CardBorderStyle}">
         <Grid>
           <TextBlock
-            x:Name="DetailPlaceholderText"
+            x:Name="DetailPlaceholderText" AutomationProperties.AutomationId="Scripts.DetailStatus"
+            Margin="12" IsTextSelectionEnabled="True"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             TextWrapping="Wrap"
             TextAlignment="Center"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ClickOnAnEntryToPreview" />
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="8" Margin="4">
-
-              <!-- Header: type badge + index -->
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border x:Name="DetailTypeBadge"
-                        Background="{ThemeResource AccentFillColorDefaultBrush}"
-                        CornerRadius="4" Padding="8,2"
-                        Visibility="Collapsed">
-                  <TextBlock x:Name="DetailTypeText" FontWeight="SemiBold"
-                             FontSize="12"
-                             Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
-                </Border>
-                <TextBlock x:Name="DetailIndexText" Grid.Column="1"
-                           VerticalAlignment="Center" Margin="8,0,0,0"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           FontSize="12" />
-              </Grid>
-
-              <!-- Separator -->
-              <Border Height="1"
-                      Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-
-              <!-- Properties section (TRG) -->
-              <StackPanel x:Name="PropertiesSection" Spacing="4">
-                <TextBlock FontWeight="SemiBold" FontSize="12"  loc:LiveText.Keys="Text=UI.Properties" />
-                <Grid x:Name="PropertiesGrid" RowSpacing="4" ColumnSpacing="8" />
-              </StackPanel>
-
-              <!-- Position section (TRG) -->
-              <StackPanel x:Name="PositionSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock FontWeight="SemiBold" FontSize="12"  loc:LiveText.Keys="Text=UI.Position" />
-                <TextBlock x:Name="DetailPositionText" FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              </StackPanel>
-
-              <!-- Angles section (TRG) -->
-              <StackPanel x:Name="AnglesSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock FontWeight="SemiBold" FontSize="12"  loc:LiveText.Keys="Text=UI.Angles" />
-                <TextBlock x:Name="DetailAnglesText" FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-              </StackPanel>
-
-              <!-- Links section (TRG) -->
-              <StackPanel x:Name="LinksSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock FontWeight="SemiBold" FontSize="12"  loc:LiveText.Keys="Text=UI.Links" />
-                <TextBlock x:Name="DetailLinksText" FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextWrapping="Wrap" />
-              </StackPanel>
-
-              <!-- Commands section (TRG) -->
-              <StackPanel x:Name="CommandsSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock x:Name="CommandsHeaderText" FontWeight="SemiBold"
-                           FontSize="12" />
-                <ItemsRepeater x:Name="CommandsRepeater">
-                  <ItemsRepeater.ItemTemplate>
-                  </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
-              </StackPanel>
-
-              <!-- Script section (TRG) -->
-              <StackPanel x:Name="ScriptSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock x:Name="ScriptHeaderText" FontWeight="SemiBold"
-                           FontSize="12" />
-                <ItemsRepeater x:Name="ScriptRepeater">
-                  <ItemsRepeater.ItemTemplate>
-                  </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
-              </StackPanel>
-
-              <!-- Raw hex section (TRG) -->
-              <StackPanel x:Name="RawHexSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock FontWeight="SemiBold" FontSize="12"  loc:LiveText.Keys="Text=UI.RawHex" />
-                <TextBlock x:Name="DetailRawHexText" FontSize="11"
-                           FontFamily="Consolas"
-                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                           TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-              </StackPanel>
-
-              <!-- Source section (QB decompiled output) -->
-              <StackPanel x:Name="SourceSection" Spacing="4"
-                          Visibility="Collapsed">
-                <TextBlock x:Name="SourceHeaderText" FontWeight="SemiBold"
-                           FontSize="12" />
-                <TextBlock x:Name="DetailSourceText" FontSize="11"
-                           FontFamily="Consolas"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-              </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
+          <documents:StructuredDetailsView x:Name="DetailsPane"
+              Visibility="Collapsed" AutomationProperties.AutomationId="Scripts.Details" />
         </Grid>
       </Border>
     </Grid>

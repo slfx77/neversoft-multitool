@@ -5,6 +5,9 @@ using NeversoftMultitool.Core.Formats.Script;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.WinUI.Layout;
 
 namespace NeversoftMultitool;
 
@@ -16,7 +19,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         ".ps2", ".wpc", ".ngc", ".xbx", ".xen", ".n64"
     ];
 
-    private readonly ScriptDecompilerDetailPresenter _detailPresenter;
+    private readonly PresentationActivity _presentationActivity;
+    private ScriptDocumentAdapter? _documentAdapter;
     private readonly ScriptDecompilerTabExporter _exporter;
     private readonly List<ExploreSourceLifetime> _retiredSources = [];
     private ExploreSourceLifetime? _source;
@@ -46,30 +50,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             });
         FilesListView.ItemsSource = _items;
         NodesListView.ItemsSource = _nodeItems;
-        _detailPresenter = new ScriptDecompilerDetailPresenter(new ScriptDecompilerDetailView(
-            DetailPlaceholderText,
-            DetailTypeBadge,
-            DetailTypeText,
-            DetailIndexText,
-            PropertiesSection,
-            PropertiesGrid,
-            PositionSection,
-            DetailPositionText,
-            AnglesSection,
-            DetailAnglesText,
-            LinksSection,
-            DetailLinksText,
-            CommandsSection,
-            CommandsHeaderText,
-            CommandsRepeater,
-            ScriptSection,
-            ScriptHeaderText,
-            ScriptRepeater,
-            RawHexSection,
-            DetailRawHexText,
-            SourceSection,
-            SourceHeaderText,
-            DetailSourceText));
+        DetailsPane.SetPresentationActive(false);
+        _presentationActivity = new PresentationActivity(this,
+            () => DetailsPane.SetPresentationActive(false),
+            () => DetailsPane.SetPresentationActive(true));
     }
 
     /// <summary>Shares one retirement across overlapping source replacement requests.</summary>
@@ -163,6 +147,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         try { await ResetExploreAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await exportDrain; }
+        catch (Exception error) { failures.Add(error); }
+        try { _presentationActivity.Dispose(); DetailsPane.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count == 0)
         {
@@ -452,26 +438,24 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             return;
         }
         var selected = FilesListView.SelectedItem;
-        _detailPresenter.ShowSelection(selected);
+        _documentAdapter = null;
         var requestId = ++_nodeListRequestId;
         _nodeItems.Clear();
-        NodesPlaceholderText.Text = "Select a file to list its nodes.";
+        LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
         if (selected is not (TrgFileEntry or QbFileEntry))
         {
             details.Cancel();
+            ShowDetailStatus("UI.ClickOnAnEntryToPreview");
             return;
         }
+        ShowDetailStatus("Script.Detail.Loading");
         try
         {
-            await details.RunAsync(_ => selected switch
+            await details.RunAsync(token => PrepareFileRows((ScriptFileEntry)selected, source.Snapshot, token), result =>
             {
-                TrgFileEntry trg => GetTrgChildren(trg),
-                QbFileEntry qb => GetQbChildren(qb),
-                _ => []
-            }, children =>
-            {
-                if (!IsCurrent(source) || requestId != _nodeListRequestId)
+                if (!IsCurrent(source) || requestId != _nodeListRequestId ||
+                    !ReferenceEquals(FilesListView.SelectedItem, selected))
                 {
                     return;
                 }
@@ -483,47 +467,152 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 {
                     RefreshQbDisplay(qb);
                 }
-                foreach (var child in children)
+                foreach (var child in result.Children)
                 {
                     _nodeItems.Add(child);
                 }
-                NodesPlaceholderText.Text = children.Count > 0 ? "Select a file to list its nodes." : "No nodes in this file.";
-                NodesPlaceholderText.Visibility = children.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-                _detailPresenter.ShowSelection(selected);
+                _documentAdapter = result.Adapter;
+                LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty,
+                    result.Children.Count > 0 ? "Script.Detail.SelectFile" : "Script.Detail.EmptyNodes");
+                NodesPlaceholderText.Visibility = result.Children.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            }, source.Snapshot.CancellationToken);
+            if (!IsCurrent(source) || requestId != _nodeListRequestId ||
+                !ReferenceEquals(FilesListView.SelectedItem, selected) || _documentAdapter is not { } adapter)
+            {
+                return;
+            }
+            // Publish parsed rows first: a full-file decompilation failure must not hide inspectable items.
+            await details.RunAsync(token => adapter.CreateFileDocument(((ScriptFileEntry)selected).FileName, token), document =>
+            {
+                if (IsCurrent(source) && requestId == _nodeListRequestId &&
+                    ReferenceEquals(_documentAdapter, adapter) && ReferenceEquals(FilesListView.SelectedItem, selected))
+                {
+                    ShowDetailDocument(document, source);
+                }
             }, source.Snapshot.CancellationToken);
         }
         catch (Exception error)
         {
             if (IsCurrent(source) && requestId == _nodeListRequestId)
             {
+                ShowDetailStatus("Script.Detail.Failed", error.Message);
                 MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
             }
         }
     }
 
-    private void NodesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Prepares the selected original node occurrence on the shared bounded worker.</summary>
+    private async void NodesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (NodesListView.SelectedItem is { } node)
+        if (_source is not { } source || !IsCurrent(source) || _details is not { } details ||
+            _documentAdapter is not { } adapter)
         {
-            _detailPresenter.ShowSelection(node);
+            return;
+        }
+        var selected = NodesListView.SelectedItem;
+        var index = selected switch { TrgNodeEntry trg => trg.NodeIndex, QbItemEntry qb => qb.ItemIndex, _ => -1 };
+        if (index < 0)
+        {
+            return;
+        }
+        var requestId = ++_nodeListRequestId;
+        ShowDetailStatus("Script.Detail.Loading");
+        try
+        {
+            await details.RunAsync(token => adapter.CreateItemDocument(index, token), document =>
+            {
+                if (IsCurrent(source) && requestId == _nodeListRequestId &&
+                    ReferenceEquals(_documentAdapter, adapter) && ReferenceEquals(NodesListView.SelectedItem, selected))
+                {
+                    ShowDetailDocument(document, source);
+                }
+            }, source.Snapshot.CancellationToken);
+        }
+        catch (Exception error)
+        {
+            if (IsCurrent(source) && requestId == _nodeListRequestId)
+            {
+                ShowDetailStatus("Script.Detail.Failed", error.Message);
+            }
         }
     }
 
+    /// <summary>Copies node rows and their detail mapping from the exact parsed source, outside the UI thread.</summary>
+    /// <param name="file">The original selected file, including its archive occurrence.</param>
+    /// <param name="snapshot">The retained source generation enclosing the worker.</param>
+    /// <param name="cancellationToken">Cancels obsolete preparation before publication.</param>
+    /// <returns>Original node rows and their matching document adapter, before decompiling the full file.</returns>
+    private static (List<IListEntry> Children, ScriptDocumentAdapter Adapter)
+        PrepareFileRows(ScriptFileEntry file, BrowserSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        List<IListEntry> children;
+        ScriptDocumentAdapter adapter;
+        switch (file)
+        {
+            case TrgFileEntry trg:
+                children = GetTrgChildren(trg);
+                adapter = new ScriptDocumentAdapter(snapshot, snapshot.Generation, file.Reference,
+                    trg.CachedParsedFile!, cancellationToken);
+                break;
+            case QbFileEntry qb:
+                children = GetQbChildren(qb);
+                adapter = new ScriptDocumentAdapter(snapshot, snapshot.Generation, file.Reference,
+                    qb.CachedParsedFile!, cancellationToken);
+                break;
+            default:
+                throw new ArgumentException("Unsupported script row.", nameof(file));
+        }
+        return (children, adapter);
+    }
+
+    /// <summary>Publishes copied details while keeping source ownership in the existing pane session.</summary>
+    /// <param name="document">A complete document for the current original file or node.</param>
+    /// <param name="source">The retained source validated by the requesting worker.</param>
+    private void ShowDetailDocument(StructuredDocument document, ExploreSourceLifetime source)
+    {
+        DetailsPane.SetDocument(document, NavigateToScriptItem, source.Snapshot.CancellationToken);
+        DetailsPane.Visibility = Visibility.Visible;
+        DetailPlaceholderText.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Revokes old links before showing a live-localized loading, error or empty message.</summary>
+    /// <param name="key">The application catalog key.</param>
+    /// <param name="arguments">Copied immutable display arguments.</param>
+    private void ShowDetailStatus(string key, params object?[] arguments)
+    {
+        DetailsPane.Clear();
+        DetailsPane.Visibility = Visibility.Collapsed;
+        LiveText.Bind(DetailPlaceholderText, TextBlock.TextProperty, key, arguments);
+        DetailPlaceholderText.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Resolves a shared link to the original node row without using display names or sort order.</summary>
+    /// <param name="target">The exact domain and occurrence captured by the clicked reference.</param>
+    private void NavigateToScriptItem(InspectionTarget target)
+    {
+        if (!_presentationActivity.IsActive || _source is not { } source || !IsCurrent(source) ||
+            _documentAdapter is not { } adapter || !adapter.TryGetItemIndex(target, out var index) ||
+            (uint)index >= (uint)_nodeItems.Count)
+        {
+            return;
+        }
+        var row = _nodeItems[index];
+        NodesListView.SelectedItem = row;
+        NodesListView.ScrollIntoView(row);
+        NodesListView.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>Retains parsed TRG rows in original occurrence order; parser failures remain visible to the caller.</summary>
+    /// <param name="parent">The retained original TRG file.</param>
+    /// <returns>Rows borrowing the parsed node objects.</returns>
     private static List<IListEntry> GetTrgChildren(TrgFileEntry parent)
     {
         if (parent.CachedChildren == null)
         {
             if (parent.CachedParsedFile == null)
             {
-                try
-                {
-                    parent.CachedParsedFile = ScriptAssetParser.ParseTrg(parent.Source);
-                }
-                catch
-                {
-                    parent.CachedChildren = [];
-                    return [];
-                }
+                parent.CachedParsedFile = ScriptAssetParser.ParseTrg(parent.Source);
             }
 
             parent.CachedChildren = parent.CachedParsedFile.Nodes
@@ -538,21 +627,16 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         return [.. parent.CachedChildren];
     }
 
+    /// <summary>Retains parsed QB rows in original occurrence order; parser failures remain visible to the caller.</summary>
+    /// <param name="parent">The retained original QB file.</param>
+    /// <returns>Rows borrowing the parsed item objects.</returns>
     private static List<IListEntry> GetQbChildren(QbFileEntry parent)
     {
         if (parent.CachedChildren == null)
         {
             if (parent.CachedParsedFile == null)
             {
-                try
-                {
-                    parent.CachedParsedFile = ScriptAssetParser.ParseQb(parent.Source);
-                }
-                catch
-                {
-                    parent.CachedChildren = [];
-                    return [];
-                }
+                parent.CachedParsedFile = ScriptAssetParser.ParseQb(parent.Source);
             }
 
             parent.CachedChildren = parent.CachedParsedFile.Items
@@ -593,10 +677,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private void ClearDetail()
     {
         _nodeListRequestId++;
+        _documentAdapter = null;
         _nodeItems.Clear();
-        NodesPlaceholderText.Text = "Select a file to list its nodes.";
+        LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
-        _detailPresenter.Clear();
+        ShowDetailStatus("UI.ClickOnAnEntryToPreview");
     }
 
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
