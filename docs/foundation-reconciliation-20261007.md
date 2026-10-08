@@ -7,7 +7,8 @@ with its deferred GUI, fidelity, quality and release requirements still open.
 ## Committed source
 
 - Recovered foundation source and exact dependency adoption: `d938af3e`.
-- Current shared Audio session and Textures browser runtime: `dc8bcc11ce1cdf00f30a50152441166b88788bff`.
+- Current STR/shared native playback runtime: `e228a5c8d0690a3628634f4f1e2f4b0364f53ba6`.
+- Audio session and Textures browser checkpoint: `dc8bcc11ce1cdf00f30a50152441166b88788bff`.
 - Preceding Audio source-lifetime runtime: `e0d33bdac949a792235d68a4106f216a11c740ec`.
 - Texture lifetime checkpoint: `30490934c8dcd4e0d45832da039221ab17b08932`;
   preceding compatibility repair: `0e6270e10a02ca584beedc042d88bb196adb167a`.
@@ -166,13 +167,59 @@ Compact evidence remains in the existing `nmt-reconciliation-20261007` directory
 warning debt, unrelated dirty source and four staged deletions remain; this is
 not clean-checkout, platform publish or release qualification.
 
+## STR custom codec and shared playback - October 7
+
+Runtime `e228a5c8` registers the application STR decoder after Shared's optional
+FFmpeg provider. Video now uses Windows-first admission for original STR inputs;
+only a structured unsupported-codec result enters the fallback chain. Recognized
+malformed STR remains an error. No whole-video transcode is required for this route.
+Converted MP4 previews also use Shared NativeMediaSession. VID1 retains its existing
+startup queue, native source and seek-command coordination pending equivalent parity.
+
+The portable STR adapter reuses the established sector reader, MDEC frame decoder,
+XA decoder and seek alignment. Video retains one compressed frame at a time,
+normalizes BGRA to RGBA and preserves legacy timestamps and opaque-black recovery.
+Audio uses normalized float PCM with complete-channel-frame alignment. Existing
+whole-XA PCM preparation remains a buffering/cancellation-granularity limitation;
+this increment does not invent a smaller duration limit or claim full streaming.
+Poster-only geometry limits do not restrict playback.
+
+Shared owns native sample delivery, playback, synchronization, track selection and
+retirement. Exact known source references are preserved. Archive staging, read
+cursors and source leases remain until the decoder and outstanding samples drain.
+Source cancellation remains active after preparation; fallback and late cleanup
+retain their prerequisites. Source cleanup failures retain retry handles. Shared
+performs its own player detachment after draining native requests. Existing pane
+activation governs autoplay; no independent STR frame timer was added.
+
+| Check | Result |
+| --- | --- |
+| Full portable application/test build | Corrected graph 930 warnings/0 errors; final test-only build 617/0 after two test diagnostics repaired |
+| Full x64 Windows application build | Final 323 warnings/0 errors; no introduced diagnostics versus preceding checkpoint |
+| Focused portable tests | 78 pass, zero fail; three explicit VID1 corpus cases unrun |
+| Correspondence | All ten source files and three built DLL hashes recorded |
+| Interactive native playback | Open: first frame, pause/resume/seek, track changes, replacement during decoding, departure and shutdown |
+
+Tests assert actual raw/CDXA pixels, stereo PCM values, seek positions, malformed
+input classification, cancellation, copied-sample ownership and retained archive
+staging. A 2064 by 16 frame verifies that thumbnail limits were not imposed on
+playback. Existing STR reader/alignment, stage naming/copying, occurrence and VID1
+startup checks also pass. The old native STR source remains until GUI parity is
+established; no broader corpus, platform publish or release acceptance is claimed.
+
+The first build's async-disposal test error and introduced analyzer findings were
+corrected, with their original logs retained. Current compact evidence is
+`str-source-manifest.json`, `str-shared-portable-final.log`,
+`str-shared-test-build-final.log`, `str-shared-windows-final.log`, and
+`str-shared-focused-final.log` in the same local reconciliation directory.
+
 ## Next work
 
-Adapt STR through Shared's decoded-media interface and native playback owner,
-then address VID1 while retaining its proven startup queue until equivalent
-preroll passes. Continue browser composition, executable operation consolidation
-and native scene adoption. Whole-payload game decoding, broader fidelity,
-interactive acceptance, repository quality and release readiness remain open.
+Migrate VID1 through Shared while preserving its startup queue, preroll and seek
+behavior. Continue remaining browser composition, executable operation consolidation
+and native scene adoption. Whole-XA/game decoding, broader fidelity, interactive
+acceptance, repository quality and release readiness remain open.
 
 No desktop windows/input, WSL startup, backup generation, payload copy or public
-publication was used for this checkpoint.
+publication was used for this checkpoint. Shared pin remains `00d66df3`; unrelated
+source and the four original staged deletions remain preserved.
