@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Direct3D12.Scenes;
@@ -27,6 +28,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly Func<BrowserSnapshot?>? _snapshot;
     private readonly Action<MeshFileEntry>? _navigateSource;
     private readonly HashSet<Task> _retirements = [];
+    private readonly HashSet<MediaInputLease> _sourceLeases = [];
     private PreviewRequest? _current;
     private string? _previewSourcePath;
     private bool _disposed;
@@ -90,14 +92,14 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Closes admission and drains every preparation before retiring the borrowed native presenter.</summary>
     public ValueTask DisposeAsync()
     {
-        if (_shutdown is null)
+        if (_shutdown is null || _shutdown.IsFaulted || _shutdown.IsCanceled)
         {
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
             _requestGeneration++;
             _viewer.ViewPoseCopied -= OnViewPoseCopied;
-            if (_native is not null)
+            if (_native is not null && !_nativeRetired)
             {
                 _native.PresentationFailed -= OnNativePresentationFailed;
             }
@@ -133,13 +135,18 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 previous?.CaptureTask ?? Task.CompletedTask, previous?.FallbackTask ?? Task.CompletedTask,
                 .. _retirements], failures);
             previous?.Lifetime.Dispose();
-            if (_native is not null)
+            if (_native is not null && !_nativeRetired)
             {
                 try
                 {
                     await _native.DisposeAsync();
                     _nativeRetired = true;
                 }
+                catch (Exception error) { failures.Add(error); }
+            }
+            foreach (var lease in failures.Count == 0 ? _sourceLeases.ToArray() : [])
+            {
+                try { await ReleaseSourceAsync(lease); }
                 catch (Exception error) { failures.Add(error); }
             }
             if (failures.Count != 0)
@@ -218,13 +225,22 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         BrowserSnapshot? snapshot, string loadingMessage, Func<CancellationToken, MeshPreviewResult> prepare,
         bool isLevel, double? walkEyeHeight, bool preserveCamera)
     {
-        if (_disposed)
+        if (_disposed || entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested == true)
         {
             return null;
         }
+        MediaInputLease? sourceLease;
+        try { sourceLease = entry.SourceLifetime?.AcquireLease(); }
+        catch (OperationCanceledException) { return null; }
+        catch (ObjectDisposedException) { return null; }
+        if (sourceLease is not null)
+        {
+            _sourceLeases.Add(sourceLease);
+        }
         var previous = _current;
         var camera = preserveCamera && ReferenceEquals(previous?.Snapshot, snapshot) ? _native?.CaptureCameraState() : null;
-        var request = new PreviewRequest(++_requestGeneration, entry, snapshot, isLevel, walkEyeHeight, preserveCamera);
+        var request = new PreviewRequest(++_requestGeneration, entry, snapshot, sourceLease,
+            isLevel, walkEyeHeight, preserveCamera);
         _current = request;
         _previewSourcePath = null;
         IReadOnlyList<ModelVisibilityGroup>? groups = null;
@@ -573,7 +589,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Disposes one canceled selection lifetime only after every caller and renderer has stopped using it.</summary>
-    private static async Task RetireRequestAsync(PreviewRequest? request, Task[] retirement)
+    private async Task RetireRequestAsync(PreviewRequest? request, Task[] retirement)
     {
         List<Exception> failures = [];
         await CollectAsync(retirement, failures);
@@ -582,10 +598,29 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             request?.CaptureTask ?? Task.CompletedTask, request?.FallbackTask ?? Task.CompletedTask)
             .ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
         request?.Lifetime.Dispose();
+        if (failures.Count == 0 && request?.SourceLease is { } lease)
+        {
+            try { await ReleaseSourceAsync(lease); }
+            catch (Exception error)
+            {
+                // Readers have drained. Keep this final lease for a fresh cleanup attempt during
+                // shutdown rather than turning its historical failure into a permanent drain failure.
+                System.Diagnostics.Trace.TraceError("Preview source retirement failed: {0}", error);
+            }
+        }
         if (failures.Count != 0)
         {
             throw new AggregateException("Previous preview retirement failed.", failures);
         }
+    }
+
+    /// <summary>Releases a drained request's retained catalog and keeps failed final retirement reachable.</summary>
+    /// <param name="lease">The exact handle acquired before preparation started.</param>
+    /// <returns>Completion after any final archive cleanup; failures remain available to shutdown.</returns>
+    private async Task ReleaseSourceAsync(MediaInputLease lease)
+    {
+        await lease.DisposeAsync();
+        _sourceLeases.Remove(lease);
     }
 
     /// <summary>Keeps incomplete or failed cleanup reachable until shutdown observes it.</summary>
@@ -672,14 +707,16 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Retains one selected document and its cancellation independently of a completed worker invocation.</summary>
-    private sealed class PreviewRequest(long generation, MeshFileEntry entry, BrowserSnapshot? snapshot, bool isLevel,
+    private sealed class PreviewRequest(long generation, MeshFileEntry entry, BrowserSnapshot? snapshot,
+        MediaInputLease? sourceLease, bool isLevel,
         double? walkEyeHeight, bool preserveCamera)
     {
         internal long Generation { get; } = generation;
         internal MeshFileEntry Entry { get; } = entry;
         internal BrowserSnapshot? Snapshot { get; } = snapshot;
+        internal MediaInputLease? SourceLease { get; } = sourceLease;
         internal CancellationTokenSource Lifetime { get; } = CancellationTokenSource.CreateLinkedTokenSource(
-            snapshot?.CancellationToken ?? CancellationToken.None);
+            entry.SourceLifetime?.Snapshot.CancellationToken ?? snapshot?.CancellationToken ?? CancellationToken.None);
         internal TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal bool IsLevel { get; } = isLevel;
         internal double? WalkEyeHeight { get; } = walkEyeHeight;

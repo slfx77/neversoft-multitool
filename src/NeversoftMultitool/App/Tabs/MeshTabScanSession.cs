@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
 
@@ -24,6 +26,8 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     private readonly Action<string> _setStatus;
     private readonly Func<MeshScanSummary, CancellationToken, Task<bool>> _confirm;
     private BrowserSnapshot? _snapshot;
+    private ExploreSourceLifetime? _source;
+    private readonly List<ExploreSourceLifetime> _retiredSources = [];
     private bool _disposed;
 
     /// <summary>Creates the catalog and scan owner injected into this window's two mesh panes.</summary>
@@ -59,6 +63,7 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
                 async token =>
                 {
                     Clear();
+                    await RetireSourcesAsync();
                     return await PrepareAsync(path, archive, snapshot, token);
                 },
                 entries =>
@@ -86,13 +91,20 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
 
     /// <summary>Invalidates queued progress and waits for all previously admitted scans to finish.</summary>
     /// <returns>Completion after canceled preparation releases its worker slot.</returns>
-    public Task CancelAndDrainAsync()
+    public async Task CancelAndDrainAsync()
     {
         _snapshot = null;
         var drain = _scans.CancelAndDrainAsync();
         Clear();
-        return drain;
+        await drain;
+        await RetireSourcesAsync();
     }
+
+    /// <summary>Retains the exact published catalog before a picker or independent export can yield.</summary>
+    /// <returns>A job lease whose cancellation policy is independent of later browsing.</returns>
+    /// <exception cref="InvalidOperationException">No completed catalog is available.</exception>
+    internal MediaInputLease AcquireSourceLease() =>
+        (_source ?? throw new InvalidOperationException("No mesh catalog is available.")).AcquireLease();
 
     /// <summary>Closes scan admission before draining workers and retained source lease cleanup.</summary>
     /// <returns>Completion after both Shared owners retire; cleanup failures remain retryable.</returns>
@@ -100,8 +112,18 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     {
         _disposed = true;
         _snapshot = null;
+        Clear();
+        List<Exception> failures = [];
         try { await _scans.DisposeAsync(); }
-        finally { await _loads.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await _loads.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await RetireSourcesAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Mesh scan retirement failed.", failures);
+        }
     }
 
     /// <summary>Runs format discovery off-thread while keeping confirmation on its owning UI context.</summary>
@@ -129,6 +151,8 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
             }
         }
         token.ThrowIfCancellationRequested();
+        var source = new ExploreSourceLifetime(snapshot);
+        _retiredSources.Add(source);
         var preparing = true;
         var progress = new Progress<int>(count =>
         {
@@ -141,11 +165,47 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
         });
         try
         {
-            return await Task.Run(() => archive
-                ? MeshConverterTabFileScanner.ScanArchive(path, progress, token)
+            source.ValidateScanSource(path, directory: !archive);
+            var entries = await Task.Run(() => archive
+                ? MeshConverterTabFileScanner.ScanOwnedArchive(path, source, progress, token)
                 : MeshConverterTabFileScanner.ScanDirectory(path, progress, token), token);
+            token.ThrowIfCancellationRequested();
+            source.CompleteScan();
+            foreach (var entry in entries)
+            {
+                entry.SourceLifetime = source;
+            }
+            _source = source;
+            _retiredSources.Remove(source);
+            return entries;
+        }
+        catch (Exception preparationFailure)
+        {
+            try { await RetireSourcesAsync(); }
+            catch (Exception cleanupFailure)
+            {
+                throw new AggregateException("Mesh scan and input retirement failed.",
+                    preparationFailure, cleanupFailure);
+            }
+            throw;
         }
         finally { preparing = false; }
+    }
+
+    /// <summary>Retires detached catalogs while retaining any failed cleanup handle for a later retry.</summary>
+    /// <returns>Completion after roots close admission; existing preview and job leases retain their prerequisites.</returns>
+    private async Task RetireSourcesAsync()
+    {
+        List<Exception> failures = [];
+        foreach (var source in _retiredSources.ToArray())
+        {
+            try { await source.DisposeAsync(); _retiredSources.Remove(source); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Mesh source retirement failed.", failures);
+        }
     }
 
     /// <summary>Rejects late status and row publication from a replaced or retired source.</summary>
@@ -174,6 +234,11 @@ internal sealed class MeshTabScanSession : IAsyncDisposable
     /// <summary>Drop the current scan (a new one is starting, or it failed).</summary>
     private void Clear()
     {
+        if (_source is { } source)
+        {
+            _retiredSources.Add(source);
+            _source = null;
+        }
         SourcePath = "";
         _entries = [];
         Changed?.Invoke();

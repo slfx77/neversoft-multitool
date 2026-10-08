@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
 
@@ -32,7 +33,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     Button exportBlendButton,
     CheckBox showAllCheckBox,
     ComboBox filterCombo,
-    Func<bool> blendExportAvailable) : IDisposable
+    Func<bool> blendExportAvailable) : IDisposable, IAsyncDisposable
 {
     private readonly List<AnimationProbe> _allProbes = [];
     private readonly List<ArchiveAnimationCatalog> _archiveCatalogs = [];
@@ -43,6 +44,10 @@ internal sealed class MeshConverterTabAnimationPanel(
     private bool _characterReady;
     private CancellationTokenSource? _loadCts;
     private long _stateGeneration;
+    private readonly HashSet<Task> _sourceReads = [];
+    private readonly List<MediaInputLease> _failedSourceLeases = [];
+    private bool _disposed;
+    private Task? _disposeTask;
 
     public ObservableCollection<AnimationListEntry> Animations { get; } = [];
 
@@ -69,15 +74,64 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <summary>Filter combo index 1 = hide single-frame pose slots.</summary>
     private bool HideSinglePoses => filterCombo.SelectedIndex == 1;
 
-    public void Dispose()
+    /// <summary>Starts observed retirement for legacy callers; window shutdown awaits <see cref="DisposeAsync"/>.</summary>
+    public void Dispose() => _ = ObserveDisposalAsync();
+
+    /// <summary>Reports cleanup failures while keeping failed source handles available for another retirement attempt.</summary>
+    private async Task ObserveDisposalAsync()
     {
-        _stateGeneration++;
-        CancelPendingLoad();
-        DisposeArchiveCatalogs();
+        try { await DisposeAsync(); }
+        catch (Exception error) { System.Diagnostics.Trace.TraceError("Animation panel retirement failed: {0}", error); }
+    }
+
+    /// <summary>Stops new reads and drains workers and pickers before retiring animation catalogs and source leases.</summary>
+    /// <returns>A shared retirement attempt; a failed attempt can be retried on the same panel.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is null || _disposeTask.IsFaulted || _disposeTask.IsCanceled)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _disposed = true;
+            _stateGeneration++;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Attempts every retirement step without losing a failed final source lease.</summary>
+    /// <param name="completion">The marker published before cancellation can invoke application callbacks.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        try { CancelPendingLoad(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await Task.WhenAll(_sourceReads.ToArray()); }
+        catch (OperationCanceledException) { /* Canceled browsing reads have already released their leases. */ }
+        catch (Exception error) { failures.Add(error); }
+        try { DisposeArchiveCatalogs(); }
+        catch (Exception error) { failures.Add(error); }
+        foreach (var lease in _failedSourceLeases.ToArray())
+        {
+            try { await lease.DisposeAsync(); _failedSourceLeases.Remove(lease); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Animation panel retirement failed.", failures));
+        }
     }
 
     public void Reset(string status)
     {
+        if (_disposed)
+        {
+            return;
+        }
         _stateGeneration++;
         CancelPendingLoad();
         Character = null;
@@ -99,32 +153,37 @@ internal sealed class MeshConverterTabAnimationPanel(
     ///     Resolves the skeleton and discovers animations for a character.
     ///     Returns true when discovery completed (not cancelled/superseded).
     /// </summary>
-    public async Task<bool> LoadForCharacterAsync(MeshFileEntry entry)
+    public Task<bool> LoadForCharacterAsync(MeshFileEntry entry) =>
+        RunSourceReadAsync(entry, () => LoadForCharacterCoreAsync(entry));
+
+    /// <summary>Resolves the selected character while its original archive owner is retained by the outer operation.</summary>
+    /// <param name="entry">The captured character row and source.</param>
+    /// <returns>True only when the current character received its discovered animations.</returns>
+    private async Task<bool> LoadForCharacterCoreAsync(MeshFileEntry entry)
     {
         var expectedTargetRig = entry.XbxSkeletonSelection;
-        var (cts, generation) = BeginStateOperation();
-        Character = entry;
-        SourceRig = null;
-        _characterReady = false;
-        DisposeArchiveCatalogs();
-        _allProbes.Clear();
-        Animations.Clear();
-        exportGlbButton.IsEnabled = false;
-        exportBlendButton.IsEnabled = false;
-        sourceRigControls.Visibility = entry.SupportsAnimationSourceRig
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        sourceRigText.Text = SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
-            entry.ExactXbxAnimationTarget)
-            ? "Animation rig: exact platform source rig required"
-            : "Animation rig: character skeleton";
-        ToolTipService.SetToolTip(sourceRigText, null);
-        ApplyOperationControlState(operationActive: true);
-        statusText.Text = "Resolving skeleton…";
+        var (cts, generation) = BeginStateOperation(entry);
         var token = cts.Token;
-
         try
         {
+            Character = entry;
+            SourceRig = null;
+            _characterReady = false;
+            DisposeArchiveCatalogs();
+            _allProbes.Clear();
+            Animations.Clear();
+            exportGlbButton.IsEnabled = false;
+            exportBlendButton.IsEnabled = false;
+            sourceRigControls.Visibility = entry.SupportsAnimationSourceRig
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            sourceRigText.Text = SkaCharacterAnimationPolicy.RequiresExactLaterSourceRig(
+                entry.ExactXbxAnimationTarget)
+                ? "Animation rig: exact platform source rig required"
+                : "Animation rig: character skeleton";
+            ToolTipService.SetToolTip(sourceRigText, null);
+            ApplyOperationControlState(operationActive: true);
+            statusText.Text = "Resolving skeleton…";
             var (boneCount, probes) = await Task.Run(() =>
             {
                 var bc = entry.SkeletonProbed
@@ -175,34 +234,33 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
     }
 
-    public async Task AddFolderAsync()
+    /// <summary>Retains the selected character before opening the folder picker or reading animation companions.</summary>
+    /// <returns>Completion after selection, discovery and release of the captured source lease.</returns>
+    public Task AddFolderAsync()
     {
         var character = Character;
-        if (character == null)
-        {
-            return;
-        }
+        return character == null || IsEmbeddedOnly(character)
+            ? Task.CompletedTask
+            : RunSourceReadAsync(character, () => AddFolderCoreAsync(character));
+    }
 
-        if (IsEmbeddedOnly(character))
-        {
-            return;
-        }
-
+    /// <summary>Adds a selected folder only while its captured character and source generation remain current.</summary>
+    /// <param name="character">The character retained before picker presentation.</param>
+    private async Task AddFolderCoreAsync(MeshFileEntry character)
+    {
         var expectedTargetRig = character.XbxSkeletonSelection;
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null || !ReferenceEquals(Character, character)
-                         || !ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig))
-        {
-            return;
-        }
-
-        var (cts, generation) = BeginStateOperation();
+        var (cts, generation) = BeginStateOperation(character);
         var token = cts.Token;
         var boneCount = EffectiveAnimationBoneCount;
         var isPsx = character.IsPsx;
         var characterSource = character.Source;
         try
         {
+            var path = await FolderPickerHelper.PickFolderAsync();
+            if (path == null || !IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
+                return;
+            }
             var probes = await Task.Run(() => AnimationDiscovery.FindInDirectory(
                 path,
                 boneCount,
@@ -234,28 +292,22 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
     }
 
-    public async Task AddArchiveAsync()
+    /// <summary>Retains the selected character before choosing and scanning an external animation archive.</summary>
+    /// <returns>Completion after catalog publication or disposal and release of the captured character source.</returns>
+    public Task AddArchiveAsync()
     {
         var character = Character;
-        if (character == null)
-        {
-            return;
-        }
+        return character == null || IsEmbeddedOnly(character)
+            ? Task.CompletedTask
+            : RunSourceReadAsync(character, () => AddArchiveCoreAsync(character));
+    }
 
-        if (IsEmbeddedOnly(character))
-        {
-            return;
-        }
-
+    /// <summary>Publishes external probes only for the character captured before the picker opened.</summary>
+    /// <param name="character">The retained character whose source may supply compatibility metadata.</param>
+    private async Task AddArchiveCoreAsync(MeshFileEntry character)
+    {
         var expectedTargetRig = character.XbxSkeletonSelection;
-        var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
-        if (path == null || !ReferenceEquals(Character, character)
-                         || !ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig))
-        {
-            return;
-        }
-
-        var (cts, generation) = BeginStateOperation();
+        var (cts, generation) = BeginStateOperation(character);
         var token = cts.Token;
         var boneCount = EffectiveAnimationBoneCount;
         var isPsx = character.IsPsx;
@@ -264,6 +316,11 @@ internal sealed class MeshConverterTabAnimationPanel(
         ArchiveAnimationCatalog? catalog = null;
         try
         {
+            var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
+            if (path == null || !IsCurrentOperation(character, expectedTargetRig, cts, generation))
+            {
+                return;
+            }
             catalog = await Task.Run(() => ArchiveAnimationCatalog.Open(
                 path,
                 boneCount,
@@ -299,8 +356,8 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             // Empty, duplicate-only, cancelled, failed, and superseded catalogs
             // have no retained probes and must release their archive handles now.
-            catalog?.Dispose();
-            CompleteOperation(cts);
+            try { catalog?.Dispose(); }
+            finally { CompleteOperation(cts); }
         }
     }
 
@@ -325,7 +382,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     ///     awaiting <paramref name="acquireValidatedRigAsync" /> and invoke the
     ///     supplied validator before releasing its backend handles.
     /// </summary>
-    public async Task<bool> TryAcquireSourceRigAsync(
+    public Task<bool> TryAcquireSourceRigAsync(
         Func<
             Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
             CancellationToken,
@@ -337,11 +394,26 @@ internal sealed class MeshConverterTabAnimationPanel(
         if (character == null || !character.SupportsAnimationSourceRig
                               || remainsSelected?.Invoke() == false)
         {
-            return false;
+            return Task.FromResult(false);
         }
 
+        return RunSourceReadAsync(character, () => TryAcquireSourceRigCoreAsync(
+            character, acquireValidatedRigAsync, remainsSelected));
+    }
+
+    /// <summary>Validates a chosen rig without releasing the target character's source during picker or worker activity.</summary>
+    /// <param name="character">The captured target character.</param>
+    /// <param name="acquireValidatedRigAsync">Owns its external rig inputs until the supplied validator has completed.</param>
+    /// <param name="remainsSelected">Optional application selection guard evaluated before publishing.</param>
+    /// <returns>True after installing a compatible rig for the still-current character.</returns>
+    private async Task<bool> TryAcquireSourceRigCoreAsync(
+        MeshFileEntry character,
+        Func<Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
+            CancellationToken, Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
+        Func<bool>? remainsSelected)
+    {
         var expectedTargetRig = character.XbxSkeletonSelection;
-        var (cts, generation) = BeginStateOperation();
+        var (cts, generation) = BeginStateOperation(character);
         var token = cts.Token;
         statusText.Text = "Choosing animation rig…";
 
@@ -583,12 +655,16 @@ internal sealed class MeshConverterTabAnimationPanel(
     private void DisposeArchiveCatalogs()
     {
         _archiveProbeOwners.Clear();
-        foreach (var catalog in _archiveCatalogs)
+        List<Exception> failures = [];
+        foreach (var catalog in _archiveCatalogs.ToArray())
         {
-            catalog.Dispose();
+            try { catalog.Dispose(); _archiveCatalogs.Remove(catalog); }
+            catch (Exception error) { failures.Add(error); }
         }
-
-        _archiveCatalogs.Clear();
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Animation archive retirement failed.", failures);
+        }
     }
 
     private static void DisposeLeases(List<IDisposable> leases)
@@ -689,11 +765,88 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
     }
 
-    private (CancellationTokenSource Cts, long Generation) BeginStateOperation()
+    /// <summary>Retains the character source before any asynchronous picker or worker can yield.</summary>
+    /// <param name="character">The exact row whose source and companions the operation may read.</param>
+    /// <param name="readAsync">The existing operation, invoked synchronously after ownership is acquired.</param>
+    /// <returns>Completion after the operation and its source retirement attempt.</returns>
+    private Task<bool> RunSourceReadAsync(MeshFileEntry character, Func<Task> readAsync) =>
+        RunSourceReadAsync(character, async () => { await readAsync(); return true; });
+
+    /// <summary>Admits one character-dependent read and exposes its complete lifetime to shutdown.</summary>
+    /// <param name="character">The exact source owner captured before any asynchronous work.</param>
+    /// <param name="readAsync">An existing guarded operation returning whether its result was accepted.</param>
+    /// <returns>False after retirement or a reported operation/cleanup failure; otherwise the accepted result.</returns>
+    private Task<bool> RunSourceReadAsync(MeshFileEntry character, Func<Task<bool>> readAsync)
     {
+        if (_disposed)
+        {
+            return Task.FromResult(false);
+        }
+        MediaInputLease? lease;
+        try { lease = character.SourceLifetime?.AcquireLease(); }
+        catch (OperationCanceledException) { return Task.FromResult(false); }
+        catch (ObjectDisposedException) { return Task.FromResult(false); }
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _sourceReads.Add(completion.Task);
+        _ = CompleteSourceReadAsync(character, readAsync, lease, completion);
+        return completion.Task;
+    }
+
+    /// <summary>Releases captured inputs only after the existing worker or picker has finished.</summary>
+    /// <param name="character">The original character used to guard any cleanup-error presentation.</param>
+    /// <param name="readAsync">The admitted operation; its own state guards govern result publication.</param>
+    /// <param name="lease">The exact retained character source, if this row came from Explore.</param>
+    /// <param name="completion">The tracked marker completed after release or reporting a retained cleanup failure.</param>
+    private async Task CompleteSourceReadAsync(MeshFileEntry character, Func<Task<bool>> readAsync,
+        MediaInputLease? lease, TaskCompletionSource<bool> completion)
+    {
+        var accepted = false;
+        var generation = _stateGeneration;
+        Exception? failure = null;
+        try
+        {
+            var read = readAsync();
+            generation = _stateGeneration;
+            accepted = await read;
+        }
+        catch (Exception error) { failure = error; }
+        if (lease != null)
+        {
+            try { await lease.DisposeAsync(); }
+            catch (Exception error)
+            {
+                _failedSourceLeases.Add(lease);
+                failure = failure == null ? error : new AggregateException(failure, error);
+            }
+        }
+        if (failure != null)
+        {
+            accepted = false;
+            System.Diagnostics.Trace.TraceError("Animation source operation failed: {0}", failure);
+            if (!_disposed && _stateGeneration == generation && ReferenceEquals(Character, character)
+                && character.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested != true)
+            {
+                try { statusText.Text = $"Animation source operation failed: {failure.Message}"; }
+                catch (Exception displayError)
+                {
+                    System.Diagnostics.Trace.TraceError("Animation failure presentation failed: {0}", displayError);
+                }
+            }
+        }
+        _sourceReads.Remove(completion.Task);
+        completion.TrySetResult(accepted);
+    }
+
+    /// <summary>Supersedes the previous read and links browsing work to its exact source generation.</summary>
+    /// <param name="character">The captured character whose cancellation token governs this operation.</param>
+    /// <returns>The operation cancellation owner and publication generation.</returns>
+    private (CancellationTokenSource Cts, long Generation) BeginStateOperation(MeshFileEntry character)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         _stateGeneration++;
         CancelPendingLoad();
-        var cts = new CancellationTokenSource();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            character.SourceLifetime?.Snapshot.CancellationToken ?? CancellationToken.None);
         _loadCts = cts;
         ApplyOperationControlState(operationActive: true);
         return (cts, _stateGeneration);
@@ -704,7 +857,9 @@ internal sealed class MeshConverterTabAnimationPanel(
         XbxSkeletonSelection? expectedTargetRig,
         CancellationTokenSource cts,
         long generation) =>
-        !cts.IsCancellationRequested
+        !_disposed
+        && !cts.IsCancellationRequested
+        && character.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested != true
         && ReferenceEquals(Character, character)
         && ReferenceEquals(character.XbxSkeletonSelection, expectedTargetRig)
         && ReferenceEquals(_loadCts, cts)
@@ -719,7 +874,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
 
         cts.Dispose();
-        if (wasCurrent)
+        if (wasCurrent && !_disposed)
         {
             ApplyOperationControlState(operationActive: false);
         }

@@ -59,8 +59,23 @@ public sealed class ArchiveAssetBackend
     /// <remarks>The caller must retain the actual source lease throughout enumeration and every dependent read.</remarks>
     internal static ArchiveAssetBackend? TryBorrowLegacy(IArchiveFileSystem fileSystem)
     {
+        return TryBorrow(fileSystem, includeCut: false, includeZip: false);
+    }
+
+    /// <summary>Wraps an existing archive while allowing independently selected CUT and ZIP domains.</summary>
+    /// <param name="fileSystem">The original filesystem and entry table retained by the source owner.</param>
+    /// <param name="includeCut">Allows CUT after the caller has applied its physical-container gate.</param>
+    /// <param name="includeZip">Allows ZIP without broadening other native archive domains.</param>
+    /// <returns>A borrowed backend, or null without closing an excluded filesystem.</returns>
+    /// <exception cref="ArgumentNullException">The filesystem is null.</exception>
+    internal static ArchiveAssetBackend? TryBorrow(IArchiveFileSystem fileSystem, bool includeCut, bool includeZip)
+    {
         ArgumentNullException.ThrowIfNull(fileSystem);
-        return LegacyEnumerableTypes.Contains(fileSystem.Type) ? new ArchiveAssetBackend(fileSystem) : null;
+        return LegacyEnumerableTypes.Contains(fileSystem.Type)
+            || includeCut && fileSystem.Type == ArchiveAssetType.Cut
+            || includeZip && fileSystem.Type == ArchiveAssetType.Zip
+            ? new ArchiveAssetBackend(fileSystem)
+            : null;
     }
 
     /// <summary>
@@ -95,15 +110,12 @@ public sealed class ArchiveAssetBackend
             return null;
         }
 
-        if (!LegacyEnumerableTypes.Contains(fs.Type)
-            && !(includeCut && fs.Type == ArchiveAssetType.Cut)
-            && !(includeZip && fs.Type == ArchiveAssetType.Zip))
+        var backend = TryBorrow(fs, includeCut, includeZip);
+        if (backend is null)
         {
             fs.Dispose();
-            return null;
         }
-
-        return new ArchiveAssetBackend(fs);
+        return backend;
     }
 
     /// <summary>

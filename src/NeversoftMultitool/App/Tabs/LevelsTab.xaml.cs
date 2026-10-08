@@ -37,6 +37,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
+    private readonly MeshExportWorkflow _exportWorkflow;
+    private readonly List<Exception> _nonRetryableDisposalFailures = [];
     private MeshTabScanSession? _scan;
 
     private readonly Dictionary<string, bool> _visibilityOverrides = new(StringComparer.Ordinal);
@@ -53,6 +55,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
     private Task? _disposeTask;
+    private Exception? _scanDisposalFailure;
+    private Exception? _previewDisposalFailure;
     private MeshConverterTabPreview? _preview;
 
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
@@ -75,6 +79,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
             ConversionProgress, ConvertButton, CancelButton);
+        _exportWorkflow = new MeshExportWorkflow(
+            () => _scan?.AcquireSourceLease() ?? throw new InvalidOperationException("No mesh scan is available for export."),
+            UpdateUiState, error => MainWindow.Instance?.SetStatus($"Export failed: {error.Message}"),
+            _operationCoordinator.Dispose);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
 
@@ -168,7 +176,48 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _disposed = true;
             _ = CompleteDisposalAsync(completion);
         }
+        else if (_disposeTask.IsFaulted)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _ = RetrySourceDisposalAsync(completion);
+        }
         return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Retries failed input owners without repeating successful control teardown or hiding other failures.</summary>
+    /// <param name="completion">The published retry marker, visible before cleanup callbacks can reenter.</param>
+    private async Task RetrySourceDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [.. _nonRetryableDisposalFailures];
+        if (_scanDisposalFailure is not null)
+        {
+            try
+            {
+                await _scan!.CancelAndDrainAsync();
+                _scanDisposalFailure = null;
+            }
+            catch (Exception error) { _scanDisposalFailure = error; failures.Add(error); }
+        }
+        try { await _exportWorkflow.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (_previewDisposalFailure is not null)
+        {
+            try
+            {
+                await _preview!.DisposeAsync();
+                _previewDisposalFailure = null;
+            }
+            catch (Exception error) { _previewDisposalFailure = error; failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            completion.TrySetException(new AggregateException("Mesh pane retirement failed.", failures));
+        }
+        else
+        {
+            completion.TrySetResult();
+        }
     }
 
     /// <summary>Visits each preview owner even when cancellation or renderer cleanup fails.</summary>
@@ -176,6 +225,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
+        var exportDrain = _exportWorkflow.DisposeAsync();
+        Exception? exportFailure = null;
         if (_scan is not null)
         {
             _scan.Changed -= OnScanSessionChanged;
@@ -187,7 +238,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 await _scan.CancelAndDrainAsync();
             }
         }
-        catch (Exception error) { failures.Add(error); }
+        catch (Exception error) { _scanDisposalFailure = error; }
+        try { await exportDrain; }
+        catch (Exception error) { exportFailure = error; }
         try
         {
             if (_preview is not null)
@@ -195,12 +248,23 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 await _preview.DisposeAsync();
             }
         }
-        catch (Exception error) { failures.Add(error); }
+        catch (Exception error) { _previewDisposalFailure = error; }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
-        try { _operationCoordinator.Dispose(); }
-        catch (Exception error) { failures.Add(error); }
         _filesFilterDebounce = null;
+        _nonRetryableDisposalFailures.AddRange(failures);
+        if (_scanDisposalFailure is not null)
+        {
+            failures.Add(_scanDisposalFailure);
+        }
+        if (_previewDisposalFailure is not null)
+        {
+            failures.Add(_previewDisposalFailure);
+        }
+        if (exportFailure is not null)
+        {
+            failures.Add(exportFailure);
+        }
         if (failures.Count == 0)
         {
             completion.TrySetResult();
@@ -350,7 +414,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             GoToModelsButton.Visibility = Visibility.Collapsed;
         }
 
-        ConvertButton.IsEnabled = _items.Any(i => i is { IsChecked: true, IsGbcLevel: false }) && SelectedOutputFormat() != null;
+        ConvertButton.IsEnabled = !_disposed && _exportWorkflow?.IsBusy != true
+                                  && _items.Any(i => i is { IsChecked: true, IsGbcLevel: false })
+                                  && SelectedOutputFormat() != null;
         ExportGlbCheckbox.IsEnabled = _items.Any(i => !i.IsGbcLevel);
         ExportBlendCheckbox.IsEnabled = ExportGlbCheckbox.IsEnabled;
         UpdateWorldzoneExportSettingsVisibility();
@@ -376,9 +442,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void UpdateRenderButtons()
     {
+        var available = !_disposed && _exportWorkflow?.IsBusy != true;
         if (ShowingTwoDimensional)
         {
-            RenderPngButton.IsEnabled = _level2D != null;
+            RenderPngButton.IsEnabled = available && _level2D != null;
             RenderPngButton.Content = "Export image as PNG...";
             RenderSettingsPanel.Visibility = Visibility.Collapsed;
             return;
@@ -386,7 +453,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         var hasGlb = ModelViewer.LastGlbBytes is { Length: > 0 };
         var checkedCount = _items.Count(i => i is { IsChecked: true, IsGbcLevel: false });
-        RenderPngButton.IsEnabled = hasGlb || checkedCount > 0;
+        RenderPngButton.IsEnabled = available && (hasGlb || checkedCount > 0);
         RenderPngButton.Content = "Export render as PNG...";
         RenderSettingsPanel.Visibility = Visibility.Visible;
         UpdateOutputSizeText();
@@ -986,7 +1053,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     // ---- Export ----
 
-    private async void Convert_Click(object sender, RoutedEventArgs e)
+    private async void Convert_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(ExportCheckedLevelsAsync);
+
+    /// <summary>Captures the checked levels and workflow options before choosing the output directory.</summary>
+    private async Task ExportCheckedLevelsAsync()
     {
         var entries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
         if (entries.Count == 0)
@@ -1031,7 +1101,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _operationCoordinator.CancelCurrent();
     }
 
-    private async void RenderPng_Click(object sender, RoutedEventArgs e)
+    private async void RenderPng_Click(object sender, RoutedEventArgs e) => await _exportWorkflow.RunAsync(RenderPngAsync);
+
+    /// <summary>Captures the active layer or scene and render settings before destination selection.</summary>
+    private async Task RenderPngAsync()
     {
         if (ShowingTwoDimensional)
         {
@@ -1136,19 +1209,28 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
                           + Level2DViewPolicy.LayerStemSuffix(layer);
             var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
-            if (gbcTarget == null)
+            if (_disposed || gbcTarget == null)
             {
                 return;
             }
 
+            var operation = _operationCoordinator.Begin("Exporting PNG", indeterminate: true);
             try
             {
-                await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget));
-                MainWindow.Instance?.SetStatus($"Wrote {gbc.Width} x {gbc.Height} px -> {Path.GetFileName(gbcTarget)}");
+                await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget), operation.Token);
+                operation.TrySetSuccessStatus($"Wrote {gbc.Width} x {gbc.Height} px -> {Path.GetFileName(gbcTarget)}");
+            }
+            catch (OperationCanceledException) when (operation.Token.IsCancellationRequested)
+            {
+                operation.SetStatus("Export cancelled");
             }
             catch (Exception ex)
             {
-                MainWindow.Instance?.SetStatus($"Export failed: {ex.Message}");
+                operation.SetStatus($"Export failed: {ex.Message}");
+            }
+            finally
+            {
+                operation.Complete();
             }
 
             return;
@@ -1168,21 +1250,30 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                    + Level2DViewPolicy.LayerStemSuffix(_level2DLayer);
 
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
-        if (target == null)
+        if (_disposed || target == null)
         {
             return;
         }
 
+        var imageOperation = _operationCoordinator.Begin("Exporting PNG", indeterminate: true);
         try
         {
             var image = render.Value;
-            await Task.Run(() => ImageWriter.WritePng(target, image.Width, image.Height, image.Rgba));
-            MainWindow.Instance?.SetStatus(
+            await Task.Run(() => ImageWriter.WritePng(target, image.Width, image.Height, image.Rgba), imageOperation.Token);
+            imageOperation.TrySetSuccessStatus(
                 $"Wrote {image.Width} x {image.Height} px -> {Path.GetFileName(target)}");
+        }
+        catch (OperationCanceledException) when (imageOperation.Token.IsCancellationRequested)
+        {
+            imageOperation.SetStatus("Export cancelled");
         }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetStatus($"Export failed: {ex.Message}");
+            imageOperation.SetStatus($"Export failed: {ex.Message}");
+        }
+        finally
+        {
+            imageOperation.Complete();
         }
     }
 }

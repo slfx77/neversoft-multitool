@@ -3,12 +3,114 @@ using System.IO.Compression;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
 
 namespace NeversoftMultitool.Tests.Core.Formats;
 
 /// <summary>Checks explicit ZIP browsing without changing the native backend's default archive domain.</summary>
 public sealed class ArchiveAssetBackendZipTests
 {
+    /// <summary>Opted-in scans borrow the exact preopened root and retain it until the accepted job releases its lease.</summary>
+    /// <param name="type">The independently authored archive family, including native families that remain excluded.</param>
+    [Theory]
+    [InlineData(ArchiveAssetType.Zip)]
+    [InlineData(ArchiveAssetType.Cut)]
+    [InlineData(ArchiveAssetType.Ddx)]
+    [InlineData(ArchiveAssetType.Bon)]
+    public async Task BorrowingOptInsPreserveOriginalRootAndIndependentJobOwnership(ArchiveAssetType type)
+    {
+        var directory = Directory.CreateTempSubdirectory("NmtBorrowOptIn-");
+        try
+        {
+            var extension = type == ArchiveAssetType.Cut ? ".cut.psp" : "." + type.ToString().ToLowerInvariant();
+            var path = Path.Combine(directory.FullName, "fixture" + extension);
+            var bytes = type == ArchiveAssetType.Zip
+                ? Zip(CompressionLevel.NoCompression, ("other/mesh.DDX", [9]),
+                    ("models/mesh.DDM", [1, 2, 3]), ("models/mesh.DDX", [4, 5]))
+                : NativeContainer(type);
+            await File.WriteAllBytesAsync(path, bytes, TestContext.Current.CancellationToken);
+            var original = ArchiveFileSystem.TryOpen(path);
+            Assert.NotNull(original);
+            Assert.Equal(type, original.Type);
+            var originalEntry = original.Entries[0];
+            var originalBytes = original.ReadEntry(originalEntry);
+            // This source path deliberately cannot be reopened; all scans must use the supplied root.
+            var identityPath = path + ".not-on-disk";
+            Assert.False(File.Exists(identityPath));
+            var source = new ExploreArchiveSource(identityPath, original);
+            await using var session = new BrowserSession();
+            await session.ReplaceAsync(source, TestContext.Current.CancellationToken);
+            var nestedCalls = 0;
+            await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current),
+                (parent, entry) =>
+                {
+                    Assert.Same(original, parent.FileSystem);
+                    Assert.Same(originalEntry, entry);
+                    nestedCalls++;
+                    return null;
+                });
+            Assert.Null(source.BorrowLegacyBackend());
+            Assert.Null(lifetime.BorrowArchive());
+            Assert.Null(lifetime.BorrowArchive(includeCut: type != ArchiveAssetType.Cut,
+                includeZip: type != ArchiveAssetType.Zip));
+            Assert.Equal(originalBytes, original.ReadEntry(originalEntry));
+
+            var borrowed = lifetime.BorrowArchive(includeCut: type == ArchiveAssetType.Cut,
+                includeZip: type == ArchiveAssetType.Zip);
+            if (type is ArchiveAssetType.Zip or ArchiveAssetType.Cut)
+            {
+                Assert.NotNull(borrowed);
+                Assert.Same(original, borrowed.FileSystem);
+                Assert.Same(original.Entries, borrowed.Entries);
+                Assert.Same(originalEntry, borrowed.Entries[0]);
+                Assert.True(source.Owns(new ArchiveAssetSource(borrowed, originalEntry)));
+                Assert.Null(lifetime.OpenNested(borrowed, originalEntry, TestContext.Current.CancellationToken));
+                Assert.Equal(1, nestedCalls);
+                if (type == ArchiveAssetType.Zip)
+                {
+                    var mesh = borrowed.FindByPath("models/mesh.DDM");
+                    Assert.NotNull(mesh);
+                    var input = new ArchiveAssetSource(borrowed, mesh);
+                    Assert.Equal(new byte[] { 1, 2, 3 }, input.ReadBytes());
+                    Assert.Equal(new byte[] { 4, 5 }, input.TryReadCompanion("mesh.ddx"));
+                }
+            }
+            else
+            {
+                Assert.Null(borrowed);
+                Assert.Equal(0, nestedCalls);
+            }
+            var bothDomains = lifetime.BorrowArchive(includeCut: true, includeZip: true);
+            if (borrowed is null)
+            {
+                Assert.Null(bothDomains);
+            }
+            else
+            {
+                Assert.NotNull(bothDomains);
+                Assert.Same(original, bothDomains.FileSystem);
+                Assert.Same(originalEntry, bothDomains.Entries[0]);
+            }
+            // Opting in elsewhere must never widen the parameterless path or close an excluded root.
+            Assert.Null(lifetime.BorrowArchive());
+            Assert.Equal(originalBytes, original.ReadEntry(originalEntry));
+            lifetime.CompleteScan();
+            await using var jobLease = lifetime.AcquireLease();
+            await session.ReplaceAsync(new FolderAssetSource(directory.FullName), TestContext.Current.CancellationToken);
+            Assert.True(lifetime.Snapshot.CancellationToken.IsCancellationRequested);
+            await lifetime.DisposeAsync();
+            Assert.Equal(originalBytes, original.ReadEntry(originalEntry));
+            await jobLease.DisposeAsync();
+            Assert.Throws<ObjectDisposedException>(() => source.BorrowBackend(includeCut: true, includeZip: true));
+            Assert.Throws<ObjectDisposedException>(() => original.ReadEntry(originalEntry));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     /// <summary>Opens stored and deflated meshes with their local companions while legacy callers still decline ZIP.</summary>
     /// <param name="compression">The independently authored ZIP entry compression method.</param>
     [Theory]
