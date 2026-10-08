@@ -71,8 +71,17 @@ the follow-up inspection checks; their original paths and hashes are retained.
 ## Remaining work
 
 - Complete other formats, archives, placed worlds, materials and animation admission.
-- Native inspection currently reports document/node/primitive identity but has no
-  application source-navigation command; its source metadata label is Unknown.
+- Source navigation is implemented in follow-up `5dd6a4a7`: the exact retained
+  source path is displayed, and Open source reveals/focuses the original model row.
+  Requests and selected targets are revalidated before navigation and deferred focus.
+  All 41 affected tests pass; Full portable 933/0 and Windows 352/0 pass without
+  owned-file diagnostics. Actual picking, collapsed-panel source navigation,
+  keyboard focus, refresh and exit 0 pass. Shared `e79116d6` fixes narrow inspection
+  layout: full-width scrollable details sit above separately scrollable commands.
+  The settled-pin Full NMT build passes 998/0 (existing debt), and actual narrow,
+  wide, pseudo-localized and Open source checks pass. Original System default
+  language is restored; the application exits 0. The source/payload receipt is
+  `TestOutput/nmt-native-ddm-20261008/inspection-layout-candidate.json` in Shared.
 - Native CLI copy-view reproduction and complete existing rendering-option parity
   remain open. The existing headless capture path is preserved.
 - Shared native disposal currently caches failures; resources remain retained, but
