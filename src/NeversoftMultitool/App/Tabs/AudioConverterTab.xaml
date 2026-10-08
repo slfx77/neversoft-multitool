@@ -330,12 +330,14 @@
                      TextAlignment="Center"
                      MaxWidth="264" />
 
-          <playback:NativeMediaPreview x:Name="AudioPlayer" AutomationProperties.AutomationId="Audio.Playback" Height="72" IsAudioOnly="True" />
+          <playback:NativeMediaPreview x:Name="AudioPlayer"
+                                       AutomationProperties.AutomationId="Audio.Playback"
+                                       ShowAudioWaveform="True" IsAudioOnly="True" />
 
           <!-- Error display -->
           <TextBlock x:Name="PreviewErrorText"
                      HorizontalAlignment="Center"
-                     Foreground="Red"
+                     Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                      FontSize="11"
                      TextWrapping="Wrap"
                      TextAlignment="Center"

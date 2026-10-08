@@ -1,8 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using Slfx77.Multitool.Core.Browsing;
-using Windows.Media.Core;
-using Windows.Media.Playback;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -35,7 +36,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private bool _disposed;
     private int _expandRequestVersion;
     private string _inputDir = "";
-    private MediaPlayer? _mediaPlayer;
+    private readonly NativeMediaSession _media;
+    private readonly MediaWaveformCacheOptions? _waveformCache = MediaWaveformCacheOptions.ForApplication("NeversoftMultitool");
+    private DecodedMediaProviderChain? _mediaDecoders;
+    private readonly List<IAsyncDisposable> _retiredPreviewOwners = [];
+    private Task _playbackRetirement = Task.CompletedTask;
+    private bool _mediaDisposed;
     private string _outputDir = "";
     private bool _outputManuallySet;
     private DebouncedAction? _persistVolume;
@@ -54,6 +60,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     public AudioConverterTab()
     {
         InitializeComponent();
+        _media = new NativeMediaSession(AudioPlayer);
+        _media.Failed += OnPlaybackFailed;
         FilesListView.ItemsSource = _items;
         Unloaded += AudioConverterTab_Unloaded;
 
@@ -68,6 +76,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             });
         AudioPlayer.VolumeChanged += OnPlaybackVolumeChanged;
 
+    }
+
+    /// <summary>Uses the window's registered fallback decoders after Windows explicitly declines the source codec.</summary>
+    /// <param name="decoders">Optional FFmpeg followed by application-provided codecs.</param>
+    internal void ConfigureMediaDecoders(DecodedMediaProviderChain decoders)
+    {
+        ArgumentNullException.ThrowIfNull(decoders);
+        _mediaDecoders = decoders;
     }
 
     /// <summary>Stops obsolete work before retiring its original archive and decoder resources.</summary>
@@ -113,7 +129,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         catch (Exception error) { failures.Add(error); }
         try
         {
-            await Task.WhenAll(_scanTask, _metadataTask, _previewTask, conversionDrain,
+            await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain,
                 Task.WhenAll(_childLoads.Values));
         }
         catch (Exception error) { failures.Add(error); }
@@ -124,6 +140,22 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             _childLoads.Clear();
             _previewCache.Clear();
         }
+        // A canceled factory can publish a failed retirement handle after the first clear began.
+        // Drain again after the complete preview task before releasing files or original source leases.
+        if (!_mediaDisposed)
+        {
+            try { await _media.ClearAsync(); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        foreach (var retired in _retiredPreviewOwners.ToArray())
+        {
+            try
+            {
+                await retired.DisposeAsync();
+                _retiredPreviewOwners.Remove(retired);
+            }
+            catch (Exception error) { failures.Add(error); }
+        }
         foreach (var retired in _retiredSources.ToArray())
         {
             try
@@ -131,6 +163,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 await retired.DisposeAsync();
                 _retiredSources.Remove(retired);
             }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count == 0 && Directory.Exists(_tempDir))
+        {
+            // All readers, native requests and waveform cursors have drained. This pane's obsolete
+            // auditions no longer need to occupy disk space until the application closes.
+            try { Directory.Delete(_tempDir, true); }
             catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
@@ -174,12 +213,22 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             FilesListView.SelectionChanged -= FilesListView_SelectionChanged;
             Unloaded -= AudioConverterTab_Unloaded;
             AudioPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
+            _media.Failed -= OnPlaybackFailed;
             List<Exception> failures = [];
             try { await ResetExploreAsync(); }
             catch (Exception error) { failures.Add(error); }
             try { await _conversionController.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
-            if (!_playerDisposed)
+            if (!_mediaDisposed)
+            {
+                try
+                {
+                    await _media.DisposeAsync();
+                    _mediaDisposed = true;
+                }
+                catch (Exception error) { failures.Add(error); }
+            }
+            if (_mediaDisposed && !_playerDisposed)
             {
                 try
                 {
@@ -191,7 +240,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             try
             {
                 // This generated directory belongs only to this pane; never remove another instance's previews.
-                if (_playerDisposed && _mediaPlayer is null && Directory.Exists(_tempDir))
+                if (_mediaDisposed && _playerDisposed && _retiredPreviewOwners.Count == 0 && Directory.Exists(_tempDir))
                 {
                     Directory.Delete(_tempDir, true);
                 }
@@ -1117,7 +1166,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             return Task.CompletedTask;
         }
         var previous = _previewTask;
-        _previewCts?.Cancel();
+        CancelPreviewRequest();
+        StopPlayback();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(
             _scanCts?.Token ?? new CancellationToken(true));
         _previewCts = cts;
@@ -1126,10 +1176,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         return _previewTask;
     }
 
-    /// <summary>Drains the previous decode before using mutable audio session state, then releases cancellation.</summary>
+    /// <summary>Drains the previous decode before using mutable state, retaining cancellation for active playback.</summary>
     /// <param name="item">The exact selected row.</param>
     /// <param name="previous">The preceding complete preview operation.</param>
-    /// <param name="cts">Cancellation owned by this request until all decoding ends.</param>
+    /// <param name="cts">Cancellation owned until both preparation and the selected playback lifetime end.</param>
     /// <param name="autoplayVersion">The active native presentation eligible for autoplay.</param>
     /// <returns>Completion after preparation or cancellation has settled.</returns>
     private async Task RunAudioPreviewAsync(IListEntry item, Task previous,
@@ -1155,17 +1205,18 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 PreviewLoading.IsActive = false;
                 AudioIcon.Visibility = Visibility.Visible;
-                PreviewErrorText.Text = $"Preview error: {error.Message}";
+                LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, "Audio.PreviewFailed", error.Message);
                 PreviewErrorText.Visibility = Visibility.Visible;
             }
         }
         finally
         {
-            if (ReferenceEquals(_previewCts, cts))
+            // The active session keeps this source-linked token after preparation, including during
+            // waveform analysis and codec fallback. Replacement disposes it only after this task drains.
+            if (!ReferenceEquals(_previewCts, cts))
             {
-                _previewCts = null;
+                cts.Dispose();
             }
-            cts.Dispose();
         }
     }
 
@@ -1178,12 +1229,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private async Task PrepareAudioPreviewAsync(IListEntry item, CancellationTokenSource cts,
         long? autoplayVersion, CancellationToken token)
     {
-        StopPlayback();
+        await _playbackRetirement;
+        token.ThrowIfCancellationRequested();
 
         // Loading state
         PreviewPlaceholderText.Visibility = Visibility.Collapsed;
         PreviewLoading.IsActive = true;
         AudioIcon.Visibility = Visibility.Collapsed;
+        LiveText.SetValue(PreviewErrorText, TextBlock.TextProperty, string.Empty);
         PreviewErrorText.Visibility = Visibility.Collapsed;
 
         // The selected VAB rate is part of the cache identity — without it,
@@ -1237,123 +1290,166 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         PreviewFileNameText.Text = displayName;
         PreviewInfoText.Text = infoText;
 
-        // Check cache
-        string? wavPath;
-        if (_previewCache.TryGetValue(cacheKey, out var cached) && File.Exists(cached))
-        {
-            wavPath = cached;
-        }
-        else
-        {
-            try
-            {
-                wavPath = await Task.Run(
-                    () => AudioConverterTabOperations.ConvertForPreview(
-                        item,
-                        _tempDir,
-                        vabSampleRate,
-                        midiOptions,
-                        token),
-                    token);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (NotSupportedException ex)
-            {
-                if (!IsCurrentPreview(item, cts, token))
-                {
-                    return;
-                }
-
-                PreviewLoading.IsActive = false;
-                AudioIcon.Visibility = Visibility.Visible;
-                PreviewErrorText.Text = $"Unsupported preview: {ex.Message}";
-                PreviewErrorText.Visibility = Visibility.Visible;
-
-                return;
-            }
-            catch (Exception ex)
-            {
-                if (!IsCurrentPreview(item, cts, token))
-                {
-                    return;
-                }
-
-                PreviewLoading.IsActive = false;
-                AudioIcon.Visibility = Visibility.Visible;
-                PreviewErrorText.Text = $"Preview error: {ex.Message}";
-                PreviewErrorText.Visibility = Visibility.Visible;
-                return;
-            }
-
-            if (!IsCurrentPreview(item, cts, token))
-            {
-                return;
-            }
-
-            if (wavPath != null)
-            {
-                _previewCache[cacheKey] = wavPath;
-            }
-        }
-
-        if (!IsCurrentPreview(item, cts, token))
+        if (_source is not { } source || !IsCurrent(source))
         {
             return;
         }
-
-        PreviewLoading.IsActive = false;
-        AudioIcon.Visibility = Visibility.Visible;
-
-        if (wavPath != null && File.Exists(wavPath))
+        var decoders = _mediaDecoders ?? throw new InvalidOperationException("Audio decoders have not been registered.");
+        await _media.ReplaceAsync(
+            preparationToken => PreparePlaybackInputAsync(item, source, cacheKey, vabSampleRate, midiOptions,
+                decoders, preparationToken),
+            AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion,
+            token);
+        if (IsCurrentPreview(item, cts, token))
         {
-            StartPlayback(wavPath, autoplayVersion);
-        }
-        else
-        {
-            PreviewErrorText.Text = "Failed to decode audio";
-            PreviewErrorText.Visibility = Visibility.Visible;
+            PreviewLoading.IsActive = false;
+            AudioIcon.Visibility = Visibility.Visible;
         }
     }
 
-    /// <summary>Plays the existing decoded WAV through the stock WinUI media controls.</summary>
-    private void StartPlayback(string wavPath, long? autoplayVersion)
+    /// <summary>Retains the original source while staging encoded media or preparing a game-specific audition.</summary>
+    /// <param name="item">The exact selected parent or sample.</param>
+    /// <param name="source">The source generation owning its original archive occurrence and companions.</param>
+    /// <param name="cacheKey">Identity including sample selection and captured rendering settings.</param>
+    /// <param name="vabSampleRate">The requested VAB sample rate.</param>
+    /// <param name="midiOptions">The captured explicit MIDI sound bank and rendering policy.</param>
+    /// <param name="decoders">Ordered optional fallback providers.</param>
+    /// <param name="cancellationToken">Cancels staging, decoding and native admission.</param>
+    /// <returns>The shared session's owned native input with an independent waveform cursor.</returns>
+    private async Task<PreparedMediaInput> PreparePlaybackInputAsync(IListEntry item, ExploreSourceLifetime source,
+        AudioPreviewCacheKey cacheKey, int vabSampleRate, MidiRenderOptions midiOptions,
+        DecodedMediaProviderChain decoders, CancellationToken cancellationToken)
     {
-        if (_disposed)
+        MediaInputLease? sourceLease = source.AcquireLease();
+        PreparedMediaFile? preparedFile = null;
+        try
         {
-            return;
+            string preparedPath;
+            string originalName;
+            if (item is AudioFileEntry { AudioNotice: null } parent && AudioPlaybackPreparation.IsNativeCandidate(parent.AudioFormat))
+            {
+                preparedFile = await Task.Run(() => AudioPlaybackPreparation.PrepareAsync(
+                    parent.Source, parent.FileName, parent.Size, cancellationToken), cancellationToken);
+                preparedPath = preparedFile.FilePath;
+                originalName = EntryLeaf(parent.FileName);
+            }
+            else
+            {
+                // Bank samples, repaired MP3 carriers and authored MIDI/cue interpretation belong to the game adapter.
+                // Their existing rendered files remain private to this pane and are retired after the player.
+                if (!_previewCache.TryGetValue(cacheKey, out var cached) || !File.Exists(cached))
+                {
+                    cached = await Task.Run(() => AudioConverterTabOperations.ConvertForPreview(
+                        item, _tempDir, vabSampleRate, midiOptions, cancellationToken), cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (cached is null)
+                    {
+                        throw new NotSupportedException("The selected audio has no supported playable timeline.");
+                    }
+                    _previewCache[cacheKey] = cached;
+                }
+                preparedPath = cached;
+                originalName = Path.GetFileName(cached);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            var decoderInput = new MediaDecoderInput(preparedPath, originalName);
+            var owner = preparedFile is null
+                ? new MediaInputOwner(sourceLease)
+                : new MediaInputOwner(preparedFile, sourceLease);
+            preparedFile = null;
+            sourceLease = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
+            return await WindowsFirstMediaInput.CreateAsync(decoderInput, owner, decoders,
+                _waveformCache, cancellationToken);
         }
-        StopPlayback();
-        _mediaPlayer = new MediaPlayer
+        catch (Exception error)
         {
-            Source = MediaSource.CreateFromUri(new Uri(wavPath)),
-            IsLoopingEnabled = false,
-            Volume = AudioPlayer.Volume
-        };
-        AudioPlayer.SetPlayer(_mediaPlayer);
-        if (AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion)
-        {
-            _mediaPlayer.Play();
+            List<IAsyncDisposable> pending = [];
+            if (error.Data[AudioPlaybackPreparation.RetirementDataKey] is IAsyncDisposable staging)
+            {
+                pending.Add(staging);
+            }
+            if (preparedFile is not null)
+            {
+                pending.Add(preparedFile);
+            }
+            if (sourceLease is not null)
+            {
+                pending.Add(sourceLease);
+            }
+            if (pending.Count > 0)
+            {
+                var owner = new MediaInputOwner([.. pending]);
+                if (error.Data[AudioPlaybackPreparation.RetirementDataKey] is IAsyncDisposable)
+                {
+                    // Keep the failed stream and its original source together for explicit retirement retry.
+                    _retiredPreviewOwners.Add(owner);
+                }
+                else
+                {
+                    try { await owner.DisposeAsync(); }
+                    catch (Exception cleanup)
+                    {
+                        _retiredPreviewOwners.Add(owner);
+                        error.Data["AudioPlayback.InputCleanupFailure"] = cleanup;
+                    }
+                }
+            }
+            throw;
         }
     }
 
-    /// <summary>Detaches shared observers before releasing the page-owned native player and its source.</summary>
+    /// <summary>Detaches playback synchronously; source reset observes completion of native and waveform retirement.</summary>
     private void StopPlayback()
     {
-        if (!_playerDisposed)
-        {
-            AudioPlayer.SetPlayer(null);
-        }
-        if (_mediaPlayer is null)
+        if (_mediaDisposed)
         {
             return;
         }
-        _mediaPlayer.Pause();
-        _mediaPlayer.Source = null;
-        _mediaPlayer.Dispose();
-        _mediaPlayer = null;
+        _playbackRetirement = _media.ClearAsync().AsTask();
+        _ = ObservePlaybackRetirementAsync(_playbackRetirement);
+    }
+
+    /// <summary>Observes a background clear without releasing its retained retry handles on failure.</summary>
+    /// <param name="retirement">The shared session's current retirement attempt.</param>
+    /// <returns>Completion after diagnostic publication.</returns>
+    private static async Task ObservePlaybackRetirementAsync(Task retirement)
+    {
+        try { await retirement; }
+        catch (Exception error) { Trace.TraceError("Audio playback retirement failed: {0}", error); }
+    }
+
+    /// <summary>Stops preparation and disposes its token only after the associated decoder task has ended.</summary>
+    private void CancelPreviewRequest()
+    {
+        var cancellation = _previewCts;
+        _previewCts = null;
+        if (cancellation is null)
+        {
+            return;
+        }
+        try { cancellation.Cancel(); }
+        finally
+        {
+            if (_previewTask.IsCompleted)
+            {
+                cancellation.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Displays a current-session failure without rebuilding controls or losing language bindings.</summary>
+    /// <param name="sender">The owning shared session.</param>
+    /// <param name="message">The decoder or platform diagnostic.</param>
+    private void OnPlaybackFailed(object? sender, string message)
+    {
+        if (_disposed || !_sourceReady || _previewCts?.IsCancellationRequested != false)
+        {
+            return;
+        }
+        PreviewLoading.IsActive = false;
+        AudioIcon.Visibility = Visibility.Visible;
+        LiveText.Bind(PreviewErrorText, TextBlock.TextProperty, "Audio.PreviewFailed", message);
+        PreviewErrorText.Visibility = Visibility.Visible;
     }
 
     /// <summary>Debounces changes from the attached native player into the existing workflow volume preference.</summary>
@@ -1364,14 +1460,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void ClearPreview()
     {
         StopPlayback();
-        _previewCts?.Cancel();
-        _previewCts = null;
+        CancelPreviewRequest();
         PreviewPlaceholderText.Visibility = Visibility.Visible;
         PreviewLoading.IsActive = false;
         AudioIcon.Visibility = Visibility.Visible;
 
         PreviewFileNameText.Text = "";
         PreviewInfoText.Text = "";
+        LiveText.SetValue(PreviewErrorText, TextBlock.TextProperty, string.Empty);
         PreviewErrorText.Visibility = Visibility.Collapsed;
 
     }

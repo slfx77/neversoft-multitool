@@ -165,7 +165,7 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(reset, "_sourceReady = false", "ClearPreview()");
         AssertBefore(reset, "_parentFiles.Clear()", "await Task.WhenAll(");
         AssertBefore(reset, "await cancellation.CancelAsync()", "await Task.WhenAll(");
-        ContainsCode(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, conversionDrain, Task.WhenAll(_childLoads.Values))");
+        ContainsCode(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain, Task.WhenAll(_childLoads.Values))");
         AssertBefore(reset, "await Task.WhenAll(", "cancellation?.Dispose()");
         AssertBefore(reset, "await Task.WhenAll(", "_childLoads.Clear()");
         AssertBefore(reset, "await Task.WhenAll(", "_previewCache.Clear()");
@@ -239,12 +239,16 @@ public sealed class N64AudioGuiSourceContractTests
         var preview = Method(tab, "private async Task PrepareAudioPreviewAsync(");
         Assert.Contains("new AudioPreviewCacheKey(sample, null, vabSampleRate)", preview);
         Assert.DoesNotContain("new AudioPreviewCacheKey(sample.Parent", preview);
-        AssertBefore(preview, "if (!sample.IsPlayable)", "_previewCache.TryGetValue");
-        ContainsCode(preview, "vabSampleRate, midiOptions, token), token);");
-        AssertBefore(preview, "if (!IsCurrentPreview(item, cts, token))", "if (wavPath != null)");
-        AssertBefore(preview, "if (wavPath != null)", "_previewCache[cacheKey] = wavPath;");
-        var afterCache = preview[preview.IndexOf("_previewCache[cacheKey] = wavPath;", StringComparison.Ordinal)..];
-        AssertBefore(afterCache, "if (!IsCurrentPreview(item, cts, token))", "StartPlayback(wavPath,");
+        AssertBefore(preview, "if (!sample.IsPlayable)", "await _media.ReplaceAsync(");
+        Assert.Contains("decoders, preparationToken)", preview);
+        ContainsCode(preview, "AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion, token);");
+        var input = Method(tab, "private async Task<PreparedMediaInput> PreparePlaybackInputAsync(");
+        AssertBefore(input, "source.AcquireLease()", "await Task.Run(");
+        Assert.Contains("vabSampleRate, midiOptions, cancellationToken)", input);
+        AssertBefore(input, "cancellationToken.ThrowIfCancellationRequested()", "_previewCache[cacheKey] = cached;");
+        AssertBefore(input, "sourceLease = null", "WindowsFirstMediaInput.CreateAsync(");
+        Assert.Contains("_waveformCache, cancellationToken", input);
+        Assert.Contains("if (!ReferenceEquals(_previewCts, cts))", preparation);
         var current = Between(ReadApp("AudioConverterTabN64.cs"), "private bool IsCurrentPreview(",
             "private void ShowUnavailableSample(");
         Assert.Contains("_sourceReady && _source is { } source && IsCurrent(source) && !token.IsCancellationRequested", current);
@@ -263,11 +267,15 @@ public sealed class N64AudioGuiSourceContractTests
         Assert.DoesNotContain("MediaPlayer_MediaEnded", tab);
         Assert.DoesNotContain("MediaPlayer_MediaFailed", tab);
         Assert.DoesNotContain("_positionTimer", tab);
-        var start = Method(tab, "private void StartPlayback(");
-        AssertBefore(start, "StopPlayback()", "AudioPlayer.SetPlayer(_mediaPlayer)");
-        Assert.Contains(
-            "AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion", start);
-        Assert.Contains("AudioPlayer.SetPlayer(null)", Method(tab, "private void StopPlayback("));
+        Assert.DoesNotContain("new MediaPlayer", tab);
+        Assert.DoesNotContain("AudioPlayer.SetPlayer", tab);
+        var start = Method(tab, "private async Task PrepareAudioPreviewAsync(");
+        AssertBefore(start, "await _playbackRetirement", "await _media.ReplaceAsync(");
+        Assert.Contains("AudioPlayer.IsPresentationActive && autoplayVersion == AudioPlayer.PresentationVersion", start);
+        Assert.Contains("_media.ClearAsync()", Method(tab, "private void StopPlayback("));
+        var dispose = Method(tab, "private async Task CompleteDisposalAsync(");
+        AssertBefore(dispose, "await _media.DisposeAsync()", "AudioPlayer.Dispose()");
+
     }
 
     [Fact]

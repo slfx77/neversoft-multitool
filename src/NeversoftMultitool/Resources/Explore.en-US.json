@@ -1,4 +1,9 @@
 {
+  "Audio.PreviewFailed": "Audio preview failed: {0}",
+  "TextureBrowser.CheckVisible": "Check visible containers",
+  "TextureBrowser.ClearChecks": "Clear checks",
+  "TextureBrowser.ExtractChecked": "Extract checked containers",
+  "TextureBrowser.ExtractAll": "Extract all",
   "Explore.Title": "Explore",
   "Explore.Data": "Data",
   "Explore.Maps": "Maps",

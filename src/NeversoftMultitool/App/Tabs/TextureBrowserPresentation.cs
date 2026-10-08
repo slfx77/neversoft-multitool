@@ -1,0 +1,360 @@
+using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Core.Formats.Texture;
+using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Localization;
+
+namespace NeversoftMultitool;
+
+/// <summary>Connects original texture rows to shared search, layouts, checks and bounded thumbnail workers.</summary>
+internal sealed class TextureBrowserPresentation : IAsyncDisposable
+{
+    private readonly ThumbnailGallery _gallery;
+    private readonly BrowserFilterToolbar _toolbar;
+    private readonly ThumbnailCacheControl _cacheControl;
+    private readonly Grid _tableHost;
+    private readonly Dictionary<IListEntry, TextureBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
+    private readonly BrowserFilterController<TextureBrowserTile> _filter;
+    private readonly List<ThumbnailLoader<IListEntry>> _retiringLoaders = [];
+    private IReadOnlyList<PsxFileEntry> _parents = [];
+    private ExploreSourceLifetime? _source;
+    private TextureBrowserCheckSelection? _checks;
+    private ThumbnailLoader<IListEntry>? _loader;
+    private ApplicationThumbnailCache? _cache;
+    private LocalizationController? _localization;
+    private TextureBrowserTile? _focused;
+    private bool _disposed;
+
+    /// <summary>Attaches one retained native view to cached hierarchy metadata without loading texture payloads.</summary>
+    internal TextureBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
+        ThumbnailCacheControl cacheControl, Grid tableHost)
+    {
+        _gallery = gallery;
+        _toolbar = toolbar;
+        _cacheControl = cacheControl;
+        _tableHost = tableHost;
+        _filter = new BrowserFilterController<TextureBrowserTile>(
+            tile => [tile.DisplayName, tile.Parent.RelativePath, tile.Caption],
+            tile => tile.IsContainer && tile.Parent.CachedChildren is { Count: > 1 } children
+                ? children.Select(GetTile).ToArray() : [],
+            tile => tile.IsContainer && tile.Parent.IsExpanded);
+        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(tableHost, gallery.ListHeader as Grid);
+        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(tableHost, gallery.ItemsView);
+        gallery.ViewMode = BrowserViewMode.List;
+        gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
+        gallery.ItemsView.ItemsSource = _filter.VisibleItems;
+        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ThumbnailRequested += OnThumbnailRequested;
+        toolbar.SearchChanged += OnSearchChanged;
+        toolbar.SettingsFailed += OnFailure;
+        cacheControl.Failed += OnFailure;
+    }
+
+    /// <summary>Requests preview only when the user focuses a different original occurrence.</summary>
+    internal event EventHandler<IListEntry>? PreviewRequested;
+    /// <summary>Reports committed container checks independently of preview selection.</summary>
+    internal event EventHandler? ChecksChanged;
+    /// <summary>Includes checked containers hidden by filtering or collapsed presentation.</summary>
+    internal int CheckedCount => _checks?.Count ?? 0;
+    /// <summary>Recognizes retained preview focus even when its native row is temporarily hidden.</summary>
+    internal bool IsFocused(IListEntry entry) => ReferenceEquals(_focused?.Reference, entry);
+    /// <summary>Captures exact original containers once for the existing extraction operation.</summary>
+    internal IReadOnlyList<PsxFileEntry> CaptureChecked() => _checks?.Capture() ?? [];
+
+    /// <summary>Borrows the window's one application cache without touching storage on the UI thread.</summary>
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+        if (_cache is not null && !ReferenceEquals(_cache, cache))
+        {
+            throw new InvalidOperationException("The texture browser already has a cache owner.");
+        }
+        _cache = cache;
+        if (_localization is { } localization)
+        {
+            _cacheControl.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
+        }
+    }
+
+    /// <summary>Initializes live captions and restores the Texture workflow's persisted native view mode.</summary>
+    internal async Task InitializeAsync(LocalizationController localization)
+    {
+        if (_disposed || _localization is not null)
+        {
+            return;
+        }
+        _localization = localization;
+        localization.Language.Changed += OnLanguageChanged;
+        if (_cache is { } cache)
+        {
+            _cacheControl.Initialize(cache, localization, "Textures.ThumbnailCache.Clear");
+        }
+        var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("NeversoftMultitool"))!, "workflow.json");
+        await _toolbar.InitializeAsync(_gallery, localization,
+            new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Textures"));
+    }
+
+    /// <summary>Attaches only after scanning completes, retaining its actual source for lazy thumbnail work.</summary>
+    internal async Task ReplaceItemsAsync(IReadOnlyList<PsxFileEntry> parents, ExploreSourceLifetime source)
+    {
+        _parents = parents;
+        _source = source;
+        _checks = new TextureBrowserCheckSelection(source.Snapshot, parents);
+        var identities = parents.ToDictionary(parent => parent, parent => CacheIdentity(source, parent));
+        var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
+        var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale), 1, 1024);
+        var lease = source.AcquireLease();
+        try
+        {
+            _loader = new ThumbnailLoader<IListEntry>(_gallery.DispatcherQueue, pixels, scale, inputOwner: lease);
+        }
+        catch
+        {
+            // The scan still owns the root reference, so this nonfinal lease release cannot run source cleanup.
+            await lease.DisposeAsync();
+            throw;
+        }
+        var producer = new TextureBrowserThumbnailProducer(_cache);
+        _loader.BeginSession((entry, size, token) =>
+        {
+            var parent = entry is PsxTextureEntry child ? child.Parent : (PsxFileEntry)entry;
+            var index = entry is PsxTextureEntry texture ? texture.Index : 0;
+            var identity = identities[parent];
+            var persistent = identity is not null && parent.Format is not (TextureFileFormat.GbcImages
+                or TextureFileFormat.NdsTextureBank or TextureFileFormat.NextGenTex or TextureFileFormat.Ps3Img);
+            return producer.Produce(parent.Source, identity ?? parent.Source.DisplayName, index, size, persistent,
+                (asset, textureIndex, cancellation) => Decode(asset, textureIndex, parent.Format, cancellation), token);
+        }, source.Snapshot.CancellationToken);
+        Refresh();
+    }
+
+    /// <summary>Adapts the unchanged format decoder's original RGBA pixels to Shared's thumbnail fitter.</summary>
+    private static DecodedImage? Decode(AssetSource source, int index, TextureFileFormat format, CancellationToken token)
+    {
+        var result = TextureTabTextureOperations.GetPreviewRgba(source, index, format, token);
+        return result is { } image ? new DecodedImage(image.width, image.height, image.rgba) : null;
+    }
+
+    /// <summary>Uses exact root occurrences; nested containers without retained ancestry identities remain uncached.</summary>
+    private static string? CacheIdentity(ExploreSourceLifetime lifetime, PsxFileEntry parent)
+    {
+        var source = lifetime.Snapshot.Source;
+        AssetReference? reference = null;
+        if (source is ExploreArchiveSource archive && parent.Source is ArchiveAssetSource entry && archive.Owns(entry))
+        {
+            reference = archive.GetReference(entry);
+        }
+        else if (source is FolderAssetSource && parent.Source is FileSystemAssetSource file)
+        {
+            var path = Path.GetRelativePath(new Uri(source.Id).LocalPath, file.FileSystemPath);
+            reference = new AssetReference(source.Id, AssetPath.Normalize(path));
+        }
+        if (reference is null)
+        {
+            return null;
+        }
+        using var identity = new MemoryStream();
+        using (var writer = new BinaryWriter(identity, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(reference.SourceId);
+            writer.Write(reference.Path);
+            writer.Write(reference.OccurrenceId ?? string.Empty);
+            writer.Write(parent.Format.ToString());
+        }
+        return Convert.ToBase64String(identity.ToArray());
+    }
+
+    /// <summary>Reprojects cached children after expansion without replacing adapters, checks or retained focus.</summary>
+    internal void Refresh()
+    {
+        if (_disposed || _source is null || _source.Snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        _filter.ReplaceItems(_parents.Select(GetTile));
+        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+    }
+
+    /// <summary>Creates one visual adapter per original row and exposes checks only for whole-container extraction.</summary>
+    private TextureBrowserTile GetTile(IListEntry entry)
+    {
+        if (_tiles.TryGetValue(entry, out var tile))
+        {
+            return tile;
+        }
+        tile = new TextureBrowserTile(entry);
+        if (_localization is { } localization)
+        {
+            tile.RefreshMetadata(localization.Language.Catalog);
+        }
+        if (entry is PsxFileEntry parent)
+        {
+            tile.BindExportCheck(() => _checks?.IsChecked(parent) == true, value =>
+            {
+                if (_source is null || _source.Snapshot.CancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                _checks?.SetChecked(parent, value);
+                RefreshChecks();
+            });
+        }
+        _tiles.Add(entry, tile);
+        return tile;
+    }
+
+    /// <summary>Checks containers represented by visible rows without clearing hidden checks or changing preview.</summary>
+    internal void CheckVisible()
+    {
+        foreach (var parent in _filter.VisibleItems.Select(tile => tile.Parent).Distinct())
+        {
+            _checks?.SetChecked(parent, true);
+        }
+        RefreshChecks();
+    }
+
+    /// <summary>Clears checks across the complete source catalog, including filtered containers.</summary>
+    internal void ClearChecks()
+    {
+        _checks?.Clear();
+        RefreshChecks();
+    }
+
+    /// <summary>Updates existing native checks after Shared commits the selection change.</summary>
+    private void RefreshChecks()
+    {
+        foreach (var tile in _tiles.Values)
+        {
+            tile.RefreshExportCheck();
+        }
+        ChecksChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Filters only cached metadata and restores a still-visible focus after the table's queued projection.</summary>
+    private void OnSearchChanged(object? sender, EventArgs args)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        _filter.SetFilter(_toolbar.Query);
+        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+    }
+
+    /// <summary>Restores native selection without requesting the same preview again.</summary>
+    private void RestoreFocus()
+    {
+        if (!_disposed && _focused is not null && _filter.VisibleItems.Contains(_focused)
+            && _gallery.ItemsView.Items.Contains(_focused))
+        {
+            _gallery.ItemsView.SelectedItem = _focused;
+        }
+    }
+
+    /// <summary>Ignores transient deselection caused by filtering, sorting or switching layouts.</summary>
+    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (_disposed || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not TextureBrowserTile tile
+            || ReferenceEquals(tile, _focused) || !_tiles.ContainsKey(tile.Reference))
+        {
+            return;
+        }
+        _focused = tile;
+        PreviewRequested?.Invoke(this, tile.Reference);
+    }
+
+    /// <summary>Requests artwork only for a realized row still owned by this source projection.</summary>
+    private void OnThumbnailRequested(object? sender, ThumbnailTile tile)
+    {
+        if (!_disposed && tile is TextureBrowserTile texture && _tiles.ContainsKey(texture.Reference))
+        {
+            _loader?.Request(texture);
+        }
+    }
+
+    /// <summary>Refreshes live metadata without discarding current thumbnails or selection.</summary>
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        if (_localization is not { } localization)
+        {
+            return;
+        }
+        foreach (var tile in _tiles.Values)
+        {
+            tile.RefreshMetadata(localization.Language.Catalog);
+        }
+    }
+
+    /// <summary>Routes settings and cache failures through the existing window status owner.</summary>
+    private static void OnFailure(object? sender, Exception error) =>
+        MainWindow.Instance?.SetLocalizedStatus("Status.TexturePreviewFailed", error.Message);
+
+    /// <summary>Detaches native rows immediately and retains failed loader retirement for another explicit attempt.</summary>
+    internal async Task ClearAsync()
+    {
+        if (_loader is { } loader)
+        {
+            _retiringLoaders.Add(loader);
+            _loader = null;
+        }
+        _source = null;
+        _checks = null;
+        _focused = null;
+        _parents = [];
+        _filter.ReplaceItems([]);
+        foreach (var tile in _tiles.Values)
+        {
+            tile.Dispose();
+        }
+        _tiles.Clear();
+        _gallery.ResetScrollPositions();
+        List<Exception> failures = [];
+        foreach (var retiring in _retiringLoaders.ToArray())
+        {
+            try
+            {
+                await retiring.DisposeAsync();
+                _retiringLoaders.Remove(retiring);
+            }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Texture thumbnail retirement failed.", failures);
+        }
+    }
+
+    /// <summary>Drains thumbnail readers and accepted preference/cache writes before detaching the native view.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            _toolbar.SearchChanged -= OnSearchChanged;
+            _toolbar.SettingsFailed -= OnFailure;
+            _cacheControl.Failed -= OnFailure;
+            FileTableBehavior.SetIsEnabled(_tableHost, false);
+            Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);
+            Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(_tableHost, null);
+            if (_localization is { } localization)
+            {
+                localization.Language.Changed -= OnLanguageChanged;
+            }
+        }
+        await ClearAsync();
+        await _toolbar.DisposeAsync();
+        await _cacheControl.DisposeAsync();
+        _gallery.Dispose();
+    }
+}
