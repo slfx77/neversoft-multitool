@@ -90,6 +90,7 @@ public static class Program
         NgcColCommand.Create,
         XbxTexCommand.Create,
         UnpackCommand.Create,
+        ChkRenameCommand.Create,
         QbCommand.Create,
         GlbRenderCommand.Create,
         GlbGifCommand.Create,
