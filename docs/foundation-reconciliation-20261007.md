@@ -805,3 +805,18 @@ links exact source/payloads, historical attempts and the actual screenshot. No
 payload copy, backup, WSL or publication. Four staged deletions and unrelated work
 remain preserved. Next: remaining Audio batch orchestration; full migration,
 fidelity, quality and release work stay open.
+
+## Audio batch adoption - October 8, 2026
+
+`c0526c91` uses Shared SequentialOperation in Audio CLI; `63bdc9e4` uses
+Shared OwnedSequentialJob in the GUI while retaining final UI/source drainage.
+The Shared pin stays `a09315f7`. All 40 affected portable checks pass; Full
+portable933/0, affected tests622/0, Windows346/0 with no changed-file findings.
+Actual conversion produces the earlier CLI's exact176444-byte WAV; Done/source
+survive Settings and the native clock resets on return. Normal close removes the
+process, stderr empty; the observer did not capture its exit code. Generated
+redundant WAV removed after hash comparison. Initial assertion-formatting failure
+and remaining GUI cancellation/format/quality/release gaps remain in
+[the component receipt](../../Multitool.Shared/docs/validation/nmt-audio-batch-20261008.md).
+STR/VID CLI adoption is the next separate candidate; the Audio Windows payload
+predates it. Original staging and unrelated source remain preserved.
