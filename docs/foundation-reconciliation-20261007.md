@@ -1,4 +1,4 @@
-# Foundation adoption and texture source lifetime
+# Foundation adoption and retained media sources
 
 October 7, 2026. This checkpoint continues the six-milestone program and TB1–TB6.
 Neversoft is the active consumer; AWE's common implementation handoff is retained,
@@ -7,7 +7,8 @@ with its deferred GUI, fidelity, quality and release requirements still open.
 ## Committed source
 
 - Recovered foundation source and exact dependency adoption: `d938af3e`.
-- Current texture lifetime runtime: `30490934c8dcd4e0d45832da039221ab17b08932`;
+- Current Audio and shared source-lifetime runtime: `e0d33bdac949a792235d68a4106f216a11c740ec`.
+- Texture lifetime checkpoint: `30490934c8dcd4e0d45832da039221ab17b08932`;
   preceding compatibility repair: `0e6270e10a02ca584beedc042d88bb196adb167a`.
 - Recorded and working Shared pin: `00d66df3435dcf09575db0dabeffde7986f3942e`.
 - Earlier existing-source checkpoints: corpus aliases `ca90206f`, GBC `62938715`,
@@ -43,7 +44,7 @@ removes an old trim-analysis suppression from the Full profile. The DDM metadata
 writer selects the nonreflective JSON overload. Existing geometry, material,
 normal, native fallback and CLI behavior remain unchanged by these repairs.
 
-## Verification boundary
+## Texture verification boundary
 
 | Check | Result |
 | --- | --- |
@@ -74,13 +75,56 @@ Small logs and source/staging manifests are under
 repair reports 435 warnings; the final incremental build reports 327. The count
 difference is not a claim of repository-wide warning removal.
 
+## Audio adoption - October 7
+
+Audio now receives the window snapshot, borrows its original archive table and
+retains nested archives and lazy N64 sessions. `ExploreSourceLifetime` generalizes
+the existing Textures adapter; both panes use the same Shared lease/input-owner
+implementation. Audio preserves its source-replacement conversion-cancellation
+policy, while Textures exports retain their independent job leases.
+
+Reset closes admission and awaits scans, metadata, complete child publication,
+serialized preview decoding and the complete conversion task before retirement.
+Source/selection cancellation reaches preview codecs; legacy decoders that cannot
+interrupt are still drained. Failed resource cleanup remains retryable. A failed
+conversion is observed without permanently poisoning later source resets, and
+native click handlers report failures without discarding successful output files.
+
+N64 inputs remain complete ROMs with the same cue, bank and rate context. Archive
+rows retain original occurrence objects, WAD language paths, nested DS banks,
+companion cues and output planning. Preview cache keys still distinguish exact
+child rows and MIDI/VAB options. Every Audio pane owns a unique temporary directory;
+opening another application instance no longer deletes its previews.
+
+| Check | Result |
+| --- | --- |
+| Full portable build | Initial 928 warnings/0 errors; updated test-project build 617 warnings/0 errors |
+| Full x64 Windows build | Final 323 warnings/0 errors; no diagnostics in changed Audio files |
+| Focused portable checks | 143 pass; 12 retained-source cases include five added resource-order/retry/registration cases |
+| Explicit private-corpus checks | Both pass: N64 concurrent metadata/enumeration/render reuse and distinct WAVs from the real ExtraTrick pair |
+| GUI interaction and release | Deferred; no native interaction or publish qualification claimed |
+
+The 145 distinct passing checks include the unchanged worldzone empty-directory
+and failure-exit regression. Source-contract assertions are wiring evidence, not
+executed native GUI tests. The final UI error-reporting boundary is compiled by
+the final Windows build. Existing warning debt remains; incremental counts do not
+prove repository-wide cleanup. Six introduced Windows findings were repaired
+before the final build. Earlier logs remain alongside the final evidence.
+
+Local logs in the existing `nmt-reconciliation-20261007` directory are
+`audio-portable-build-final.log`, `audio-windows-build.log`,
+`audio-windows-build-final.log`, `audio-focused-tests.log` and
+`audio-corpus-tests.log`. The first portable build's result is also in the session
+output; its wrapper log contains only coordinator admission/command information.
+The existing untracked contract inventory has only the corresponding renamed
+N64 test ID updated; it remains outside this scoped source checkpoint.
+
 ## Next work
 
-Audio is the next source-lifetime adoption: replace its second root archive open,
-retain nested archives and N64 session context, and drain metadata, child reads,
-preview and conversion before retirement. Reuse the existing Shared ownership
-contracts and preserve the current source-replacement conversion-cancellation
-policy, WAD language identity, decoder options and successful partial outputs.
+Continue NMT shared browser/image composition, Audio playback-session/waveform
+and operation adoption. This increment establishes ownership and retirement;
+it does not replace every whole-payload decoder, complete BYOC/media admission,
+or establish native playback and game-rendering parity.
 
 Textures still needs real source-switching, pending-dialog shutdown and export
 retirement interaction checks. Shared browser/image composition, executable
