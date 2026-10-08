@@ -1,0 +1,88 @@
+# Neversoft common-workflow handoff
+
+October 8, 2026. This is an application handoff within the existing six-milestone
+program, including TB1–TB6. It does not replace the plan or declare Neversoft,
+native rendering, or release qualification complete.
+
+## Integrated checkpoint and acceptance boundaries
+
+Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
+
+- Application runtime checkpoint: `e0527d8b91b7050ee7444cbad2b700a33c120a78`.
+- Latest runtime: `e0527d8b` (mesh batch results), following `f988e3e8`
+  (common DS output) and `c9fd68f5` (table adoption and Texture spacing).
+- Recorded Shared submodule: `52c3ca3765dbeb5a43dfae170124606eb5c7a185`.
+- Mesh-batch Full portable/test build933/0 and Windows346/0 pass with no
+  introduced component findings;12 focused cases pass without skips. Existing
+  diagnostic debt remains. The preceding actual table GUI used its recorded991/0
+  Windows payload; it does not validate the new mesh batch interaction.
+- Actual Texture default/narrow layout, horizontal header reachability,
+  List/Thumbnail checks, Settings/source/pane/scroll retention, and normal
+  shutdown passed; exit code 0, empty stderr. DS checks passed 34 focused cases;
+  six explicit corpus cases were not run.
+
+The [table receipt](../../Multitool.Shared/docs/validation/table-horizontal-20261008.md)
+retains the failed first consumer check, its repair, the 59 native checks, and
+actual screenshots. The [DS receipt](../../Multitool.Shared/docs/validation/nmt-nds-texture-output-20261008.md)
+records the separate portable and caller-policy evidence. Neither result
+revalidates every earlier component at the latest pin.
+
+| Component | Implementation and integration | Acceptance |
+| --- | --- | --- |
+| Models/Levels conversion batch | Committed `e0527d8b`: `MeshConverterTabBatchRunner.ConvertAsync` reuses Shared sequencing through `MeshConversionBatchOperation`, retaining confirmed per-occurrence outcomes and reconciling original rows before queued-update retirement. Existing source leases, conversion service and PNG/GIF paths remain. | Full portable933/0, Windows346/0 and12 focused cases pass. Late cancellation, mixed errors, zero outputs, foreign cancellation and observer failure are covered in the portable adapter; forced GUI dispatcher/source-replacement and destination-picker acceptance remain open. [Receipt](../../Multitool.Shared/docs/validation/nmt-mesh-batch-20261008.md). |
+
+## Route disposition
+
+The [central workflow matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-8)
+is the component ledger. The [application component receipts](foundation-reconciliation-20261007.md)
+retain each component's source, integration evidence, failures, and acceptance
+limits; they are the references for the concise route map below.
+
+| Route | Implemented and integrated common behavior | Remaining work |
+| --- | --- | --- |
+| Shell, Explore, settings | Shared shell/source controls and theme/language settings; one window source session, persistent panes, complete-action tracking and awaited shutdown. | Broader theme/DPI/localization checks and forced late-picker/shutdown races. Remaining domain strings are not covered by shell localization alone. |
+| Data / Scripts | Shared structured details, latest-only preparation, retained archive occurrences and sequential export; common QB/TRG processing used by GUI and CLI. | Wider archive/large-input interaction, pseudo-localization clipping, and existing QB/nonseekable buffering. |
+| Assets / Textures | Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
+| Assets / Bitmaps | Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
+| Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs. | Broader artwork/archive/codec coverage, large-batch cancellation and existing whole-payload/PCM paths. |
+| Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; existing whole-input/PCM limits. |
+| Assets / Models | Shared scanner, gallery/search/cache, source leases and export-action ownership; eligible static DDM uses Shared native preview/inspection, including retained archive identities. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Richer native admission, materials/animation, non-DDM and actor artwork, and compatibility-viewer retirement remain on the fidelity track. |
+| Maps / Levels | Reuses the mesh scanner, browser/thumbnail adapter and retained export ownership; existing level interpretation and compatibility views remain usable. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Native world/map presentation, inspection and richer capture are not completed by the common browser adoption. Actual Levels and wider export checks remain open. |
+| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; shared image preview for Hash Reviewer. Independent inputs remain separate from Explore. | Loaded picker/cancellation acceptance; legacy archive extractors still reopen physical paths and are not immutable input snapshots. Hash Reviewer loaded-input acceptance remains constrained by the separate picker process. |
+
+## Work that remains after this handoff
+
+- **Implementation limits:** remove required whole-payload and whole-PCM buffering
+  without reducing decoder behavior; address legacy archive reopening while
+  preserving format-specific naming and companion rules; finish uncovered common
+  behavior and domain localization. These are unfinished implementation, not
+  merely missing receipts.
+- **Rendering and conversion fidelity:** Shared native capability gaps and NMT
+  game adapters remain separate work. Preserve compatibility viewers/capture
+  paths until qualified replacements cover materials, animation, world behavior,
+  inspection and output fidelity. Static DDM evidence does not qualify other
+  formats or animated GLB/Blender exports.
+- **Acceptance:** retain pending source replacement, delayed dispatcher/picker,
+  cancellation/cleanup retry, duplicate identity, bounded-memory, keyboard,
+  theme/DPI and localized-layout checks. A passing portable operation does not
+  establish its GUI interaction.
+- **Quality and release:** callable reviews, documentation, dependency graphs,
+  duplication/analyzer remediation, ownership/licensing, clean locked recursive
+  builds, Windows publishes, Linux published-binary checks and applicable macOS
+  checks remain open. Follow the [release documentation policy](release-policy.md);
+  this handoff makes no stable-release claim.
+
+## Continuation
+
+Use this committed common-workflow checkpoint to advance unrelated work on the
+next application while retaining NMT's explicit implementation and acceptance
+items in the central ledger. Coordinate Bethesda ownership before editing its
+application or pin. This handoff does not close all common implementation gaps. Advanced renderer fidelity and unavailable desktop
+acceptance do not require holding all other application work behind NMT.
+
+Use the canonical [active-work record](../../Multitool.Shared/WORKING-STATE.md)
+and [coordination mailbox](../../Multitool.Shared/INTER-SESSION.md) for current
+ownership. Preserve the four original staged SampleGenerator deletions and
+unrelated working changes; this checkpoint is not a clean-tree claim. Use named
+Git checkpoints, keep evidence bounded, and do not start WSL, create routine
+backups, or publish as part of ordinary continuation.
