@@ -3,15 +3,14 @@ using System.Text;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Archives;
-using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
 
-namespace NeversoftMultitool.Tests.Core.Formats.Texture;
+namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
-/// <summary>Exercises real source replacement and nested archive ownership independently of the Texture UI.</summary>
-public sealed class TextureSourceLifetimeTests
+/// <summary>Exercises real source replacement and nested archive ownership independently of the Explore panes.</summary>
+public sealed class ExploreSourceLifetimeTests
 {
     /// <summary>Duplicate nested occurrences retain their own bytes while an accepted job outlives browsing.</summary>
     /// <param name="cancelJob">Whether the independent job finishes by cancellation rather than reading both entries.</param>
@@ -27,7 +26,7 @@ public sealed class TextureSourceLifetimeTests
         await using var session = new BrowserSession();
         var source = new ExploreArchiveSource(path);
         await session.ReplaceAsync(source, TestContext.Current.CancellationToken);
-        await using var lifetime = new TextureSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
         var root = lifetime.BorrowArchive();
         Assert.NotNull(root);
         Assert.Same(source.BorrowLegacyBackend(), root);
@@ -96,7 +95,7 @@ public sealed class TextureSourceLifetimeTests
         var order = new List<string>();
         var parent = new ObservedArchive("parent", order, failures: 2);
         var child = new ObservedArchive("child", order);
-        await using var lifetime = new TextureSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current),
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current),
             (backend, _) => ArchiveAssetBackend.TryBorrowLegacy(
                 ReferenceEquals(backend.FileSystem, parent) ? child : parent));
         var root = lifetime.BorrowArchive();
@@ -130,6 +129,96 @@ public sealed class TextureSourceLifetimeTests
         Assert.Throws<ObjectDisposedException>(() => root.ReadEntryBytes(Assert.Single(root.Entries)));
     }
 
+    /// <summary>Decoder resources retire before nested archives; failed cleanup keeps every later prerequisite alive.</summary>
+    /// <param name="jobRetires">Transfers final retirement to a completed scan's independent job lease.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredResourcesRetireInReverseOrderBeforeArchivesWithRetry(bool jobRetires)
+    {
+        using var fixture = new ExploreArchiveOwnershipFixture();
+        var path = await fixture.WriteWadAsync(TestContext.Current.CancellationToken, ("child.pre", [61, 62]));
+        await using var session = new BrowserSession();
+        var source = new ExploreArchiveSource(path);
+        await session.ReplaceAsync(source, TestContext.Current.CancellationToken);
+        var order = new List<string>();
+        var child = new ObservedArchive("archive", order);
+        var first = new ObservedResource("first", order, failures: 2);
+        var second = new ObservedResource("second", order);
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current),
+            (_, _) => ArchiveAssetBackend.TryBorrowLegacy(child));
+        lifetime.RegisterResource(first);
+        var root = lifetime.BorrowArchive();
+        Assert.NotNull(root);
+        Assert.NotNull(lifetime.OpenNested(root, Assert.Single(root.Entries), TestContext.Current.CancellationToken));
+        lifetime.RegisterResource(second);
+        if (jobRetires)
+        {
+            lifetime.CompleteScan();
+        }
+        await using IAsyncDisposable retiring = jobRetires ? lifetime.AcquireLease() : lifetime;
+        await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath), TestContext.Current.CancellationToken);
+        if (jobRetires)
+        {
+            await lifetime.DisposeAsync();
+            Assert.Empty(order);
+        }
+
+        Assert.Same(first.Failure,
+            await Assert.ThrowsAsync<IOException>(async () => await retiring.DisposeAsync()));
+        Assert.Equal(["second", "first"], order);
+        Assert.Equal([61, 62], root.ReadEntryBytes(Assert.Single(root.Entries)));
+        Assert.Same(first.Failure,
+            await Assert.ThrowsAsync<IOException>(async () => await retiring.DisposeAsync()));
+        Assert.Equal(["second", "first", "first"], order);
+        Assert.Same(root, source.BorrowLegacyBackend());
+        await retiring.DisposeAsync();
+        Assert.Equal(["second", "first", "first", "first", "archive"], order);
+        Assert.Throws<ObjectDisposedException>(() => source.BorrowLegacyBackend());
+    }
+
+    /// <summary>Rejected registration never transfers ownership, including after canceled or incomplete retirement.</summary>
+    /// <param name="state">The terminal registration state: completed, canceled, or disposed.</param>
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("canceled")]
+    [InlineData("disposed")]
+    public async Task RejectedRegistrationLeavesTheResourceWithItsCaller(string state)
+    {
+        using var fixture = new ExploreArchiveOwnershipFixture();
+        await using var session = new BrowserSession();
+        await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath), TestContext.Current.CancellationToken);
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
+        using var accepted = new MemoryStream();
+        lifetime.RegisterResource(accepted);
+        using var rejected = new MemoryStream();
+        switch (state)
+        {
+            case "completed":
+                lifetime.CompleteScan();
+                // A registered lazy resource can still be populated after the ownership set is frozen.
+                accepted.WriteByte(71);
+                Assert.Equal(1, accepted.Length);
+                Assert.Throws<InvalidOperationException>(() => lifetime.RegisterResource(rejected));
+                break;
+            case "canceled":
+                await session.DisposeAsync();
+                Assert.Throws<OperationCanceledException>(() => lifetime.RegisterResource(rejected));
+                break;
+            case "disposed":
+                await lifetime.DisposeAsync();
+                Assert.Throws<ObjectDisposedException>(() => lifetime.RegisterResource(rejected));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(state));
+        }
+        await lifetime.DisposeAsync();
+        Assert.False(accepted.CanWrite);
+        Assert.True(rejected.CanWrite);
+        rejected.WriteByte(72);
+        Assert.Equal(1, rejected.Length);
+    }
+
     /// <summary>A child opened just before cancellation still belongs to the partial scan's cleanup owner.</summary>
     [Fact]
     public async Task CancellationAfterNestedOpenStillRetiresTheRegisteredChild()
@@ -142,7 +231,7 @@ public sealed class TextureSourceLifetimeTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var order = new List<string>();
         var child = new ObservedArchive("child", order);
-        await using var lifetime = new TextureSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current), (_, _) =>
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current), (_, _) =>
         {
             cancellation.Cancel();
             return ArchiveAssetBackend.TryBorrowLegacy(child);
@@ -169,7 +258,7 @@ public sealed class TextureSourceLifetimeTests
         await using var session = new BrowserSession();
         var source = new ExploreArchiveSource(path);
         await session.ReplaceAsync(source, TestContext.Current.CancellationToken);
-        await using var lifetime = new TextureSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
         lifetime.ValidateScanSource(path, directory: false);
         Assert.Throws<ArgumentException>(() => lifetime.ValidateScanSource(fixture.DirectoryPath, directory: true));
         Assert.Throws<ArgumentException>(() => lifetime.ValidateScanSource(path + ".other", directory: false));
@@ -199,7 +288,7 @@ public sealed class TextureSourceLifetimeTests
         await using var session = new BrowserSession();
         var source = new FolderAssetSource(fixture.DirectoryPath);
         await session.ReplaceAsync(source, TestContext.Current.CancellationToken);
-        await using var lifetime = new TextureSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
         lifetime.ValidateScanSource(fixture.DirectoryPath, directory: true);
         await session.DisposeAsync();
         var entries = new List<AssetEntry>();
@@ -250,6 +339,24 @@ public sealed class TextureSourceLifetimeTests
         var bytes = stream.ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(bytes, bytes.Length);
         return bytes;
+    }
+
+    /// <summary>Injects failures into ordinary resource cleanup, independently of the nested archive adapter.</summary>
+    private sealed class ObservedResource(string name, List<string> order, int failures = 0) : IDisposable
+    {
+        private int _remainingFailures = failures;
+        internal IOException Failure { get; } = new("Dependent resource cleanup failed.");
+
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Major Code Smell", "S3877",
+            Justification = "Deliberately failing resource cleanup verifies that source and nested archive prerequisites remain retained for retry.")]
+        public void Dispose()
+        {
+            order.Add(name);
+            if (_remainingFailures-- > 0)
+            {
+                throw Failure;
+            }
+        }
     }
 
     /// <summary>Observes ordered synchronous child cleanup, including repeatable failures at the actual disposal boundary.</summary>

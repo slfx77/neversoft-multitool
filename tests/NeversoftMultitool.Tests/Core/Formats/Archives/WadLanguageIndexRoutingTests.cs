@@ -143,12 +143,22 @@ public sealed class WadLanguageIndexRoutingTests
         // archive load. The archive behavior below moved with it rather than being dropped.
         var picker = Method(tab, "private async void SelectArchive_Click(");
         Assert.Contains("window.OpenExploreSourceAsync(path, true)", picker);
-        var load = Method(tab, "internal async Task LoadExploreArchiveAsync(");
-        Assert.Contains("ArchiveAssetBackend.TryOpen(path)", load);
-        Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", load);
-        Assert.Contains("AudioConverterTabOperations.IsWiiDspAudioData(", load);
-        Assert.Contains("EntryLeaf(entryPath)", load);
-        Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", load);
+        Assert.Contains("LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true)", tab);
+        var load = Method(tab, "private async Task LoadSourceAsync(");
+        Assert.Contains("new ExploreSourceLifetime(snapshot)", load);
+        Assert.Contains("RunAudioScanAsync(path, archive, source,", load);
+        var scan = Method(tab, "private async Task RunAudioScanAsync(");
+        Assert.Contains("ScanArchive(path, source, token)", scan);
+        var archiveScan = Method(tab, "private static AudioScanResult ScanArchive(");
+        Assert.Contains("sourceOwner.BorrowArchive()", archiveScan);
+        Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archiveScan);
+        Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", archiveScan);
+        Assert.Contains("AudioConverterTabOperations.IsWiiDspAudioData(", archiveScan);
+        Assert.Contains("EntryLeaf(entryPath)", archiveScan);
+        Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", archiveScan);
+        var borrowedArchive = Method(ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs"),
+            "internal ArchiveAssetBackend? BorrowArchive(");
+        Assert.Contains("(Snapshot.Source as ExploreArchiveSource)?.BorrowLegacyBackend()", borrowedArchive);
         var converter = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
             "public static AudioConvertResult ConvertFile(");
         Assert.Contains("WiiDspAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken)", converter);

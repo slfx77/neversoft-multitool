@@ -1,30 +1,31 @@
 using NeversoftMultitool.Core.Formats.ArchiveFs;
-using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
 
-namespace NeversoftMultitool.Core.Formats.Texture;
+namespace NeversoftMultitool.Core.Formats.Archives;
 
-/// <summary>Retains one texture scan's original source and every opened nested archive.</summary>
+/// <summary>Retains one Explore scan's original source, nested archives and dependent decoder resources.</summary>
 /// <remarks>
 ///     The caller drains scanning and browsing reads before disposal. Completed scans admit independent job leases;
 ///     source replacement cancels browsing without invalidating those leases. The final retiring reference must be
-///     retained and explicitly retried if cleanup fails.
+///     retained and explicitly retried if cleanup fails. Registered resources retire before nested archives and the
+///     original source; each group retires in reverse registration or opening order.
 /// </remarks>
-internal sealed class TextureSourceLifetime : IAsyncDisposable
+internal sealed class ExploreSourceLifetime : IAsyncDisposable
 {
     private readonly BrowserLease _sourceLease;
     private readonly Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> _openNested;
     private readonly HashSet<ArchiveAssetBackend> _backends = [];
     private readonly List<IArchiveFileSystem> _nested = [];
+    private readonly List<IDisposable> _resources = [];
     private MediaInputOwner? _inputOwner;
     private bool _complete;
     private bool _disposed;
 
     /// <summary>Acquires source ownership before any scanning or nested opens can start.</summary>
     /// <param name="snapshot">The exact current Explore source generation.</param>
-    internal TextureSourceLifetime(BrowserSnapshot snapshot)
+    internal ExploreSourceLifetime(BrowserSnapshot snapshot)
         : this(snapshot, static (parent, entry) => parent.TryOpenNested(entry))
     {
     }
@@ -32,7 +33,7 @@ internal sealed class TextureSourceLifetime : IAsyncDisposable
     /// <summary>Allows a controlled nested-open boundary while retaining the same real source ownership contract.</summary>
     /// <param name="snapshot">The source generation retained before opening children.</param>
     /// <param name="openNested">Opens a caller-owned child of the supplied parent and original entry.</param>
-    internal TextureSourceLifetime(BrowserSnapshot snapshot,
+    internal ExploreSourceLifetime(BrowserSnapshot snapshot,
         Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> openNested)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -58,7 +59,7 @@ internal sealed class TextureSourceLifetime : IAsyncDisposable
         if ((directory ? source is not FolderAssetSource : source is not ExploreArchiveSource)
             || !source.PathComparer.Equals(source.Id, expectedId))
         {
-            throw new ArgumentException("The scan path does not belong to the retained texture source.", nameof(path));
+            throw new ArgumentException("The scan path does not belong to the retained Explore source.", nameof(path));
         }
     }
 
@@ -89,7 +90,7 @@ internal sealed class TextureSourceLifetime : IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         if (!_backends.Contains(parent) || !parent.Entries.Any(candidate => ReferenceEquals(candidate, entry)))
         {
-            throw new ArgumentException("Nested texture archives require the retained parent and original entry.",
+            throw new ArgumentException("Nested Explore archives require the retained parent and original entry.",
                 nameof(entry));
         }
 
@@ -102,6 +103,24 @@ internal sealed class TextureSourceLifetime : IAsyncDisposable
         cancellationToken.ThrowIfCancellationRequested();
         Snapshot.CancellationToken.ThrowIfCancellationRequested();
         return child;
+    }
+
+    /// <summary>Takes ownership of a scan resource that depends on this source or its nested archives.</summary>
+    /// <param name="resource">A caller-owned decoder session or other resource, registered exactly once.</param>
+    /// <remarks>
+    ///     The caller retains ownership until this method returns successfully. Register during scanning, even when
+    ///     the resource is populated lazily after publication. Drain all users before disposing this owner or its final
+    ///     job lease. Resources retire in reverse registration order before any nested archive or source lease.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The resource is null.</exception>
+    /// <exception cref="InvalidOperationException">Scanning has completed.</exception>
+    /// <exception cref="ObjectDisposedException">Retirement has begun.</exception>
+    /// <exception cref="OperationCanceledException">The browsing generation has been canceled.</exception>
+    internal void RegisterResource(IDisposable resource)
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        EnsureScanning();
+        _resources.Add(resource);
     }
 
     /// <summary>Freezes a successfully drained scan before its rows are published or jobs admitted.</summary>
@@ -120,7 +139,7 @@ internal sealed class TextureSourceLifetime : IAsyncDisposable
         Snapshot.CancellationToken.ThrowIfCancellationRequested();
         if (!_complete)
         {
-            throw new InvalidOperationException("Texture scanning has not completed.");
+            throw new InvalidOperationException("Explore scanning has not completed.");
         }
         return _inputOwner!.AcquireLease();
     }
@@ -141,21 +160,25 @@ internal sealed class TextureSourceLifetime : IAsyncDisposable
         Snapshot.CancellationToken.ThrowIfCancellationRequested();
         if (_complete)
         {
-            throw new InvalidOperationException("Texture scanning has already completed.");
+            throw new InvalidOperationException("Explore scanning has already completed.");
         }
     }
 
-    /// <summary>Children always open after parents, so reverse opening order retires every dependency first.</summary>
+    /// <summary>Retires dependent resources first, then children before parents, then the original source lease.</summary>
     private void FreezeOwners()
     {
         if (_inputOwner is not null)
         {
             return;
         }
-        var owners = new IAsyncDisposable[_nested.Count + 1];
+        var owners = new IAsyncDisposable[_resources.Count + _nested.Count + 1];
+        for (var i = 0; i < _resources.Count; i++)
+        {
+            owners[i] = new ExploreArchiveOwner(_resources[_resources.Count - i - 1]);
+        }
         for (var i = 0; i < _nested.Count; i++)
         {
-            owners[i] = new TextureArchiveOwner(_nested[_nested.Count - i - 1]);
+            owners[_resources.Count + i] = new ExploreArchiveOwner(_nested[_nested.Count - i - 1]);
         }
         owners[^1] = _sourceLease;
         _inputOwner = new MediaInputOwner(owners);

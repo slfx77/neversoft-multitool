@@ -100,7 +100,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
                 TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync),
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync),
-            ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync),
+            ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync,
+                AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync,
+                AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync),
             ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
                 VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
                 VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync),
@@ -149,8 +151,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         List<Exception> failures = [];
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
         var textureDisposal = TextureTabContent.DisposeAsync();
-        IDisposable[] panes = [AudioConverterTabContent,
-            RleBitmapTabContent, MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
+        var audioDisposal = AudioConverterTabContent.DisposeAsync();
+        IDisposable[] panes = [RleBitmapTabContent, MeshConverterTabContent, LevelsTabContent, ScriptDecompilerTabContent,
             ArchiveExtractorTabContent, UnpackTabContent];
         foreach (var pane in panes)
         {
@@ -174,6 +176,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try
         {
             await textureDisposal;
+        }
+        catch (Exception exception)
+        {
+            failures.Add(exception);
+        }
+        try
+        {
+            await audioDisposal;
         }
         catch (Exception exception)
         {

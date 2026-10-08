@@ -103,13 +103,13 @@ public sealed class WiiDspRoutingSourceContractTests
     public void GuiRowsAndDuration_AvoidPhysicalDspByteReadsAndRetainStalePublicationGuard()
     {
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
-        var folder = Method(source, "internal async Task LoadExploreFolderAsync(");
-        Assert.Contains("FindAudioFiles(_inputDir, token)", folder);
-        Assert.Contains("}), token);", folder);
-        var archive = Method(source, "internal async Task LoadExploreArchiveAsync(");
-        Assert.Contains("BuildAudioScan(assets, token)", archive);
+        var folder = Method(source, "private static AudioScanResult ScanFolder(");
+        Assert.Contains("FindAudioFiles(path, token)", folder);
+        Assert.Contains("}), source, token)", folder);
+        var archive = Method(source, "private static AudioScanResult ScanArchive(");
+        Assert.Contains("BuildAudioScan(assets, sourceOwner, token)", archive);
         var scan = Method(source, "private static AudioScanResult BuildAudioScan(");
-        Assert.Contains("CancellationToken cancellationToken = default", scan);
+        Assert.Contains("ExploreSourceLifetime sourceOwner, CancellationToken cancellationToken", scan);
         Assert.Contains("asset.Source.FileSystemPath is { } dspPath", scan);
         Assert.Contains("WiiDspAudio.Probe(dspPath, cancellationToken)", scan);
         Assert.Contains("var probeData = !isPhysicalDsp &&", scan);
@@ -121,7 +121,7 @@ public sealed class WiiDspRoutingSourceContractTests
             "data = entry.Source.ReadBytes();");
         Assert.Contains("else\n                    {\n                        data = entry.Source.ReadBytes();",
             metadata);
-        AssertBefore(metadata, "if (token.IsCancellationRequested || !_parentFiles.Contains(entry))",
+        AssertBefore(metadata, "if (_disposed || token.IsCancellationRequested || !_parentFiles.Contains(entry))",
             "entry.DurationSeconds = duration;");
     }
 
@@ -129,49 +129,47 @@ public sealed class WiiDspRoutingSourceContractTests
     public void CanceledDspScans_DoNotEscapeAsyncVoidHandlersOrLeakPartialRomSessions()
     {
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
-        foreach (var declaration in new[]
-                 {
-                     "internal async Task LoadExploreFolderAsync(", "internal async Task LoadExploreArchiveAsync("
-                 })
-        {
-            var scan = Method(source, declaration);
-            Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", scan);
-        }
-
-        Assert.Contains("foreach (var entry in scan.Entries)",
-            Method(source, "internal async Task LoadExploreFolderAsync("));
-        Assert.Contains("pendingPublication.Dispose()", Method(source, "internal async Task LoadExploreArchiveAsync("));
+        Assert.Contains("LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, false)", source);
+        Assert.Contains("LoadExploreArchiveAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, true)", source);
+        var load = Method(source, "private async Task LoadSourceAsync(");
+        Assert.Contains("_scanTask = RunAudioScanAsync(", load);
+        var scan = Method(source, "private async Task RunAudioScanAsync(");
+        Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", scan);
+        Assert.Contains("foreach (var entry in scan.Entries)", scan);
+        AssertBefore(scan, "if (!IsCurrent(source) || token.IsCancellationRequested)", "_parentFiles.Add(entry)");
+        var finalizer = scan[scan.LastIndexOf("finally", StringComparison.Ordinal)..];
+        AssertBefore(finalizer, "if (!published && ReferenceEquals(_source, source))", "await source.DisposeAsync()");
+        AssertBefore(finalizer, "_retiredSources.Add(source)", "await source.DisposeAsync()");
+        AssertBefore(finalizer, "await source.DisposeAsync()", "_retiredSources.Remove(source)");
         var build = Method(source, "private static AudioScanResult BuildAudioScan(");
+        AssertBefore(build, "sourceOwner.RegisterResource(session)", "entries.Add(row)");
         var failure = build[build.IndexOf("catch\n", StringComparison.Ordinal)..];
-        AssertBefore(failure, "foreach (var entry in entries)", "throw;");
+        AssertBefore(failure, "session.Dispose()", "throw;");
     }
 
     [Fact]
     public void ArchiveScan_TracksUnpublishedBackendsAndClaimsOwnershipBeforePublishingRows()
     {
         var source = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
-        var scan = Method(source, "internal async Task LoadExploreArchiveAsync(");
-        scan = scan[scan.IndexOf("await Task.Run(", StringComparison.Ordinal)..];
-        AssertBefore(scan, "openedBackends.Add(backend)", "pending.Enqueue(backend)");
-        AssertBefore(scan, "openedBackends.Add(nested)", "pending.Enqueue(nested)");
-        AssertBefore(scan, "scan = BuildAudioScan(assets, token);", "publication = new PendingResourcePublication(");
-        AssertBefore(scan, "publication = new PendingResourcePublication(",
-            "publicationQueued = DispatcherQueue.TryEnqueue(");
-        Assert.Contains("() => DiscardUnpublishedAudioScan(openedBackends, completedScan), token", scan);
-        AssertBefore(scan, "if (!pendingPublication.TryPublish())", "_parentFiles.Add(entry)");
-        var finalizer = scan[scan.LastIndexOf("finally", StringComparison.Ordinal)..];
-        Assert.Contains("if (!publicationQueued)", finalizer);
-        Assert.Contains("if (publication != null)", finalizer);
-        Assert.Contains("DiscardUnpublishedAudioScan(openedBackends, scan);", finalizer);
-        var discard = Method(source, "private static void DiscardUnpublishedAudioScan(");
-        Assert.Contains("entry.N64Session?.Dispose()", discard);
-        Assert.Contains("for (var index = openedBackends.Count - 1; index >= 0; index--)", discard);
-        Assert.Contains("openedBackends[index].FileSystem.Dispose()", discard);
-        // Successful scans retain ownership; no unsafe rescan-wide disposal of
-        // backends that may still serve preview, metadata, or batch readers.
-        var begin = Method(ReadSource("App/Tabs/AudioConverterTabN64.cs"),
-            "private CancellationToken BeginAudioScan()");
-        Assert.DoesNotContain("DiscardUnpublishedAudioScan", begin);
+        var archive = Method(source, "private static AudioScanResult ScanArchive(");
+        AssertBefore(archive, "sourceOwner.BorrowArchive()", "pending.Enqueue(backend)");
+        AssertBefore(archive, "sourceOwner.OpenNested(current, archiveEntry, token)", "pending.Enqueue(nested)");
+        Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", archive);
+        var publication = Method(source, "private async Task RunAudioScanAsync(");
+        AssertBefore(publication, "source.CompleteScan()", "_parentFiles.Add(entry)");
+        var lifetime = ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs");
+        var nested = Method(lifetime, "internal ArchiveAssetBackend? OpenNested(");
+        AssertBefore(nested, "_nested.Add(child.FileSystem)", "_backends.Add(child)");
+        var afterOpen = nested[nested.IndexOf("var child = _openNested", StringComparison.Ordinal)..];
+        AssertBefore(afterOpen, "_nested.Add(child.FileSystem)", "cancellationToken.ThrowIfCancellationRequested()");
+        var freeze = Method(lifetime, "private void FreezeOwners()");
+        AssertBefore(freeze, "_resources[_resources.Count - i - 1]", "_nested[_nested.Count - i - 1]");
+        AssertBefore(freeze, "_nested[_nested.Count - i - 1]", "owners[^1] = _sourceLease");
+        // The owning snapshot outlives every preview, metadata probe, conversion and child enumeration.
+        var reset = Method(source, "private async Task ResetSourceAsync()");
+        AssertBefore(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, conversionDrain,",
+            "await retired.DisposeAsync()");
+        Assert.Contains("Task.WhenAll(_childLoads.Values)", reset);
     }
 
     private static void AssertBefore(string source, string first, string second)

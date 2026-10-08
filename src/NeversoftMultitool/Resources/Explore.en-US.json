@@ -28,6 +28,8 @@
   "Status.SourceCleanup": "The previous source could not finish cleanup: {0}",
   "Status.SourceOpen": "Explore could not open the source: {0}",
   "Status.ViewLoad": "Explore could not load the selected view: {0}",
+  "Status.AudioScanFailed": "Audio scanning failed: {0}",
+  "Status.AudioConversionFailed": "Audio conversion failed: {0}",
   "Status.TextureExtractionFailed": "Texture extraction failed: {0}",
   "Status.TextureExtractionCancelling": "Cancelling texture extraction...",
   "Status.TextureExtractionCancelled": "Texture extraction cancelled",
