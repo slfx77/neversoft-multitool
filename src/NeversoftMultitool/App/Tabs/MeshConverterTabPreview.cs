@@ -25,6 +25,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly NativeScenePresenter? _native;
     private readonly IWindowWorkflowServices? _window;
     private readonly Func<BrowserSnapshot?>? _snapshot;
+    private readonly Action<MeshFileEntry>? _navigateSource;
     private readonly HashSet<Task> _retirements = [];
     private PreviewRequest? _current;
     private string? _previewSourcePath;
@@ -43,15 +44,27 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Borrows window graphics and services for the retained native model host.</summary>
+    /// <param name="viewer">The retained compatibility viewer for unsupported scene capabilities.</param>
+    /// <param name="host">The existing native preview control.</param>
+    /// <param name="graphics">The window graphics owner, borrowed until native retirement finishes.</param>
+    /// <param name="window">The owning window's presentation services.</param>
+    /// <param name="snapshot">Returns the pane's current borrowed source generation.</param>
+    /// <param name="navigateSource">Optional callback revealing the exact source row after native selection revalidation.</param>
     public MeshConverterTabPreview(ModelViewerControl viewer, NativeScenePreview host,
-        Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot)
+        Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
+        Action<MeshFileEntry>? navigateSource = null)
         : this(viewer)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _nativeHost = host;
         _window = window;
         _snapshot = snapshot;
-        try { _native = new NativeScenePresenter(host, graphics, window); }
+        _navigateSource = navigateSource;
+        try
+        {
+            _native = new NativeScenePresenter(host, graphics, window,
+                navigateSource: navigateSource is null ? null : NavigateNativeSource);
+        }
         catch
         {
             _viewer.ViewPoseCopied -= OnViewPoseCopied;
@@ -211,7 +224,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         }
         var previous = _current;
         var camera = preserveCamera && ReferenceEquals(previous?.Snapshot, snapshot) ? _native?.CaptureCameraState() : null;
-        var request = new PreviewRequest(++_requestGeneration, snapshot, isLevel, walkEyeHeight, preserveCamera);
+        var request = new PreviewRequest(++_requestGeneration, entry, snapshot, isLevel, walkEyeHeight, preserveCamera);
         _current = request;
         _previewSourcePath = null;
         IReadOnlyList<ModelVisibilityGroup>? groups = null;
@@ -624,6 +637,30 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         (request.Snapshot is null || !request.Snapshot.CancellationToken.IsCancellationRequested &&
             ReferenceEquals(request.Snapshot, _snapshot?.Invoke()));
 
+    /// <summary>Reveals the exact retained input only while its native document and selected occurrence still own the request.</summary>
+    /// <param name="inspection">The shared control's freshly validated selection; saved observations grant no authority.</param>
+    private void NavigateNativeSource(NativeSceneInspectionSnapshot inspection)
+    {
+        var request = _current;
+        if (!_active || request is not { NativeShown: true, Published: true } || !IsCurrent(request) ||
+            request.Result?.SharedScene is not { } scene || _native is null || _nativeHost is null)
+        {
+            return;
+        }
+        var state = _nativeHost.View.Snapshot;
+        var current = _nativeHost.View.Inspection;
+        if (!_native.IsCurrent(request.Result, request.Snapshot, state.RequestIdentity) ||
+            inspection.SelectedTarget is null ||
+            !ReferenceEquals(inspection.Domain, current.Domain) ||
+            !ReferenceEquals(inspection.Domain?.CatalogIdentity, scene) ||
+            !inspection.SelectedTarget.Equals(current.SelectedTarget) ||
+            inspection.SelectedNodeIndex != current.SelectedNodeIndex)
+        {
+            return;
+        }
+        _navigateSource?.Invoke(request.Entry);
+    }
+
     /// <summary>Rejects obsolete continuations before they can mutate either renderer.</summary>
     private void RequireCurrent(PreviewRequest request, CancellationToken token)
     {
@@ -635,10 +672,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     }
 
     /// <summary>Retains one selected document and its cancellation independently of a completed worker invocation.</summary>
-    private sealed class PreviewRequest(long generation, BrowserSnapshot? snapshot, bool isLevel,
+    private sealed class PreviewRequest(long generation, MeshFileEntry entry, BrowserSnapshot? snapshot, bool isLevel,
         double? walkEyeHeight, bool preserveCamera)
     {
         internal long Generation { get; } = generation;
+        internal MeshFileEntry Entry { get; } = entry;
         internal BrowserSnapshot? Snapshot { get; } = snapshot;
         internal CancellationTokenSource Lifetime { get; } = CancellationTokenSource.CreateLinkedTokenSource(
             snapshot?.CancellationToken ?? CancellationToken.None);

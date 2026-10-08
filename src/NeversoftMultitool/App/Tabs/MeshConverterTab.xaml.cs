@@ -40,6 +40,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshConverterTabBatchRunner _batchRunner;
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
+    private readonly PanelCollapseController _filePanel;
 
     // One scan serves both 3D tabs; this one renders its own slice of it.
     // Levels live in the Levels tab, and the two slices are exact complements,
@@ -113,8 +114,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // mid-InitializeComponent against not-yet-created elements.
         PanelSelector.SelectedItem = ExportPanelItem;
 
-        // Kept alive by their Click subscriptions on the panel buttons.
-        _ = new PanelCollapseController(
+        // Retain the file-panel owner so inspection can reveal its exact existing row.
+        _filePanel = new PanelCollapseController(
             FileListColumn, LeftSplitter, LeftPanelContent, LeftCollapsedStrip,
             CollapseLeftPanelButton, ExpandLeftPanelButton);
         _ = new PanelCollapseController(
@@ -135,9 +136,49 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             throw new InvalidOperationException("Model preview is already configured.");
         }
-        _preview = new MeshConverterTabPreview(ModelViewer, NativeModelHost, graphics, window, () => _previewSnapshot);
+        _preview = new MeshConverterTabPreview(ModelViewer, NativeModelHost, graphics, window,
+            () => _previewSnapshot, RevealPreviewSource);
         _preview.PreviewChanged += ModelViewer_ModelLoaded;
         UpdatePreviewActivity();
+    }
+
+    /// <summary>Reveals the selected preview's original row without changing checks, selection or the mounted renderer.</summary>
+    /// <param name="entry">The exact retained catalog entry authorized by the native preview's current inspection.</param>
+    private void RevealPreviewSource(MeshFileEntry entry)
+    {
+        var snapshot = _previewSnapshot;
+        if (_disposed || snapshot is null || snapshot.CancellationToken.IsCancellationRequested ||
+            !ReferenceEquals(FilesListView.SelectedItem, entry) ||
+            !_items.Any(item => ReferenceEquals(item, entry)))
+        {
+            return;
+        }
+        // Use the pending text as well as the applied projection so a debounce cannot hide the revealed row afterward.
+        if (!MeshGuiFileFilterPolicy.Matches(entry.RelativePath, entry.FileName, FilesFilterBox.Text?.Trim() ?? ""))
+        {
+            FilesFilterBox.Text = string.Empty;
+        }
+        ApplyFilesFilter();
+        _filePanel.SetCollapsed(false);
+        FilesListView.ScrollIntoView(entry);
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            // Allow normal layout to realize the row, then reject any intervening source, pane or selection change.
+            if (_disposed || Visibility != Visibility.Visible || snapshot.CancellationToken.IsCancellationRequested ||
+                !ReferenceEquals(snapshot, _previewSnapshot) || !ReferenceEquals(FilesListView.SelectedItem, entry) ||
+                !_items.Any(item => ReferenceEquals(item, entry)))
+            {
+                return;
+            }
+            if (FilesListView.ContainerFromItem(entry) is Control row)
+            {
+                row.Focus(FocusState.Programmatic);
+            }
+            else
+            {
+                FilesListView.Focus(FocusState.Programmatic);
+            }
+        });
     }
 
     /// <summary>Binds source identity even when Levels already populated the shared mesh catalog.</summary>
@@ -216,6 +257,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         catch (Exception error) { failures.Add(error); }
         try { _animPanel.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
+        try { _filePanel.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
