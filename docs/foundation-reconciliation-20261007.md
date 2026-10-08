@@ -1,6 +1,6 @@
 # Foundation adoption and retained media sources
 
-Latest component: structured script details, runtime `0da56cbb` (October 8).
+Latest component: window-owned mesh scans, runtime `59791abd` (October 8), exact Shared pin `72292476`.
 The dated component sections below retain their original verification boundaries.
 
 October 7, 2026. This checkpoint continues the six-milestone program and TB1–TB6.
@@ -618,3 +618,26 @@ Source, payload hashes, actual screenshots and logs are linked from the
 This adoption also retains native inspection layout/source navigation from
 `989840c6`; no source or codec format behavior is changed here. Full migration,
 fidelity, quality and release remain open.
+
+## Window-owned mesh scans (October 8)
+
+Runtime `00c6d5d2` injects one window-owned catalog into Models and Levels and uses
+Shared source-load/latest-only scheduling to retain scanning inputs, reject stale
+publication and drain canceled work. Picker actions capture their initiating
+preview and options before awaiting the destination. Runtime `59791abd` fixes a
+real scan-dialog shutdown exception by queuing a managed callback.
+
+All 43 existing Shared lifetime and 29 unchanged portable mesh-policy cases pass.
+Final Full Windows build has 348 warnings, zero errors and no changed-file
+findings. Actual Maps-first discovery, native DDM preview, panel collapse, refresh
+and unchecked selection continuity pass at `00c6d5d2`. The repaired `59791abd`
+build closes with Scan Summary open, automatically dismisses it and exits 0 with
+empty stderr. Shared remains pinned exactly to `72292476`.
+
+The canonical component receipt is
+`Multitool.Shared/docs/validation/nmt-mesh-scan-lifetime-20261008.md`; bounded hashes,
+logs and genuine images are in its `TestOutput/nmt-mesh-scan-20261008` directory.
+The initial shutdown failure remains recorded. Temporary fixtures were removed
+and original hashes are unchanged. Post-scan archive/catalog ownership and
+independent export leases/draining are next; broader fidelity, GUI, quality and
+release gates remain open. Original staging and unrelated changes are preserved.
