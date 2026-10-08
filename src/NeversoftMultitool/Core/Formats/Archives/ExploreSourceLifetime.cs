@@ -16,7 +16,10 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
 {
     private readonly BrowserLease _sourceLease;
     private readonly Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> _openNested;
+    private readonly Func<IArchiveFileSystem, ArchiveEntry, IArchiveFileSystem?> _openNestedFileSystem;
     private readonly HashSet<ArchiveAssetBackend> _backends = [];
+    private readonly Dictionary<IArchiveFileSystem, ExploreArchiveEntryIndex> _fileSystems =
+        new(ReferenceEqualityComparer.Instance);
     private readonly List<IArchiveFileSystem> _nested = [];
     private readonly List<IDisposable> _resources = [];
     private MediaInputOwner? _inputOwner;
@@ -26,19 +29,22 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     /// <summary>Acquires source ownership before any scanning or nested opens can start.</summary>
     /// <param name="snapshot">The exact current Explore source generation.</param>
     internal ExploreSourceLifetime(BrowserSnapshot snapshot)
-        : this(snapshot, static (parent, entry) => parent.TryOpenNested(entry))
+        : this(snapshot, static (ArchiveAssetBackend parent, ArchiveEntry entry) => parent.TryOpenNested(entry))
     {
     }
 
     /// <summary>Allows a controlled nested-open boundary while retaining the same real source ownership contract.</summary>
     /// <param name="snapshot">The source generation retained before opening children.</param>
     /// <param name="openNested">Opens a caller-owned child of the supplied parent and original entry.</param>
+    /// <param name="openNestedFileSystem">Optionally controls full-family child opening independently of the legacy adapter.</param>
     internal ExploreSourceLifetime(BrowserSnapshot snapshot,
-        Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> openNested)
+        Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> openNested,
+        Func<IArchiveFileSystem, ArchiveEntry, IArchiveFileSystem?>? openNestedFileSystem = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(openNested);
         _openNested = openNested;
+        _openNestedFileSystem = openNestedFileSystem ?? (static (parent, entry) => parent.TryOpenNested(entry));
         _sourceLease = snapshot.AcquireLease();
     }
 
@@ -74,6 +80,58 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
             _backends.Add(backend);
         }
         return backend;
+    }
+
+    /// <summary>Borrows the complete original archive filesystem and captures its original entry index.</summary>
+    /// <returns>The retained filesystem, or null for a loose folder or a nonenumerable input.</returns>
+    internal IArchiveFileSystem? BorrowFileSystem()
+    {
+        EnsureScanning();
+        if (Snapshot.Source is not ExploreArchiveSource source || source.BorrowFileSystem() is not { } fileSystem)
+        {
+            return null;
+        }
+        _fileSystems.TryAdd(fileSystem, source.BorrowEntryIndex(fileSystem));
+        return fileSystem;
+    }
+
+    /// <summary>Returns the original unfiltered entry table retained when a filesystem first joined this scan.</summary>
+    /// <param name="fileSystem">The exact root or child filesystem borrowed by this scan.</param>
+    /// <returns>The captured entry objects, names and original table ordinals.</returns>
+    /// <exception cref="ArgumentException">The filesystem was not borrowed or opened by this scan.</exception>
+    internal ExploreArchiveEntryIndex GetEntryIndex(IArchiveFileSystem fileSystem)
+    {
+        ArgumentNullException.ThrowIfNull(fileSystem);
+        EnsureScanning();
+        if (!_fileSystems.TryGetValue(fileSystem, out var index))
+        {
+            throw new ArgumentException("The filesystem does not belong to this Explore scan.", nameof(fileSystem));
+        }
+        return index;
+    }
+
+    /// <summary>Opens any supported nested archive and registers ownership before observing cancellation again.</summary>
+    /// <param name="parent">The original filesystem already retained by this scan.</param>
+    /// <param name="entry">An exact original entry object belonging to that filesystem.</param>
+    /// <param name="cancellationToken">Cancels further scanning without discarding opened child ownership.</param>
+    /// <returns>The retained child filesystem, or null when the entry is not an openable nested archive.</returns>
+    /// <remarks>The filesystem's existing nesting limit remains authoritative. Children retire before their parents.</remarks>
+    internal IArchiveFileSystem? OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var index = GetEntryIndex(parent);
+        cancellationToken.ThrowIfCancellationRequested();
+        _ = index.GetEntry(index.GetOrdinal(entry));
+        var child = _openNestedFileSystem(parent, entry);
+        if (child is not null)
+        {
+            _nested.Add(child);
+            _fileSystems.Add(child, new ExploreArchiveEntryIndex(Snapshot.Source.Id, child.Entries));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        Snapshot.CancellationToken.ThrowIfCancellationRequested();
+        return child;
     }
 
     /// <summary>Registers a newly opened child before checking cancellation again, preserving failed-scan cleanup.</summary>

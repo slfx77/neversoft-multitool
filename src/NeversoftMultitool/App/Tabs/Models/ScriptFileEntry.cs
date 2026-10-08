@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats;
+using Slfx77.Multitool.Core.Assets;
 
 namespace NeversoftMultitool;
 
@@ -13,8 +14,11 @@ public abstract class ScriptFileEntry : BaseFileEntry
     /// <summary>The original display path used by the collision-safe output planner.</summary>
     public required string FilePath { get; init; }
 
-    /// <summary>The file or buffered archive occurrence retained by an accepted export.</summary>
+    /// <summary>The original file or archive occurrence retained by browsing and accepted exports.</summary>
     public required AssetSource Source { get; init; }
+
+    /// <summary>The source-qualified original occurrence, independent of row ordering or duplicate names.</summary>
+    public required AssetReference Reference { get; init; }
 
     /// <summary>The last export failure, cleared when a new export begins.</summary>
     public string ExportError

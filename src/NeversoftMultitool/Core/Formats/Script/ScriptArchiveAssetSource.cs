@@ -21,6 +21,12 @@ internal sealed class ScriptArchiveAssetSource(
         return fileSystem.ReadEntry(entry);
     }
 
+    /// <inheritdoc />
+    public override Stream OpenRead(CancellationToken cancellationToken = default)
+    {
+        return fileSystem.OpenRead(entry, cancellationToken);
+    }
+
     public override bool CompanionExists(string nameWithExtension)
     {
         return FindCompanionEntry(nameWithExtension) != null;
