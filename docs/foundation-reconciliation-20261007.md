@@ -294,13 +294,53 @@ Evidence is kept in the existing local reconciliation directory:
 final checks. Initial logs retain the four test and seven GUI findings that were
 repaired. No desktop input/windows, WSL, backups, payload copies or publication.
 
+## Script export execution and retirement - October 8
+
+Runtime `264b1bdb35f8fedbfdc7cc2046c13b8493ff2feb` retains Shared pin
+`00d66df3` and moves GUI/CLI QB source and TRG JSON exports through the same
+portable `ScriptExportOperation`. Shared `SequentialOperation` and
+`ExclusiveWorkflowOperation` own ordered GUI execution and action retirement.
+Original discovery, collision-safe names, CLI defaults, statistics, JSON and
+exit behavior remain; the CLI's empty-QB rejection is deliberately preserved
+separately from the existing GUI acceptance policy.
+
+Exports capture rows, cached parses and destination before asynchronous work.
+Original materialized archive inputs survive catalog disposal; replacement
+invalidates presentation without changing an accepted export's inputs. Queued
+callbacks check both source and job generations. Cancellation retains prior
+successful outputs and settles incomplete rows; per-item errors are available
+in tooltips and accessibility help. New job status strings use the live catalog.
+The window now awaits script exports, scans and detail workers at shutdown.
+Navigation retains the pane and selected detail instead of disposing it.
+
+| Gate | Current result |
+| --- | --- |
+| Implementation/integration | Existing Shared exclusive/sequential execution adopted by NMT; QB/TRG parsing stays in the application adapter |
+| Portable build | Initial 949 warnings/1 test name ambiguity; repaired build 617 existing warnings/0 errors. Application portion has 311 existing warnings; no findings in owned files |
+| Windows build | Missing format namespace initially caused C# errors and XAML cascades; corrected 324/0, then final 318 warnings/0 errors after six introduced findings were repaired |
+| Focused acceptance | 45 passed, zero failed/skipped, 1.799 seconds, including original CLI/planner/parser/archive checks and 11 new operation cases |
+| GUI acceptance | Deferred: export/cancel, source replacement during export, error tooltips, language, navigation during parsing, and close during work |
+| Remaining ownership/presentation | Shared source-session borrowing and structured script presentation remain open; the current catalog still reopens and buffers scripts and must retain DDX/BON/ZIP/CUT support |
+
+The focused cases compare against the original path-based writers, cover partial
+read/parse/write failures and cancellation, preserve cached parses without a
+second source read, and export materialized ZIP entries after archive closure
+and deletion. These are not an interactive GUI or complete archive-family claim.
+Legacy synchronous parsing/serialization cannot be interrupted mid-call; shutdown
+waits for those workers. Whole-script buffering remains explicit.
+
+Local evidence: `script-source-manifest.json` records fourteen source hashes and
+three DLL hashes; `script-portable-final.log`, `script-windows-verified.log` and
+`script-focused-tests.log` record passing checks. Earlier logs retain the first
+compiler failures, 21 test I/O findings, and the six repaired GUI findings.
+WinUI review repaired stale canceled-row status and interrupted navigation
+publication. No desktop actions, WSL, backups, payload copies or publication.
+
 ## Next work
 
-Migrate script export execution and asynchronous retirement through existing
-Shared operations, preserving CLI planners, QB/TRG source text, JSON and exits.
-Then integrate script source/presentation ownership deliberately: its DDX/BON/ZIP/CUT
-support extends beyond the bitmap adapter's legacy archive borrowing API and must
-remain available. Native scene adoption continues against its fidelity gates;
-advanced AWE animation work and all deferred GUI/quality/release checks remain open.
-The four original staged deletions and unrelated source/research/README edits remain
-preserved. This checkpoint does not complete NMT or the six-milestone program.
+Adopt script source/presentation ownership deliberately, preserving the current
+DDX/BON/ZIP/CUT archive coverage. Continue remaining common operation and native
+scene adoption against its fidelity gates. Advanced AWE animation and deferred
+GUI/quality/platform/release checks remain independent open work. The four original
+staged deletions and unrelated source/research/README edits remain preserved.
+This checkpoint does not complete NMT or the six-milestone program.
