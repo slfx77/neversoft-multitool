@@ -17,7 +17,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
-    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <SuppressTrimAnalysisWarnings Condition="'$(_MultitoolAnalyzerProfile)' != 'full'">true</SuppressTrimAnalysisWarnings>
   </PropertyGroup>
 
   <!-- Windows GUI settings -->

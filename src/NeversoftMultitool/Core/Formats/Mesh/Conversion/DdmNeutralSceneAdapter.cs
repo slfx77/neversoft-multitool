@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json.Nodes;
 using Slfx77.Multitool.Core.Models;
+using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -9,7 +10,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal static class DdmNeutralSceneAdapter
 {
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
-    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SceneDocument? scene,
+    internal static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -67,7 +68,7 @@ internal static class DdmNeutralSceneAdapter
         }
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        scene = new SceneDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers);
+        scene = new SharedModelDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers);
         SceneValidation.Validate(scene, cancellationToken);
         return true;
     }
@@ -295,7 +296,7 @@ internal static class DdmNeutralSceneAdapter
         var records = new JsonArray();
         foreach (var metadata in material.NativeMetadata.Cast<DdmBlendRenderMetadata>())
         {
-            records.Add(new JsonObject
+            records.Add((JsonNode)new JsonObject
                 {
                     ["kind"] = metadata.Kind,
                     ["blendMode"] = metadata.BlendMode,
