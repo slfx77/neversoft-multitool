@@ -5,6 +5,7 @@ using Microsoft.UI.Dispatching;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Rendering;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool;
 
@@ -19,6 +20,18 @@ internal sealed class MeshConverterTabBatchRunner(
     MeshConverterTabOperationCoordinator operationCoordinator,
     DispatcherQueue dispatcher)
 {
+    /// <summary>Converts the captured checked rows through Shared sequencing and reconciles confirmed output before retirement.</summary>
+    /// <param name="entries">The original checked rows; later filtering or source replacement cannot change this input plan.</param>
+    /// <param name="outputDir">The captured output destination.</param>
+    /// <param name="worldzoneTimeOfDay">The existing world variant selection.</param>
+    /// <param name="worldzoneScale">The existing world coordinate scale.</param>
+    /// <param name="outputFormat">The requested existing export format.</param>
+    /// <param name="singleOutputStem">The requested name for a single input, or null to use its native name.</param>
+    /// <param name="visibilityEntry">The exact preview row whose visibility overrides apply.</param>
+    /// <param name="visibilityOverrides">The caller's captured visibility choices.</param>
+    /// <param name="includeLevelObjects">Whether to include supported companion placements.</param>
+    /// <param name="includeCollisionOverlay">Whether to include the existing supported collision overlays.</param>
+    /// <returns>Completion after processing and current-source row reconciliation, including cancellation.</returns>
     public async Task ConvertAsync(
         IReadOnlyList<MeshFileEntry> entries,
         string outputDir,
@@ -31,103 +44,84 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false)
     {
+        entries = entries.ToArray();
         var skeletons = CaptureSkeletonSelections(entries);
+        var sources = entries.Select(static entry => entry.SourceLifetime).ToArray();
+        var sourceTokens = sources.Select(static source => source?.Snapshot.CancellationToken ?? CancellationToken.None).ToArray();
         var operation = operationCoordinator.Begin("Converting meshes");
         try
         {
             operation.TryApply(() =>
             {
-                foreach (var file in entries)
+                for (var index = 0; index < entries.Count; index++)
                 {
-                    file.TriangleCount = 0;
-                    file.Status = ExtractionStatus.Pending;
+                    if (ReferenceEquals(entries[index].SourceLifetime, sources[index]) && !sourceTokens[index].IsCancellationRequested)
+                    {
+                        entries[index].TriangleCount = 0;
+                        entries[index].Status = ExtractionStatus.Pending;
+                    }
                 }
             });
 
             var stopwatch = Stopwatch.StartNew();
-            var filesProcessed = 0;
-            var totalTriangles = 0;
-            var totalConverted = 0;
             var totalFiles = entries.Count;
-            string? firstError = null;
             var cancelled = false;
-            MeshFileEntry? cancelledEntry = null;
+            Exception? executionFailure = null;
+            var acceptingProgress = 1;
             var token = operation.Token;
             var outputPlan = entries.Count > 1
                 ? PlanBatchOutputs(entries, MeshBatchOutputNaming.ConversionStem)
                 : null;
+            var handler = new MeshConversionBatchOperation(entries.Count, (entryIndex, cancellationToken) =>
+            {
+                var entry = entries[entryIndex];
+                var planned = outputPlan?[entryIndex];
+                var entryOutputDir = planned is { } output
+                    ? GetPlannedOutputDirectory(outputDir, output.Subdirectory)
+                    : outputDir;
+                return MeshConverterTabFileConverter.ConvertFile(
+                    entry,
+                    entryOutputDir,
+                    worldzoneTimeOfDay,
+                    worldzoneScale,
+                    outputFormat,
+                    outputStem: planned?.Stem ?? singleOutputStem,
+                    visibilityOverrides: ReferenceEquals(entry, visibilityEntry) ? visibilityOverrides : null,
+                    includeLevelObjects: includeLevelObjects,
+                    xbxSkeletonSelection: skeletons[entry],
+                    includeCollisionOverlay: includeCollisionOverlay,
+                    cancellationToken: cancellationToken);
+            });
+            var request = new SequentialOperationRequest<int, MeshConversionItemResult>(
+                Enumerable.Range(0, entries.Count),
+                starting: (_, index) => dispatcher.TryEnqueue(() => operation.TryApply(() =>
+                {
+                    if (Volatile.Read(ref acceptingProgress) != 0 &&
+                        ReferenceEquals(entries[index].SourceLifetime, sources[index]) && !sourceTokens[index].IsCancellationRequested)
+                    {
+                        entries[index].Status = ExtractionStatus.Processing;
+                    }
+                })),
+                completed: item =>
+                {
+                    var processed = item.Index + 1;
+                    operation.Report(processed, totalFiles);
+                    dispatcher.TryEnqueue(() => operation.TryApply(() =>
+                    {
+                        if (Volatile.Read(ref acceptingProgress) != 0 &&
+                            ReferenceEquals(entries[item.Index].SourceLifetime, sources[item.Index]) &&
+                            !sourceTokens[item.Index].IsCancellationRequested)
+                        {
+                            operation.SetProgress((double)processed / totalFiles * 100,
+                                () => ApplyConversionResult(entries[item.Index], item.Result));
+                        }
+                    }));
+                });
 
             try
             {
-                await Task.Run(() =>
-                {
-                    for (var entryIndex = 0; entryIndex < entries.Count; entryIndex++)
-                    {
-                        var entry = entries[entryIndex];
-                        if (token.IsCancellationRequested)
-                        {
-                            cancelled = true;
-                            break;
-                        }
-
-                        dispatcher.TryEnqueue(() =>
-                            operation.TryApply(() => entry.Status = ExtractionStatus.Processing));
-
-                        try
-                        {
-                            var planned = outputPlan?[entryIndex];
-                            var entryOutputDir = planned is { } output
-                                ? GetPlannedOutputDirectory(outputDir, output.Subdirectory)
-                                : outputDir;
-                            var result = MeshConverterTabFileConverter.ConvertFile(
-                                entry,
-                                entryOutputDir,
-                                worldzoneTimeOfDay,
-                                worldzoneScale,
-                                outputFormat,
-                                outputStem: planned?.Stem ?? singleOutputStem,
-                                visibilityOverrides: ReferenceEquals(entry, visibilityEntry)
-                                    ? visibilityOverrides
-                                    : null,
-                                includeLevelObjects: includeLevelObjects,
-                                xbxSkeletonSelection: skeletons[entry],
-                                includeCollisionOverlay: includeCollisionOverlay,
-                                cancellationToken: token);
-                            if (result.OutputPaths.Count == 0)
-                            {
-                                throw new InvalidOperationException("Mesh conversion produced no output.");
-                            }
-
-                            Interlocked.Add(ref totalTriangles, result.Triangles);
-                            Interlocked.Increment(ref totalConverted);
-
-                            var processed = Interlocked.Increment(ref filesProcessed);
-                            operation.Report(processed, totalFiles);
-                            dispatcher.TryEnqueue(() => operation.SetProgress(
-                                (double)processed / totalFiles * 100,
-                                () =>
-                                {
-                                    entry.TriangleCount = result.Triangles;
-                                    entry.Status = ExtractionStatus.Done;
-                                }));
-                        }
-                        catch (OperationCanceledException) when (token.IsCancellationRequested)
-                        {
-                            cancelled = true;
-                            cancelledEntry = entry;
-                            break;
-                        }
-                        catch (Exception ex)
-                        {
-                            firstError ??= ex.Message;
-                            var processed = Interlocked.Increment(ref filesProcessed);
-                            operation.Report(processed, totalFiles);
-                            dispatcher.TryEnqueue(() => operation.SetProgress(
-                                (double)processed / totalFiles * 100,
-                                () => entry.Status = ExtractionStatus.Error));
-                        }
-                    }
-                }, token);
+                var batch = new SequentialOperation<int, MeshConversionItemResult>(handler);
+                await Task.Run(() => batch.ExecuteAsync(request, token), token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -135,19 +129,39 @@ internal sealed class MeshConverterTabBatchRunner(
             }
             catch (Exception ex)
             {
-                operation.SetStatus($"Conversion failed: {ex.Message}");
-                return;
+                executionFailure = ex;
+            }
+            finally
+            {
+                // Queued progress is now obsolete. Publish the recorded outcomes synchronously before
+                // Complete invalidates this generation, including results returned after cancellation.
+                Volatile.Write(ref acceptingProgress, 0);
+                for (var index = 0; index < entries.Count; index++)
+                {
+                    try
+                    {
+                        operation.TryApply(() =>
+                        {
+                            if (ReferenceEquals(entries[index].SourceLifetime, sources[index]) && !sourceTokens[index].IsCancellationRequested)
+                            {
+                                ApplyConversionResult(entries[index], handler.Results[index]?.Result);
+                            }
+                        });
+                    }
+                    catch (Exception error)
+                    {
+                        executionFailure = executionFailure is null ? error : new AggregateException(executionFailure, error);
+                    }
+                }
             }
 
+            if (executionFailure is not null)
+            {
+                operation.SetStatus($"Conversion failed: {executionFailure.Message}");
+                return;
+            }
             if (cancelled || token.IsCancellationRequested)
             {
-                operation.TryApply(() =>
-                {
-                    if (cancelledEntry != null)
-                    {
-                        cancelledEntry.Status = ExtractionStatus.Pending;
-                    }
-                });
                 operation.SetStatus("Conversion cancelled");
                 return;
             }
@@ -155,7 +169,12 @@ internal sealed class MeshConverterTabBatchRunner(
             stopwatch.Stop();
             operation.SetProgress(100);
 
-            var status = $"Converted {totalConverted}/{totalFiles} files " +
+            var completed = handler.Results.OfType<SequentialOperationItemResult<int, MeshConversionItemResult>>().ToArray();
+            var successful = completed.Where(static item => item.Result.Error is null).ToArray();
+            var totalTriangles = successful.Aggregate(0, static (sum, item) => unchecked(sum + item.Result.Triangles));
+            var firstError = completed.FirstOrDefault(static item => item.Result.Error is not null)?.Result.Error?.Message;
+
+            var status = $"Converted {successful.Length}/{totalFiles} files " +
                          $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F2}s";
             if (firstError != null)
             {
@@ -171,6 +190,20 @@ internal sealed class MeshConverterTabBatchRunner(
         {
             operation.Complete();
         }
+    }
+
+    /// <summary>Publishes one confirmed outcome, or restores an interrupted or unstarted row to pending.</summary>
+    /// <param name="entry">The exact original row after source and operation authority are checked.</param>
+    /// <param name="result">The retained conversion result; null means no terminal converter result was produced.</param>
+    private static void ApplyConversionResult(MeshFileEntry entry, MeshConversionItemResult? result)
+    {
+        entry.TriangleCount = result?.Triangles ?? 0;
+        entry.Status = result switch
+        {
+            null => ExtractionStatus.Pending,
+            { Error: null } => ExtractionStatus.Done,
+            _ => ExtractionStatus.Error
+        };
     }
 
     /// <summary>
