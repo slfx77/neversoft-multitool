@@ -784,3 +784,24 @@ links 16 source/five payload hashes and the genuine conversion screenshot.
 Next: Archive Extractor and Game Unpacker operation/task lifetime. Broader media,
 native fidelity, quality and release acceptance remain open. Original staged
 deletions, unrelated edits and peer source/pins remain preserved.
+
+## Independent tools and shell lifetime checkpoint — October 8
+
+Runtime `597adb26` shares Archive extraction dispatch between GUI and CLI, retains
+independent tool actions through cancellation/shutdown, and drains source/dependency
+pickers and startup initialization before window resources retire. `e21e4bee` fixes
+Audio Duration/Size/Status spacing. Shared remains exactly `a09315f7`.
+
+Portable Full 937 warnings/0 errors; affected tests 622/0; final Windows 346/0.
+All 29 focused tests pass; original ArchiveCommand tests unchanged. Introduced
+analyzer/style findings were repaired; existing debt remains. Actual CLI ZIP paths
+and bytes match, input unchanged. Actual GUI source startup, Audio conversion and
+spacing, independent empty tool panes, retained Audio state/reset playback, source
+picker cancellation and normal exit 0 pass. No loaded tool extraction or forced
+late-picker shutdown acceptance is claimed. Legacy extractors still reopen paths.
+
+[Canonical receipt](../../Multitool.Shared/docs/validation/nmt-independent-tools-20261008.md)
+links exact source/payloads, historical attempts and the actual screenshot. No
+payload copy, backup, WSL or publication. Four staged deletions and unrelated work
+remain preserved. Next: remaining Audio batch orchestration; full migration,
+fidelity, quality and release work stay open.
