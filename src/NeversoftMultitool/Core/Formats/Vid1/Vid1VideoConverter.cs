@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Vid1;
 
@@ -100,7 +101,12 @@ public static class Vid1VideoConverter
 
             // Converts every dubbed-language audio track; each becomes its own
             // selectable audio stream in the muxed MP4.
-            var audioResult = Vid1AudioExtractor.ConvertToWav(inputPath, tempAudioDir);
+            var audioResult = Vid1AudioExtractor.ConvertToWav(inputPath, tempAudioDir,
+                trackIndex: null, cancellationToken: cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return new SfdConvertResult { ErrorMessage = "Cancelled" };
+            }
             var audioPaths = new List<string>();
             if (audioResult.Success)
             {
@@ -307,6 +313,14 @@ public static class Vid1VideoConverter
         return true;
     }
 
+    /// <summary>Runs a file-based conversion with Shared pipe draining, bounded diagnostics and cancellation.</summary>
+    /// <param name="fileName">The executable selected by the existing format adapter.</param>
+    /// <param name="arguments">Existing command-line arguments, passed without reinterpretation.</param>
+    /// <param name="stderr">Bounded completed diagnostic output, or empty when execution fails.</param>
+    /// <param name="error">The existing exit, cancellation or completion-timeout message.</param>
+    /// <param name="cancellationToken">Cancels the owned process and its diagnostic read.</param>
+    /// <returns>True only for exit code zero after output completion.</returns>
+    /// <remarks>This synchronous adapter runs on the conversion worker or CLI, never the UI dispatcher.</remarks>
     internal static bool TryRunProcess(
         string fileName,
         string arguments,
@@ -319,8 +333,7 @@ public static class Vid1VideoConverter
 
         try
         {
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
                 FileName = fileName,
                 Arguments = arguments,
@@ -329,37 +342,28 @@ public static class Vid1VideoConverter
                 CreateNoWindow = true
             };
 
-            process.Start();
-            stderr = process.StandardError.ReadToEnd();
-            if (!process.WaitForExit(30_000))
-            {
-                try
-                {
-                    process.Kill();
-                }
-                catch (InvalidOperationException)
-                {
-                    // The child process already exited while the timeout path was unwinding.
-                }
-
-                error = $"{Path.GetFileName(fileName)} timed out";
-                return false;
-            }
-
-            if (cancellationToken.IsCancellationRequested)
-            {
-                error = "Cancelled";
-                return false;
-            }
-
-            if (process.ExitCode == 0)
+            var result = MediaProcessRunner.RunAsync(startInfo, cancellationToken: cancellationToken)
+                .GetAwaiter().GetResult();
+            stderr = result.StandardError;
+            cancellationToken.ThrowIfCancellationRequested();
+            if (result.ExitCode == 0)
             {
                 return true;
             }
 
             error = string.IsNullOrWhiteSpace(stderr)
-                ? $"{Path.GetFileName(fileName)} exited with code {process.ExitCode}"
+                ? $"{Path.GetFileName(fileName)} exited with code {result.ExitCode}"
                 : stderr.Trim();
+            return false;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            error = "Cancelled";
+            return false;
+        }
+        catch (TimeoutException)
+        {
+            error = $"{Path.GetFileName(fileName)} timed out";
             return false;
         }
         catch (Exception ex)

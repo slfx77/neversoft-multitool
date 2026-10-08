@@ -18,6 +18,9 @@ public static class XaDecoder
     private const int SamplesPerUnit = 28;
     private const int UnitsPerGroup = 8;
 
+    /// <summary>The interleaved PCM sample count emitted by one sector under the existing XA decoding rules.</summary>
+    internal const int SamplesPerSector = SoundGroupsPerSector * UnitsPerGroup * SamplesPerUnit;
+
     // XA ADPCM filter coefficients (K0, K1) as doubles, matching jPSXdec
     private static readonly double[] K0 = [0.0, 60.0 / 64.0, 115.0 / 64.0, 98.0 / 64.0];
     private static readonly double[] K1 = [0.0, 0.0, -52.0 / 64.0, -55.0 / 64.0];
@@ -260,12 +263,44 @@ public static class XaDecoder
         return new AudioConvertResult { Success = true, SamplesWritten = 1 };
     }
 
+    /// <summary>Decodes one normalized XA audio sector, retaining the caller's per-channel ADPCM history.</summary>
+    /// <param name="sector">A complete borrowed 2336-byte sector, including its subheader.</param>
+    /// <param name="history">The same one- or two-channel, two-value history matrix across successive matching sectors.</param>
+    /// <param name="isStereo">The channel layout selected from this XA channel's first sector.</param>
+    /// <param name="output">The reusable sample buffer to append to; the caller clears it after each output write.</param>
+    /// <param name="cancellationToken">Cancels between sound groups; interrupted history and samples must be discarded.</param>
+    /// <exception cref="ArgumentException">The sector or history dimensions cannot supply the existing decoder.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation interrupts this sector before the caller writes its samples.</exception>
+    internal static void DecodeSector(ReadOnlySpan<byte> sector, double[,] history, bool isStereo,
+        List<short> output, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(output);
+        if (sector.Length != SectorSize)
+        {
+            throw new ArgumentException("XA decoding requires a complete normalized sector.", nameof(sector));
+        }
+
+        if (history.GetLength(0) != (isStereo ? 2 : 1) || history.GetLength(1) != 2)
+        {
+            throw new ArgumentException("XA history does not match the selected channel layout.", nameof(history));
+        }
+
+        for (var group = 0; group < SoundGroupsPerSector; group++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            DecodeSoundGroup(sector, SubheaderSize + group * SoundGroupSize, history, isStereo, output);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     /// <summary>
     ///     Decodes a single 128-byte sound group into interleaved PCM samples.
     ///     Each sound group contains 8 sound units with 28 samples each.
     ///     For stereo: units 0,2,4,6 = left; units 1,3,5,7 = right.
     /// </summary>
-    private static void DecodeSoundGroup(byte[] data, int offset, double[,] hist,
+    private static void DecodeSoundGroup(ReadOnlySpan<byte> data, int offset, double[,] hist,
         bool isStereo, List<short> output)
     {
         // Read parameter bytes for each sound unit

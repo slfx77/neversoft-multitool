@@ -117,6 +117,43 @@ internal sealed class StrStreamReader
         return false;
     }
 
+    /// <summary>Visits normalized audio sectors using one borrowed buffer without changing the video frame cursor.</summary>
+    /// <param name="visitor">Consumes the current header or sector synchronously; it must not retain the borrowed memory.</param>
+    /// <param name="headersOnly">Whether to provide only the duplicated eight-byte XA subheader.</param>
+    /// <param name="channelFilter">An optional XA channel byte, or null to visit every audio sector.</param>
+    /// <param name="cancellationToken">Cancels source reads and stops between visitor calls.</param>
+    /// <exception cref="ArgumentNullException">The visitor is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The channel filter is not a byte value.</exception>
+    internal void VisitAudioSectors(Action<ReadOnlyMemory<byte>> visitor, bool headersOnly = false,
+        int? channelFilter = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        if (channelFilter is < 0 or > byte.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(channelFilter));
+        }
+
+        var buffer = new byte[StrSectorReader.SectorBytes];
+        for (long sector = 0; sector < _sectors.SectorCount; sector++)
+        {
+            _sectors.Read(sector, buffer.AsSpan(0, 8), cancellationToken);
+            if ((buffer[2] & 0x04) == 0 || channelFilter is { } channel && buffer[1] != channel)
+            {
+                continue;
+            }
+
+            if (!headersOnly)
+            {
+                _sectors.Read(sector, buffer, cancellationToken);
+            }
+
+            visitor(buffer.AsMemory(0, headersOnly ? 8 : buffer.Length));
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     /// <summary>Copies normalized audio sectors for the existing byte-array extraction API.</summary>
     /// <param name="cancellationToken">Cancels reads and copies.</param><returns>An owned complete audio-sector array.</returns>
     /// <remarks>This legacy extraction intentionally returns the whole audio payload; poster scans do not call it.</remarks>
