@@ -73,17 +73,22 @@
           Grid.Column="5"
           VerticalAlignment="Center"
           HorizontalAlignment="Right"
+          Margin="0,0,8,0"
+          TextTrimming="CharacterEllipsis"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
           Text="{x:Bind DurationDisplay, Mode=OneWay}" />
         <TextBlock
           Grid.Column="6"
           VerticalAlignment="Center"
           HorizontalAlignment="Right"
+          Margin="0,0,8,0"
+          TextTrimming="CharacterEllipsis"
           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
           Text="{x:Bind SizeDisplay, Mode=OneWay}" />
         <TextBlock
           Grid.Column="7"
           VerticalAlignment="Center"
+          TextTrimming="CharacterEllipsis"
           Foreground="{x:Bind StatusColor, Mode=OneWay}"
           Text="{x:Bind StatusDisplay, Mode=OneWay}"
           ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}" />
@@ -185,11 +190,13 @@
                           local:FileTableBehavior.SortProperty="SampleCount"  loc:LiveText.Keys="Content=UI.Samples" />
                   <Button Grid.Column="5"
                           HorizontalContentAlignment="Right"
+                          Margin="0,0,8,0"
                           Style="{StaticResource SortableColumnHeaderButtonStyle}"
                           AutomationProperties.AutomationId="Audio.Sort.DurationSeconds"
                           local:FileTableBehavior.SortProperty="DurationSeconds"  loc:LiveText.Keys="Content=UI.Duration" />
                   <Button Grid.Column="6"
                           HorizontalContentAlignment="Right"
+                          Margin="0,0,8,0"
                           Style="{StaticResource SortableColumnHeaderButtonStyle}"
                           AutomationProperties.AutomationId="Audio.Sort.Size"
                           local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
