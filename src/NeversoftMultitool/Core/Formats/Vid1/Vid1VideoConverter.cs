@@ -185,8 +185,11 @@ public static class Vid1VideoConverter
             }
 
             var framePattern = Path.Combine(outputDir, $"{Path.GetFileNameWithoutExtension(inputPath)}_%04d.png");
+            // -fps_mode passthrough writes one PNG per decoded frame, dropping and
+            // duplicating none. It replaced -vsync 0, which ffmpeg 9 removed
+            // outright ("Unrecognized option 'vsync'"); ffmpeg 5 is the minimum.
             var arguments =
-                $"-y -err_detect ignore_err -i \"{tempVideoPath}\" -vsync 0 \"{framePattern}\"";
+                $"-y -err_detect ignore_err -i \"{tempVideoPath}\" -fps_mode passthrough \"{framePattern}\"";
 
             if (!TryRunProcess(ffmpeg, arguments, out _, out error, cancellationToken))
             {
@@ -542,9 +545,11 @@ public static class Vid1VideoConverter
     {
         error = "";
 
+        // -fps_mode passthrough keeps the piped frames one-for-one; see the note in
+        // the decoded-frame export above for why -vsync 0 cannot be used.
         var args = $"-y -f rawvideo -pix_fmt rgb24 -s {file.Width}x{file.Height} " +
                    $"-r {file.FrameRate.ToString("F2", CultureInfo.InvariantCulture)} -i pipe:0 " +
-                   $"-vsync 0 \"{framePattern}\"";
+                   $"-fps_mode passthrough \"{framePattern}\"";
 
         using var process = new Process();
         process.StartInfo = new ProcessStartInfo
