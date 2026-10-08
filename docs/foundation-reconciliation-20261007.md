@@ -595,3 +595,26 @@ deactivation, native renderer adoption, conversion/export fidelity, and broader
 GUI/platform/quality/release acceptance. The four original staged deletions and
 unrelated work remain preserved. This checkpoint does not complete the application
 or the six-milestone program.
+
+## Decoded playback return repair (October 8)
+
+Shared `7229247640ab3084da9874f08333255969938b30` fixes the actual VID1 failure
+where Play stayed stopped after Settings/Video navigation. Departure now cancels
+old play intent before registering its reset through the existing seek coordinator.
+The exact current player/coordinator guard prevents a draining retired input from
+receiving another seek. Public borrowed-player behavior remains compatible.
+
+The expanded native probe passes all **16 checks**, including replay after ordinary
+and pending-seek departures, hidden-play rejection, replacement and disposal.
+Full gallery **921/0** and final NMT Windows **998/0** pass with existing diagnostic
+debt. Actual `atvi.vid` returns paused at zero; its stock Play button restarts frames
+and time, and the application exits **0**. The final real-file navigation occurred
+after the short clip ended; mid-clip departure is covered by the native probe.
+Earlier failed GUI evidence remains. No precise startup/A-V timing or all-codec
+acceptance is claimed.
+
+Source, payload hashes, actual screenshots and logs are linked from the
+[shared GUI receipt](../../Multitool.Shared/docs/validation/nmt-native-ddm-20261008.md).
+This adoption also retains native inspection layout/source navigation from
+`989840c6`; no source or codec format behavior is changed here. Full migration,
+fidelity, quality and release remain open.
