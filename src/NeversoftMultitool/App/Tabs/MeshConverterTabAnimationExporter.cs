@@ -10,11 +10,11 @@ namespace NeversoftMultitool;
 ///     tab's progress bar and Cancel button.
 /// </summary>
 /// <param name="operationCoordinator">The pane's existing progress and cancellation owner.</param>
-/// <param name="acquireSourceLeases">Retains the selected animation sources before asynchronous destination selection.</param>
+/// <param name="acquireSourceLeasesAsync">Retains the selected animation sources before asynchronous destination selection.</param>
 /// <param name="isDisposed">Rejects picker continuations after the owning pane begins retirement.</param>
 internal sealed class MeshConverterTabAnimationExporter(
     MeshConverterTabOperationCoordinator operationCoordinator,
-    Func<IEnumerable<AnimationProbe>, IDisposable> acquireSourceLeases,
+    Func<IEnumerable<AnimationProbe>, ValueTask<AnimationSourceLeaseSet>> acquireSourceLeasesAsync,
     Func<bool> isDisposed)
 {
     public async Task ExportGlbAsync(
@@ -37,7 +37,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         // Acquire synchronously before the save picker yields to the UI. A row
         // or character switch may then request catalog disposal without closing
         // archive handles beneath the eventual deferred decode.
-        using var sourceLeases = acquireSourceLeases(animations);
+        await using var sourceLeases = await acquireSourceLeasesAsync(animations);
 
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
@@ -117,7 +117,7 @@ internal sealed class MeshConverterTabAnimationExporter(
             return;
         }
 
-        using var sourceLeases = acquireSourceLeases(animations);
+        await using var sourceLeases = await acquireSourceLeasesAsync(animations);
 
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;

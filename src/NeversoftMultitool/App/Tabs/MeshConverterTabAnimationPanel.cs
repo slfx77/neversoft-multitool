@@ -37,6 +37,11 @@ internal sealed class MeshConverterTabAnimationPanel(
 {
     private readonly List<AnimationProbe> _allProbes = [];
     private readonly List<ArchiveAnimationCatalog> _archiveCatalogs = [];
+    private readonly HashSet<ArchiveAnimationCatalog> _failedArchiveCatalogs = [];
+    private readonly HashSet<Task> _catalogRetirements = [];
+    private readonly Lock _animationLeaseGate = new();
+    private readonly HashSet<Task> _animationLeaseReads = [];
+    private readonly HashSet<MediaInputOwner> _failedAnimationLeases = [];
 
     private readonly Dictionary<AssetSource, ArchiveAnimationCatalog> _archiveProbeOwners =
         new(ReferenceEqualityComparer.Instance);
@@ -109,8 +114,28 @@ internal sealed class MeshConverterTabAnimationPanel(
         try { await Task.WhenAll(_sourceReads.ToArray()); }
         catch (OperationCanceledException) { /* Canceled browsing reads have already released their leases. */ }
         catch (Exception error) { failures.Add(error); }
-        try { DisposeArchiveCatalogs(); }
+        RetireArchiveCatalogs();
+        try { await Task.WhenAll(_catalogRetirements.ToArray()); }
         catch (Exception error) { failures.Add(error); }
+        Task[] animationReads;
+        lock (_animationLeaseGate) { animationReads = [.. _animationLeaseReads]; }
+        await Task.WhenAll(animationReads);
+        foreach (var catalog in _failedArchiveCatalogs.ToArray())
+        {
+            try { await catalog.DisposeAsync(); _failedArchiveCatalogs.Remove(catalog); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        MediaInputOwner[] failedAnimationLeases;
+        lock (_animationLeaseGate) { failedAnimationLeases = [.. _failedAnimationLeases]; }
+        foreach (var owner in failedAnimationLeases)
+        {
+            try
+            {
+                await owner.DisposeAsync();
+                lock (_animationLeaseGate) { _failedAnimationLeases.Remove(owner); }
+            }
+            catch (Exception error) { failures.Add(error); }
+        }
         foreach (var lease in _failedSourceLeases.ToArray())
         {
             try { await lease.DisposeAsync(); _failedSourceLeases.Remove(lease); }
@@ -137,7 +162,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         Character = null;
         SourceRig = null;
         _characterReady = false;
-        DisposeArchiveCatalogs();
+        RetireArchiveCatalogs();
         _allProbes.Clear();
         Animations.Clear();
         statusText.Text = status;
@@ -169,7 +194,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             Character = entry;
             SourceRig = null;
             _characterReady = false;
-            DisposeArchiveCatalogs();
+            RetireArchiveCatalogs();
             _allProbes.Clear();
             Animations.Clear();
             exportGlbButton.IsEnabled = false;
@@ -321,12 +346,14 @@ internal sealed class MeshConverterTabAnimationPanel(
             {
                 return;
             }
-            catalog = await Task.Run(() => ArchiveAnimationCatalog.Open(
+            // Retain the owner before discovery, including failed or canceled scans.
+            catalog = new ArchiveAnimationCatalog();
+            await catalog.LoadAsync(
                 path,
                 boneCount,
                 includePsxAnimationBanks: isPsx,
                 targetCharacterSource: targetCharacterSource,
-                cancellationToken: token), token);
+                cancellationToken: token);
             if (!IsCurrentOperation(character, expectedTargetRig, cts, generation))
             {
                 return;
@@ -356,7 +383,13 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             // Empty, duplicate-only, cancelled, failed, and superseded catalogs
             // have no retained probes and must release their archive handles now.
-            try { catalog?.Dispose(); }
+            try
+            {
+                if (catalog is not null)
+                {
+                    await RetireArchiveCatalogAsync(catalog);
+                }
+            }
             finally { CompleteOperation(cts); }
         }
     }
@@ -596,9 +629,11 @@ internal sealed class MeshConverterTabAnimationPanel(
     ///     identity is stable when probes are reclassified for a different rig,
     ///     and one lease per owning catalog is enough for any number of clips.
     /// </summary>
-    public IDisposable AcquireSourceLeases(IEnumerable<AnimationProbe> probes)
+    /// <returns>An async lease set whose complete cleanup is included in panel shutdown.</returns>
+    public async ValueTask<AnimationSourceLeaseSet> AcquireSourceLeasesAsync(IEnumerable<AnimationProbe> probes)
     {
         ArgumentNullException.ThrowIfNull(probes);
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         var owners = new HashSet<ArchiveAnimationCatalog>(ReferenceEqualityComparer.Instance);
         foreach (var probe in probes)
@@ -609,7 +644,7 @@ internal sealed class MeshConverterTabAnimationPanel(
             }
         }
 
-        var leases = new List<IDisposable>(owners.Count);
+        var leases = new List<IAsyncDisposable>(owners.Count);
         try
         {
             foreach (var owner in owners)
@@ -617,13 +652,34 @@ internal sealed class MeshConverterTabAnimationPanel(
                 leases.Add(owner.AcquireLease());
             }
 
-            return new SourceLeaseSet(leases);
         }
-        catch
+        catch (Exception acquisitionError)
         {
-            DisposeLeases(leases);
+            var partial = TrackAnimationLeases(leases);
+            try { await partial.DisposeAsync(); }
+            catch (Exception cleanupError) { throw new AggregateException(acquisitionError, cleanupError); }
             throw;
         }
+        return TrackAnimationLeases(leases);
+    }
+
+    /// <summary>Tracks the entire caller-side release and retains a failed Shared owner for shutdown retry.</summary>
+    /// <param name="leases">Already acquired catalog references; ownership transfers without yielding.</param>
+    /// <returns>The asynchronous cleanup handle for the preview or export caller.</returns>
+    private AnimationSourceLeaseSet TrackAnimationLeases(List<IAsyncDisposable> leases)
+    {
+        AnimationSourceLeaseSet? set = null;
+        set = new AnimationSourceLeaseSet([.. leases.AsEnumerable().Reverse()], (owner, error) =>
+        {
+            lock (_animationLeaseGate)
+            {
+                if (error is not null) { _failedAnimationLeases.Add(owner); }
+                else { _failedAnimationLeases.Remove(owner); }
+                _animationLeaseReads.Remove(set!.Completion);
+            }
+        });
+        lock (_animationLeaseGate) { _animationLeaseReads.Add(set.Completion); }
+        return set;
     }
 
     private int MergeAnimationProbes(
@@ -652,26 +708,44 @@ internal sealed class MeshConverterTabAnimationPanel(
         return added;
     }
 
-    private void DisposeArchiveCatalogs()
+    /// <summary>Detaches published probes immediately and starts observed retirement without blocking the UI.</summary>
+    private void RetireArchiveCatalogs()
     {
         _archiveProbeOwners.Clear();
-        List<Exception> failures = [];
-        foreach (var catalog in _archiveCatalogs.ToArray())
+        var catalogs = _archiveCatalogs.ToArray();
+        _archiveCatalogs.Clear();
+        foreach (var catalog in catalogs)
         {
-            try { catalog.Dispose(); _archiveCatalogs.Remove(catalog); }
-            catch (Exception error) { failures.Add(error); }
-        }
-        if (failures.Count > 0)
-        {
-            throw new AggregateException("Animation archive retirement failed.", failures);
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _catalogRetirements.Add(completion.Task);
+            _ = CompleteCatalogRetirementAsync(catalog, completion);
         }
     }
 
-    private static void DisposeLeases(List<IDisposable> leases)
+    /// <summary>Retains failed catalog cleanup before allowing reset or shutdown to continue.</summary>
+    /// <param name="catalog">A catalog whose scanner has finished; outstanding deferred reads retain its leases.</param>
+    /// <returns>Completion after one cleanup attempt; failures remain owned and are traced.</returns>
+    private async Task RetireArchiveCatalogAsync(ArchiveAnimationCatalog catalog)
     {
-        for (var index = leases.Count - 1; index >= 0; index--)
+        try { await catalog.DisposeAsync(); _failedArchiveCatalogs.Remove(catalog); }
+        catch (Exception error)
         {
-            leases[index].Dispose();
+            _failedArchiveCatalogs.Add(catalog);
+            System.Diagnostics.Trace.TraceError("Animation archive retirement failed: {0}", error);
+        }
+    }
+
+    /// <summary>Tracks reset cleanup through completion so final panel retirement can retry failed owners.</summary>
+    /// <param name="catalog">The detached published catalog.</param>
+    /// <param name="completion">The already registered retirement marker.</param>
+    /// <returns>Completion after the catalog has either retired or been retained for retry.</returns>
+    private async Task CompleteCatalogRetirementAsync(ArchiveAnimationCatalog catalog, TaskCompletionSource completion)
+    {
+        try { await RetireArchiveCatalogAsync(catalog); }
+        finally
+        {
+            _catalogRetirements.Remove(completion.Task);
+            completion.TrySetResult();
         }
     }
 
@@ -918,17 +992,4 @@ internal sealed class MeshConverterTabAnimationPanel(
         clearSourceRigButton.IsEnabled = state.ClearSourceRigEnabled;
     }
 
-    private sealed class SourceLeaseSet(List<IDisposable> leases) : IDisposable
-    {
-        private List<IDisposable>? _leases = leases;
-
-        public void Dispose()
-        {
-            var owned = Interlocked.Exchange(ref _leases, null);
-            if (owned != null)
-            {
-                DisposeLeases(owned);
-            }
-        }
-    }
 }
