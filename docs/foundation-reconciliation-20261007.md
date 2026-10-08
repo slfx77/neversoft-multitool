@@ -852,3 +852,7 @@ preserves synthetic evidence boundaries, corrected new-test failures, hashes and
 screenshots. Generated duplicate outputs and the temporary VID hard link were
 removed. Remaining batch ownership/buffering, wider fidelity and release gates
 remain open; original staging and unrelated source are preserved.
+
+## Texture dispatch and terminal results — October 8
+
+Commits `a23f27bd` and `c15d102f` reuse the portable texture operation for NGC CLI extraction and retain completed four-worker GUI results through retirement. Shared stays pinned to `a09315f7`. All 28 focused cases pass; Full portable/test933/0 and Windows346/0 introduce no component findings. Actual checked GUI PNG/DDS bytes match CLI; source/check/options/OK counts survive Settings, and closure exits0 with empty stderr. Forced dispatch, late cancellation and cleanup-failure interaction remain untested; narrow columns and broader migration/fidelity/release gates remain open. [Shared receipt](../../Multitool.Shared/docs/validation/nmt-texture-results-20261008.md) links exact source/payloads and the actual screenshot. Original staging and unrelated source are preserved; duplicate GUI outputs were removed.
