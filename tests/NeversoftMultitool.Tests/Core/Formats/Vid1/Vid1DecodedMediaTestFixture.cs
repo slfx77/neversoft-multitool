@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats.Vid1;
 using NeversoftMultitool.Tests.Core.Formats.Video;
+using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Vid1;
 
@@ -41,7 +42,7 @@ internal static class Vid1DecodedMediaTestFixture
     }
 
     /// <summary>Encodes left=n and right=-n PCM16 samples at 1000 Hz, independently of production conversion.</summary>
-    internal static Vid1AudioExtractor.Vid1PcmAudio PcmRamp(int frames = 1000)
+    internal static PcmStreamAudioSource PcmRamp(int frames = 1000)
     {
         var pcm = new byte[frames * 4];
         for (var frame = 0; frame < frames; frame++)
@@ -50,7 +51,8 @@ internal static class Vid1DecodedMediaTestFixture
             BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(frame * 4 + 2), checked((short)-frame));
         }
 
-        return new Vid1AudioExtractor.Vid1PcmAudio(pcm, 1000, 2, frames);
+        return new PcmStreamAudioSource(new MemoryStream(pcm, writable: false), 1000, 2,
+            PcmSampleEncoding.Signed16LittleEndian, pcm.LongLength);
     }
 
 }
