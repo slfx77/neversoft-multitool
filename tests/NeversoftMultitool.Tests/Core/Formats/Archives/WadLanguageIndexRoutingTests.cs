@@ -139,12 +139,16 @@ public sealed class WadLanguageIndexRoutingTests
         // is executed by this test. Runtime backend routing is checked above.
         var tab = ReadSource("App/Tabs/AudioConverterTab.xaml.cs");
         Assert.Contains("\".wad\"", tab);
+        // The picker now delegates to the shared Explore source, which routes back into this tab's
+        // archive load. The archive behavior below moved with it rather than being dropped.
         var picker = Method(tab, "private async void SelectArchive_Click(");
-        Assert.Contains("ArchiveAssetBackend.TryOpen(path)", picker);
-        Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", picker);
-        Assert.Contains("AudioConverterTabOperations.IsWiiDspAudioData(", picker);
-        Assert.Contains("EntryLeaf(entryPath)", picker);
-        Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", picker);
+        Assert.Contains("window.OpenExploreSourceAsync(path, true)", picker);
+        var load = Method(tab, "internal async Task LoadExploreArchiveAsync(");
+        Assert.Contains("ArchiveAssetBackend.TryOpen(path)", load);
+        Assert.Contains("string.IsNullOrEmpty(Path.GetExtension(archiveEntry.Name))", load);
+        Assert.Contains("AudioConverterTabOperations.IsWiiDspAudioData(", load);
+        Assert.Contains("EntryLeaf(entryPath)", load);
+        Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", load);
         var converter = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
             "public static AudioConvertResult ConvertFile(");
         Assert.Contains("WiiDspAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken)", converter);
