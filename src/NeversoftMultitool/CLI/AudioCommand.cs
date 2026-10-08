@@ -2,7 +2,6 @@ using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
-using NeversoftMultitool.Core.Formats.Vid1;
 using Spectre.Console;
 
 namespace NeversoftMultitool.CLI;
@@ -257,6 +256,15 @@ public static class AudioCommand
         AnsiConsole.MarkupLine($"  {Markup.Escape(filename)}: {detail}");
     }
 
+    /// <summary>Preserves CLI classification, defaults and failure boundaries before invoking common conversion.</summary>
+    /// <param name="file">The original filesystem input selected by CLI discovery.</param>
+    /// <param name="extension">The existing compound-name-aware routing extension.</param>
+    /// <param name="outputStem">The complete batch's planned stem.</param>
+    /// <param name="outputDirectory">The preflighted output directory.</param>
+    /// <param name="sampleRate">The command's original rate option; VAB alone normalizes zero to 11025.</param>
+    /// <param name="midiOptions">Captured MIDI rendering settings.</param>
+    /// <param name="cancellationToken">The command's existing cancellation token.</param>
+    /// <returns>The original decoder result without changing command reporting or exit calculations.</returns>
     private static AudioConvertResult ConvertFile(
         string file,
         string extension,
@@ -269,14 +277,14 @@ public static class AudioCommand
         cancellationToken.ThrowIfCancellationRequested();
         if (SmafAudio.IsCandidate(file))
         {
-            return SmafAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory,
-                cancellationToken);
+            return ConvertResolved(file, "SMAF", outputStem, outputDirectory, sampleRate, midiOptions,
+                cancellationToken: cancellationToken);
         }
 
         if (MidiAudio.IsCandidate(file))
         {
-            return MidiAudio.ConvertToWav(new FileSystemAssetSource(file), outputStem, outputDirectory, midiOptions,
-                token: cancellationToken);
+            return ConvertResolved(file, "MIDI", outputStem, outputDirectory, sampleRate, midiOptions,
+                cancellationToken: cancellationToken);
         }
 
         if (MobileAudioFormatSupport.NeedsContentProbe(file))
@@ -284,25 +292,27 @@ public static class AudioCommand
             try
             {
                 var data = File.ReadAllBytes(file);
+                string? format;
                 if (ZodiacSoundBank.HasSupportedFileName(file))
                 {
-                    return ZodiacSoundBank.ConvertToWav(data, outputStem, outputDirectory);
+                    format = "Zodiac SFX";
                 }
-
-                if (KvagAudio.HasMagic(data))
+                else if (KvagAudio.HasMagic(data))
                 {
-                    return KvagAudio.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
+                    format = "KVAG";
                 }
-
-                if (extension == ".ott" || NokiaOtaAudio.HasMagic(data))
+                else if (extension == ".ott" || NokiaOtaAudio.HasMagic(data))
                 {
-                    return NokiaOtaAudio.ConvertToWav(data, outputStem, outputDirectory);
+                    format = "OTA";
                 }
-
-                var format = MobileFormat(data, extension);
+                else
+                {
+                    format = MobileFormat(data, extension);
+                }
                 if (format != null)
                 {
-                    return MobileAudioFormatSupport.ConvertToWav(format, data, outputStem, outputDirectory)!;
+                    return ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
+                        data, cancellationToken);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -316,38 +326,22 @@ public static class AudioCommand
             }
         }
 
-        if (extension == ".xmawad")
+        var physicalFormat = extension switch
         {
-            return ThawXmaBank.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
+            ".xmawad" => "THAW XMA",
+            ".lateaudio" => "Late platform",
+            ".fsb" => "FSB3",
+            ".dee" => "DEE",
+            ".smo" => "SMO",
+            ".pmf" => "PMF",
+            _ => null
+        };
+        if (physicalFormat != null)
+        {
+            return ConvertResolved(file, physicalFormat, outputStem, outputDirectory, sampleRate, midiOptions,
+                cancellationToken: cancellationToken);
         }
 
-        if (extension == ".lateaudio")
-        {
-            return LatePlatformAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
-        }
-
-        if (extension == ".fsb")
-        {
-            return Fsb3AudioBank.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
-        }
-
-        if (extension == ".dee")
-        {
-            return Thps4PcDeeAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
-        }
-
-        if (extension == ".smo")
-        {
-            return Thps4PcSmoAudio.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
-        }
-
-        if (extension == ".pmf")
-        {
-            return PsmfAudioExtractor.ConvertToWav(file, outputStem, outputDirectory, cancellationToken);
-        }
-
-        // Both ordinary and disambiguated output stems must keep physical DSP
-        // input streaming and retain its source identity for safe publication.
         if (extension.Length == 0)
         {
             return ConvertHeaderlessAudio(file, outputStem, outputDirectory, sampleRate, cancellationToken);
@@ -358,12 +352,8 @@ public static class AudioCommand
         {
             try
             {
-                return StandardAudioFormatSupport.ConvertToWav(
-                           standardFormat,
-                           File.ReadAllBytes(file),
-                           outputStem,
-                           outputDirectory)
-                       ?? new AudioConvertResult { ErrorMessage = "Unsupported standard audio format" };
+                return ConvertResolved(file, standardFormat, outputStem, outputDirectory, sampleRate, midiOptions,
+                    cancellationToken: cancellationToken);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -374,76 +364,81 @@ public static class AudioCommand
         var legacyStem = Path.GetFileNameWithoutExtension(file);
         if (outputStem.Equals(legacyStem, StringComparison.Ordinal))
         {
-            return extension switch
+            if (extension == ".sfx")
             {
-                ".adx" => AdxDecoder.ConvertToWav(file, outputDirectory),
-                ".xa" => XaDecoder.ConvertToWav(file, outputDirectory),
-                ".vab" => VabExtractor.ExtractToWav(
-                    file,
-                    outputDirectory,
-                    sampleRate > 0 ? sampleRate : VabExtractor.DefaultSampleRate),
-                ".vag" => VagDecoder.ConvertToWav(file, outputDirectory, sampleRate),
-                ".pcm" => XboxPcmDecoder.ConvertToWav(file, outputDirectory),
-                // Nintendo Nitro waves: SWAV effects out of the DS GOB container,
-                // STRM music out of a cart's SDAT sound archive.
-                ".swav" or ".strm" or ".hwas" => NdsAudioDecoder.ConvertToWav(file, outputDirectory),
-                ".snd" => Thug2PcSndDecoder.ConvertToWav(file, outputDirectory),
-                ".dee" => Thps4PcDeeAudio.ConvertToWav(file, outputDirectory, cancellationToken),
-                ".pss" => PssAudioExtractor.ConvertToWav(file, outputDirectory),
-                // .ogg here is a VID1 audio-only movie, not Ogg Vorbis at the
-                // container level; ConvertVid1Audio gates on the magic so a real
-                // Vorbis file is skipped rather than failing the run.
-                ".vid" or ".ogg" => ConvertVid1Audio(file, outputDirectory),
-                ".at3" => At3Decoder.ConvertToWav(file, outputDirectory, cancellationToken),
-                ".kat" => KatExtractor.ExtractToWav(file, outputDirectory),
-                ".sfx" => SfxExtractor.ExtractToWav(file, outputDirectory),
-                ".seq" => SeqExtractor.ConvertToWav(file, outputDirectory, cancellationToken: cancellationToken),
-                _ => new AudioConvertResult { ErrorMessage = "Unsupported format" }
-            };
+                return SfxExtractor.ExtractToWav(file, outputDirectory);
+            }
+            if (extension is ".vid" or ".ogg")
+            {
+                return ConvertVid1Audio(file, outputStem, outputDirectory, cancellationToken);
+            }
+            var format = LegacyConversionFormat(extension);
+            return format is null
+                ? new AudioConvertResult { ErrorMessage = "Unsupported format" }
+                : ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
+                    cancellationToken: cancellationToken);
         }
 
         if (extension == ".sfx")
         {
             return SfxExtractor.ExtractToWav(file, outputStem, outputDirectory);
         }
-
-
-        // SEQ needs its same-stem sibling VAB, so it converts by path even when
-        // the output stem is disambiguated.
         if (extension == ".seq")
         {
-            return SeqExtractor.ConvertToWav(file, outputDirectory, outputStem, cancellationToken);
+            // CLI SEQ pairing remains path-based even when the output stem is disambiguated.
+            return ConvertResolved(file, "SEQ", outputStem, outputDirectory, sampleRate, midiOptions,
+                cancellationToken: cancellationToken);
         }
 
         try
         {
             var data = File.ReadAllBytes(file);
-            return extension switch
+            if (extension is ".vid" or ".ogg")
             {
-                ".adx" => AdxDecoder.ConvertToWav(data, outputStem, outputDirectory),
-                ".xa" => XaDecoder.ConvertToWav(data, outputStem, outputDirectory),
-                ".vab" => VabExtractor.ExtractToWav(
-                    data,
-                    outputStem,
-                    outputDirectory,
-                    sampleRate > 0 ? sampleRate : VabExtractor.DefaultSampleRate),
-                ".vag" => VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate),
-                ".pcm" => XboxPcmDecoder.ConvertToWav(data, outputStem, outputDirectory),
-                ".swav" or ".strm" or ".hwas" => NdsAudioDecoder.ConvertToWav(data, outputStem, outputDirectory),
-                ".snd" => Thug2PcSndDecoder.ConvertToWav(data, outputStem, outputDirectory),
-                ".dee" => Thps4PcDeeAudio.ConvertToWav(data, outputStem, outputDirectory, cancellationToken),
-                ".pss" => PssAudioExtractor.ConvertToWav(data, outputStem, outputDirectory),
-                ".vid" or ".ogg" => ConvertVid1Audio(data, outputStem, outputDirectory),
-                ".at3" => At3Decoder.ConvertToWav(data, outputStem, outputDirectory, cancellationToken),
-                ".kat" => KatExtractor.ExtractToWav(data, outputStem, outputDirectory),
-                _ => new AudioConvertResult { ErrorMessage = "Unsupported format" }
-            };
+                return ConvertVid1Audio(file, data, outputStem, outputDirectory, cancellationToken);
+            }
+            var format = LegacyConversionFormat(extension);
+            return format is null
+                ? new AudioConvertResult { ErrorMessage = "Unsupported format" }
+                : ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
+                    data, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
+    }
+
+    /// <summary>Maps only the CLI's existing legacy extensions without admitting additional GUI formats.</summary>
+    /// <param name="extension">The normalized extension already selected by CLI discovery.</param>
+    /// <returns>The common decoder identifier, or null for the existing unsupported result.</returns>
+    private static string? LegacyConversionFormat(string extension) => extension switch
+    {
+        ".adx" => "ADX", ".xa" => "XA", ".vab" => "VAB", ".vag" => "VAG", ".pcm" => "PCM",
+        ".swav" => "SWAV", ".strm" => "STRM", ".hwas" => "HWAS", ".snd" => "SND", ".dee" => "DEE",
+        ".pss" => "PSS", ".at3" => "AT3", ".kat" => "KAT", ".seq" => "SEQ",
+        _ => null
+    };
+
+    /// <summary>Executes the portable operation with CLI-specific effective defaults and exact already-read bytes.</summary>
+    /// <param name="file">Original physical source, retained for filename-sensitive converters.</param>
+    /// <param name="format">The caller-resolved decoder route.</param>
+    /// <param name="outputStem">The planned output stem.</param>
+    /// <param name="outputDirectory">The preflighted destination.</param>
+    /// <param name="sampleRate">CLI rate override; zero becomes 11025 only for VAB.</param>
+    /// <param name="midiOptions">Captured MIDI options, unused for other formats.</param>
+    /// <param name="payload">Previously classified bytes, or null to preserve physical streaming.</param>
+    /// <param name="cancellationToken">The original command token.</param>
+    /// <returns>The existing synchronous operation's result without wrapping its exceptions.</returns>
+    private static AudioConvertResult ConvertResolved(string file, string format, string outputStem,
+        string outputDirectory, int sampleRate, MidiRenderOptions? midiOptions = null, byte[]? payload = null,
+        CancellationToken cancellationToken = default)
+    {
+        var effectiveRate = format == "VAB" && sampleRate <= 0 ? VabExtractor.DefaultSampleRate : sampleRate;
+        var request = new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,
+            outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload };
+        return AudioConversionOperation.Execute(request, cancellationToken);
     }
 
     internal static string[] SelectNamedCandidatePaths(
@@ -504,6 +499,13 @@ public static class AudioCommand
         }
     }
 
+    /// <summary>Retains DSP-before-SPU classification and its I/O failure boundary for extensionless CLI inputs.</summary>
+    /// <param name="filePath">The original extensionless file.</param>
+    /// <param name="outputStem">The batch's disambiguated output stem.</param>
+    /// <param name="outputDirectory">The captured destination.</param>
+    /// <param name="sampleRate">The SPU-only override; DSP retains its authored rate.</param>
+    /// <param name="cancellationToken">The existing command token.</param>
+    /// <returns>The common decoder result or the existing I/O failure result.</returns>
     private static AudioConvertResult ConvertHeaderlessAudio(
         string filePath,
         string outputStem,
@@ -516,12 +518,14 @@ public static class AudioCommand
         {
             if (WiiDspAudio.Probe(filePath, cancellationToken) != null)
             {
-                return WiiDspAudio.ConvertToWav(filePath, outputStem, outputDirectory, cancellationToken);
+                return ConvertResolved(filePath, "DSP", outputStem, outputDirectory, sampleRate,
+                    cancellationToken: cancellationToken);
             }
 
             var data = File.ReadAllBytes(filePath);
             cancellationToken.ThrowIfCancellationRequested();
-            return VagDecoder.ConvertToWav(data, outputStem, outputDirectory, sampleRate);
+            return ConvertResolved(filePath, "VAG", outputStem, outputDirectory, sampleRate,
+                payload: data, cancellationToken: cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -539,24 +543,39 @@ public static class AudioCommand
     ///     at ordinary Vorbis audio. There is no real Ogg Vorbis anywhere in the
     ///     57-build corpus, so the gate only ever protects outside content.
     /// </summary>
-    private static AudioConvertResult ConvertVid1Audio(string file, string outputDirectory)
+    /// <param name="file">The original physical carrier whose magic is checked before conversion.</param>
+    /// <param name="outputStem">The unchanged legacy output stem.</param>
+    /// <param name="outputDirectory">The captured destination directory.</param>
+    /// <param name="cancellationToken">The command's existing token.</param>
+    /// <returns>The original skipped result or common VID1 conversion result.</returns>
+    private static AudioConvertResult ConvertVid1Audio(string file, string outputStem, string outputDirectory,
+        CancellationToken cancellationToken)
     {
         if (!IsVid1(file))
         {
             return NotVid1();
         }
 
-        return Vid1AudioExtractor.ConvertToWav(file, outputDirectory);
+        return ConvertResolved(file, "VID", outputStem, outputDirectory, 0, cancellationToken: cancellationToken);
     }
 
-    private static AudioConvertResult ConvertVid1Audio(byte[] data, string outputStem, string outputDirectory)
+    /// <summary>Retains the CLI's VID1 magic gate after a disambiguated input has already been read.</summary>
+    /// <param name="file">The original input used for provenance, not reread by conversion.</param>
+    /// <param name="data">The exact classified input bytes.</param>
+    /// <param name="outputStem">The planned output stem.</param>
+    /// <param name="outputDirectory">The captured destination.</param>
+    /// <param name="cancellationToken">The existing command token.</param>
+    /// <returns>The unchanged skipped result or common conversion result.</returns>
+    private static AudioConvertResult ConvertVid1Audio(string file, byte[] data, string outputStem, string outputDirectory,
+        CancellationToken cancellationToken)
     {
         if (data.Length < 4 || data[0] != 'V' || data[1] != 'I' || data[2] != 'D' || data[3] != '1')
         {
             return NotVid1();
         }
 
-        return Vid1AudioExtractor.ConvertToWav(data, outputStem, outputDirectory);
+        return ConvertResolved(file, "VID", outputStem, outputDirectory, 0, payload: data,
+            cancellationToken: cancellationToken);
     }
 
     private static bool IsVid1(string file)

@@ -8,6 +8,28 @@ public sealed class AudioCommandTests
 {
     private static readonly byte[] WavSignature = "RIFF"u8.ToArray();
 
+    /// <summary>CLI VAB keeps its historical 11025 default even when the bank's tone table resolves to 44100.</summary>
+    /// <param name="rate">The command-line rate option.</param>
+    /// <param name="expectedRate">The rate required by existing CLI compatibility.</param>
+    [Theory]
+    [InlineData(0, 11025)]
+    [InlineData(32000, 32000)]
+    public void Execute_VabPreservesCliDefaultAndOverride(int rate, int expectedRate)
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "input");
+        var output = Path.Combine(temp.Path, "output");
+        Directory.CreateDirectory(input);
+        File.WriteAllBytes(Path.Combine(input, "tones.vab"), SfxTestBuilder.CreateVab([16]));
+
+        var result = AudioCommand.Execute(input, output, true, rate,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, result);
+        var wav = File.ReadAllBytes(Path.Combine(output, "tones", "001.wav"));
+        Assert.Equal(expectedRate, BinaryPrimitives.ReadInt32LittleEndian(wav.AsSpan(24, 4)));
+    }
+
     [Fact]
     public void Execute_MixedBracketedBatch_PreservesSuccessAndReturnsFailure()
     {

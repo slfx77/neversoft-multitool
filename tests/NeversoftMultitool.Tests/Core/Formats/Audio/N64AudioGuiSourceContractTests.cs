@@ -165,7 +165,8 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(reset, "_sourceReady = false", "ClearPreview()");
         AssertBefore(reset, "_parentFiles.Clear()", "await Task.WhenAll(");
         AssertBefore(reset, "await cancellation.CancelAsync()", "await Task.WhenAll(");
-        ContainsCode(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain, Task.WhenAll(_childLoads.Values))");
+        AssertBefore(reset, "_sourceReady = false", "var browserDrain = _browser.ClearAsync()");
+        ContainsCode(reset, "await Task.WhenAll(_scanTask, _metadataTask, _previewTask, _playbackRetirement, conversionDrain, browserDrain, Task.WhenAll(_browserActions.ToArray()), Task.WhenAll(_childLoads.Values))");
         AssertBefore(reset, "await Task.WhenAll(", "cancellation?.Dispose()");
         AssertBefore(reset, "await Task.WhenAll(", "_childLoads.Clear()");
         AssertBefore(reset, "await Task.WhenAll(", "_previewCache.Clear()");
@@ -175,6 +176,7 @@ public sealed class N64AudioGuiSourceContractTests
 
         var dispose = Method(tab, "private async Task CompleteDisposalAsync(");
         AssertBefore(dispose, "_disposed = true", "await ResetExploreAsync()");
+        AssertBefore(dispose, "await ResetExploreAsync()", "await _browser.DisposeAsync()");
         AssertBefore(dispose, "await ResetExploreAsync()", "await _conversionController.DisposeAsync()");
         AssertBefore(dispose, "await ResetExploreAsync()", "AudioPlayer.Dispose()");
         AssertBefore(dispose, "AudioPlayer.Dispose()", "Directory.Delete(_tempDir, true)");
@@ -194,26 +196,36 @@ public sealed class N64AudioGuiSourceContractTests
         AssertBefore(load, "token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent)",
             "parent.CachedChildren = children");
 
-        var individual = Method(tab, "private async void ExpandCollapse_Click(");
+        var request = Method(tab, "private void OnBrowserExpansionRequested(");
+        AssertBefore(request, "!_disposed && _sourceReady && _parentFiles.Contains(parent)",
+            "ObserveBrowserActionAsync(() => ToggleExpansionAsync(parent))");
+        var individual = Method(tab, "private async Task ToggleExpansionAsync(");
         AssertBefore(individual, "_expandRequestVersion++", "await EnsureChildrenAsync(");
         Assert.Contains("++parent.ExpandRequestVersion", individual);
-        AssertBefore(individual, "requestVersion != parent.ExpandRequestVersion", "_items.Insert(");
-        var bulk = Method(tab, "private async void ExpandAll_Click(");
+        AssertBefore(individual, "requestVersion != parent.ExpandRequestVersion", "_browser.Refresh()");
+        AssertBefore(individual, "_disposed || !_parentFiles.Contains(parent)", "_browser.Refresh()");
+        var bulk = Method(tab, "private async Task ExpandAllAsync(");
         Assert.Contains("var requestVersion = ++_expandRequestVersion", bulk);
-        AssertBefore(bulk, "requestVersion != _expandRequestVersion", "_items.Clear()");
+        AssertBefore(bulk, "requestVersion != _expandRequestVersion", "parent.IsExpanded = true");
+        AssertBefore(bulk, "parent.IsExpanded = true", "_browser.Refresh()");
         var collapse = Method(tab, "private void CollapseAll_Click(");
-        AssertBefore(collapse, "_expandRequestVersion++", "_items.Clear()");
+        AssertBefore(collapse, "_expandRequestVersion++", "_browser.Refresh()");
         Assert.Contains("parent.ExpandRequestVersion++", collapse);
+        AssertBefore(collapse, "parent.IsExpanded = false", "_browser.Refresh()");
     }
 
     [Fact]
     public void UnavailableAndParentSelections_CancelPreviewAndRemainNonPlaying()
     {
         var tab = ReadApp("AudioConverterTab.xaml.cs");
-        var selection = Method(tab, "private async void FilesListView_SelectionChanged(");
+        var selection = Method(tab, "private async Task ShowSelectionAsync(");
+        AssertBefore(selection, "!ReferenceEquals(_browser.SelectedEntry, entry)", "switch (entry)");
         AssertBefore(selection, "if (!sample.IsPlayable)", "await LoadAudioPreview(sample)");
         AssertBefore(selection, "ShowUnavailableSample(sample)", "await LoadAudioPreview(sample)");
-        Assert.Contains("ReferenceEquals(FilesListView.SelectedItem, parent)", selection);
+        Assert.Contains("ReferenceEquals(_browser.SelectedEntry, parent)", selection);
+        var tracked = Method(tab, "private async Task ObserveBrowserActionAsync(");
+        AssertBefore(tracked, "_browserActions.Add(completion.Task)", "await action()");
+        AssertBefore(tracked, "await action()", "completion.TrySetResult()");
         var parent = Method(tab, "private void ShowParentInfo(");
         // ClearPreview surrenders the shared preview's player, so the parent view cannot remain playing.
         AssertBefore(parent, "ClearPreview()", "PreviewFileNameText.Text");
@@ -254,7 +266,7 @@ public sealed class N64AudioGuiSourceContractTests
         Assert.Contains("_sourceReady && _source is { } source && IsCurrent(source) && !token.IsCancellationRequested", current);
         Assert.Contains("!_disposed && ReferenceEquals(_source, source) && !source.Snapshot.CancellationToken.IsCancellationRequested", tab);
         Assert.Contains("ReferenceEquals(_previewCts, cts)", current);
-        Assert.Contains("ReferenceEquals(FilesListView.SelectedItem, item)", current);
+        Assert.Contains("ReferenceEquals(_browser.SelectedEntry, item)", current);
     }
 
     [Fact]

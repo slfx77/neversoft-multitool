@@ -158,10 +158,23 @@ public sealed class WadLanguageIndexRoutingTests
         Assert.Contains("$\"{current.DisplayPath}::{entryPath}\"", archiveScan);
         var borrowedArchive = Method(ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs"),
             "internal ArchiveAssetBackend? BorrowArchive(");
-        Assert.Contains("(Snapshot.Source as ExploreArchiveSource)?.BorrowLegacyBackend()", borrowedArchive);
+        Assert.Contains("BorrowArchive(includeCut: false, includeZip: false)", borrowedArchive);
+        var borrowedFamilies = Method(ReadSource("Core/Formats/Archives/ExploreSourceLifetime.cs"),
+            "internal ArchiveAssetBackend? BorrowArchive(bool includeCut, bool includeZip)");
+        Assert.Contains("(Snapshot.Source as ExploreArchiveSource)?.BorrowBackend(includeCut, includeZip)", borrowedFamilies);
+        Assert.Contains("RegisterRoot(backend.FileSystem)", borrowedFamilies);
+        Assert.DoesNotContain("ArchiveAssetBackend.TryOpen", borrowedFamilies);
         var converter = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
             "public static AudioConvertResult ConvertFile(");
-        Assert.Contains("WiiDspAudio.ConvertToWav(source, outputStem, outputDir, cancellationToken)", converter);
+        Assert.Contains("entry.AudioFormat is \"SMAF\" or \"MIDI\" or \"DSP\" or \"THAW XMA\"", converter);
+        Assert.Contains("ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,", converter);
+        var adapter = Method(ReadSource("App/Tabs/AudioConverterTabOperations.cs"),
+            "private static AudioConvertResult ConvertResolved(");
+        Assert.Contains("new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,", adapter);
+        Assert.Contains("AudioConversionOperation.Execute(request, cancellationToken)", adapter);
+        var operation = Method(ReadSource("Core/Formats/Audio/AudioConversionOperation.cs"),
+            "private static AudioConvertResult Convert(");
+        Assert.Contains("WiiDspAudio.ConvertToWav(source, stem, output, cancellationToken)", operation);
         var archiveCli = ReadSource("CLI/ArchiveCommand.cs");
         Assert.Contains("WadArchive.GetFileList(input", archiveCli);
         Assert.Contains("WadArchive.ExtractFiles(input, output", archiveCli);
