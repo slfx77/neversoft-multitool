@@ -95,31 +95,18 @@ public static class RleCommand
 
             var file = planned.Source;
             var filename = Path.GetFileName(file);
-            var data = File.ReadAllBytes(file);
-            var result = BitmapFile.Convert(data, filename, autoDetect ? null : width);
+            var conversion = BitmapConversion.Execute(new FileSystemAssetSource(file), autoDetect ? null : width,
+                Path.Combine(output, planned.RelativePngPath), cancellationToken);
+            var result = conversion.Decoded;
 
             if (result.Success)
             {
-                var outputFile = Path.Combine(output, planned.RelativePngPath);
-                var source = new FileSystemAssetSource(file);
-                var levelsWritten = 1;
-                if (!BitmapOutputPathPlanner.IsInPlaceFileSystemOutput(source, outputFile))
-                {
-                    var plannedOutput = Path.GetDirectoryName(outputFile);
-                    if (!string.IsNullOrEmpty(plannedOutput))
-                    {
-                        Directory.CreateDirectory(plannedOutput);
-                    }
-
-                    levelsWritten = BitmapFile.SavePngWithMipLevels(result, data, filename, outputFile);
-                }
-
                 converted++;
 
                 if (verbose)
                 {
                     var autoTag = result.WidthAutoDetected ? " (auto)" : "";
-                    var mipTag = levelsWritten > 1 ? $" +{levelsWritten - 1} mip" : "";
+                    var mipTag = conversion.LevelsWritten > 1 ? $" +{conversion.LevelsWritten - 1} mip" : "";
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(filename)}: " +
                         $"[green]{result.Width}x{result.Height}[/]{autoTag}{mipTag}");
