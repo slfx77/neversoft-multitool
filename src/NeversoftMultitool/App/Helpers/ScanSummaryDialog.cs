@@ -102,7 +102,9 @@ public static class ScanSummaryDialog
         };
 
         var dispatcher = dialog.DispatcherQueue;
-        using var registration = cancellationToken.Register(() => dispatcher.TryEnqueue(dialog.Hide));
+        // Keep the queue callback managed: a delegate targeting the projected WinRT Hide method
+        // can be marshaled as the dialog's COM identity instead of a DispatcherQueueHandler.
+        using var registration = cancellationToken.Register(() => dispatcher.TryEnqueue(() => dialog.Hide()));
         var result = await dialog.ShowAsync();
         return !cancellationToken.IsCancellationRequested && result == ContentDialogResult.Primary;
     }
