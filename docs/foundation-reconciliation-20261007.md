@@ -1,6 +1,10 @@
 # Foundation adoption and retained media sources
 
-Latest component: STR streaming conversion/probe, runtime `fe196a9b` (October 8), exact Shared pin `52c3ca37`.
+Latest component: bounded STR/XA and VID1 conversion audio, runtime `87d829dc` (October 8), exact Shared pin `52c3ca37`.
+Full portable/test932/0 and Windows345/0; 97 focused passes/11 explicit corpus cases unrun;
+six real WAV outputs are byte-identical to the preceding payload. See the
+[audio receipt](../../Multitool.Shared/docs/validation/nmt-audio-streaming-20261008.md).
+Native playback PCM and broader GUI/fidelity/release checks remain open.
 The [current common-workflow handoff](foundation-common-workflow-handoff-20261008.md) separates implementation from remaining GUI, fidelity and release work.
 The dated component sections below retain their original verification boundaries.
 
