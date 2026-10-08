@@ -336,11 +336,61 @@ compiler failures, 21 test I/O findings, and the six repaired GUI findings.
 WinUI review repaired stale canceled-row status and interrupted navigation
 publication. No desktop actions, WSL, backups, payload copies or publication.
 
+## Script source-session adoption - October 8
+
+Runtime `febe241bcdd8af2b4c2de7d49899398a33527f2c` retains Shared pin `00d66df3`. Scripts now borrows
+the complete original Explore filesystem, including DDX, BON, ZIP and CUT,
+and retains nested archives through browsing and independent exports. Original
+entry ordinals distinguish duplicate paths and survive table reordering.
+BON opens through its existing filesystem; its texture naming yields no script
+candidates. Format interpretation and parsing remain application adapters.
+
+Shared latest-only scheduling replaces the detail-worker task list. Source
+replacement cancels and drains browsing before retirement; admitted exports retain
+separate input leases and captured outputs. Seekable TRG inputs parse directly
+from original cursors. QB still uses byte arrays; nonseekable TRG streams still
+buffer, and parsed graphs remain cached. Synchronous parsing cannot be interrupted
+mid-call. This is not a fully bounded script pipeline.
+
+The selected-file action clears sibling rows before parsing and can recover from
+a failed recursive folder scan. Review caught and repaired the initial regression
+that left sibling rows exportable after a malformed selected file. Unreadable
+archive candidates now deliberately stay visible with individual errors instead
+of being silently omitted. Existing CLI behavior and output planning are unchanged.
+
+| Gate | Current result |
+| --- | --- |
+| Implementation/integration | Original full-family source borrowing, shared detail scheduling, independent job leases and window drain integrated |
+| Portable build | Full initial 930 warnings/0 errors; final 928/0: 311 application, 617 tests. Two introduced findings repaired; no final findings in owned files |
+| Windows build | Full initial 319/0, second 319/0, final 318/0. Async cancellation and token-parameter order findings repaired; no final findings in owned files |
+| Focused acceptance | Final 80 passed, zero failed/skipped, 2.188 seconds; initial 78 passed before two selected-file cases were added |
+| GUI acceptance | Deferred: scan/detail replacement, single-file failure, export/cancel, language, navigation, error presentation and shutdown |
+| Remaining ownership/presentation | Existing root cleanup retry defect; structured script presentation, remaining whole-input/parsed allocations and parser cancellation latency |
+
+The sixteen new scanner/stream cases cover full-family borrowing, six distinct
+duplicate root/nested occurrences, breadth-first traversal without payload reads,
+independent leases after source replacement, foreign identities, cancellation,
+folder ordering, selected-file scope, and seekable/nonseekable TRG cursor disposal.
+Existing CLI, output planner, export, archive and bitmap/lifetime checks also pass.
+
+Nested-resource retry is supported. Review found an existing separate root defect:
+Shared BrowserLease/BrowserSnapshot/BrowserSession and NMT ExploreArchiveSource/
+ArchiveFileSystemBase can finalize disposal state before cleanup succeeds. Earlier
+retry descriptions do not establish end-to-end root recovery. The next canonical
+Shared repair and consumer adoption must test the actual failing archive chain.
+
+Local evidence: `script-session-source-manifest.json` records eighteen source
+hashes and three payload hashes; `script-source-portable-final.log`,
+`script-source-windows-verified.log` and `script-source-focused-final.log` hold the
+final checks. Initial logs remain for their recorded source. Static WinUI review
+covered worker dispatch, snapshot guards, export admission and retirement; it does
+not establish interaction acceptance. No desktop, WSL, backups, copies or publication.
+
 ## Next work
 
-Adopt script source/presentation ownership deliberately, preserving the current
-DDX/BON/ZIP/CUT archive coverage. Continue remaining common operation and native
-scene adoption against its fidelity gates. Advanced AWE animation and deferred
+Repair root source cleanup retries in canonical Shared and the NMT archive adapter,
+then deliberately adopt the tested pin. Continue structured script presentation,
+remaining common operations and native scenes. Advanced AWE animation and deferred
 GUI/quality/platform/release checks remain independent open work. The four original
 staged deletions and unrelated source/research/README edits remain preserved.
 This checkpoint does not complete NMT or the six-milestone program.
