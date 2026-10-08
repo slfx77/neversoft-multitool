@@ -820,3 +820,18 @@ and remaining GUI cancellation/format/quality/release gaps remain in
 [the component receipt](../../Multitool.Shared/docs/validation/nmt-audio-batch-20261008.md).
 STR/VID CLI adoption is the next separate candidate; the Audio Windows payload
 predates it. Original staging and unrelated source remain preserved.
+
+## Video batch and lifetime adoption - October 8, 2026
+
+`8b14330b` adopts Shared sequential execution in STR/VID commands; `523e6e6b`
+adopts Shared owned jobs and retryable input cleanup in the Video pane. Shared
+remains exactly `a09315f7`. All 34 focused cases pass; Full portable933/0,
+Windows346/0 with no introduced findings. Existing diagnostic debt remains.
+Actual CLI and GUI conversion of the tiny synthetic VID1 produce the same
+3037-byte MP4, all 60 frames, 16x16, two seconds. Source/check/OK row survive
+Settings; normal GUI closure exits0 with empty stderr. The duplicate output was
+removed after comparison. This is operation integration, not game-video parity.
+Cramped Video columns, loaded cancellation and broader gates remain open in
+[the receipt](../../Multitool.Shared/docs/validation/nmt-video-batch-20261008.md).
+Texture export dispatch is the next separate candidate; staging and unrelated
+source remain preserved.
