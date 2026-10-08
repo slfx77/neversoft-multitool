@@ -28,6 +28,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private BrowserSnapshot? _conversionSnapshot;
     private bool _sourceReady;
     private Task? _disposeTask;
+    private Task? _presentationDisposal;
     private bool _disposed;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
@@ -100,11 +101,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Initiates retained shutdown for legacy synchronous owners and reports asynchronous failures.</summary>
     public void Dispose() => _ = DisposeAndReportAsync();
 
-    /// <summary>Stops media immediately and drains conversion work and accepted browser preference writes once.</summary>
-    /// <returns>The retained cleanup task awaited by the window owner.</returns>
+    /// <summary>Stops media and drains conversion work, allowing failed conversion-source releases to be retried.</summary>
+    /// <returns>The shared cleanup attempt; successful presentation teardown is never repeated.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_disposeTask is null)
+        if (_disposeTask is null || _disposeTask.IsFaulted || _disposeTask.IsCanceled)
         {
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
@@ -134,9 +135,33 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video browser shutdown failed: {0}", exception); }
     }
 
-    /// <summary>Detaches native observers, stops playback and cancels conversion before draining jobs and browser settings.</summary>
-    /// <returns>Completion after accepted conversions release their source leases and queued workflow writes finish.</returns>
+    /// <summary>Retries conversion input cleanup while preserving the original one-time presentation retirement result.</summary>
+    /// <returns>Completion after both independent owners settle, retaining either failure.</returns>
     private async Task DisposeCoreAsync()
+    {
+        var conversionDisposal = DisposeOwnerAsync(_conversionController);
+        _presentationDisposal ??= DisposePresentationAsync();
+        List<Exception> failures = [];
+        foreach (var disposal in new[] { conversionDisposal, _presentationDisposal })
+        {
+            try
+            {
+                await disposal;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        if (failures.Count != 0)
+        {
+            throw new AggregateException("Video browser shutdown failed.", failures);
+        }
+    }
+
+    /// <summary>Detaches observers and retires preview, browser settings and native controls exactly once.</summary>
+    /// <returns>The retained teardown result; unrelated child failures remain observable on every shutdown retry.</returns>
+    private async Task DisposePresentationAsync()
     {
         if (_disposed)
         {
@@ -148,7 +173,6 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _browser.PreviewRequested -= OnBrowserPreviewRequested;
         VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
         var previewDisposal = DisposeOwnerAsync(_previewController);
-        var conversionDisposal = DisposeOwnerAsync(_conversionController);
         var browserDisposal = DisposeOwnerAsync(_browser);
         var failures = new List<Exception>();
         try
@@ -161,7 +185,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
         }
         catch (Exception exception) { failures.Add(exception); }
-        foreach (var disposal in new[] { previewDisposal, conversionDisposal, browserDisposal })
+        foreach (var disposal in new[] { previewDisposal, browserDisposal })
         {
             try { await disposal; }
             catch (Exception exception) { failures.Add(exception); }
@@ -467,14 +491,21 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         {
             return;
         }
-        await _conversionController.ConvertAsync(
-            _items,
-            _outputDir,
-            DispatcherQueue,
-            ConvertButton,
-            CancelButton,
-            ConversionProgress,
-            _conversionSnapshot);
+        try
+        {
+            await _conversionController.ConvertAsync(
+                _items,
+                _outputDir,
+                DispatcherQueue,
+                ConvertButton,
+                CancelButton,
+                ConversionProgress,
+                _conversionSnapshot);
+        }
+        catch (Exception error)
+        {
+            ReportConversionFailure(error);
+        }
     }
 
     /// <summary>Requests cancellation through the existing conversion controller.</summary>
@@ -482,7 +513,29 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="e">The native activation notification.</param>
     private async void CancelButton_Click(object sender, RoutedEventArgs e)
     {
-        await _conversionController.CancelAsync();
+        if (_disposed)
+        {
+            return;
+        }
+        try
+        {
+            await _conversionController.CancelAsync();
+        }
+        catch (Exception error)
+        {
+            ReportConversionFailure(error);
+        }
+    }
+
+    /// <summary>Observes faulted conversion and cancellation events without touching retired controls or deleting outputs.</summary>
+    /// <param name="error">The original processing, callback or source-release failure.</param>
+    private void ReportConversionFailure(Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Video conversion failed: {0}", error);
+        if (!_disposed)
+        {
+            MainWindow.Instance?.SetStatus($"Video conversion failed: {error.Message}");
+        }
     }
 
     /// <summary>Passes explicit browser focus to the existing video preparation and native playback pipeline.</summary>

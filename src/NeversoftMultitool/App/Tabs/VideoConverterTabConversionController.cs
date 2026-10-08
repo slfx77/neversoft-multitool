@@ -1,8 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Browsing;
@@ -14,18 +14,103 @@ namespace NeversoftMultitool;
 /// <remarks>Entry points run on the pane's UI thread. Archive entries must belong to the retained Explore source.</remarks>
 internal sealed class VideoConverterTabConversionController : IDisposable, IAsyncDisposable
 {
-    private readonly OperationCoordinator _operations = new();
-    private Task _activeTask = Task.CompletedTask;
+    private readonly OwnedSequentialJob<VideoConversionRequest, SfdConvertResult> _jobs =
+        new(new VideoConverterTabConversionOperation());
+    private readonly HashSet<IAsyncDisposable> _failedInputOwners = [];
+    // Shared owns processing, tokens and result accounting. This task also encloses caller-side
+    // UI setup, terminal row reconciliation and retention of any failed source-release handle.
+    private Task _actionTask = Task.CompletedTask;
+    private Task? _disposal;
+    private bool _jobDrainObserved;
+    private bool _disposed;
+    private bool _cancellationRequested;
 
     /// <summary>Stops publication and requests cancellation without disposing resources still used by the worker.</summary>
-    public void Dispose() => _operations.Dispose();
+    public void Dispose() => _ = ObserveDisposalAsync();
 
-    /// <summary>Cancels the exact owned job and waits for converters, source leases and UI cleanup to finish.</summary>
-    /// <returns>The retained execution task, including any unexpected converter failure.</returns>
-    public async ValueTask DisposeAsync()
+    /// <summary>Closes admission, drains the complete action and retries retained failed source releases.</summary>
+    /// <returns>The shared attempt; later calls retry failed cleanup without replaying completed processing.</returns>
+    public ValueTask DisposeAsync()
     {
-        try { Dispose(); }
-        finally { await _activeTask; }
+        if (_disposal is null || _disposal.IsFaulted || _disposal.IsCanceled)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposal = completion.Task;
+            _disposed = true;
+            _cancellationRequested = true;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposal);
+    }
+
+    /// <summary>Observes asynchronous retirement for the synchronous compatibility entry point.</summary>
+    /// <returns>Completion after shutdown diagnostics have been recorded.</returns>
+    private async Task ObserveDisposalAsync()
+    {
+        try
+        {
+            await DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError("Video conversion retirement failed: {0}", error);
+        }
+    }
+
+    /// <summary>Reports drain errors before allowing later attempts to retry only the still-owned source handles.</summary>
+    /// <param name="completion">The attempt published before cancellation or cleanup can reenter.</param>
+    /// <returns>Completion after every retained input owner has received a release attempt.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        List<Exception> failures = [];
+        if (!_jobDrainObserved)
+        {
+            var actionTask = _actionTask;
+            var jobs = _jobs.DisposeAsync().AsTask();
+            var drain = Task.WhenAll(jobs, actionTask);
+            try
+            {
+                await drain;
+            }
+            catch (Exception error)
+            {
+                if (drain.Exception is { } aggregate)
+                {
+                    failures.AddRange(aggregate.InnerExceptions);
+                }
+                else
+                {
+                    failures.Add(error);
+                }
+            }
+            finally
+            {
+                // OwnedSequentialJob reports cancellation/cleanup errors only after actual drainage.
+                // Their handles are retained by the completed action; do not replay its historical fault.
+                _jobDrainObserved = true;
+                _actionTask = Task.CompletedTask;
+            }
+        }
+        foreach (var owner in _failedInputOwners.ToArray())
+        {
+            try
+            {
+                await owner.DisposeAsync();
+                _failedInputOwners.Remove(owner);
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        if (failures.Count == 0)
+        {
+            completion.TrySetResult();
+        }
+        else
+        {
+            completion.TrySetException(new AggregateException("Video conversion retirement failed.", failures));
+        }
     }
 
     /// <summary>Captures checked rows once and starts a job only after the prior job has finished unwinding.</summary>
@@ -40,9 +125,13 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     public Task ConvertAsync(IReadOnlyList<SfdFileEntry> entries, string outputDir, DispatcherQueue dispatcher,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot = null)
     {
-        if (!_activeTask.IsCompleted)
+        if (_disposed)
         {
-            return _activeTask;
+            return Task.CompletedTask;
+        }
+        if (!_actionTask.IsCompleted)
+        {
+            return _actionTask;
         }
         if (entries.Count == 0 || string.IsNullOrEmpty(outputDir))
         {
@@ -55,9 +144,11 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             return Task.CompletedTask;
         }
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _activeTask = completion.Task;
-        _ = FinishAsync(RunAsync(items, outputDir, dispatcher, convertButton, cancelButton, conversionProgress, snapshot), completion);
-        return _activeTask;
+        _actionTask = completion.Task;
+        _cancellationRequested = false;
+        _ = FinishAsync(RunAsync(completion.Task, items, outputDir, dispatcher, convertButton, cancelButton,
+            conversionProgress, snapshot), completion);
+        return completion.Task;
     }
 
     /// <summary>Completes the task published before any row notification can reenter conversion or shutdown.</summary>
@@ -71,19 +162,27 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             await execution.ConfigureAwait(false);
             completion.TrySetResult();
         }
-        catch (OperationCanceledException exception) { completion.TrySetCanceled(exception.CancellationToken); }
-        catch (Exception exception) { completion.TrySetException(exception); }
+        catch (OperationCanceledException exception)
+        {
+            completion.TrySetCanceled(exception.CancellationToken);
+        }
+        catch (Exception exception)
+        {
+            completion.TrySetException(exception);
+        }
     }
 
     /// <summary>Requests cancellation and keeps the conversion controls busy until the worker has actually stopped.</summary>
     /// <returns>Completion of the current job's cancellation and cleanup.</returns>
     public Task CancelAsync()
     {
-        _operations.CancelCurrent();
-        return _activeTask;
+        _cancellationRequested = true;
+        _jobs.Cancel();
+        return _actionTask;
     }
 
     /// <summary>Runs shared execution with immutable plans, inline observations and one independently retained source lease.</summary>
+    /// <param name="actionTask">The complete caller continuation published before row notifications can reenter.</param>
     /// <param name="items">The accepted checked rows in stable source order.</param>
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="dispatcher">The native dispatcher used only for guarded, small UI mutations.</param>
@@ -92,24 +191,24 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <param name="conversionProgress">The native batch progress display.</param>
     /// <param name="snapshot">The actual source owner; its browsing token is not linked to this independent job.</param>
     /// <returns>Completion after the worker and all source ownership have ended.</returns>
-    private async Task RunAsync(SfdFileEntry[] items, string outputDir, DispatcherQueue dispatcher,
+    private async Task RunAsync(Task actionTask, SfdFileEntry[] items, string outputDir, DispatcherQueue dispatcher,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot)
     {
-        await using var sourceLease = snapshot?.AcquireLease();
-        foreach (var item in items)
-        {
-            if (item.Source is ArchiveAssetSource archiveEntry
-                && (snapshot?.Source is not ExploreArchiveSource owner || !owner.Owns(archiveEntry)))
-            {
-                throw new InvalidOperationException("An archive conversion must retain the source that owns its entry.");
-            }
-        }
-        var operation = _operations.Begin();
-        var token = operation.Token;
+        BrowserLease? sourceLease = null;
         var completedIndex = -1;
-        var completedItems = new List<SequentialOperationItemResult<VideoConversionRequest, SfdConvertResult>>();
+        OperationJobResult<VideoConversionRequest, SfdConvertResult>? result = null;
+        List<Exception> failures = [];
         try
         {
+            sourceLease = snapshot?.AcquireLease();
+            foreach (var item in items)
+            {
+                if (item.Source is ArchiveAssetSource archiveEntry
+                    && (snapshot?.Source is not ExploreArchiveSource owner || !owner.Owns(archiveEntry)))
+                {
+                    throw new InvalidOperationException("An archive conversion must retain the source that owns its entry.");
+                }
+            }
             foreach (var entry in items)
             {
                 entry.Status = ExtractionStatus.Pending;
@@ -127,14 +226,11 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                 items.Select((entry, index) => new VideoConversionRequest(entry.Source, entry.FileName,
                     entry.RelativePath, outputDir, outputStems[index], new VideoConversionProgress(progress =>
                     {
-                        operation.TryApplyUnlessCancellationRequested(() =>
+                        if (CanPublishProgress(actionTask) && Volatile.Read(ref completedIndex) < index)
                         {
-                            if (Volatile.Read(ref completedIndex) < index)
-                            {
-                                scope.Report((index + progress) / items.Length);
-                            }
-                        });
-                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
+                            scope.Report((index + progress) / items.Length);
+                        }
+                        dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                         {
                             if (Volatile.Read(ref completedIndex) < index)
                             {
@@ -142,52 +238,159 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                             }
                         }));
                     }))),
-                starting: (index, _) => dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
+                starting: (index, _) => dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                     items[index].Status = ExtractionStatus.Processing)),
                 completed: completed =>
                 {
-                    completedItems.Add(completed);
                     Volatile.Write(ref completedIndex, completed.Index);
-                    operation.TryApplyUnlessCancellationRequested(() => scope.Report(completed.Index + 1, items.Length));
-                    dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
+                    if (CanPublishProgress(actionTask))
+                    {
+                        scope.Report(completed.Index + 1, items.Length);
+                    }
+                    dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                     {
                         items[completed.Index].Status = completed.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
                         conversionProgress.Value = Math.Max(conversionProgress.Value,
                             (double)(completed.Index + 1) / items.Length * 100);
                     }));
                 });
-            var registry = VideoConversionOperations.Create();
-            var results = await Task.Run(() => registry.ExecuteAsync<
-                SequentialOperationRequest<VideoConversionRequest, SfdConvertResult>,
-                IReadOnlyList<SequentialOperationItemResult<VideoConversionRequest, SfdConvertResult>>>(
-                VideoConversionOperations.BatchId, request, token), token);
-            operation.TryApplyUnlessCancellationRequested(() =>
+            if (_disposed || _cancellationRequested)
             {
-                conversionProgress.Value = 100;
-                MainWindow.Instance?.SetStatus(
-                    $"Converted {results.Count(static result => result.Result.Success)}/{items.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
-            });
+                ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus("Conversion cancelled"));
+            }
+            else
+            {
+                // Conversion retains its captured input independently of later browsing cancellation.
+                var execution = _jobs.RunAsync(request, sourceLease, CancellationToken.None);
+                sourceLease = null; // Successful admission transfers this exact lease to Shared.
+                result = await execution;
+                if (result.FailedInputOwner is { } failedOwner)
+                {
+                    _failedInputOwners.Add(failedOwner);
+                }
+                ThrowIfFailed(result);
+                if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
+                {
+                    ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus("Conversion cancelled"));
+                }
+                else
+                {
+                    ApplyTerminal(actionTask, () =>
+                    {
+                        conversionProgress.Value = 100;
+                        MainWindow.Instance?.SetStatus(
+                            $"Converted {result.Results.Count(static item => item.Result.Success)}/{items.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                    });
+                }
+            }
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (Exception error)
         {
-            operation.TryApply(() => MainWindow.Instance?.SetStatus("Conversion cancelled"));
+            failures.Add(error);
         }
         finally
         {
-            // The worker has terminated. Reconcile delivered results even when queued callbacks have not run.
-            operation.Complete(() =>
+            try
             {
-                foreach (var entry in items)
+                // Replay Shared accounting, including normal returns before cancellation skipped the observer.
+                ApplyTerminal(actionTask, () =>
                 {
-                    entry.Status = ExtractionStatus.Pending;
-                }
-                foreach (var completed in completedItems)
+                    foreach (var entry in items)
+                    {
+                        entry.Status = ExtractionStatus.Pending;
+                    }
+                    if (result is not null)
+                    {
+                        foreach (var completed in result.Results)
+                        {
+                            items[completed.Index].Status = completed.Result.Success
+                                ? ExtractionStatus.Done : ExtractionStatus.Error;
+                        }
+                    }
+                    cancelButton.Visibility = Visibility.Collapsed;
+                    convertButton.Visibility = Visibility.Visible;
+                });
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+            if (sourceLease is not null)
+            {
+                try
                 {
-                    items[completed.Index].Status = completed.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                    await sourceLease.DisposeAsync();
                 }
-                cancelButton.Visibility = Visibility.Collapsed;
-                convertButton.Visibility = Visibility.Visible;
-            });
+                catch (Exception error)
+                {
+                    _failedInputOwners.Add(sourceLease);
+                    failures.Add(error);
+                }
+            }
+        }
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Video conversion and cleanup failed.", failures);
+        }
+    }
+
+    /// <summary>Rejects worker and queued progress after cancellation, retirement or replacement of the caller action.</summary>
+    /// <param name="actionTask">The exact action that owns the progress callback.</param>
+    /// <returns>Whether the active processing job may still publish progress.</returns>
+    private bool CanPublishProgress(Task actionTask) => !Volatile.Read(ref _disposed)
+        && !Volatile.Read(ref _cancellationRequested) && !actionTask.IsCompleted
+        && ReferenceEquals(Volatile.Read(ref _actionTask), actionTask) && _jobs.IsRunning;
+
+    /// <summary>Revalidates queued native row updates on the owning UI context.</summary>
+    /// <param name="actionTask">The action that queued the update.</param>
+    /// <param name="mutation">The original progress or status update.</param>
+    private void ApplyProgress(Task actionTask, Action mutation)
+    {
+        if (CanPublishProgress(actionTask))
+        {
+            mutation();
+        }
+    }
+
+    /// <summary>Reconciles the captured action even after user cancellation, while rejecting disposed presentation.</summary>
+    /// <param name="actionTask">The exact complete caller action.</param>
+    /// <param name="mutation">The existing final row or control update.</param>
+    private void ApplyTerminal(Task actionTask, Action mutation)
+    {
+        if (!_disposed && ReferenceEquals(_actionTask, actionTask))
+        {
+            mutation();
+        }
+    }
+
+    /// <summary>Reports original job failures without discarding confirmed results or the returned input owner.</summary>
+    /// <param name="result">Shared terminal accounting, after processing and input release were attempted.</param>
+    private static void ThrowIfFailed(OperationJobResult<VideoConversionRequest, SfdConvertResult> result)
+    {
+        List<Exception> failures = [.. result.PresentationFailures];
+        if (result.ExecutionFailure is { } executionFailure)
+        {
+            failures.Add(executionFailure);
+        }
+        if (result.CancellationFailure is { } cancellationFailure)
+        {
+            failures.Add(cancellationFailure);
+        }
+        if (result.CleanupFailure is { } cleanupFailure)
+        {
+            failures.Add(cleanupFailure);
+        }
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        }
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Video conversion job failed.", failures);
         }
     }
 }
