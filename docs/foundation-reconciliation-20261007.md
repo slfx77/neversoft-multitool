@@ -213,11 +213,49 @@ corrected, with their original logs retained. Current compact evidence is
 `str-shared-test-build-final.log`, `str-shared-windows-final.log`, and
 `str-shared-focused-final.log` in the same local reconciliation directory.
 
+## VID1 custom codec and shared playback - October 8
+
+Runtime `f1144d1e` routes VID1 through the same Windows-first, optional FFmpeg and
+application-codec chain as STR. Shared owns playback, seek commands, transport,
+native sample delivery and retirement. The private GUI player and seek coordinator
+are removed; the standalone legacy `Vid1MediaSource` remains for comparison until
+native interaction passes. The Shared pin remains `00d66df3`.
+
+The adapter preserves original filename variants, emission-order pixels and
+timestamps, seek anchors, last-good-frame recovery and PCM alignment. Normal video
+uses the existing 24-frame queue and 32 slots. Six queued frames or 500 ms release
+startup readiness; short streams can finish earlier. A 128 MiB output-pool and
+recovery-image limit reduces capacity for larger frames without resizing them.
+Codec reference planes, anchors, compressed input and PCM are separate allocations.
+Options are captured once per provider so related decoder reopens agree.
+
+Original source references, archive stages, cursors and leases remain retained
+until decoded work and copied samples drain. Cancellation drains the prefetch
+worker. Present but unavailable audio tracks are explicitly described. Existing
+whole-file compressed video, first-track PCM and synchronous audio preparation
+remain limitations; no complete streaming or prompt audio cancellation is claimed.
+
+| Check | Result |
+| --- | --- |
+| Full portable application/test build | 928 warnings/0 errors; final test-only build 617/0 |
+| Full Windows x64 application build | 323 warnings/0 errors; no new diagnostics versus the preceding STR checkpoint |
+| Focused portable tests | 56 pass, zero fail or skipped; final run 12.696 seconds |
+| Real fixture | `atvi.vid` provider admission/audio catalog and frame/seek comparisons pass; all three original explicit seek regressions pass |
+| Lifetime and buffering | Controlled preroll deadline, bounded actual slot reuse, recovery, cancellation, seeks and copied-sample/source retirement pass |
+| Interactive native playback | Open: first-frame cadence, pause/seek, tracks, replacement, departure and shutdown |
+
+Seven introduced findings from the first build were fixed. The original build and
+first test run remain in the bounded evidence directory. `vid-source-manifest.json`
+records eleven source hashes and three DLL hashes; final logs are
+`vid-shared-portable-final.log`, `vid-shared-test-build-final.log`,
+`vid-shared-windows-build.log` and `vid-shared-focused-final.log`.
+No GUI launch/input, WSL, backups, payload copies or public publication occurred.
+
 ## Next work
 
-Migrate VID1 through Shared while preserving its startup queue, preroll and seek
-behavior. Continue remaining browser composition, executable operation consolidation
-and native scene adoption. Whole-XA/game decoding, broader fidelity, interactive
+Continue remaining bitmap/browser source lifetime and presentation adoption,
+shared executable operations and native scenes. VID1's GUI and streaming gaps
+remain explicit alongside the existing STR gaps. Whole-XA/game decoding, broader fidelity, interactive
 acceptance, repository quality and release readiness remain open.
 
 No desktop windows/input, WSL startup, backup generation, payload copy or public
