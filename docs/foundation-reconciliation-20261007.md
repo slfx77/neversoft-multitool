@@ -687,3 +687,19 @@ Remaining Models/Levels browser adoption, external animation-catalog cleanup ret
 full fidelity, GUI export confirmation, quality and release acceptance remain open.
 No new fixture/payload copies, WSL, backup or publication. Original staging and
 unrelated source remain preserved.
+
+## Animation archive cleanup — October 8, 2026
+
+Runtime `59ee2504` retains exact Shared `72292476`. External animation discovery,
+preview and export now use Shared asynchronous input ownership. Failed root or
+final-lease cleanup retains the same resources for retry; cancellation drains the
+scanner, and pane shutdown includes caller-side preview lease release.
+
+All 28 focused cases pass; one existing explicit THAW corpus sweep was not run.
+Final Full Windows build is 348 warnings/0 errors. Portable Full initially 940/0;
+corrected test-only rebuild 622/0, with no final component diagnostics. Prior
+findings remain in the logs. No new GUI acceptance or full migration completion is
+claimed. The four original staged deletions and unrelated changes are preserved.
+
+[Shared component receipt](../../Multitool.Shared/docs/validation/nmt-animation-retirement-20261008.md)
+records source/payload hashes, scope and the next Models/Levels browser component.
