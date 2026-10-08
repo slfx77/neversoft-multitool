@@ -1,10 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using NeversoftMultitool.CLI;
-using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool;
 
@@ -12,59 +12,63 @@ namespace NeversoftMultitool;
 /// <remarks>Entry points run on the pane's UI thread; dispatcher callbacks publish only for the current job.</remarks>
 internal sealed class AudioConverterTabConversionController : IAsyncDisposable
 {
-    private readonly OperationCoordinator _operations = new();
-    private Task _activeTask = Task.CompletedTask;
+    private readonly OwnedSequentialJob<AudioConverterTabConversionInput, AudioConvertResult> _jobs =
+        new(new AudioConverterTabConversionOperation());
+    // Shared owns processing and accounting. This task encloses the caller's UI setup and terminal
+    // reconciliation as well, so the pane retains its existing source leases until both have drained.
+    private Task _actionTask = Task.CompletedTask;
+    private bool _cancellationRequested;
     private bool _disposed;
 
     /// <summary>Closes admission, cancels the current job and waits for decoder work and cleanup.</summary>
     /// <returns>Completion after the captured job has released its cancellation source.</returns>
     public async ValueTask DisposeAsync()
     {
-        var activeTask = _activeTask;
+        var actionTask = _actionTask;
         _disposed = true;
-        try
-        {
-            _operations.Dispose();
-        }
-        finally
-        {
-            await DrainCapturedJobAsync(activeTask);
-        }
+        _cancellationRequested = true;
+        var jobDrain = _jobs.DisposeAsync().AsTask();
+        await Task.WhenAll(jobDrain, DrainCapturedActionAsync(actionTask));
     }
 
     /// <summary>Requests cancellation without releasing resources still used by the conversion worker.</summary>
     /// <remarks>Source owners must await <see cref="CancelAndDrainAsync"/> before releasing archive or decoder state.</remarks>
-    internal void CancelCurrent() => _operations.CancelCurrent();
+    internal void CancelCurrent()
+    {
+        // Also fence a reentrant request during UI setup, before Shared job admission.
+        _cancellationRequested = true;
+        _jobs.Cancel();
+    }
 
     /// <summary>Cancels exactly the admitted job and waits for its complete execution and cleanup.</summary>
     /// <returns>The captured job's terminal state, including unexpected converter failures.</returns>
     public async Task CancelAndDrainAsync()
     {
-        var activeTask = _activeTask;
+        var actionTask = _actionTask;
         try
         {
-            _operations.CancelCurrent();
+            CancelCurrent();
         }
         finally
         {
-            await DrainCapturedJobAsync(activeTask);
+            await DrainCapturedActionAsync(actionTask);
         }
     }
 
-    /// <summary>Observes one terminal job without leaving its old failure attached to future source resets.</summary>
-    /// <param name="activeTask">The exact execution captured before cancellation or disposal.</param>
-    /// <returns>The captured execution's original terminal state; later resets can retry resource cleanup independently.</returns>
-    private async Task DrainCapturedJobAsync(Task activeTask)
+    /// <summary>Drains terminal UI work without leaving an old action failure attached to future source resets.</summary>
+    /// <param name="actionTask">The complete caller continuation captured before cancellation or disposal.</param>
+    /// <returns>The original terminal state; later resets can retry source cleanup independently.</returns>
+    private async Task DrainCapturedActionAsync(Task actionTask)
     {
         try
         {
-            await activeTask;
+            await actionTask;
         }
         finally
         {
-            if (ReferenceEquals(_activeTask, activeTask) && activeTask.IsCompleted)
+            if (ReferenceEquals(_actionTask, actionTask) && actionTask.IsCompleted)
             {
-                _activeTask = Task.CompletedTask;
+                _actionTask = Task.CompletedTask;
             }
         }
     }
@@ -91,9 +95,9 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         {
             return Task.CompletedTask;
         }
-        if (!_activeTask.IsCompleted)
+        if (!_actionTask.IsCompleted)
         {
-            return _activeTask;
+            return _actionTask;
         }
         if (parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
         {
@@ -103,8 +107,9 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         var entries = parentFiles.ToArray();
         var midiOptions = MidiRenderOptions.FromSettings();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _activeTask = completion.Task;
-        _ = FinishAsync(RunAsync(entries, outputDir, vabSampleRate, midiOptions, dispatcher,
+        _actionTask = completion.Task;
+        _cancellationRequested = false;
+        _ = FinishAsync(RunAsync(completion.Task, entries, outputDir, vabSampleRate, midiOptions, dispatcher,
             convertButton, cancelButton, conversionProgress), completion);
         return completion.Task;
     }
@@ -130,7 +135,8 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         }
     }
 
-    /// <summary>Runs the captured batch and keeps its cancellation source alive through the terminal UI cleanup.</summary>
+    /// <summary>Adapts captured rows to Shared execution and reconciles its confirmed results on the owning UI thread.</summary>
+    /// <param name="actionTask">The full caller continuation published before row notifications can reenter.</param>
     /// <param name="entries">The captured original rows.</param>
     /// <param name="outputDir">The captured output directory.</param>
     /// <param name="vabSampleRate">The captured VAB sample rate.</param>
@@ -140,14 +146,11 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="cancelButton">The cancellation control hidden after the worker stops.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
     /// <returns>Completion after converters and terminal cleanup have finished.</returns>
-    private async Task RunAsync(AudioFileEntry[] entries, string outputDir, int vabSampleRate,
+    private async Task RunAsync(Task actionTask, AudioFileEntry[] entries, string outputDir, int vabSampleRate,
         MidiRenderOptions midiOptions, DispatcherQueue dispatcher, Button convertButton,
         Button cancelButton, ProgressBar conversionProgress)
     {
-        var operation = _operations.Begin();
-        var token = operation.Token;
-        var completed = new List<(AudioFileEntry Entry, int Samples, string? Details, ExtractionStatus Status)>();
-        var filesProcessed = 0;
+        OperationJobResult<AudioConverterTabConversionInput, AudioConvertResult>? result = null;
         var totalFiles = entries.Length;
         var stopwatch = Stopwatch.StartNew();
 
@@ -166,133 +169,143 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             var outputStems = AudioOutputStemPlanner.Plan(entries
                 .Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());
 
-            await Task.Run(() =>
+            if (_disposed || _cancellationRequested)
             {
-                var midiOutputs = entries.Select((entry, index) => (entry, index))
-                    .Where(item => item.entry.AudioFormat == "MIDI")
-                    .SelectMany(item => new[]
-                    {
-                        Path.Combine(outputDir, outputStems[item.index] + ".wav"),
-                        Path.Combine(outputDir, outputStems[item.index] + ".json")
-                    }).ToArray();
-                if (midiOutputs.Length > 0)
+                ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus(
+                    "Conversion cancelled; completed outputs were retained."));
+                return;
+            }
+
+            var batch = new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems);
+            var inputs = entries.Select((entry, index) => new AudioConverterTabConversionInput(batch, index, () =>
+                dispatcher.TryEnqueue(() => ApplyProgress(actionTask,
+                    () => entry.Status = ExtractionStatus.Processing))));
+            var request = new SequentialOperationRequest<AudioConverterTabConversionInput, AudioConvertResult>(inputs,
+                completed: item =>
                 {
-                    MidiAudio.Preflight(entries.Select(entry => entry.Source), midiOutputs, midiOptions, token);
-                }
-
-                var smafOutputs = entries.Select((entry, index) => (entry, index))
-                    .Where(item => item.entry.AudioFormat == "SMAF")
-                    .SelectMany(item => new[]
+                    var processed = item.Index + 1;
+                    scope.Report(processed, totalFiles);
+                    dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                     {
-                        Path.Combine(outputDir, outputStems[item.index] + ".wav"),
-                        Path.Combine(outputDir, outputStems[item.index] + ".json")
-                    }).ToArray();
-                if (smafOutputs.Length > 0)
-                {
-                    SmafAudio.Preflight(entries.Select(entry => entry.Source), smafOutputs, token);
-                }
-
-                NokiaOtaOutputProtection.Preflight(entries.Select(entry => entry.Source),
-                    entries.Select((entry, index) => (entry, index)).Where(item => item.entry.AudioFormat == "OTA")
-                        .Select(item => Path.Combine(outputDir, outputStems[item.index] + ".wav")), token);
-                for (var entryIndex = 0; entryIndex < entries.Length; entryIndex++)
-                {
-                    token.ThrowIfCancellationRequested();
-
-                    var entry = entries[entryIndex];
-                    dispatcher.TryEnqueue(() =>
-                    {
-                        operation.TryApplyUnlessCancellationRequested(() =>
-                            entry.Status = ExtractionStatus.Processing);
-                    });
-
-                    try
-                    {
-                        var result = AudioConverterTabOperations.ConvertFile(
-                            entry,
-                            outputDir,
-                            vabSampleRate,
-                            outputStems[entryIndex],
-                            midiOptions,
-                            token);
-                        var status = (result.Skipped, result.Success) switch
-                        {
-                            (true, _) => ExtractionStatus.Skipped,
-                            (_, true) => ExtractionStatus.Done,
-                            _ => ExtractionStatus.Error
-                        };
-                        var details = result.ErrorMessage ?? result.Notice;
-                        completed.Add((entry, result.SamplesWritten, details, status));
-                        token.ThrowIfCancellationRequested();
-
-                        var processed = Interlocked.Increment(ref filesProcessed);
-                        scope.Report(processed, totalFiles);
-                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
-                        {
-                            entry.SampleCount = result.SamplesWritten;
-                            entry.Details = details;
-                            entry.Status = status;
-                            conversionProgress.Value = (double)processed / totalFiles * 100;
-                        }));
-                    }
-                    catch (OperationCanceledException) when (token.IsCancellationRequested)
-                    {
-                        throw;
-                    }
-                    catch (Exception ex)
-                    {
-                        completed.Add((entry, 0, ex.Message, ExtractionStatus.Error));
-                        var processed = Interlocked.Increment(ref filesProcessed);
-                        scope.Report(processed, totalFiles);
-                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
-                        {
-                            entry.Details = ex.Message;
-                            entry.Status = ExtractionStatus.Error;
-                            conversionProgress.Value = (double)processed / totalFiles * 100;
-                        }));
-                    }
-                }
-            }, token);
+                        ApplyResult(item.Input.Entry, item.Result);
+                        conversionProgress.Value = (double)processed / totalFiles * 100;
+                    }));
+                });
+            // The pane already retains original sources until this complete action drains. No owner
+            // transfers to Shared, and a source reset continues to cancel this conversion policy.
+            result = await _jobs.RunAsync(request);
 
             stopwatch.Stop();
-            operation.TryApplyUnlessCancellationRequested(() =>
+            ThrowIfFailed(result);
+            if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
             {
-                conversionProgress.Value = 100;
-                MainWindow.Instance?.SetStatus(
-                    $"Converted {filesProcessed} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
-            });
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            operation.TryApply(() => MainWindow.Instance?.SetStatus(
-                "Conversion cancelled; completed outputs were retained."));
+                ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus(
+                    "Conversion cancelled; completed outputs were retained."));
+            }
+            else
+            {
+                ApplyTerminal(actionTask, () =>
+                {
+                    conversionProgress.Value = 100;
+                    MainWindow.Instance?.SetStatus(
+                        $"Converted {result.Results.Count} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                });
+            }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            operation.TryApplyUnlessCancellationRequested(() =>
+            if (!_cancellationRequested)
             {
-                foreach (var entry in entries)
+                ApplyTerminal(actionTask, () =>
                 {
-                    entry.Details = ex.Message;
-                    entry.Status = ExtractionStatus.Error;
-                }
-                MainWindow.Instance?.SetStatus($"Audio conversion failed: {ex.Message}");
-            });
+                    foreach (var entry in entries)
+                    {
+                        entry.Details = ex.Message;
+                        entry.Status = ExtractionStatus.Error;
+                    }
+                    MainWindow.Instance?.SetStatus($"Audio conversion failed: {ex.Message}");
+                });
+            }
         }
         finally
         {
-            operation.Complete(() =>
+            ApplyTerminal(actionTask, () =>
             {
                 // Reconcile completed items even if their dispatcher callbacks have not run yet.
-                foreach (var result in completed)
+                if (result is not null)
                 {
-                    result.Entry.SampleCount = result.Samples;
-                    result.Entry.Details = result.Details;
-                    result.Entry.Status = result.Status;
+                    foreach (var item in result.Results)
+                    {
+                        ApplyResult(item.Input.Entry, item.Result);
+                    }
                 }
                 cancelButton.Visibility = Visibility.Collapsed;
                 convertButton.Visibility = Visibility.Visible;
             });
+        }
+    }
+
+    /// <summary>Rejects queued progress after cancellation, worker retirement or a newer caller action.</summary>
+    /// <param name="actionTask">The exact caller action that queued the update.</param>
+    /// <param name="mutation">The original row or progress update.</param>
+    private void ApplyProgress(Task actionTask, Action mutation)
+    {
+        if (!_cancellationRequested && _jobs.IsRunning && !actionTask.IsCompleted)
+        {
+            ApplyTerminal(actionTask, mutation);
+        }
+    }
+
+    /// <summary>Allows final reconciliation after cancellation while rejecting retired or replaced presentation.</summary>
+    /// <param name="actionTask">The exact complete action that owns these controls.</param>
+    /// <param name="mutation">The existing terminal row or control update.</param>
+    private void ApplyTerminal(Task actionTask, Action mutation)
+    {
+        if (!_disposed && ReferenceEquals(_actionTask, actionTask))
+        {
+            mutation();
+        }
+    }
+
+    /// <summary>Preserves the application's existing result-to-row policy for both progress and terminal replay.</summary>
+    /// <param name="entry">The original captured parent row.</param>
+    /// <param name="result">The unchanged per-input decoder result retained by Shared accounting.</param>
+    private static void ApplyResult(AudioFileEntry entry, AudioConvertResult result)
+    {
+        entry.SampleCount = result.SamplesWritten;
+        entry.Details = result.ErrorMessage ?? result.Notice;
+        entry.Status = (result.Skipped, result.Success) switch
+        {
+            (true, _) => ExtractionStatus.Skipped,
+            (_, true) => ExtractionStatus.Done,
+            _ => ExtractionStatus.Error
+        };
+    }
+
+    /// <summary>Preserves execution failures and surfaces independent cancellation, cleanup and presentation failures.</summary>
+    /// <param name="result">The immutable terminal accounting returned after the Shared job retires.</param>
+    private static void ThrowIfFailed(OperationJobResult<AudioConverterTabConversionInput, AudioConvertResult> result)
+    {
+        List<Exception> failures = [.. result.PresentationFailures];
+        if (result.CancellationFailure is { } cancellationFailure)
+        {
+            failures.Add(cancellationFailure);
+        }
+        if (result.CleanupFailure is { } cleanupFailure)
+        {
+            failures.Add(cleanupFailure);
+        }
+        if (failures.Count > 0)
+        {
+            if (result.ExecutionFailure is { } executionFailure)
+            {
+                failures.Insert(0, executionFailure);
+            }
+            throw new AggregateException("Audio conversion job retirement failed.", failures);
+        }
+        if (result.ExecutionFailure is { } error)
+        {
+            ExceptionDispatchInfo.Capture(error).Throw();
         }
     }
 
