@@ -29,6 +29,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private bool _sourceReady;
     private Task? _disposeTask;
     private Task? _presentationDisposal;
+    private bool _playerDisposed;
+    private bool _roundedClipDisposed;
     private bool _disposed;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
@@ -135,12 +137,15 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video browser shutdown failed: {0}", exception); }
     }
 
-    /// <summary>Retries conversion input cleanup while preserving the original one-time presentation retirement result.</summary>
+    /// <summary>Retries failed conversion and presentation owners while retaining successful shutdown results.</summary>
     /// <returns>Completion after both independent owners settle, retaining either failure.</returns>
     private async Task DisposeCoreAsync()
     {
         var conversionDisposal = DisposeOwnerAsync(_conversionController);
-        _presentationDisposal ??= DisposePresentationAsync();
+        if (_presentationDisposal is null || _presentationDisposal.IsFaulted || _presentationDisposal.IsCanceled)
+        {
+            _presentationDisposal = DisposePresentationAsync();
+        }
         List<Exception> failures = [];
         foreach (var disposal in new[] { conversionDisposal, _presentationDisposal })
         {
@@ -159,30 +164,32 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Detaches observers and retires preview, browser settings and native controls exactly once.</summary>
-    /// <returns>The retained teardown result; unrelated child failures remain observable on every shutdown retry.</returns>
+    /// <summary>Detaches observers once and retries unfinished preview, browser and native-control retirement.</summary>
+    /// <returns>Completion after independent owners settle; the player stays alive while preview retirement fails.</returns>
     private async Task DisposePresentationAsync()
     {
-        if (_disposed)
+        if (!_disposed)
         {
-            return;
+            _disposed = true;
+            Loaded -= OnBrowserLoaded;
+            Unloaded -= VideoConverterTab_Unloaded;
+            _browser.PreviewRequested -= OnBrowserPreviewRequested;
+            VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
+            VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
         }
-
-        _disposed = true;
-        Loaded -= OnBrowserLoaded;
-        _browser.PreviewRequested -= OnBrowserPreviewRequested;
-        VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
         var previewDisposal = DisposeOwnerAsync(_previewController);
         var browserDisposal = DisposeOwnerAsync(_browser);
         var failures = new List<Exception>();
         try
         {
-            _roundedClip.Dispose();
-            Unloaded -= VideoConverterTab_Unloaded;
+            if (!_roundedClipDisposed)
+            {
+                _roundedClip.Dispose();
+                _roundedClipDisposed = true;
+            }
             _probeCts?.Cancel();
             _probeCts?.Dispose();
             _probeCts = null;
-            VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
         }
         catch (Exception exception) { failures.Add(exception); }
         foreach (var disposal in new[] { previewDisposal, browserDisposal })
@@ -190,8 +197,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             try { await disposal; }
             catch (Exception exception) { failures.Add(exception); }
         }
-        try { VideoPlayer.Dispose(); }
-        catch (Exception exception) { failures.Add(exception); }
+        if (previewDisposal.IsCompletedSuccessfully && !_playerDisposed)
+        {
+            try { VideoPlayer.Dispose(); _playerDisposed = true; }
+            catch (Exception exception) { failures.Add(exception); }
+        }
         if (failures.Count != 0)
         {
             throw new AggregateException("Video browser shutdown failed.", failures);

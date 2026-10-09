@@ -26,9 +26,12 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private readonly BrowserFilterController<VideoBrowserTile> _filter = new(SearchFields);
     private readonly List<VideoBrowserTile> _tiles = [];
     private readonly HashSet<VideoBrowserTile> _tileMembership = new(ReferenceEqualityComparer.Instance);
+    private readonly List<IAsyncDisposable> _retiringOwners = [];
     private LocalizationController? _localization;
     private VideoBrowserTile? _focused;
     private bool _disposed;
+    private bool _galleryDisposed;
+    private long _revision;
     private Task? _disposeTask;
     private Task _retirement = Task.CompletedTask;
     private ThumbnailLoader<SfdFileEntry>? _loader;
@@ -90,8 +93,12 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     internal async Task ReplaceItemsAsync(IEnumerable<SfdFileEntry> entries, BrowserSnapshot? snapshot = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        await ClearAsync();
-        if (_disposed) return;
+        var revision = ++_revision;
+        await ClearCoreAsync();
+        if (_disposed || revision != _revision)
+        {
+            return;
+        }
         snapshot?.CancellationToken.ThrowIfCancellationRequested();
         var items = entries.ToList();
         var references = new Dictionary<SfdFileEntry, AssetReference>(ReferenceEqualityComparer.Instance);
@@ -112,7 +119,9 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
                 var scale = _gallery.XamlRoot?.RasterizationScale ?? 1;
                 var pixels = Math.Clamp((int)Math.Ceiling(ThumbnailGallery.ThumbnailCellDips * scale),
                     1, Slfx77.Multitool.Media.Video.VideoPoster.MaximumDimension);
-                _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale);
+                _loader = new ThumbnailLoader<SfdFileEntry>(_gallery.DispatcherQueue, pixels, scale,
+                    inputOwner: _lease);
+                _lease = null;
                 _loader.BeginSession((entry, size, token) => references.TryGetValue(entry, out var reference)
                         ? ReadPoster(source, reference, size, options, cache, token) : null,
                     snapshot.CancellationToken);
@@ -181,48 +190,75 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _loader?.Request(video);
     }
 
-    /// <summary>Detaches tiles immediately, then drains all obsolete decoders before releasing their source leases.</summary>
-    /// <returns>Completion shared with overlapping source replacement and window shutdown.</returns>
+    /// <summary>Detaches tiles and retains each source owner until its dependent thumbnail work retires.</summary>
+    /// <returns>The active retirement attempt; later calls retry only unfinished owners after failure.</returns>
     internal Task ClearAsync()
     {
-        if (_disposed) return _retirement;
-        var loader = _loader;
-        var lease = _lease;
-        _loader = null;
-        _lease = null;
-        _focused = null;
-        _gallery.ItemsView.SelectedItem = null;
-        _filter.ReplaceItems([]);
-        foreach (var tile in _tiles) tile.Dispose();
-        _tiles.Clear();
-        _tileMembership.Clear();
-        _gallery.ResetScrollPositions();
-        if (loader is not null || lease is not null)
+        _revision++;
+        return ClearCoreAsync();
+    }
+
+    /// <summary>Detaches the current projection and shares cleanup without changing its caller's reserved revision.</summary>
+    /// <returns>The active retirement attempt, retaining failed source owners for retry.</returns>
+    private Task ClearCoreAsync()
+    {
+        if (_loader is { } loader)
         {
-            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _retirement = Task.WhenAll(_retirement, completion.Task);
-            _ = RetireSourceAsync(loader, lease, completion);
+            _retiringOwners.Add(loader);
+            _loader = null;
         }
+        if (_lease is { } lease)
+        {
+            _retiringOwners.Add(lease);
+            _lease = null;
+        }
+        if (!_disposed)
+        {
+            _focused = null;
+            _gallery.ItemsView.SelectedItem = null;
+            _filter.ReplaceItems([]);
+            foreach (var tile in _tiles) tile.Dispose();
+            _tiles.Clear();
+            _tileMembership.Clear();
+            _gallery.ResetScrollPositions();
+        }
+        if (!_retirement.IsCompleted)
+        {
+            return _retirement;
+        }
+        if (_retiringOwners.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _retirement = completion.Task;
+        _ = RetireOwnersAsync(completion);
         return _retirement;
     }
 
-    /// <summary>Retains the source even while an asynchronous decoder or filesystem operation is finishing.</summary>
-    /// <param name="loader">The detached source worker and bounded memory cache.</param>
-    /// <param name="lease">The source ownership released only after that worker stops.</param>
-    /// <param name="completion">The completion published before invoking any cancellation callbacks.</param>
-    /// <returns>Completion after worker and source cleanup have been reported to the retained owner.</returns>
-    private static async Task RetireSourceAsync(ThumbnailLoader<SfdFileEntry>? loader, BrowserLease? lease,
-        TaskCompletionSource completion)
+    /// <summary>Drains Shared loaders and untransferred leases, keeping failed owners reachable for retry.</summary>
+    /// <param name="completion">The attempt published before invoking cancellation or release callbacks.</param>
+    /// <returns>Completion after all detached owners finish or their retained failures are reported.</returns>
+    private async Task RetireOwnersAsync(TaskCompletionSource completion)
     {
         try
         {
-            try
+            while (_retiringOwners.Count > 0)
             {
-                if (loader is not null) await loader.DisposeAsync();
-            }
-            finally
-            {
-                if (lease is not null) await lease.DisposeAsync();
+                List<Exception> failures = [];
+                foreach (var owner in _retiringOwners.ToArray())
+                {
+                    try
+                    {
+                        await owner.DisposeAsync();
+                        _retiringOwners.Remove(owner);
+                    }
+                    catch (Exception error) { failures.Add(error); }
+                }
+                if (failures.Count > 0)
+                {
+                    throw new AggregateException("Video thumbnail retirement failed.", failures);
+                }
             }
             completion.TrySetResult();
         }
@@ -276,11 +312,14 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         foreach (var tile in _tiles) tile.SetDisplayCatalog(language.Catalog, shared);
     }
 
-    /// <summary>Detaches presentation immediately and drains accepted workflow-preference writes once.</summary>
-    /// <returns>The retained shutdown task; original operation entries remain caller-owned.</returns>
+    /// <summary>Closes admission once and shares a retryable thumbnail and settings retirement attempt.</summary>
+    /// <returns>The active or successful shutdown; failed owner releases can be retried.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_disposeTask is not null) return new(_disposeTask);
+        if (_disposeTask is { IsFaulted: false, IsCanceled: false })
+        {
+            return new(_disposeTask);
+        }
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposeTask = completion.Task;
         _ = CompleteDisposalAsync(completion);
@@ -296,25 +335,37 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         catch (Exception error) { completion.TrySetException(error); }
     }
 
-    /// <summary>Retires table observers before disposing its source projection and the native gallery.</summary>
-    /// <returns>Completion of queued toolbar preference writes.</returns>
+    /// <summary>Detaches observers once, retries unfinished owners, and closes the gallery after thumbnail drainage.</summary>
+    /// <returns>Completion or the collected thumbnail, settings and native-view cleanup failures.</returns>
     private async Task DisposeCoreAsync()
     {
         var retirement = ClearAsync();
-        _disposed = true;
-        _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
-        _toolbar.SearchChanged -= OnSearchChanged;
-        _gallery.ThumbnailRequested -= OnThumbnailRequested;
-        if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
-        _localization = null;
-        PreviewRequested = null;
-        FileTableBehavior.SetIsEnabled(_tableHost, false);
-        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);
-        Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(_tableHost, null);
-        _gallery.ItemsView.ItemsSource = null;
-        _filter.Dispose();
-        _gallery.Dispose();
-        try { await retirement; }
-        finally { await _toolbar.DisposeAsync(); }
+        if (!_disposed)
+        {
+            _disposed = true;
+            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _toolbar.SearchChanged -= OnSearchChanged;
+            _gallery.ThumbnailRequested -= OnThumbnailRequested;
+            if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
+            _localization = null;
+            PreviewRequested = null;
+            FileTableBehavior.SetIsEnabled(_tableHost, false);
+            Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetHeader(_tableHost, null);
+            Slfx77.Multitool.WinUI.Tables.FileTableBehavior.SetItemsView(_tableHost, null);
+            _gallery.ItemsView.ItemsSource = null;
+            _filter.Dispose();
+        }
+        List<Exception> failures = [];
+        try { await retirement; } catch (Exception error) { failures.Add(error); }
+        try { await _toolbar.DisposeAsync(); } catch (Exception error) { failures.Add(error); }
+        if (retirement.IsCompletedSuccessfully && !_galleryDisposed)
+        {
+            try { _gallery.Dispose(); _galleryDisposed = true; }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Video browser cleanup failed.", failures);
+        }
     }
 }
