@@ -782,12 +782,25 @@ internal static class MeshCompanionResolver
                    || source.CompanionExists(companions.BankCompanionName));
     }
 
+    /// <summary>Loads the complete eager DDX texture dictionary without materializing a loose companion container.</summary>
+    /// <param name="source">The original model source, retained by its existing caller throughout preparation.</param>
+    /// <param name="stem">The exact companion basename without its .ddx extension.</param>
+    /// <param name="explicitPath">An optional file or directory override, preserving precedence over automatic lookup.</param>
+    /// <returns>Independently owned texture arrays keyed by case-insensitive filename stem, or null when absent.</returns>
+    /// <exception cref="IOException">Opening or reading a resolved companion fails.</exception>
+    /// <exception cref="InvalidDataException">The selected DDX header, table or ranges are malformed.</exception>
+    /// <remarks>
+    ///     Real paths use the existing stream-backed entry reader and close their local file before return.
+    ///     Archive and identity-observed sources retain the original byte fallback. The returned dictionary
+    ///     still owns every retained texture payload; this change does not provide lazy texture loading.
+    /// </remarks>
     internal static Dictionary<string, byte[]>? LoadDdxCompanion(
         AssetSource source,
         string stem,
         string? explicitPath = null)
     {
-        var ddxPath = ResolveExplicitPath(explicitPath, stem, [".ddx"], []);
+        var ddxPath = ResolveExplicitPath(explicitPath, stem, [".ddx"], [])
+                      ?? source.TryResolveCompanionPath(stem + ".ddx");
         if (ddxPath != null)
         {
             return DdxArchive.ReadAllEntries(ddxPath);
