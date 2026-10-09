@@ -97,7 +97,7 @@
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="32" />
                   <ColumnDefinition Width="*" MinWidth="220" />
-                  <ColumnDefinition Width="70" />
+                  <ColumnDefinition Width="100" />
                   <ColumnDefinition Width="70" />
                   <ColumnDefinition Width="70" />
                   <ColumnDefinition Width="80" />
@@ -145,7 +145,7 @@
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="32" />
                         <ColumnDefinition Width="*" MinWidth="220" />
-                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="100" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="80" />
@@ -171,6 +171,7 @@
                         Grid.Column="2"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
+                        TextTrimming="CharacterEllipsis"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         Text="{x:Bind FormatDisplay, Mode=OneWay}" />
                       <TextBlock
