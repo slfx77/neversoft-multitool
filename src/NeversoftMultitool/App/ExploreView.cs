@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -14,4 +15,8 @@ namespace NeversoftMultitool;
 internal sealed record ExploreView(UserControl Content, Func<string, Task> LoadFolder, Func<string, Task> LoadArchive,
     Func<Task> ResetAsync, Func<string, BrowserSnapshot, Task>? LoadFolderWithSnapshot = null,
     Func<string, BrowserSnapshot, Task>? LoadArchiveWithSnapshot = null,
-    Action<BrowserSnapshot?, bool>? BindSource = null);
+    Action<BrowserSnapshot?, bool>? BindSource = null)
+{
+    /// <summary>Gets the adapter that supplies immutable pane/source status before work uses the leased snapshot.</summary>
+    public Action<ScopedWindowWorkflowServices>? BindStatus { get; init; }
+}

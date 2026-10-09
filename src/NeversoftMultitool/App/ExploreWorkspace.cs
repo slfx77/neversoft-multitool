@@ -3,7 +3,6 @@ using Slfx77.Multitool.WinUI.Settings;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Settings;
@@ -25,10 +24,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _sourceActions;
     private readonly Dictionary<string, ExploreView> _views;
     private readonly HashSet<string> _loaded = new(StringComparer.Ordinal);
-    private readonly DisplayLanguage _strings = LiveText.Strings;
-    private readonly Grid _assets = new();
-    private readonly Dictionary<string, NavigationViewItem> _assetItems = new(StringComparer.Ordinal);
-    private string _selectedAsset = "Textures";
+    private readonly DisplayLanguage _strings;
+    private readonly Grid _workspace = new();
     private readonly SourceToolbar _sourceToolbar = new();
     private readonly ThemeLanguageSettings _settings;
     private string? _path;
@@ -41,12 +38,15 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         Action showDependencyTools)
     {
         _window = window;
+        _strings = window.DisplayLanguage;
         _views = views;
         _sourceActions = new ExclusiveWorkflowOperation(
             () => SetBusy(true), () => SetBusy(false), ReportSourceFailure);
         Shell = new ExploreShell(_strings) { Margin = new Thickness(12, 8, 12, 8) };
-        foreach (var content in views.Values.Select(view => view.Content))
+        Shell.SetHostActive(false);
+        foreach (var (tag, view) in views)
         {
+            var content = view.Content;
             originalParent.Children.Remove(content);
             if (content.Content is Grid layout)
             {
@@ -56,11 +56,14 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             {
                 header.Visibility = Visibility.Collapsed;
             }
-            content.Visibility = Visibility.Visible;
+            content.Visibility = Visibility.Collapsed;
+            _workspace.Children.Add(content);
+            Shell.RegisterPane(new ExplorePaneRegistration(tag, () => content));
         }
 
-        Shell.DataContent = views["ScriptDecompiler"].Content;
-        Shell.MapsContent = views["Levels"].Content;
+        Shell.WorkspaceContent = _workspace;
+        Shell.RegisterRoute(new ExploreRouteRegistration("ScriptDecompiler", "data", new("ScriptDecompiler"), IsDefault: true));
+        Shell.RegisterRoute(new ExploreRouteRegistration("Levels", "maps", new("Levels"), IsDefault: true));
         var assetNavigation = Shell.NavigationItems.Single(item => (string)item.Tag == "assets");
         assetNavigation.IsExpanded = true;
         foreach (var (tag, key) in new[]
@@ -70,19 +73,12 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
                      ("VideoConverter", "Explore.Video")
                  })
         {
-            var content = views[tag].Content;
-            _assets.Children.Add(content);
-            content.Visibility = tag == "Textures" ? Visibility.Visible : Visibility.Collapsed;
-            var item = new NavigationViewItem { Tag = tag };
-            LiveText.Bind(item, ContentControl.ContentProperty, key);
-            AutomationProperties.SetAutomationId(item, "Explore.AssetKind." + tag);
-            _assetItems.Add(tag, item);
-            assetNavigation.MenuItems.Add(item);
+            Shell.RegisterRoute(new ExploreRouteRegistration(tag, "assets", new(tag),
+                key, "Explore.AssetKind." + tag, tag == "Textures"), window.Localization);
         }
 
-        Shell.AssetsContent = _assets;
-        Shell.SelectedView = "assets";
-        Shell.SelectedViewChanged += OnViewChanged;
+        Shell.SelectRoute("Textures");
+        Shell.NavigationSelectionChanged += OnNavigationChanged;
         Shell.SourceHeader = BuildSourceHeader(showDependencyTools);
         _settings = new ThemeLanguageSettings(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content);
         _settings.AdditionalContent = CreateLabel("Settings.ToolsHint");
@@ -97,14 +93,13 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     public FrameworkElement PreferencesContent { get; }
 
     /// <summary>The sidebar item for the selected native view.</summary>
-    public NavigationViewItem SelectedNavigationItem => Shell.SelectedView == "assets"
-        ? _assetItems[_selectedAsset] : Shell.SelectedNavigationItem;
+    public NavigationViewItem SelectedNavigationItem => Shell.SelectedRouteNavigationItem;
 
     /// <summary>Checks whether an item belongs to this workspace without changing selection.</summary>
     /// <param name="item">The host's selected navigation item.</param>
     /// <returns>True for a shared view or a native asset category.</returns>
-    public bool IsNavigationItem(object? item) => Shell.NavigationItems.Any(candidate => ReferenceEquals(candidate, item)) ||
-        _assetItems.Values.Any(candidate => ReferenceEquals(candidate, item));
+    public bool IsNavigationItem(object? item) => Shell.NavigationItems.Any(candidate => ReferenceEquals(candidate, item) ||
+        candidate.MenuItems.Any(child => ReferenceEquals(child, item)));
 
     /// <summary>Selects a native asset category or shared view from the host navigation.</summary>
     /// <param name="item">The host's selected navigation item.</param>
@@ -115,12 +110,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         {
             return false;
         }
-        if (item is NavigationViewItem { Tag: string tag } navigation &&
-            _assetItems.TryGetValue(tag, out var registered) && ReferenceEquals(navigation, registered))
-        {
-            return Select(tag);
-        }
-        return Shell.TrySelectView(item);
+        return Shell.TrySelectNavigationItem(item);
     }
 
     /// <summary>Loads portable preferences without changing existing conversion-tool path settings.</summary>
@@ -145,6 +135,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         {
             return;
         }
+        _window.ClearWindowStatus();
         await _loadGate.WaitAsync();
         IAssetSource? source = null;
         try
@@ -174,6 +165,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
                 }
             }
             source = null;
+            _window.RefreshWorkflowStatus();
             if (_disposed)
             {
                 return;
@@ -236,32 +228,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             return false;
         }
 
-        if (tag == "Levels")
-        {
-            Shell.SelectedView = "maps";
-        }
-        else if (tag == "ScriptDecompiler")
-        {
-            Shell.SelectedView = "data";
-        }
-        else
-        {
-            var changed = _selectedAsset != tag;
-            _selectedAsset = tag;
-            foreach (var (assetTag, view) in _views.Where(pair => pair.Key is not ("Levels" or "ScriptDecompiler")))
-            {
-                view.Content.Visibility = assetTag == tag ? Visibility.Visible : Visibility.Collapsed;
-            }
-            if (Shell.SelectedView != "assets")
-            {
-                Shell.SelectedView = "assets";
-            }
-            else if (changed)
-            {
-                _ = LoadSelectedAssetAsync();
-            }
-        }
-
+        Shell.SelectRoute(tag);
         return true;
     }
 
@@ -288,7 +255,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         var actions = _sourceActions.DisposeAsync();
         try
         {
-            Shell.SelectedViewChanged -= OnViewChanged;
+            Shell.NavigationSelectionChanged -= OnNavigationChanged;
+            Shell.SetHostActive(false);
             _strings.Changed -= OnLanguageChanged;
             SetBusy(true);
         }
@@ -368,8 +336,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             return;
         }
         var path = archive
-            ? await FilePickerHelper.PickFileAsync(["*"])
-            : await FolderPickerHelper.PickFolderAsync();
+            ? await _window.WindowServices.PickFileAsync(["*"])
+            : await _window.WindowServices.PickFolderAsync();
         if (!_disposed && path is not null)
         {
             await OpenCoreAsync(path, archive);
@@ -385,8 +353,10 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         }
     }
 
-    /// <summary>Loads the newly selected top-level view from the already opened source.</summary>
-    private void OnViewChanged(object? sender, string view) => _ = LoadSelectedAssetAsync();
+    /// <summary>Loads the selected registered route while retaining all pane instances and source ownership.</summary>
+    /// <param name="sender">The existing shared navigation owner.</param>
+    /// <param name="args">The route-selection notification, independent of global host activation.</param>
+    private void OnNavigationChanged(object? sender, EventArgs args) => _ = LoadSelectedAssetAsync();
 
     /// <summary>Owns navigation's complete scan and failure callback alongside source actions.</summary>
     /// <returns>A task completed after the admitted scan and reporting, or immediately when busy or retiring.</returns>
@@ -444,29 +414,25 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             return;
         }
 
-        var tag = Shell.SelectedView switch
-        {
-            "data" => "ScriptDecompiler",
-            "maps" => "Levels",
-            _ => _selectedAsset
-        };
-        // Models and Levels share a catalog, but each preview still needs this exact source generation.
-        foreach (var pane in _views.Values)
-        {
-            if (_disposed) { return; }
-            pane.BindSource?.Invoke(_session.Current, _archive);
-        }
+        if (Shell.SelectedPresentation is not { } selected) { return; }
+        var tag = selected.PaneId;
         var group = tag is "Levels" or "MeshConverter" ? "meshes" : tag;
-        if (_disposed || _loaded.Contains(group))
-        {
-            return;
-        }
-
         await using var lease = _session.AcquireCurrent();
         if (lease is null)
         {
             return;
         }
+
+        // The shared catalog has two presenters; bind each to the same exact leased source.
+        var snapshot = lease.Snapshot;
+        foreach (var (paneId, pane) in _views)
+        {
+            if (_disposed) { return; }
+            pane.BindStatus?.Invoke(_window.CreateWorkflowServices(paneId,
+                () => !_disposed && ReferenceEquals(_session.Current, snapshot)));
+            pane.BindSource?.Invoke(snapshot, _archive);
+        }
+        if (_disposed || _loaded.Contains(group)) { return; }
 
         var view = _views[tag];
         if (_archive)
@@ -496,13 +462,13 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         {
             button.IsEnabled = !busy;
         }
-        foreach (var item in _assetItems.Values)
-        {
-            item.IsEnabled = !busy;
-        }
         foreach (var item in Shell.NavigationItems)
         {
             item.IsEnabled = !busy;
+            foreach (var child in item.MenuItems.OfType<NavigationViewItem>())
+            {
+                child.IsEnabled = !busy;
+            }
         }
     }
 

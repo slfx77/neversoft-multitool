@@ -12,6 +12,7 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -37,6 +38,10 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private bool _suppressWidthEvents;
     private bool _sourceReady;
     private bool _disposed;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
+    private ScopedWindowWorkflowServices? _conversionStatus;
+    private long _conversionStatusRevision;
     private long _conversionGeneration;
     private long _previewRevision;
     private RleFileEntry? _frameEntry;
@@ -50,12 +55,28 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         InitializeComponent();
         _browser = new BitmapBrowserPresentation(BitmapGallery, BitmapSearchToolbar, BitmapCacheActions, BitmapTableHost);
         _conversion = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
-            error => MainWindow.Instance?.SetLocalizedStatus("Status.BitmapConversionFailed", error.Message));
+            error =>
+            {
+                Trace.TraceError("Bitmap conversion failed: {0}", error);
+                _conversionStatus?.SetStatusResource("Status.BitmapConversionFailed", error.Message);
+            });
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
         BitmapPreview.FrameChanged += BitmapPreview_FrameChanged;
         Loaded += BitmapConverterTab_Loaded;
         Unloaded += BitmapConverterTab_Unloaded;
+    }
+
+    /// <summary>Captures pane or source authority without redirecting any accepted scan or conversion.</summary>
+    /// <param name="status">The existing immutable window service supplied for the exact Explore source.</param>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        // Status follows identity and lifetime so canceled work can still report its terminal result.
+        _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
+        _paneStatus ??= _status;
+        _browser.ConfigureStatus(_paneStatus);
     }
 
     /// <summary>Borrows the window's bounded persistent thumbnail cache.</summary>
@@ -64,15 +85,17 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     /// <summary>Restores view preferences and localizes unopened menus without recreating the pane.</summary>
     private async void BitmapConverterTab_Loaded(object sender, RoutedEventArgs args)
     {
+        var status = _paneStatus;
         try
         {
-            if (!_disposed && MainWindow.Instance is { } window)
+            if (!_disposed && status is { } window)
             {
                 foreach (var item in BitmapActionsMenu.Items)
                 {
                     Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, window.Localization);
                 }
                 await _browser.InitializeAsync(window.Localization);
+                status = _status;
                 if (_focused is { } focused)
                 {
                     if (ReferenceEquals(_frameEntry, focused) && _frameOptions.Length > 0)
@@ -88,7 +111,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         }
         catch (Exception error)
         {
-            MainWindow.Instance?.SetLocalizedStatus("Status.BitmapPreviewFailed", error.Message);
+            status?.SetStatusResource("Status.BitmapPreviewFailed", error.Message);
         }
     }
 
@@ -235,6 +258,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     /// <summary>Publishes only a complete current scan; partial scans remain owned until reset.</summary>
     private async Task ScanAsync(string path, bool directory, ExploreSourceLifetime source, CancellationToken token)
     {
+        // Keep failure reporting independent of worker cancellation; source identity rejects stale scans.
+        var status = _status?.WithStatusAuthority(() => IsCurrent(source), token: CancellationToken.None);
         ScanProgressRing.IsActive = true;
         ScanProgressRing.Visibility = Visibility.Visible;
         try
@@ -263,7 +288,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         {
             if (IsCurrent(source))
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.BitmapScanFailed", error.Message);
+                status?.SetStatusResource("Status.BitmapScanFailed", error.Message);
             }
         }
         finally
@@ -555,14 +580,32 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
 
     /// <summary>Preserves the original convert-all action under shared exclusive admission.</summary>
     private async void ConvertButton_Click(object sender, RoutedEventArgs args) =>
-        await _conversion.RunAsync(() => ConvertAsync(false));
+        await RunConversionAsync(false);
 
     /// <summary>Converts checked inputs even when a search currently hides them.</summary>
     private async void ConvertChecked_Click(object sender, RoutedEventArgs args) =>
-        await _conversion.RunAsync(() => ConvertAsync(true));
+        await RunConversionAsync(true);
+
+    /// <summary>Captures source and persistent request authority before conversion admission.</summary>
+    /// <param name="checkedOnly">Whether to convert only the captured checked inputs.</param>
+    /// <returns>The complete existing conversion action and its failure reporting.</returns>
+    private Task RunConversionAsync(bool checkedOnly)
+    {
+        if (_disposed || _conversion.IsBusy)
+        {
+            return Task.CompletedTask;
+        }
+        var revision = ++_conversionStatusRevision;
+        // Job ownership and its result outlive the source currently displayed by Explore.
+        var status = _paneStatus?.WithStatusAuthority(() => !_disposed && revision == _conversionStatusRevision, token: CancellationToken.None);
+        _conversionStatus = status;
+        return _conversion.RunAsync(() => ConvertAsync(checkedOnly, status));
+    }
 
     /// <summary>Captures options and output names once, then runs shared ordered processing with partial failure reporting.</summary>
-    private async Task ConvertAsync(bool checkedOnly)
+    /// <param name="checkedOnly">Whether the existing checked-only route is used.</param>
+    /// <param name="status">Immutable request authority retained beyond successful job cleanup.</param>
+    private async Task ConvertAsync(bool checkedOnly, ScopedWindowWorkflowServices? status)
     {
         if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _outputDir.Length == 0)
         {
@@ -596,7 +639,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         }
         ConversionProgress.Visibility = Visibility.Visible;
         ConversionProgress.Value = 0;
-        using var scope = GlobalProgress.Begin(MainWindow.Instance?.Localization.Language.Catalog.GetString("BitmapBrowser.Converting") ?? "Converting bitmaps");
+        using var scope = GlobalProgress.Begin(status?.Localization.Language.Catalog.GetString("BitmapBrowser.Converting") ?? "Converting bitmaps");
         var stopwatch = Stopwatch.StartNew();
         var processed = 0;
         var failures = 0;
@@ -649,12 +692,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(operationFailure);
         }
-        if (IsCurrent(source))
-        {
-            MainWindow.Instance?.SetLocalizedStatus(
-                token.IsCancellationRequested ? "Status.BitmapConversionCancelled" : "Status.BitmapConversionCompleted",
-                processed, failures, stopwatch.Elapsed.TotalSeconds);
-        }
+        status?.SetStatusResource(
+            token.IsCancellationRequested ? "Status.BitmapConversionCancelled" : "Status.BitmapConversionCompleted",
+            processed, failures, stopwatch.Elapsed.TotalSeconds);
     }
 
     /// <summary>Cancels the active conversion independently of browser navigation.</summary>

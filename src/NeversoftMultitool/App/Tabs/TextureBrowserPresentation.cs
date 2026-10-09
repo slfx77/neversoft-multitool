@@ -12,6 +12,7 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -33,6 +34,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private LocalizationController? _localization;
     private TextureBrowserTile? _focused;
     private bool _disposed;
+    private ScopedWindowWorkflowServices? _status;
 
     /// <summary>Attaches one retained native view to cached hierarchy metadata without loading texture payloads.</summary>
     internal TextureBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
@@ -69,6 +71,14 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     internal bool IsFocused(IListEntry entry) => ReferenceEquals(_focused?.Reference, entry);
     /// <summary>Captures exact original containers once for the existing extraction operation.</summary>
     internal IReadOnlyList<PsxFileEntry> CaptureChecked() => _checks?.Capture() ?? [];
+
+    /// <summary>Captures pane-lifetime authority for preference and cache failures, independently of source replacement.</summary>
+    /// <param name="status">The initial window-supplied pane status service; later source services are not substituted.</param>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        _status ??= status;
+    }
 
     /// <summary>Borrows the window's one application cache without touching storage on the UI thread.</summary>
     internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
@@ -295,8 +305,11 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>Routes settings and cache failures through the existing window status owner.</summary>
-    private static void OnFailure(object? sender, Exception error) =>
-        MainWindow.Instance?.SetLocalizedStatus("Status.TexturePreviewFailed", error.Message);
+    private void OnFailure(object? sender, Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Texture browser preferences failed: {0}", error);
+        _status?.SetStatusResource("Status.TexturePreviewFailed", error.Message);
+    }
 
     /// <summary>Detaches native rows immediately and retains failed loader retirement for another explicit attempt.</summary>
     internal async Task ClearAsync()

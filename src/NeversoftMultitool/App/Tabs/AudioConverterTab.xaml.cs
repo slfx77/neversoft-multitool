@@ -6,6 +6,7 @@ using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -29,7 +30,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private readonly AudioConverterTabConversionController _conversionController = new();
     private readonly AudioBrowserPresentation _browser;
     private readonly HashSet<Task> _browserActions = [];
-    private Action<Exception>? _browserFailure;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
     private readonly List<AudioFileEntry> _parentFiles = [];
     private readonly Dictionary<AudioPreviewCacheKey, string> _previewCache = [];
 
@@ -84,6 +86,28 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
     }
 
+    /// <summary>Retains initial pane authority and borrows each later scope for the current browsing source.</summary>
+    /// <param name="status">The initial window scope or a replacement source scope captured by subsequent requests.</param>
+    /// <exception cref="ArgumentNullException">The captured workflow services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _paneStatus ??= status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        _status = status;
+    }
+
+    /// <summary>Gets the current borrowed scope solely for capturing a new synchronous request.</summary>
+    /// <exception cref="InvalidOperationException">The window has not admitted this pane's status services.</exception>
+    private ScopedWindowWorkflowServices StatusServices => _status
+        ?? throw new InvalidOperationException("The audio pane requires its admitted workflow status services.");
+
+    /// <summary>Gets the initial borrowed pane scope for jobs that retain their own admitted input lifetime.</summary>
+    /// <exception cref="InvalidOperationException">The window has not admitted this pane's status services.</exception>
+    private ScopedWindowWorkflowServices PaneStatusServices => _paneStatus
+        ?? throw new InvalidOperationException("The audio pane requires its admitted workflow status services.");
+
     /// <summary>Uses the window's registered fallback decoders after Windows explicitly declines the source codec.</summary>
     /// <param name="decoders">Optional FFmpeg followed by application-provided codecs.</param>
     internal void ConfigureMediaDecoders(DecodedMediaProviderChain decoders)
@@ -92,14 +116,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         _mediaDecoders = decoders;
     }
 
-    /// <summary>Injects the existing application cache and window failure reporting into the retained browser.</summary>
+    /// <summary>Borrows the existing application cache while scoped services retain failure-display authority.</summary>
     /// <param name="cache">The existing per-application bounded cache.</param>
-    /// <param name="failure">The owning window's presentation failure callback.</param>
-    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache, Action<Exception> failure)
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
     {
-        ArgumentNullException.ThrowIfNull(failure);
         _browser.Configure(cache, _mediaDecoders ?? throw new InvalidOperationException("Configure audio decoders first."));
-        _browserFailure = failure;
     }
 
     /// <summary>Restores the Audio browser's view preference and current live display language.</summary>
@@ -114,7 +135,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         Trace.TraceError("Audio browser failed: {0}", error);
         if (!_disposed)
         {
-            _browserFailure?.Invoke(error);
+            StatusServices.SetStatusResource("AudioBrowser.Failed", error.Message);
         }
     }
 
@@ -346,6 +367,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private async Task LoadSourceAsync(string path, BrowserSnapshot? snapshot, bool archive)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        var status = StatusServices;
         await ResetExploreAsync();
         if (_disposed || snapshot.CancellationToken.IsCancellationRequested)
         {
@@ -360,7 +382,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         var source = new ExploreSourceLifetime(snapshot);
         _source = source;
         _scanCts = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken);
-        _scanTask = RunAudioScanAsync(path, archive, source, (_scanCts?.Token ?? new CancellationToken(true)));
+        _scanTask = RunAudioScanAsync(path, archive, source, status, (_scanCts?.Token ?? new CancellationToken(true)));
         await _scanTask;
     }
 
@@ -368,9 +390,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// <param name="path">The source path.</param>
     /// <param name="archive">Selects archive or loose-folder discovery.</param>
     /// <param name="source">The scan's owning source.</param>
+    /// <param name="status">The immutable status scope captured before this scan's source reset.</param>
     /// <param name="token">Cancels scanning, pending dialogs and publication.</param>
     /// <returns>Completion after accepted publication or complete failed-scan cleanup.</returns>
-    private async Task RunAudioScanAsync(string path, bool archive, ExploreSourceLifetime source, CancellationToken token)
+    private async Task RunAudioScanAsync(string path, bool archive, ExploreSourceLifetime source,
+        ScopedWindowWorkflowServices status, CancellationToken token)
     {
         var published = false;
         try
@@ -402,7 +426,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 _parentFiles.Add(entry);
             }
             published = true;
-            MainWindow.Instance?.SetStatus(FormatAudioScanStatus(archive ? Path.GetFileName(path) : null, scan));
+            status.SetStatus(FormatAudioScanStatus(archive ? Path.GetFileName(path) : null, scan));
             UpdateUiState();
             StartAudioMetadataProbe();
         }
@@ -412,9 +436,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         }
         catch (Exception error)
         {
+            Trace.TraceError("Audio scan failed: {0}", error);
             if (IsCurrent(source))
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.AudioScanFailed", error.Message);
+                status.SetStatusResource("Status.AudioScanFailed", error.Message);
             }
         }
         finally
@@ -980,6 +1005,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Whether the children or failure diagnostic still belong to the current row.</returns>
     private async Task<bool> LoadChildrenAsync(AudioFileEntry parent, CancellationToken token)
     {
+        var status = StatusServices;
         try
         {
             var children = await Task.Run(
@@ -1009,6 +1035,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         }
         catch (Exception ex)
         {
+            Trace.TraceError("Audio child metadata failed: {0}", ex);
             if (token.IsCancellationRequested || _disposed || !_parentFiles.Contains(parent))
             {
                 return false;
@@ -1017,7 +1044,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             parent.CachedChildren = [];
             parent.Details = ex.Message;
             parent.Status = ExtractionStatus.Error;
-            MainWindow.Instance?.SetStatus($"{parent.FileName}: {ex.Message}");
+            status.SetStatus($"{parent.FileName}: {ex.Message}");
             _browser.Refresh();
             return true;
         }
@@ -1145,36 +1172,39 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         {
             return;
         }
+        var status = PaneStatusServices;
         try
         {
-            await _conversionController.ConvertAsync(
+            var actionTask = _conversionController.ConvertAsync(
                 _parentFiles,
                 _outputDir,
                 GetSelectedVabSampleRate(),
-                DispatcherQueue,
+                (DispatcherQueue, status),
                 ConvertButton,
                 CancelButton,
                 ConversionProgress);
+            status = _conversionController.GetStatusForAction(actionTask) ?? status;
+            await actionTask;
         }
-        catch (Exception error) { ReportConversionFailure(source, error); }
+        catch (Exception error) { ReportConversionFailure(status, error); }
     }
 
     private async void CancelButton_Click(object sender, RoutedEventArgs e)
     {
-        var source = _source;
+        var status = _conversionController.CurrentActionStatus ?? PaneStatusServices;
         try { await _conversionController.CancelAsync(ConvertButton, CancelButton); }
-        catch (Exception error) { ReportConversionFailure(source, error); }
+        catch (Exception error) { ReportConversionFailure(status, error); }
     }
 
-    /// <summary>Observes a native event failure without changing completed outputs or a replacement source's status.</summary>
-    /// <param name="source">The source that initiated the failed event.</param>
+    /// <summary>Observes a native event failure under the exact admitted job's retained presentation authority.</summary>
+    /// <param name="status">The immutable job or pre-admission pane scope captured before awaiting its worker.</param>
     /// <param name="error">The original operation or cancellation failure.</param>
-    private void ReportConversionFailure(ExploreSourceLifetime? source, Exception error)
+    private void ReportConversionFailure(ScopedWindowWorkflowServices status, Exception error)
     {
         Trace.TraceError("Audio conversion failed: {0}", error);
-        if (source is not null && IsCurrent(source))
+        if (!_disposed)
         {
-            MainWindow.Instance?.SetLocalizedStatus("Status.AudioConversionFailed", error.Message);
+            status.SetStatusResource("Status.AudioConversionFailed", error.Message);
         }
     }
 
@@ -1197,6 +1227,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private async Task ObserveBrowserActionAsync(Func<Task> action)
     {
         var source = _source;
+        var status = StatusServices;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _browserActions.Add(completion.Task);
         try { await action(); }
@@ -1209,7 +1240,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             Trace.TraceError("Audio browser action failed: {0}", error);
             if (source is not null && IsCurrent(source))
             {
-                ReportBrowserFailure(error);
+                status.SetStatusResource("AudioBrowser.Failed", error.Message);
             }
         }
         finally

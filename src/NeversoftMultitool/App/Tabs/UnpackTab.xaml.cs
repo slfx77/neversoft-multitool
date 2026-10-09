@@ -20,7 +20,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private readonly OperationCoordinator _operations = new();
     private readonly ExclusiveWorkflowOperation _unpacking;
     private readonly HashSet<Task> _requests = [];
-    private IWindowWorkflowServices? _window;
+    private ScopedWindowWorkflowServices? _window;
+    private ScopedWindowWorkflowServices? _unpackStatus;
+    private long _unpackStatusRevision;
     private LocalizationController? _localization;
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private IGlobalProgressScope? _activeProgress;
@@ -35,9 +37,13 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     public UnpackTab()
     {
         InitializeComponent();
-        _unpacking = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
+        _unpacking = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
+            error => ReportFailure(_unpackStatus, error));
         ArchivesListView.ItemsSource = _archives;
     }
+
+    /// <summary>Notifies the window status controller after an existing input or request authority changes.</summary>
+    internal Action? StatusAuthorityChanged { get; set; }
 
     /// <summary>Borrows the existing window's picker, status and language services before admitting unpack requests.</summary>
     /// <param name="window">The owning window's services; this pane never disposes them.</param>
@@ -45,7 +51,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <exception cref="ObjectDisposedException">Pane retirement has already begun.</exception>
     /// <exception cref="InvalidOperationException">A different window has already configured this pane.</exception>
     /// <remarks>Repeating configuration with the same service instance retains the existing owner and pane state.</remarks>
-    internal void ConfigureWindow(IWindowWorkflowServices window)
+    internal void ConfigureWindow(ScopedWindowWorkflowServices window)
     {
         ArgumentNullException.ThrowIfNull(window);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -67,7 +73,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Gets the borrowed services required by this live pane's picker and status callbacks.</summary>
     /// <exception cref="ObjectDisposedException">Pane retirement has begun.</exception>
     /// <exception cref="InvalidOperationException">The owning window has not configured this pane.</exception>
-    private IWindowWorkflowServices WindowServices
+    private ScopedWindowWorkflowServices WindowServices
     {
         get
         {
@@ -123,6 +129,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         _activeProgress = null;
         _inputRevision++;
         _generation++;
+        StatusAuthorityChanged?.Invoke();
         _ = CompleteDisposalAsync(completion);
         return new ValueTask(_disposal);
     }
@@ -168,18 +175,23 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
         var revision = ++_inputRevision;
+        // Retained error and cancellation messages use identity, not an operation cancellation token.
+        var status = WindowServices.WithStatusAuthority(() => IsCurrentInput(revision), token: CancellationToken.None);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _requests.Add(completion.Task);
         long? acceptedGeneration = null;
         try
         {
-            var path = await WindowServices.PickFolderAsync();
+            StatusAuthorityChanged?.Invoke();
+            var path = await status.PickFolderAsync();
             if (path is null || !IsCurrentInput(revision))
             {
                 return;
             }
             var generation = ++_generation;
             acceptedGeneration = generation;
+            status = WindowServices.WithStatusAuthority(() => IsCurrentGeneration(generation), token: CancellationToken.None);
+            StatusAuthorityChanged?.Invoke();
             _scanning = true;
             UpdateUiState();
             var scanDrain = _scans.CancelAndDrainAsync();
@@ -221,7 +233,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                     ? IsCurrentGeneration(generation)
                     : IsCurrentInput(revision))
             {
-                ReportFailure(error);
+                ReportFailure(status, error);
             }
         }
         finally
@@ -277,11 +289,16 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         }
         var rootDir = _rootDir;
         var generation = _generation;
+        var statusRevision = ++_unpackStatusRevision;
+        var status = WindowServices.WithStatusAuthority(() => IsCurrentGeneration(generation) &&
+            statusRevision == _unpackStatusRevision, token: CancellationToken.None);
+        _unpackStatus = status;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _unpackTask = completion.Task;
         try
         {
-            await _unpacking.RunAsync(() => RunUnpackAsync(rootDir, generation));
+            StatusAuthorityChanged?.Invoke();
+            await _unpacking.RunAsync(() => RunUnpackAsync(rootDir, generation, status));
         }
         finally { completion.TrySetResult(); }
     }
@@ -289,7 +306,8 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Runs the unchanged recursive algorithm while fencing callbacks to its exact pane generation.</summary>
     /// <param name="rootDir">The input captured before processing starts.</param>
     /// <param name="generation">The generation permitted to publish rows and terminal status.</param>
-    private async Task RunUnpackAsync(string rootDir, long generation)
+    /// <param name="status">Immutable input and request authority, retained after successful job cleanup.</param>
+    private async Task RunUnpackAsync(string rootDir, long generation, ScopedWindowWorkflowServices status)
     {
         var operation = _operations.Begin();
         var token = operation.Token;
@@ -359,12 +377,12 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                 var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
                 if (errorCount > 0)
                 {
-                    WindowServices.SetStatusResource("Status.UnpackCompletedWithErrors", doneCount, errorCount,
+                    status.SetStatusResource("Status.UnpackCompletedWithErrors", doneCount, errorCount,
                         stopwatch.Elapsed.TotalSeconds);
                 }
                 else
                 {
-                    WindowServices.SetStatusResource("Status.UnpackCompleted", doneCount, stopwatch.Elapsed.TotalSeconds);
+                    status.SetStatusResource("Status.UnpackCompleted", doneCount, stopwatch.Elapsed.TotalSeconds);
                 }
             });
         }
@@ -374,7 +392,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             {
                 if (IsCurrentGeneration(generation))
                 {
-                    WindowServices.SetStatusResource("Status.UnpackCancelled");
+                    status.SetStatusResource("Status.UnpackCancelled");
                 }
             });
         }
@@ -382,7 +400,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         {
             if (!operation.TryApply(() =>
             {
-                if (IsCurrentGeneration(generation)) { ReportFailure(error); }
+                if (IsCurrentGeneration(generation)) { ReportFailure(status, error); }
             }))
             {
                 throw;
@@ -467,6 +485,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
         var generation = _generation;
+        var status = _unpackStatus;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _requests.Add(completion.Task);
         try
@@ -476,7 +495,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         }
         catch (Exception error)
         {
-            if (IsCurrentGeneration(generation)) { ReportFailure(error); }
+            if (IsCurrentGeneration(generation)) { ReportFailure(status, error); }
         }
         finally
         {
@@ -494,13 +513,14 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     }
 
     /// <summary>Reports live failures while keeping shutdown diagnostics independent of window controls.</summary>
+    /// <param name="status">The authority captured before the failed request began.</param>
     /// <param name="error">The original scan, extraction or callback failure.</param>
-    private void ReportFailure(Exception error)
+    private void ReportFailure(ScopedWindowWorkflowServices? status, Exception error)
     {
         Trace.TraceError("Unpack pane failed: {0}", error);
         if (!_disposed)
         {
-            WindowServices.SetStatusResource("Status.UnpackOperationFailed", error.Message);
+            status?.SetStatusResource("Status.UnpackOperationFailed", error.Message);
         }
     }
 }

@@ -4,6 +4,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.Core.Media;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using Microsoft.UI.Text;
@@ -45,6 +46,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly HashSet<Task> _browserTasks = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshExportWorkflow _exportWorkflow;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
+    private bool _previewArchive;
+    private ScopedWindowWorkflowServices? _exportStatus;
     private readonly List<Exception> _nonRetryableDisposalFailures = [];
     private readonly PanelCollapseController _filePanel;
 
@@ -61,7 +66,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private long _previewGeneration;
     private bool _resettingBrowser;
     private Exception? _browserDisposalFailure;
-    private Action<Exception>? _browserFailure;
     private bool _disposed;
     private Task? _disposeTask;
     private Exception? _scanDisposalFailure;
@@ -111,15 +115,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         UserSettings.Changed += OnUserSettingsChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
-            ConversionProgress, ConvertButton, CancelButton);
+            ConversionProgress, ConvertButton, CancelButton, () => ExportStatus);
         _exportWorkflow = new MeshExportWorkflow(
-            () => _scan?.AcquireSourceLease() ?? throw new InvalidOperationException("No mesh scan is available for export."),
-            UpdateUiState, error => MainWindow.Instance?.SetStatus($"Export failed: {error.Message}"),
+            AcquireExportSourceLease,
+            UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
             _operationCoordinator.Dispose);
         _animExporter = new MeshConverterTabAnimationExporter(
             _operationCoordinator,
             _animPanel.AcquireSourceLeasesAsync,
-            () => _disposed);
+            () => _disposed, () => ExportStatus);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
         ModelViewer.ModelLoaded += ModelViewer_ModelLoaded;
@@ -142,9 +146,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     }
 
     /// <summary>Borrows the window's bounded thumbnail cache for model artwork.</summary>
-    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache, Action<Exception> failure)
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
     {
-        _browserFailure = failure;
         _browser.ConfigureThumbnailCache(cache);
     }
 
@@ -158,7 +161,39 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private void ReportBrowserFailure(Exception error)
     {
         System.Diagnostics.Trace.TraceError("Model browser failed: {0}", error);
-        _browserFailure?.Invoke(error);
+        _paneStatus?.SetStatusResource("MeshBrowser.Failed", error.Message);
+    }
+
+    /// <summary>Gets the immutable scope supplied for new source-dependent actions.</summary>
+    private ScopedWindowWorkflowServices Status => _status ??
+        throw new InvalidOperationException("Workflow status has not been configured.");
+
+    /// <summary>Gets the scope retained when the existing export owner admitted its current action.</summary>
+    private ScopedWindowWorkflowServices ExportStatus => _exportStatus ?? Status;
+
+    /// <summary>Supplies status authority for future requests without replacing native or localization owners.</summary>
+    /// <param name="status">The immutable pane or source scope provided by the owning workspace.</param>
+    /// <exception cref="ArgumentNullException">The supplied scope is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has started retirement.</exception>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _status = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        _paneStatus ??= _status;
+        _preview?.ConfigureStatus(_status);
+    }
+
+    /// <summary>Captures status at export admission before retaining input or opening a destination picker.</summary>
+    /// <returns>The original source lease owned and drained by the existing export workflow.</returns>
+    /// <exception cref="InvalidOperationException">Status or the source catalog has not been configured.</exception>
+    private MediaInputLease AcquireExportSourceLease()
+    {
+        ScopedWindowWorkflowServices? admitted = null;
+        admitted = (_paneStatus ?? throw new InvalidOperationException("Workflow status has not been configured."))
+            .WithStatusAuthority(() => !_disposed && ReferenceEquals(_exportStatus, admitted), CancellationToken.None);
+        _exportStatus = admitted;
+        return _scan?.AcquireSourceLease() ?? throw new InvalidOperationException("No mesh scan is available for export.");
     }
 
     /// <summary>Injects the existing window's graphics and presentation services into the retained model preview.</summary>
@@ -173,6 +208,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _preview = new MeshConverterTabPreview(ModelViewer, NativeModelHost, graphics, window,
             () => _previewSnapshot, RevealPreviewSource);
         _preview.ConfigurePlacedModels(NativePlacedModelHost, NativePlacedModelSettings, graphics, window);
+        _preview.ConfigureStatus(Status);
         _preview.PreviewChanged += ModelViewer_ModelLoaded;
         UpdatePreviewActivity();
     }
@@ -194,9 +230,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     /// <summary>Binds source identity even when Levels already populated the shared mesh catalog.</summary>
     /// <param name="snapshot">The existing window source, never a newly created session.</param>
-    /// <param name="_">The source kind; native admission is determined from each retained row's content and ownership.</param>
-    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool _) =>
+    /// <param name="archive">Whether catalog status names the retained archive.</param>
+    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool archive)
+    {
         _previewSnapshot = snapshot;
+        _previewArchive = archive;
+    }
 
     /// <summary>Stops the native presentation when navigation hides this retained pane.</summary>
     private void UpdatePreviewActivity() => _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible);
@@ -457,7 +496,10 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var scan = _scan ?? throw new InvalidOperationException("The mesh scan session is not bound.");
         _previewSnapshot = snapshot;
         InputPathText.Text = path;
-        await scan.LoadAsync(path, archive, snapshot, () => DescribeScanResult(archive ? Path.GetFileName(path) : null));
+        var status = Status.WithStatusAuthority(() => !_disposed &&
+            ReferenceEquals(_previewSnapshot, snapshot) && !snapshot.CancellationToken.IsCancellationRequested, CancellationToken.None);
+        await scan.LoadAsync(path, archive, snapshot,
+            () => DescribeScanResult(archive ? Path.GetFileName(path) : null), status.SetStatus);
         if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested)
         {
             UpdateUiState();
@@ -529,6 +571,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _scan.FillSlice(Slice, _items);
         var scan = _scan;
         var entries = _items.ToArray();
+        if (scan.SourceSnapshot is { } snapshot && ReferenceEquals(_previewSnapshot, snapshot))
+        {
+            var status = Status.WithStatusAuthority(() => !_disposed &&
+                ReferenceEquals(_scan, scan) && ReferenceEquals(scan.SourceSnapshot, snapshot), CancellationToken.None);
+            status.SetStatus(DescribeScanResult(_previewArchive ? Path.GetFileName(scan.SourcePath) : null));
+        }
         if (InputPathText != null && scan.SourcePath.Length > 0)
         {
             InputPathText.Text = scan.SourcePath;
@@ -540,7 +588,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         var generation = ++_browserGeneration;
         _previewGeneration++;
-        StartBrowserTask(() => ReplaceBrowserItemsAsync(scan, entries, generation));
+        StartBrowserTask(() => ReplaceBrowserItemsAsync(scan, entries, generation),
+            () => !_disposed && !_resettingBrowser && generation == _browserGeneration && ReferenceEquals(_scan, scan));
     }
 
     /// <summary>Publishes the current catalog slice after previous thumbnail work has retired.</summary>
@@ -566,22 +615,34 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     }
 
     /// <summary>Registers complete callback work before browser events can reenter the pane.</summary>
-    private void StartBrowserTask(Func<Task> action)
+    /// <param name="action">The complete browser or preview continuation.</param>
+    /// <param name="isCurrent">The existing request-authority check retained through queued status publication.</param>
+    private void StartBrowserTask(Func<Task> action, Func<bool> isCurrent)
     {
+        var status = Status.WithStatusAuthority(isCurrent, CancellationToken.None);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _browserTasks.Add(completion.Task);
-        _ = CompleteBrowserTaskAsync(action, completion);
+        _ = CompleteBrowserTaskAsync(action, status, completion);
     }
 
     /// <summary>Observes event failures and settles the marker after callback work completes.</summary>
-    private async Task CompleteBrowserTaskAsync(Func<Task> action, TaskCompletionSource completion)
+    /// <param name="action">The already admitted callback.</param>
+    /// <param name="status">The immutable source and request status scope captured at admission.</param>
+    /// <param name="completion">The marker drained by the existing pane lifetime.</param>
+    /// <returns>Completion after failures have been observed and the marker settled.</returns>
+    private async Task CompleteBrowserTaskAsync(Func<Task> action, ScopedWindowWorkflowServices status,
+        TaskCompletionSource completion)
     {
         try { await action(); }
         catch (OperationCanceledException)
         {
             // Source replacement and pane retirement cancel obsolete browser work.
         }
-        catch (Exception error) { ReportBrowserFailure(error); }
+        catch (Exception error)
+        {
+            System.Diagnostics.Trace.TraceError("Model browser failed: {0}", error);
+            status.SetStatusResource("MeshBrowser.Failed", error.Message);
+        }
         finally
         {
             completion.TrySetResult();
@@ -1341,8 +1402,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             return;
         }
         var generation = ++_previewGeneration;
-        StartBrowserTask(() => PreviewSelectionAsync(entry, generation));
+        StartBrowserTask(() => PreviewSelectionAsync(entry, generation), () => IsPreviewCurrent(entry, generation));
     }
+
+    /// <summary>Rejects a retired source or superseded selection when queued preview status is published.</summary>
+    /// <param name="entry">The original selected row, including an empty selection.</param>
+    /// <param name="generation">The existing selection request generation.</param>
+    /// <returns>Whether this selection still owns the pane's preview.</returns>
+    private bool IsPreviewCurrent(MeshFileEntry? entry, long generation) => !_disposed && !_resettingBrowser &&
+        generation == _previewGeneration && ReferenceEquals(_browser.SelectedEntry, entry);
 
     /// <summary>Updates the retained central preview for the current source-qualified browser selection.</summary>
     private async Task PreviewSelectionAsync(MeshFileEntry? selected, long generation)
@@ -1379,7 +1447,11 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var xbxSkeletonSelection = entry.XbxSkeletonSelection;
         ApplyXbxSkeletonControlState();
         ResetVisibilityGroups(entry);
-        _preview ??= new MeshConverterTabPreview(ModelViewer);
+        if (_preview is null)
+        {
+            _preview = new MeshConverterTabPreview(ModelViewer);
+            _preview.ConfigureStatus(Status);
+        }
         await _preview.InitializeAsync();
         if (!IsCurrentSelectedEntryState(entry, xbxSkeletonSelection))
         {
@@ -1964,7 +2036,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         if (checkedEntries.Count == 0)
         {
-            MainWindow.Instance?.SetStatus("Check at least one file to convert.");
+            ExportStatus.SetStatus("Check at least one file to convert.");
             return;
         }
 
@@ -2154,6 +2226,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Captures PNG inputs and settings before any picker or deferred viewport encoding yields.</summary>
     private async Task RenderPngAsync()
     {
+        var status = ExportStatus;
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var selectedEntry = _browser.SelectedEntry;
         var selectedStem = GetSelectedStem();
@@ -2195,7 +2268,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             if (!_disposed && ReferenceEquals(_browser.SelectedEntry, selectedEntry))
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.ModelCapturePreparationFailed", error.Message);
+                status.SetStatusResource("Status.ModelCapturePreparationFailed", error.Message);
             }
             return;
         }

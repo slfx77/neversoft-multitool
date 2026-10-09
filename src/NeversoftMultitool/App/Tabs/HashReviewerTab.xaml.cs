@@ -39,19 +39,22 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private bool _inputChanging;
     private bool _disposed;
     private Task? _disposal;
-    private IWindowWorkflowServices? _window;
+    private ScopedWindowWorkflowServices? _window;
 
     public HashReviewerTab()
     {
         InitializeComponent();
     }
 
+    /// <summary>Notifies the window status controller after an existing input or request authority changes.</summary>
+    internal Action? StatusAuthorityChanged { get; set; }
+
     /// <summary>Borrows the existing window services without changing review data or preview ownership.</summary>
     /// <param name="window">The same window owner used for picker and status presentation throughout this pane's lifetime.</param>
     /// <exception cref="ArgumentNullException">The window services are null.</exception>
     /// <exception cref="ObjectDisposedException">The pane has begun disposal.</exception>
     /// <exception cref="InvalidOperationException">The pane is already attached to a different window owner.</exception>
-    internal void ConfigureWindow(IWindowWorkflowServices window)
+    internal void ConfigureWindow(ScopedWindowWorkflowServices window)
     {
         ArgumentNullException.ThrowIfNull(window);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -64,8 +67,19 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
     /// <summary>Gets the borrowed services required before the window presents this pane.</summary>
     /// <exception cref="InvalidOperationException">The window has not configured this pane.</exception>
-    private IWindowWorkflowServices WindowServices => _window
+    private ScopedWindowWorkflowServices WindowServices => _window
         ?? throw new InvalidOperationException("Hash Reviewer window services have not been configured.");
+
+    /// <summary>Captures the current independent review inputs for a queued status publication.</summary>
+    /// <remarks>Input identity governs expiry; cancellation must not suppress retained diagnostics.</remarks>
+    private ScopedWindowWorkflowServices StatusServices
+    {
+        get
+        {
+            var revision = _inputRevision;
+            return WindowServices.WithStatusAuthority(() => !_disposed && revision == _inputRevision, token: CancellationToken.None);
+        }
+    }
 
     // ── File Pickers ────────────────────────────────────────────────────
 
@@ -126,7 +140,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            WindowServices.SetStatusResource("HashReviewer.LoadFailed", ex.Message);
+            StatusServices.SetStatusResource("HashReviewer.LoadFailed", ex.Message);
         }
     }
 
@@ -176,7 +190,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             });
         }
 
-        WindowServices.SetStatusResource("HashReviewer.Loaded", _allEntries.Count);
+        StatusServices.SetStatusResource("HashReviewer.Loaded", _allEntries.Count);
     }
 
     private void LoadSession()
@@ -475,6 +489,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         IsEnabled = false;
         try
         {
+            StatusAuthorityChanged?.Invoke();
             InvalidatePreview();
             await _preview.CancelAndDrainAsync();
             await Task.WhenAll(_previewRequests.ToArray());
@@ -513,6 +528,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         _disposed = true;
         _inputRevision++;
         _previewRevision++;
+        StatusAuthorityChanged?.Invoke();
         IsEnabled = false;
         _ = CompleteDisposalAsync(completion);
         return new ValueTask(_disposal);
@@ -564,7 +580,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             var computedHash = QbKey.Hash(name);
             if (computedHash != entry.HashValue)
             {
-                WindowServices.SetStatusResource("HashReviewer.HashMismatch", name, computedHash, entry.HashHex);
+                StatusServices.SetStatusResource("HashReviewer.HashMismatch", name, computedHash, entry.HashHex);
                 return;
             }
 
@@ -582,7 +598,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var entry = _reviewQueue[_currentIndex];
         _session.Confirmed[entry.HashHex] = name;
 
-        WindowServices.SetStatusResource("HashReviewer.Confirmed", entry.HashHex, name);
+        StatusServices.SetStatusResource("HashReviewer.Confirmed", entry.HashHex, name);
 
         // Remove from queue and advance
         _reviewQueue.RemoveAt(_currentIndex);
@@ -661,7 +677,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     {
         if (_session.Confirmed.Count == 0)
         {
-            WindowServices.SetStatusResource("HashReviewer.NoConfirmedNames");
+            StatusServices.SetStatusResource("HashReviewer.NoConfirmedNames");
             return;
         }
 
@@ -676,7 +692,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         package.SetText(sb.ToString());
         Clipboard.SetContent(package);
 
-        WindowServices.SetStatusResource("HashReviewer.CopiedNames", _session.Confirmed.Count);
+        StatusServices.SetStatusResource("HashReviewer.CopiedNames", _session.Confirmed.Count);
     }
 
     // ── Session Persistence ─────────────────────────────────────────────

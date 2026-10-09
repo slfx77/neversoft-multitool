@@ -9,6 +9,7 @@ using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -31,6 +32,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     private RleFileEntry? _focused;
     private long _sourceRevision;
     private bool _disposed;
+    private ScopedWindowWorkflowServices? _status;
 
     /// <summary>Attaches one native view without reading source bytes or creating a second selection owner.</summary>
     internal BitmapBrowserPresentation(ThumbnailGallery gallery, BrowserFilterToolbar toolbar,
@@ -64,6 +66,14 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     internal bool IsFocused(RleFileEntry entry) => ReferenceEquals(_focused, entry);
     /// <summary>Captures checked original inputs once for conversion, including filtered rows.</summary>
     internal IReadOnlyList<RleFileEntry> CaptureChecked() => _checks?.Capture() ?? [];
+
+    /// <summary>Captures pane-lifetime authority for preference and cache failures, independently of source replacement.</summary>
+    /// <param name="status">The initial window-supplied pane status service; later source services are not substituted.</param>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        _status ??= status;
+    }
 
     /// <summary>Borrows the window's application cache, whose disk budget is shared with the other asset browsers.</summary>
     internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
@@ -309,8 +319,11 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>Reports asynchronous preference and cache failures through the window's existing status owner.</summary>
-    private static void OnFailure(object? sender, Exception error) =>
-        MainWindow.Instance?.SetLocalizedStatus("Status.BitmapPreviewFailed", error.Message);
+    private void OnFailure(object? sender, Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Bitmap browser preferences failed: {0}", error);
+        _status?.SetStatusResource("Status.BitmapPreviewFailed", error.Message);
+    }
 
     /// <summary>Invalidates pending attachments before detaching rows and draining retained thumbnail readers.</summary>
     internal Task ClearAsync()

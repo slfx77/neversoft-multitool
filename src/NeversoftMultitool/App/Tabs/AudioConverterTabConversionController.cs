@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -17,8 +18,24 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     // Shared owns processing and accounting. This task encloses the caller's UI setup and terminal
     // reconciliation as well, so the pane retains its existing source leases until both have drained.
     private Task _actionTask = Task.CompletedTask;
+    private Task? _latestStatusAction;
+    private ScopedWindowWorkflowServices? _latestActionStatus;
     private bool _cancellationRequested;
     private bool _disposed;
+
+    /// <summary>Gets the active admitted job's status scope before cancellation can drain or replace its action task.</summary>
+    public ScopedWindowWorkflowServices? CurrentActionStatus => _actionTask.IsCompleted
+        ? null : GetStatusForAction(_actionTask);
+
+    /// <summary>Observes the scope for an exact admitted action without transferring its job or source ownership.</summary>
+    /// <param name="actionTask">The task returned by conversion admission, including a reused active action.</param>
+    /// <returns>The matching retained job scope, or null when the task did not admit or no longer identifies the latest job.</returns>
+    /// <exception cref="ArgumentNullException">The action task is null.</exception>
+    public ScopedWindowWorkflowServices? GetStatusForAction(Task actionTask)
+    {
+        ArgumentNullException.ThrowIfNull(actionTask);
+        return ReferenceEquals(_latestStatusAction, actionTask) ? _latestActionStatus : null;
+    }
 
     /// <summary>Closes admission, cancels the current job and waits for decoder work and cleanup.</summary>
     /// <returns>Completion after the captured job has released its cancellation source.</returns>
@@ -77,7 +94,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="parentFiles">The original selected rows, independent of later filtering or preview selection.</param>
     /// <param name="outputDir">The captured destination directory.</param>
     /// <param name="vabSampleRate">The requested VAB sample rate.</param>
-    /// <param name="dispatcher">The native dispatcher for guarded progress updates.</param>
+    /// <param name="presentation">The captured native dispatcher and pane status scope narrowed on actual job admission.</param>
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native progress display.</param>
@@ -86,7 +103,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         IReadOnlyList<AudioFileEntry> parentFiles,
         string outputDir,
         int vabSampleRate,
-        DispatcherQueue dispatcher,
+        (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton,
         Button cancelButton,
         ProgressBar conversionProgress)
@@ -108,8 +125,12 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         var midiOptions = MidiRenderOptions.FromSettings();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _actionTask = completion.Task;
+        _latestStatusAction = completion.Task;
+        _latestActionStatus = presentation.Status.WithStatusAuthority(
+            () => !_disposed && ReferenceEquals(_latestStatusAction, completion.Task), CancellationToken.None);
         _cancellationRequested = false;
-        _ = FinishAsync(RunAsync(completion.Task, entries, outputDir, vabSampleRate, midiOptions, dispatcher,
+        _ = FinishAsync(RunAsync(completion.Task, entries, outputDir, vabSampleRate, midiOptions,
+            (presentation.Dispatcher, _latestActionStatus),
             convertButton, cancelButton, conversionProgress), completion);
         return completion.Task;
     }
@@ -141,15 +162,17 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="outputDir">The captured output directory.</param>
     /// <param name="vabSampleRate">The captured VAB sample rate.</param>
     /// <param name="midiOptions">The captured MIDI rendering settings.</param>
-    /// <param name="dispatcher">The native dispatcher for guarded notifications.</param>
+    /// <param name="presentation">The original native dispatcher and admitted job authority retained through terminal publication.</param>
     /// <param name="convertButton">The conversion control restored after the worker stops.</param>
     /// <param name="cancelButton">The cancellation control hidden after the worker stops.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
     /// <returns>Completion after converters and terminal cleanup have finished.</returns>
     private async Task RunAsync(Task actionTask, AudioFileEntry[] entries, string outputDir, int vabSampleRate,
-        MidiRenderOptions midiOptions, DispatcherQueue dispatcher, Button convertButton,
+        MidiRenderOptions midiOptions, (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation, Button convertButton,
         Button cancelButton, ProgressBar conversionProgress)
     {
+        var dispatcher = presentation.Dispatcher;
+        var status = presentation.Status;
         OperationJobResult<AudioConverterTabConversionInput, AudioConvertResult>? result = null;
         var totalFiles = entries.Length;
         var stopwatch = Stopwatch.StartNew();
@@ -171,7 +194,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
 
             if (_disposed || _cancellationRequested)
             {
-                ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus(
+                ApplyTerminal(actionTask, () => status.SetStatus(
                     "Conversion cancelled; completed outputs were retained."));
                 return;
             }
@@ -199,7 +222,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             ThrowIfFailed(result);
             if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
             {
-                ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus(
+                ApplyTerminal(actionTask, () => status.SetStatus(
                     "Conversion cancelled; completed outputs were retained."));
             }
             else
@@ -207,13 +230,14 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                 ApplyTerminal(actionTask, () =>
                 {
                     conversionProgress.Value = 100;
-                    MainWindow.Instance?.SetStatus(
+                    status.SetStatus(
                         $"Converted {result.Results.Count} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
                 });
             }
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
+            Trace.TraceError("Audio conversion failed: {0}", ex);
             if (!_cancellationRequested)
             {
                 ApplyTerminal(actionTask, () =>
@@ -223,7 +247,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                         entry.Details = ex.Message;
                         entry.Status = ExtractionStatus.Error;
                     }
-                    MainWindow.Instance?.SetStatus($"Audio conversion failed: {ex.Message}");
+                    status.SetStatus($"Audio conversion failed: {ex.Message}");
                 });
             }
         }

@@ -1,5 +1,6 @@
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.WinUI.Layout;
@@ -44,6 +45,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly ObservableCollection<MeshFileEntry> _items = [];
     private readonly MeshConverterTabOperationCoordinator _operationCoordinator;
     private readonly MeshExportWorkflow _exportWorkflow;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
+    private bool _previewArchive;
+    private ScopedWindowWorkflowServices? _exportStatus;
     private readonly List<Exception> _nonRetryableDisposalFailures = [];
     private MeshTabScanSession? _scan;
 
@@ -65,7 +70,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Exception? _scanDisposalFailure;
     private Exception? _previewDisposalFailure;
     private Exception? _browserDisposalFailure;
-    private Action<Exception>? _browserFailure;
     private MeshConverterTabPreview? _preview;
     private readonly PanelCollapseController _filePanel;
     private readonly long _previewVisibilityToken;
@@ -91,10 +95,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _browser.ChecksChanged += Browser_ChecksChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
-            ConversionProgress, ConvertButton, CancelButton);
+            ConversionProgress, ConvertButton, CancelButton, () => ExportStatus);
         _exportWorkflow = new MeshExportWorkflow(
-            () => _scan?.AcquireSourceLease() ?? throw new InvalidOperationException("No mesh scan is available for export."),
-            UpdateUiState, error => MainWindow.Instance?.SetStatus($"Export failed: {error.Message}"),
+            AcquireExportSourceLease,
+            UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
             _operationCoordinator.Dispose);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
 
@@ -123,6 +127,38 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private MeshConverterTabPreview Preview => _preview!;
 
+    /// <summary>Gets the immutable scope supplied for new source-dependent actions.</summary>
+    private ScopedWindowWorkflowServices Status => _status ??
+        throw new InvalidOperationException("Workflow status has not been configured.");
+
+    /// <summary>Gets the scope retained when the existing export owner admitted its current action.</summary>
+    private ScopedWindowWorkflowServices ExportStatus => _exportStatus ?? Status;
+
+    /// <summary>Supplies status authority for future requests without replacing native or localization owners.</summary>
+    /// <param name="status">The immutable pane or source scope provided by the owning workspace.</param>
+    /// <exception cref="ArgumentNullException">The supplied scope is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has started retirement.</exception>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _status = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        _paneStatus ??= _status;
+        _preview?.ConfigureStatus(_status);
+    }
+
+    /// <summary>Captures status at export admission before retaining input or opening a destination picker.</summary>
+    /// <returns>The original source lease owned and drained by the existing export workflow.</returns>
+    /// <exception cref="InvalidOperationException">Status or the source catalog has not been configured.</exception>
+    private MediaInputLease AcquireExportSourceLease()
+    {
+        ScopedWindowWorkflowServices? admitted = null;
+        admitted = (_paneStatus ?? throw new InvalidOperationException("Workflow status has not been configured."))
+            .WithStatusAuthority(() => !_disposed && ReferenceEquals(_exportStatus, admitted), CancellationToken.None);
+        _exportStatus = admitted;
+        return _scan?.AcquireSourceLease() ?? throw new InvalidOperationException("No mesh scan is available for export.");
+    }
+
     /// <summary>Injects Shared native world presentation without adding another browser or source owner.</summary>
     internal void ConfigureNativePreview(Direct3D12Graphics graphics, IWindowWorkflowServices window)
     {
@@ -132,12 +168,19 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
         _preview = new MeshConverterTabPreview(ModelViewer, NativeLevelHost, NativeLevelSettings,
             graphics, window, () => _previewSnapshot, RevealPreviewSource);
+        _preview.ConfigureStatus(Status);
         _preview.PreviewChanged += OnPreviewChanged;
         UpdatePreviewActivity();
     }
 
     /// <summary>Borrows the same window snapshot even when Models already populated the shared catalog.</summary>
-    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool _) => _previewSnapshot = snapshot;
+    /// <param name="snapshot">The actual source retained by the existing window session.</param>
+    /// <param name="archive">Whether catalog status names the retained archive.</param>
+    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool archive)
+    {
+        _previewSnapshot = snapshot;
+        _previewArchive = archive;
+    }
 
     /// <summary>Reports whether the window can release its graphics after this pane's native work drains.</summary>
     internal bool NativeResourcesRetired => _preview?.NativeResourcesRetired != false;
@@ -178,10 +221,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     /// <summary>Borrows the window's bounded thumbnail cache for level artwork.</summary>
     /// <param name="cache">The application cache retained until browser retirement completes.</param>
-    /// <param name="failure">The containing window's localized browser failure reporter.</param>
-    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache, Action<Exception> failure)
+    internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache)
     {
-        _browserFailure = failure;
         _browser.ConfigureThumbnailCache(cache);
     }
 
@@ -200,7 +241,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private void ReportBrowserFailure(Exception error)
     {
         System.Diagnostics.Trace.TraceError("Level browser failed: {0}", error);
-        _browserFailure?.Invoke(error);
+        _paneStatus?.SetStatusResource("MeshBrowser.Failed", error.Message);
     }
 
     private bool ShowingTwoDimensional =>
@@ -461,7 +502,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
         var scan = _scan ?? throw new InvalidOperationException("The mesh scan session is not bound.");
         InputPathText.Text = path;
-        await scan.LoadAsync(path, archive, snapshot, () => DescribeScanResult(archive ? Path.GetFileName(path) : null));
+        var status = Status.WithStatusAuthority(() => !_disposed &&
+            ReferenceEquals(_previewSnapshot, snapshot) && !snapshot.CancellationToken.IsCancellationRequested, CancellationToken.None);
+        await scan.LoadAsync(path, archive, snapshot,
+            () => DescribeScanResult(archive ? Path.GetFileName(path) : null), status.SetStatus);
         if (!_disposed && !snapshot.CancellationToken.IsCancellationRequested)
         {
             UpdateUiState();
@@ -508,6 +552,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _scan.FillSlice(Slice, _items);
         var scan = _scan;
         var entries = _items.ToArray();
+        if (scan.SourceSnapshot is { } snapshot && ReferenceEquals(_previewSnapshot, snapshot))
+        {
+            var status = Status.WithStatusAuthority(() => !_disposed &&
+                ReferenceEquals(_scan, scan) && ReferenceEquals(scan.SourceSnapshot, snapshot), CancellationToken.None);
+            status.SetStatus(DescribeScanResult(_previewArchive ? Path.GetFileName(scan.SourcePath) : null));
+        }
         if (InputPathText != null && _scan.SourcePath.Length > 0)
         {
             InputPathText.Text = _scan.SourcePath;
@@ -555,17 +605,20 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <param name="isCurrent">Whether a failure may still update this pane's status.</param>
     private void StartBrowserTask(Func<Task> action, Func<bool> isCurrent)
     {
+        var status = Status.WithStatusAuthority(isCurrent, CancellationToken.None);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _browserTasks.Add(completion.Task);
-        _ = CompleteBrowserTaskAsync(action, isCurrent, completion);
+        _ = CompleteBrowserTaskAsync(action, isCurrent, status, completion);
     }
 
     /// <summary>Observes event failures and settles the admitted marker after all callback work ends.</summary>
     /// <param name="action">The complete admitted callback.</param>
     /// <param name="isCurrent">Whether this callback still owns status updates.</param>
+    /// <param name="status">The immutable source and request authority captured before the callback began.</param>
     /// <param name="completion">The marker published before invoking callbacks.</param>
     /// <returns>Completion after callback failures have been reported.</returns>
-    private async Task CompleteBrowserTaskAsync(Func<Task> action, Func<bool> isCurrent, TaskCompletionSource completion)
+    private async Task CompleteBrowserTaskAsync(Func<Task> action, Func<bool> isCurrent,
+        ScopedWindowWorkflowServices status, TaskCompletionSource completion)
     {
         try { await action(); }
         catch (Exception error)
@@ -574,7 +627,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             {
                 if (isCurrent())
                 {
-                    ReportBrowserFailure(error);
+                    System.Diagnostics.Trace.TraceError("Level browser failed: {0}", error);
+                    status.SetStatusResource("MeshBrowser.Failed", error.Message);
                 }
                 else
                 {
@@ -601,10 +655,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     private void GoToModels_Click(object sender, RoutedEventArgs e)
     {
-        var models = (_scan?.CountIn(MeshScanSlice.Models) ?? 0);
         MainWindow.Instance?.SelectTab("MeshConverter");
-        // After the jump: NavView_SelectionChanged clears the status bar.
-        MainWindow.Instance?.SetStatus($"{models:N0} model(s) from the last scan.");
     }
 
     // ---- List state ----
@@ -990,14 +1041,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         if (render == null)
         {
             ImageViewer.Clear();
-            MainWindow.Instance?.SetStatus(
+            Status.SetStatus(
                 $"{_level2D.DisplayName}: no {Level2DViewPolicy.LayerLabel(_level2DLayer)} to show.");
             return;
         }
 
         ImageViewer.SetSource(
             BitmapHelper.CreateFromRgba(render.Value.Width, render.Value.Height, render.Value.Rgba));
-        MainWindow.Instance?.SetStatus(
+        Status.SetStatus(
             $"{_level2D.DisplayName} - {Level2DViewPolicy.LayerLabel(_level2DLayer)} "
             + $"{render.Value.Width} x {render.Value.Height} px");
     }
@@ -1314,7 +1365,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (!TryGetWorldzoneScale(entries, out var worldzoneScale))
         {
-            MainWindow.Instance?.SetStatus("Worldzone scale must be a positive number.");
+            ExportStatus.SetStatus("Worldzone scale must be a positive number.");
             return;
         }
 
@@ -1374,7 +1425,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (!TryGetWorldzoneScale(scope, out var worldzoneScale))
         {
-            MainWindow.Instance?.SetStatus("Worldzone scale must be a positive number.");
+            ExportStatus.SetStatus("Worldzone scale must be a positive number.");
             return;
         }
 
@@ -1486,7 +1537,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var render = _level2D.Render(_level2DLayer);
         if (render == null)
         {
-            MainWindow.Instance?.SetStatus("Nothing to export in this view.");
+            ExportStatus.SetStatus("Nothing to export in this view.");
             return;
         }
 
