@@ -1,6 +1,6 @@
 # Neversoft common-workflow handoff
 
-October 8, 2026. This is an application handoff within the existing six-milestone
+Updated October 9, 2026. This is an application handoff within the existing six-milestone
 program, including TB1–TB6. It does not replace the plan or declare Neversoft,
 native rendering, or release qualification complete.
 
@@ -8,10 +8,11 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-- Application runtime checkpoint: `17030f26c1e3b638143d1aa0686369df30d550bc`.
-- Latest runtime: `17030f26` (native static placed-DDM Levels), following `7cbd1fa1` (streaming VID1 playback audio), `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
+- Application runtime checkpoint: `0a81e6d7b807836ed2333406ac1bfed4810e8848`.
+- Latest runtime: `0a81e6d7` (ranked native placed-DDM), following `17030f26` (native static placed-DDM Levels), following `7cbd1fa1` (streaming VID1 playback audio), `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
   (common DS output) and `c9fd68f5` (table adoption and Texture spacing).
-- Recorded Shared submodule: `1129b70e4d9da79c0a468e4a4625141642508093`.
+- Recorded and working Shared submodule: `09f6610ca10afb936c926e3ad578a0fbe92de201`.
+- Ranked placed opaque DDMs now retain compatibility ordering, local mesh separation and view-depth rules through Shared. Final Full portable314/0, Windows988/0;74 focused tests pass, one explicit corpus case unrun. Six actual GUI checks and three named-view commands pass; actual controller captures are in the [ranked receipt](../../Multitool.Shared/docs/validation/nmt-native-ranked-ddm-20261009.md). Normal close and empty stderr are observed; exit code unavailable. Pointer input remains refused. The owner identified the existing DDM-with-PSX Maps classification as too broad: placement parsing must be separated from model/map browsing so the controller appears as a mesh. This route correction is the next active task; QZip bounded-stream extraction has an unapplied candidate patch queued.
 - Levels now composes Shared native world presentation, camera and inspection
   directly for admitted static placed DDMs. Original placements, identities and
   source leases remain; unsupported rendering uses the existing compatibility
@@ -97,7 +98,7 @@ limits; they are the references for the concise route map below.
 | Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs. | Broader artwork/archive/codec coverage, large-batch cancellation and existing whole-payload/PCM paths. |
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner, gallery/search/cache, source leases and export-action ownership; eligible static DDM uses Shared native preview/inspection, including retained archive identities. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Richer native admission, materials/animation, non-DDM and actor artwork, and compatibility-viewer retirement remain on the fidelity track. |
-| Maps / Levels | Reuses the mesh scanner, browser/thumbnail adapter and retained export ownership. `17030f26` adds Shared native world/camera/inspection composition for positively admitted static placed DDMs; richer level interpretation keeps its existing viewer. | Original Earth native render, controller fallback and navigation/panel/check retention pass six GUI checks. Pointer picking was blocked by unavailable foreground input; source replacement, capture and broader format/fidelity acceptance remain open. Portable placement/identity/ownership checks pass; this does not complete world/map migration. |
+| Maps / Levels | Reuses scanner/browser/leases and Shared native world composition. `0a81e6d7` adds ranked opaque DDMs while preserving original placements; richer unsupported rendering keeps compatibility. | Six actual ranked-controller/projection/navigation/check/replacement checks pass. Pointer picking/source reveal and broader fidelity remain open. The old PSX-companion heuristic wrongly treats menu props as maps; separate placement handling from browser role next. |
 | Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; shared image preview for Hash Reviewer. Independent inputs remain separate from Explore. | Loaded picker/cancellation acceptance; legacy archive extractors still reopen physical paths and are not immutable input snapshots. Hash Reviewer loaded-input acceptance remains constrained by the separate picker process. |
 
 ## Work that remains after this handoff
