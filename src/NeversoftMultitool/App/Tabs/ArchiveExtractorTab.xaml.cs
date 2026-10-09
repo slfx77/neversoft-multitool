@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using Windows.Storage.Pickers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -10,8 +11,11 @@ using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
+using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Localization;
 using WinRT.Interop;
 
 namespace NeversoftMultitool;
@@ -26,6 +30,10 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _extraction;
     private readonly HashSet<RetainedArchiveInput> _archiveInputs = [];
     private readonly HashSet<RetainedArchiveExtractionLease> _archiveJobs = [];
+    private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
+    private LocalizationController? _localization;
+    private IGlobalProgressScope? _activeProgress;
+    private string _activeArchiveType = "";
     private RetainedArchiveInput? _selectedInput;
     private string _archivePath = "";
     private string _archiveType = "";
@@ -49,6 +57,49 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
         _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
+        Loaded += OnArchiveLoaded;
+    }
+
+    /// <summary>Attaches the mounted window's existing language service once it is available.</summary>
+    /// <param name="sender">The retained archive pane.</param>
+    /// <param name="args">The native loaded notification; a pane without context retries on its next load.</param>
+    private void OnArchiveLoaded(object sender, RoutedEventArgs args)
+    {
+        if (_disposed || _localization is not null)
+        {
+            return;
+        }
+        if (Localization.GetContext(this) is not { } localization)
+        {
+            return;
+        }
+        _localization = localization;
+        Loaded -= OnArchiveLoaded;
+        localization.Language.Changed += OnLanguageChanged;
+        RefreshLanguage();
+    }
+
+    /// <summary>Refreshes retained archive presentation after the window changes its display language.</summary>
+    /// <param name="sender">The existing window language service.</param>
+    /// <param name="args">The synchronous language change notification.</param>
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        RefreshLanguage();
+    }
+
+    /// <summary>Updates only row captions and the active captured operation label, preserving the current listing and job.</summary>
+    private void RefreshLanguage()
+    {
+        if (_disposed || _localization is not { } localization)
+        {
+            return;
+        }
+        _catalog = localization.Language.Catalog;
+        foreach (var row in _files)
+        {
+            row.RefreshLanguage(_catalog);
+        }
+        _activeProgress?.SetLabel(_catalog.Format("ArchiveBrowser.ExtractionProgress", _activeArchiveType));
     }
 
     /// <summary>Tracks the archive picker and its complete listing continuation.</summary>
@@ -131,7 +182,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 InputPathText.Text = path;
                 foreach (var entry in result.Entries)
                 {
-                    _files.Add(new ArchiveFileEntry
+                    _files.Add(new ArchiveFileEntry(_catalog)
                     {
                         FileName = entry.Name,
                         Folder = entry.Directory.Replace('\\', '/'),
@@ -155,8 +206,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             if (IsCurrentSource(revision))
             {
-                MainWindow.Instance?.SetStatus(error is NotSupportedException or FileNotFoundException
-                    ? error.Message : $"Error loading archive: {error.Message}");
+                if (error is NotSupportedException or FileNotFoundException)
+                {
+                    MainWindow.Instance?.SetStatus(error.Message);
+                }
+                else
+                {
+                    MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveLoadFailed", error.Message);
+                }
             }
         }
         finally
@@ -393,6 +450,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         var path = _archivePath;
         var output = _outputDir;
         var format = _format!.Value;
+        var archiveType = _archiveType;
         var dispatcher = DispatcherQueue;
         var progress = new ArchiveExtractionProgress(rows.Length);
         var succeeded = false;
@@ -415,7 +473,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             ExtractionProgress.Value = 0;
             UpdateUiState();
             var stopwatch = Stopwatch.StartNew();
-            using var scope = GlobalProgress.Begin($"Extracting {_archiveType} archive");
+            using var scope = GlobalProgress.Begin(_catalog.Format("ArchiveBrowser.ExtractionProgress", archiveType));
+            _activeArchiveType = archiveType;
+            _activeProgress = scope;
             var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>
             {
                 progress.RecordProcessed(current, total);
@@ -434,14 +494,15 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             succeeded = true;
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                MainWindow.Instance?.SetStatus($"Extracted {rows.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveExtractionCompleted",
+                    rows.Length, stopwatch.Elapsed.TotalSeconds);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                MainWindow.Instance?.SetStatus("Extraction cancelled");
+                MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveExtractionCancelled");
             }
         }
         catch (Exception error)
@@ -457,6 +518,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
         finally
         {
+            _activeProgress = null;
+            _activeArchiveType = "";
             try
             {
                 progress.Complete(succeeded, (index, status) =>
@@ -541,7 +604,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     {
         if (!_disposed)
         {
-            MainWindow.Instance?.SetStatus($"Error: {error.Message}");
+            MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveOperationFailed", error.Message);
         }
     }
 
@@ -572,6 +635,12 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
+            Loaded -= OnArchiveLoaded;
+            if (_localization is { } localization)
+            {
+                localization.Language.Changed -= OnLanguageChanged;
+                _localization = null;
+            }
             ++_sourceRevision;
             ++_outputRevision;
             ++_jobRevision;
