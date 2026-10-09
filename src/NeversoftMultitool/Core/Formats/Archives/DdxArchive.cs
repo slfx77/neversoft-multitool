@@ -1,4 +1,6 @@
 using System.Text;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -12,21 +14,32 @@ public static class DdxArchive
     private const int NameFieldSize = 256;
     private const int TocEntrySize = 8 + NameFieldSize;
 
-    /// <summary>
-    ///     Reads the file list from a DDX archive.
-    /// </summary>
+    /// <summary>Reads the original ordered DDX listing from a separately owned file handle.</summary>
+    /// <param name="ddxPath">The physical archive to list.</param>
+    /// <returns>The original names, absolute payload offsets and declared sizes.</returns>
     public static List<ArchiveEntry> GetFileList(string ddxPath)
     {
         using var stream = File.OpenRead(ddxPath);
-        return ReadFileList(stream);
+        return GetFileList(stream);
     }
 
-    /// <summary>
-    ///     Reads the file list from an in-memory DDX archive buffer.
-    /// </summary>
+    /// <summary>Reads the original DDX listing from a borrowed in-memory archive buffer.</summary>
+    /// <param name="data">The complete archive bytes; the buffer is not changed.</param>
+    /// <returns>The same ordered entry descriptors as the path overload.</returns>
     public static List<ArchiveEntry> GetFileList(byte[] data)
     {
         using var stream = new MemoryStream(data, false);
+        return GetFileList(stream);
+    }
+
+    /// <summary>Lists the existing DDX grammar from offset zero without closing the borrowed input.</summary>
+    /// <param name="stream">Readable, seekable archive exclusively accessed by the caller until return.</param>
+    /// <returns>The original ordered names, absolute payload offsets and declared sizes.</returns>
+    /// <remarks>Reserved and header file-size fields retain their existing ignored semantics.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
         return ReadFileList(stream);
     }
 
@@ -127,15 +140,36 @@ public static class DdxArchive
         return result;
     }
 
-    /// <summary>
-    ///     Extracts all DDS textures from a DDX archive.
-    /// </summary>
+    /// <summary>Lists and extracts all DDX payloads through one original file handle.</summary>
+    /// <param name="ddxPath">The physical archive and original output naming path.</param>
+    /// <param name="outputDir">The output root beneath which the archive's existing stem is preserved.</param>
+    /// <param name="onFileExtracted">Receives the ordered count after each complete entry is published.</param>
+    /// <param name="token">Cancels admission, destination preflight and the boundary before each entry.</param>
     public static void ExtractFiles(string ddxPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(ddxPath);
-        var archiveName = Path.GetFileNameWithoutExtension(ddxPath);
+        using var stream = File.OpenRead(ddxPath);
+        ExtractFiles(stream, ddxPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Copies exact DDX entry bytes from a borrowed input using bounded, staged output.</summary>
+    /// <param name="source">Readable, seekable archive retained and exclusively accessed by the caller until return.</param>
+    /// <param name="originalPath">The original naming path; this overload never opens it.</param>
+    /// <param name="outputDir">The destination root; every entry path is validated before writing any payload.</param>
+    /// <param name="onFileExtracted">Receives the original ordered count after publication, including repeated names.</param>
+    /// <param name="token">Cancels before listing, during path preflight and before each complete entry copy.</param>
+    /// <remarks>
+    ///     The source remains open. An admitted entry finishes before cancellation is observed again, including its
+    ///     callback. Payload bytes are copied without DDS validation or reconstruction; zero-length entries and
+    ///     duplicate-name overwrites retain their existing behavior. A failed copy leaves an old destination intact.
+    /// </remarks>
+    internal static void ExtractFiles(Stream source, string originalPath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var entries = GetFileList(source);
+        var archiveName = Path.GetFileNameWithoutExtension(originalPath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
             outputRoot, archiveName, "DDX extraction directory");
@@ -147,14 +181,12 @@ public static class DdxArchive
                 extractionRoot, entries[i].Name, "DDX entry");
         }
 
-        using var stream = File.OpenRead(ddxPath);
-
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
 
             var entry = entries[i];
-            stream.Seek(entry.Offset, SeekOrigin.Begin);
+            source.Seek(entry.Offset, SeekOrigin.Begin);
 
             var exportPath = exportPaths[i];
             var exportDir = Path.GetDirectoryName(exportPath);
@@ -163,10 +195,10 @@ public static class DdxArchive
                 Directory.CreateDirectory(exportDir);
             }
 
-            var data = new byte[entry.Size];
-            stream.ReadExactly(data);
-
-            File.WriteAllBytes(exportPath, data);
+            using var payload = new BorrowedReadOnlyRangeStream(source, entry.Offset, entry.Size);
+            // Preserve the original entry-boundary cancellation policy through publication and its callback.
+            StagedStreamExport.WriteAsync(payload, exportPath, expectedLength: entry.Size, overwrite: true,
+                cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
 
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }

@@ -96,6 +96,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".pre" or ".prd" or ".prf" or ".prg" => ArchiveExtractionFormat.Pre,
                     ".pkr" => ArchiveExtractionFormat.Pkr,
                     ".bon" => ArchiveExtractionFormat.Bon,
+                    ".ddx" => ArchiveExtractionFormat.Ddx,
                     ".wad" => ArchiveExtractionFormat.Wad,
                     _ => null
                 };
