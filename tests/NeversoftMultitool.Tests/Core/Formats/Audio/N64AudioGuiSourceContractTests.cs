@@ -290,31 +290,54 @@ public sealed class N64AudioGuiSourceContractTests
 
     }
 
+    /// <summary>Checks shared job ownership, action identity, cancellation forwarding and terminal UI reconciliation.</summary>
     [Fact]
     public void BatchController_PropagatesCancellationAndRetainsIdentityForQueuedTerminalStatus()
     {
         var source = ReadApp("AudioConverterTabConversionController.cs");
+        Assert.Contains("OwnedSequentialJob<AudioConverterTabConversionInput, AudioConvertResult>", source);
         var convert = Method(source, "public Task ConvertAsync(");
-        Assert.Contains("if (!_activeTask.IsCompleted)", convert);
-        AssertBefore(convert, "_activeTask = completion.Task", "FinishAsync(RunAsync(");
+        ContainsCode(convert, "if (!_actionTask.IsCompleted) { return _actionTask; }");
+        AssertBefore(convert, "var entries = parentFiles.ToArray()", "_actionTask = completion.Task");
+        AssertBefore(convert, "_actionTask = completion.Task", "FinishAsync(RunAsync(");
         var run = Method(source, "private async Task RunAsync(");
-        AssertBefore(run, "var operation = _operations.Begin()", "var token = operation.Token");
         Assert.Contains("new AudioOutputStemInput(entry.FileName, entry.RelativePath)", run);
-        ContainsCode(run, "outputStems[entryIndex], midiOptions, token);");
-        Assert.Contains("catch (OperationCanceledException) when (token.IsCancellationRequested)", run);
-        ContainsCode(run, "dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() => { entry.SampleCount");
-        ContainsCode(run, "dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() => { entry.Details = ex.Message");
+        AssertBefore(run, "if (_disposed || _cancellationRequested)", "var batch =");
+        ContainsCode(run, "new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems)");
+        ContainsCode(run,
+            "dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () => entry.Status = ExtractionStatus.Processing))");
+        ContainsCode(run,
+            "dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () => { ApplyResult(item.Input.Entry, item.Result);");
+        AssertBefore(run, "result = await _jobs.RunAsync(request)", "ThrowIfFailed(result)");
         var terminal = run[run.IndexOf("stopwatch.Stop();", StringComparison.Ordinal)..];
-        AssertBefore(terminal, "operation.TryApplyUnlessCancellationRequested(", "conversionProgress.Value = 100");
+        Assert.Contains("result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested", terminal);
+        ContainsCode(terminal, "else { ApplyTerminal(actionTask, () => { conversionProgress.Value = 100;");
         var finalizer = run[run.LastIndexOf("finally", StringComparison.Ordinal)..];
-        AssertBefore(finalizer, "operation.Complete(", "foreach (var result in completed)");
-        AssertBefore(finalizer, "foreach (var result in completed)", "cancelButton.Visibility = Visibility.Collapsed");
+        AssertBefore(finalizer, "ApplyTerminal(actionTask", "foreach (var item in result.Results)");
+        AssertBefore(finalizer, "foreach (var item in result.Results)", "cancelButton.Visibility = Visibility.Collapsed");
+        ContainsCode(finalizer, "ApplyResult(item.Input.Entry, item.Result);");
+        var progress = Method(source, "private void ApplyProgress(");
+        ContainsCode(progress,
+            "if (!_cancellationRequested && _jobs.IsRunning && !actionTask.IsCompleted) { ApplyTerminal(actionTask, mutation); }");
+        var applyTerminal = Method(source, "private void ApplyTerminal(");
+        ContainsCode(applyTerminal, "if (!_disposed && ReferenceEquals(_actionTask, actionTask)) { mutation(); }");
+        var requestCancellation = Method(source, "internal void CancelCurrent()");
+        AssertBefore(requestCancellation, "_cancellationRequested = true", "_jobs.Cancel()");
         var cancel = Method(source, "public async Task CancelAndDrainAsync()");
-        AssertBefore(cancel, "var activeTask = _activeTask", "_operations.CancelCurrent()");
-        AssertBefore(cancel, "_operations.CancelCurrent()", "await DrainCapturedJobAsync(activeTask)");
-        var drain = Method(source, "private async Task DrainCapturedJobAsync(");
-        AssertBefore(drain, "await activeTask", "ReferenceEquals(_activeTask, activeTask) && activeTask.IsCompleted");
-        AssertBefore(drain, "ReferenceEquals(_activeTask, activeTask) && activeTask.IsCompleted", "_activeTask = Task.CompletedTask");
+        AssertBefore(cancel, "var actionTask = _actionTask", "CancelCurrent()");
+        ContainsCode(cancel, "finally { await DrainCapturedActionAsync(actionTask); }");
+        var drain = Method(source, "private async Task DrainCapturedActionAsync(");
+        AssertBefore(drain, "await actionTask", "ReferenceEquals(_actionTask, actionTask) && actionTask.IsCompleted");
+        AssertBefore(drain, "ReferenceEquals(_actionTask, actionTask) && actionTask.IsCompleted", "_actionTask = Task.CompletedTask");
+        var operation = ReadApp("AudioConverterTabConversionOperation.cs");
+        var execute = Method(operation, "public async Task<AudioConvertResult> ExecuteAsync(");
+        ContainsCode(execute,
+            "return AudioConverterTabOperations.ConvertFile(request.Entry, request.Batch.OutputDir, " +
+            "request.Batch.VabSampleRate, request.Batch.OutputStems[request.Index], " +
+            "request.Batch.MidiOptions, cancellationToken);");
+        ContainsCode(execute,
+            "catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }");
+        Assert.Contains("throw new OperationCanceledException(cancellationToken);", execute);
     }
 
     private static void AssertBefore(string source, string first, string second)
