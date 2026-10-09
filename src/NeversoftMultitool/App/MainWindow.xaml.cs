@@ -68,11 +68,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);
         InitializeExploreWorkspace();
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
-        var nativeServices = new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
+        var windowServices = new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
             SetStatus, SetLocalizedStatus,
             static (workflow, error) => System.Diagnostics.Trace.TraceError("{0}: {1}", workflow, error));
-        MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, nativeServices);
-        LevelsTabContent.ConfigureNativePreview(_nativeGraphics, nativeServices);
+        ArchiveExtractorTabContent.ConfigureWindow(windowServices);
+        UnpackTabContent.ConfigureWindow(windowServices);
+        HashReviewerTabContent.ConfigureWindow(windowServices);
+        MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, windowServices);
+        LevelsTabContent.ConfigureNativePreview(_nativeGraphics, windowServices);
 
         // Set window size and constraints. AppWindow.Resize takes PHYSICAL
         // pixels, so scale the logical default by the monitor DPI (otherwise

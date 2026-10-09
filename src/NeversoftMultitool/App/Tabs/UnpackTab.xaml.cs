@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -15,6 +16,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private readonly OperationCoordinator _operations = new();
     private readonly ExclusiveWorkflowOperation _unpacking;
     private readonly HashSet<Task> _requests = [];
+    private IWindowWorkflowServices? _window;
     private Task _unpackTask = Task.CompletedTask;
     private Task? _disposal;
     private long _inputRevision;
@@ -28,6 +30,36 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         InitializeComponent();
         _unpacking = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
         ArchivesListView.ItemsSource = _archives;
+    }
+
+    /// <summary>Borrows the existing window's picker and status services before admitting unpack requests.</summary>
+    /// <param name="window">The owning window's services; this pane never disposes them.</param>
+    /// <exception cref="ArgumentNullException">The supplied services are null.</exception>
+    /// <exception cref="ObjectDisposedException">Pane retirement has already begun.</exception>
+    /// <exception cref="InvalidOperationException">A different window has already configured this pane.</exception>
+    /// <remarks>Repeating configuration with the same service instance retains the existing owner and pane state.</remarks>
+    internal void ConfigureWindow(IWindowWorkflowServices window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_window is not null && !ReferenceEquals(_window, window))
+        {
+            throw new InvalidOperationException("The unpack pane already belongs to another window.");
+        }
+
+        _window = window;
+    }
+
+    /// <summary>Gets the borrowed services required by this live pane's picker and status callbacks.</summary>
+    /// <exception cref="ObjectDisposedException">Pane retirement has begun.</exception>
+    /// <exception cref="InvalidOperationException">The owning window has not configured this pane.</exception>
+    private IWindowWorkflowServices WindowServices
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _window ?? throw new InvalidOperationException("The unpack pane has no configured window services.");
+        }
     }
 
     /// <summary>Starts shutdown without blocking the UI context needed by pending picker and worker continuations.</summary>
@@ -96,7 +128,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         long? acceptedGeneration = null;
         try
         {
-            var path = await FolderPickerHelper.PickFolderAsync();
+            var path = await WindowServices.PickFolderAsync();
             if (path is null || !IsCurrentInput(revision))
             {
                 return;
@@ -278,7 +310,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                 UnpackProgress.Value = 100;
                 var doneCount = _archives.Count(a => a.Status == ExtractionStatus.Done);
                 var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
-                MainWindow.Instance?.SetStatus(
+                WindowServices.SetStatus(
                     $"Unpacked {doneCount} archives" +
                     (errorCount > 0 ? $" ({errorCount} errors)" : "") +
                     $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
@@ -288,7 +320,10 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         {
             operation.TryApply(() =>
             {
-                if (IsCurrentGeneration(generation)) { MainWindow.Instance?.SetStatus("Unpack cancelled"); }
+                if (IsCurrentGeneration(generation))
+                {
+                    WindowServices.SetStatus("Unpack cancelled");
+                }
             });
         }
         catch (Exception error)
@@ -407,6 +442,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private void ReportFailure(Exception error)
     {
         Trace.TraceError("Unpack pane failed: {0}", error);
-        if (!_disposed) { MainWindow.Instance?.SetStatus($"Error: {error.Message}"); }
+        if (!_disposed)
+        {
+            WindowServices.SetStatus($"Error: {error.Message}");
+        }
     }
 }
