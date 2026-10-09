@@ -6,29 +6,49 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Executes the common GUI/CLI audio routes without owning discovery, output planning or source lifetime.</summary>
 internal sealed class AudioConversionOperation : IExecutableOperation<AudioConversionRequest, AudioConvertResult>
 {
-    /// <summary>Converts one captured input synchronously, retaining existing decoder results and exception boundaries.</summary>
+    /// <summary>Converts one captured input, awaiting streamed WAV publication and retaining other decoder routes.</summary>
     /// <param name="request">The original source, resolved interpretation, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The caller's existing job token, passed unchanged to cancellable decoders.</param>
-    /// <returns>A completed task containing the unchanged decoder result, including partial-output counts and notices.</returns>
+    /// <returns>The decoder result after conversion and any owned WAV cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
-    /// <remarks>Callers retain batch MIDI/SMAF/OTA preflight and their existing failure reporting. No resources are disposed here.</remarks>
-    public Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
+    /// <remarks>The caller retains the source and its lease. Only a cursor opened for unprepared WAV is owned here;
+    /// other routes retain their existing synchronous behavior and prepared-payload precedence.</remarks>
+    public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
-        => Task.FromResult(Execute(request, cancellationToken));
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(request.Source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (request.Payload is null && request.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase))
+        {
+            return await StandardAudioFormatSupport.CopyWaveAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, cancellationToken).ConfigureAwait(false);
+        }
+
+        return Convert(request, cancellationToken);
+    }
 
     /// <summary>Runs the same decoder implementation directly for existing synchronous GUI workers and CLI callers.</summary>
     /// <param name="request">The captured source, format, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The original job token.</param>
-    /// <returns>The unchanged decoder result without adding an asynchronous blocking bridge.</returns>
+    /// <returns>The decoder result after the core-only asynchronous WAV path, when selected, has completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The job is canceled before reading or during supported decoding.</exception>
+    /// <remarks>This compatibility bridge is for existing CLI callers and background GUI workers, not the UI thread.
+    /// The streamed WAV implementation awaits with no synchronization-context capture.</remarks>
     internal static AudioConvertResult Execute(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Source);
         cancellationToken.ThrowIfCancellationRequested();
+        if (request.Payload is null && request.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase))
+        {
+            return StandardAudioFormatSupport.CopyWaveAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, cancellationToken).GetAwaiter().GetResult();
+        }
+
         return Convert(request, cancellationToken);
     }
 
