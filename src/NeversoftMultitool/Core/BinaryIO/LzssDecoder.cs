@@ -30,89 +30,43 @@ public static class LzssDecoder
     public static byte[] Decode(ReadOnlySpan<byte> compressed, int decompressedSize, out int consumed)
     {
         var output = new byte[decompressedSize];
-        var textBuf = new byte[RingBufferSize + MatchLimit - 1];
-
-        // Initialize ring buffer with spaces (matches Neversoft's implementation)
-        textBuf.AsSpan(0, RingBufferSize - MatchLimit).Fill(0x20);
-
-        var r = RingBufferSize - MatchLimit;
-        var inPos = 0;
-        var outPos = 0;
-        var len = compressed.Length;
-        uint flags = 0;
-
-        while (outPos < decompressedSize)
-        {
-            flags >>= 1;
-            if ((flags & 256) == 0)
-            {
-                if (len <= 0)
-                {
-                    break;
-                }
-
-                len--;
-                flags = compressed[inPos++] | 0xFF00u;
-            }
-
-            if ((flags & 1) != 0)
-            {
-                // Literal byte
-                if (len <= 0)
-                {
-                    break;
-                }
-
-                len--;
-                var c = compressed[inPos++];
-                output[outPos++] = c;
-                textBuf[r++] = c;
-                r &= RingBufferSize - 1;
-            }
-            else
-            {
-                // Back-reference: 12-bit offset + 4-bit length
-                if (len <= 0)
-                {
-                    break;
-                }
-
-                len--;
-                int i = compressed[inPos++];
-                if (len <= 0)
-                {
-                    break;
-                }
-
-                len--;
-                int j = compressed[inPos++];
-
-                i |= (j & 0xF0) << 4; // 12-bit offset
-                j = (j & 0x0F) + Threshold; // 4-bit length + threshold
-
-                for (var k = 0; k <= j; k++)
-                {
-                    var c = textBuf[(i + k) & (RingBufferSize - 1)];
-                    if (outPos >= decompressedSize)
-                    {
-                        break;
-                    }
-
-                    output[outPos++] = c;
-                    textBuf[r++] = c;
-                    r &= RingBufferSize - 1;
-                }
-            }
-        }
-
-        if (outPos != decompressedSize)
-        {
-            throw new InvalidDataException(
-                $"LZSS stream ended after {outPos} of {decompressedSize} decompressed bytes.");
-        }
-
-        consumed = inPos;
+        var state = new LzssDecodeState(compressed, output);
+        state.Decode(decompressedSize);
+        consumed = checked((int)state.Consumed);
         return output;
+    }
+
+    /// <summary>Decodes an exact-size LZSS payload into a borrowed stream with fixed-size I/O and history buffers.</summary>
+    /// <param name="compressed">Readable borrowed input positioned at the encoded payload.</param>
+    /// <param name="output">Writable borrowed destination; failure may leave partial decoded content.</param>
+    /// <param name="decompressedSize">The exact nonnegative decoded byte count.</param>
+    /// <returns>Logical encoded bytes consumed, excluding up to one bounded input buffer of lookahead.</returns>
+    /// <exception cref="ArgumentNullException">Either borrowed stream is null.</exception>
+    /// <exception cref="ArgumentException">The input cannot read or the output cannot write.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The decoded byte count is negative.</exception>
+    /// <exception cref="InvalidDataException">The encoded grammar ends before the declared output size.</exception>
+    /// <remarks>
+    ///     Neither stream is disposed, rewound or flushed. A zero target performs no reads or writes.
+    ///     Decoding stops at the target, including inside a match, without rejecting trailing encoded bytes.
+    ///     Physical lookahead advances the input beyond the logical consumed count; callers that require the
+    ///     complete stored extent must separately drain their bounded encoded range before publication.
+    /// </remarks>
+    public static long DecodeTo(Stream compressed, Stream output, int decompressedSize)
+    {
+        ArgumentNullException.ThrowIfNull(compressed);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentOutOfRangeException.ThrowIfNegative(decompressedSize);
+        if (!compressed.CanRead)
+        {
+            throw new ArgumentException("The compressed input must be readable.", nameof(compressed));
+        }
+        if (!output.CanWrite)
+        {
+            throw new ArgumentException("The decoded output must be writable.", nameof(output));
+        }
+        var state = new LzssDecodeState(compressed, output);
+        state.Decode(decompressedSize);
+        return state.Consumed;
     }
 
     /// <summary>
