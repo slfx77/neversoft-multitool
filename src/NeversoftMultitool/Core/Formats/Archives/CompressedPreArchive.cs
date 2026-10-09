@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -68,6 +70,10 @@ public static class CompressedPreArchive
         return version is VersionV2 or VersionV3 or VersionV4;
     }
 
+    /// <summary>Lists the supported PRE grammar using a separately owned physical input.</summary>
+    /// <param name="prePath">The original archive path.</param>
+    /// <returns>The original ordered descriptors, including stored and decoded lengths.</returns>
+    /// <exception cref="InvalidDataException">The header, entry metadata or stored ranges are invalid.</exception>
     public static List<ArchiveEntry> GetFileList(string prePath)
     {
         using var stream = File.OpenRead(prePath);
@@ -83,8 +89,14 @@ public static class CompressedPreArchive
         return GetFileList(stream);
     }
 
-    private static List<ArchiveEntry> GetFileList(Stream stream)
+    /// <summary>Lists the existing v2/v3/v4 grammar from offset zero without closing its borrowed input.</summary>
+    /// <param name="stream">Readable, seekable archive retained and exclusively accessed by the caller.</param>
+    /// <returns>The same ordered descriptors as the path and byte-array overloads.</returns>
+    /// <exception cref="InvalidDataException">The header, entry metadata or stored ranges are invalid.</exception>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
     {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         EnsureAvailable(stream, HeaderSize, "header");
@@ -186,6 +198,11 @@ public static class CompressedPreArchive
         return entries;
     }
 
+    /// <summary>Rejects any declared metadata or padded payload range beyond the archive extent.</summary>
+    /// <param name="stream">The borrowed cursor whose position starts the checked range.</param>
+    /// <param name="byteCount">The declared range length.</param>
+    /// <param name="context">The existing format-specific error context.</param>
+    /// <exception cref="InvalidDataException">The range is negative or exceeds the remaining input.</exception>
     private static void EnsureAvailable(Stream stream, long byteCount, string context)
     {
         if (stream.Position > stream.Length || byteCount < 0 || byteCount > stream.Length - stream.Position)
@@ -194,12 +211,41 @@ public static class CompressedPreArchive
         }
     }
 
+    /// <summary>Lists and extracts a physical PRE using one retained handle and bounded staged output.</summary>
+    /// <param name="prePath">The archive path also supplying its output directory stem.</param>
+    /// <param name="outputDir">The destination root under which the archive's own directory is created.</param>
+    /// <param name="onFileExtracted">The existing callback after each successfully published entry.</param>
+    /// <param name="token">Cancels preflight and between complete entries, preserving completed outputs.</param>
+    /// <exception cref="InvalidDataException">The archive, path or compressed payload is invalid.</exception>
+    /// <exception cref="IOException">Input, staging or publication fails.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed at an entry boundary.</exception>
     public static void ExtractFiles(string prePath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(prePath);
-        var archiveName = ArchiveNaming.GetExtractionStem(prePath);
+        using var stream = File.OpenRead(prePath);
+        ExtractFiles(stream, prePath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts the same borrowed PRE input used by listing through Shared bounded ranges and staging.</summary>
+    /// <param name="stream">The original readable, seekable cursor, serialized and retained by its caller.</param>
+    /// <param name="originalPath">The original name supplying the unchanged extraction directory stem.</param>
+    /// <param name="outputDir">The caller's contained destination root.</param>
+    /// <param name="onFileExtracted">Receives the original ordered count after publication completes.</param>
+    /// <param name="token">Cancels preflight or before the next entry; an admitted entry finishes before cancellation.</param>
+    /// <exception cref="InvalidDataException">Metadata, paths or the declared decoded size are invalid.</exception>
+    /// <exception cref="IOException">A complete stored range cannot be read or staging/publication fails.</exception>
+    /// <remarks>
+    ///     LZSS still stops at the declared decoded size and permits unused encoded tails. The complete stored range
+    ///     is nevertheless read before publication, including entries declaring zero decoded bytes. A failed entry
+    ///     leaves its old destination intact and retains prior successful outputs.
+    /// </remarks>
+    internal static void ExtractFiles(Stream stream, string originalPath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var entries = GetFileList(stream);
+        var archiveName = ArchiveNaming.GetExtractionStem(originalPath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
             outputRoot, archiveName, "Compressed PRE extraction directory");
@@ -211,31 +257,28 @@ public static class CompressedPreArchive
                 extractionRoot, entries[i].FullName, "Compressed PRE entry");
         }
 
-        using var stream = File.OpenRead(prePath);
-
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
 
             var entry = entries[i];
-            stream.Seek(entry.Offset, SeekOrigin.Begin);
-
-            var actualDataSize = entry.IsCompressed ? (int)entry.CompressedSize : (int)entry.Size;
-            var rawData = new byte[actualDataSize];
-            stream.ReadExactly(rawData);
-
-            var outputData = entry.IsCompressed
-                ? LzssDecoder.Decode(rawData, (int)entry.Size)
-                : rawData;
-
-            var exportPath = exportPaths[i];
-            var exportDir = Path.GetDirectoryName(exportPath);
-            if (!string.IsNullOrEmpty(exportDir))
+            var storedSize = entry.IsCompressed ? entry.CompressedSize : entry.Size;
+            using var payload = new BorrowedReadOnlyRangeStream(stream, entry.Offset, storedSize);
+            if (entry.IsCompressed)
             {
-                Directory.CreateDirectory(exportDir);
+                StagedStreamExport.WriteGeneratedAsync(exportPaths[i], (output, _) =>
+                {
+                    LzssDecoder.DecodeTo(payload, output, checked((int)entry.Size));
+                    // The original ReadExactly validated the entire encoded range before decoding, including tails.
+                    payload.CopyTo(Stream.Null, 64 * 1024);
+                    return Task.CompletedTask;
+                }, overwrite: true, cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
             }
-
-            File.WriteAllBytes(exportPath, outputData);
+            else
+            {
+                StagedStreamExport.WriteAsync(payload, exportPaths[i], entry.Size, overwrite: true,
+                    cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
+            }
 
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }

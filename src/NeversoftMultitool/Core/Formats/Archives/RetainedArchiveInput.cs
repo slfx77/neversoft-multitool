@@ -25,7 +25,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported ZIP, plain PRE, PKR, BON, WAD or PAK readers.</param>
+    /// <param name="format">One of the supported ZIP, plain/compressed PRE, PKR, BON, WAD or PAK readers.</param>
     /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
         IReadOnlyList<RetainedArchiveCompanion>? companions = null)
@@ -48,7 +48,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         {
             throw new ArgumentException("Archive input must be readable and seekable.", nameof(source));
         }
-        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or
+        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak))
         {
@@ -120,7 +120,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or
+        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
             ArchiveExtractionFormat.Pak))
         {
@@ -159,7 +159,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>The original path used only for output naming and source diagnostics.</summary>
     internal string InputPath { get; }
 
-    /// <summary>The admitted reader; compressed PRE and other specialized routes retain their existing adapters.</summary>
+    /// <summary>The admitted reader; other specialized routes retain their existing adapters.</summary>
     internal ArchiveExtractionFormat Format { get; }
 
     /// <summary>The captured companion paths; PAK publishes its optional selection only after primary admission.</summary>
@@ -170,6 +170,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     {
         ArchiveExtractionFormat.Zip => "ZIP",
         ArchiveExtractionFormat.Pre => "PRE",
+        ArchiveExtractionFormat.CompressedPre => "PRE3",
         ArchiveExtractionFormat.Pkr => "PKR3",
         ArchiveExtractionFormat.Bon => "BON",
         ArchiveExtractionFormat.Wad => "WAD",
@@ -237,6 +238,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             {
                 ArchiveExtractionFormat.Zip => QZipArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Pre => PreArchive.GetFileList(_source),
+                ArchiveExtractionFormat.CompressedPre => CompressedPreArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Pkr => PkrArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Bon => BonArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
@@ -295,6 +297,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             {
                 case ArchiveExtractionFormat.Zip: QZipArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pre: PreArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.CompressedPre: CompressedPreArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pkr: PkrArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Bon: BonArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;

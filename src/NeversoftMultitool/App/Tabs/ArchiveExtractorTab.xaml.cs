@@ -90,6 +90,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 ArchiveExtractionFormat? retainedFormat = ArchiveExtractorRoute.ResolveExtension(path) switch
                 {
                     ".zip" or ".wpc" or ".ngc" => ArchiveExtractionFormat.Zip,
+                    ".pre" or ".prd" or ".prf" or ".prg" when CompressedPreArchive.IsCompressedPre(path)
+                        => ArchiveExtractionFormat.CompressedPre,
+                    ".prx" => ArchiveExtractionFormat.CompressedPre,
                     ".pre" or ".prd" or ".prf" or ".prg" => ArchiveExtractionFormat.Pre,
                     ".pkr" => ArchiveExtractionFormat.Pkr,
                     ".bon" => ArchiveExtractionFormat.Bon,
@@ -176,7 +179,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <param name="preparePak">Captures a PAK candidate only after earlier ZIP or CUT routes are rejected.</param>
     /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
     /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
-    /// <remarks>Admitted readers retain these inputs; compressed-PRE routes retain their existing adapters.</remarks>
+    /// <remarks>Admitted readers retain the same listed inputs until dependent extraction jobs finish.</remarks>
     private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries, string? Error)
         ReadArchive(string path, RetainedArchiveInput? input, Func<RetainedArchiveInput> preparePak,
             CancellationToken cancellationToken)

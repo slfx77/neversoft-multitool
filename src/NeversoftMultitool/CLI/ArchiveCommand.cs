@@ -102,21 +102,8 @@ public static class ArchiveCommand
                     case ".prf" when CompressedPreArchive.IsCompressedPre(input):
                     case ".prg" when CompressedPreArchive.IsCompressedPre(input):
                     case ".prx":
-                        AnsiConsole.MarkupLine("[blue]PRE v3[/] archive detected (LZSS compressed)");
-                        var compressedPreEntries = CompressedPreArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{compressedPreEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.CompressedPre, compressedPreEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(compressedPreEntries[current - 1].FullName));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.CompressedPre, verbose,
+                            stopwatch, pendingRetirements, cancellationToken);
 
                     case ".pre":
                     case ".prd":
@@ -293,7 +280,7 @@ public static class ArchiveCommand
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
-    /// <param name="format">The already selected ZIP, PKR, BON, WAD, PAK or plain PRE route.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON, WAD, PAK or plain/compressed PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
@@ -328,6 +315,9 @@ public static class ArchiveCommand
                 case ArchiveExtractionFormat.Pre:
                     AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
                     break;
+                case ArchiveExtractionFormat.CompressedPre:
+                    AnsiConsole.MarkupLine("[blue]PRE v3[/] archive detected (LZSS compressed)");
+                    break;
                 case ArchiveExtractionFormat.Wad:
                     AnsiConsole.MarkupLine("[blue]WAD[/] archive detected");
                     break;
@@ -360,7 +350,7 @@ public static class ArchiveCommand
             {
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
-            // PKR, BON, PAK and plain PRE historically finish their synchronous listing after banner-observer cancellation.
+            // PKR, BON, PAK and PRE historically finish their synchronous listing after banner-observer cancellation.
             // Their original next cancellation boundary is ArchiveExtractionOperation.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
@@ -381,7 +371,7 @@ public static class ArchiveCommand
                         {
                             var entry = entries[current - 1];
                             var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or
-                                ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak
+                                ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.CompressedPre
                                 ? entry.FullName : entry.Name;
                             AnsiConsole.MarkupLine($"  [[{current}/{total}]] " + Markup.Escape(name));
                         }
