@@ -11,6 +11,7 @@ using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Images;
+using Slfx77.Multitool.WinUI.Images;
 
 namespace NeversoftMultitool;
 
@@ -37,6 +38,11 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private bool _sourceReady;
     private bool _disposed;
     private long _conversionGeneration;
+    private long _previewRevision;
+    private RleFileEntry? _frameEntry;
+    private ImageFrameOption[] _frameOptions = [];
+    private int _displayedFrame;
+    private string? _frameDiagnostic;
 
     /// <summary>Creates retained shared presentation and independent conversion admission.</summary>
     public BitmapConverterTab()
@@ -47,6 +53,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             error => MainWindow.Instance?.SetLocalizedStatus("Status.BitmapConversionFailed", error.Message));
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
+        BitmapPreview.FrameChanged += BitmapPreview_FrameChanged;
         Loaded += BitmapConverterTab_Loaded;
         Unloaded += BitmapConverterTab_Unloaded;
     }
@@ -68,7 +75,14 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 await _browser.InitializeAsync(window.Localization);
                 if (_focused is { } focused)
                 {
-                    await PreviewAsync(focused, false);
+                    if (ReferenceEquals(_frameEntry, focused) && _frameOptions.Length > 0)
+                    {
+                        await PreviewFrameAsync(focused, _displayedFrame);
+                    }
+                    else
+                    {
+                        await PreviewAsync(focused, false);
+                    }
                 }
             }
         }
@@ -144,6 +158,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         _source = null;
         _sourceReady = false;
         _focused = null;
+        _previewRevision++;
+        ClearFrameChoices();
         List<Exception> failures = [];
         try
         {
@@ -347,6 +363,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         {
             return;
         }
+        var revision = ++_previewRevision;
+        ClearFrameChoices();
         var width = entry.EffectiveWidth;
         var widthKey = entry.WidthOverride.HasValue ? "BitmapBrowser.ManualDimensions" : "BitmapBrowser.AutoDimensions";
         if (BitmapFile.HasSelfDescribedDimensions(entry.FileName))
@@ -365,23 +383,47 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 }
                 return await Task.Run(() =>
                 {
-                    var result = BitmapFile.Convert(BitmapConversion.ReadBytes(entry.Source, token), entry.FileName, width);
+                    RleConversionResult result;
+                    ImageFrameInspection? frames = null;
+                    string? diagnostic = null;
+                    if (entry.FileName.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+                    {
+                        (result, frames, diagnostic) = BitmapGifPreview.ReadFirst(entry.Source, BitmapGifPreview.DefaultPolicy, token);
+                    }
+                    else
+                    {
+                        result = BitmapFile.Convert(BitmapConversion.ReadBytes(entry.Source, token), entry.FileName, width);
+                    }
                     token.ThrowIfCancellationRequested();
                     var image = result.Success ? NormalizePreview(result, token) : null;
                     token.ThrowIfCancellationRequested();
-                    return (Result: result, Image: image);
+                    return (Result: result, Image: image, Frames: frames, Diagnostic: diagnostic);
                 }, token);
             }, previewResult =>
             {
                 var result = previewResult.Result;
-                if (!IsCurrent(source) || !ReferenceEquals(_focused, entry) || entry.EffectiveWidth != width)
+                if (!IsCurrent(source) || !ReferenceEquals(_focused, entry) || entry.EffectiveWidth != width || revision != _previewRevision)
                 {
                     return;
                 }
                 if (previewResult.Image is { } image)
                 {
                     BitmapPreview.SetSource(image);
-                    LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, widthKey, result.Width, result.Height);
+                    _frameDiagnostic = previewResult.Diagnostic;
+                    if (previewResult.Frames is { FrameCount: > 0 } frames)
+                    {
+                        _frameEntry = entry;
+                        _frameOptions = Enumerable.Range(0, frames.FrameCount).Select(index => new ImageFrameOption(index)).ToArray();
+                        BitmapPreview.SetFrames(_frameOptions);
+                    }
+                    if (_frameEntry is not null || _frameDiagnostic is not null)
+                    {
+                        ShowFrameDetails(image);
+                    }
+                    else
+                    {
+                        LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, widthKey, result.Width, result.Height);
+                    }
                 }
                 else
                 {
@@ -392,12 +434,100 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         }
         catch (Exception error)
         {
-            if (IsCurrent(source) && ReferenceEquals(_focused, entry) && entry.EffectiveWidth == width)
+            if (IsCurrent(source) && ReferenceEquals(_focused, entry) && entry.EffectiveWidth == width && revision == _previewRevision)
             {
                 BitmapPreview.Clear();
                 LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.BitmapPreviewFailed", error.Message);
             }
         }
+    }
+
+    /// <summary>Routes native pointer and keyboard frame choices through the retained preview scheduler.</summary>
+    /// <param name="sender">The existing Shared image control.</param>
+    /// <param name="frameIndex">The source's admitted zero-based frame identity.</param>
+    private async void BitmapPreview_FrameChanged(object? sender, int frameIndex)
+    {
+        if (_frameEntry is { } entry && ReferenceEquals(_focused, entry) &&
+            _frameOptions.Any(option => option.Index == frameIndex))
+        {
+            await PreviewFrameAsync(entry, frameIndex);
+        }
+    }
+
+    /// <summary>Decodes a chosen GIF frame without replacing the source, selection, checks or preview worker.</summary>
+    /// <param name="entry">The retained original occurrence owning the displayed frame choices.</param>
+    /// <param name="frameIndex">A frame from the admitted optional prefix.</param>
+    /// <returns>Completion after decoding, guarded publication or restoration of the last displayed choice.</returns>
+    private async Task PreviewFrameAsync(RleFileEntry entry, int frameIndex)
+    {
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _preview is not { } preview ||
+            !ReferenceEquals(_focused, entry) || !ReferenceEquals(_frameEntry, entry))
+        {
+            return;
+        }
+        var revision = ++_previewRevision;
+        var width = entry.EffectiveWidth;
+        BitmapPreview.SetLoading(true);
+        try
+        {
+            await preview.RunAsync(token => BitmapGifPreview.DecodeFrame(entry.Source, frameIndex, BitmapGifPreview.DefaultPolicy, token),
+                image =>
+                {
+                    if (!IsCurrent(source) || !ReferenceEquals(_focused, entry) || !ReferenceEquals(_frameEntry, entry) ||
+                        entry.EffectiveWidth != width || revision != _previewRevision)
+                    {
+                        return;
+                    }
+                    BitmapPreview.SetSource(image, preserveViewport: true);
+                    _displayedFrame = frameIndex;
+                    ShowFrameDetails(image);
+                }, source.Snapshot.CancellationToken);
+        }
+        catch (Exception error)
+        {
+            if (IsCurrent(source) && ReferenceEquals(_focused, entry) && ReferenceEquals(_frameEntry, entry) &&
+                entry.EffectiveWidth == width && revision == _previewRevision)
+            {
+                LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "BitmapBrowser.FramePreviewFailed", frameIndex + 1, error.Message);
+            }
+        }
+        finally
+        {
+            if (IsCurrent(source) && ReferenceEquals(_focused, entry) && ReferenceEquals(_frameEntry, entry) &&
+                entry.EffectiveWidth == width && revision == _previewRevision)
+            {
+                // SetFrames changes the selector without firing FrameChanged. Decode failure/cancellation
+                // never called SetSource, so the previous image remains visible while its choice is restored.
+                BitmapPreview.SetFrames(_frameOptions, _displayedFrame);
+                BitmapPreview.SetLoading(false);
+            }
+        }
+    }
+
+    /// <summary>Reports the selected original frame and any incomplete census without claiming a total frame count.</summary>
+    /// <param name="image">The successfully decoded current frame.</param>
+    private void ShowFrameDetails(DecodedImage image)
+    {
+        if (_frameDiagnostic is { } diagnostic)
+        {
+            LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "BitmapBrowser.FrameDimensionsLimited",
+                image.Width, image.Height, _displayedFrame + 1, diagnostic);
+        }
+        else
+        {
+            LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "BitmapBrowser.FrameDimensions",
+                image.Width, image.Height, _displayedFrame + 1);
+        }
+    }
+
+    /// <summary>Removes obsolete frame identities before source or preview replacement without starting a decode.</summary>
+    private void ClearFrameChoices()
+    {
+        _frameEntry = null;
+        _frameOptions = [];
+        _displayedFrame = 0;
+        _frameDiagnostic = null;
+        BitmapPreview.SetFrames([]);
     }
 
     /// <summary>Normalizes decoded preview pixels on the worker without applying gallery size limits.</summary>
@@ -575,6 +705,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         Unloaded -= BitmapConverterTab_Unloaded;
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
+        BitmapPreview.FrameChanged -= BitmapPreview_FrameChanged;
         List<Exception> failures = [];
         try
         {
