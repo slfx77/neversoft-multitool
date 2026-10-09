@@ -6,9 +6,12 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// <param name="Format">The admitted extraction route.</param>
 /// <param name="ListedEntryCount">The caller's listing count, used by the legacy GBA route without progress callbacks.</param>
 /// <param name="Progress">Receives the extractor's original processed-entry progress, including existing skipped entries.</param>
+/// <param name="RetainedZip">Optional borrowed ZIP job lease acquired before queueing; the caller releases it after callbacks stop.</param>
 /// <remarks>
-///     This is a captured request, not an immutable byte snapshot. Legacy extractors reopen the physical input and
+///     This is a captured request, not an immutable byte snapshot. Retained ZIP jobs use their original cursor.
+///     Other requests retain existing path behavior: legacy extractors reopen the physical input and
 ///     companions, own their handles for the synchronous extraction, and preserve previously written outputs on failure.
 /// </remarks>
 internal sealed record ArchiveExtractionRequest(string InputPath, string OutputDirectory,
-    ArchiveExtractionFormat Format, int ListedEntryCount, Action<int, int>? Progress = null);
+    ArchiveExtractionFormat Format, int ListedEntryCount, Action<int, int>? Progress = null,
+    RetainedZipExtractionLease? RetainedZip = null);

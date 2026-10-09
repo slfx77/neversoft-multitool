@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.DiscImage;
@@ -38,6 +40,9 @@ public static class ArchiveCommand
         command.Options.Add(outputOption);
         command.Options.Add(verboseOption);
 
+        // Command-owned failed retirement stays reachable for explicit retry on the next invocation.
+        // Only drained ZIP jobs enter this collection; concurrently executing jobs retain their own roots.
+        var pendingZipRetirements = new ConcurrentDictionary<RetainedZipInput, RetainedZipExtractionLease?>();
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -219,26 +224,9 @@ public static class ArchiveCommand
                             ArchiveExtractionFormat.Dtrz, cancellationToken);
                         break;
 
-                    case ".zip" when QZipArchive.IsZip(input):
-                        AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
-                        var zipEntries = QZipArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{zipEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Zip, zipEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(zipEntries[current - 1].FullName));
-                            }
-                        }), cancellationToken);
-                        break;
-
                     case ".zip":
-                        AnsiConsole.MarkupLine("[red]Not a PKZip file[/] (no local file header magic)");
-                        return Task.FromResult(1);
+                        return ExtractZipAsync(input, output, verbose, stopwatch, pendingZipRetirements,
+                            cancellationToken);
 
                     case ".cut" when CutArchive.IsCut(input):
                         AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
@@ -371,6 +359,114 @@ public static class ArchiveCommand
         });
 
         return command;
+    }
+
+    /// <summary>Lists and extracts the same ZIP input while retaining both cleanup handles through completion.</summary>
+    /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
+    /// <param name="output">The caller's existing output directory.</param>
+    /// <param name="verbose">Whether to print the original ordered entry names.</param>
+    /// <param name="stopwatch">The unchanged command timing scope.</param>
+    /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
+    /// <param name="cancellationToken">The original CLI entry-boundary cancellation token.</param>
+    /// <returns>The existing success/failure exit code; cancellation retains its original exception behavior.</returns>
+    private static async Task<int> ExtractZipAsync(string inputPath, string output, bool verbose, Stopwatch stopwatch,
+        ConcurrentDictionary<RetainedZipInput, RetainedZipExtractionLease?> pendingRetirements,
+        CancellationToken cancellationToken)
+    {
+        if (await RetireZipInputsAsync(pendingRetirements) is { } previousFailure)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(previousFailure.Message)}");
+            return 1;
+        }
+        RetainedZipInput? input = null;
+        RetainedZipExtractionLease? job = null;
+        Exception? failure = null;
+        var listed = false;
+        var filesExtracted = 0;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            input = new RetainedZipInput(File.OpenRead(inputPath), inputPath);
+            listed = input.TryLoadListing(cancellationToken);
+            if (listed)
+            {
+                AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
+                var entries = input.Entries;
+                AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
+                job = input.AcquireExtractionLease();
+                ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(inputPath, output,
+                    ArchiveExtractionFormat.Zip, entries.Count, (current, total) =>
+                    {
+                        filesExtracted = current;
+                        if (verbose)
+                        {
+                            AnsiConsole.MarkupLine($"  [[{current}/{total}]] " +
+                                Markup.Escape(entries[current - 1].FullName));
+                        }
+                    }, job), cancellationToken);
+            }
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        // No root is released until its child and all callbacks have drained. Keep the pair if either release fails.
+        if (input is not null)
+        {
+            pendingRetirements.TryAdd(input, job);
+        }
+        var cleanupFailure = await RetireZipInputsAsync(pendingRetirements);
+        if (cleanupFailure is not null)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(cleanupFailure.Message)}");
+        }
+        if (failure is OperationCanceledException)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        if (failure is not null)
+        {
+            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(failure.Message)}");
+            return 1;
+        }
+        if (cleanupFailure is not null)
+        {
+            return 1;
+        }
+        if (!listed)
+        {
+            AnsiConsole.MarkupLine("[red]Not a PKZip file[/] (no local file header magic)");
+            return 1;
+        }
+        stopwatch.Stop();
+        AnsiConsole.MarkupLine($"Extracted [green]{filesExtracted}[/] files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+        return 0;
+    }
+
+    /// <summary>Retries only drained jobs, releasing the child before its root and retaining any failed pair.</summary>
+    /// <param name="pendingRetirements">The command's concurrently safe collection of responsible handles.</param>
+    /// <returns>The first cleanup failure, after every captured input has received a retirement attempt.</returns>
+    private static async Task<Exception?> RetireZipInputsAsync(
+        ConcurrentDictionary<RetainedZipInput, RetainedZipExtractionLease?> pendingRetirements)
+    {
+        Exception? failure = null;
+        foreach (var pair in pendingRetirements.ToArray())
+        {
+            try
+            {
+                if (pair.Value is { } job)
+                {
+                    await job.DisposeAsync();
+                }
+                await pair.Key.DisposeAsync();
+                pendingRetirements.TryRemove(pair.Key, out _);
+            }
+            catch (Exception error)
+            {
+                failure ??= error;
+            }
+        }
+        return failure;
     }
 
     private static int ExtractDiscImage(string input, string output, bool verbose, CancellationToken cancellationToken)

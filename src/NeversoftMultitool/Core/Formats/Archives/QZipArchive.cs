@@ -32,6 +32,16 @@ public static class QZipArchive
     public static bool IsZip(string filePath)
     {
         using var stream = File.OpenRead(filePath);
+        return IsZip(stream);
+    }
+
+    /// <summary>Probes one exclusively borrowed cursor without closing it or opening a naming path.</summary>
+    /// <param name="stream">Readable, seekable ZIP candidate retained by its caller.</param>
+    /// <returns>The existing local-header magic decision.</returns>
+    internal static bool IsZip(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
         if (stream.Length < LocalHeaderSize)
         {
             return false;
@@ -45,7 +55,7 @@ public static class QZipArchive
     public static List<ArchiveEntry> GetFileList(string zipPath)
     {
         using var stream = File.OpenRead(zipPath);
-        return ReadFileList(stream);
+        return GetFileList(stream);
     }
 
     /// <summary>
@@ -54,6 +64,16 @@ public static class QZipArchive
     public static List<ArchiveEntry> GetFileList(byte[] data)
     {
         using var stream = new MemoryStream(data, false);
+        return GetFileList(stream);
+    }
+
+    /// <summary>Lists the original local-header order from one exclusively borrowed retained input.</summary>
+    /// <param name="stream">Readable, seekable cursor that remains open after listing.</param>
+    /// <returns>The same entry descriptors as the existing path and byte-array wrappers.</returns>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
         return ReadFileList(stream);
     }
 
