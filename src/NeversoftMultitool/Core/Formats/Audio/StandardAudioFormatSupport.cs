@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -41,41 +42,50 @@ internal static class StandardAudioFormatSupport
         };
     }
 
-    public static ProbeResult? ProbeWave(ReadOnlySpan<byte> data)
+    /// <summary>Inspects borrowed WAVE memory through the same container rules used by streamed exports.</summary>
+    /// <param name="data">The original container bytes, retained by the synchronous caller.</param>
+    /// <returns>Legacy byte-rate duration, possibly unknown, or null for malformed ordinary WAVE.</returns>
+    public static ProbeResult? ProbeWave(ReadOnlyMemory<byte> data)
     {
-        if (!RiffWaveReader.TryRead(data, out var info)
-            || info.FormatTag <= 0
-            || info.Channels <= 0
-            || info.SampleRate <= 0
-            || info.BlockAlign <= 0
-            || info.DataLength <= 0)
+        using var input = new BorrowedMemoryReadStream(data);
+        return ProbeWaveStreamAsync(input, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    /// <summary>Inspects an ordinary WAVE source without requesting its whole payload.</summary>
+    /// <param name="source">The borrowed asset whose archive owner or source lease remains with the caller.</param>
+    /// <param name="cancellationToken">Cancels opening and bounded reads or validated seeks.</param>
+    /// <returns>The admitted container's byte-rate duration, or null when container framing is malformed.</returns>
+    /// <exception cref="IOException">Opening, reading or closing the independently owned cursor fails.</exception>
+    /// <exception cref="OperationCanceledException">The original scan token is canceled.</exception>
+    /// <remarks>Only the opened cursor is disposed. A compatibility OpenRead implementation may still buffer;
+    /// real file and retained archive cursors remain bounded. No PCM or codec-decoding support is inferred.</remarks>
+    internal static async Task<ProbeResult?> ProbeWaveAsync(AssetSource source,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var input = source.OpenRead(cancellationToken);
+        return await ProbeWaveStreamAsync(input, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Maps Shared's raw container fields to the existing signed byte-rate duration policy.</summary>
+    /// <param name="input">The borrowed cursor positioned at its RIFF header.</param>
+    /// <param name="cancellationToken">Cancels metadata inspection without taking input ownership.</param>
+    /// <returns>Nullable duration on admission, or null only for invalid container framing.</returns>
+    private static async Task<ProbeResult?> ProbeWaveStreamAsync(Stream input, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var info = await WaveContainerReader.ReadAsync(input, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+            var duration = info.AvgBytesPerSecond > 0
+                ? info.DataLength / (double)info.AvgBytesPerSecond
+                : (double?)null;
+            return new ProbeResult(duration is > 0 && double.IsFinite(duration.Value) ? duration : null);
+        }
+        catch (InvalidWaveContainerException)
         {
             return null;
         }
-
-        // RiffWaveReader deliberately clamps corrupt Neversoft declarations for
-        // .pcm/.snd. A file presented as an ordinary .wav must instead contain
-        // its complete declared payload; otherwise pass-through would bless a
-        // truncated file that MediaPlayer cannot reliably seek.
-        var declaredDataLength = BinaryPrimitives.ReadUInt32LittleEndian(
-            data.Slice(info.DataOffset - sizeof(uint), sizeof(uint)));
-        if (declaredDataLength > data.Length - info.DataOffset)
-        {
-            return null;
-        }
-
-        var declaredRiffLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4));
-        var declaredDataEnd = info.DataOffset + declaredDataLength;
-        if ((long)declaredRiffLength + 8 > data.Length
-            || (long)declaredRiffLength + 8 < declaredDataEnd)
-        {
-            return null;
-        }
-
-        var duration = info.AvgBytesPerSec > 0
-            ? info.DataLength / (double)info.AvgBytesPerSec
-            : (double?)null;
-        return new ProbeResult(duration is > 0 && double.IsFinite(duration.Value) ? duration : null);
     }
 
     /// <summary>
@@ -369,7 +379,7 @@ internal static class StandardAudioFormatSupport
             }
 
             if (!File.Exists(stagedOutputPath)
-                || ProbeWave(File.ReadAllBytes(stagedOutputPath)) == null)
+                || ProbeWaveAsync(new FileSystemAssetSource(stagedOutputPath)).GetAwaiter().GetResult() == null)
             {
                 return new AudioConvertResult { ErrorMessage = "ffmpeg produced no playable WAV audio" };
             }

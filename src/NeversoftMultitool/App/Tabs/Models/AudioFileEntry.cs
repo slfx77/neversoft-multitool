@@ -27,6 +27,10 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     public required AssetSource Source { get; init; }
     public string RelativePath { get; init; } = "";
     public required long Size { get; init; }
+
+    /// <summary>Whether loose WAVE admission already resolved duration, including an explicitly unknown value.</summary>
+    internal bool WaveMetadataPrepared { get; init; }
+
     internal IReadOnlyList<AudioCueSheetBinding> CueSheets { get; init; } = [];
     internal N64RomAudioSession? N64Session { get; init; }
 

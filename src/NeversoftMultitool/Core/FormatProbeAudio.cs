@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Vid1;
 
@@ -353,11 +354,28 @@ internal static class FormatProbeAudio
             : new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Unsupported, "VID1 Audio", error);
     }
 
-    private static FormatProbe.FormatProbeResult ProbeStandardWaveFile(string filePath)
+    /// <summary>Preserves synchronous path-based admission using the bounded ordinary-WAVE source adapter.</summary>
+    /// <param name="filePath">The original loose file; no whole-payload read is requested.</param>
+    /// <returns>The existing WAV admission result and diagnostic wording.</returns>
+    private static FormatProbe.FormatProbeResult ProbeStandardWaveFile(string filePath) =>
+        ProbeStandardWaveSource(new FileSystemAssetSource(filePath), out _, CancellationToken.None);
+
+    /// <summary>Admits a WAVE source while returning metadata for the same scan's catalog row.</summary>
+    /// <param name="source">The borrowed original source.</param>
+    /// <param name="metadata">Completed admission metadata, including a valid but unknown duration.</param>
+    /// <param name="cancellationToken">The existing background scan's cancellation token.</param>
+    /// <returns>The unchanged supported, malformed or unreadable WAV result.</returns>
+    /// <exception cref="OperationCanceledException">The scan is canceled while opening or inspecting input.</exception>
+    /// <remarks>Used by the synchronous portable API and the existing Task.Run discovery worker, never a
+    /// UI-thread event. Shared awaits do not capture a context; only the adapter's opened cursor is owned.</remarks>
+    internal static FormatProbe.FormatProbeResult ProbeStandardWaveSource(AssetSource source,
+        out StandardAudioFormatSupport.ProbeResult? metadata, CancellationToken cancellationToken)
     {
+        metadata = null;
         try
         {
-            return StandardAudioFormatSupport.ProbeWave(File.ReadAllBytes(filePath)) != null
+            metadata = StandardAudioFormatSupport.ProbeWaveAsync(source, cancellationToken).GetAwaiter().GetResult();
+            return metadata != null
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "WAV Audio")
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
