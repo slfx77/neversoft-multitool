@@ -81,6 +81,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         // LatestOnlyJob borrows its result. Keep even an unpublished or failed archive candidate
         // reachable until the worker drains and its root has successfully retired.
         RetainedArchiveInput? preparedInput = null;
+        List<RetainedArchiveInput> preparedInputs = [];
         try
         {
             await _listing.RunAsync(token =>
@@ -98,8 +99,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 if (retainedFormat is { } format)
                 {
                     preparedInput = RetainedArchiveInput.Open(path, format, token);
+                    preparedInputs.Add(preparedInput);
                 }
-                return ReadArchive(path, preparedInput, token);
+                return ReadArchive(path, preparedInput, () =>
+                {
+                    preparedInput = RetainedArchiveInput.Open(path, ArchiveExtractionFormat.Pak, CancellationToken.None);
+                    preparedInputs.Add(preparedInput);
+                    return preparedInput;
+                }, token);
             }, result =>
             {
                 if (!IsCurrentSource(revision))
@@ -150,9 +157,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
         finally
         {
-            if (preparedInput is not null)
+            foreach (var input in preparedInputs)
             {
-                _archiveInputs.Add(preparedInput);
+                _archiveInputs.Add(input);
             }
             await RetireUnusedArchiveInputsAsync();
             if (IsCurrentSource(revision))
@@ -166,11 +173,13 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <summary>Applies the GUI's existing content gates and listing rules on the bounded preparation worker.</summary>
     /// <param name="path">The captured independent archive path, also used to resolve companions.</param>
     /// <param name="input">The owned candidate cursor and exact companions for supported retained readers.</param>
+    /// <param name="preparePak">Captures a PAK candidate only after earlier ZIP or CUT routes are rejected.</param>
     /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
     /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
-    /// <remarks>Admitted readers retain these inputs; PAK and compressed-PRE routes retain their existing adapters.</remarks>
+    /// <remarks>Admitted readers retain these inputs; compressed-PRE routes retain their existing adapters.</remarks>
     private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries, string? Error)
-        ReadArchive(string path, RetainedArchiveInput? input, CancellationToken cancellationToken)
+        ReadArchive(string path, RetainedArchiveInput? input, Func<RetainedArchiveInput> preparePak,
+            CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (input is not null && input.TryLoadListing(cancellationToken))
@@ -238,9 +247,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 archiveType = "CUT";
                 entries = CutArchive.GetFileList(path);
                 break;
-            case ".pak" or ".apk" or ".ps2" or ".ngc" or ".xen" when PakArchive.IsPakArchive(path):
+            case ".pak" or ".apk" or ".ps2" or ".ngc" or ".xen"
+                when TryProbePak(preparePak, out var pakInput):
                 archiveType = "PAK";
-                entries = PakArchive.GetFileList(path);
+                pakInput!.TryLoadListing(CancellationToken.None);
+                entries = pakInput.Entries;
                 break;
             case ".iso" or ".cue" or ".gdi" or ".img" or ".bin"
                 when DiscImageArchive.IsDiscImage(path):
@@ -303,6 +314,24 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             _ => throw new InvalidOperationException("Unknown archive listing route.")
         };
         return (format, archiveType, entries, null);
+    }
+
+    /// <summary>Preserves the catch-all PAK content gate while retaining its original input for listing and extraction.</summary>
+    /// <param name="prepare">Captures the root before any decoder work; failed roots remain reachable by the worker.</param>
+    /// <param name="input">The retained candidate, including one whose preparation or probe failed.</param>
+    /// <returns>Whether the original primary contains a supported raw or wrapped PAK entry table.</returns>
+    private static bool TryProbePak(Func<RetainedArchiveInput> prepare, out RetainedArchiveInput? input)
+    {
+        input = null;
+        try
+        {
+            input = prepare();
+            return input.TryIsPakArchive(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>Retains the output picker until completion and rejects a choice superseded by a new input.</summary>
