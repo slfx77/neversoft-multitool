@@ -55,6 +55,8 @@ internal static class DdmNeutralSceneAdapter
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+        ArgumentNullException.ThrowIfNull(document);
+        cancellationToken.ThrowIfCancellationRequested();
         return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken,
             forPlacedWorld: true);
     }
@@ -113,6 +115,8 @@ internal static class DdmNeutralSceneAdapter
         foreach (var mesh in document.Meshes)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var drawOrder = forPlacedWorld ? GetNativeWorldDrawOrder(mesh, cancellationToken) : null;
+            var materialVariants = drawOrder is null ? null : new Dictionary<int, int>();
             var primitives = new List<ScenePrimitive>(mesh.Primitives.Count);
             var smoothing = forNativePreview && !document.PreserveVertexNormals
                 ? DdmNormalSmoothing.Create(mesh, document.Materials.Count, cancellationToken) : null;
@@ -123,6 +127,16 @@ internal static class DdmNeutralSceneAdapter
                 var vertices = Vertices(primitive, primitiveIndex, smoothing, cancellationToken);
                 var material = (uint)primitive.MaterialIndex < (uint)document.Materials.Count
                     ? primitive.MaterialIndex : fallbackIndex;
+                if (drawOrder is not null)
+                {
+                    if (!materialVariants!.TryGetValue(material, out var variant))
+                    {
+                        variant = materials.Count;
+                        materials.Add(CreateNativeWorldMaterial(materials[material], drawOrder));
+                        materialVariants.Add(material, variant);
+                    }
+                    material = variant;
+                }
                 primitives.Add(new ScenePrimitive(primitive.Name, vertices, primitive.Indices, material,
                     SceneColorEncoding.UnsignedShortNormalized));
             }
@@ -132,8 +146,72 @@ internal static class DdmNeutralSceneAdapter
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
         scene = new SharedModelDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers,
             sourceIdentity: sourceIdentity);
-        SceneValidation.Validate(scene, cancellationToken);
+        if (forPlacedWorld)
+        {
+            _ = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, cancellationToken);
+        }
+        else
+        {
+            SceneValidation.Validate(scene, cancellationToken);
+        }
         return true;
+    }
+
+    /// <summary>Reads the first mesh-level ordering declaration used by the existing GLB compatibility viewer.</summary>
+    /// <param name="mesh">The parser's rank-grouped mesh, without modifying its primitive order.</param>
+    /// <param name="cancellationToken">Cancels metadata traversal.</param>
+    /// <returns>The first nonnegative draw declaration, or null for an ordinary unranked mesh.</returns>
+    private static MeshDrawOrderMetadata? GetNativeWorldDrawOrder(ModelMesh mesh, CancellationToken cancellationToken)
+    {
+        foreach (var primitive in mesh.Primitives)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var metadata in primitive.NativeMetadata.OfType<MeshDrawOrderMetadata>())
+            {
+                if (metadata.DrawIndex >= 0)
+                {
+                    return metadata;
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Retains the existing viewer's first nonzero mesh-local separation without baking vertices or hierarchy.</summary>
+    /// <param name="mesh">The parser's stable mesh containing per-split presentation metadata.</param>
+    /// <param name="cancellationToken">Cancels traversal before publishing the offset.</param>
+    /// <returns>The first qualifying local offset, or zero when no rigid separation was declared.</returns>
+    internal static Vector3 GetNativeWorldMeshOffset(ModelMesh mesh, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        foreach (var primitive in mesh.Primitives)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var metadata in primitive.NativeMetadata.OfType<MeshDrawOrderMetadata>())
+            {
+                var offset = new Vector3(metadata.BlendOffsetX, metadata.BlendOffsetY, metadata.BlendOffsetZ);
+                if (metadata.DrawIndex >= 0 && offset.LengthSquared() > 1e-12f)
+                {
+                    return offset;
+                }
+            }
+        }
+        return Vector3.Zero;
+    }
+
+    /// <summary>Copies one portable surface into the rank group used by its exact source mesh.</summary>
+    /// <param name="material">The unchanged source material summary and texture binding.</param>
+    /// <param name="order">Mesh-level priority and view-depth rank from the existing compatibility path.</param>
+    /// <returns>A material variant retaining the original surface values and explicit presentation ordering.</returns>
+    private static SceneMaterial CreateNativeWorldMaterial(SceneMaterial material, MeshDrawOrderMetadata order)
+    {
+        var bias = Math.Min(order.PassIndex, 8) * 0.0002;
+        return new SceneMaterial(material.Name, material.BaseColor, material.Texture, material.AlphaMode,
+            material.AlphaCutoff, material.DoubleSided, material.Unlit, material.ExtrasJson)
+        {
+            RenderState = new SceneRenderState(drawOrder: new SceneDrawOrder(order.DrawIndex),
+                viewDepthOffset: bias > 0 ? new SceneViewDepthOffset(1 - bias, -bias, -0.05 * bias) : null)
+        };
     }
 
     /// <summary>Matches native smoothing votes without welding or reindexing the neutral output.</summary>
@@ -193,10 +271,6 @@ internal static class DdmNeutralSceneAdapter
                 {
                     return "DDM blend effects retain the compatibility viewer.";
                 }
-                if (forPlacedWorld && metadata.DrawOrder != 0)
-                {
-                    return "DDM draw-order effects retain the compatibility viewer.";
-                }
                 if (!string.IsNullOrWhiteSpace(metadata.TextureName) &&
                     !(forPlacedWorld && metadata.TextureName.Equals("No_Texture_Map", StringComparison.OrdinalIgnoreCase)) &&
                     (material.TextureIndex is not { } textureIndex || (uint)textureIndex >= (uint)document.Textures.Count))
@@ -251,9 +325,23 @@ internal static class DdmNeutralSceneAdapter
             foreach (var primitive in mesh.Primitives)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } || primitive.NativeMetadata.Count > 0)
+                if (primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } ||
+                    primitive.NativeMetadata.Any(metadata => !forPlacedWorld || metadata is not MeshDrawOrderMetadata))
                 {
                     return "Skin, morph and native primitive data are outside the ordinary DDM pilot.";
+                }
+                if (forPlacedWorld)
+                {
+                    foreach (var order in primitive.NativeMetadata.OfType<MeshDrawOrderMetadata>())
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (order.DrawIndex < 0 || order.PassIndex < 0 ||
+                            !float.IsFinite(order.BlendOffsetX) || !float.IsFinite(order.BlendOffsetY) ||
+                            !float.IsFinite(order.BlendOffsetZ))
+                        {
+                            return "DDM ordering requires nonnegative ranks and finite separation offsets.";
+                        }
+                    }
                 }
                 if (primitive.Topology != ModelPrimitiveTopology.Triangles || primitive.Indices.Length == 0)
                 {

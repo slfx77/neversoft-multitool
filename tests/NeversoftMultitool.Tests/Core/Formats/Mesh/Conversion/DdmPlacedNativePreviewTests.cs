@@ -30,7 +30,6 @@ public sealed class DdmPlacedNativePreviewTests
     /// <summary>Unsupported source rendering remains explicit and never transfers an input owner into a partial world.</summary>
     [Theory]
     [InlineData("blend")]
-    [InlineData("draw-order")]
     [InlineData("alpha")]
     [InlineData("texture")]
     [InlineData("sky")]
@@ -46,10 +45,6 @@ public sealed class DdmPlacedNativePreviewTests
             case "blend":
                 document.Materials[0].NativeMetadata.Clear();
                 document.Materials[0].NativeMetadata.Add(new DdmBlendRenderMetadata(1, 0, string.Empty, 255, 255, 255, 255));
-                break;
-            case "draw-order":
-                document.Materials[0].NativeMetadata.Clear();
-                document.Materials[0].NativeMetadata.Add(new DdmBlendRenderMetadata(0, 1, string.Empty, 255, 255, 255, 255));
                 break;
             case "alpha":
                 document.Materials[0].AlphaMode = ModelAlphaMode.Blend;
@@ -69,7 +64,7 @@ public sealed class DdmPlacedNativePreviewTests
                 document.Skeletons.Add(new ModelSkeleton { Name = "unsupported" });
                 break;
             case "native-primitive":
-                document.Meshes[0].Primitives[0].NativeMetadata.Add(new MeshDrawOrderMetadata(1, 1, 0, 0, 0, 0.1f));
+                document.Meshes[0].Primitives[0].NativeMetadata.Add(new PsxSkyRenderMetadata());
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(capability));
