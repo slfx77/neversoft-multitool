@@ -1,53 +1,65 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.BinaryIO;
 
+/// <summary>Preserves Neversoft pixel-buffer conventions while delegating PNG encoding and publication to Shared.</summary>
 public static class ImageWriter
 {
-    /// <summary>
-    ///     Writes a flat RGBA byte array to a PNG file.
-    ///     Used for PSX textures (which produce RGBA output).
-    /// </summary>
+    /// <summary>Publishes borrowed RGBA8 pixels through Shared's PNG encoder and staged output.</summary>
+    /// <param name="outputPath">The destination; missing parents are created after pixel validation.</param>
+    /// <param name="width">Positive pixel width.</param>
+    /// <param name="height">Positive pixel height.</param>
+    /// <param name="rgbaPixels">Stable straight-alpha pixels retained unchanged through this call; unused trailing bytes are accepted.</param>
+    /// <exception cref="ArgumentException">The pixel buffer, dimensions or destination are invalid.</exception>
+    /// <exception cref="OverflowException">The required pixel prefix exceeds Int32 arithmetic.</exception>
+    /// <exception cref="IOException">Encoding or publication fails; an earlier destination remains intact.</exception>
+    /// <remarks>
+    ///     Keeps the synchronous public API and original row/pixel order, including RGB under zero alpha.
+    ///     Shared borrows the requested prefix without another full pixel surface. Encoder workspace remains;
+    ///     the admitted image finishes before return and this wrapper does not expose cancellation.
+    /// </remarks>
     public static void WritePng(string outputPath, int width, int height, byte[] rgbaPixels)
     {
-        using var image = Image.LoadPixelData<Rgba32>(rgbaPixels, width, height);
-
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        image.SaveAsPng(outputPath);
+        ArgumentNullException.ThrowIfNull(rgbaPixels);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var image = new DecodedImage(width, height, rgbaPixels.AsMemory(0, checked(width * height * 4)));
+        PngExporter.SavePngAsync(image, outputPath).GetAwaiter().GetResult();
     }
 
-    /// <summary>
-    ///     Encodes a flat RGBA byte array to PNG bytes in memory.
-    ///     Used for embedding textures in glTF files.
-    /// </summary>
+    /// <summary>Encodes borrowed row-major, straight-alpha RGBA8 pixels through Shared's PNG exporter.</summary>
+    /// <param name="width">The positive image width.</param>
+    /// <param name="height">The positive image height.</param>
+    /// <param name="rgbaPixels">
+    ///     At least width times height times four bytes, retained unchanged and stable until this call returns.
+    ///     Trailing bytes are ignored; RGB values under zero alpha are preserved.
+    /// </param>
+    /// <returns>A complete caller-owned PNG byte array independent of the input buffer.</returns>
+    /// <exception cref="ArgumentNullException">The pixel array is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A dimension is nonpositive or the required pixel prefix is missing.</exception>
+    /// <exception cref="OverflowException">The required RGBA byte count exceeds Int32 arithmetic.</exception>
+    /// <remarks>
+    ///     Shared borrows the pixel memory without another full ImageSharp pixel copy. The caller's surface remains
+    ///     O(width * height); the complete encoded buffer, returned PNG and ImageSharp compressed-IDAT workspace
+    ///     remain allocated during encoding. This synchronous API does not provide cancellation.
+    /// </remarks>
     public static byte[] WritePngToMemory(int width, int height, byte[] rgbaPixels)
     {
-        using var image = Image.LoadPixelData<Rgba32>(rgbaPixels, width, height);
-        using var ms = new MemoryStream();
-        image.SaveAsPng(ms);
-        return ms.ToArray();
+        return PngExporter.WritePngToMemory(width, height, rgbaPixels);
     }
 
-    /// <summary>
-    ///     Writes a flat RGB byte array to a PNG file.
-    ///     Used for RLE/BMR bitmaps (which produce RGB output).
-    /// </summary>
+    /// <summary>Publishes borrowed opaque RGB24 pixels through Shared's PNG encoder and staged output.</summary>
+    /// <param name="outputPath">The destination; missing parents are created after pixel validation.</param>
+    /// <param name="width">Positive pixel width.</param>
+    /// <param name="height">Positive pixel height.</param>
+    /// <param name="rgbPixels">Stable row-major RGB pixels retained unchanged until return; unused trailing bytes are accepted.</param>
+    /// <exception cref="ArgumentException">The pixel buffer, dimensions or destination are invalid.</exception>
+    /// <exception cref="OverflowException">The required pixel prefix exceeds Int32 arithmetic.</exception>
+    /// <exception cref="IOException">Encoding or publication fails; an earlier destination remains intact.</exception>
+    /// <remarks>Shared borrows RGB24 without converting to RGBA; compressed encoder workspace remains allocated.</remarks>
     public static void WritePngRgb(string outputPath, int width, int height, byte[] rgbPixels)
     {
-        using var image = Image.LoadPixelData<Rgb24>(rgbPixels, width, height);
-
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        image.SaveAsPng(outputPath);
+        PngExporter.WritePngRgb(outputPath, width, height, rgbPixels);
     }
 }
