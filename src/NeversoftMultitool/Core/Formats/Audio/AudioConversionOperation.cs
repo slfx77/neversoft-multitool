@@ -6,13 +6,13 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Executes the common GUI/CLI audio routes without owning discovery, output planning or source lifetime.</summary>
 internal sealed class AudioConversionOperation : IExecutableOperation<AudioConversionRequest, AudioConvertResult>
 {
-    /// <summary>Converts one captured input, awaiting streamed WAV publication and retaining other decoder routes.</summary>
+    /// <summary>Converts one captured input with bounded unprepared WAV/WMA routes and existing prepared decoder routes.</summary>
     /// <param name="request">The original source, resolved interpretation, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The caller's existing job token, passed unchanged to cancellable decoders.</param>
-    /// <returns>The decoder result after conversion and any owned WAV cursor retirement have completed.</returns>
+    /// <returns>The decoder result after conversion and any owned ordinary-audio cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
-    /// <remarks>The caller retains the source and its lease. Only a cursor opened for unprepared WAV is owned here;
+    /// <remarks>The caller retains the source and its lease. Only a cursor opened for unprepared WAV/WMA is owned here;
     /// other routes retain their existing synchronous behavior and prepared-payload precedence.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
@@ -25,6 +25,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return await StandardAudioFormatSupport.CopyWaveAsync(request.Source, request.OutputStem,
                 request.OutputDirectory, cancellationToken).ConfigureAwait(false);
         }
+        if (request.Payload is null && request.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase))
+        {
+            return await StandardAudioFormatSupport.ConvertWindowsMediaToWavAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, cancellationToken).ConfigureAwait(false);
+        }
 
         return Convert(request, cancellationToken);
     }
@@ -32,11 +37,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// <summary>Runs the same decoder implementation directly for existing synchronous GUI workers and CLI callers.</summary>
     /// <param name="request">The captured source, format, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The original job token.</param>
-    /// <returns>The decoder result after the core-only asynchronous WAV path, when selected, has completed.</returns>
+    /// <returns>The decoder result after the core-only asynchronous WAV/WMA path, when selected, has completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The job is canceled before reading or during supported decoding.</exception>
     /// <remarks>This compatibility bridge is for existing CLI callers and background GUI workers, not the UI thread.
-    /// The streamed WAV implementation awaits with no synchronization-context capture.</remarks>
+    /// The bounded WAV/WMA implementations await with no synchronization-context capture.</remarks>
     internal static AudioConvertResult Execute(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -46,6 +51,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         if (request.Payload is null && request.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase))
         {
             return StandardAudioFormatSupport.CopyWaveAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, cancellationToken).GetAwaiter().GetResult();
+        }
+        if (request.Payload is null && request.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase))
+        {
+            return StandardAudioFormatSupport.ConvertWindowsMediaToWavAsync(request.Source, request.OutputStem,
                 request.OutputDirectory, cancellationToken).GetAwaiter().GetResult();
         }
 
