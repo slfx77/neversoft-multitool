@@ -8,7 +8,24 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current native request-status checkpoint (October 9):** Canonical Shared
+**Current WMA input checkpoint (October 9):** Canonical Shared **56ebdd27** and
+NMT **8aab2dc9** are committed, with exact clean recorded/working Shared **56ebdd27**.
+Unprepared WMA GUI export/audition and GUI/CLI operations use bounded source staging,
+exact ASF admission and Shared process ownership/diagnostics. Prepared payloads and
+legacy `.wma` injection remain. Original cursors close before decoding; private input
+retires before publication, preserving prior output on cleanup failure and original
+cancellation identity. Final Full portable **931/0** and Windows
+**982/0**, scoped sources/locks fixed and committed/payload correspondence;
+**31 Shared +46 NMT focused tests pass**. Initial reviewed cleanup edge and disposal
+finding are repaired. Four unchanged Shared test findings and inherited debt remain.
+Synthetic/injected evidence does not establish real WMA decoding/audio fidelity;
+GUI, source-replacement and release checks remain open. Completed logs/drafts retired
+after verification, freeing **4,356,523 bytes**; no GUI/WSL/backups/payload copies.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-wma-streaming-20261009.md).
+Next: source-aware archived/renamed VID audio using its existing stream extractor;
+full M1–M6/TB1–TB6 and deferred acceptance remain active.
+
+**Previous native request-status checkpoint (October 9):** Canonical Shared
 **6ba1b0ab** and NMT **dc395d12** are committed; recorded/working Shared pins
 match and the child is clean. The existing native scene presenter now accepts
 immutable request services without changing its constructor localization/picker
