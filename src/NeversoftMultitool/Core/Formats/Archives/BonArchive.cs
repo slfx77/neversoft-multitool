@@ -2,6 +2,7 @@ using System.Text;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -64,8 +65,10 @@ public static class BonArchive
     /// <param name="token">Preserves cancellation between entries; an admitted texture finishes its existing work.</param>
     /// <remarks>
     ///     The source remains open. Versions 3/4 copy bounded DDS ranges through Shared's 64 KiB staged exporter,
-    ///     protecting existing files on read or write failure. Version 1 retains the existing PVR-to-PNG decoder,
-    ///     allocation, skip and direct-publication policy; its texture decoding is not a bounded payload copy.
+    ///     protecting existing files on read or write failure. Version 1 retains the existing PVR decoder and skip
+    ///     policy, then borrows its RGBA pixels for Shared's staged PNG publication without an extra ImageSharp pixel
+    ///     copy. Decoded surfaces remain O(width * height); the PNG encoder also retains compressed-IDAT workspace.
+    ///     An admitted texture completes decoding and publication before the next entry observes cancellation.
     /// </remarks>
     internal static void ExtractFiles(Stream stream, string bonPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
@@ -115,7 +118,10 @@ public static class BonArchive
                     Directory.CreateDirectory(exportDir);
                 }
 
-                PvrFileDecoder.DecodeToPng(reader, entry.Offset, exportPath);
+                if (PvrFileDecoder.DecodeToRgba(reader, entry.Offset) is { } decoded)
+                {
+                    PngExporter.WritePng(exportPath, decoded.Width, decoded.Height, decoded.Rgba);
+                }
             }
             else
             {
