@@ -1,8 +1,10 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
@@ -97,11 +99,11 @@ public static class Vid1AudioExtractor
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var input = File.OpenRead(inputPath);
-            return ConvertToWav(
+            return ConvertToWavAsync(
                 input,
                 Path.GetFileNameWithoutExtension(inputPath),
                 outputDir,
-                trackIndex, cancellationToken);
+                trackIndex, cancellationToken).GetAwaiter().GetResult();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -117,7 +119,7 @@ public static class Vid1AudioExtractor
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDir, int? trackIndex = null)
     {
         using var input = new MemoryStream(data, writable: false);
-        return ConvertToWav(input, stem, outputDir, trackIndex, CancellationToken.None);
+        return ConvertToWavAsync(input, stem, outputDir, trackIndex, CancellationToken.None).GetAwaiter().GetResult();
     }
 
     /// <summary>Uses the same bounded conversion pipeline for already-owned bytes with explicit cancellation.</summary>
@@ -134,12 +136,230 @@ public static class Vid1AudioExtractor
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var input = new MemoryStream(data, writable: false);
-            return ConvertToWav(input, stem, outputDir, trackIndex, cancellationToken);
+            return ConvertToWavAsync(input, stem, outputDir, trackIndex, cancellationToken).GetAwaiter().GetResult();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return new AudioConvertResult { ErrorMessage = "Cancelled" };
         }
+    }
+
+    /// <summary>Converts an asset occurrence through an owned cursor without buffering the complete VID1 input.</summary>
+    /// <param name="source">The borrowed asset whose archive or source lease remains retained by the caller.</param>
+    /// <param name="stem">The planned output stem, independent of the physical or archive member name.</param>
+    /// <param name="outputDir">The destination directory using the existing per-track output policy.</param>
+    /// <param name="trackIndex">One original language ordinal, or null for all original languages in order.</param>
+    /// <param name="cancellationToken">Cancels source preparation and bounded conversion work.</param>
+    /// <param name="transcoder">An optional per-track Ogg-to-WAV adapter; null uses the existing FFmpeg decoder.</param>
+    /// <returns>The original conversion result after all owned cursors have retired.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening or preparing the original source is canceled.</exception>
+    /// <exception cref="IOException">The original cursor fails to read, seek or retire.</exception>
+    /// <remarks>
+    /// Seekable inputs use their remaining range directly. Forward-only inputs use Shared's bounded, delete-on-close
+    /// seekable snapshot. Source failures retain their original identity, even when an existing decoder reports a
+    /// failure result. Conversion-phase cancellation keeps the existing "Cancelled" result. Earlier completed track
+    /// outputs remain in place. A separate retirement failure accompanying that result is reported through Trace;
+    /// otherwise retirement failure is propagated, with secondary cleanup attached to an original exception.
+    /// The existing stream decoder discovers FFmpeg before scanning VID1. A seekable source therefore need not be read
+    /// when FFmpeg is missing; forward-only snapshot preparation still reads the original source before that check.
+    /// </remarks>
+    internal static async Task<AudioConvertResult> ConvertToWavAsync(AssetSource source, string stem, string outputDir,
+        int? trackIndex, CancellationToken cancellationToken,
+        Func<string, string, CancellationToken, Task<(bool Success, string Error)>>? transcoder = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        var input = source.OpenRead(cancellationToken);
+        using var observed = new AudioSourceReadStream(input, allowSeek: true);
+        BorrowedReadOnlyRangeStream? range = null;
+        SeekableInputSnapshot? snapshot = null;
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        try
+        {
+            Stream conversionInput;
+            if (observed.CanSeek)
+            {
+                var position = observed.Position;
+                var length = observed.Length;
+                if (position < 0 || position > length)
+                {
+                    throw new IOException("The VID1 source position is outside its readable extent.");
+                }
+
+                range = new BorrowedReadOnlyRangeStream(observed, position, length - position, cancellationToken);
+                conversionInput = range;
+            }
+            else
+            {
+                snapshot = SeekableInputSnapshot.Create(observed, long.MaxValue, cancellationToken);
+                conversionInput = snapshot.Stream;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                result = await ConvertToWavAsync(conversionInput, stem, outputDir, trackIndex, cancellationToken,
+                    transcoder).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                result = new AudioConvertResult { ErrorMessage = "Cancelled" };
+            }
+
+            observed.ThrowIfSourceFailed();
+        }
+        catch (Exception error)
+        {
+            failure = RestoreSourceFailure(observed, error);
+        }
+        finally
+        {
+            failure = await RetireSourceInputAsync(input, range, snapshot, result, failure, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        return result ?? throw new InvalidOperationException("VID1 conversion completed without a result.");
+    }
+
+    /// <summary>Restores an observed source error's identity while retaining distinct range-restoration failures.</summary>
+    /// <param name="observed">The nonowning observer retaining the first original source exception.</param>
+    /// <param name="operationFailure">The thrown operation exception, which may combine reading and cursor restoration.</param>
+    /// <returns>The original source exception with independent follow-up diagnostics, or the unchanged operation exception.</returns>
+    private static Exception RestoreSourceFailure(AudioSourceReadStream observed, Exception operationFailure)
+    {
+        Exception sourceFailure;
+        try
+        {
+            observed.ThrowIfSourceFailed();
+            return operationFailure;
+        }
+        catch (Exception error)
+        {
+            sourceFailure = error;
+        }
+
+        if (ReferenceEquals(sourceFailure, operationFailure))
+        {
+            return sourceFailure;
+        }
+
+        const string followupKey = "Vid1AudioExtractor.SourceFollowupFailure";
+        var followups = new List<Exception>();
+        if (sourceFailure.Data[followupKey] is Exception previous)
+        {
+            CollectSourceFollowups(previous, sourceFailure, followups);
+        }
+
+        CollectSourceFollowups(operationFailure, sourceFailure, followups);
+        if (followups.Count > 0)
+        {
+            sourceFailure.Data[followupKey] = followups.Count == 1 ? followups[0] : new AggregateException(followups);
+        }
+
+        return sourceFailure;
+    }
+
+    /// <summary>Collects independent exception leaves without retaining an aggregate that references the original error.</summary>
+    /// <param name="failure">The operation or existing diagnostic exception being inspected.</param>
+    /// <param name="sourceFailure">The original source exception excluded from the diagnostic tree.</param>
+    /// <param name="followups">The distinct exception leaves retained for the caller's diagnostic.</param>
+    private static void CollectSourceFollowups(Exception failure, Exception sourceFailure, List<Exception> followups)
+    {
+        if (ReferenceEquals(failure, sourceFailure))
+        {
+            return;
+        }
+
+        if (failure is AggregateException aggregate)
+        {
+            foreach (var inner in aggregate.InnerExceptions)
+            {
+                CollectSourceFollowups(inner, sourceFailure, followups);
+            }
+        }
+        else if (!followups.Any(existing => ReferenceEquals(existing, failure)))
+        {
+            followups.Add(failure);
+        }
+    }
+
+    /// <summary>Retires each owned input component once, after all track conversion work has completed.</summary>
+    /// <param name="input">The original cursor opened by this adapter.</param>
+    /// <param name="range">The optional nonowning cursor over the source's remaining extent.</param>
+    /// <param name="snapshot">The optional delete-on-close forward-input snapshot.</param>
+    /// <param name="result">Any decoder result whose cancellation policy must remain unchanged.</param>
+    /// <param name="failure">An original source or conversion exception, if one occurred.</param>
+    /// <param name="cancellationToken">Identifies an existing conversion-phase cancellation result.</param>
+    /// <returns>The original exception or a first retirement failure; secondary failures never replace it.</returns>
+    private static async Task<Exception?> RetireSourceInputAsync(Stream input, BorrowedReadOnlyRangeStream? range,
+        SeekableInputSnapshot? snapshot, AudioConvertResult? result, Exception? failure,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (range is not null)
+            {
+                await range.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception error)
+        {
+            failure = RecordInputRetirementFailure(failure, error, result, cancellationToken);
+        }
+
+        try
+        {
+            snapshot?.Dispose();
+        }
+        catch (Exception error)
+        {
+            failure = RecordInputRetirementFailure(failure, error, result, cancellationToken);
+        }
+
+        try
+        {
+            await input.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            failure = RecordInputRetirementFailure(failure, error, result, cancellationToken);
+        }
+
+        return failure;
+    }
+
+    /// <summary>Retains an original exception and reports independent cleanup at the legacy result-only cancel boundary.</summary>
+    /// <param name="failure">The primary failure whose identity must be preserved.</param>
+    /// <param name="cleanupFailure">The independent failure from one attempted retirement.</param>
+    /// <param name="result">The existing decoder result, when no primary exception occurred.</param>
+    /// <param name="cancellationToken">The exact conversion token used to identify cancellation.</param>
+    /// <returns>The original failure, a first cleanup failure, or null when cancellation remains an exact result.</returns>
+    private static Exception? RecordInputRetirementFailure(Exception? failure, Exception cleanupFailure,
+        AudioConvertResult? result, CancellationToken cancellationToken)
+    {
+        const string cleanupKey = "Vid1AudioExtractor.InputCleanupFailure";
+        if (failure is not null)
+        {
+            failure.Data[cleanupKey] = failure.Data[cleanupKey] is Exception previous
+                ? new AggregateException(previous, cleanupFailure)
+                : cleanupFailure;
+            return failure;
+        }
+
+        if (cancellationToken.IsCancellationRequested && result?.ErrorMessage == "Cancelled")
+        {
+            Trace.TraceError("VID1 input retirement failed after conversion cancellation: {0}", cleanupFailure);
+            return null;
+        }
+
+        return cleanupFailure;
     }
 
     /// <summary>Scans one retained source and writes each requested language without retaining its compressed payloads.</summary>
@@ -148,12 +368,14 @@ public static class Vid1AudioExtractor
     /// <param name="outputDir">The destination directory.</param>
     /// <param name="trackIndex">One original track, or null for every original track in order.</param>
     /// <param name="cancellationToken">Cancels packet scans, writes and the owned encoder.</param>
+    /// <param name="transcoder">An optional per-track decoder; null preserves the existing FFmpeg route.</param>
     /// <returns>The existing conversion count or failure; earlier completed tracks remain on disk.</returns>
-    private static AudioConvertResult ConvertToWav(Stream input, string stem, string outputDir, int? trackIndex,
-        CancellationToken cancellationToken)
+    private static async Task<AudioConvertResult> ConvertToWavAsync(Stream input, string stem, string outputDir,
+        int? trackIndex, CancellationToken cancellationToken,
+        Func<string, string, CancellationToken, Task<(bool Success, string Error)>>? transcoder = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
+        var ffmpeg = transcoder is null ? SfdConverter.FindFfmpeg(cancellationToken) : string.Empty;
         if (ffmpeg == null)
         {
             return new AudioConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
@@ -171,10 +393,12 @@ public static class Vid1AudioExtractor
                 return new AudioConvertResult { ErrorMessage = $"VID1 track {requestedTrack} does not exist" };
             }
 
-            return ConvertTrackToWav(input, tracks[requestedTrack], TrackOutputPath(outputDir, stem, requestedTrack), ffmpeg,
-                out error, cancellationToken)
+            var decoded = await ConvertTrackToWavAsync(input, tracks[requestedTrack],
+                TrackOutputPath(outputDir, stem, requestedTrack), ffmpeg, transcoder, cancellationToken)
+                .ConfigureAwait(false);
+            return decoded.Success
                 ? new AudioConvertResult { Success = true, SamplesWritten = 1 }
-                : new AudioConvertResult { ErrorMessage = error };
+                : new AudioConvertResult { ErrorMessage = decoded.Error };
         }
 
         Directory.CreateDirectory(outputDir);
@@ -182,10 +406,11 @@ public static class Vid1AudioExtractor
         foreach (var track in tracks)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!ConvertTrackToWav(input, track, TrackOutputPath(outputDir, stem, track.TrackIndex), ffmpeg, out error,
-                    cancellationToken))
+            var decoded = await ConvertTrackToWavAsync(input, track, TrackOutputPath(outputDir, stem, track.TrackIndex),
+                ffmpeg, transcoder, cancellationToken).ConfigureAwait(false);
+            if (!decoded.Success)
             {
-                return new AudioConvertResult { ErrorMessage = error };
+                return new AudioConvertResult { ErrorMessage = decoded.Error };
             }
 
             written++;
@@ -208,8 +433,18 @@ public static class Vid1AudioExtractor
         return Path.Combine(outputDir, GetTrackFileName(stem, trackIndex));
     }
 
-    private static bool ConvertTrackToWav(Stream input, Vid1AudioTrack track, string outputPath, string ffmpeg,
-        out string error, CancellationToken cancellationToken)
+    /// <summary>Remuxes one original track into bounded Ogg pages and awaits its existing WAV decoder.</summary>
+    /// <param name="input">The borrowed seekable VID1 cursor, retained until decoder completion.</param>
+    /// <param name="track">Metadata and packet count from the original complete scan.</param>
+    /// <param name="outputPath">The existing final WAV destination for this original language.</param>
+    /// <param name="ffmpeg">The resolved decoder path, ignored when an explicit adapter is supplied.</param>
+    /// <param name="transcoder">The optional per-track decoder, awaited before scratch and input retirement.</param>
+    /// <param name="cancellationToken">Cancels packet reads and decoder execution.</param>
+    /// <returns>The existing success or diagnostic, with failed decoder outputs removed under the original policy.</returns>
+    private static async Task<(bool Success, string Error)> ConvertTrackToWavAsync(Stream input, Vid1AudioTrack track,
+        string outputPath, string ffmpeg,
+        Func<string, string, CancellationToken, Task<(bool Success, string Error)>>? transcoder,
+        CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath) ?? ".");
         var tempOggPath = Path.Combine(
@@ -226,19 +461,35 @@ public static class Vid1AudioExtractor
                 Directory.CreateDirectory(tempDir);
             }
 
-            if (!TryWriteOggStream(input, track, tempOggPath, out error, cancellationToken))
+            if (!TryWriteOggStream(input, track, tempOggPath, out var error, cancellationToken))
             {
-                return false;
+                return (false, error);
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (!TryDecodeOggToWav(ffmpeg, tempOggPath, outputPath, out error, cancellationToken))
+            (bool Success, string Error) decoded;
+            try
             {
-                TryDeleteFile(outputPath);
-                return false;
+                decoded = transcoder is null
+                    ? await TryDecodeOggToWavAsync(ffmpeg, tempOggPath, outputPath, cancellationToken).ConfigureAwait(false)
+                    : await transcoder(tempOggPath, outputPath, cancellationToken).ConfigureAwait(false);
+                if (transcoder is not null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                decoded = (false, "Cancelled");
             }
 
-            return true;
+            if (!decoded.Success)
+            {
+                TryDeleteFile(outputPath);
+                return decoded;
+            }
+
+            return (true, string.Empty);
         }
         finally
         {
@@ -1178,10 +1429,9 @@ public static class Vid1AudioExtractor
     /// <param name="ffmpeg">The existing resolved decoder executable.</param>
     /// <param name="oggPath">The completed owned scratch Ogg.</param>
     /// <param name="wavPath">The original final output path and overwrite policy.</param>
-    /// <param name="error">The existing exit diagnostic, or "Cancelled" for caller cancellation.</param>
     /// <param name="cancellationToken">Cancels the exact child process and its diagnostic drain.</param>
-    /// <returns>Whether ffmpeg exits successfully and the WAV exists.</returns>
-    private static bool TryDecodeOggToWav(string ffmpeg, string oggPath, string wavPath, out string error,
+    /// <returns>Whether FFmpeg exits successfully and the WAV exists, with the original failure or cancellation diagnostic.</returns>
+    private static async Task<(bool Success, string Error)> TryDecodeOggToWavAsync(string ffmpeg, string oggPath, string wavPath,
         CancellationToken cancellationToken)
     {
         try
@@ -1194,26 +1444,23 @@ public static class Vid1AudioExtractor
                 RedirectStandardError = true,
                 CreateNoWindow = true
             };
-            var result = MediaProcessRunner.RunAsync(startInfo,
+            var result = await MediaProcessRunner.RunAsync(startInfo,
                     new MediaProcessOptions(completionGrace: TimeSpan.FromMinutes(2), diagnosticName: "ffmpeg"),
-                    cancellationToken)
-                .GetAwaiter().GetResult();
+                    cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             if (result.ExitCode == 0 && File.Exists(wavPath))
             {
-                error = "";
-                return true;
+                return (true, string.Empty);
             }
 
-            error = string.IsNullOrWhiteSpace(result.StandardError)
+            var error = string.IsNullOrWhiteSpace(result.StandardError)
                 ? $"ffmpeg exited with code {result.ExitCode}"
                 : result.StandardError.Trim();
-            return false;
+            return (false, error);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            error = "Cancelled";
-            return false;
+            return (false, "Cancelled");
         }
     }
 
