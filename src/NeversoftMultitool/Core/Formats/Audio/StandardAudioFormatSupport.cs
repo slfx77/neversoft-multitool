@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Audio;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -226,6 +228,12 @@ internal static class StandardAudioFormatSupport
         }
     }
 
+    /// <summary>Preserves prepared WMA bytes and the existing injected pathname transcoder contract.</summary>
+    /// <param name="data">The original prepared payload, admitted before any output is prepared.</param>
+    /// <param name="outputStem">The preplanned filename stem.</param>
+    /// <param name="outputDirectory">The existing destination directory.</param>
+    /// <param name="transcoder">The synchronous decoder which consumes the retained temporary WMA pathname.</param>
+    /// <returns>The unchanged skipped, successful or ordinary failed conversion result.</returns>
     internal static AudioConvertResult ConvertWindowsMediaToWav(
         byte[] data,
         string outputStem,
@@ -237,29 +245,19 @@ internal static class StandardAudioFormatSupport
             return NotThisFormat("Not an ASF container with a valid audio stream");
         }
 
-        string? stagedOutputPath = null;
         var stagingDirectory = Path.Combine(Path.GetTempPath(), "NeversoftMultitool", "Wma");
         var inputPath = Path.Combine(stagingDirectory, $"{Guid.NewGuid():N}.wma");
         try
         {
             var outputPath = PrepareOutputPath(outputStem, outputDirectory);
-            stagedOutputPath = CreateStagedOutputPath(outputDirectory);
             Directory.CreateDirectory(stagingDirectory);
             File.WriteAllBytes(inputPath, data);
-
-            if (!transcoder(inputPath, stagedOutputPath, out var error))
-            {
-                return new AudioConvertResult { ErrorMessage = error };
-            }
-
-            if (!File.Exists(stagedOutputPath)
-                || ProbeWaveAsync(new FileSystemAssetSource(stagedOutputPath)).GetAwaiter().GetResult() == null)
-            {
-                return new AudioConvertResult { ErrorMessage = "ffmpeg produced no playable WAV audio" };
-            }
-
-            File.Move(stagedOutputPath, outputPath, true);
-            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+            return ProcessWindowsMediaOutputAsync(inputPath, outputPath, outputDirectory,
+                (input, output, _) =>
+                {
+                    var success = transcoder(input, output, out var error);
+                    return Task.FromResult((success, error));
+                }, CancellationToken.None).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {
@@ -268,21 +266,312 @@ internal static class StandardAudioFormatSupport
         finally
         {
             TryDelete(inputPath);
+        }
+    }
+
+    /// <summary>Stages an unprepared WMA cursor with bounded memory and admits the exact child-readable ASF bytes.</summary>
+    /// <param name="source">The borrowed asset whose archive owner or job lease remains with the caller.</param>
+    /// <param name="outputStem">The unchanged preplanned filename stem.</param>
+    /// <param name="outputDirectory">The existing destination directory.</param>
+    /// <param name="cancellationToken">Cancels input preparation, decoding and publication using the original caller token.</param>
+    /// <param name="transcoder">Optional test decoder; null selects the maintained Shared FFmpeg process runner.</param>
+    /// <returns>The original malformed-ASF skipped result, one successful output, or an ordinary output/decoder error.</returns>
+    /// <exception cref="IOException">Opening, reading or closing the original source cursor fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels before publication.</exception>
+    /// <exception cref="AggregateException">Source failure and an independent cleanup failure both occur.</exception>
+    /// <remarks>Only the opened cursor and private process-input file are owned. The cursor closes before decoding;
+    /// the protected private input remains available until decoding and WAV validation complete, then retires before
+    /// publication. Cancellation retains its exception and token when cleanup also fails, with that failure attached
+    /// in Data. Compatibility OpenRead implementations may still materialize their payload. Prepared input supplied
+    /// to the common operation retains the legacy route.</remarks>
+    internal static async Task<AudioConvertResult> ConvertWindowsMediaToWavAsync(AssetSource source,
+        string outputStem, string outputDirectory, CancellationToken cancellationToken,
+        Func<string, string, CancellationToken, Task<(bool Success, string Error)>>? transcoder = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(source);
+        var (prepared, preparationResult) = await PrepareWindowsMediaInputAsync(source, cancellationToken)
+            .ConfigureAwait(false);
+        if (preparationResult is not null)
+        {
+            return preparationResult;
+        }
+
+        var inputOwner = prepared
+            ?? throw new InvalidOperationException("WMA input preparation returned no retained input.");
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        var inputRetirementAttempted = false;
+        try
+        {
+            using (var inspected = new FileStream(inputOwner.Path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                       4096, FileOptions.Asynchronous | FileOptions.RandomAccess))
+            {
+                if (await AsfAudioContainerReader.ReadAsync(inspected, inputOwner.Length, cancellationToken)
+                        .ConfigureAwait(false) is null)
+                {
+                    result = NotThisFormat("Not an ASF container with a valid audio stream");
+                }
+            }
+
+            if (result is null)
+            {
+                var outputPath = PrepareOutputPath(outputStem, outputDirectory);
+                result = await ProcessWindowsMediaOutputAsync(inputOwner.Path, outputPath, outputDirectory,
+                    transcoder ?? RunFfmpegAsync, cancellationToken, async () =>
+                    {
+                        inputRetirementAttempted = true;
+                        await inputOwner.DisposeAsync().ConfigureAwait(false);
+                    }).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException error)
+        {
+            failure = error;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            result = new AudioConvertResult { ErrorMessage = error.Message };
+        }
+        finally
+        {
+            if (!inputRetirementAttempted)
+            {
+                var cleanupFailure = await RetireWindowsMediaInputAsync(inputOwner, null, null).ConfigureAwait(false);
+                if (cleanupFailure is not null)
+                {
+                    (failure, result) = ApplyWindowsMediaCleanupFailure(failure, result, cleanupFailure);
+                }
+            }
+        }
+        if (failure is OperationCanceledException)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result ?? throw new InvalidOperationException("WMA conversion returned no result.");
+    }
+
+    /// <summary>Retains a canceled operation or reports independent private-input cleanup alongside an ordinary result.</summary>
+    /// <param name="failure">The original decoder exception, including caller cancellation, if one occurred.</param>
+    /// <param name="result">The existing skipped or failed conversion result, if one was observed.</param>
+    /// <param name="cleanupFailure">The original exception from the single private-input retirement attempt.</param>
+    /// <returns>The original cancellation with attached cleanup or an ordinary failed result describing both failures.</returns>
+    private static (Exception? Failure, AudioConvertResult? Result) ApplyWindowsMediaCleanupFailure(Exception? failure,
+        AudioConvertResult? result, Exception cleanupFailure)
+    {
+        if (failure is OperationCanceledException)
+        {
+            return (CombineWindowsMediaFailure(failure, cleanupFailure), result);
+        }
+        var message = result?.ErrorMessage ?? failure?.Message;
+        return (failure, new AudioConvertResult
+        {
+            ErrorMessage = string.IsNullOrEmpty(message) ? cleanupFailure.Message
+                : $"{message}; WMA input cleanup failed: {cleanupFailure.Message}"
+        });
+    }
+
+    /// <summary>Copies one original cursor through Shared staging and closes it before child decoding or publication.</summary>
+    /// <param name="source">The borrowed original asset.</param>
+    /// <param name="cancellationToken">The exact conversion token.</param>
+    /// <returns>A retained private input or an ordinary staging error; original source and cancellation failures propagate.</returns>
+    /// <remarks>A captured seekable remainder bounds disk use and detects changed length. Unknown forward cursors use
+    /// long.MaxValue without adding an arbitrary format limit. Source reads use only Shared's fixed copy buffer.</remarks>
+    private static async Task<(MediaProcessInputFile? Input, AudioConvertResult? Result)> PrepareWindowsMediaInputAsync(
+        AssetSource source, CancellationToken cancellationToken)
+    {
+        var input = source.OpenRead(cancellationToken);
+        MediaProcessInputFile? prepared = null;
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        Exception? stagingFailure = null;
+        try
+        {
+            var expectedLength = GetWindowsMediaInputLength(input);
+            using var observed = new WaveSourceReadStream(input);
+            try
+            {
+                prepared = await MediaProcessInputFile.CreateAsync(observed, expectedLength ?? long.MaxValue,
+                    cancellationToken).ConfigureAwait(false);
+                if (expectedLength is { } expected && prepared.Length != expected)
+                {
+                    throw new IOException("WMA source length changed during input preparation.");
+                }
+            }
+            catch (Exception error)
+            {
+                observed.ThrowIfReadFailed(error);
+                if (error is OperationCanceledException)
+                {
+                    throw;
+                }
+                stagingFailure = error;
+                result = new AudioConvertResult { ErrorMessage = error.Message };
+            }
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+
+        try
+        {
+            await input.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            failure = CombineWindowsMediaFailure(failure ?? stagingFailure, error);
+        }
+        if (failure is null && cancellationToken.IsCancellationRequested)
+        {
+            failure = new OperationCanceledException(cancellationToken);
+        }
+        if (failure is not null || result is not null)
+        {
+            failure = await RetireWindowsMediaInputAsync(prepared, failure, stagingFailure).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                ExceptionDispatchInfo.Capture(failure).Throw();
+            }
+        }
+        return (prepared, result);
+    }
+
+    /// <summary>Observes a seekable cursor's remaining extent without querying forward-only stream geometry.</summary>
+    /// <param name="input">The original caller-owned conversion cursor.</param>
+    /// <returns>The supported nonnegative remaining length, or null when length/position observations are unavailable.</returns>
+    /// <exception cref="IOException">The cursor position exceeds its reported length or a geometry query fails.</exception>
+    private static long? GetWindowsMediaInputLength(Stream input)
+    {
+        if (!input.CanSeek)
+        {
+            return null;
+        }
+        try
+        {
+            var remaining = checked(input.Length - input.Position);
+            return remaining >= 0 ? remaining : throw new IOException("WMA source position exceeds its length.");
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Attempts private-input cleanup after preparation fails without losing independent source failures.</summary>
+    /// <param name="prepared">The private input created before a length or source-close failure, if any.</param>
+    /// <param name="failure">A source or cancellation exception which must propagate.</param>
+    /// <param name="stagingFailure">The original ordinary staging error, retained if cleanup also fails.</param>
+    /// <returns>The primary failure with cancellation-safe cleanup diagnostics, or an ordinary aggregate of failures.</returns>
+    private static async Task<Exception?> RetireWindowsMediaInputAsync(MediaProcessInputFile? prepared,
+        Exception? failure, Exception? stagingFailure)
+    {
+        if (prepared is null)
+        {
+            return failure;
+        }
+        try
+        {
+            await prepared.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            return CombineWindowsMediaFailure(failure ?? stagingFailure, error);
+        }
+        return failure;
+    }
+
+    /// <summary>Preserves cancellation identity with attached cleanup diagnostics or combines ordinary input failures.</summary>
+    /// <param name="failure">The earlier original exception, if any.</param>
+    /// <param name="cleanupFailure">The original close or private-input cleanup exception.</param>
+    /// <returns>The cleanup exception alone, the original cancellation with cleanup in Data, or an ordinary aggregate.</returns>
+    private static Exception CombineWindowsMediaFailure(Exception? failure, Exception cleanupFailure)
+    {
+        if (failure is OperationCanceledException)
+        {
+            failure.Data["StandardAudioFormatSupport.WmaInputCleanupFailure"] =
+                failure.Data["StandardAudioFormatSupport.WmaInputCleanupFailure"] is Exception previous
+                    ? new AggregateException("WMA input cleanup failed.", previous, cleanupFailure) : cleanupFailure;
+            return failure;
+        }
+        return failure is null ? cleanupFailure
+            : new AggregateException("WMA input preparation and cleanup failed.", failure, cleanupFailure);
+    }
+
+    /// <summary>Runs one admitted WMA decoder and validates its staged WAV before replacing the destination.</summary>
+    /// <param name="inputPath">The private admitted ASF file, retained until decoder completion.</param>
+    /// <param name="outputPath">The validated final WAV pathname.</param>
+    /// <param name="outputDirectory">The destination containing the private output stage.</param>
+    /// <param name="transcoder">The original decoder or the Shared process implementation.</param>
+    /// <param name="cancellationToken">The original caller token, checked again immediately before publication.</param>
+    /// <param name="beforePublish">Optional private-input retirement after decoding/validation and before destination replacement.</param>
+    /// <returns>The existing successful or failed conversion result, preserving any completed destination on failure.</returns>
+    /// <exception cref="OperationCanceledException">The caller or injected decoder cancels before publication.</exception>
+    private static async Task<AudioConvertResult> ProcessWindowsMediaOutputAsync(string inputPath, string outputPath,
+        string outputDirectory, Func<string, string, CancellationToken, Task<(bool Success, string Error)>> transcoder,
+        CancellationToken cancellationToken, Func<Task>? beforePublish = null)
+    {
+        var stagedOutputPath = CreateStagedOutputPath(outputDirectory);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var decoded = await transcoder(inputPath, stagedOutputPath, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!decoded.Success)
+            {
+                return new AudioConvertResult { ErrorMessage = decoded.Error };
+            }
+            if (!File.Exists(stagedOutputPath)
+                || await ProbeWaveAsync(new FileSystemAssetSource(stagedOutputPath), cancellationToken)
+                    .ConfigureAwait(false) is null)
+            {
+                return new AudioConvertResult { ErrorMessage = "ffmpeg produced no playable WAV audio" };
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (beforePublish is not null)
+            {
+                await beforePublish().ConfigureAwait(false);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(stagedOutputPath, outputPath, true);
+            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+        }
+        finally
+        {
             TryDelete(stagedOutputPath);
         }
     }
 
+    /// <summary>Preserves the synchronous prepared-payload transcoder contract through Shared's owned async runner.</summary>
+    /// <param name="inputPath">The retained admitted WMA pathname.</param>
+    /// <param name="outputPath">The staged PCM16 WAV pathname.</param>
+    /// <param name="error">The original missing-codec, timeout or process diagnostic wording.</param>
+    /// <returns>True when the decoder exits successfully and creates an output file.</returns>
     private static bool RunFfmpeg(string inputPath, string outputPath, out string error)
     {
-        var ffmpeg = SfdConverter.FindFfmpeg();
+        var result = RunFfmpegAsync(inputPath, outputPath, CancellationToken.None).GetAwaiter().GetResult();
+        error = result.Error;
+        return result.Success;
+    }
+
+    /// <summary>Uses Shared's bounded diagnostics and process retirement with the legacy 120-second WMA deadline.</summary>
+    /// <param name="inputPath">The retained child-readable ASF input.</param>
+    /// <param name="outputPath">The staged output file.</param>
+    /// <param name="cancellationToken">Caller cancellation, distinguished from the private decoding timeout.</param>
+    /// <returns>The unchanged success/error interpretation of FFmpeg's exit and diagnostics.</returns>
+    /// <exception cref="OperationCanceledException">Caller cancellation propagates with its original token.</exception>
+    private static async Task<(bool Success, string Error)> RunFfmpegAsync(string inputPath, string outputPath,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var ffmpeg = SfdConverter.FindFfmpeg(cancellationToken);
         if (ffmpeg == null)
         {
-            error = "ffmpeg not found on PATH";
-            return false;
+            return (false, "ffmpeg not found on PATH");
         }
 
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
+        var startInfo = new ProcessStartInfo
         {
             FileName = ffmpeg,
             UseShellExecute = false,
@@ -295,37 +584,37 @@ internal static class StandardAudioFormatSupport
                      "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", outputPath
                  })
         {
-            process.StartInfo.ArgumentList.Add(argument);
+            startInfo.ArgumentList.Add(argument);
         }
 
-        process.Start();
-        var stderrTask = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(120_000))
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(120));
+        try
         {
-            try
+            var result = await MediaProcessRunner.RunAsync(startInfo,
+                new MediaProcessOptions(completionGrace: TimeSpan.FromSeconds(120), diagnosticName: "Audio"),
+                deadline.Token).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            deadline.Token.ThrowIfCancellationRequested();
+            if (result.ExitCode == 0 && File.Exists(outputPath))
             {
-                process.Kill(true);
+                return (true, "");
             }
-            catch
-            {
-                // The process may have exited between the timeout and Kill.
-            }
-
-            error = "ffmpeg timed out while decoding WMA audio";
-            return false;
+            return (false, string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"ffmpeg exited with code {result.ExitCode}" : result.StandardError.Trim());
         }
-
-        var stderr = stderrTask.GetAwaiter().GetResult();
-        if (process.ExitCode == 0 && File.Exists(outputPath))
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            error = "";
-            return true;
+            throw new OperationCanceledException(cancellationToken);
         }
-
-        error = string.IsNullOrWhiteSpace(stderr)
-            ? $"ffmpeg exited with code {process.ExitCode}"
-            : stderr.Trim();
-        return false;
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            return (false, "ffmpeg timed out while decoding WMA audio");
+        }
+        catch (TimeoutException)
+        {
+            return (false, "ffmpeg timed out while decoding WMA audio");
+        }
     }
 
     private static string PrepareOutputPath(string outputStem, string outputDirectory)
