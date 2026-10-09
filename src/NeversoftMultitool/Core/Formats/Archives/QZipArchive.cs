@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -143,55 +145,109 @@ public static class QZipArchive
         return entries;
     }
 
+    /// <summary>Extracts through one retained file handle, preserving local-header order and entry-level cancellation.</summary>
+    /// <param name="zipPath">The original physical archive, also supplying the existing extraction stem.</param>
+    /// <param name="outputDir">The existing caller-selected output root.</param>
+    /// <param name="onFileExtracted">Called only after each complete output is published.</param>
+    /// <param name="token">Cancels before listing, during path planning and between entries.</param>
     public static void ExtractFiles(string zipPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(zipPath);
-        var archiveName = ArchiveNaming.GetExtractionStem(zipPath);
+        using var stream = File.OpenRead(zipPath);
+        ExtractFiles(stream, zipPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Lists and extracts the same borrowed input without reopening a path or retaining whole entry payloads.</summary>
+    /// <param name="source">The readable, seekable archive, retained and exclusively accessed by the caller until return.</param>
+    /// <param name="archivePath">The original naming path; this overload never opens it.</param>
+    /// <param name="outputDir">The output root; all entry paths are checked before writing any payload.</param>
+    /// <param name="onFileExtracted">Receives historical completed-entry counts after publication, including repeated names.</param>
+    /// <param name="token">Retains the existing cancellation boundary between complete entry writes.</param>
+    /// <remarks>
+    ///     The source remains open. Working payload memory is one 64 KiB buffer plus the decompressor's state.
+    ///     STORE retains its compressed-length policy; DEFLATE emits exactly the declared decoded prefix, without
+    ///     imposing a new end-of-stream or CRC requirement. Failed decoding never replaces an existing destination.
+    /// </remarks>
+    internal static void ExtractFiles(Stream source, string archivePath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        token.ThrowIfCancellationRequested();
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("ZIP extraction requires a readable, seekable input.", nameof(source));
+        }
+        source.Position = 0;
+        var entries = ReadFileList(source);
+        var archiveName = ArchiveNaming.GetExtractionStem(archivePath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = GetContainedExportPath(outputRoot, archiveName);
         var exportPaths = new string[entries.Count];
-        for (var i = 0; i < entries.Count; i++)
+        for (var index = 0; index < entries.Count; index++)
         {
             token.ThrowIfCancellationRequested();
-            exportPaths[i] = GetContainedExportPath(extractionRoot, entries[i].FullName);
+            exportPaths[index] = GetContainedExportPath(extractionRoot, entries[index].FullName);
         }
 
-        using var stream = File.OpenRead(zipPath);
-
-        for (var i = 0; i < entries.Count; i++)
+        var buffer = new byte[64 * 1024];
+        for (var index = 0; index < entries.Count; index++)
         {
             token.ThrowIfCancellationRequested();
+            var entry = entries[index];
+            // Historically an admitted entry finishes even if cancellation arrives during its I/O.
+            // The synchronous public surface is used by the CLI and existing background extraction worker.
+            StagedStreamExport.WriteGeneratedAsync(exportPaths[index],
+                (output, cancellationToken) => WriteEntryAsync(source, entry, output, buffer, cancellationToken),
+                overwrite: true, cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
+            onFileExtracted?.Invoke(index + 1, entries.Count);
+        }
+    }
 
-            var entry = entries[i];
-            stream.Seek(entry.Offset, SeekOrigin.Begin);
-
-            var rawData = new byte[entry.CompressedSize];
-            stream.ReadExactly(rawData);
-
-            byte[] outputData;
-            if (entry.IsCompressed)
+    /// <summary>Writes one historical entry payload without reading into the next local header.</summary>
+    /// <param name="source">The original retained archive.</param>
+    /// <param name="entry">The exact local-header descriptor already admitted by path preflight.</param>
+    /// <param name="output">The borrowed staged output, published by Shared after this task finishes.</param>
+    /// <param name="buffer">One operation-owned bounded buffer, used by only the current entry.</param>
+    /// <param name="cancellationToken">The staging lifetime; callers preserve entry-level cancellation by supplying None.</param>
+    /// <returns>Completion after decoded output and the full declared compressed range have been read.</returns>
+    private static async Task WriteEntryAsync(Stream source, ArchiveEntry entry, Stream output, byte[] buffer,
+        CancellationToken cancellationToken)
+    {
+        using var encoded = new BorrowedReadOnlyRangeStream(source, entry.Offset, entry.CompressedSize,
+            cancellationToken);
+        if (entry.IsCompressed)
+        {
+            using (var decoded = new DeflateStream(encoded, CompressionMode.Decompress, leaveOpen: true))
             {
-                using var deflate = new DeflateStream(new MemoryStream(rawData), CompressionMode.Decompress);
-                outputData = new byte[entry.Size];
-                deflate.ReadExactly(outputData);
+                await CopyPrefixAsync(decoded, output, entry.Size, buffer, cancellationToken).ConfigureAwait(false);
             }
-            else
-            {
-                outputData = rawData;
-            }
+            // The old array read also required any compressed trailing bytes, even for a zero-length decoded prefix.
+            await CopyPrefixAsync(encoded, Stream.Null, encoded.Length - encoded.Position, buffer,
+                cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await CopyPrefixAsync(encoded, output, entry.CompressedSize, buffer, cancellationToken).ConfigureAwait(false);
+        }
+    }
 
-            var exportPath = exportPaths[i];
-            var exportDir = Path.GetDirectoryName(exportPath);
-            if (!string.IsNullOrEmpty(exportDir))
-            {
-                Directory.CreateDirectory(exportDir);
-            }
-
-            File.WriteAllBytes(exportPath, outputData);
-
-            onFileExtracted?.Invoke(i + 1, entries.Count);
+    /// <summary>Copies exactly the requested prefix, retaining short-read failure without probing for additional output.</summary>
+    /// <param name="source">The borrowed encoded or decoded cursor.</param>
+    /// <param name="output">The borrowed staged output or discard stream.</param>
+    /// <param name="length">The nonnegative number of bytes required by the original format policy.</param>
+    /// <param name="buffer">The shared 64 KiB operation buffer.</param>
+    /// <param name="cancellationToken">The existing staging lifetime.</param>
+    /// <returns>Completion after precisely the requested number of bytes is written.</returns>
+    private static async Task CopyPrefixAsync(Stream source, Stream output, long length, byte[] buffer,
+        CancellationToken cancellationToken)
+    {
+        while (length > 0)
+        {
+            var count = (int)Math.Min(length, buffer.Length);
+            await source.ReadExactlyAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            length -= count;
         }
     }
 
