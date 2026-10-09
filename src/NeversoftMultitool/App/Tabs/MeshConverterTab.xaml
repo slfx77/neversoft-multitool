@@ -96,7 +96,7 @@
               <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="32" />
-                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" MinWidth="220" />
                   <ColumnDefinition Width="70" />
                   <ColumnDefinition Width="70" />
                   <ColumnDefinition Width="70" />
@@ -144,7 +144,7 @@
                           AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" MinWidth="220" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="70" />
                         <ColumnDefinition Width="70" />
