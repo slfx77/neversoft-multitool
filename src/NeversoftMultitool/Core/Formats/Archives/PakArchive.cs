@@ -231,16 +231,35 @@ public static class PakArchive
         return IsPakTable(lzss) ? (lzss, PakWrapperCodec.Lzss) : (raw, PakWrapperCodec.None);
     }
 
-    /// <summary>
-    ///     Loads an X360 compression-wrapped pak (and its companion) as decompressed
-    ///     buffers for in-memory browsing. Returns false for ordinary raw paks —
-    ///     their entry offsets are file byte ranges the disk-backed filesystem
-    ///     serves directly, whereas a wrapped pak's offsets address decompressed
-    ///     coordinates that only exist in these buffers.
-    /// </summary>
+    /// <summary>Loads wrapped PAK and companion coordinates into independently owned browsing buffers.</summary>
+    /// <param name="pakPath">The original primary filename, also used to locate its existing companion.</param>
+    /// <param name="data">Decoded primary coordinates on success, or an empty array for ordinary raw or rejected inputs.</param>
+    /// <param name="pabData">Decoded companion coordinates when the historical companion-selection policy finds a real payload.</param>
+    /// <returns>Whether a supported wrapper produces a valid PAK table; ordinary raw tables remain disk-backed.</returns>
+    /// <exception cref="IOException">Opening or reading either original file fails.</exception>
+    /// <exception cref="InvalidDataException">A selected companion cannot decode using the primary's wrapper.</exception>
+    /// <remarks>
+    ///     Deflate consumes original files through bounded reads without retaining encoded copies. LZSS retains
+    ///     its existing whole-file fallback. All original encoded bytes, including tolerated unused tails, are
+    ///     read before returning; local file handles close while decoded output arrays remain caller-owned.
+    /// </remarks>
     public static bool TryLoadCompressedForBrowsing(string pakPath, out byte[] data, out byte[]? pabData)
     {
-        var (decoded, codec) = DecodeWrapper(File.ReadAllBytes(pakPath));
+        byte[] decoded;
+        PakWrapperCodec codec;
+        using (var source = File.OpenRead(pakPath))
+        {
+            using var raw = new PakArchiveData(source);
+            if (IsPakTable(raw))
+            {
+                using var remainder = new BorrowedReadOnlyRangeStream(source, 0, source.Length);
+                remainder.CopyTo(Stream.Null, 64 * 1024);
+                data = [];
+                pabData = null;
+                return false;
+            }
+            (decoded, codec) = DecodeWrapper(source);
+        }
         if (codec == PakWrapperCodec.None)
         {
             data = [];
@@ -249,9 +268,24 @@ public static class PakArchive
         }
 
         data = decoded;
-        pabData = HasCompanionData(pakPath)
-            ? DecodeCompanion(File.ReadAllBytes(GetPabPath(pakPath)), codec)
-            : null;
+        pabData = null;
+        if (HasCompanionData(pakPath))
+        {
+            var companionPath = GetPabPath(pakPath);
+            if (codec == PakWrapperCodec.Deflate)
+            {
+                using var companion = File.OpenRead(companionPath);
+                if (!TryInflate(companion, out pabData))
+                {
+                    throw new InvalidDataException(
+                        "PAK companion .pab did not inflate with the archive's deflate wrapper.");
+                }
+            }
+            else
+            {
+                pabData = DecodeCompanion(File.ReadAllBytes(companionPath), codec);
+            }
+        }
         return true;
     }
 
