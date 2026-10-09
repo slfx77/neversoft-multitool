@@ -389,11 +389,29 @@ internal static class FormatProbeAudio
         }
     }
 
-    private static FormatProbe.FormatProbeResult ProbeWindowsMediaAudioFile(string filePath)
+    /// <summary>Preserves path-based WMA admission using the bounded ASF source adapter.</summary>
+    /// <param name="filePath">Original loose file; no whole-payload read is requested.</param>
+    /// <returns>The existing WMA admission result and diagnostic wording.</returns>
+    private static FormatProbe.FormatProbeResult ProbeWindowsMediaAudioFile(string filePath) =>
+        ProbeWindowsMediaAudioSource(new FileSystemAssetSource(filePath), out _, CancellationToken.None);
+
+    /// <summary>Admits an ASF audio source and returns completed metadata for the same catalog scan.</summary>
+    /// <param name="source">Borrowed original source.</param>
+    /// <param name="metadata">Admission metadata, including an explicitly unknown duration.</param>
+    /// <param name="cancellationToken">Existing background scan's cancellation token.</param>
+    /// <returns>The unchanged supported, malformed or unreadable Windows Media Audio result.</returns>
+    /// <exception cref="OperationCanceledException">The scan is canceled while opening or inspecting input.</exception>
+    /// <remarks>Used by portable callers and the existing discovery worker. Shared awaits do not capture
+    /// a context; this synchronous adapter is not invoked from a UI-thread event.</remarks>
+    internal static FormatProbe.FormatProbeResult ProbeWindowsMediaAudioSource(AssetSource source,
+        out StandardAudioFormatSupport.ProbeResult? metadata, CancellationToken cancellationToken)
     {
+        metadata = null;
         try
         {
-            return StandardAudioFormatSupport.ProbeWindowsMediaAudio(File.ReadAllBytes(filePath)) != null
+            metadata = StandardAudioFormatSupport.ProbeWindowsMediaAudioAsync(source, cancellationToken)
+                .GetAwaiter().GetResult();
+            return metadata != null
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Windows Media Audio")
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
