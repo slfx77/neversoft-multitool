@@ -2,7 +2,7 @@ using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
-/// <summary>Retains one single-file archive cursor through independently leased extraction jobs.</summary>
+/// <summary>Retains an archive and its exact selected companions through independently leased extraction jobs.</summary>
 /// <remarks>
 ///     Shared owns reference counting and retryable stream retirement. This adapter only serializes cursor use;
 ///     it does not copy archive bytes or borrow another browser's source. Callers retain failed disposal for retry.
@@ -13,14 +13,18 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     private readonly MediaInputOwner _owner;
     private readonly Lock _admission = new();
     private readonly SemaphoreSlim _cursor = new(1, 1);
+    private readonly RetainedArchiveCompanion[] _companions;
+    private IReadOnlyList<(string Path, Stream Source)>? _companionSources;
     private IReadOnlyList<ArchiveEntry>? _entries;
     private bool _closing;
 
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported single-input ZIP, plain PRE, PKR or BON readers.</param>
-    internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format)
+    /// <param name="format">One of the supported ZIP, plain PRE, PKR, BON or WAD readers.</param>
+    /// <param name="companions">Required ordered WAD indexes; no other reader accepts companion ownership.</param>
+    internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
+        IReadOnlyList<RetainedArchiveCompanion>? companions = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
@@ -29,21 +33,91 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             throw new ArgumentException("Archive input must be readable and seekable.", nameof(source));
         }
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or
-            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon))
+            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
         }
+        if (format == ArchiveExtractionFormat.Wad)
+        {
+            if (companions is null || companions.Count == 0)
+            {
+                throw new ArgumentException("A retained WAD requires its selected HED companions.", nameof(companions));
+            }
+        }
+        else if (companions is not null)
+        {
+            throw new ArgumentException("This archive reader does not accept companions.", nameof(companions));
+        }
+        _companions = companions is null ? [] : [.. companions];
+        var holders = new HashSet<RetainedArchiveCompanion>(ReferenceEqualityComparer.Instance);
+        var sources = new HashSet<Stream>(ReferenceEqualityComparer.Instance) { source };
+        var resources = new IAsyncDisposable[_companions.Length + 1];
+        for (var index = 0; index < _companions.Length; index++)
+        {
+            var companion = _companions[index];
+            ArgumentNullException.ThrowIfNull(companion);
+            companion.ValidateForTransfer();
+            if (!holders.Add(companion) || companion.OpenedSource is { } opened && !sources.Add(opened))
+            {
+                throw new ArgumentException("Archive resources cannot transfer the same holder or stream twice.", nameof(companions));
+            }
+            resources[index] = companion;
+        }
+        resources[^1] = source;
+        CompanionPaths = Array.AsReadOnly(_companions.Select(companion => companion.Path).ToArray());
+        _owner = new MediaInputOwner(resources);
         _source = source;
         InputPath = inputPath;
         Format = format;
-        _owner = new MediaInputOwner(source);
+    }
+
+    /// <summary>Captures existing companion discovery and opens the primary before any companion listing can fail.</summary>
+    /// <param name="path">The original physical archive and naming path.</param>
+    /// <param name="format">The selected existing reader; WAD uses its established ordered HED discovery.</param>
+    /// <param name="cancellationToken">Cancels discovery and primary admission; listing later controls companion opening.</param>
+    /// <returns>The root responsible for the primary and lazy companions, ready for TryLoadListing.</returns>
+    /// <remarks>Callers retain and dispose this root even if subsequent listing opens only some of its companions.</remarks>
+    internal static RetainedArchiveInput Open(string path, ArchiveExtractionFormat format,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or
+            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad))
+        {
+            throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
+        }
+        RetainedArchiveCompanion[]? companions = format == ArchiveExtractionFormat.Wad
+            ? WadArchive.GetHedPaths(path, cancellationToken).Select(hedPath => new RetainedArchiveCompanion(hedPath)).ToArray()
+            : null;
+        cancellationToken.ThrowIfCancellationRequested();
+        var source = File.OpenRead(path);
+        try
+        {
+            return new RetainedArchiveInput(source, path, format, companions);
+        }
+        catch (Exception constructionFailure)
+        {
+            try
+            {
+                source.Dispose();
+            }
+            catch (Exception cleanupFailure)
+            {
+                throw new AggregateException(constructionFailure, cleanupFailure);
+            }
+            throw;
+        }
     }
 
     /// <summary>The original path used only for output naming and source diagnostics.</summary>
     internal string InputPath { get; }
 
-    /// <summary>The admitted reader; companion and compressed-PRE routes retain their existing adapters.</summary>
+    /// <summary>The admitted reader; compressed PRE and other specialized routes retain their existing adapters.</summary>
     internal ArchiveExtractionFormat Format { get; }
+
+    /// <summary>An immutable copy of the original ordered companion paths, empty for single-input readers.</summary>
+    internal IReadOnlyList<string> CompanionPaths { get; }
 
     /// <summary>The existing machine format label used by the independent archive pane.</summary>
     internal string FormatLabel => Format switch
@@ -52,6 +126,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         ArchiveExtractionFormat.Pre => "PRE",
         ArchiveExtractionFormat.Pkr => "PKR3",
         ArchiveExtractionFormat.Bon => "BON",
+        ArchiveExtractionFormat.Wad => "WAD",
         _ => throw new InvalidOperationException("Unsupported retained archive reader.")
     };
 
@@ -87,6 +162,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Pre => PreArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Pkr => PkrArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Bon => BonArchive.GetFileList(_source),
+                ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
                 _ => throw new InvalidOperationException("Unsupported retained archive reader.")
             };
             token.ThrowIfCancellationRequested();
@@ -143,10 +219,30 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 case ArchiveExtractionFormat.Pre: PreArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pkr: PkrArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Bon: BonArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;
                 default: throw new InvalidOperationException("Unsupported retained archive reader.");
             }
         }
         finally { _cursor.Release(); }
+    }
+
+    /// <summary>Opens each original companion under cursor exclusion and reuses that exact set for extraction.</summary>
+    /// <param name="token">Cancels each admission without losing streams already captured by their holders.</param>
+    /// <returns>The immutable original path/stream pairs; partially opened sets remain held for retry or retirement.</returns>
+    private IReadOnlyList<(string Path, Stream Source)> OpenCompanions(CancellationToken token)
+    {
+        if (_companionSources is not null)
+        {
+            return _companionSources;
+        }
+        var sources = new (string Path, Stream Source)[_companions.Length];
+        for (var index = 0; index < _companions.Length; index++)
+        {
+            var companion = _companions[index];
+            sources[index] = (companion.Path, companion.Open(token));
+        }
+        _companionSources = Array.AsReadOnly(sources);
+        return _companionSources;
     }
 
     /// <summary>Retires a child's Shared reference after active stream access and callbacks have drained.</summary>

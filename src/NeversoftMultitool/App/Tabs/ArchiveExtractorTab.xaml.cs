@@ -92,20 +92,12 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".pre" or ".prd" or ".prf" or ".prg" => ArchiveExtractionFormat.Pre,
                     ".pkr" => ArchiveExtractionFormat.Pkr,
                     ".bon" => ArchiveExtractionFormat.Bon,
+                    ".wad" => ArchiveExtractionFormat.Wad,
                     _ => null
                 };
                 if (retainedFormat is { } format)
                 {
-                    var stream = File.OpenRead(path);
-                    try
-                    {
-                        preparedInput = new RetainedArchiveInput(stream, path, format);
-                    }
-                    catch
-                    {
-                        stream.Dispose();
-                        throw;
-                    }
+                    preparedInput = RetainedArchiveInput.Open(path, format, token);
                 }
                 return ReadArchive(path, preparedInput, token);
             }, result =>
@@ -173,10 +165,10 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
 
     /// <summary>Applies the GUI's existing content gates and listing rules on the bounded preparation worker.</summary>
     /// <param name="path">The captured independent archive path, also used to resolve companions.</param>
-    /// <param name="input">The owned candidate cursor for supported single-input readers.</param>
+    /// <param name="input">The owned candidate cursor and exact companions for supported retained readers.</param>
     /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
     /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
-    /// <remarks>Admitted single-input readers retain this cursor; companion and compressed-PRE routes remain path-based.</remarks>
+    /// <remarks>Admitted readers retain these inputs; PAK and compressed-PRE routes retain their existing adapters.</remarks>
     private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries, string? Error)
         ReadArchive(string path, RetainedArchiveInput? input, CancellationToken cancellationToken)
     {
