@@ -15,6 +15,9 @@
 	<ItemGroup>
 		<Compile Include="..\..\tools\common\CorpusBuildAliases.cs" Link="Helpers\CorpusBuildAliases.cs" />
 		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\MeshExportWorkflow.cs" Link="App\MeshExportWorkflow.cs" />
+		<!-- Exercise the actual archive row projection without constructing native controls. -->
+		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\ArchiveExtractionProgress.cs" Link="App\ArchiveExtractionProgress.cs" />
+		<Compile Include="..\..\src\NeversoftMultitool\App\Tabs\Models\ExtractionStatus.cs" Link="App\ExtractionStatus.cs" />
 		<ProjectReference Include="..\..\src\NeversoftMultitool\NeversoftMultitool.csproj" />
 	</ItemGroup>
 </Project>

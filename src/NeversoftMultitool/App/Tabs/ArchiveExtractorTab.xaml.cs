@@ -393,6 +393,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         var output = _outputDir;
         var format = _format!.Value;
         var dispatcher = DispatcherQueue;
+        var progress = new ArchiveExtractionProgress(rows.Length);
+        var succeeded = false;
         using var cancellation = new CancellationTokenSource();
         _cts = cancellation;
         RetainedArchiveExtractionLease? archiveJob = null;
@@ -415,6 +417,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             using var scope = GlobalProgress.Begin($"Extracting {_archiveType} archive");
             var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>
             {
+                progress.RecordProcessed(current, total);
                 scope.Report(current, total);
                 dispatcher.TryEnqueue(() =>
                 {
@@ -422,25 +425,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     {
                         return;
                     }
-                    if (current > 0 && current <= rows.Length)
-                    {
-                        rows[current - 1].Status = ExtractionStatus.Done;
-                    }
-                    if (current >= 0 && current < rows.Length)
-                    {
-                        rows[current].Status = ExtractionStatus.Processing;
-                    }
-                    ExtractionProgress.Value = total > 0 ? (double)current / total * 100 : 0;
+                    progress.ApplyLive((index, status) => rows[index].Status = status,
+                        value => ExtractionProgress.Value = value);
                 });
             }, archiveJob);
             await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
+            succeeded = true;
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                foreach (var row in rows.Where(row => row.Status is ExtractionStatus.Pending or ExtractionStatus.Processing))
-                {
-                    row.Status = ExtractionStatus.Done;
-                }
-                ExtractionProgress.Value = 100;
                 MainWindow.Instance?.SetStatus($"Extracted {rows.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
             }
         }
@@ -466,32 +458,51 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             try
             {
-                await _cancellationDrain;
+                progress.Complete(succeeded, (index, status) =>
+                {
+                    if (IsCurrentJob(sourceRevision, jobRevision))
+                    {
+                        rows[index].Status = status;
+                    }
+                }, value =>
+                {
+                    if (IsCurrentJob(sourceRevision, jobRevision))
+                    {
+                        ExtractionProgress.Value = value;
+                    }
+                });
             }
             finally
             {
-                if (archiveJob is not null)
+                try
                 {
-                    try
-                    {
-                        await archiveJob.DisposeAsync();
-                        _archiveJobs.Remove(archiveJob);
-                    }
-                    catch (Exception error)
-                    {
-                        // A released root cannot retry retirement now owned by this final child.
-                        // Keep the child in _archiveJobs for the next explicit shutdown attempt.
-                        ReportFailure(error);
-                        Trace.TraceError("Archive job retirement failed: {0}", error);
-                    }
+                    await _cancellationDrain;
                 }
-                if (ReferenceEquals(_cts, cancellation))
+                finally
                 {
-                    _cts = null;
-                }
-                if (_jobRevision == jobRevision)
-                {
-                    ++_jobRevision;
+                    if (archiveJob is not null)
+                    {
+                        try
+                        {
+                            await archiveJob.DisposeAsync();
+                            _archiveJobs.Remove(archiveJob);
+                        }
+                        catch (Exception error)
+                        {
+                            // A released root cannot retry retirement now owned by this final child.
+                            // Keep the child in _archiveJobs for the next explicit shutdown attempt.
+                            ReportFailure(error);
+                            Trace.TraceError("Archive job retirement failed: {0}", error);
+                        }
+                    }
+                    if (ReferenceEquals(_cts, cancellation))
+                    {
+                        _cts = null;
+                    }
+                    if (_jobRevision == jobRevision)
+                    {
+                        ++_jobRevision;
+                    }
                 }
             }
         }
