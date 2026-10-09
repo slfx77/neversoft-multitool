@@ -8,10 +8,18 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-- Application runtime checkpoint: `7cbd1fa13f64b17839f96eb845f6dbd1bc018f16`.
-- Latest runtime: `7cbd1fa1` (streaming VID1 playback audio), following `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
+- Application runtime checkpoint: `17030f26c1e3b638143d1aa0686369df30d550bc`.
+- Latest runtime: `17030f26` (native static placed-DDM Levels), following `7cbd1fa1` (streaming VID1 playback audio), `6e880b79` (indexed VID1 conversion), following `86d7a475` (indexed VID1 playback video), following `5c851feb` (bounded VID1 playback PCM), following `0ac4a9db` (bounded STR playback), `87d829dc` (bounded conversion audio), `fe196a9b` (STR streaming), `e0527d8b` (mesh batch results), `f988e3e8`
   (common DS output) and `c9fd68f5` (table adoption and Texture spacing).
 - Recorded Shared submodule: `1129b70e4d9da79c0a468e4a4625141642508093`.
+- Levels now composes Shared native world presentation, camera and inspection
+  directly for admitted static placed DDMs. Original placements, identities and
+  source leases remain; unsupported rendering uses the existing compatibility
+  viewer. Final Full-profile Windows344/0 and incremental portable314/0;60 focused
+  cases pass, one explicit corpus case unrun. Six actual GUI checks pass, with
+  native Earth and compatibility controller captures. Normal close is observed
+  with empty stderr; exit code was unavailable. Pointer picking, loaded source
+  replacement and PNG capture acceptance remain open. [Receipt and renders](../../Multitool.Shared/docs/validation/nmt-native-placed-ddm-20261008.md).
 - Streaming VID1 playback now starts from one complete PCM frame rather than
   completed scratch files. Shared owns bounded stdin/stdout/PCM and retirement;
   replay seeks retain original byte-floor timing and discover audio extent at EOF.
@@ -89,7 +97,7 @@ limits; they are the references for the concise route map below.
 | Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs. | Broader artwork/archive/codec coverage, large-batch cancellation and existing whole-payload/PCM paths. |
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner, gallery/search/cache, source leases and export-action ownership; eligible static DDM uses Shared native preview/inspection, including retained archive identities. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Richer native admission, materials/animation, non-DDM and actor artwork, and compatibility-viewer retirement remain on the fidelity track. |
-| Maps / Levels | Reuses the mesh scanner, browser/thumbnail adapter and retained export ownership; existing level interpretation and compatibility views remain usable. | Conversion results use the integrated row above; actual GUI conversion remains unverified for this increment. Native world/map presentation, inspection and richer capture are not completed by the common browser adoption. Actual Levels and wider export checks remain open. |
+| Maps / Levels | Reuses the mesh scanner, browser/thumbnail adapter and retained export ownership. `17030f26` adds Shared native world/camera/inspection composition for positively admitted static placed DDMs; richer level interpretation keeps its existing viewer. | Original Earth native render, controller fallback and navigation/panel/check retention pass six GUI checks. Pointer picking was blocked by unavailable foreground input; source replacement, capture and broader format/fidelity acceptance remain open. Portable placement/identity/ownership checks pass; this does not complete world/map migration. |
 | Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; shared image preview for Hash Reviewer. Independent inputs remain separate from Explore. | Loaded picker/cancellation acceptance; legacy archive extractors still reopen physical paths and are not immutable input snapshots. Hash Reviewer loaded-input acceptance remains constrained by the separate picker process. |
 
 ## Work that remains after this handoff
@@ -129,17 +137,16 @@ unrelated working changes; this checkpoint is not a clean-tree claim. Use named
 Git checkpoints, keep evidence bounded, and do not start WSL, create routine
 backups, or publish as part of ordinary continuation.
 
-## Next bounded native viewer slice
+## Next native viewer work
 
-Levels still constructs the compatibility MeshConverterTabPreview; MainWindow
-injects native graphics into Models only. Add positive admission for supported
-static placed DDMs and reuse Shared WorldViewerHost/NativeWorldScenePresenter.
-Do not simply remove the IsLevelContent guard: DdmNeutralSceneAdapter currently
-rejects DdmPlacedLevel. Existing ParsePlacedDdm and PopulateDdmPlacedLevel provide
-placement transforms and geometry. Keep unsupported materials, sky and visibility
-on compatibility until qualified; preserve 2D and export routes.
+Static placed-DDM admission and integration are committed at `17030f26`. Next,
+exercise actual pointer inspection/source reveal and source replacement when
+foreground input is available; the portable duplicate-placement and stale-source
+checks already pass. Complete PNG export acceptance through the retained lazy
+compatibility payload. These pending checks do not prevent independent implementation.
 
-First acceptance: duplicate placements retain distinct inspection identities and
-original transforms, source replacement rejects stale publication, and retirement
-releases source/graphics. Include unsupported-material fallback. This slice is not
-implemented or accepted by the media receipts above.
+Before admitting further DDM worlds, implement or qualify ranked material passes,
+sky/visibility and other native metadata against Shared's renderer capabilities.
+Keep the current strict fallback and existing 2D/export paths. Do not claim full
+world fidelity or retryable device cleanup from this static pilot. Other formats,
+animation, maps, media, quality and release gates remain in the central matrix.
