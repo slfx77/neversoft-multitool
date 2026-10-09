@@ -42,6 +42,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private Task _scanTask = Task.CompletedTask;
     private Task _countTask = Task.CompletedTask;
     private Task _previewTask = Task.CompletedTask;
+    private IReadOnlyList<DecodedImage> _previewImages = [];
+    private ExploreSourceLifetime? _previewImagesSource;
     private Task _expandTask = Task.CompletedTask;
     private Task? _resetTask;
     private Task? _disposeTask;
@@ -56,6 +58,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
+        TexturePreview.MipLevelChanged += TexturePreview_MipLevelChanged;
         Loaded += TextureTab_Loaded;
         Unloaded += TextureTab_Unloaded;
     }
@@ -258,6 +261,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         Loaded -= TextureTab_Loaded;
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
+        TexturePreview.MipLevelChanged -= TexturePreview_MipLevelChanged;
         List<Exception> failures = [];
         try
         {
@@ -1076,6 +1080,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="texture">The selected child, or null to discover and preview the first child.</param>
     private void StartTexturePreview(ExploreSourceLifetime source, PsxFileEntry parent, PsxTextureEntry? texture)
     {
+        ClearPreviewImages();
         _previewCts?.Cancel();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_scanCts!.Token);
         _previewCts = cts;
@@ -1114,12 +1119,12 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 texture = parent.CachedChildren?.FirstOrDefault();
                 if (texture is null)
                 {
-                    TexturePreview.Clear();
+                    ClearPreview();
                     return;
                 }
             }
             var result = await Task.Run(
-                () => TextureTabTextureOperations.GetPreviewRgba(parent.Source, texture.Index, parent.Format, token),
+                () => TextureTabTextureOperations.GetPreviewImages(parent.Source, texture.Index, parent.Format, token),
                 token);
 
             if (!IsCurrent(source) || token.IsCancellationRequested)
@@ -1127,17 +1132,20 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 return;
             }
 
-            if (result != null)
+            if (result is { Count: > 0 })
             {
-                var (rgba, width, height) = result.Value;
-                TexturePreview.SetSource(new DecodedImage(width, height, rgba));
+                _previewImages = result;
+                _previewImagesSource = source;
+                TexturePreview.SetSource(result[0]);
+                TexturePreview.SetMipLevels(result.Select((image, level) =>
+                    new ImageMipOption(level, image.Width, image.Height)));
                 LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty,
                     $"{texture.PaletteType}\n{texture.NameDisplay}"
                     + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : ""));
             }
             else
             {
-                TexturePreview.Clear();
+                ClearPreview();
                 LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewUnavailable");
             }
         }
@@ -1149,7 +1157,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             if (IsCurrent(source) && !token.IsCancellationRequested)
             {
-                TexturePreview.Clear();
+                ClearPreview();
                 LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.TexturePreviewFailed", error.Message);
             }
         }
@@ -1163,9 +1171,32 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
+    /// <summary>Shows an already decoded authored level while retaining channel, zoom, and pan preferences.</summary>
+    /// <param name="sender">The retained shared image control.</param>
+    /// <param name="level">The canonical zero-based level selected through the shared control.</param>
+    private void TexturePreview_MipLevelChanged(object? sender, int level)
+    {
+        if (_previewImagesSource is not { } source || !IsCurrent(source) || !_sourceReady ||
+            (uint)level >= (uint)_previewImages.Count)
+        {
+            return;
+        }
+
+        TexturePreview.SetSource(_previewImages[level], preserveViewport: true);
+    }
+
+    /// <summary>Releases retained decoder arrays and removes obsolete authored-level choices without changing focus.</summary>
+    private void ClearPreviewImages()
+    {
+        _previewImages = [];
+        _previewImagesSource = null;
+        TexturePreview.SetMipLevels([]);
+    }
+
     /// <summary>Cancels outstanding preview preparation and clears its presentation without retiring its source early.</summary>
     private void ClearPreview()
     {
+        ClearPreviewImages();
         _previewCts?.Cancel();
         TexturePreview.Clear();
         LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty, "");

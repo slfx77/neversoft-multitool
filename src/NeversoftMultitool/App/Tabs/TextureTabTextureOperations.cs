@@ -13,6 +13,7 @@ using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
 using NeversoftMultitool.Core.Formats.Texture.XbxScene;
 using NeversoftMultitool.Core.QbKey;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
 
@@ -242,6 +243,56 @@ internal static class TextureTabTextureOperations
             entry.Source, entry.FileName, entry.RelativePath, entry.Format, outputDir,
             createSubDirs, writeDds, writeMipAtlas), cancellationToken);
         return (result.TotalTextures, result.TexturesWritten, result.Skipped, result.Success);
+    }
+
+    /// <summary>Returns the original decoded surface or every complete authored N64 mip level.</summary>
+    /// <param name="source">The retained source, read through the existing format decoder.</param>
+    /// <param name="textureIndex">The original container ordinal; N64 records have only ordinal zero.</param>
+    /// <param name="format">The already classified source format.</param>
+    /// <param name="token">Cancellation checked before decoding and before returning its images.</param>
+    /// <returns>
+    ///     Borrowed straight-RGBA images in authored level order, or null when no preview is available.
+    ///     The caller retains their decoder-owned arrays; this adapter generates no pixel buffers or levels.
+    /// </returns>
+    /// <exception cref="OperationCanceledException">The preview was canceled before publication.</exception>
+    /// <exception cref="InvalidDataException">Decoded N64 levels do not have their canonical zero-based identities.</exception>
+    public static IReadOnlyList<DecodedImage>? GetPreviewImages(
+        AssetSource source, int textureIndex, TextureFileFormat format, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (format != TextureFileFormat.N64Tex)
+        {
+            var preview = GetPreviewRgba(source, textureIndex, format, token);
+            token.ThrowIfCancellationRequested();
+            return preview is { } image ? [new DecodedImage(image.width, image.height, image.rgba)] : null;
+        }
+
+        if (textureIndex != 0)
+        {
+            return null;
+        }
+
+        var texture = TextureSourceDecoding.TryDecodeN64(source.ReadBytes());
+        token.ThrowIfCancellationRequested();
+        if (texture is null || texture.MipLevels.Count == 0)
+        {
+            return null;
+        }
+
+        var images = new DecodedImage[texture.MipLevels.Count];
+        for (var index = 0; index < images.Length; index++)
+        {
+            var level = texture.MipLevels[index];
+            if (level.Level != index)
+            {
+                throw new InvalidDataException("N64 preview levels must retain their canonical identities.");
+            }
+
+            images[index] = new DecodedImage(level.Width, level.Height, level.Rgba);
+        }
+
+        token.ThrowIfCancellationRequested();
+        return images;
     }
 
     public static (byte[] rgba, int width, int height)? GetPreviewRgba(
