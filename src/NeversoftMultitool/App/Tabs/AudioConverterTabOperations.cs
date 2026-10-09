@@ -593,7 +593,7 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
-        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA"
+        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID"
             || source.FileSystemPath is not null
             && entry.AudioFormat is "FSB3" or "DEE" or "SMO" or "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
@@ -819,9 +819,10 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // Ordinary WAVE and WMA preparation use the same source operations as export.
+        // WAVE, WMA and VID preparation use the same source operations as export.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
+            || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
             ? null
             : parent.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();

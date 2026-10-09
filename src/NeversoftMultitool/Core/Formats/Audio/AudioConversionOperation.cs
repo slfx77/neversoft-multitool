@@ -6,14 +6,14 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Executes the common GUI/CLI audio routes without owning discovery, output planning or source lifetime.</summary>
 internal sealed class AudioConversionOperation : IExecutableOperation<AudioConversionRequest, AudioConvertResult>
 {
-    /// <summary>Converts one captured input with bounded unprepared WAV/WMA routes and existing prepared decoder routes.</summary>
+    /// <summary>Converts one captured input with bounded unprepared WAV/WMA/VID routes and existing prepared decoder routes.</summary>
     /// <param name="request">The original source, resolved interpretation, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The caller's existing job token, passed unchanged to cancellable decoders.</param>
     /// <returns>The decoder result after conversion and any owned ordinary-audio cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
-    /// <remarks>The caller retains the source and its lease. Only a cursor opened for unprepared WAV/WMA is owned here;
-    /// other routes retain their existing synchronous behavior and prepared-payload precedence.</remarks>
+    /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID routes own
+    /// only their conversion cursors. Same-stem physical VID and prepared payloads retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -30,6 +30,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return await StandardAudioFormatSupport.ConvertWindowsMediaToWavAsync(request.Source, request.OutputStem,
                 request.OutputDirectory, cancellationToken).ConfigureAwait(false);
         }
+        if (UsesVidSourceRoute(request))
+        {
+            return await Vid1AudioExtractor.ConvertToWavAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, trackIndex: null, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
 
         return Convert(request, cancellationToken);
     }
@@ -37,11 +42,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// <summary>Runs the same decoder implementation directly for existing synchronous GUI workers and CLI callers.</summary>
     /// <param name="request">The captured source, format, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The original job token.</param>
-    /// <returns>The decoder result after the core-only asynchronous WAV/WMA path, when selected, has completed.</returns>
+    /// <returns>The decoder result after any selected source-based WAV/WMA/VID path has completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The job is canceled before reading or during supported decoding.</exception>
     /// <remarks>This compatibility bridge is for existing CLI callers and background GUI workers, not the UI thread.
-    /// The bounded WAV/WMA implementations await with no synchronization-context capture.</remarks>
+    /// The bounded source-based implementations await with no synchronization-context capture.</remarks>
     internal static AudioConvertResult Execute(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -58,8 +63,23 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return StandardAudioFormatSupport.ConvertWindowsMediaToWavAsync(request.Source, request.OutputStem,
                 request.OutputDirectory, cancellationToken).GetAwaiter().GetResult();
         }
+        if (UsesVidSourceRoute(request))
+        {
+            return Vid1AudioExtractor.ConvertToWavAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, trackIndex: null, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+        }
 
         return Convert(request, cancellationToken);
+    }
+
+    /// <summary>Selects the source route while preserving prepared bytes and the existing same-stem physical VID boundary.</summary>
+    /// <param name="request">The captured source, interpretation and planned stem.</param>
+    /// <returns>Whether VID would otherwise require a complete buffered input before conversion.</returns>
+    private static bool UsesVidSourceRoute(AudioConversionRequest request)
+    {
+        return request.Payload is null && request.AudioFormat == "VID"
+            && (request.Source.FileSystemPath is not { } path
+                || !request.OutputStem.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal));
     }
 
     /// <summary>Preserves source-aware synthesis and physical stream routes before considering a byte payload.</summary>

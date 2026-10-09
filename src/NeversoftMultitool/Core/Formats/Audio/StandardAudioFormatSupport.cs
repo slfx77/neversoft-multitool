@@ -158,7 +158,7 @@ internal static class StandardAudioFormatSupport
                 expectedLength = null;
             }
 
-            using var observed = new WaveSourceReadStream(input);
+            using var observed = new AudioSourceReadStream(input);
             try
             {
                 var outputPath = PrepareOutputPath(outputStem, outputDirectory);
@@ -389,7 +389,7 @@ internal static class StandardAudioFormatSupport
         try
         {
             var expectedLength = GetWindowsMediaInputLength(input);
-            using var observed = new WaveSourceReadStream(input);
+            using var observed = new AudioSourceReadStream(input);
             try
             {
                 prepared = await MediaProcessInputFile.CreateAsync(observed, expectedLength ?? long.MaxValue,
