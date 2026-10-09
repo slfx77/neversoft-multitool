@@ -8,7 +8,26 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current NMT window-services checkpoint (October 9):** NMT **0a46f222** is committed;
+**Current NMT tool-localization checkpoint (October 9):** NMT **ba2b3c3e** is committed;
+exact recorded/working Shared **eb59dad4** and Shared runtime are unchanged.
+Archive pane-authored rejections use keyed messages while reader diagnostics stay
+raw. Unpacker refreshes retained rows, counts, progress and terminal messages through
+the existing window controller. Raw footer publication retires prior localization
+bindings with Shared `SetRaw`. Ten new keys preserve prior catalog entries and
+English wording. Full Windows **339 warnings/0 errors** and portable **314/0** builds
+pass; five source hashes/28 locks are fixed, committed source matches the candidate,
+and no affected-file findings remain. Each actual assembly passes **29 embedded
+resource-format assertions**, including pseudo-localization and selected-culture
+duration formatting; these do not prove native binding/interaction. No new GUI,
+CLI smoke, suite, backup or payload copy. Two finished logs were byte-verified and
+compressed, freeing **475,805 bytes**. Native language-change
+acceptance, full shell/status adoption and the broader program/release gates remain
+open. Next: register retained Explore routes, project the settled host, and inject
+Shared workflow-scoped status services; preserve inactive results and reject stale
+source/request publications.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-tool-status-localization-20261009.md).
+
+**Previous NMT window-services checkpoint (October 9):** NMT **0a46f222** is committed;
 Shared runtime and exact recorded/working pin **eb59dad4** are unchanged. Archive,
 Unpacker and Hash Reviewer now borrow Shared native pickers and status callbacks
 from their owning window instead of the application singleton. Archive language
