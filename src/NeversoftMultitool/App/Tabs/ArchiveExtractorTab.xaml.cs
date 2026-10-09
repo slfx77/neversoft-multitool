@@ -24,9 +24,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _openAction;
     private readonly ExclusiveWorkflowOperation _outputAction;
     private readonly ExclusiveWorkflowOperation _extraction;
-    private readonly HashSet<RetainedZipInput> _zipInputs = [];
-    private readonly HashSet<RetainedZipExtractionLease> _zipJobs = [];
-    private RetainedZipInput? _selectedZip;
+    private readonly HashSet<RetainedArchiveInput> _archiveInputs = [];
+    private readonly HashSet<RetainedArchiveExtractionLease> _archiveJobs = [];
+    private RetainedArchiveInput? _selectedInput;
     private string _archivePath = "";
     private string _archiveType = "";
     private ArchiveExtractionFormat? _format;
@@ -78,19 +78,36 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         _listing.Cancel();
         _loading = true;
         UpdateUiState();
-        // LatestOnlyJob borrows its result. Keep even an unpublished or failed ZIP candidate
+        // LatestOnlyJob borrows its result. Keep even an unpublished or failed archive candidate
         // reachable until the worker drains and its root has successfully retired.
-        RetainedZipInput? preparedZip = null;
+        RetainedArchiveInput? preparedInput = null;
         try
         {
             await _listing.RunAsync(token =>
             {
                 token.ThrowIfCancellationRequested();
-                if (ArchiveExtractorRoute.ResolveExtension(path) is ".zip" or ".wpc" or ".ngc")
+                ArchiveExtractionFormat? retainedFormat = ArchiveExtractorRoute.ResolveExtension(path) switch
                 {
-                    preparedZip = new RetainedZipInput(File.OpenRead(path), path);
+                    ".zip" or ".wpc" or ".ngc" => ArchiveExtractionFormat.Zip,
+                    ".pre" or ".prd" or ".prf" or ".prg" => ArchiveExtractionFormat.Pre,
+                    ".pkr" => ArchiveExtractionFormat.Pkr,
+                    ".bon" => ArchiveExtractionFormat.Bon,
+                    _ => null
+                };
+                if (retainedFormat is { } format)
+                {
+                    var stream = File.OpenRead(path);
+                    try
+                    {
+                        preparedInput = new RetainedArchiveInput(stream, path, format);
+                    }
+                    catch
+                    {
+                        stream.Dispose();
+                        throw;
+                    }
                 }
-                return ReadArchive(path, preparedZip, token);
+                return ReadArchive(path, preparedInput, token);
             }, result =>
             {
                 if (!IsCurrentSource(revision))
@@ -106,7 +123,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 _archivePath = path;
                 _format = result.Format;
                 _archiveType = result.Type;
-                _selectedZip = result.Format == ArchiveExtractionFormat.Zip ? preparedZip : null;
+                _selectedInput = result.Format == preparedInput?.Format ? preparedInput : null;
                 _files.Clear();
                 InputPathText.Text = path;
                 foreach (var entry in result.Entries)
@@ -141,11 +158,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
         finally
         {
-            if (preparedZip is not null)
+            if (preparedInput is not null)
             {
-                _zipInputs.Add(preparedZip);
+                _archiveInputs.Add(preparedInput);
             }
-            await RetireUnusedZipInputsAsync();
+            await RetireUnusedArchiveInputsAsync();
             if (IsCurrentSource(revision))
             {
                 _loading = false;
@@ -156,14 +173,18 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
 
     /// <summary>Applies the GUI's existing content gates and listing rules on the bounded preparation worker.</summary>
     /// <param name="path">The captured independent archive path, also used to resolve companions.</param>
-    /// <param name="zip">The owned candidate cursor for extensions that can route to ZIP.</param>
+    /// <param name="input">The owned candidate cursor for supported single-input readers.</param>
     /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
     /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
-    /// <remarks>ZIP retains this exact listing cursor; other readers retain their existing path-based behavior.</remarks>
+    /// <remarks>Admitted single-input readers retain this cursor; companion and compressed-PRE routes remain path-based.</remarks>
     private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries, string? Error)
-        ReadArchive(string path, RetainedZipInput? zip, CancellationToken cancellationToken)
+        ReadArchive(string path, RetainedArchiveInput? input, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (input is not null && input.TryLoadListing(cancellationToken))
+        {
+            return (input.Format, input.FormatLabel, input.Entries, null);
+        }
         var ext = ArchiveExtractorRoute.ResolveExtension(path);
         string archiveType;
         IReadOnlyList<ArchiveEntry> entries;
@@ -220,10 +241,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             case ".dz" when DtrzArchive.IsArchive(path):
                 archiveType = "DTRZ";
                 entries = DtrzArchive.GetFileList(path);
-                break;
-            case ".zip" or ".wpc" or ".ngc" when zip is not null && zip.TryLoadListing(cancellationToken):
-                archiveType = "ZIP";
-                entries = zip.Entries;
                 break;
             case ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path):
                 archiveType = "CUT";
@@ -354,14 +371,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         var dispatcher = DispatcherQueue;
         using var cancellation = new CancellationTokenSource();
         _cts = cancellation;
-        RetainedZipExtractionLease? zipJob = null;
+        RetainedArchiveExtractionLease? archiveJob = null;
         try
         {
             // Acquire synchronously before queueing: replacing the selected root cannot orphan this job.
-            zipJob = _selectedZip?.AcquireExtractionLease();
-            if (zipJob is not null)
+            archiveJob = _selectedInput?.AcquireExtractionLease();
+            if (archiveJob is not null)
             {
-                _zipJobs.Add(zipJob);
+                _archiveJobs.Add(archiveJob);
             }
             foreach (var row in rows)
             {
@@ -391,7 +408,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     }
                     ExtractionProgress.Value = total > 0 ? (double)current / total * 100 : 0;
                 });
-            }, zipJob);
+            }, archiveJob);
             await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
@@ -429,19 +446,19 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             }
             finally
             {
-                if (zipJob is not null)
+                if (archiveJob is not null)
                 {
                     try
                     {
-                        await zipJob.DisposeAsync();
-                        _zipJobs.Remove(zipJob);
+                        await archiveJob.DisposeAsync();
+                        _archiveJobs.Remove(archiveJob);
                     }
                     catch (Exception error)
                     {
                         // A released root cannot retry retirement now owned by this final child.
-                        // Keep the child in _zipJobs for the next explicit shutdown attempt.
+                        // Keep the child in _archiveJobs for the next explicit shutdown attempt.
                         ReportFailure(error);
-                        Trace.TraceError("Archive ZIP job retirement failed: {0}", error);
+                        Trace.TraceError("Archive job retirement failed: {0}", error);
                     }
                 }
                 if (ReferenceEquals(_cts, cancellation))
@@ -492,26 +509,26 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
     }
 
-    /// <summary>Retires replaced and unpublished ZIP roots while keeping failed handles available for retry.</summary>
-    private async Task RetireUnusedZipInputsAsync()
+    /// <summary>Retires replaced and unpublished archive roots while keeping failed handles available for retry.</summary>
+    private async Task RetireUnusedArchiveInputsAsync()
     {
-        foreach (var input in _zipInputs.Where(input => !ReferenceEquals(input, _selectedZip)).ToArray())
+        foreach (var input in _archiveInputs.Where(input => !ReferenceEquals(input, _selectedInput)).ToArray())
         {
             try
             {
                 await input.DisposeAsync();
-                _zipInputs.Remove(input);
+                _archiveInputs.Remove(input);
             }
             catch (Exception error)
             {
                 ReportFailure(error);
-                Trace.TraceError("Archive ZIP input retirement failed: {0}", error);
+                Trace.TraceError("Archive input retirement failed: {0}", error);
             }
         }
     }
 
     /// <summary>Closes admission synchronously, cancels processing and drains full actions before the window closes.</summary>
-    /// <returns>The shared active shutdown attempt; failed ZIP retirement can be explicitly retried.</returns>
+    /// <returns>The shared active shutdown attempt; failed archive retirement can be explicitly retried.</returns>
     public ValueTask DisposeAsync()
     {
         if (_shutdown is null || _shutdown.IsFaulted || _shutdown.IsCanceled)
@@ -562,25 +579,25 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             }
         }
         // All preparation and extraction callbacks have drained before roots or failed final children retire.
-        _selectedZip = null;
-        foreach (var job in _zipJobs.ToArray())
+        _selectedInput = null;
+        foreach (var job in _archiveJobs.ToArray())
         {
             try
             {
                 await job.DisposeAsync();
-                _zipJobs.Remove(job);
+                _archiveJobs.Remove(job);
             }
             catch (Exception error)
             {
                 failures.Add(error);
             }
         }
-        foreach (var input in _zipInputs.ToArray())
+        foreach (var input in _archiveInputs.ToArray())
         {
             try
             {
                 await input.DisposeAsync();
-                _zipInputs.Remove(input);
+                _archiveInputs.Remove(input);
             }
             catch (Exception error)
             {

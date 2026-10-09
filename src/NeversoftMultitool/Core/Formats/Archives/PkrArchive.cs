@@ -1,6 +1,8 @@
 using System.IO.Compression;
 using System.IO.Hashing;
 using System.Text;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -18,23 +20,33 @@ public static class PkrArchive
     /// <summary>
     ///     Reads the file list from a PKR archive.
     /// </summary>
+    /// <param name="pkrPath">The original archive opened for this listing only.</param>
+    /// <returns>The original directory and file table order.</returns>
     public static List<ArchiveEntry> GetFileList(string pkrPath)
     {
         using var stream = File.OpenRead(pkrPath);
-        using var reader = new BinaryReader(stream);
-
-        var dirs = SetupDirectories(reader);
-        return ReadAllFileEntries(reader, dirs);
+        return GetFileList(stream);
     }
 
     /// <summary>
     ///     In-memory variant for PKR archives nested inside another archive.
     /// </summary>
+    /// <param name="data">The complete archive supplied by an existing in-memory caller.</param>
+    /// <returns>The original directory and file table order.</returns>
     public static List<ArchiveEntry> GetFileList(byte[] data)
     {
         using var stream = new MemoryStream(data, false);
-        using var reader = new BinaryReader(stream);
+        return GetFileList(stream);
+    }
 
+    /// <summary>Lists one exclusively borrowed PKR cursor from its beginning without closing it.</summary>
+    /// <param name="stream">The readable, seekable input retained and serialized by its caller.</param>
+    /// <returns>The same descriptors and order as the path and byte-array entry points.</returns>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var dirs = SetupDirectories(reader);
         return ReadAllFileEntries(reader, dirs);
     }
@@ -42,13 +54,38 @@ public static class PkrArchive
     /// <summary>
     ///     Extracts all files from a PKR archive.
     /// </summary>
+    /// <param name="pkrPath">The original physical archive retained until extraction and callbacks finish.</param>
+    /// <param name="outputDir">The existing destination root; PKR does not add an archive-stem directory.</param>
+    /// <param name="onFileExtracted">Receives completed-entry counts after validated publication.</param>
+    /// <param name="token">Cancels before listing, during path planning and between complete entries.</param>
     public static void ExtractFiles(string pkrPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(pkrPath);
-        using var reader = new BinaryReader(stream);
+        ExtractFiles(stream, pkrPath, outputDir, onFileExtracted, token);
+    }
 
+    /// <summary>Extracts and CRC-checks the borrowed input with bounded payload memory and staged output publication.</summary>
+    /// <param name="stream">The readable, seekable input retained and exclusively accessed by its caller.</param>
+    /// <param name="archivePath">The original naming path, never reopened; PKR output names come from its own tables.</param>
+    /// <param name="outputDir">The existing output root used directly by the PKR directory records.</param>
+    /// <param name="onFileExtracted">Receives the existing completed-entry counts after each output is published.</param>
+    /// <param name="token">Retains cancellation admission before directories and complete entries.</param>
+    /// <remarks>
+    ///     The source remains open. Compressed entries retain ZLibStream's exact declared-prefix policy, without
+    ///     introducing a raw-deflate fallback or an additional decoded EOF/trailer probe. The full encoded range
+    ///     remains required, including an unused tail. CRC32 covers only the declared output. A failed entry leaves
+    ///     an existing destination and previous successful outputs intact.
+    /// </remarks>
+    internal static void ExtractFiles(Stream stream, string archivePath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(archivePath);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var dirs = SetupDirectories(reader);
         var allEntries = ReadAllFileEntries(reader, dirs);
         var outputRoot = Path.GetFullPath(outputDir);
@@ -72,6 +109,7 @@ public static class PkrArchive
 
         var totalFiles = allEntries.Count;
         var filesProcessed = 0;
+        var buffer = new byte[64 * 1024];
 
         // Reset to after directory headers to read file entries again for extraction
         stream.Seek(0, SeekOrigin.Begin);
@@ -91,25 +129,18 @@ public static class PkrArchive
                 var fileEntry = ReadFileEntry(reader);
                 var originalPos = stream.Position;
 
-                stream.Seek(fileEntry.Offset, SeekOrigin.Begin);
-
-                var fileSize = fileEntry.IsCompressed ? fileEntry.CompressedSize : fileEntry.Size;
-                var data = new byte[fileSize];
-                stream.ReadExactly(data);
-
-                var outputData = fileEntry.IsCompressed
-                    ? DecompressData(data, (int)fileEntry.Size)
-                    : data;
-
-                // Verify CRC
-                var crc = CalculateCrc32(outputData);
-                if (crc != fileEntry.Crc)
-                {
-                    throw new InvalidDataException($"CRC mismatch for {fileEntry.Name}");
-                }
-
                 var outputPath = exportPaths[filesProcessed];
-                File.WriteAllBytes(outputPath, outputData);
+                // PKR historically creates its declared directories, not additional parents embedded in a filename.
+                if (!Directory.Exists(Path.GetDirectoryName(outputPath)))
+                {
+                    // The former array decoder validated payload/CRC before discovering a missing output parent.
+                    WriteEntryAsync(stream, fileEntry, Stream.Null, buffer, CancellationToken.None).GetAwaiter().GetResult();
+                    throw new DirectoryNotFoundException($"Could not find a part of the path '{outputPath}'.");
+                }
+                // Once admitted, the original extractor finishes this entry even when cancellation arrives during I/O.
+                StagedStreamExport.WriteGeneratedAsync(outputPath,
+                    (output, cancellationToken) => WriteEntryAsync(stream, fileEntry, output, buffer, cancellationToken),
+                    overwrite: true, cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
 
                 stream.Seek(originalPos, SeekOrigin.Begin);
 
@@ -245,19 +276,58 @@ public static class PkrArchive
         };
     }
 
-    private static byte[] DecompressData(byte[] compressedData, int uncompressedSize)
+    /// <summary>Streams one stored or zlib entry, requiring its full encoded extent and historical output CRC.</summary>
+    /// <param name="source">The borrowed original archive whose table cursor is preserved by bounded reads.</param>
+    /// <param name="entry">The exact current file-table descriptor.</param>
+    /// <param name="output">The borrowed staged destination, published only after this method succeeds.</param>
+    /// <param name="buffer">The single bounded buffer reused by the sequential extraction.</param>
+    /// <param name="cancellationToken">The staging lifetime; callers supply None to preserve entry-level cancellation.</param>
+    /// <returns>Completion after the declared bytes, encoded tail and CRC have been verified.</returns>
+    private static async Task WriteEntryAsync(Stream source, ArchiveEntry entry, Stream output, byte[] buffer,
+        CancellationToken cancellationToken)
     {
-        using var input = new MemoryStream(compressedData);
-        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
-        var output = new byte[uncompressedSize];
-        zlib.ReadExactly(output);
-
-        return output;
+        var encodedLength = entry.IsCompressed ? entry.CompressedSize : entry.Size;
+        using var encoded = new BorrowedReadOnlyRangeStream(source, entry.Offset, encodedLength, cancellationToken);
+        var crc = new Crc32();
+        if (entry.IsCompressed)
+        {
+            using (var decoded = new ZLibStream(encoded, CompressionMode.Decompress, leaveOpen: true))
+            {
+                await CopyPrefixAsync(decoded, output, entry.Size, buffer, crc, cancellationToken).ConfigureAwait(false);
+            }
+            // The former encoded array read required trailing bytes even for a zero-length decoded prefix.
+            await CopyPrefixAsync(encoded, Stream.Null, encoded.Length - encoded.Position, buffer, null,
+                cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await CopyPrefixAsync(encoded, output, entry.Size, buffer, crc, cancellationToken).ConfigureAwait(false);
+        }
+        if (crc.GetCurrentHashAsUInt32() != entry.Crc)
+        {
+            throw new InvalidDataException($"CRC mismatch for {entry.Name}");
+        }
     }
 
-    private static uint CalculateCrc32(byte[] data)
+    /// <summary>Copies precisely the required prefix and optionally incorporates its decoded bytes into the CRC.</summary>
+    /// <param name="source">The borrowed bounded encoded range or its zlib decoder.</param>
+    /// <param name="output">The borrowed staged output, or the discard stream for an encoded tail.</param>
+    /// <param name="length">The exact remaining byte count without an additional EOF probe.</param>
+    /// <param name="buffer">The operation's shared 64 KiB buffer.</param>
+    /// <param name="crc">The output CRC accumulator, or null when consuming encoded trailing bytes.</param>
+    /// <param name="cancellationToken">The staging lifetime inherited from the entry's admission policy.</param>
+    /// <returns>Completion after the complete prefix has been read and written.</returns>
+    private static async Task CopyPrefixAsync(Stream source, Stream output, long length, byte[] buffer, Crc32? crc,
+        CancellationToken cancellationToken)
     {
-        return Crc32.HashToUInt32(data);
+        while (length > 0)
+        {
+            var count = (int)Math.Min(length, buffer.Length);
+            await source.ReadExactlyAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            crc?.Append(buffer.AsSpan(0, count));
+            await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+            length -= count;
+        }
     }
 
     private static void RequireRange(Stream stream, long offset, long size, string context)

@@ -1,4 +1,6 @@
 using System.Text;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -12,6 +14,9 @@ public static class PreArchive
     private const int HeaderSize = sizeof(uint);
     private const int MinimumEntrySize = 8;
 
+    /// <summary>Reads the existing plain-PRE entry grammar from a separately owned listing handle.</summary>
+    /// <param name="prePath">The physical archive to list.</param>
+    /// <returns>The original ordered names, payload offsets and sizes.</returns>
     public static List<ArchiveEntry> GetFileList(string prePath)
     {
         using var stream = File.OpenRead(prePath);
@@ -27,8 +32,13 @@ public static class PreArchive
         return GetFileList(stream);
     }
 
-    private static List<ArchiveEntry> GetFileList(Stream stream)
+    /// <summary>Lists the original PRE grammar from offset zero without closing the borrowed input.</summary>
+    /// <param name="stream">Readable, seekable archive exclusively accessed by the caller until return.</param>
+    /// <returns>The same entry descriptors as the existing path and byte-array wrappers.</returns>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
     {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         if (stream.Length < HeaderSize)
@@ -93,11 +103,39 @@ public static class PreArchive
         return entries;
     }
 
+    /// <summary>Lists and extracts through one owned handle, preserving original order and entry cancellation.</summary>
+    /// <param name="prePath">The physical archive and original extraction naming path.</param>
+    /// <param name="outputDir">The existing caller-selected output directory.</param>
+    /// <param name="onFileExtracted">Receives original completed-entry counts after publication.</param>
+    /// <param name="token">Cancels before listing, during path planning and between complete entries.</param>
     public static void ExtractFiles(string prePath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(prePath);
+        using var stream = File.OpenRead(prePath);
+        ExtractFiles(stream, prePath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Lists and extracts one borrowed PRE cursor, publishing only complete entry payloads.</summary>
+    /// <param name="stream">Readable, seekable archive retained and exclusively accessed through all callbacks.</param>
+    /// <param name="prePath">Original naming path; this overload never opens it.</param>
+    /// <param name="outputDir">The destination root; every entry path is checked before writing payloads.</param>
+    /// <param name="onFileExtracted">Receives historical entry counts after each publication, including duplicate names.</param>
+    /// <param name="token">Preserves cancellation between entries; an admitted entry finishes its write.</param>
+    /// <remarks>
+    ///     The source remains open. Shared copies each bounded range through a 64 KiB buffer and stages publication,
+    ///     protecting existing destinations on read or write failure while preserving previously published entries.
+    /// </remarks>
+    internal static void ExtractFiles(Stream stream, string prePath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        token.ThrowIfCancellationRequested();
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException("PRE extraction requires a readable, seekable input.", nameof(stream));
+        }
+        var entries = GetFileList(stream);
         var archiveName = ArchiveNaming.GetExtractionStem(prePath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
@@ -110,25 +148,15 @@ public static class PreArchive
                 extractionRoot, entries[i].Name, "PRE entry");
         }
 
-        using var stream = File.OpenRead(prePath);
-
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
 
             var entry = entries[i];
-            stream.Seek(entry.Offset, SeekOrigin.Begin);
-
-            var exportPath = exportPaths[i];
-            var exportDir = Path.GetDirectoryName(exportPath);
-            if (!string.IsNullOrEmpty(exportDir))
-            {
-                Directory.CreateDirectory(exportDir);
-            }
-
-            var data = new byte[entry.Size];
-            stream.ReadExactly(data);
-            File.WriteAllBytes(exportPath, data);
+            using var payload = new BorrowedReadOnlyRangeStream(stream, entry.Offset, entry.Size);
+            // Preserve the original complete-entry cancellation boundary, including final callback cancellation.
+            StagedStreamExport.WriteAsync(payload, exportPaths[i], entry.Size, overwrite: true,
+                cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
 
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }

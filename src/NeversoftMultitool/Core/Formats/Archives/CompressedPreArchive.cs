@@ -33,12 +33,22 @@ public static class CompressedPreArchive
     public static bool IsCompressedPre(string filePath)
     {
         using var stream = File.OpenRead(filePath);
+        return IsCompressedPre(stream);
+    }
+
+    /// <summary>Probes the existing version word on a borrowed cursor without closing its input.</summary>
+    /// <param name="stream">Readable, seekable input reset to the original header for this probe.</param>
+    /// <returns>Whether the original header identifies one of the supported compressed revisions.</returns>
+    internal static bool IsCompressedPre(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
         if (stream.Length < HeaderSize)
         {
             return false;
         }
 
-        using var reader = new BinaryReader(stream);
+        using var reader = new BinaryReader(stream, Encoding.ASCII, true);
         reader.ReadInt32(); // totalFileSize
         var version = reader.ReadUInt32();
         return version is VersionV2 or VersionV3 or VersionV4;

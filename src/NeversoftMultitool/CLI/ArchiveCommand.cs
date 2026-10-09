@@ -41,8 +41,8 @@ public static class ArchiveCommand
         command.Options.Add(verboseOption);
 
         // Command-owned failed retirement stays reachable for explicit retry on the next invocation.
-        // Only drained ZIP jobs enter this collection; concurrently executing jobs retain their own roots.
-        var pendingZipRetirements = new ConcurrentDictionary<RetainedZipInput, RetainedZipExtractionLease?>();
+        // Only drained jobs enter this collection; concurrently executing jobs retain their own roots.
+        var pendingRetirements = new ConcurrentDictionary<RetainedArchiveInput, RetainedArchiveExtractionLease?>();
         command.SetAction((parseResult, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -86,21 +86,8 @@ public static class ArchiveCommand
                         break;
 
                     case ".pkr":
-                        AnsiConsole.MarkupLine("[blue]PKR3[/] archive detected");
-                        var pkrEntries = PkrArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{pkrEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Pkr, pkrEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(pkrEntries[current - 1].FullName));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pkr, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".ddx":
                         AnsiConsole.MarkupLine("[blue]DDX[/] texture archive detected");
@@ -120,21 +107,8 @@ public static class ArchiveCommand
                         break;
 
                     case ".bon":
-                        AnsiConsole.MarkupLine("[blue]BON[/] model archive detected");
-                        var bonEntries = BonArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{bonEntries.Count}[/] textures");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Bon, bonEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(bonEntries[current - 1].Name));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Bon, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".pre" when CompressedPreArchive.IsCompressedPre(input):
                     case ".prd" when CompressedPreArchive.IsCompressedPre(input):
@@ -161,21 +135,8 @@ public static class ArchiveCommand
                     case ".prd":
                     case ".prf":
                     case ".prg":
-                        AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
-                        var preEntries = PreArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{preEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Pre, preEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(preEntries[current - 1].Name));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pre, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".pak" when PakArchive.IsPakArchive(input):
                     case ".apk" when PakArchive.IsPakArchive(input):
@@ -225,8 +186,8 @@ public static class ArchiveCommand
                         break;
 
                     case ".zip":
-                        return ExtractZipAsync(input, output, verbose, stopwatch, pendingZipRetirements,
-                            cancellationToken);
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Zip, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".cut" when CutArchive.IsCut(input):
                         AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
@@ -361,49 +322,76 @@ public static class ArchiveCommand
         return command;
     }
 
-    /// <summary>Lists and extracts the same ZIP input while retaining both cleanup handles through completion.</summary>
+    /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON or plain PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
     /// <param name="cancellationToken">The original CLI entry-boundary cancellation token.</param>
     /// <returns>The existing success/failure exit code; cancellation retains its original exception behavior.</returns>
-    private static async Task<int> ExtractZipAsync(string inputPath, string output, bool verbose, Stopwatch stopwatch,
-        ConcurrentDictionary<RetainedZipInput, RetainedZipExtractionLease?> pendingRetirements,
+    private static async Task<int> ExtractRetainedAsync(string inputPath, string output, ArchiveExtractionFormat format,
+        bool verbose, Stopwatch stopwatch,
+        ConcurrentDictionary<RetainedArchiveInput, RetainedArchiveExtractionLease?> pendingRetirements,
         CancellationToken cancellationToken)
     {
-        if (await RetireZipInputsAsync(pendingRetirements) is { } previousFailure)
+        if (await RetireInputsAsync(pendingRetirements) is { } previousFailure)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(previousFailure.Message)}");
             return 1;
         }
-        RetainedZipInput? input = null;
-        RetainedZipExtractionLease? job = null;
+        RetainedArchiveInput? input = null;
+        RetainedArchiveExtractionLease? job = null;
         Exception? failure = null;
         var listed = false;
         var filesExtracted = 0;
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            input = new RetainedZipInput(File.OpenRead(inputPath), inputPath);
-            listed = input.TryLoadListing(cancellationToken);
+            switch (format)
+            {
+                case ArchiveExtractionFormat.Pkr:
+                    AnsiConsole.MarkupLine("[blue]PKR3[/] archive detected");
+                    break;
+                case ArchiveExtractionFormat.Bon:
+                    AnsiConsole.MarkupLine("[blue]BON[/] model archive detected");
+                    break;
+                case ArchiveExtractionFormat.Pre:
+                    AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
+                    break;
+                case ArchiveExtractionFormat.Zip:
+                    cancellationToken.ThrowIfCancellationRequested();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported retained CLI route.");
+            }
+            input = OpenRetainedInput(inputPath, format);
+            // PKR, BON and plain PRE historically finish their synchronous listing after banner-observer cancellation.
+            // Their original next cancellation boundary is ArchiveExtractionOperation.Execute below.
+            listed = input.TryLoadListing(format == ArchiveExtractionFormat.Zip
+                ? cancellationToken : CancellationToken.None);
             if (listed)
             {
-                AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
+                if (format == ArchiveExtractionFormat.Zip)
+                {
+                    AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
+                }
                 var entries = input.Entries;
-                AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
+                var countNoun = format == ArchiveExtractionFormat.Bon ? "textures" : "files";
+                AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] {countNoun}");
                 job = input.AcquireExtractionLease();
                 ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(inputPath, output,
-                    ArchiveExtractionFormat.Zip, entries.Count, (current, total) =>
+                    format, entries.Count, (current, total) =>
                     {
                         filesExtracted = current;
                         if (verbose)
                         {
-                            AnsiConsole.MarkupLine($"  [[{current}/{total}]] " +
-                                Markup.Escape(entries[current - 1].FullName));
+                            var entry = entries[current - 1];
+                            var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip
+                                ? entry.FullName : entry.Name;
+                            AnsiConsole.MarkupLine($"  [[{current}/{total}]] " + Markup.Escape(name));
                         }
-                    }, job), cancellationToken);
+                    }, RetainedInput: job), cancellationToken);
             }
         }
         catch (Exception error)
@@ -415,7 +403,7 @@ public static class ArchiveCommand
         {
             pendingRetirements.TryAdd(input, job);
         }
-        var cleanupFailure = await RetireZipInputsAsync(pendingRetirements);
+        var cleanupFailure = await RetireInputsAsync(pendingRetirements);
         if (cleanupFailure is not null)
         {
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(cleanupFailure.Message)}");
@@ -435,7 +423,9 @@ public static class ArchiveCommand
         }
         if (!listed)
         {
-            AnsiConsole.MarkupLine("[red]Not a PKZip file[/] (no local file header magic)");
+            AnsiConsole.MarkupLine(format == ArchiveExtractionFormat.Zip
+                ? "[red]Not a PKZip file[/] (no local file header magic)"
+                : "[red]Error:[/] The selected input requires the compressed PRE route.");
             return 1;
         }
         stopwatch.Stop();
@@ -443,11 +433,36 @@ public static class ArchiveCommand
         return 0;
     }
 
+    /// <summary>Opens the original cursor and transfers it only after retained-reader construction succeeds.</summary>
+    /// <param name="inputPath">The admitted physical archive path.</param>
+    /// <param name="format">The supported reader already selected by extension and existing content gates.</param>
+    /// <returns>The responsible input owner; failed construction closes the still-untransferred stream.</returns>
+    private static RetainedArchiveInput OpenRetainedInput(string inputPath, ArchiveExtractionFormat format)
+    {
+        var source = File.OpenRead(inputPath);
+        try
+        {
+            return new RetainedArchiveInput(source, inputPath, format);
+        }
+        catch (Exception constructionFailure)
+        {
+            try
+            {
+                source.Dispose();
+            }
+            catch (Exception cleanupFailure)
+            {
+                throw new AggregateException(constructionFailure, cleanupFailure);
+            }
+            throw;
+        }
+    }
+
     /// <summary>Retries only drained jobs, releasing the child before its root and retaining any failed pair.</summary>
     /// <param name="pendingRetirements">The command's concurrently safe collection of responsible handles.</param>
     /// <returns>The first cleanup failure, after every captured input has received a retirement attempt.</returns>
-    private static async Task<Exception?> RetireZipInputsAsync(
-        ConcurrentDictionary<RetainedZipInput, RetainedZipExtractionLease?> pendingRetirements)
+    private static async Task<Exception?> RetireInputsAsync(
+        ConcurrentDictionary<RetainedArchiveInput, RetainedArchiveExtractionLease?> pendingRetirements)
     {
         Exception? failure = null;
         foreach (var pair in pendingRetirements.ToArray())
