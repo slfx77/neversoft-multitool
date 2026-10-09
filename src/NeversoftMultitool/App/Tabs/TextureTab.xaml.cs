@@ -1130,7 +1130,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             if (result != null)
             {
                 var (rgba, width, height) = result.Value;
-                TexturePreview.SetSource(BitmapHelper.CreateFromRgba(width, height, rgba));
+                TexturePreview.SetSource(new DecodedImage(width, height, rgba));
                 LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty,
                     $"{texture.PaletteType}\n{texture.NameDisplay}"
                     + (texture.AnchorDisplay is { } anchor ? $"\n{anchor}" : ""));
