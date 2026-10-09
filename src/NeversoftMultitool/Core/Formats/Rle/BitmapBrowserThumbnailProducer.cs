@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Rle;
 
@@ -76,18 +77,7 @@ internal sealed class BitmapBrowserThumbnailProducer(ApplicationThumbnailCache? 
             throw new NotSupportedException("The decoded bitmap exceeds the gallery pixel budget.");
         }
 
-        var pixels = new byte[checked(pixelCount * 4)];
-        for (var index = 0; index < pixelCount; index++)
-        {
-            if ((index & 0x3fff) == 0)
-            {
-                token.ThrowIfCancellationRequested();
-            }
-            pixels[index * 4] = result.RgbPixels[index * 3];
-            pixels[index * 4 + 1] = result.RgbPixels[index * 3 + 1];
-            pixels[index * 4 + 2] = result.RgbPixels[index * 3 + 2];
-            pixels[index * 4 + 3] = 255;
-        }
+        var pixels = PixelBuffers.OpaqueRgba(result.RgbPixels.AsSpan(0, checked(pixelCount * 3)), token);
 
         return new DecodedImage(result.Width, result.Height, pixels);
     }

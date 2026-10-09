@@ -10,7 +10,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
-using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool;
 
@@ -363,20 +363,24 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 {
                     await Task.Delay(300, token);
                 }
-                return await Task.Run(() => BitmapFile.Convert(BitmapConversion.ReadBytes(entry.Source, token),
-                    entry.FileName, width), token);
-            }, result =>
+                return await Task.Run(() =>
+                {
+                    var result = BitmapFile.Convert(BitmapConversion.ReadBytes(entry.Source, token), entry.FileName, width);
+                    token.ThrowIfCancellationRequested();
+                    var image = result.Success ? NormalizePreview(result, token) : null;
+                    token.ThrowIfCancellationRequested();
+                    return (Result: result, Image: image);
+                }, token);
+            }, previewResult =>
             {
+                var result = previewResult.Result;
                 if (!IsCurrent(source) || !ReferenceEquals(_focused, entry) || entry.EffectiveWidth != width)
                 {
                     return;
                 }
-                if (result.Success)
+                if (previewResult.Image is { } image)
                 {
-                    var bitmap = result.RgbaPixels is { Length: > 0 }
-                        ? BitmapHelper.CreateFromRgba(result.Width, result.Height, result.RgbaPixels)
-                        : BitmapHelper.CreateFromRgb(result.Width, result.Height, result.RgbPixels);
-                    BitmapPreview.SetSource(bitmap);
+                    BitmapPreview.SetSource(image);
                     LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, widthKey, result.Width, result.Height);
                 }
                 else
@@ -394,6 +398,29 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 LiveText.Bind(PreviewInfoText, TextBlock.TextProperty, "Status.BitmapPreviewFailed", error.Message);
             }
         }
+    }
+
+    /// <summary>Normalizes decoded preview pixels on the worker without applying gallery size limits.</summary>
+    /// <param name="result">The unchanged decoder result, whose pixels must exactly match its positive dimensions.</param>
+    /// <param name="token">Cancellation observed during RGB expansion; the caller checks it again before publication.</param>
+    /// <returns>A borrowed RGBA view or one newly allocated opaque RGBA expansion of RGB pixels.</returns>
+    /// <exception cref="ArgumentException">The dimensions are invalid or the pixels do not exactly describe one image.</exception>
+    /// <exception cref="OperationCanceledException">RGB expansion is canceled before completion.</exception>
+    private static DecodedImage NormalizePreview(RleConversionResult result, CancellationToken token)
+    {
+        if (result.RgbaPixels is { Length: > 0 } rgba)
+        {
+            return new DecodedImage(result.Width, result.Height, rgba);
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(result.Width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(result.Height);
+        var length = result.RgbPixels.Length;
+        if ((long)result.Width * result.Height * 3 != length)
+        {
+            throw new ArgumentException("Pixel data does not match the image dimensions.", nameof(result));
+        }
+        return new DecodedImage(result.Width, result.Height, PixelBuffers.OpaqueRgba(result.RgbPixels, token));
     }
 
     /// <summary>Preserves the original convert-all action under shared exclusive admission.</summary>
