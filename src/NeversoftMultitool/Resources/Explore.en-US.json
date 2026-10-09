@@ -365,7 +365,7 @@
   "MeshBrowser.SourcePath": "Source path",
   "MeshBrowser.Folder": "Folder",
   "MeshBrowser.Failed": "Model browser failed: {0}",
-  "Models.Thumbnail.UnsupportedFormat": "Native thumbnails currently support ordinary static DDM props; this input retains its existing preview.",
+  "Models.Thumbnail.UnsupportedFormat": "Native thumbnails currently support static DDM geometry; this input retains its existing preview.",
   "Models.Thumbnail.SourceUnavailable": "The model has no retained source catalog for native thumbnail preparation.",
   "Models.Thumbnail.CompatibilityRequired": "This model's materials or geometry require the existing compatibility preview.",
   "Models.Thumbnail.Failed": "Thumbnail unavailable: {0}",

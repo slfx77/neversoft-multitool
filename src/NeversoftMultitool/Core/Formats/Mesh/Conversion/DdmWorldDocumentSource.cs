@@ -4,6 +4,7 @@ using System.Numerics;
 using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Models.Composition;
 using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.Core.Worlds;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
@@ -206,6 +207,59 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
         RequireCurrent(cancellationToken);
         _models.TryGetValue(modelKey, out var model);
         return ValueTask.FromResult(model);
+    }
+
+    /// <summary>Composes the default world presentation for capture without baking or duplicating placed geometry.</summary>
+    /// <param name="cancellationToken">Cancels model resolution and composition without retiring the source.</param>
+    /// <returns>The complete default presentation, retaining source coordinates, materials and shared mesh buffers.</returns>
+    /// <exception cref="OperationCanceledException">The request or source generation was canceled.</exception>
+    /// <exception cref="ObjectDisposedException">The source was retired before composition could be published.</exception>
+    /// <exception cref="InvalidDataException">The admitted default presentation cannot resolve its complete content.</exception>
+    /// <remarks>
+    ///     The caller retains this source through composition and its underlying inputs through capture retirement.
+    ///     The returned immutable document remains usable after this source's API is closed. Each distinct cached
+    ///     model is resolved once. Its isolated local offset precedes the authored world placement, matching
+    ///     the interactive world presenter; the original authored hierarchy is never modified. Shared's existing
+    ///     composer owns graph remapping and bounded admission, so repeated placements share immutable geometry.
+    /// </remarks>
+    internal async ValueTask<SharedModelDocument> ComposeDefaultSceneAsync(CancellationToken cancellationToken = default)
+    {
+        RequireCurrent(cancellationToken);
+        using var preparation = CancellationTokenSource.CreateLinkedTokenSource(_sourceCancellation, cancellationToken);
+        try
+        {
+            var presentation = await LoadSceneAsync(DefaultEntry, preparation.Token).ConfigureAwait(false)
+                ?? throw new InvalidDataException("The default DDM presentation is unavailable.");
+            var plan = WorldSceneCompositionPlan.Create(presentation.Document, cancellationToken: preparation.Token);
+            if (plan.IsRefused)
+            {
+                throw new InvalidDataException("The default DDM presentation cannot be composed completely.");
+            }
+            var models = new SharedModelDocument[plan.ModelKeys.Count];
+            for (var index = 0; index < models.Length; index++)
+            {
+                models[index] = await LoadModelAsync(plan.ModelKeys[index], preparation.Token).ConfigureAwait(false)
+                    ?? throw new InvalidDataException("The default DDM presentation refers to unavailable model content.");
+            }
+            var placements = new ModelScenePlacement[plan.PlacementCount];
+            for (var index = 0; index < placements.Length; index++)
+            {
+                preparation.Token.ThrowIfCancellationRequested();
+                var instance = presentation.Document.Instances[plan.InstanceIndices[index]];
+                placements[index] = new ModelScenePlacement(instance.Id.ToString(CultureInfo.InvariantCulture),
+                    models[plan.ModelIndices[index]], instance.Transform);
+            }
+            var composition = ModelSceneComposer.Compose(Scene.Name, placements, presentation.Document.Units,
+                Scene.SourceBasis, Scene.SourceIdentity, preparation.Token);
+            RequireCurrent(cancellationToken);
+            return composition.Document;
+        }
+        catch (OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            _sourceCancellation.ThrowIfCancellationRequested();
+            throw;
+        }
     }
 
     /// <summary>Reports absent sprite content; native billboard/sky behavior is never silently admitted.</summary>

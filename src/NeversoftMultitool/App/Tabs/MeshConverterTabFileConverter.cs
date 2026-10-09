@@ -87,7 +87,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="preferNative">Admits supported static DDM with retained loose or exact archive identity.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
-    /// <param name="preferNativeWorld">Whether the owning Levels presenter may attempt placed-DDM admission before compatibility encoding.</param>
+    /// <param name="preferNativeWorld">Whether the owning Models, Levels or thumbnail presenter may attempt placed-DDM admission before compatibility encoding.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,

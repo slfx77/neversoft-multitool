@@ -269,6 +269,11 @@
             <native:NativeScenePreview x:Name="NativeModelHost"
                                       Visibility="Collapsed"
                                       AutomationProperties.AutomationId="Models.NativePreview" />
+            <ContentControl x:Name="NativePlacedModelHost"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Visibility="Collapsed"
+                            AutomationProperties.AutomationId="Models.NativePlacedPreview" />
           </Grid>
         </Border>
       </Grid>
@@ -568,6 +573,10 @@
                             VerticalScrollBarVisibility="Auto">
                 <StackPanel Padding="8,4,8,8"
                             Spacing="8">
+                  <ContentControl x:Name="NativePlacedModelSettings"
+                                  HorizontalContentAlignment="Stretch"
+                                  Visibility="Collapsed"
+                                  AutomationProperties.AutomationId="Models.NativePlacedSettings" />
                   <TextBlock
                              FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Viewport" />
                   <!--  Always-applicable, so it sits BEFORE the per-selection

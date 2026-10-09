@@ -172,6 +172,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         _preview = new MeshConverterTabPreview(ModelViewer, NativeModelHost, graphics, window,
             () => _previewSnapshot, RevealPreviewSource);
+        _preview.ConfigurePlacedModels(NativePlacedModelHost, NativePlacedModelSettings, graphics, window);
         _preview.PreviewChanged += ModelViewer_ModelLoaded;
         UpdatePreviewActivity();
     }
@@ -464,8 +465,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     }
 
     /// <summary>
-    ///     Report this tab's own slice, not the scan total: levels went to the
-    ///     Levels tab, and a count that includes them would not match the list.
+    ///     Reports this browser's actual rows; placed DDM assets may also be available in Maps.
     /// </summary>
     private string DescribeScanResult(string? archiveName)
     {

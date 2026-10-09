@@ -14,8 +14,8 @@ namespace NeversoftMultitool;
 /// <remarks>
 ///     Scanning walks archives and probes file content, so it is far too expensive
 ///     to run twice. Both tabs publish into this session and each renders its own
-///     <see cref="MeshScanSlice" /> of it, which also means a row can never appear
-///     in both lists bound to the same mutable entry.
+///     <see cref="MeshScanSlice" /> of it. Rows admitted to both browsers retain
+///     the same source identity, conversion status and export check state.
 /// </remarks>
 internal sealed class MeshTabScanSession : IAsyncDisposable
 {
