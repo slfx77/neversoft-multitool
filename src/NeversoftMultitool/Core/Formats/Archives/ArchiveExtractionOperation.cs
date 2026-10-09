@@ -14,7 +14,7 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
     /// <param name="request">The captured source interpretation, output and progress callback.</param>
     /// <param name="cancellationToken">Cancels before extraction and at the existing format-specific boundaries.</param>
     /// <returns>A completed task after all callbacks finish, retaining the historical progress count.</returns>
-    /// <remarks>The caller retains responsibility for any borrowed ZIP job lease; path-based extractors close their own handles.</remarks>
+    /// <remarks>The caller retains responsibility for any borrowed archive job lease; path-based extractors close their own handles.</remarks>
     /// <exception cref="OperationCanceledException">The caller cancels before or during a supported extraction boundary.</exception>
     public Task<ArchiveExtractionResult> ExecuteAsync(ArchiveExtractionRequest request,
         CancellationToken cancellationToken = default)
@@ -25,7 +25,7 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
     /// <param name="cancellationToken">The original caller token, forwarded without replacement.</param>
     /// <returns>The original processed-entry count after successful extraction.</returns>
     /// <exception cref="ArgumentNullException">The request is null.</exception>
-    /// <exception cref="ArgumentException">A retained ZIP lease belongs to a different route or naming path.</exception>
+    /// <exception cref="ArgumentException">A retained lease belongs to a different route or naming path.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The format does not name an existing extraction route.</exception>
     /// <exception cref="OperationCanceledException">Extraction is canceled; previously written files remain available.</exception>
     internal static ArchiveExtractionResult Execute(ArchiveExtractionRequest request,
@@ -33,10 +33,10 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
-        if (request.RetainedZip is { } retained && (request.Format != ArchiveExtractionFormat.Zip ||
+        if (request.RetainedInput is { } retained && (request.Format != retained.Format ||
             !string.Equals(request.InputPath, retained.InputPath, StringComparison.Ordinal)))
         {
-            throw new ArgumentException("A retained ZIP lease must match its original route and naming path.", nameof(request));
+            throw new ArgumentException("A retained archive lease must match its original route and naming path.", nameof(request));
         }
         var processed = 0;
         var input = request.InputPath;
@@ -47,6 +47,12 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
             request.Progress?.Invoke(current, total);
         };
 
+        if (request.RetainedInput is { } borrowed)
+        {
+            borrowed.Extract(output, progress, cancellationToken);
+            return new ArchiveExtractionResult(processed);
+        }
+
         switch (request.Format)
         {
             case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(input, output, progress, cancellationToken); break;
@@ -56,16 +62,7 @@ internal sealed class ArchiveExtractionOperation : IExecutableOperation<ArchiveE
             case ArchiveExtractionFormat.CompressedPre: CompressedPreArchive.ExtractFiles(input, output, progress, cancellationToken); break;
             case ArchiveExtractionFormat.Pre: PreArchive.ExtractFiles(input, output, progress, cancellationToken); break;
             case ArchiveExtractionFormat.Pak: PakArchive.ExtractFiles(input, output, progress, cancellationToken); break;
-            case ArchiveExtractionFormat.Zip:
-                if (request.RetainedZip is { } zip)
-                {
-                    zip.Extract(output, progress, cancellationToken);
-                }
-                else
-                {
-                    QZipArchive.ExtractFiles(input, output, progress, cancellationToken);
-                }
-                break;
+            case ArchiveExtractionFormat.Zip: QZipArchive.ExtractFiles(input, output, progress, cancellationToken); break;
             case ArchiveExtractionFormat.Jar: JarArchive.ExtractFiles(input, output, progress, cancellationToken); break;
             case ArchiveExtractionFormat.J2meResource: J2MeResourceArchive.ExtractFiles(input, output, progress, cancellationToken); break;
             case ArchiveExtractionFormat.Zodiac: ZodiacArchive.ExtractFiles(input, output, progress, cancellationToken); break;

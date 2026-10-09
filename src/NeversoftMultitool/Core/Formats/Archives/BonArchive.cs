@@ -1,5 +1,7 @@
 using System.Text;
 using NeversoftMultitool.Core.Formats.Texture.Pvr;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -18,7 +20,17 @@ public static class BonArchive
     public static List<ArchiveEntry> GetFileList(string bonPath)
     {
         using var stream = File.OpenRead(bonPath);
-        using var reader = new BinaryReader(stream);
+        return GetFileList(stream);
+    }
+
+    /// <summary>Lists the existing BON grammar from offset zero without closing its borrowed cursor.</summary>
+    /// <param name="stream">Readable, seekable input exclusively accessed by the caller until return.</param>
+    /// <returns>The original ordered texture descriptors for versions 1, 3 and 4.</returns>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
 
         var (version, textureCount) = ReadHeader(reader);
 
@@ -32,12 +44,40 @@ public static class BonArchive
     ///     Xbox (v3/v4): extracts raw DDS files.
     ///     Dreamcast (v1): decodes PVR textures to PNG.
     /// </summary>
+    /// <param name="bonPath">The physical archive and original extraction naming path, opened once.</param>
+    /// <param name="outputDir">The existing caller-selected output directory.</param>
+    /// <param name="onFileExtracted">Receives the original processed-texture counts.</param>
+    /// <param name="token">Cancels before listing, during path planning and between complete textures.</param>
     public static void ExtractFiles(string bonPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(bonPath);
-        using var reader = new BinaryReader(stream);
+        ExtractFiles(stream, bonPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts from the same borrowed BON input used to enumerate texture descriptors.</summary>
+    /// <param name="stream">Readable, seekable source retained and exclusively accessed through all callbacks.</param>
+    /// <param name="bonPath">Original naming path; this overload never opens it.</param>
+    /// <param name="outputDir">The destination root; every texture path is checked before writing any output.</param>
+    /// <param name="onFileExtracted">Receives original texture counts, including duplicate names and v1 decoder skips.</param>
+    /// <param name="token">Preserves cancellation between entries; an admitted texture finishes its existing work.</param>
+    /// <remarks>
+    ///     The source remains open. Versions 3/4 copy bounded DDS ranges through Shared's 64 KiB staged exporter,
+    ///     protecting existing files on read or write failure. Version 1 retains the existing PVR-to-PNG decoder,
+    ///     allocation, skip and direct-publication policy; its texture decoding is not a bounded payload copy.
+    /// </remarks>
+    internal static void ExtractFiles(Stream stream, string bonPath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        token.ThrowIfCancellationRequested();
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException("BON extraction requires a readable, seekable input.", nameof(stream));
+        }
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
 
         var (version, textureCount) = ReadHeader(reader);
         var entries = version == 1
@@ -79,18 +119,10 @@ public static class BonArchive
             }
             else
             {
-                // Extract raw DDS file
-                stream.Seek(entry.Offset, SeekOrigin.Begin);
-                var exportPath = exportPaths[i];
-                var exportDir = Path.GetDirectoryName(exportPath);
-                if (!string.IsNullOrEmpty(exportDir))
-                {
-                    Directory.CreateDirectory(exportDir);
-                }
-
-                var data = new byte[entry.Size];
-                stream.ReadExactly(data);
-                File.WriteAllBytes(exportPath, data);
+                // Finish one admitted DDS before observing cancellation or replacing an existing destination.
+                using var payload = new BorrowedReadOnlyRangeStream(stream, entry.Offset, entry.Size);
+                StagedStreamExport.WriteAsync(payload, exportPaths[i], entry.Size, overwrite: true,
+                    cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
             }
 
             onFileExtracted?.Invoke(i + 1, entries.Count);

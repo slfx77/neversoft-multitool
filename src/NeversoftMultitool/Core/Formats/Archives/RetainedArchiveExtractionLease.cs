@@ -2,17 +2,17 @@ using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
-/// <summary>One captured ZIP job's Shared lease, serialized with other jobs and its own retirement.</summary>
-internal sealed class RetainedZipExtractionLease : IAsyncDisposable
+/// <summary>One captured archive job's Shared lease, serialized with other jobs and its own retirement.</summary>
+internal sealed class RetainedArchiveExtractionLease : IAsyncDisposable
 {
-    private readonly RetainedZipInput _input;
+    private readonly RetainedArchiveInput _input;
     private readonly MediaInputLease _lease;
     private bool _closing;
 
     /// <summary>Takes an already acquired Shared child before the caller queues any extraction.</summary>
     /// <param name="input">The retained original cursor and naming path.</param>
     /// <param name="lease">The independent Shared input reference owned by this job.</param>
-    internal RetainedZipExtractionLease(RetainedZipInput input, MediaInputLease lease)
+    internal RetainedArchiveExtractionLease(RetainedArchiveInput input, MediaInputLease lease)
     {
         _input = input;
         _lease = lease;
@@ -20,6 +20,9 @@ internal sealed class RetainedZipExtractionLease : IAsyncDisposable
 
     /// <summary>The source naming path captured with this job.</summary>
     internal string InputPath => _input.InputPath;
+
+    /// <summary>The original reader identity captured with this job.</summary>
+    internal ArchiveExtractionFormat Format => _input.Format;
 
     /// <summary>Extracts with exclusive cursor access held through every original progress callback.</summary>
     /// <param name="outputDirectory">Existing caller-selected destination.</param>

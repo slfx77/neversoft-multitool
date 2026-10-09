@@ -35,7 +35,7 @@ public sealed class RetainedZipInputTests : IDisposable
         var bytes = CreateArchive();
         var stream = new RetainedZipRetirementStream(bytes);
         var inputPath = Path.Combine(_directory, "missing.tex.zip.wpc");
-        await using var input = new RetainedZipInput(stream, inputPath);
+        await using var input = new RetainedArchiveInput(stream, inputPath, ArchiveExtractionFormat.Zip);
         Assert.Throws<InvalidOperationException>(() => input.AcquireExtractionLease());
         Assert.True(input.TryLoadListing(TestContext.Current.CancellationToken));
         Assert.Equal(inputPath, input.InputPath);
@@ -45,7 +45,7 @@ public sealed class RetainedZipInputTests : IDisposable
         await using var lease = input.AcquireExtractionLease();
         var output = Path.Combine(_directory, "output");
         var result = ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(inputPath, output,
-            ArchiveExtractionFormat.Zip, input.Entries.Count, RetainedZip: lease), TestContext.Current.CancellationToken);
+            ArchiveExtractionFormat.Zip, input.Entries.Count, RetainedInput: lease), TestContext.Current.CancellationToken);
 
         Assert.Equal(2, result.ProcessedEntryCount);
         Assert.False(File.Exists(inputPath));
@@ -62,7 +62,7 @@ public sealed class RetainedZipInputTests : IDisposable
     public async Task ReleasedRootPreservesExistingJobAndRejectsNewAdmission()
     {
         var stream = new RetainedZipRetirementStream(CreateArchive());
-        await using var input = new RetainedZipInput(stream, "fixture.zip");
+        await using var input = new RetainedArchiveInput(stream, "fixture.zip", ArchiveExtractionFormat.Zip);
         Assert.True(input.TryLoadListing(TestContext.Current.CancellationToken));
         await using var lease = input.AcquireExtractionLease();
         await input.DisposeAsync();
@@ -92,7 +92,7 @@ public sealed class RetainedZipInputTests : IDisposable
     public async Task CancellationPreservesConfirmedOutputsAndRetirement(int cancelAfter)
     {
         var stream = new RetainedZipRetirementStream(CreateArchive());
-        await using var input = new RetainedZipInput(stream, "fixture.zip");
+        await using var input = new RetainedArchiveInput(stream, "fixture.zip", ArchiveExtractionFormat.Zip);
         Assert.True(input.TryLoadListing(TestContext.Current.CancellationToken));
         await using var lease = input.AcquireExtractionLease();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
@@ -134,12 +134,12 @@ public sealed class RetainedZipInputTests : IDisposable
     public async Task MismatchedRequestsRejectBeforeOutputAndKeepLeaseUsable()
     {
         var stream = new RetainedZipRetirementStream(CreateArchive());
-        await using var input = new RetainedZipInput(stream, "fixture.zip");
+        await using var input = new RetainedArchiveInput(stream, "fixture.zip", ArchiveExtractionFormat.Zip);
         Assert.True(input.TryLoadListing(TestContext.Current.CancellationToken));
         await using var lease = input.AcquireExtractionLease();
         var output = Path.Combine(_directory, "output");
         var request = new ArchiveExtractionRequest(input.InputPath, output, ArchiveExtractionFormat.Zip, 2,
-            RetainedZip: lease);
+            RetainedInput: lease);
         Assert.Throws<ArgumentException>(() => ArchiveExtractionOperation.Execute(
             request with { InputPath = "different.zip" }, TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentException>(() => ArchiveExtractionOperation.Execute(
@@ -166,7 +166,7 @@ public sealed class RetainedZipInputTests : IDisposable
             bytes[8] = 99;
         }
         var stream = new RetainedZipRetirementStream(bytes);
-        await using var input = new RetainedZipInput(stream, "failed.zip");
+        await using var input = new RetainedArchiveInput(stream, "failed.zip", ArchiveExtractionFormat.Zip);
         if (malformedZip)
         {
             Assert.Throws<InvalidDataException>(() => input.TryLoadListing(TestContext.Current.CancellationToken));
@@ -188,7 +188,7 @@ public sealed class RetainedZipInputTests : IDisposable
     {
         var token = TestContext.Current.CancellationToken;
         var stream = new RetainedZipRetirementStream(CreateArchive());
-        await using var input = new RetainedZipInput(stream, "fixture.zip");
+        await using var input = new RetainedArchiveInput(stream, "fixture.zip", ArchiveExtractionFormat.Zip);
         Assert.True(input.TryLoadListing(token));
         await using var firstLease = input.AcquireExtractionLease();
         await using var secondLease = input.AcquireExtractionLease();
@@ -252,7 +252,7 @@ public sealed class RetainedZipInputTests : IDisposable
     public async Task FailedFinalRetirementRemainsWithSameLeaseForRetry()
     {
         var stream = new RetainedZipRetirementStream(CreateArchive(), failures: 1);
-        await using var input = new RetainedZipInput(stream, "fixture.zip");
+        await using var input = new RetainedArchiveInput(stream, "fixture.zip", ArchiveExtractionFormat.Zip);
         Assert.True(input.TryLoadListing(TestContext.Current.CancellationToken));
         await using var lease = input.AcquireExtractionLease();
         await input.DisposeAsync();
@@ -265,7 +265,7 @@ public sealed class RetainedZipInputTests : IDisposable
         Assert.Equal(1, stream.ReleaseAttempts);
         Assert.Throws<ObjectDisposedException>(() => ArchiveExtractionOperation.Execute(
             new ArchiveExtractionRequest(input.InputPath, _directory, ArchiveExtractionFormat.Zip, 2,
-                RetainedZip: lease), TestContext.Current.CancellationToken));
+                RetainedInput: lease), TestContext.Current.CancellationToken));
         await lease.DisposeAsync();
         Assert.False(stream.CanRead);
         Assert.Equal(2, stream.ReleaseAttempts);
