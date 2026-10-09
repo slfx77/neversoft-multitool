@@ -5,7 +5,7 @@ using Slfx77.Multitool.Core.Caching;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Fingerprints the exact primary and named companion bytes returned to ordinary DDM preparation.</summary>
+/// <summary>Fingerprints the exact primary and named companion bytes returned to static DDM preparation.</summary>
 /// <remarks>
 ///     This observer owns no source or payload cache. Call only under the original source lease on one bounded worker.
 ///     Existing readers allocate their payloads before the byte-budget check; hashing itself uses bounded scratch space.
@@ -23,6 +23,7 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     private long _readBytes;
     private bool _primaryRead;
     private bool _finished;
+    private bool _readFailed;
     private bool _disposed;
 
     /// <summary>Starts one bounded read transcript without opening or retaining another source.</summary>
@@ -45,21 +46,37 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     public override byte[] ReadBytes()
     {
         EnsureReading();
-        var bytes = _source.ReadBytes();
-        Record("primary", EntryName, bytes);
-        _primaryRead = true;
-        return bytes;
+        try
+        {
+            var bytes = _source.ReadBytes();
+            Record("primary", EntryName, bytes);
+            _primaryRead = true;
+            return bytes;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
     }
 
     /// <summary>Records both present and missing exact-name companions using the reader's existing resolution rules.</summary>
-    /// <param name="nameWithExtension">The same basename requested by the DDM parser, including .ddx or .lit.</param>
+    /// <param name="nameWithExtension">The exact DDM parser request, including .psx, .ddx, .lit, object or trigger companions.</param>
     /// <returns>The exact resolved array, or null when missing or ambiguous.</returns>
     public override byte[]? TryReadCompanion(string nameWithExtension)
     {
         EnsureReading();
-        var bytes = _source.TryReadCompanion(nameWithExtension);
-        Record("companion", nameWithExtension, bytes);
-        return bytes;
+        try
+        {
+            var bytes = _source.TryReadCompanion(nameWithExtension);
+            Record("companion", nameWithExtension, bytes);
+            return bytes;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
     }
 
     /// <summary>Rejects alternate companion searches outside the exact-name DDM preparation contract.</summary>
@@ -68,14 +85,20 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
     /// <param name="subdirs">Candidate directories.</param>
     /// <returns>No bytes; this route requires an explicit thumbnail identity extension.</returns>
     public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
-        IReadOnlyList<string>? subdirs = null) => throw new NotSupportedException(
-        "Model thumbnails do not yet fingerprint alternate companion searches.");
+        IReadOnlyList<string>? subdirs = null)
+    {
+        _readFailed = true;
+        throw new NotSupportedException("Model thumbnails do not yet fingerprint alternate companion searches.");
+    }
 
     /// <summary>Rejects unobserved existence-only decisions outside the current DDM preparation contract.</summary>
     /// <param name="nameWithExtension">The unsupported existence query.</param>
     /// <returns>No result; this route must be explicitly added to the fingerprint contract before use.</returns>
-    public override bool CompanionExists(string nameWithExtension) => throw new NotSupportedException(
-        "Model thumbnails do not yet fingerprint existence-only companion decisions.");
+    public override bool CompanionExists(string nameWithExtension)
+    {
+        _readFailed = true;
+        throw new NotSupportedException("Model thumbnails do not yet fingerprint existence-only companion decisions.");
+    }
 
     /// <summary>Freezes the read transcript with independently framed source, occurrence and rendering-recipe fields.</summary>
     /// <param name="reference">Exact retained source, ancestor/leaf occurrence and path; never a generation number.</param>
@@ -171,10 +194,14 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
-    /// <summary>Stops retired, finalized or canceled preparation before another source read can begin.</summary>
+    /// <summary>Stops retired, failed, finalized or canceled preparation before another source read or cache publication.</summary>
     private void EnsureReading()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_readFailed)
+        {
+            throw new InvalidOperationException("Thumbnail identity cannot be published after a failed source read.");
+        }
         if (_finished)
         {
             throw new InvalidOperationException("The thumbnail read transcript is already complete.");

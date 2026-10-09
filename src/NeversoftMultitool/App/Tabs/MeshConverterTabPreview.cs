@@ -25,7 +25,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly LatestOnlyJob _preparation = new(maximumConcurrency: 1);
     private readonly NativeScenePreview? _nativeHost;
     private readonly NativeScenePresenter? _native;
-    private readonly NativeLevelPreview? _world;
+    private NativeLevelPreview? _world;
     private readonly HashSet<DdmWorldDocumentSource> _worldSources = [];
     private readonly IWindowWorkflowServices? _window;
     private readonly Func<BrowserSnapshot?>? _snapshot;
@@ -38,6 +38,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private bool _active = true;
     private bool _wireframe;
     private bool _nativeRetired;
+    private bool _modelPresentation;
     private long _requestGeneration;
     private Task? _shutdown;
 
@@ -89,6 +90,25 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         _navigateSource = navigateSource;
         _world = new NativeLevelPreview(host, settings, graphics, window, NavigateWorldSource);
         _world.PresentationFailed += OnWorldPresentationFailed;
+    }
+
+    /// <summary>Adds placed DDM presentation to the existing Models owner before it opens a source.</summary>
+    /// <param name="host">The Models viewport slot for the existing placed-scene presenter.</param>
+    /// <param name="settings">The Models display-settings slot for shared camera controls.</param>
+    /// <param name="graphics">The same borrowed window graphics used by ordinary native models.</param>
+    /// <param name="window">The same containing window's services.</param>
+    internal void ConfigurePlacedModels(ContentControl host, ContentControl settings,
+        Direct3D12Graphics graphics, IWindowWorkflowServices window)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_native is null || _world is not null || _current is not null)
+        {
+            throw new InvalidOperationException("Placed model presentation must be configured before loading a model.");
+        }
+        _world = new NativeLevelPreview(host, settings, graphics, window, NavigateWorldSource,
+            CameraMotionMode.Orbit);
+        _world.PresentationFailed += OnWorldPresentationFailed;
+        _modelPresentation = true;
     }
 
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
@@ -220,7 +240,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var snapshot = _snapshot?.Invoke();
         var preferNative = (_native is not null || _world is not null) && snapshot is not null &&
             ReferenceEquals(entry.SourceLifetime?.Snapshot, snapshot);
-        var isLevel = IsLevelModel(entry);
+        var isLevel = !_modelPresentation && IsLevelModel(entry);
         return RunPreviewAsync(entry, snapshot, $"Converting {entry.FileName}...", token =>
             MeshConverterTabFileConverter.PreparePreview(entry, worldzoneTimeOfDay,
                 visibilityOverrides: visibility, includeLevelObjects: includeLevelObjects,
@@ -375,6 +395,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     {
                         _nativeHost.Visibility = Visibility.Collapsed;
                     }
+                    _world?.SetVisible(false);
                     _viewer.SetError($"Preview failed: {error.Message}");
                     _window?.ReportFailure(nameof(MeshConverterTabPreview), error);
                     PreviewChanged?.Invoke(this, EventArgs.Empty);
@@ -429,6 +450,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         await _viewer.ClearAsync();
         RequireCurrent(request, token);
         _viewer.Visibility = Visibility.Collapsed;
+        if (_nativeHost is not null)
+        {
+            _nativeHost.Visibility = Visibility.Collapsed;
+        }
         if (!await _world!.TryShowAsync(source, result, camera, request.Lifetime.Token))
         {
             RequireCurrent(request, token);

@@ -1,13 +1,13 @@
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 /// <summary>
-///     Splits one scan between the Levels tab and the Meshes &amp; Characters tab.
+///     Selects each browser's supported content from one shared scan.
 /// </summary>
 /// <remarks>
-///     The two slices are exact complements of <see cref="MeshLevelPolicy.IsLevelContent" />,
-///     so nothing a scan finds can fall between the tabs or appear in both. Scanning
-///     is expensive and archive-backed, so both tabs read one scan rather than
-///     running their own.
+///     DDM geometry remains a mesh asset even when a PSX companion supplies placements.
+///     Such rows appear in both browsers without changing their original source facts.
+///     Other formats retain their existing routing. Scanning is expensive and archive-backed,
+///     so both browsers reuse the same rows instead of opening another source.
 /// </remarks>
 public static class MeshScanSlicing
 {
@@ -17,7 +17,8 @@ public static class MeshScanSlicing
         return slice switch
         {
             MeshScanSlice.Levels => MeshLevelPolicy.IsLevelContent(facts),
-            MeshScanSlice.Models => !MeshLevelPolicy.IsLevelContent(facts),
+            MeshScanSlice.Models => facts.FileName.EndsWith(".ddm", StringComparison.OrdinalIgnoreCase) ||
+                                    !MeshLevelPolicy.IsLevelContent(facts),
             _ => true
         };
     }

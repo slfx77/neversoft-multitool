@@ -22,6 +22,26 @@ public sealed class PsxLayoutFile
     public static PsxLayoutFile? Parse(string filePath)
     {
         using var stream = File.OpenRead(filePath);
+        return Parse(stream);
+    }
+
+    /// <summary>Parses owned companion bytes without reopening a filesystem path.</summary>
+    /// <param name="data">The exact PSX companion payload supplied by its retained asset source.</param>
+    /// <returns>The authored placement layout, or null for an unrecognized or empty header.</returns>
+    /// <exception cref="ArgumentNullException">The payload is null.</exception>
+    /// <exception cref="EndOfStreamException">A recognized layout is truncated inside its records.</exception>
+    public static PsxLayoutFile? Parse(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        using var stream = new MemoryStream(data, writable: false);
+        return Parse(stream);
+    }
+
+    /// <summary>Reads the shared layout grammar from one caller-owned seekable cursor.</summary>
+    /// <param name="stream">The exact file or observed companion-byte cursor.</param>
+    /// <returns>The authored placement layout, or null for an unrecognized or empty header.</returns>
+    private static PsxLayoutFile? Parse(Stream stream)
+    {
         if (stream.Length - stream.Position < FileHeaderSize)
         {
             return null;

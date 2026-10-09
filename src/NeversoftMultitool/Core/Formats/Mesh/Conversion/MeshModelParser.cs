@@ -156,28 +156,55 @@ public sealed class MeshModelParser : IModelParser
         return document;
     }
 
+    /// <summary>Preserves authored DDM placement through observed loose or archive companion reads.</summary>
+    /// <param name="request">The retained source and existing explicit companion override options.</param>
+    /// <returns>The placed document with its original geometry, source metadata and optional object bank.</returns>
+    /// <exception cref="InvalidDataException">The claimed primary PSX layout is absent or cannot describe placements.</exception>
+    /// <remarks>
+    ///     Parsing always uses asset-source bytes; physical paths are retained only as legacy source descriptors.
+    ///     Explicit CLI PSX overrides keep their existing precedence and use a filesystem asset source. Virtual
+    ///     descriptors are entry-qualified identities rather than promises that a filesystem path exists.
+    /// </remarks>
     private static ModelDocument ParsePlacedDdm(MeshImportRequest request)
     {
-        var ddmPath = request.Source.FileSystemPath;
-        if (ddmPath == null)
+        var levelDdm = DdmFile.Parse(request.Source.ReadBytes());
+        request.CancellationToken.ThrowIfCancellationRequested();
+        var levelPsxName = request.OutputStem + ".psx";
+        var explicitPsx = MeshCompanionResolver.ResolveExplicitPath(request.PsxPath, request.OutputStem, [".psx"], []);
+        var levelPsxBytes = explicitPsx != null
+            ? new FileSystemAssetSource(explicitPsx).ReadBytes()
+            : request.Source.TryReadCompanion(levelPsxName);
+        var levelPsx = levelPsxBytes != null ? PsxLayoutFile.Parse(levelPsxBytes) : null;
+        if (levelPsx == null)
         {
-            return ParseDdm(request);
+            throw new InvalidDataException("The placed DDM's PSX companion is absent or has no valid placement layout.");
         }
-
-        var companionPsx = MeshCompanionResolver.ResolveCompanionPath(
-            request.Source,
-            request.OutputStem,
-            ".psx",
-            request.PsxPath);
-        if (companionPsx == null)
+        request.CancellationToken.ThrowIfCancellationRequested();
+        var objectDdmName = request.OutputStem + "_o.ddm";
+        var objectDdmBytes = request.Source.TryReadCompanion(objectDdmName);
+        var objectDdm = objectDdmBytes != null ? DdmFile.Parse(objectDdmBytes) : null;
+        var objectPsxName = request.OutputStem + "_o.psx";
+        var explicitObjectPsx = objectDdm != null
+            ? MeshCompanionResolver.ResolveExplicitPath(request.PsxPath, request.OutputStem + "_o", [".psx"], [])
+            : null;
+        byte[]? objectPsxBytes = null;
+        if (objectDdm != null)
         {
-            return ParseDdm(request);
+            objectPsxBytes = explicitObjectPsx != null
+                ? new FileSystemAssetSource(explicitObjectPsx).ReadBytes()
+                : request.Source.TryReadCompanion(objectPsxName);
         }
-
-        var objectsDdm = request.Source.TryResolveCompanionPath(request.OutputStem + "_o.ddm");
-        var objectsPsx = objectsDdm != null
-            ? MeshCompanionResolver.ResolveCompanionPath(request.Source, request.OutputStem + "_o", ".psx",
-                request.PsxPath)
+        var objectPsx = objectPsxBytes != null ? PsxLayoutFile.Parse(objectPsxBytes) : null;
+        request.CancellationToken.ThrowIfCancellationRequested();
+        var ddmPath = request.Source.FileSystemPath ?? request.Source.DisplayName;
+        var companionPsx = explicitPsx ?? request.Source.TryResolveCompanionPath(levelPsxName)
+            ?? PlacedDdmCompanionIdentity(request.Source, levelPsxName);
+        var objectsDdm = objectDdm != null
+            ? request.Source.TryResolveCompanionPath(objectDdmName) ?? PlacedDdmCompanionIdentity(request.Source, objectDdmName)
+            : null;
+        var objectsPsx = objectPsxBytes != null
+            ? explicitObjectPsx ?? request.Source.TryResolveCompanionPath(objectPsxName)
+                ?? PlacedDdmCompanionIdentity(request.Source, objectPsxName)
             : null;
 
         var source = new DdmPlacedLevelNativeSource(
@@ -186,12 +213,8 @@ public sealed class MeshModelParser : IModelParser
             objectsDdm,
             objectsPsx,
             request.OutputStem,
-            Path.GetDirectoryName(ddmPath));
+            request.Source.FileSystemPath is { } physicalPath ? Path.GetDirectoryName(physicalPath) : null);
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.DdmPlacedLevel, source);
-        var levelDdm = DdmFile.Parse(ddmPath);
-        var levelPsx = PsxLayoutFile.Parse(companionPsx);
-        var objectDdm = objectsDdm != null ? DdmFile.Parse(objectsDdm) : null;
-        var objectPsx = objectsPsx != null ? PsxLayoutFile.Parse(objectsPsx) : null;
         var ddxTextures = MeshCompanionResolver.LoadDdxCompanion(request.Source, request.OutputStem, request.DdxPath);
         var textureDirs = MeshTextureHelper.BuildTextureSearchPaths(request.DdmTexturePath, request.OutputStem);
         var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
@@ -213,6 +236,13 @@ public sealed class MeshModelParser : IModelParser
             objectSky);
         return document;
     }
+
+    /// <summary>Scopes a virtual companion descriptor to the exact primary asset without creating a physical path.</summary>
+    /// <param name="source">The original loose/archive occurrence whose companion lookup supplied the bytes.</param>
+    /// <param name="name">The companion basename requested through the source.</param>
+    /// <returns>A source-qualified display identity; it must never be reopened as a filesystem path.</returns>
+    private static string PlacedDdmCompanionIdentity(AssetSource source, string name) =>
+        $"{source.DisplayName}::companion:{name}";
 
     /// <summary>
     ///     A model bundle carved from an N64 ROM. The shell supplies the

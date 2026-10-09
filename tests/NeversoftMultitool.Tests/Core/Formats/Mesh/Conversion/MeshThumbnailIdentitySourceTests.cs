@@ -117,6 +117,20 @@ public sealed class MeshThumbnailIdentitySourceTests
         Assert.Equal(["primary"], source.Reads);
     }
 
+    /// <summary>An optional parser's swallowed source failure must not publish an incomplete cache identity.</summary>
+    [Fact]
+    public void FailedOptionalTriggerRead_PreventsCachePublication()
+    {
+        var source = new MeshThumbnailIdentityFixtureSource();
+        using var observed = new MeshThumbnailIdentitySource(source, TestContext.Current.CancellationToken);
+        observed.ReadBytes();
+
+        Assert.Null(PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(observed, "sample"));
+
+        Assert.Equal(["primary", "sample_t.trg"], source.Reads);
+        Assert.Throws<InvalidOperationException>(() => observed.Complete(DefaultReference(), "recipe", 96));
+    }
+
     /// <summary>Completes the actual DDM byte-read contract with the requested stable source and rendering choices.</summary>
     /// <param name="source">Mutable test source whose reads are observed once.</param>
     /// <param name="reference">Optional exact occurrence, otherwise the duplicate-path baseline.</param>

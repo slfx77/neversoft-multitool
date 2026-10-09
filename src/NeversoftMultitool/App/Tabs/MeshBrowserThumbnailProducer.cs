@@ -16,7 +16,8 @@ namespace NeversoftMultitool;
 /// <summary>Captures admitted static DDM artwork on bounded gallery workers using Shared native rendering and persistence.</summary>
 /// <remarks>
 ///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
-///     Unsupported formats and placed levels remain diagnostic-only; this producer does not render compatibility GLBs.
+///     Placed DDMs use the same retained world composition as Models. Unsupported formats remain diagnostic-only;
+///     this producer does not render compatibility GLBs.
 ///     Outer source roots remain retained until native retirement is proven, so a native input lease never becomes
 ///     the final source releaser. Failed native or source cleanup stops admission and remains retryable on disposal.
 /// </remarks>
@@ -25,6 +26,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const int MaximumPixels = 1024;
     private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string PlacedRecipe = "nmt-ddm-placed-native-smoothing-ranked-offsets-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -100,7 +102,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.Format != "DDM" || entry.IsLevelContent || entry.IsAnimatableCharacter)
+            if (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter)
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
             }
@@ -119,23 +121,33 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 using var observed = new MeshThumbnailIdentitySource(entry.Source, token);
                 var prepared = MeshConverterTabFileConverter.PreparePreview(entry,
                     includeLevelObjects: false, includeCollisionOverlay: false, preferNative: true,
-                    preparationSource: observed, encodeCompatibility: false, cancellationToken: token);
-                if (prepared.SharedScene is not { } scene)
+                    preparationSource: observed, encodeCompatibility: false, preferNativeWorld: true,
+                    cancellationToken: token);
+                var scene = prepared.SharedScene;
+                var unsupportedReason = prepared.UnsupportedReason;
+                if (prepared.NativeWorldCandidate)
                 {
-                    result = Diagnostic(prepared.UnsupportedReason is { } reason
+                    (scene, unsupportedReason) = await PreparePlacedSceneAsync(prepared, entry, owner, inputs, token)
+                        .ConfigureAwait(false);
+                }
+                if (scene is null)
+                {
+                    result = Diagnostic(unsupportedReason is { } reason
                         ? DocumentText.Raw(reason)
                         : DocumentText.Resource("Models.Thumbnail.CompatibilityRequired"));
                 }
                 else
                 {
-                    var key = observed.Complete(reference, Recipe + ";" + PortraitFraming.RecipeVersion, pixels);
+                    var recipe = prepared.NativeWorldCandidate ? PlacedRecipe : Recipe;
+                    var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
                     var request = CreateRequest(pixels);
                     nativePending = true;
                     DecodedImage image;
                     try
                     {
                         image = await _producer.GetAsync(key,
-                            captureToken => AcquireAsync(scene, inputs, captureToken), request, token).ConfigureAwait(false);
+                            captureToken => AcquireAsync(scene, inputs, prepared.NativeWorldCandidate, captureToken),
+                            request, token).ConfigureAwait(false);
                     }
                     catch (OperationCanceledException)
                     {
@@ -185,6 +197,47 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
+    /// <summary>Composes admitted placements through Shared's composer before transferring any native capture input.</summary>
+    /// <param name="prepared">The original parsed document with compatibility encoding disabled.</param>
+    /// <param name="entry">The exact source-bearing catalog row.</param>
+    /// <param name="owner">The retained catalog supplying generation and cancellation authority.</param>
+    /// <param name="inputs">The outer root retained through composition and subsequent native retirement.</param>
+    /// <param name="token">Cancels source admission and composition.</param>
+    /// <returns>A source-coordinate document including mesh-local offsets, or an explicit capability limitation.</returns>
+    private static async Task<(SharedModelDocument? Scene, string? Reason)> PreparePlacedSceneAsync(
+        MeshPreviewResult prepared, MeshFileEntry entry, ExploreSourceLifetime owner, MediaInputOwner inputs,
+        CancellationToken token)
+    {
+        if (prepared.SourceDocument is not { } document ||
+            MeshConverterTabFileConverter.GetNativeSourceIdentity(entry) is not { } identity)
+        {
+            return (null, null);
+        }
+        var lease = inputs.AcquireLease();
+        DdmWorldDocumentSource? source = null;
+        try
+        {
+            if (!DdmWorldDocumentSource.TryCreate(document, identity, owner.Snapshot.Generation, lease,
+                    out source, out var reason, owner.Snapshot.CancellationToken, token))
+            {
+                return (null, reason);
+            }
+            return (await source.ComposeDefaultSceneAsync(token).ConfigureAwait(false), null);
+        }
+        finally
+        {
+            // This child is never the final input releaser: the tracked outer root remains held through capture.
+            if (source is not null)
+            {
+                await source.DisposeAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                await lease.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>Identifies exact nested occurrences or validates a loose file against its retained folder.</summary>
     /// <param name="entry">Original source-bearing row.</param>
     /// <param name="owner">Completed source lifetime retaining that row.</param>
@@ -207,14 +260,20 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     /// <summary>Transfers a nonfinal child lease only after scene validation, inside the native acquisition factory.</summary>
     /// <param name="scene">Prepared immutable scene from the existing DDM adapter.</param>
     /// <param name="inputs">Outer root retained until proven native retirement.</param>
+    /// <param name="sourceCoordinates">Whether composed placements retain the world presenter's source coordinate policy.</param>
     /// <param name="token">Current native acquisition cancellation.</param>
     /// <returns>A native input owning the child lease; the outer root retains cleanup responsibility.</returns>
     private static async Task<NativeSceneInput> AcquireAsync(SharedModelDocument scene, MediaInputOwner inputs,
-        CancellationToken token)
+        bool sourceCoordinates, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var lease = inputs.AcquireLease();
-        try { return new NativeSceneInput(scene, scene.DefaultSceneIndex, lease); }
+        try
+        {
+            return sourceCoordinates
+                ? NativeSceneInput.CreateInSourceCoordinates(scene, scene.DefaultSceneIndex, lease)
+                : new NativeSceneInput(scene, scene.DefaultSceneIndex, lease);
+        }
         catch
         {
             // The outer root is still held, so releasing this unclaimed child cannot retire the source.

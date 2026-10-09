@@ -9,7 +9,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
-/// <summary>Composes Shared's world viewport, camera settings and inspection in the existing Levels layout.</summary>
+/// <summary>Composes Shared's placed-scene viewport, camera settings and inspection in an existing preview layout.</summary>
 /// <remarks>The mesh preview controller owns scheduling and source leases; this adapter owns only borrowed-graphics presentation.</remarks>
 internal sealed class NativeLevelPreview : IAsyncDisposable
 {
@@ -25,13 +25,21 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
     private bool _retired;
 
     /// <summary>Attaches retained Shared controls without opening a source or creating a second browser.</summary>
+    /// <param name="host">The pane's existing viewport slot.</param>
+    /// <param name="settingsHost">The pane's existing display-settings slot.</param>
+    /// <param name="graphics">The window graphics retained until this presenter retires.</param>
+    /// <param name="window">The containing window's presentation services.</param>
+    /// <param name="navigateSource">Reveals the exact current source row after inspection validation.</param>
+    /// <param name="initialMode">The pane's navigation default, independent of parsed placement data.</param>
     internal NativeLevelPreview(ContentControl host, ContentControl settingsHost, Direct3D12Graphics graphics,
-        IWindowWorkflowServices window, Action<NativeSceneInspectionSnapshot> navigateSource)
+        IWindowWorkflowServices window, Action<NativeSceneInspectionSnapshot> navigateSource,
+        CameraMotionMode initialMode = CameraMotionMode.Fly)
     {
         _host = host;
         _settingsHost = settingsHost;
         _navigateSource = navigateSource;
-        _presenter = new NativeWorldScenePresenter(graphics);
+        _presenter = new NativeWorldScenePresenter(graphics,
+            new NativeWorldScenePresenterOptions { InitialMode = initialMode });
         _presenter.StateChanged += OnStateChanged;
         _inspection.SetLocalization(window.Localization);
         _settingsHost.Content = _presenter.SettingsPanel;
