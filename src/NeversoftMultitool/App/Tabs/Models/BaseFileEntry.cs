@@ -26,7 +26,8 @@ public abstract class BaseFileEntry : INotifyPropertyChanged
 
     protected virtual string ProcessingVerb => "Processing...";
 
-    public string StatusDisplay => _status switch
+    /// <summary>The current display status; specialized rows may resolve the same state through their display catalog.</summary>
+    public virtual string StatusDisplay => _status switch
     {
         ExtractionStatus.Pending => "",
         ExtractionStatus.Processing => ProcessingVerb,

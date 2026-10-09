@@ -110,7 +110,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetStatus($"Error loading candidates: {ex.Message}");
+            MainWindow.Instance?.SetLocalizedStatus("HashReviewer.LoadFailed", ex.Message);
         }
     }
 
@@ -160,7 +160,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             });
         }
 
-        MainWindow.Instance?.SetStatus($"Loaded {_allEntries.Count} hashes");
+        MainWindow.Instance?.SetLocalizedStatus("HashReviewer.Loaded", _allEntries.Count);
     }
 
     private void LoadSession()
@@ -250,7 +250,8 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
         var totalReviewed = _session.Confirmed.Count + _session.Skipped.Count;
         var total = _allEntries.Count;
-        ProgressText.Text = $"Confirmed: {_session.Confirmed.Count} | Reviewed: {totalReviewed} / {total}";
+        LiveText.Bind(ProgressText, TextBlock.TextProperty, "HashReviewer.Progress",
+            _session.Confirmed.Count, totalReviewed, total);
 
         // Update progress bar
         ReviewProgress.Visibility = Visibility.Visible;
@@ -302,19 +303,32 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
         if (totalFiltered == 0)
         {
-            CandidatesHeaderText.Text = string.IsNullOrEmpty(_candidateFilter)
-                ? "Candidates: (none — use manual entry)"
-                : $"Candidates: no matches for \"{_candidateFilter}\"";
-            PageInfoText.Text = "";
+            if (string.IsNullOrEmpty(_candidateFilter))
+            {
+                LiveText.Bind(CandidatesHeaderText, TextBlock.TextProperty, "HashReviewer.CandidatesNone");
+            }
+            else
+            {
+                LiveText.Bind(CandidatesHeaderText, TextBlock.TextProperty, "HashReviewer.CandidatesNoMatches",
+                    _candidateFilter);
+            }
+            LiveText.SetValue(PageInfoText, TextBlock.TextProperty, string.Empty);
         }
         else
         {
             var endIdx = Math.Min(startIdx + PageSize, totalFiltered);
-            var filterSuffix = string.IsNullOrEmpty(_candidateFilter)
-                ? ""
-                : $", filtered from {allCandidates.Count}";
-            CandidatesHeaderText.Text = $"Candidates ({startIdx + 1}-{endIdx} of {totalFiltered}{filterSuffix}):";
-            PageInfoText.Text = $"Page {_candidatePage + 1} of {(totalFiltered + PageSize - 1) / PageSize}";
+            if (string.IsNullOrEmpty(_candidateFilter))
+            {
+                LiveText.Bind(CandidatesHeaderText, TextBlock.TextProperty, "HashReviewer.CandidatesRange",
+                    startIdx + 1, endIdx, totalFiltered);
+            }
+            else
+            {
+                LiveText.Bind(CandidatesHeaderText, TextBlock.TextProperty, "HashReviewer.CandidatesFilteredRange",
+                    startIdx + 1, endIdx, totalFiltered, allCandidates.Count);
+            }
+            LiveText.Bind(PageInfoText, TextBlock.TextProperty, "HashReviewer.Page",
+                _candidatePage + 1, (totalFiltered + PageSize - 1) / PageSize);
         }
 
         PrevPageButton.IsEnabled = _candidatePage > 0;
@@ -341,7 +355,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             // Mesh-only hashes can't be previewed as textures
             if (entry.Type == "mesh")
             {
-                TextureDimensionsText.Text = "Mesh only";
+                LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.MeshOnly");
                 return;
             }
 
@@ -368,20 +382,27 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
                 if (result.Pixels is not { } image)
                 {
                     TexturePreview.Clear();
-                    var message = result.Diagnostics.Length == 0 ? "No PSX files found" : string.Join("; ", result.Diagnostics);
-                    TextureDimensionsText.Text = message;
+                    if (result.Diagnostics.Length == 0)
+                    {
+                        LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.NoPsxFiles");
+                    }
+                    else
+                    {
+                        LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty,
+                            string.Join("; ", result.Diagnostics));
+                    }
                     ToolTipService.SetToolTip(TextureDimensionsText, string.Join(Environment.NewLine, result.Diagnostics));
                     return;
                 }
                 TexturePreview.SetSource(new DecodedImage(image.Width, image.Height, image.Rgba));
-                TextureDimensionsText.Text = $"{image.Width} x {image.Height}";
+                LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty, $"{image.Width} x {image.Height}");
             });
             if (IsCurrentPreview(entry, revision))
             {
                 await TexturePreview.ChannelUpdate;
                 if (IsCurrentPreview(entry, revision) && TexturePreview.ChannelError is { } channelError)
                 {
-                    TextureDimensionsText.Text = $"Preview failed: {channelError.Message}";
+                    LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", channelError.Message);
                 }
             }
         }
@@ -391,7 +412,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             if (IsCurrentPreview(entry, revision))
             {
                 TexturePreview.Clear();
-                TextureDimensionsText.Text = $"Preview failed: {ex.Message}";
+                LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", ex.Message);
             }
         }
         finally
@@ -425,7 +446,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         _previewRevision++;
         _preview.Cancel();
         TexturePreview.Clear();
-        TextureDimensionsText.Text = string.Empty;
+        LiveText.SetValue(TextureDimensionsText, TextBlock.TextProperty, string.Empty);
         ToolTipService.SetToolTip(TextureDimensionsText, null);
     }
 
@@ -449,7 +470,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             Trace.TraceError("Hash Reviewer input retirement failed: {0}", error);
             if (!_disposed && revision == _inputRevision)
             {
-                TextureDimensionsText.Text = $"Preview failed: {error.Message}";
+                LiveText.Bind(TextureDimensionsText, TextBlock.TextProperty, "HashReviewer.PreviewFailed", error.Message);
             }
             return false;
         }
@@ -527,8 +548,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             var computedHash = QbKey.Hash(name);
             if (computedHash != entry.HashValue)
             {
-                MainWindow.Instance?.SetStatus(
-                    $"Hash mismatch: '{name}' hashes to 0x{computedHash:X8}, expected {entry.HashHex}");
+                MainWindow.Instance?.SetLocalizedStatus("HashReviewer.HashMismatch", name, computedHash, entry.HashHex);
                 return;
             }
 
@@ -546,7 +566,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var entry = _reviewQueue[_currentIndex];
         _session.Confirmed[entry.HashHex] = name;
 
-        MainWindow.Instance?.SetStatus($"Confirmed: {entry.HashHex} = \"{name}\"");
+        MainWindow.Instance?.SetLocalizedStatus("HashReviewer.Confirmed", entry.HashHex, name);
 
         // Remove from queue and advance
         _reviewQueue.RemoveAt(_currentIndex);
@@ -625,7 +645,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     {
         if (_session.Confirmed.Count == 0)
         {
-            MainWindow.Instance?.SetStatus("No confirmed names to export");
+            MainWindow.Instance?.SetLocalizedStatus("HashReviewer.NoConfirmedNames");
             return;
         }
 
@@ -640,8 +660,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         package.SetText(sb.ToString());
         Clipboard.SetContent(package);
 
-        MainWindow.Instance?.SetStatus(
-            $"Copied {_session.Confirmed.Count} dictionary entries to clipboard");
+        MainWindow.Instance?.SetLocalizedStatus("HashReviewer.CopiedNames", _session.Confirmed.Count);
     }
 
     // ── Session Persistence ─────────────────────────────────────────────
