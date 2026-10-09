@@ -4,7 +4,8 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// <remarks>
 ///     Capture this holder before initialization so failed preparation remains reachable for cleanup.
 ///     Callers serialize initialization, metadata, extraction and disposal with their existing input owner.
-///     Wrapped inputs retain the existing whole-file buffering; raw inputs use a bounded parser cache.
+///     Wrapped inputs retain decoded buffers; Deflate reads original streams directly while LZSS retains its
+///     existing whole-file buffering. Raw inputs use a bounded parser cache.
 /// </remarks>
 internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
 {
@@ -58,7 +59,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Probes the bounded raw view first, then applies the existing whole-file wrapper codecs once.</summary>
+    /// <summary>Probes the bounded raw view first, then borrows Deflate input or retains the existing LZSS fallback.</summary>
     internal void Initialize()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -74,7 +75,7 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
         else
         {
-            var (decoded, codec) = PakArchive.DecodeWrapper(_data.ReadAllBytes());
+            var (decoded, codec) = PakArchive.DecodeWrapper(_source);
             if (codec != PakArchive.PakWrapperCodec.None)
             {
                 _data.Dispose();
@@ -119,7 +120,20 @@ internal sealed class PakArchivePreparation : IDisposable, IAsyncDisposable
         }
         else if (_codec != PakArchive.PakWrapperCodec.None)
         {
-            var decoded = PakArchive.DecodeCompanion(_companionData.ReadAllBytes(), _codec);
+            byte[] decoded;
+            if (_codec == PakArchive.PakWrapperCodec.Deflate)
+            {
+                companion.Position = 0;
+                if (!PakArchive.TryInflate(companion, out decoded))
+                {
+                    throw new InvalidDataException(
+                        "PAK companion .pab did not inflate with the archive's deflate wrapper.");
+                }
+            }
+            else
+            {
+                decoded = PakArchive.DecodeCompanion(_companionData.ReadAllBytes(), _codec);
+            }
             _companionData.Dispose();
             _companionData = new PakArchiveData(decoded);
         }

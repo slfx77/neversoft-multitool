@@ -4,6 +4,7 @@ using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Media.IO;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -202,6 +203,34 @@ public static class PakArchive
         return (raw, PakWrapperCodec.None);
     }
 
+    /// <summary>Decodes a wrapper from its retained cursor after the caller's unchanged raw-table probe fails.</summary>
+    /// <param name="source">Readable, seekable original input, borrowed unchanged and left open.</param>
+    /// <returns>Decoded coordinates and codec, or the original buffered bytes when neither wrapper produces a table.</returns>
+    /// <exception cref="ArgumentNullException">The input stream is null.</exception>
+    /// <exception cref="ArgumentException">The input cannot read and seek.</exception>
+    /// <exception cref="IOException">Reading the original input fails.</exception>
+    /// <remarks>
+    ///     Successful Deflate decoding does not retain a complete encoded-input copy. The existing LZSS fallback
+    ///     still requires complete encoded and decoded buffers. Both codecs retain decoded coordinate arrays.
+    /// </remarks>
+    internal static (byte[] Data, PakWrapperCodec Codec) DecodeWrapper(Stream source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("PAK input must be readable and seekable.", nameof(source));
+        }
+        source.Position = 0;
+        if (TryInflate(source, out var inflated) && IsPakTable(inflated))
+        {
+            return (inflated, PakWrapperCodec.Deflate);
+        }
+        source.Position = 0;
+        var raw = SourceFileRead.ReadToEndBytes(source, Array.MaxLength, CancellationToken.None);
+        var lzss = LzssDecoder.DecodeToEnd(raw);
+        return IsPakTable(lzss) ? (lzss, PakWrapperCodec.Lzss) : (raw, PakWrapperCodec.None);
+    }
+
     /// <summary>
     ///     Loads an X360 compression-wrapped pak (and its companion) as decompressed
     ///     buffers for in-memory browsing. Returns false for ordinary raw paks —
@@ -244,6 +273,40 @@ public static class PakArchive
             default:
                 return rawPab;
         }
+    }
+
+    /// <summary>Inflates a borrowed wrapper through Shared's bounded reads without retaining its complete encoded bytes.</summary>
+    /// <param name="source">Readable, seekable original input positioned at the wrapper start; the decoder advances its borrowed cursor.</param>
+    /// <param name="inflated">An owned nonempty decoded array on success, or an empty array after a rejected wrapper.</param>
+    /// <returns>Whether Deflate produces a nonempty payload within the managed array limit.</returns>
+    /// <exception cref="ArgumentNullException">The input stream is null.</exception>
+    /// <exception cref="ArgumentException">The input cannot read and seek.</exception>
+    /// <exception cref="IOException">Reading the original stream fails.</exception>
+    /// <remarks>
+    ///     Invalid or unsupported Deflate retains the existing false verdict. Every remaining encoded byte is read
+    ///     through a bounded borrowed range before returning either verdict; unused compressed tails remain permitted,
+    ///     but original-source I/O errors propagate. Tail reads restore the decoder's final physical source position.
+    /// </remarks>
+    internal static bool TryInflate(Stream source, out byte[] inflated)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("PAK input must be readable and seekable.", nameof(source));
+        }
+        try
+        {
+            using var deflate = new DeflateStream(source, CompressionMode.Decompress, leaveOpen: true);
+            inflated = SourceFileRead.ReadToEndBytes(deflate, Array.MaxLength, CancellationToken.None);
+        }
+        catch (Exception error) when (error is InvalidDataException or NotSupportedException)
+        {
+            inflated = [];
+        }
+        var position = source.Position;
+        using var remainder = new BorrowedReadOnlyRangeStream(source, position, source.Length - position);
+        remainder.CopyTo(Stream.Null, 64 * 1024);
+        return inflated.Length > 0;
     }
 
     private static bool TryInflate(byte[] raw, out byte[] inflated)
