@@ -8,7 +8,27 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current WMA input checkpoint (October 9):** Canonical Shared **56ebdd27** and
+**Current VID audio source checkpoint (October 9):** NMT **c1a7280e** is committed;
+exact clean recorded/working Shared **56ebdd27** remains unchanged. Archived and
+renamed VID export/audition use the original scanner and one track loop through
+owned source cursors. Seekable inputs remain direct; forward inputs use Shared's
+existing 64 KiB/delete-on-close seekable snapshot. Prepared payloads, same-stem
+physical routing, language naming/order and earlier successful outputs remain.
+Source/seek-restoration failures retain original identity and secondary diagnostics.
+Final Full portable **931/0** and Windows **338/0** pass;
+**100 focused tests and one original GameCube conversion pass**. Seven scoped
+sources/29 locks remained fixed, with committed-source/payload hashes recorded.
+All 15 introduced initial findings were repaired; one test-only array-overload
+assertion has a documented CA1835 exception. Existing diagnostic debt remains.
+Real input hash is unchanged; WAV is PCM16, 44.1 kHz stereo with nonempty aligned
+samples. This does not qualify broad codec/audio fidelity or GUI interaction.
+Completed logs/draft were verified and retired, freeing **2,481,198 bytes**.
+Next: archived FSB3 source routing for export, child listing and selected audition,
+reusing its existing stream parser/converters. No next-component claim or edit yet.
+Full M1-M6/TB1-TB6, deferred native/GUI checks and release readiness remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-vid-audio-source-20261009.md).
+
+**Previous WMA input checkpoint (October 9):** Canonical Shared **56ebdd27** and
 NMT **8aab2dc9** are committed, with exact clean recorded/working Shared **56ebdd27**.
 Unprepared WMA GUI export/audition and GUI/CLI operations use bounded source staging,
 exact ASF admission and Shared process ownership/diagnostics. Prepared payloads and
