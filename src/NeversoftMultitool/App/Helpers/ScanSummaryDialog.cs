@@ -1,114 +1,48 @@
 #if WINDOWS_GUI
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using Slfx77.Multitool.WinUI.Dialogs;
+using DisplayLocalization = Slfx77.Multitool.WinUI.Localization.Localization;
 
 namespace NeversoftMultitool;
 
-/// <summary>
-///     Shows a pre-scan summary dialog when unsupported files are detected.
-///     Returns true if the user wants to continue with supported files only.
-/// </summary>
+/// <summary>Adapts the existing application scanner results to the shared native decision dialog.</summary>
+/// <remarks>Scanners, publication policy, source ownership and cancellation remain with the caller.</remarks>
 public static class ScanSummaryDialog
 {
-    /// <summary>
-    ///     Shows the dialog if there are unsupported files. Returns true to continue, false to cancel.
-    ///     If no unsupported files, returns true immediately (no dialog shown).
-    /// </summary>
-    /// <param name="xamlRoot">The retained window root hosting the dialog.</param>
-    /// <param name="supportedCount">The count of supported entries from this scan.</param>
-    /// <param name="unsupportedFiles">Unsupported entries and their format-specific reasons.</param>
-    /// <param name="cancellationToken">Dismisses the dialog when its scan or window is retired.</param>
-    /// <returns>Whether the still-current scan was accepted.</returns>
-    /// <exception cref="OperationCanceledException">The scan was already canceled before dialog admission.</exception>
-    public static async Task<bool> ShowIfNeeded(
+    /// <summary>Shows the shared unsupported-file decision, or accepts immediately when no decision is needed.</summary>
+    /// <param name="xamlRoot">The retained application root whose existing localization owner is borrowed.</param>
+    /// <param name="supportedCount">The scanner's count of supported entries.</param>
+    /// <param name="unsupportedFiles">Original filenames and format-specific reasons, preserved without translation.</param>
+    /// <param name="cancellationToken">Dismisses the decision when the source or window retires.</param>
+    /// <returns>Whether the still-current scan was accepted with Continue.</returns>
+    /// <exception cref="ArgumentNullException">The unsupported list or required native root is null.</exception>
+    /// <exception cref="InvalidOperationException">The native root has no window-owned localization controller.</exception>
+    /// <exception cref="OperationCanceledException">The caller has canceled before dialog admission.</exception>
+    public static Task<bool> ShowIfNeeded(
         XamlRoot xamlRoot,
         int supportedCount,
         IReadOnlyList<UnsupportedFile> unsupportedFiles,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(unsupportedFiles);
         if (unsupportedFiles.Count == 0)
         {
-            return true;
+            return Task.FromResult(true);
         }
 
-        var listItems = new StackPanel { Spacing = 4 };
-        foreach (var file in unsupportedFiles)
-        {
-            var item = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8
-            };
-            item.Children.Add(new TextBlock
-            {
-                Text = file.FileName,
-                FontWeight = FontWeights.SemiBold,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 250
-            });
-            item.Children.Add(new TextBlock
-            {
-                Text = file.Reason,
-                Foreground =
-                    (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            listItems.Children.Add(item);
-        }
-
-        var scrollViewer = new ScrollViewer
-        {
-            Content = listItems,
-            MaxHeight = 200,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-
-        var content = new StackPanel { Spacing = 12 };
-        content.Children.Add(new TextBlock
-        {
-            Text = $"Ready to process: {supportedCount} files"
-        });
-
-        var warningHeader = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8
-        };
-        warningHeader.Children.Add(new FontIcon
-        {
-            Glyph = "\uE7BA",
-            FontSize = 16,
-            Foreground = (Brush)Application.Current.Resources["SystemFillColorCautionBrush"]
-        });
-        warningHeader.Children.Add(new TextBlock
-        {
-            Text = $"Unsupported files ({unsupportedFiles.Count}):",
-            FontWeight = FontWeights.SemiBold
-        });
-        content.Children.Add(warningHeader);
-        content.Children.Add(scrollViewer);
-
-        var dialog = new ContentDialog
-        {
-            Title = "Scan Summary",
-            Content = content,
-            PrimaryButtonText = "Continue",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = xamlRoot
-        };
-
-        var dispatcher = dialog.DispatcherQueue;
-        // Keep the queue callback managed: a delegate targeting the projected WinRT Hide method
-        // can be marshaled as the dialog's COM identity instead of a DispatcherQueueHandler.
-        using var registration = cancellationToken.Register(() => dispatcher.TryEnqueue(() => dialog.Hide()));
-        var result = await dialog.ShowAsync();
-        return !cancellationToken.IsCancellationRequested && result == ContentDialogResult.Primary;
+        ArgumentNullException.ThrowIfNull(xamlRoot);
+        var localization = DisplayLocalization.GetContext(xamlRoot.Content)
+            ?? throw new InvalidOperationException("Scan decisions require the existing window localization owner.");
+        return Slfx77.Multitool.WinUI.Dialogs.ScanSummaryDialog.ShowIfNeeded(
+            xamlRoot, localization, supportedCount,
+            [.. unsupportedFiles.Select(static file => new ScanSummaryEntry(file.FileName, file.Reason))],
+            cancellationToken);
     }
 
+    /// <summary>Retains the existing scanner contract while shared controls receive copied presentation values.</summary>
+    /// <param name="FileName">The original source filename.</param>
+    /// <param name="Reason">The scanner's original reason; game interpretation remains application-owned.</param>
     public record UnsupportedFile(string FileName, string Reason);
 }
 #endif
