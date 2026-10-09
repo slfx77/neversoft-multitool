@@ -24,6 +24,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _openAction;
     private readonly ExclusiveWorkflowOperation _outputAction;
     private readonly ExclusiveWorkflowOperation _extraction;
+    private readonly HashSet<RetainedZipInput> _zipInputs = [];
+    private readonly HashSet<RetainedZipExtractionLease> _zipJobs = [];
+    private RetainedZipInput? _selectedZip;
     private string _archivePath = "";
     private string _archiveType = "";
     private ArchiveExtractionFormat? _format;
@@ -72,21 +75,23 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
 
         var path = file.Path;
-        revision = ++_sourceRevision;
         _listing.Cancel();
-        _archivePath = path;
-        _archiveType = "";
-        _format = null;
         _loading = true;
-        _files.Clear();
-        InputPathText.Text = path;
-        ArchiveInfoCard.Visibility = Visibility.Collapsed;
-        FileListCard.Visibility = Visibility.Collapsed;
-        EmptyStatePanel.Visibility = Visibility.Visible;
         UpdateUiState();
+        // LatestOnlyJob borrows its result. Keep even an unpublished or failed ZIP candidate
+        // reachable until the worker drains and its root has successfully retired.
+        RetainedZipInput? preparedZip = null;
         try
         {
-            await _listing.RunAsync(token => ReadArchive(path, token), result =>
+            await _listing.RunAsync(token =>
+            {
+                token.ThrowIfCancellationRequested();
+                if (ArchiveExtractorRoute.ResolveExtension(path) is ".zip" or ".wpc" or ".ngc")
+                {
+                    preparedZip = new RetainedZipInput(File.OpenRead(path), path);
+                }
+                return ReadArchive(path, preparedZip, token);
+            }, result =>
             {
                 if (!IsCurrentSource(revision))
                 {
@@ -97,8 +102,13 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     MainWindow.Instance?.SetStatus(error);
                     return;
                 }
+                revision = ++_sourceRevision;
+                _archivePath = path;
                 _format = result.Format;
                 _archiveType = result.Type;
+                _selectedZip = result.Format == ArchiveExtractionFormat.Zip ? preparedZip : null;
+                _files.Clear();
+                InputPathText.Text = path;
                 foreach (var entry in result.Entries)
                 {
                     _files.Add(new ArchiveFileEntry
@@ -131,6 +141,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
         finally
         {
+            if (preparedZip is not null)
+            {
+                _zipInputs.Add(preparedZip);
+            }
+            await RetireUnusedZipInputsAsync();
             if (IsCurrentSource(revision))
             {
                 _loading = false;
@@ -141,16 +156,17 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
 
     /// <summary>Applies the GUI's existing content gates and listing rules on the bounded preparation worker.</summary>
     /// <param name="path">The captured independent archive path, also used to resolve companions.</param>
+    /// <param name="zip">The owned candidate cursor for extensions that can route to ZIP.</param>
     /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
     /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
-    /// <remarks>Legacy readers own and close their listing streams; extraction still reopens the physical inputs.</remarks>
-    private static (ArchiveExtractionFormat? Format, string Type, List<ArchiveEntry> Entries, string? Error)
-        ReadArchive(string path, CancellationToken cancellationToken)
+    /// <remarks>ZIP retains this exact listing cursor; other readers retain their existing path-based behavior.</remarks>
+    private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries, string? Error)
+        ReadArchive(string path, RetainedZipInput? zip, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var ext = ArchiveExtractorRoute.ResolveExtension(path);
         string archiveType;
-        List<ArchiveEntry> entries;
+        IReadOnlyList<ArchiveEntry> entries;
 
         switch (ext)
         {
@@ -205,9 +221,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 archiveType = "DTRZ";
                 entries = DtrzArchive.GetFileList(path);
                 break;
-            case ".zip" or ".wpc" or ".ngc" when QZipArchive.IsZip(path):
+            case ".zip" or ".wpc" or ".ngc" when zip is not null && zip.TryLoadListing(cancellationToken):
                 archiveType = "ZIP";
-                entries = QZipArchive.GetFileList(path);
+                entries = zip.Entries;
                 break;
             case ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path):
                 archiveType = "CUT";
@@ -338,8 +354,15 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         var dispatcher = DispatcherQueue;
         using var cancellation = new CancellationTokenSource();
         _cts = cancellation;
+        RetainedZipExtractionLease? zipJob = null;
         try
         {
+            // Acquire synchronously before queueing: replacing the selected root cannot orphan this job.
+            zipJob = _selectedZip?.AcquireExtractionLease();
+            if (zipJob is not null)
+            {
+                _zipJobs.Add(zipJob);
+            }
             foreach (var row in rows)
             {
                 row.Status = ExtractionStatus.Pending;
@@ -368,7 +391,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     }
                     ExtractionProgress.Value = total > 0 ? (double)current / total * 100 : 0;
                 });
-            });
+            }, zipJob);
             await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
@@ -406,6 +429,21 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             }
             finally
             {
+                if (zipJob is not null)
+                {
+                    try
+                    {
+                        await zipJob.DisposeAsync();
+                        _zipJobs.Remove(zipJob);
+                    }
+                    catch (Exception error)
+                    {
+                        // A released root cannot retry retirement now owned by this final child.
+                        // Keep the child in _zipJobs for the next explicit shutdown attempt.
+                        ReportFailure(error);
+                        Trace.TraceError("Archive ZIP job retirement failed: {0}", error);
+                    }
+                }
                 if (ReferenceEquals(_cts, cancellation))
                 {
                     _cts = null;
@@ -454,11 +492,29 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Retires replaced and unpublished ZIP roots while keeping failed handles available for retry.</summary>
+    private async Task RetireUnusedZipInputsAsync()
+    {
+        foreach (var input in _zipInputs.Where(input => !ReferenceEquals(input, _selectedZip)).ToArray())
+        {
+            try
+            {
+                await input.DisposeAsync();
+                _zipInputs.Remove(input);
+            }
+            catch (Exception error)
+            {
+                ReportFailure(error);
+                Trace.TraceError("Archive ZIP input retirement failed: {0}", error);
+            }
+        }
+    }
+
     /// <summary>Closes admission synchronously, cancels processing and drains full actions before the window closes.</summary>
-    /// <returns>The single shutdown completion, including outstanding native pickers and noncancellable readers.</returns>
+    /// <returns>The shared active shutdown attempt; failed ZIP retirement can be explicitly retried.</returns>
     public ValueTask DisposeAsync()
     {
-        if (_shutdown is null)
+        if (_shutdown is null || _shutdown.IsFaulted || _shutdown.IsCanceled)
         {
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
@@ -499,6 +555,32 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             try
             {
                 await drain;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        // All preparation and extraction callbacks have drained before roots or failed final children retire.
+        _selectedZip = null;
+        foreach (var job in _zipJobs.ToArray())
+        {
+            try
+            {
+                await job.DisposeAsync();
+                _zipJobs.Remove(job);
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        foreach (var input in _zipInputs.ToArray())
+        {
+            try
+            {
+                await input.DisposeAsync();
+                _zipInputs.Remove(input);
             }
             catch (Exception error)
             {
