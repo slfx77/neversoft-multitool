@@ -151,27 +151,28 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                     });
                 });
             await Task.Run(() => operation.ExecuteAsync(request, cancellation.Token), cancellation.Token);
-            if (!_disposed && isCurrentSource())
+            // The captured status callback retains job authority independently of the displayed source.
+            if (!_disposed)
             {
                 _reportStatus("Status.ScriptExportComplete", [processed - failures, failures, stopwatch.Elapsed.TotalSeconds]);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            if (!_disposed && isCurrentSource())
+            if (!_disposed)
             {
                 _reportStatus("Status.ScriptExportCanceled", []);
             }
         }
         catch (Exception error)
         {
-            if (!_disposed && isCurrentSource())
-            {
-                _reportStatus("Status.ScriptExportFailed", [error.Message]);
-            }
-            else
+            if (_disposed || !isCurrentSource())
             {
                 Trace.TraceError("Script export failed during source retirement: {0}", error);
+            }
+            if (!_disposed)
+            {
+                _reportStatus("Status.ScriptExportFailed", [error.Message]);
             }
         }
         finally

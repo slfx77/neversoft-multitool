@@ -1,4 +1,5 @@
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Workflows;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -48,19 +49,39 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private Task? _resetTask;
     private Task? _disposeTask;
     private bool _sourceReady;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
+    private ScopedWindowWorkflowServices? _extractionStatus;
+    private long _extractionStatusRevision;
 
     /// <summary>Creates the retained texture presentation and its exclusive export coordinator.</summary>
     public TextureTab()
     {
         InitializeComponent();
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
-            error => MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionFailed", error.Message));
+            error =>
+            {
+                Trace.TraceError("Texture extraction failed: {0}", error);
+                _extractionStatus?.SetStatusResource("Status.TextureExtractionFailed", error.Message);
+            });
         _browser = new TextureBrowserPresentation(TextureGallery, TextureSearchToolbar, TextureCacheActions, TextureTableHost);
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
         TexturePreview.MipLevelChanged += TexturePreview_MipLevelChanged;
         Loaded += TextureTab_Loaded;
         Unloaded += TextureTab_Unloaded;
+    }
+
+    /// <summary>Captures the supplied pane or exact Explore-source authority without rebinding accepted work.</summary>
+    /// <param name="status">The immutable service supplied before source loading or reset.</param>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        // Status follows identity and lifetime so canceled work can still report its terminal result.
+        _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
+        _paneStatus ??= _status;
+        _browser.ConfigureStatus(_paneStatus);
     }
 
     /// <summary>Shares the window's existing bounded cache with lazy texture thumbnails.</summary>
@@ -70,9 +91,10 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <summary>Restores browser preferences after the window localization owner is available.</summary>
     private async void TextureTab_Loaded(object sender, RoutedEventArgs args)
     {
+        var status = _paneStatus;
         try
         {
-            if (!_disposed && MainWindow.Instance is { } window)
+            if (!_disposed && status is { } window)
             {
                 foreach (var item in TextureActionsMenu.Items)
                 {
@@ -83,7 +105,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
         catch (Exception error)
         {
-            MainWindow.Instance?.SetLocalizedStatus("Status.TexturePreviewFailed", error.Message);
+            status?.SetStatusResource("Status.TexturePreviewFailed", error.Message);
         }
     }
 
@@ -404,6 +426,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         Func<IProgress<int>, CancellationToken, TextureTabFileScanner.ScanResult> scan,
         string progressNoun, ExploreSourceLifetime source)
     {
+        // Keep failure reporting independent of worker cancellation; source identity rejects stale scans.
+        var status = _status?.WithStatusAuthority(() => IsCurrent(source), token: CancellationToken.None);
         var cts = CancellationTokenSource.CreateLinkedTokenSource(source.Snapshot.CancellationToken);
         _scanCts = cts;
         var token = cts.Token;
@@ -411,7 +435,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _items.Clear();
         _parentFiles.Clear();
         UpdateUiState();
-        SetScanIndicator(true, statusPrefix);
+        SetScanIndicator(true, statusPrefix, status);
 
         try
         {
@@ -419,7 +443,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             {
                 if (IsCurrent(source) && !token.IsCancellationRequested)
                 {
-                    SetScanIndicator(true, $"{statusPrefix} {count} {progressNoun}");
+                    SetScanIndicator(true, $"{statusPrefix} {count} {progressNoun}", status);
                 }
             });
 
@@ -452,7 +476,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 return;
             }
 
-            MainWindow.Instance?.SetStatus(result.Supported.Count == 0
+            status?.SetStatus(result.Supported.Count == 0
                 ? "No texture files found."
                 : $"Found {result.Supported.Count} texture file(s).");
 
@@ -467,7 +491,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             if (IsCurrent(source))
             {
-                MainWindow.Instance?.SetStatus($"Scan failed: {ex.Message}");
+                status?.SetStatus($"Scan failed: {ex.Message}");
             }
         }
         finally
@@ -481,13 +505,17 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
-    private void SetScanIndicator(bool scanning, string statusText)
+    /// <summary>Updates scan presentation while reporting through the scan's captured authority.</summary>
+    /// <param name="scanning">Whether the existing native scan indicator is active.</param>
+    /// <param name="statusText">The unchanged authored scan caption.</param>
+    /// <param name="status">Captured scan authority; omitted when only clearing the indicator.</param>
+    private void SetScanIndicator(bool scanning, string statusText, ScopedWindowWorkflowServices? status = null)
     {
         ScanProgressRing.IsActive = scanning;
         ScanProgressRing.Visibility = scanning ? Visibility.Visible : Visibility.Collapsed;
         if (scanning && statusText.Length > 0)
         {
-            MainWindow.Instance?.SetStatus(statusText);
+            status?.SetStatus(statusText);
         }
     }
 
@@ -777,16 +805,33 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="sender">The native extraction command.</param>
     /// <param name="e">The routed command notification.</param>
     private async void ExtractButton_Click(object sender, RoutedEventArgs e) =>
-        await _extraction.RunAsync(() => ExtractAsync(false));
+        await RunExtractionAsync(false);
 
     /// <summary>Extracts only checked original containers; child focus is exclusively a preview choice.</summary>
     private async void ExtractChecked_Click(object sender, RoutedEventArgs e) =>
-        await _extraction.RunAsync(() => ExtractAsync(true));
+        await RunExtractionAsync(true);
+
+    /// <summary>Captures one export's status before the existing coordinator admits asynchronous work.</summary>
+    /// <param name="checkedOnly">Whether to export only checked original containers.</param>
+    /// <returns>The existing complete export action, including its original failure callback.</returns>
+    private Task RunExtractionAsync(bool checkedOnly)
+    {
+        if (_disposed || _extraction.IsBusy)
+        {
+            return Task.CompletedTask;
+        }
+        var revision = ++_extractionStatusRevision;
+        // Accepted exports keep their original source lease after Explore replaces its browsing source.
+        var status = _paneStatus?.WithStatusAuthority(() => !_disposed && revision == _extractionStatusRevision, token: CancellationToken.None);
+        _extractionStatus = status;
+        return _extraction.RunAsync(() => ExtractAsync(checkedOnly, status));
+    }
 
     /// <summary>Captures export inputs once and drains every worker before releasing its source lease.</summary>
     /// <param name="checkedOnly">Uses the exact checked containers; false retains the legacy extract-all behavior.</param>
+    /// <param name="status">The immutable status authority captured for this admitted export.</param>
     /// <returns>Completion after all admitted outputs settle, including partial failures or cancellation.</returns>
-    private async Task ExtractAsync(bool checkedOnly)
+    private async Task ExtractAsync(bool checkedOnly, ScopedWindowWorkflowServices? status)
     {
         if (_source is not { } source || !IsCurrent(source) || !_sourceReady ||
             _parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir))
@@ -814,7 +859,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             .Select(entry => ImageOutputPath(entry, outputDir, createSubDirs));
         if (imageOutputs.GroupBy(path => path, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
         {
-            MainWindow.Instance?.SetStatus(
+            status?.SetStatus(
                 "Image output names overlap. Enable Create Subdirectories or select a narrower input folder.");
             return;
         }
@@ -975,15 +1020,15 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         if (IsCurrent(source))
         {
             ExtractionProgress.Value = token.IsCancellationRequested ? ExtractionProgress.Value : 100;
-            if (token.IsCancellationRequested)
-            {
-                MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionCancelled");
-            }
-            else
-            {
-                MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionCompleted",
-                    filesProcessed, failures, stopwatch.Elapsed.TotalSeconds);
-            }
+        }
+        if (token.IsCancellationRequested)
+        {
+            status?.SetStatusResource("Status.TextureExtractionCancelled");
+        }
+        else
+        {
+            status?.SetStatusResource("Status.TextureExtractionCompleted",
+                filesProcessed, failures, stopwatch.Elapsed.TotalSeconds);
         }
     }
 
@@ -1030,8 +1075,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <param name="e">The routed command notification.</param>
     private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
+        var status = _extractionStatus;
         _cts?.Cancel();
-        MainWindow.Instance?.SetLocalizedStatus("Status.TextureExtractionCancelling");
+        status?.SetStatusResource("Status.TextureExtractionCancelling");
     }
 
     /// <summary>Starts preview preparation for the focused entry without changing export selection.</summary>

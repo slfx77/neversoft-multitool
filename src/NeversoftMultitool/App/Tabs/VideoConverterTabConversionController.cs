@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -20,10 +21,26 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     // Shared owns processing, tokens and result accounting. This task also encloses caller-side
     // UI setup, terminal row reconciliation and retention of any failed source-release handle.
     private Task _actionTask = Task.CompletedTask;
+    private Task? _latestStatusAction;
+    private ScopedWindowWorkflowServices? _latestActionStatus;
     private Task? _disposal;
     private bool _jobDrainObserved;
     private bool _disposed;
     private bool _cancellationRequested;
+
+    /// <summary>Gets the active admitted job's status scope before cancellation can drain or replace its action task.</summary>
+    public ScopedWindowWorkflowServices? CurrentActionStatus => _actionTask.IsCompleted
+        ? null : GetStatusForAction(_actionTask);
+
+    /// <summary>Observes the scope for an exact admitted action without transferring its job or source ownership.</summary>
+    /// <param name="actionTask">The task returned by conversion admission, including a reused active action.</param>
+    /// <returns>The matching retained job scope, or null when the task did not admit or no longer identifies the latest job.</returns>
+    /// <exception cref="ArgumentNullException">The action task is null.</exception>
+    public ScopedWindowWorkflowServices? GetStatusForAction(Task actionTask)
+    {
+        ArgumentNullException.ThrowIfNull(actionTask);
+        return ReferenceEquals(_latestStatusAction, actionTask) ? _latestActionStatus : null;
+    }
 
     /// <summary>Stops publication and requests cancellation without disposing resources still used by the worker.</summary>
     public void Dispose() => _ = ObserveDisposalAsync();
@@ -116,13 +133,14 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <summary>Captures checked rows once and starts a job only after the prior job has finished unwinding.</summary>
     /// <param name="entries">The browser's original rows; later search or checks do not change the accepted job.</param>
     /// <param name="outputDir">The current destination, captured before execution.</param>
-    /// <param name="dispatcher">The pane's native UI dispatcher.</param>
+    /// <param name="presentation">The captured native dispatcher and pane status scope narrowed on actual job admission.</param>
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
     /// <param name="snapshot">The actual Explore snapshot; null is supported only for standalone loose files.</param>
     /// <returns>The retained task; concurrent activation observes the existing job instead of duplicating output writes.</returns>
-    public Task ConvertAsync(IReadOnlyList<SfdFileEntry> entries, string outputDir, DispatcherQueue dispatcher,
+    public Task ConvertAsync(IReadOnlyList<SfdFileEntry> entries, string outputDir,
+        (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot = null)
     {
         if (_disposed)
@@ -140,13 +158,17 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         var items = entries.Where(static entry => entry.IsChecked).ToArray();
         if (items.Length == 0)
         {
-            MainWindow.Instance?.SetStatus("No files checked for conversion.");
+            presentation.Status.SetStatus("No files checked for conversion.");
             return Task.CompletedTask;
         }
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _actionTask = completion.Task;
+        _latestStatusAction = completion.Task;
+        _latestActionStatus = presentation.Status.WithStatusAuthority(
+            () => !_disposed && ReferenceEquals(_latestStatusAction, completion.Task), CancellationToken.None);
         _cancellationRequested = false;
-        _ = FinishAsync(RunAsync(completion.Task, items, outputDir, dispatcher, convertButton, cancelButton,
+        _ = FinishAsync(RunAsync(completion.Task, items, outputDir,
+            (presentation.Dispatcher, _latestActionStatus), convertButton, cancelButton,
             conversionProgress, snapshot), completion);
         return completion.Task;
     }
@@ -185,15 +207,18 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
     /// <param name="actionTask">The complete caller continuation published before row notifications can reenter.</param>
     /// <param name="items">The accepted checked rows in stable source order.</param>
     /// <param name="outputDir">The captured destination directory.</param>
-    /// <param name="dispatcher">The native dispatcher used only for guarded, small UI mutations.</param>
+    /// <param name="presentation">The original native dispatcher and status authority retained through terminal publication.</param>
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
     /// <param name="snapshot">The actual source owner; its browsing token is not linked to this independent job.</param>
     /// <returns>Completion after the worker and all source ownership have ended.</returns>
-    private async Task RunAsync(Task actionTask, SfdFileEntry[] items, string outputDir, DispatcherQueue dispatcher,
+    private async Task RunAsync(Task actionTask, SfdFileEntry[] items, string outputDir,
+        (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton, Button cancelButton, ProgressBar conversionProgress, BrowserSnapshot? snapshot)
     {
+        var dispatcher = presentation.Dispatcher;
+        var status = presentation.Status;
         BrowserLease? sourceLease = null;
         var completedIndex = -1;
         OperationJobResult<VideoConversionRequest, SfdConvertResult>? result = null;
@@ -256,7 +281,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                 });
             if (_disposed || _cancellationRequested)
             {
-                ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus("Conversion cancelled"));
+                ApplyTerminal(actionTask, () => status.SetStatus("Conversion cancelled"));
             }
             else
             {
@@ -271,14 +296,14 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                 ThrowIfFailed(result);
                 if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
                 {
-                    ApplyTerminal(actionTask, () => MainWindow.Instance?.SetStatus("Conversion cancelled"));
+                    ApplyTerminal(actionTask, () => status.SetStatus("Conversion cancelled"));
                 }
                 else
                 {
                     ApplyTerminal(actionTask, () =>
                     {
                         conversionProgress.Value = 100;
-                        MainWindow.Instance?.SetStatus(
+                        status.SetStatus(
                             $"Converted {result.Results.Count(static item => item.Result.Success)}/{items.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
                     });
                 }

@@ -27,7 +27,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly NativeScenePresenter? _native;
     private NativeLevelPreview? _world;
     private readonly HashSet<DdmWorldDocumentSource> _worldSources = [];
-    private readonly IWindowWorkflowServices? _window;
+    private ScopedWindowWorkflowServices? _status;
     private readonly Func<BrowserSnapshot?>? _snapshot;
     private readonly Action<MeshFileEntry>? _navigateSource;
     private readonly HashSet<Task> _retirements = [];
@@ -63,7 +63,6 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         _nativeHost = host;
-        _window = window;
         _snapshot = snapshot;
         _navigateSource = navigateSource;
         try
@@ -85,7 +84,6 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         Direct3D12Graphics graphics, IWindowWorkflowServices window, Func<BrowserSnapshot?> snapshot,
         Action<MeshFileEntry> navigateSource) : this(viewer)
     {
-        _window = window;
         _snapshot = snapshot;
         _navigateSource = navigateSource;
         _world = new NativeLevelPreview(host, settings, graphics, window, NavigateWorldSource);
@@ -109,6 +107,17 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             CameraMotionMode.Orbit);
         _world.PresentationFailed += OnWorldPresentationFailed;
         _modelPresentation = true;
+    }
+
+    /// <summary>Updates the status scope captured by future preview requests without replacing native owners.</summary>
+    /// <param name="status">The containing pane's immutable source scope.</param>
+    /// <exception cref="ArgumentNullException">The supplied scope is null.</exception>
+    /// <exception cref="ObjectDisposedException">Preview retirement has started.</exception>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _status = status;
     }
 
     /// <summary>Whether the current published preview uses the shared world renderer.</summary>
@@ -220,7 +229,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
-        MainWindow.Instance?.SetStatus($"View copied: {arguments}");
+        if (_current is { } request && IsCurrent(request))
+        {
+            request.Status.SetStatus($"View copied: {arguments}");
+        }
     }
 
     /// <summary>Leaves WebView creation deferred for native-capable panes until compatibility is needed.</summary>
@@ -285,6 +297,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         {
             return null;
         }
+        var admittedStatus = _status ?? throw new InvalidOperationException("Preview status has not been configured.");
         MediaInputLease? sourceLease;
         try { sourceLease = entry.SourceLifetime?.AcquireLease(); }
         catch (OperationCanceledException) { return null; }
@@ -297,8 +310,12 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         var keepCamera = preserveCamera && ReferenceEquals(previous?.Snapshot, snapshot);
         var camera = keepCamera ? _native?.CaptureCameraState() : null;
         var worldCamera = keepCamera ? _world?.CaptureCamera() : null;
-        var request = new PreviewRequest(++_requestGeneration, entry, snapshot, sourceLease,
-            isLevel, walkEyeHeight, preserveCamera);
+        var generation = ++_requestGeneration;
+        var status = admittedStatus.WithStatusAuthority(() => !_disposed && generation == _requestGeneration &&
+                (snapshot is null || !snapshot.CancellationToken.IsCancellationRequested &&
+                    ReferenceEquals(snapshot, _snapshot?.Invoke())), CancellationToken.None);
+        var request = new PreviewRequest(generation, entry, snapshot, sourceLease,
+            isLevel, walkEyeHeight, preserveCamera, status);
         _current = request;
         _previewSourcePath = null;
         IReadOnlyList<ModelVisibilityGroup>? groups = null;
@@ -397,7 +414,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     }
                     _world?.SetVisible(false);
                     _viewer.SetError($"Preview failed: {error.Message}");
-                    _window?.ReportFailure(nameof(MeshConverterTabPreview), error);
+                    request.Status.ReportFailure(nameof(MeshConverterTabPreview), error);
                     PreviewChanged?.Invoke(this, EventArgs.Empty);
                     return null;
                 }
@@ -686,7 +703,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                         PreviewChanged?.Invoke(this, EventArgs.Empty);
                         if (IsCurrent(request))
                         {
-                            _window?.ReportFailure(nameof(MeshConverterTabPreview), combined);
+                            request.Status.ReportFailure(nameof(MeshConverterTabPreview), combined);
                         }
                     }
                 }
@@ -701,7 +718,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private void RecordNativeFailure(PreviewRequest request, Exception error)
     {
         request.NativeFailure = error;
-        try { _window?.ReportFailure(nameof(MeshConverterTabPreview), error); }
+        try { request.Status.ReportFailure(nameof(MeshConverterTabPreview), error); }
         catch (Exception diagnostic) { request.NativeFailure = new AggregateException(error, diagnostic); }
     }
 
@@ -902,8 +919,9 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     /// <summary>Retains one selected document and its cancellation independently of a completed worker invocation.</summary>
     private sealed class PreviewRequest(long generation, MeshFileEntry entry, BrowserSnapshot? snapshot,
         MediaInputLease? sourceLease, bool isLevel,
-        double? walkEyeHeight, bool preserveCamera)
+        double? walkEyeHeight, bool preserveCamera, ScopedWindowWorkflowServices status)
     {
+        internal ScopedWindowWorkflowServices Status { get; } = status;
         internal long Generation { get; } = generation;
         internal MeshFileEntry Entry { get; } = entry;
         internal BrowserSnapshot? Snapshot { get; } = snapshot;

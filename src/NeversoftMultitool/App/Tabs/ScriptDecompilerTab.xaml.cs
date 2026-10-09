@@ -8,6 +8,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -37,12 +38,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private string _outputDir = string.Empty;
     private bool _outputManuallySet;
     private Task? _disposeTask;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
+    private ScopedWindowWorkflowServices? _exportStatus;
+    private long _exportStatusRevision;
+    private long _openFileStatusRevision;
 
     public ScriptDecompilerTab()
     {
         InitializeComponent();
         _exporter = new ScriptDecompilerTabExporter(UpdateUiState,
-            (key, arguments) => MainWindow.Instance?.SetLocalizedStatus(key, arguments),
+            (key, arguments) => _exportStatus?.SetStatusResource(key, arguments),
             progress =>
             {
                 ExportProgress.Visibility = Visibility.Visible;
@@ -54,6 +60,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _presentationActivity = new PresentationActivity(this,
             () => DetailsPane.SetPresentationActive(false),
             () => DetailsPane.SetPresentationActive(true));
+    }
+
+    /// <summary>Captures the supplied pane or source status without changing accepted export callbacks.</summary>
+    /// <param name="status">The immutable scope supplied by the owning Explore view.</param>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        // Status follows identity and lifetime so canceled work can still report its terminal result.
+        _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
+        _paneStatus ??= _status;
     }
 
     /// <summary>Shares one retirement across overlapping source replacement requests.</summary>
@@ -163,6 +180,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     /// <summary>Opens a loose script through the shared folder owner, preserving the existing single-file action.</summary>
     private async void OpenFile_Click(object sender, RoutedEventArgs e)
     {
+        var revision = ++_openFileStatusRevision;
+        var status = _paneStatus?.WithStatusAuthority(() => !_disposed && revision == _openFileStatusRevision, token: CancellationToken.None);
         try
         {
             var path = await FilePickerHelper.PickFileAsync(ScriptPickerExtensions);
@@ -172,7 +191,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             }
             if (ScriptAssetParser.ClassifyEntryName(Path.GetFileName(path)) is null)
             {
-                window.SetLocalizedStatus("Status.ScriptUnsupportedSuffix", Path.GetFileName(path));
+                status?.SetStatusResource("Status.ScriptUnsupportedSuffix", Path.GetFileName(path));
                 return;
             }
             var directory = Path.GetDirectoryName(path)!;
@@ -181,7 +200,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             {
                 return;
             }
-            await LoadSourceAsync(directory, source.Snapshot, true, path);
+            var snapshot = source.Snapshot;
+            status = status?.WithStatusAuthority(() => !_disposed &&
+                ReferenceEquals(_source?.Snapshot, snapshot) && !snapshot.CancellationToken.IsCancellationRequested, token: CancellationToken.None);
+            await LoadSourceAsync(directory, snapshot, true, path);
             if (_source is not { } selectedSource || !IsCurrent(selectedSource) || !_sourceReady
                 || !ReferenceEquals(selectedSource.Snapshot, source.Snapshot))
             {
@@ -191,17 +213,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 string.Equals(candidate.Source.FileSystemPath, path, StringComparison.OrdinalIgnoreCase));
             if (entry is null)
             {
-                window.SetLocalizedStatus("Status.ScriptFileUnavailable", Path.GetFileName(path));
+                status?.SetStatusResource("Status.ScriptFileUnavailable", Path.GetFileName(path));
                 return;
             }
             FilesListView.SelectedItem = entry;
-            window.SetLocalizedStatus("Status.ScriptFileLoaded", Path.GetFileName(path));
+            status?.SetStatusResource("Status.ScriptFileLoaded", Path.GetFileName(path));
         }
         catch (Exception error)
         {
             if (!_disposed)
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
+                status?.SetStatusResource("Status.ScriptScanFailed", error.Message);
             }
         }
     }
@@ -274,6 +296,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private async Task ScanAsync(string path, bool directory, ExploreSourceLifetime source, string? selectedFile,
         CancellationToken token)
     {
+        // Keep failure reporting independent of worker cancellation; source identity rejects stale scans.
+        var status = _status?.WithStatusAuthority(() => IsCurrent(source), token: CancellationToken.None);
         try
         {
             var entries = await Task.Run(() =>
@@ -303,14 +327,14 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             source.CompleteScan();
             _sourceReady = true;
             PublishEntries(entries);
-            MainWindow.Instance?.SetLocalizedStatus("Status.ScriptsFound", entries.Count, Path.GetFileName(path));
+            status?.SetStatusResource("Status.ScriptsFound", entries.Count, Path.GetFileName(path));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Replacement is expected. */ }
         catch (Exception error)
         {
             if (IsCurrent(source))
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
+                status?.SetStatusResource("Status.ScriptScanFailed", error.Message);
             }
         }
         finally
@@ -440,6 +464,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         var selected = FilesListView.SelectedItem;
         _documentAdapter = null;
         var requestId = ++_nodeListRequestId;
+        var status = _status?.WithStatusAuthority(() => IsCurrent(source) && requestId == _nodeListRequestId, token: CancellationToken.None);
         _nodeItems.Clear();
         LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
@@ -496,7 +521,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             if (IsCurrent(source) && requestId == _nodeListRequestId)
             {
                 ShowDetailStatus("Script.Detail.Failed", error.Message);
-                MainWindow.Instance?.SetLocalizedStatus("Status.ScriptScanFailed", error.Message);
+                status?.SetStatusResource("Status.ScriptScanFailed", error.Message);
             }
         }
     }
@@ -686,17 +711,21 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_source is not { } source || !IsCurrent(source) || !_sourceReady)
+        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _exporter.IsBusy)
         {
             return;
         }
+        var revision = ++_exportStatusRevision;
+        // The exporter retains this admitted source independently of later Explore navigation.
+        var status = _paneStatus?.WithStatusAuthority(() => !_disposed && revision == _exportStatusRevision, token: CancellationToken.None);
+        _exportStatus = status;
         await _exporter.ExportAsync(
             _parentFiles,
             _outputDir,
             DispatcherQueue,
             source,
             () => IsCurrent(source),
-            MainWindow.Instance?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts");
+            status?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts");
     }
 
     /// <summary>Cancels the accepted job while retaining its source until the worker exits.</summary>

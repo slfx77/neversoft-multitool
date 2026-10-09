@@ -9,6 +9,7 @@ using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 
@@ -26,6 +27,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private readonly VideoConverterTabPreviewController _previewController;
     private readonly VideoBrowserPresentation _browser;
     private BrowserSnapshot? _conversionSnapshot;
+    private ScopedWindowWorkflowServices? _status;
+    private ScopedWindowWorkflowServices? _paneStatus;
     private bool _sourceReady;
     private Task? _disposeTask;
     private Task? _presentationDisposal;
@@ -75,6 +78,28 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _roundedClip = RoundedClipHelper.Apply(VideoPlayer, 8);
         CheckFfmpeg();
     }
+
+    /// <summary>Retains initial pane authority and borrows each later scope for the current browsing source.</summary>
+    /// <param name="status">The initial window scope or a replacement source scope captured by subsequent requests.</param>
+    /// <exception cref="ArgumentNullException">The captured workflow services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    internal void ConfigureStatus(ScopedWindowWorkflowServices status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _paneStatus ??= status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
+        _status = status;
+    }
+
+    /// <summary>Gets the current borrowed scope solely for capturing a new synchronous request.</summary>
+    /// <exception cref="InvalidOperationException">The window has not admitted this pane's status services.</exception>
+    private ScopedWindowWorkflowServices StatusServices => _status
+        ?? throw new InvalidOperationException("The video pane requires its admitted workflow status services.");
+
+    /// <summary>Gets the initial borrowed pane scope for jobs that retain their own admitted input lifetime.</summary>
+    /// <exception cref="InvalidOperationException">The window has not admitted this pane's status services.</exception>
+    private ScopedWindowWorkflowServices PaneStatusServices => _paneStatus
+        ?? throw new InvalidOperationException("The video pane requires its admitted workflow status services.");
 
     // ─── Zoom (fit / 100%) ────────────────────────────────────────────────
 
@@ -323,6 +348,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     internal async Task LoadExploreArchiveAsync(string path, BrowserSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        var status = StatusServices;
         await using var loadingLease = snapshot.AcquireLease();
         var source = snapshot.Source as ExploreArchiveSource
             ?? throw new ArgumentException("The video archive loader requires an archive snapshot.", nameof(snapshot));
@@ -382,7 +408,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         token.ThrowIfCancellationRequested();
         if (entries is null)
         {
-            MainWindow.Instance?.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
+            status.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
             UpdateUiState();
             return;
         }
@@ -394,7 +420,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _sourceReady = true;
         await _browser.ReplaceItemsAsync(_items, snapshot);
         var archiveName = Path.GetFileName(path);
-        MainWindow.Instance?.SetStatus(entries.Count == 0
+        status.SetStatus(entries.Count == 0
             ? $"{archiveName}: no video entries."
             : $"Found {entries.Count} video entrie(s) in {archiveName}.");
         UpdateUiState();
@@ -501,20 +527,23 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         {
             return;
         }
+        var status = PaneStatusServices;
         try
         {
-            await _conversionController.ConvertAsync(
+            var actionTask = _conversionController.ConvertAsync(
                 _items,
                 _outputDir,
-                DispatcherQueue,
+                (DispatcherQueue, status),
                 ConvertButton,
                 CancelButton,
                 ConversionProgress,
                 _conversionSnapshot);
+            status = _conversionController.GetStatusForAction(actionTask) ?? status;
+            await actionTask;
         }
         catch (Exception error)
         {
-            ReportConversionFailure(error);
+            ReportConversionFailure(status, error);
         }
     }
 
@@ -527,24 +556,26 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         {
             return;
         }
+        var status = _conversionController.CurrentActionStatus ?? PaneStatusServices;
         try
         {
             await _conversionController.CancelAsync();
         }
         catch (Exception error)
         {
-            ReportConversionFailure(error);
+            ReportConversionFailure(status, error);
         }
     }
 
     /// <summary>Observes faulted conversion and cancellation events without touching retired controls or deleting outputs.</summary>
+    /// <param name="status">The immutable job or pre-admission pane scope captured before awaiting its worker.</param>
     /// <param name="error">The original processing, callback or source-release failure.</param>
-    private void ReportConversionFailure(Exception error)
+    private void ReportConversionFailure(ScopedWindowWorkflowServices status, Exception error)
     {
         System.Diagnostics.Trace.TraceError("Video conversion failed: {0}", error);
         if (!_disposed)
         {
-            MainWindow.Instance?.SetStatus($"Video conversion failed: {error.Message}");
+            status.SetStatus($"Video conversion failed: {error.Message}");
         }
     }
 
@@ -567,13 +598,14 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private async void OnBrowserLoaded(object sender, RoutedEventArgs args)
     {
         Loaded -= OnBrowserLoaded;
+        var status = StatusServices;
         try
         {
             var localization = Slfx77.Multitool.WinUI.Localization.Localization.GetContext(this)
                 ?? throw new InvalidOperationException("The video browser has no mounted localization owner.");
             await _browser.InitializeAsync(localization);
         }
-        catch (Exception exception) { OnBrowserSettingsFailed(this, exception); }
+        catch (Exception exception) { ReportBrowserSettingsFailure(status, exception); }
     }
 
     /// <summary>Reports preference failures without undoing the user's browser layout.</summary>
@@ -581,8 +613,19 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="exception">The recoverable preference or initialization failure.</param>
     private void OnBrowserSettingsFailed(object? sender, Exception exception)
     {
+        ReportBrowserSettingsFailure(StatusServices, exception);
+    }
+
+    /// <summary>Reports preference failures through the immutable scope captured before initialization or an event.</summary>
+    /// <param name="status">The originating workflow status authority, never rebound by async completion.</param>
+    /// <param name="exception">The original recoverable preference failure.</param>
+    private void ReportBrowserSettingsFailure(ScopedWindowWorkflowServices status, Exception exception)
+    {
         System.Diagnostics.Trace.TraceError("Video browser preferences failed: {0}", exception);
-        if (!_disposed) MainWindow.Instance?.SetLocalizedStatus("VideoBrowser.SettingsError", exception.Message);
+        if (!_disposed)
+        {
+            status.SetStatusResource("VideoBrowser.SettingsError", exception.Message);
+        }
     }
 
     /// <summary>Preserves the existing debounced workflow preference for explicit shared transport volume gestures.</summary>

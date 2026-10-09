@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Animation;
+using Slfx77.Multitool.WinUI.Workflows;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
 namespace NeversoftMultitool;
@@ -12,10 +13,12 @@ namespace NeversoftMultitool;
 /// <param name="operationCoordinator">The pane's existing progress and cancellation owner.</param>
 /// <param name="acquireSourceLeasesAsync">Retains the selected animation sources before asynchronous destination selection.</param>
 /// <param name="isDisposed">Rejects picker continuations after the owning pane begins retirement.</param>
+/// <param name="captureStatus">Returns the status captured by the existing admitted export action.</param>
 internal sealed class MeshConverterTabAnimationExporter(
     MeshConverterTabOperationCoordinator operationCoordinator,
     Func<IEnumerable<AnimationProbe>, ValueTask<AnimationSourceLeaseSet>> acquireSourceLeasesAsync,
-    Func<bool> isDisposed)
+    Func<bool> isDisposed,
+    Func<ScopedWindowWorkflowServices> captureStatus)
 {
     public async Task ExportGlbAsync(
         MeshFileEntry character,
@@ -28,9 +31,10 @@ internal sealed class MeshConverterTabAnimationExporter(
         {
             return;
         }
+        var status = captureStatus();
         if (animations.Count == 0)
         {
-            MainWindow.Instance?.SetStatus("Check at least one matching animation to export.");
+            status.SetStatus("Check at least one matching animation to export.");
             return;
         }
 
@@ -111,9 +115,10 @@ internal sealed class MeshConverterTabAnimationExporter(
         {
             return;
         }
+        var status = captureStatus();
         if (animations.Count == 0)
         {
-            MainWindow.Instance?.SetStatus("Check at least one matching animation to export.");
+            status.SetStatus("Check at least one matching animation to export.");
             return;
         }
 

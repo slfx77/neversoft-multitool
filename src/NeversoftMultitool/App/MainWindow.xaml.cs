@@ -4,6 +4,7 @@ using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
+using Slfx77.Multitool.WinUI.Workflows;
 using Windows.Graphics;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -39,11 +40,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache _thumbnailCache = new("NeversoftMultitool");
     private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly ExclusiveWorkflowOperation _shellActions;
+    private readonly WorkflowStatusController _workflowStatus;
+    private readonly IWindowWorkflowServices _windowServices;
+    private NavigationViewItem? _presentedNavigation;
+    private bool _synchronizingNavigation;
 
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(ExploreStrings.Create);
     /// <summary>The common binding owner for this window's retained controls.</summary>
     public LocalizationController Localization { get; }
+    /// <summary>Gets the borrowed native services for explicit window-owned source and dependency commands.</summary>
+    internal IWindowWorkflowServices WindowServices => _windowServices;
 
     /// <summary>Creates the application with Windows-first playback and an optional installed FFmpeg fallback.</summary>
     public MainWindow() : this([new Core.Formats.Video.StrMediaDecoderProvider(),
@@ -60,22 +67,38 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Instance = this;
         Localization = new LocalizationController(DisplayLanguage);
         InitializeComponent();
+        _workflowStatus = new WorkflowStatusController(
+            ["Textures", "RleBitmaps", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
+                "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
+            DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
+        _windowServices = new WindowWorkflowServices(this, Localization, SetStatus, SetLocalizedStatus,
+            ReportWorkflowDiagnostic);
         _shellActions = new ExclusiveWorkflowOperation(static () => { }, static () => { }, ReportShellActionFailure);
         ApplicationFrame.BindLocalization(Localization);
-        NavView.SelectionChanged += NavView_SelectionChanged;
         ApplicationFrame.SettingsNavigationItem.Tag = "Settings";
         ExploreNavigationItem.Tag = "Explore";
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext((FrameworkElement)Content, Localization);
-        InitializeExploreWorkspace();
         _nativeGraphics = new Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics();
-        var windowServices = new Slfx77.Multitool.WinUI.Workflows.WindowWorkflowServices(this, Localization,
-            SetStatus, SetLocalizedStatus,
-            static (workflow, error) => System.Diagnostics.Trace.TraceError("{0}: {1}", workflow, error));
-        ArchiveExtractorTabContent.ConfigureWindow(windowServices);
-        UnpackTabContent.ConfigureWindow(windowServices);
-        HashReviewerTabContent.ConfigureWindow(windowServices);
-        MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, windowServices);
-        LevelsTabContent.ConfigureNativePreview(_nativeGraphics, windowServices);
+        ArchiveExtractorTabContent.ConfigureWindow(CreateWorkflowServices("Archives"));
+        UnpackTabContent.ConfigureWindow(CreateWorkflowServices("Unpack"));
+        HashReviewerTabContent.ConfigureWindow(CreateWorkflowServices("HashReviewer"));
+        ArchiveExtractorTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
+        UnpackTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
+        HashReviewerTabContent.StatusAuthorityChanged = RefreshWorkflowStatus;
+        TextureTabContent.ConfigureStatus(CreateWorkflowServices("Textures"));
+        RleBitmapTabContent.ConfigureStatus(CreateWorkflowServices("RleBitmaps"));
+        AudioConverterTabContent.ConfigureStatus(CreateWorkflowServices("AudioConverter"));
+        VideoConverterTabContent.ConfigureStatus(CreateWorkflowServices("VideoConverter"));
+        ScriptDecompilerTabContent.ConfigureStatus(CreateWorkflowServices("ScriptDecompiler"));
+        var modelServices = CreateWorkflowServices("MeshConverter");
+        var levelServices = CreateWorkflowServices("Levels");
+        MeshConverterTabContent.ConfigureStatus(modelServices);
+        LevelsTabContent.ConfigureStatus(levelServices);
+        MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, modelServices);
+        LevelsTabContent.ConfigureNativePreview(_nativeGraphics, levelServices);
+        InitializeExploreWorkspace();
+        NavView.SelectionChanged += NavView_SelectionChanged;
+        NavView.SelectedItem = _exploreWorkspace!.SelectedNavigationItem;
 
         // Set window size and constraints. AppWindow.Resize takes PHYSICAL
         // pixels, so scale the logical default by the monitor DPI (otherwise
@@ -121,15 +144,15 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Creates the shared shell around the existing app-local browse and export controls.</summary>
     private void InitializeExploreWorkspace()
     {
-        _meshScan = new MeshTabScanSession(SetStatus, (summary, token) => ScanSummaryDialog.ShowIfNeeded(
+        _meshScan = new MeshTabScanSession((summary, token) => ScanSummaryDialog.ShowIfNeeded(
             ((FrameworkElement)Content).XamlRoot, summary.SupportedCount, [.. summary.UnsupportedFiles], token));
-        MeshConverterTabContent.ConfigureThumbnailCache(_thumbnailCache, ReportMeshBrowserFailure);
-        LevelsTabContent.ConfigureThumbnailCache(_thumbnailCache, ReportMeshBrowserFailure);
+        MeshConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
+        LevelsTabContent.ConfigureThumbnailCache(_thumbnailCache);
         MeshConverterTabContent.BindScanSession(_meshScan);
         LevelsTabContent.BindScanSession(_meshScan);
 
         AudioConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
-        AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache, ReportAudioBrowserFailure);
+        AudioConverterTabContent.ConfigureThumbnailCache(_thumbnailCache);
         VideoConverterTabContent.ConfigureMediaDecoders(_mediaDecoders);
         TextureTabContent.ConfigureThumbnailCache(_thumbnailCache);
         RleBitmapTabContent.ConfigureThumbnailCache(_thumbnailCache);
@@ -138,45 +161,44 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
                 TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
-                TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync),
+                TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync)
+                { BindStatus = TextureTabContent.ConfigureStatus },
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync,
                 RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync,
-                RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync),
+                RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync)
+                { BindStatus = RleBitmapTabContent.ConfigureStatus },
             ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync,
                 AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync,
-                AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync),
+                AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync)
+                { BindStatus = AudioConverterTabContent.ConfigureStatus },
             ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
                 VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
-                VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync),
+                VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync)
+                { BindStatus = VideoConverterTabContent.ConfigureStatus },
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync,
                 MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
-                MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource),
+                MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource)
+                { BindStatus = MeshConverterTabContent.ConfigureStatus },
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync,
-                LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, BindSource: LevelsTabContent.BindPreviewSource),
+                LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, BindSource: LevelsTabContent.BindPreviewSource)
+                { BindStatus = LevelsTabContent.ConfigureStatus },
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
+                { BindStatus = ScriptDecompilerTabContent.ConfigureStatus }
         }, ShowExploreDependencyTools);
         ExploreWorkspaceHost.Content = _exploreWorkspace.Shell;
         foreach (var item in _exploreWorkspace.Shell.NavigationItems)
         {
             ExploreNavigationItem.MenuItems.Add(item);
         }
-        NavView.SelectedItem = _exploreWorkspace.SelectedNavigationItem;
+        _exploreWorkspace.Shell.EffectivePresentationChanged += OnExplorePresentationChanged;
+        _exploreWorkspace.Shell.NavigationSelectionChanged += OnExploreNavigationChanged;
         GlobalPreferencesHost.Content = _exploreWorkspace.PreferencesContent;
         Canvas.SetZIndex(GlobalPreferencesHost, 20);
         Canvas.SetZIndex(SettingsDrawer, 30);
         NativeContentGrid.Loaded += OnExploreLoaded;
     }
-
-    /// <summary>Reports browser preparation failures through this window's existing localized status.</summary>
-    private void ReportMeshBrowserFailure(Exception error) =>
-        SetStatus(Localization.Language.Catalog.Format("MeshBrowser.Failed", error.Message));
-
-    /// <summary>Reports Audio presentation failures through the existing window status owner.</summary>
-    /// <param name="error">The original browser, preference or cache failure.</param>
-    private void ReportAudioBrowserFailure(Exception error) =>
-        SetStatus(Localization.Language.Catalog.Format("AudioBrowser.Failed", error.Message));
 
     /// <summary>Loads portable global preferences and any startup source once the window's visual root is ready.</summary>
     private async void OnExploreLoaded(object sender, RoutedEventArgs args)
@@ -218,6 +240,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     {
         NativeContentGrid.Loaded -= OnExploreLoaded;
         NavView.SelectionChanged -= NavView_SelectionChanged;
+        if (_exploreWorkspace is { } workspace)
+        {
+            workspace.Shell.EffectivePresentationChanged -= OnExplorePresentationChanged;
+            workspace.Shell.NavigationSelectionChanged -= OnExploreNavigationChanged;
+        }
         List<Exception> failures = [];
         var shellDisposal = _shellActions.DisposeAsync();
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
@@ -345,41 +372,93 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Selects Explore or an independent tool without unloading retained native previews.</summary>
     private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (_windowLifetime?.IsClosing == true || _exploreWorkspace is null || args.SelectedItem is not NavigationViewItem)
+        if (_synchronizingNavigation || _windowLifetime?.IsClosing == true || _exploreWorkspace is null ||
+            args.SelectedItem is not NavigationViewItem item)
         {
             return;
         }
 
-        SettingsDrawer.Visibility = Visibility.Collapsed;
-        _exploreWorkspace.TrySelectNavigation(args.SelectedItem);
-        GlobalPreferencesHost.Visibility = args.SelectedItem is NavigationViewItem { Tag: "Settings" }
-            ? Visibility.Visible : Visibility.Collapsed;
-        UpdateWorkspaceVisibility();
-        SetStatus("");
+        var explore = ReferenceEquals(item, ExploreNavigationItem) || _exploreWorkspace.IsNavigationItem(item);
+        if (!explore && item.Tag is not ("Settings" or "Archives" or "Unpack" or "HashReviewer")) { return; }
+
+        try
+        {
+            if (explore && !ReferenceEquals(item, ExploreNavigationItem) && !_exploreWorkspace.TrySelectNavigation(item))
+            {
+                SynchronizeNavigation(_presentedNavigation);
+                return;
+            }
+            SettingsDrawer.Visibility = Visibility.Collapsed;
+            _workflowStatus.SetWindowMessage(null);
+            ApplyWorkspacePresentation(item, explore);
+            _presentedNavigation = explore ? _exploreWorkspace.SelectedNavigationItem : item;
+            SynchronizeNavigation(_presentedNavigation);
+        }
+        catch (Exception error)
+        {
+            // Do not assign a requested pane after a failed native presentation transition.
+            _workflowStatus.SetActivePane(null);
+            ReportShellActionFailure(error);
+        }
     }
 
-    /// <summary>Shows global preferences as their own page while keeping native views alive in the visual tree.</summary>
-    private void UpdateWorkspaceVisibility()
+    /// <summary>Applies a host transition before projecting the successfully presented workflow.</summary>
+    /// <param name="item">The admitted navigation destination, never used as a background callback's status authority.</param>
+    /// <param name="explore">Whether the existing Explore shell owns the requested destination.</param>
+    private void ApplyWorkspacePresentation(NavigationViewItem item, bool explore)
     {
-        var tag = GlobalPreferencesHost.Visibility == Visibility.Visible
-            ? null : (NavView.SelectedItem as NavigationViewItem)?.Tag as string;
-        var explore = GlobalPreferencesHost.Visibility != Visibility.Visible &&
-            (tag == "Explore" || _exploreWorkspace?.IsNavigationItem(NavView.SelectedItem) == true);
-        ExploreWorkspaceHost.Visibility = explore ? Visibility.Visible : Visibility.Collapsed;
+        var workspace = _exploreWorkspace!;
+        if (!explore) { workspace.Shell.SetHostActive(false); }
+        var tag = item.Tag as string;
+        GlobalPreferencesHost.Visibility = tag == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         ArchiveExtractorTabContent.Visibility = tag == "Archives" ? Visibility.Visible : Visibility.Collapsed;
         UnpackTabContent.Visibility = tag == "Unpack" ? Visibility.Visible : Visibility.Collapsed;
         HashReviewerTabContent.Visibility = tag == "HashReviewer" ? Visibility.Visible : Visibility.Collapsed;
+        ExploreWorkspaceHost.Visibility = explore ? Visibility.Visible : Visibility.Collapsed;
+        if (explore)
+        {
+            workspace.Shell.SetHostActive(true);
+            _workflowStatus.SetActivePane(workspace.Shell.EffectivePresentation?.PaneId);
+        }
+        else
+        {
+            _workflowStatus.SetActivePane(tag == "Settings" ? null : tag);
+        }
+    }
+
+    /// <summary>Projects Shared's settled Explore presentation without interpreting requested navigation or native visibility.</summary>
+    /// <param name="sender">The persistent Explore shell.</param>
+    /// <param name="args">A settled-presentation change, including host deactivation.</param>
+    private void OnExplorePresentationChanged(object? sender, EventArgs args) =>
+        _workflowStatus.SetActivePane(_exploreWorkspace?.Shell.EffectivePresentation?.PaneId);
+
+    /// <summary>Synchronizes route navigation only while the existing Explore host is actually active.</summary>
+    /// <param name="sender">The shared route owner.</param>
+    /// <param name="args">The registered route-selection change.</param>
+    private void OnExploreNavigationChanged(object? sender, EventArgs args)
+    {
+        if (_exploreWorkspace is { Shell.IsHostActive: true } workspace)
+        {
+            _presentedNavigation = workspace.SelectedNavigationItem;
+            SynchronizeNavigation(_presentedNavigation);
+        }
+    }
+
+    /// <summary>Updates the native sidebar without recursively admitting a second host transition.</summary>
+    /// <param name="item">The last successful destination or its shared remembered route.</param>
+    private void SynchronizeNavigation(NavigationViewItem? item)
+    {
+        if (item is null || ReferenceEquals(NavView.SelectedItem, item)) { return; }
+        _synchronizingNavigation = true;
+        try { NavView.SelectedItem = item; }
+        finally { _synchronizingNavigation = false; }
     }
 
     /// <summary>
     ///     Switch to the tab carrying <paramref name="tag" />, for cross-tab
     ///     affordances ("N level(s) are in the Levels tab").
     /// </summary>
-    /// <remarks>
-    ///     Callers that want a status line must set it AFTER this returns:
-    ///     <see cref="NavView_SelectionChanged" /> clears the status bar on every
-    ///     switch.
-    /// </remarks>
+    /// <remarks>Each destination restores its own retained status through the shared presentation owner.</remarks>
     public void SelectTab(string tag)
     {
         if (_windowLifetime?.IsClosing == true)
@@ -388,8 +467,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         if (_exploreWorkspace?.Select(tag) == true)
         {
+            _workflowStatus.SetWindowMessage(null);
             ExploreNavigationItem.IsExpanded = true;
             NavView.SelectedItem = _exploreWorkspace.SelectedNavigationItem;
+            ApplyWorkspacePresentation(_exploreWorkspace.SelectedNavigationItem, true);
+            _presentedNavigation = _exploreWorkspace.SelectedNavigationItem;
             return;
         }
 
@@ -405,18 +487,61 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
 
-    /// <summary>Publishes a display message that can be reformatted while the workspace remains open.</summary>
+    /// <summary>Publishes an explicit window-owned message independently of any active workflow.</summary>
     /// <param name="key">The invariant resource key.</param>
     /// <param name="arguments">Values retained for the displayed message.</param>
     internal void SetLocalizedStatus(string key, params object?[] arguments) =>
-        LiveText.Bind(GlobalStatusTextBlock, TextBlock.TextProperty, key, arguments);
+        _workflowStatus.SetWindowMessage(WorkflowStatusMessage.Resource(key, arguments));
 
     /// <summary>Publishes exact raw status or clears it, retiring any former live localized message.</summary>
     /// <param name="message">The unchanged source or diagnostic text; an empty string clears status.</param>
     public void SetStatus(string message)
     {
-        Localization.SetRaw(GlobalStatusTextBlock, TextBlock.TextProperty, message);
+        _workflowStatus.SetWindowMessage(WorkflowStatusMessage.Raw(message));
     }
+
+    /// <summary>Captures an immutable workflow authority while borrowing this window's existing native services.</summary>
+    /// <param name="paneId">The invariant registered workflow, independent of active navigation.</param>
+    /// <param name="isCurrent">Optional captured input/source/request validity; null means the existing window lifetime.</param>
+    /// <returns>Shared services retaining the captured reporter without acquiring another window or source.</returns>
+    /// <exception cref="ArgumentException">The pane identity is blank or has not been registered.</exception>
+    internal ScopedWindowWorkflowServices CreateWorkflowServices(string paneId, Func<bool>? isCurrent = null) =>
+        new(_windowServices, _workflowStatus.CreateReporter(paneId, isCurrent ?? (() => true)),
+            ReportWorkflowDiagnostic, error => WorkflowStatusMessage.Resource("Status.WindowOperationFailed", error.Message));
+
+    /// <summary>Prunes only expired captured messages after existing source or independent input authority changes.</summary>
+    internal void RefreshWorkflowStatus() => _workflowStatus.RefreshValidity();
+
+    /// <summary>Clears the deliberate window override when a new source command is admitted, retaining pane results.</summary>
+    internal void ClearWindowStatus() => _workflowStatus.SetWindowMessage(null);
+
+    /// <summary>Serializes status publication through the existing UI dispatcher without starting another task or thread.</summary>
+    /// <param name="action">The captured controller action.</param>
+    private void DispatchStatus(Action action)
+    {
+        if (DispatcherQueue.HasThreadAccess) { action(); }
+        else { DispatcherQueue.TryEnqueue(() => action()); }
+    }
+
+    /// <summary>Formats the selected retained raw or keyed message without changing navigation, source or progress.</summary>
+    /// <param name="message">The controller's settled message, or null when no valid pane/window message applies.</param>
+    private void PresentStatus(WorkflowStatusMessage? message)
+    {
+        if (message?.ResourceKey is { } key)
+        {
+            Localization.Bind(GlobalStatusTextBlock, TextBlock.TextProperty, key, message.Arguments.ToArray());
+        }
+        else
+        {
+            Localization.SetRaw(GlobalStatusTextBlock, TextBlock.TextProperty, message?.Text ?? string.Empty);
+        }
+    }
+
+    /// <summary>Records original failures even when their captured workflow is inactive or no longer authoritative.</summary>
+    /// <param name="workflow">The invariant diagnostic workflow identifier.</param>
+    /// <param name="error">The unchanged original exception.</param>
+    private static void ReportWorkflowDiagnostic(string workflow, Exception error) =>
+        System.Diagnostics.Trace.TraceError("{0}: {1}", workflow, error);
 
     /// <summary>
     ///     Reflects the displayed <see cref="GlobalProgress" /> operation in the

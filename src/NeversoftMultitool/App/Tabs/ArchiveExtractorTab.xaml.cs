@@ -31,7 +31,12 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private readonly HashSet<RetainedArchiveExtractionLease> _archiveJobs = [];
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private LocalizationController? _localization;
-    private IWindowWorkflowServices? _window;
+    private ScopedWindowWorkflowServices? _window;
+    private ScopedWindowWorkflowServices? _openStatus;
+    private ScopedWindowWorkflowServices? _outputStatus;
+    private ScopedWindowWorkflowServices? _extractionStatus;
+    private long _openStatusRevision;
+    private long _extractionStatusRevision;
     private IGlobalProgressScope? _activeProgress;
     private string _activeArchiveType = "";
     private RetainedArchiveInput? _selectedInput;
@@ -54,10 +59,16 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     {
         InitializeComponent();
         FilesListView.ItemsSource = _files;
-        _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
-        _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
-        _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
+        _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
+            error => ReportFailure(_openStatus, error));
+        _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
+            error => ReportFailure(_outputStatus, error));
+        _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
+            error => ReportFailure(_extractionStatus, error));
     }
+
+    /// <summary>Requests reevaluation of retained pane messages after input or request authority changes.</summary>
+    internal Action? StatusAuthorityChanged { get; set; }
 
     /// <summary>Borrows the existing window's picker, status and language services before this pane is activated.</summary>
     /// <param name="window">Services retained by the window that owns this pane and its pending picker requests.</param>
@@ -65,7 +76,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <exception cref="ObjectDisposedException">The pane has begun shutdown.</exception>
     /// <exception cref="InvalidOperationException">The pane was already attached to another window service.</exception>
     /// <remarks>Repeated configuration with the same service is harmless; no window or controller ownership transfers.</remarks>
-    internal void ConfigureWindow(IWindowWorkflowServices window)
+    internal void ConfigureWindow(ScopedWindowWorkflowServices window)
     {
         ArgumentNullException.ThrowIfNull(window);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -86,7 +97,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
 
     /// <summary>Gets the configured native owner without looking up an application's active window.</summary>
     /// <exception cref="InvalidOperationException">The window has not configured this pane before a picker request.</exception>
-    private IWindowWorkflowServices WindowServices => _window
+    private ScopedWindowWorkflowServices WindowServices => _window
         ?? throw new InvalidOperationException("The archive pane requires its owning window services.");
 
     /// <summary>Refreshes retained archive presentation after the window changes its display language.</summary>
@@ -115,15 +126,32 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <summary>Tracks the archive picker and its complete listing continuation.</summary>
     private async void OpenArchiveButton_Click(object sender, RoutedEventArgs e)
     {
-        await _openAction.RunAsync(OpenArchiveAsync);
+        if (_disposed || _openAction.IsBusy)
+        {
+            return;
+        }
+        var sourceRevision = _sourceRevision;
+        var requestRevision = ++_openStatusRevision;
+        // Request identity outlives cancellation and successful publication for retirement diagnostics.
+        var requestStatus = WindowServices.WithStatusAuthority(() => !_disposed &&
+            requestRevision == _openStatusRevision, token: CancellationToken.None);
+        var status = requestStatus.WithStatusAuthority(() => IsCurrentSource(sourceRevision), token: CancellationToken.None);
+        _openStatus = status;
+        await _openAction.RunAsync(() =>
+        {
+            StatusAuthorityChanged?.Invoke();
+            return OpenArchiveAsync(status, requestStatus);
+        });
     }
 
     /// <summary>Loads only the current selected path without blocking the UI or borrowing Explore's source.</summary>
     /// <returns>Completion after the picker, listing and conditional publication settle.</returns>
-    private async Task OpenArchiveAsync()
+    /// <param name="status">Immutable authority captured before this picker and listing request.</param>
+    /// <param name="cleanupStatus">The same open request's authority, retained after its successful source publication.</param>
+    private async Task OpenArchiveAsync(ScopedWindowWorkflowServices status, ScopedWindowWorkflowServices cleanupStatus)
     {
         var revision = _sourceRevision;
-        var path = await WindowServices.PickFileAsync(ArchiveExtractorRoute.PickerExtensions);
+        var path = await status.PickFileAsync(ArchiveExtractorRoute.PickerExtensions);
         if (path is null || !IsCurrentSource(revision))
         {
             return;
@@ -175,11 +203,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 {
                     if (error.ResourceKey is { } key)
                     {
-                        WindowServices.SetStatusResource(key, error.Arguments.ToArray());
+                        status.SetStatusResource(key, error.Arguments.ToArray());
                     }
                     else
                     {
-                        WindowServices.SetStatus(error.Text!);
+                        status.SetStatus(error.Text!);
                     }
                     return;
                 }
@@ -210,6 +238,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 ArchiveInfoCard.Visibility = Visibility.Visible;
                 EmptyStatePanel.Visibility = Visibility.Collapsed;
                 FileListCard.Visibility = Visibility.Visible;
+                StatusAuthorityChanged?.Invoke();
             }, CancellationToken.None);
         }
         catch (Exception error)
@@ -218,11 +247,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             {
                 if (error is NotSupportedException or FileNotFoundException)
                 {
-                    _window?.SetStatus(error.Message);
+                    status.SetStatus(error.Message);
                 }
                 else
                 {
-                    _window?.SetStatusResource("Status.ArchiveLoadFailed", error.Message);
+                    status.SetStatusResource("Status.ArchiveLoadFailed", error.Message);
                 }
             }
         }
@@ -232,7 +261,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             {
                 _archiveInputs.Add(input);
             }
-            await RetireUnusedArchiveInputsAsync();
+            await RetireUnusedArchiveInputsAsync(cleanupStatus);
             if (IsCurrentSource(revision))
             {
                 _loading = false;
@@ -413,11 +442,21 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <summary>Retains the output picker until completion and rejects a choice superseded by a new input.</summary>
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
+        if (_disposed || _outputAction.IsBusy)
+        {
+            return;
+        }
+        var inputRevision = _sourceRevision;
+        var status = WindowServices.WithStatusAuthority(() => IsCurrentSource(inputRevision), token: CancellationToken.None);
+        _outputStatus = status;
         await _outputAction.RunAsync(async () =>
         {
             var sourceRevision = _sourceRevision;
             var outputRevision = ++_outputRevision;
-            var path = await WindowServices.PickFolderAsync();
+            var requestStatus = status.WithStatusAuthority(() => outputRevision == _outputRevision, token: CancellationToken.None);
+            _outputStatus = requestStatus;
+            StatusAuthorityChanged?.Invoke();
+            var path = await requestStatus.PickFolderAsync();
             if (path is null || !IsCurrentSource(sourceRevision) || outputRevision != _outputRevision)
             {
                 return;
@@ -447,17 +486,27 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <summary>Admits and drains one captured extraction, including result publication and source-handle closure.</summary>
     private async void ExtractButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_disposed || _loading || _openAction.IsBusy || _outputAction.IsBusy || _format is null
+        if (_disposed || _loading || _openAction.IsBusy || _outputAction.IsBusy || _extraction.IsBusy || _format is null
             || _files.Count == 0 || string.IsNullOrEmpty(_outputDir))
         {
             return;
         }
-        await _extraction.RunAsync(ExtractAsync);
+        var sourceRevision = _sourceRevision;
+        var requestRevision = ++_extractionStatusRevision;
+        var status = WindowServices.WithStatusAuthority(() => IsCurrentSource(sourceRevision) &&
+            requestRevision == _extractionStatusRevision, token: CancellationToken.None);
+        _extractionStatus = status;
+        await _extraction.RunAsync(() =>
+        {
+            StatusAuthorityChanged?.Invoke();
+            return ExtractAsync(status);
+        });
     }
 
     /// <summary>Runs the common operation against captured original rows and suppresses obsolete UI callbacks.</summary>
     /// <returns>Completion after the extractor closes inputs, progress stops and the original token is disposed.</returns>
-    private async Task ExtractAsync()
+    /// <param name="status">Captured request authority whose terminal message survives job-counter cleanup.</param>
+    private async Task ExtractAsync(ScopedWindowWorkflowServices status)
     {
         var sourceRevision = _sourceRevision;
         var jobRevision = ++_jobRevision;
@@ -501,7 +550,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     {
                         return;
                     }
-                    progress.ApplyLive((index, status) => rows[index].Status = status,
+                    progress.ApplyLive((index, state) => rows[index].Status = state,
                         value => ExtractionProgress.Value = value);
                 });
             }, archiveJob);
@@ -509,7 +558,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             succeeded = true;
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                _window?.SetStatusResource("Status.ArchiveExtractionCompleted",
+                status.SetStatusResource("Status.ArchiveExtractionCompleted",
                     rows.Length, stopwatch.Elapsed.TotalSeconds);
             }
         }
@@ -517,14 +566,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                _window?.SetStatusResource("Status.ArchiveExtractionCancelled");
+                status.SetStatusResource("Status.ArchiveExtractionCancelled");
             }
         }
         catch (Exception error)
         {
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                ReportFailure(error);
+                ReportFailure(status, error);
             }
             else
             {
@@ -537,11 +586,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             _activeArchiveType = "";
             try
             {
-                progress.Complete(succeeded, (index, status) =>
+                progress.Complete(succeeded, (index, state) =>
                 {
                     if (IsCurrentJob(sourceRevision, jobRevision))
                     {
-                        rows[index].Status = status;
+                        rows[index].Status = state;
                     }
                 }, value =>
                 {
@@ -570,7 +619,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                         {
                             // A released root cannot retry retirement now owned by this final child.
                             // Keep the child in _archiveJobs for the next explicit shutdown attempt.
-                            ReportFailure(error);
+                            ReportFailure(status, error);
                             Trace.TraceError("Archive job retirement failed: {0}", error);
                         }
                     }
@@ -590,13 +639,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <summary>Requests cancellation without releasing job ownership or disposing a token still used by the worker.</summary>
     private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
+        var status = _extractionStatus;
         try
         {
             _cts?.Cancel();
         }
         catch (Exception error)
         {
-            ReportFailure(error);
+            ReportFailure(status, error);
         }
         UpdateUiState();
     }
@@ -614,17 +664,20 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         => IsCurrentSource(sourceRevision) && jobRevision == _jobRevision;
 
     /// <summary>Reports an admitted action failure only while the pane can still present it.</summary>
+    /// <param name="status">The immutable authority of the original request, never a newly rebound source scope.</param>
     /// <param name="error">The original picker, dispatch or callback failure.</param>
-    private void ReportFailure(Exception error)
+    private void ReportFailure(ScopedWindowWorkflowServices? status, Exception error)
     {
+        Trace.TraceError("Archive pane operation failed: {0}", error);
         if (!_disposed)
         {
-            _window?.SetStatusResource("Status.ArchiveOperationFailed", error.Message);
+            status?.SetStatusResource("Status.ArchiveOperationFailed", error.Message);
         }
     }
 
     /// <summary>Retires replaced and unpublished archive roots while keeping failed handles available for retry.</summary>
-    private async Task RetireUnusedArchiveInputsAsync()
+    /// <param name="status">Status captured by the request that produced these retired roots.</param>
+    private async Task RetireUnusedArchiveInputsAsync(ScopedWindowWorkflowServices status)
     {
         foreach (var input in _archiveInputs.Where(input => !ReferenceEquals(input, _selectedInput)).ToArray())
         {
@@ -635,7 +688,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             }
             catch (Exception error)
             {
-                ReportFailure(error);
+                ReportFailure(status, error);
                 Trace.TraceError("Archive input retirement failed: {0}", error);
             }
         }
@@ -658,6 +711,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             ++_sourceRevision;
             ++_outputRevision;
             ++_jobRevision;
+            StatusAuthorityChanged?.Invoke();
             IsEnabled = false;
             _ = CompleteShutdownAsync(completion);
         }

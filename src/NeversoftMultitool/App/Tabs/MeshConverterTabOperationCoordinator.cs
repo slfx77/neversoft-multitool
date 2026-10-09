@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -9,19 +10,32 @@ namespace NeversoftMultitool;
 ///     Batch/render work and animated exports use the same generation stream so
 ///     callbacks from either controller cannot overwrite a newer operation.
 /// </summary>
+/// <param name="progressBar">The existing pane progress display.</param>
+/// <param name="convertButton">The existing conversion command.</param>
+/// <param name="cancelButton">The existing cancellation command.</param>
+/// <param name="captureStatus">Returns the immutable scope captured at complete export-action admission.</param>
 internal sealed class MeshConverterTabOperationCoordinator(
     ProgressBar progressBar,
     Button convertButton,
-    Button cancelButton) : IDisposable
+    Button cancelButton,
+    Func<ScopedWindowWorkflowServices> captureStatus) : IDisposable
 {
     private readonly OperationCoordinator _operations = new();
+    private Operation? _latestStatusOperation;
+    private bool _disposed;
 
+    /// <summary>Begins the existing operation and retains its status through completion until a successor replaces it.</summary>
+    /// <param name="label">The original global-progress label.</param>
+    /// <param name="indeterminate">Whether processing has not yet supplied a measurable total.</param>
+    /// <returns>The existing cancellation/progress lease with immutable status authority.</returns>
     public Operation Begin(string label, bool indeterminate = false)
     {
+        var status = captureStatus();
         var lease = _operations.Begin();
         var progressScope = GlobalProgress.Begin(label, indeterminate);
         var cancellationRegistration = lease.Token.Register(progressScope.Dispose);
-        var operation = new Operation(this, lease, progressScope, cancellationRegistration);
+        var operation = new Operation(this, lease, progressScope, cancellationRegistration, status);
+        _latestStatusOperation = operation;
 
         lease.TryApply(() =>
         {
@@ -38,17 +52,26 @@ internal sealed class MeshConverterTabOperationCoordinator(
     /// <summary>Cancels only the operation currently represented by the button.</summary>
     public bool CancelCurrent()
     {
+        var operation = _latestStatusOperation;
         var cancelled = _operations.CancelCurrent();
         if (cancelled == null)
         {
             return false;
         }
 
-        cancelled.TryApply(() => MainWindow.Instance?.SetStatus("Operation cancelled"));
+        if (operation is not null && ReferenceEquals(operation.Lease, cancelled))
+        {
+            operation.SetStatus("Operation cancelled");
+        }
         return true;
     }
 
-    public void Dispose() => _operations.Dispose();
+    /// <summary>Closes operation admission and invalidates queued or retained status before cancellation callbacks run.</summary>
+    public void Dispose()
+    {
+        _disposed = true;
+        _operations.Dispose();
+    }
 
     private bool SetProgress(Operation operation, double value, Action? additionalMutation) =>
         operation.Lease.TryApply(() =>
@@ -74,17 +97,22 @@ internal sealed class MeshConverterTabOperationCoordinator(
     {
         private readonly MeshConverterTabOperationCoordinator _owner;
         private int _completionStarted;
+        private readonly ScopedWindowWorkflowServices _status;
 
         internal Operation(
             MeshConverterTabOperationCoordinator owner,
             OperationCoordinator.OperationLease lease,
             IGlobalProgressScope progressScope,
-            CancellationTokenRegistration cancellationRegistration)
+            CancellationTokenRegistration cancellationRegistration,
+            ScopedWindowWorkflowServices status)
         {
             _owner = owner;
             Lease = lease;
             ProgressScope = progressScope;
             CancellationRegistration = cancellationRegistration;
+            // Completion and cancellation retain terminal status until another operation supersedes this identity.
+            _status = status.WithStatusAuthority(() => !owner._disposed &&
+                ReferenceEquals(owner._latestStatusOperation, this), CancellationToken.None);
         }
 
         internal OperationCoordinator.OperationLease Lease { get; }
@@ -102,7 +130,7 @@ internal sealed class MeshConverterTabOperationCoordinator(
             _owner.SetProgress(this, value, additionalMutation);
 
         public void SetStatus(string status) =>
-            Lease.TryApply(() => MainWindow.Instance?.SetStatus(status));
+            Lease.TryApply(() => _status.SetStatus(status));
 
         /// <summary>
         ///     Publishes a successful terminal status only if cancellation has
@@ -110,7 +138,7 @@ internal sealed class MeshConverterTabOperationCoordinator(
         ///     coordinator mutation, closing the final check-to-publish race.
         /// </summary>
         public bool TrySetSuccessStatus(string status)
-            => Lease.TryApplyUnlessCancellationRequested(() => MainWindow.Instance?.SetStatus(status));
+            => Lease.TryApplyUnlessCancellationRequested(() => _status.SetStatus(status));
 
         public void Complete()
         {
