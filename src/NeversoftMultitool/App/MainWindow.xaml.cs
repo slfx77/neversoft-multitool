@@ -72,6 +72,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             SetStatus, SetLocalizedStatus,
             static (workflow, error) => System.Diagnostics.Trace.TraceError("{0}: {1}", workflow, error));
         MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, nativeServices);
+        LevelsTabContent.ConfigureNativePreview(_nativeGraphics, nativeServices);
 
         // Set window size and constraints. AppWindow.Resize takes PHYSICAL
         // pixels, so scale the logical default by the monitor DPI (otherwise
@@ -110,7 +111,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
         _windowLifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(this, ApplicationFrame,
             DisposeWindowOwnersAsync, ReportShutdownFailure,
-            () => MeshConverterTabContent.NativeResourcesRetired && _nativeGraphics is null);
+            () => MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired && _nativeGraphics is null);
 
     }
 
@@ -148,7 +149,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
                 MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource),
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync,
-                LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync),
+                LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, BindSource: LevelsTabContent.BindPreviewSource),
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
@@ -280,7 +281,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         try { await levelDisposal; }
         catch (Exception exception) { failures.Add(exception); }
-        if (MeshConverterTabContent.NativeResourcesRetired)
+        if (MeshConverterTabContent.NativeResourcesRetired && LevelsTabContent.NativeResourcesRetired)
         {
             try { _nativeGraphics?.Dispose(); _nativeGraphics = null; }
             catch (Exception exception) { failures.Add(exception); }

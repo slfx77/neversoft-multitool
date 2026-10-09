@@ -1,3 +1,5 @@
+using Slfx77.Multitool.WinUI.Direct3D12;
+using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.WinUI.Layout;
@@ -65,6 +67,9 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Exception? _browserDisposalFailure;
     private Action<Exception>? _browserFailure;
     private MeshConverterTabPreview? _preview;
+    private readonly PanelCollapseController _filePanel;
+    private readonly long _previewVisibilityToken;
+    private BrowserSnapshot? _previewSnapshot;
 
     /// <summary>Set while the projection change is refilling the direction picker.</summary>
     private bool _refillingDirections;
@@ -78,7 +83,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     public LevelsTab()
     {
         InitializeComponent();
-        _preview = new MeshConverterTabPreview(ModelViewer);
+        _previewVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty,
+            static (owner, _) => ((LevelsTab)owner).UpdatePreviewActivity());
         _browser = new MeshBrowserPresentation(LevelsGallery, LevelsSearchToolbar, LevelsCacheActions,
             FilesTableHost, "Levels", ReportBrowserFailure);
         _browser.PreviewRequested += Browser_PreviewRequested;
@@ -102,7 +108,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         InitialiseProjectionPickers();
 
         // Kept alive by their Click subscriptions on the panel buttons.
-        _ = new PanelCollapseController(
+        _filePanel = new PanelCollapseController(
             FileListColumn, LeftSplitter, LeftPanelContent, LeftCollapsedStrip,
             CollapseLeftPanelButton, ExpandLeftPanelButton);
         _ = new PanelCollapseController(
@@ -116,6 +122,59 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     }
 
     private MeshConverterTabPreview Preview => _preview!;
+
+    /// <summary>Injects Shared native world presentation without adding another browser or source owner.</summary>
+    internal void ConfigureNativePreview(Direct3D12Graphics graphics, IWindowWorkflowServices window)
+    {
+        if (_preview is not null)
+        {
+            throw new InvalidOperationException("Level preview is already configured.");
+        }
+        _preview = new MeshConverterTabPreview(ModelViewer, NativeLevelHost, NativeLevelSettings,
+            graphics, window, () => _previewSnapshot, RevealPreviewSource);
+        _preview.PreviewChanged += OnPreviewChanged;
+        UpdatePreviewActivity();
+    }
+
+    /// <summary>Borrows the same window snapshot even when Models already populated the shared catalog.</summary>
+    internal void BindPreviewSource(BrowserSnapshot? snapshot, bool _) => _previewSnapshot = snapshot;
+
+    /// <summary>Reports whether the window can release its graphics after this pane's native work drains.</summary>
+    internal bool NativeResourcesRetired => _preview?.NativeResourcesRetired != false;
+
+    /// <summary>Reveals the selected source without changing export checks or reloading the viewport.</summary>
+    private void RevealPreviewSource(MeshFileEntry entry)
+    {
+        if (_disposed || _previewSnapshot is null || _previewSnapshot.CancellationToken.IsCancellationRequested ||
+            !ReferenceEquals(_browser.SelectedEntry, entry) || !_items.Any(item => ReferenceEquals(item, entry)))
+        {
+            return;
+        }
+        _filePanel.SetCollapsed(false);
+        _browser.Reveal(entry);
+    }
+
+    /// <summary>Stops hidden native presentation while retaining the pane's source and camera.</summary>
+    private void UpdatePreviewActivity() =>
+        _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible && !ShowingTwoDimensional);
+
+    /// <summary>Refreshes native visibility and export readiness after adoption or deferred fallback.</summary>
+    private void OnPreviewChanged(object? sender, EventArgs args)
+    {
+        UpdatePreviewSurfaces();
+        UpdateRenderButtons();
+    }
+
+    /// <summary>Shows only the selected retained surface and its applicable camera controls.</summary>
+    private void UpdatePreviewSurfaces()
+    {
+        var native = _preview?.IsWorldPreview == true;
+        ModelViewer.Visibility = ShowingTwoDimensional || native ? Visibility.Collapsed : Visibility.Visible;
+        NativeLevelHost.Visibility = !ShowingTwoDimensional && native ? Visibility.Visible : Visibility.Collapsed;
+        NativeLevelSettings.Visibility = !ShowingTwoDimensional && native ? Visibility.Visible : Visibility.Collapsed;
+        UpdatePreviewActivity();
+    }
+
 
     /// <summary>Borrows the window's bounded thumbnail cache for level artwork.</summary>
     /// <param name="cache">The application cache retained until browser retirement completes.</param>
@@ -174,6 +233,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Clears stale browsing previews when the window publishes another source.</summary>
     internal async Task ResetExploreAsync()
     {
+        _previewSnapshot = null;
         _resettingBrowser = true;
         _browserGeneration++;
         _previewGeneration++;
@@ -224,6 +284,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _disposeTask = completion.Task;
             _disposed = true;
+            UnregisterPropertyChangedCallback(VisibilityProperty, _previewVisibilityToken);
+            if (_preview is not null)
+            {
+                _preview.PreviewChanged -= OnPreviewChanged;
+            }
             _browserGeneration++;
             _previewGeneration++;
             _ = CompleteDisposalAsync(completion);
@@ -389,6 +454,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task LoadScanAsync(string path, bool archive, BrowserSnapshot? snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
+        _previewSnapshot = snapshot;
         if (_disposed)
         {
             return;
@@ -606,7 +672,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        var hasGlb = ModelViewer.LastGlbBytes is { Length: > 0 };
+        var hasGlb = _preview?.HasPreview == true || ModelViewer.LastGlbBytes is { Length: > 0 };
         var checkedCount = _items.Count(i => i is { IsChecked: true, IsGbcLevel: false });
         RenderPngButton.IsEnabled = available && (hasGlb || checkedCount > 0);
         RenderPngButton.Content = "Export render as PNG...";
@@ -805,7 +871,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var twoD = ShowingTwoDimensional;
         LayerCombo.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
         ImageViewer.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
-        ModelViewer.Visibility = twoD ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePreviewSurfaces();
 
         if (twoD)
         {
@@ -814,7 +880,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
         else
         {
-            ModelViewer.Focus(FocusState.Programmatic);
+            if (_preview?.IsWorldPreview == true)
+            {
+                NativeLevelHost.Focus(FocusState.Programmatic);
+            }
+            else
+            {
+                ModelViewer.Focus(FocusState.Programmatic);
+            }
         }
 
         UpdateRenderButtons();
@@ -1329,7 +1402,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entry.FileName)
                    + view.StemSuffix;
-        var previewGlb = ReferenceEquals(entry, selected) ? ModelViewer.LastGlbBytes : null;
+        var previewGlb = ReferenceEquals(entry, selected) && _preview is not null
+            ? await _preview.GetCaptureGlbAsync() : null;
+        if (_disposed)
+        {
+            return;
+        }
         var requiresEntryRebuild = MeshGuiRenderPolicy.RequiresEntryRebuild(
             entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
             entry.SupportsExplicitXbxSkeleton, entry.HasSupportedCollisionOverlayCompanion);
@@ -1386,7 +1464,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var operation = _operationCoordinator.Begin("Exporting PNG", indeterminate: true);
             try
             {
-                await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget), operation.Token);
+                await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget, operation.Token), operation.Token);
                 operation.TrySetSuccessStatus($"Wrote {gbc.Width} x {gbc.Height} px -> {Path.GetFileName(gbcTarget)}");
             }
             catch (OperationCanceledException) when (operation.Token.IsCancellationRequested)

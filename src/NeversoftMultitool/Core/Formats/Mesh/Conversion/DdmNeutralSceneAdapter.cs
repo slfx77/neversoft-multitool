@@ -43,14 +43,31 @@ internal static class DdmNeutralSceneAdapter
         return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken);
     }
 
+    /// <summary>Copies explicitly supported placed DDM content for the shared world presenter without changing model/export admission.</summary>
+    /// <param name="document">The fully parsed level, retaining original hierarchy and reused mesh indices.</param>
+    /// <param name="sourceIdentity">The exact caller-retained source occurrence, never a display-name lookup.</param>
+    /// <param name="scene">The complete immutable native scene when every required capability is supported.</param>
+    /// <param name="unsupportedReason">The explicit reason to retain the compatibility viewer.</param>
+    /// <param name="cancellationToken">Cancels capability checks and bounded source copying.</param>
+    /// <returns>True only for a complete supported placed-DDM scene.</returns>
+    internal static bool TryAdaptForNativeWorld(ModelDocument document, string sourceIdentity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+        return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken,
+            forPlacedWorld: true);
+    }
+
     /// <summary>Copies one admitted scene, smoothing only direct-preview copies while preserving the export boundary.</summary>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
-        out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken)
+        out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken,
+        bool forPlacedWorld = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
-        unsupportedReason = UnsupportedReason(document, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, forPlacedWorld, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null)
         {
@@ -58,7 +75,7 @@ internal static class DdmNeutralSceneAdapter
         }
         if (forNativePreview)
         {
-            unsupportedReason = NativePreviewUnsupportedReason(document, cancellationToken);
+            unsupportedReason = NativePreviewUnsupportedReason(document, forPlacedWorld, cancellationToken);
             if (unsupportedReason is not null)
             {
                 return false;
@@ -154,11 +171,21 @@ internal static class DdmNeutralSceneAdapter
     }
 
     /// <summary>Retains unresolved textures and active DDM blend effects on the compatibility viewer without restricting exports.</summary>
-    private static string? NativePreviewUnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
+    private static string? NativePreviewUnsupportedReason(ModelDocument document, bool forPlacedWorld,
+        CancellationToken cancellationToken)
     {
+        if (forPlacedWorld && (document.Nodes.Any(static node => node.Name.StartsWith("sky__", StringComparison.OrdinalIgnoreCase)) ||
+            document.Meshes.Any(static mesh => mesh.Name.StartsWith("sky__", StringComparison.OrdinalIgnoreCase))))
+        {
+            return "DDM sky behavior retains the compatibility viewer.";
+        }
         foreach (var material in document.Materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (forPlacedWorld && material.AlphaMode != ModelAlphaMode.Opaque)
+            {
+                return "Nonopaque placed-DDM surfaces retain the compatibility viewer.";
+            }
             foreach (var metadata in material.NativeMetadata.OfType<DdmBlendRenderMetadata>())
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -166,7 +193,12 @@ internal static class DdmNeutralSceneAdapter
                 {
                     return "DDM blend effects retain the compatibility viewer.";
                 }
+                if (forPlacedWorld && metadata.DrawOrder != 0)
+                {
+                    return "DDM draw-order effects retain the compatibility viewer.";
+                }
                 if (!string.IsNullOrWhiteSpace(metadata.TextureName) &&
+                    !(forPlacedWorld && metadata.TextureName.Equals("No_Texture_Map", StringComparison.OrdinalIgnoreCase)) &&
                     (material.TextureIndex is not { } textureIndex || (uint)textureIndex >= (uint)document.Textures.Count))
                 {
                     return "An unresolved named DDM texture retains the compatibility viewer.";
@@ -177,11 +209,12 @@ internal static class DdmNeutralSceneAdapter
     }
 
     /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
-    private static string? UnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
+    private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken)
     {
-        if (document.SourceKind != ModelSourceKind.Ddm)
+        var expectedKind = forPlacedWorld ? ModelSourceKind.DdmPlacedLevel : ModelSourceKind.Ddm;
+        if (document.SourceKind != expectedKind)
         {
-            return "Only ordinary DDM documents use this pilot.";
+            return forPlacedWorld ? "Only placed DDM documents use this world adapter." : "Only ordinary DDM documents use this pilot.";
         }
         if (document.Skeletons.Count > 0 || document.Animations.Count > 0 || document.PerspectiveCameras.Count > 0)
         {
