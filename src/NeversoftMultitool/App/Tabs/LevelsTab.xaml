@@ -234,9 +234,7 @@
         </Border>
       </Grid>
 
-      <!-- Centre: the view surface. The 2D and 3D surfaces are stacked and
-           flipped by Visibility so switching keeps both alive; the 3D viewer
-           in particular is a WebView2 that must not be rebuilt per toggle. -->
+      <!-- Retained 2D, native world and compatibility surfaces share the current source. -->
       <Grid Grid.Column="2">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
@@ -300,6 +298,9 @@
         <Grid Grid.Row="1">
           <images:ImagePreviewControl FilteringEnabled="True" x:Name="ImageViewer" Visibility="Collapsed" />
           <local:ModelViewerControl x:Name="ModelViewer" />
+          <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                          AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
         </Grid>
       </Grid>
 
@@ -328,6 +329,9 @@
                           VerticalScrollBarVisibility="Auto"
                           Visibility="Collapsed">
               <StackPanel Spacing="12" Padding="0,0,8,8">
+                <ContentControl x:Name="NativeLevelSettings" Visibility="Collapsed"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="Levels.Native.Settings" IsTabStop="False" />
                 <CheckBox
                   x:Name="DisplayIncludeLevelObjectsCheckbox"
                   MinWidth="0"

@@ -87,13 +87,14 @@ internal static class MeshConverterTabFileConverter
     /// <param name="preferNative">Admits supported static DDM with retained loose or exact archive identity.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
+    /// <param name="preferNativeWorld">Whether the owning Levels presenter may attempt placed-DDM admission before compatibility encoding.</param>
     /// <returns>Owned scene arrays and their original document, an encoded preview, or a native-only decline diagnostic.</returns>
     internal static MeshPreviewResult PreparePreview(MeshFileEntry entry,
         WorldzoneTimeOfDay worldzoneTimeOfDay = WorldzoneTimeOfDay.All,
         float worldzoneScale = 1f, IReadOnlyDictionary<string, bool>? visibilityOverrides = null,
         bool includeLevelObjects = true, XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false, bool preferNative = true, AssetSource? preparationSource = null,
-        bool encodeCompatibility = true, CancellationToken cancellationToken = default)
+        bool encodeCompatibility = true, bool preferNativeWorld = false, CancellationToken cancellationToken = default)
     {
         var document = Parser.Parse(CreateImportRequest(entry, worldzoneTimeOfDay,
             MeshGuiCoordinateScalePolicy.Resolve(entry.IsPakWorldzone, worldzoneScale),
@@ -102,6 +103,16 @@ internal static class MeshConverterTabFileConverter
         cancellationToken.ThrowIfCancellationRequested();
         var groups = document.VisibilityGroups.ToArray();
         string? unsupportedReason = null;
+        if (preferNativeWorld && document.SourceKind == ModelSourceKind.DdmPlacedLevel &&
+            GetNativeSourceIdentity(entry) is not null)
+        {
+            return new MeshPreviewResult(null, document.TriangleCount, groups, null,
+                $"{entry.FormatDisplay} | {document.TriangleCount:N0} triangles")
+            {
+                SourceDocument = document,
+                NativeWorldCandidate = true
+            };
+        }
         if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && GetNativeSourceIdentity(entry) is { } sourceIdentity &&
             DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
                 out var scene, out unsupportedReason, cancellationToken))
@@ -134,7 +145,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="entry">The selected row whose source lease is held through preparation and presentation.</param>
     /// <returns>A loose path or occurrence-qualified archive identity; null for other compatibility inputs.</returns>
     /// <exception cref="ArgumentException">An archive row does not belong to its retained owner.</exception>
-    private static string? GetNativeSourceIdentity(MeshFileEntry entry)
+    internal static string? GetNativeSourceIdentity(MeshFileEntry entry)
     {
         if (entry.Source is ArchiveAssetSource archive && entry.SourceLifetime is { } owner)
         {

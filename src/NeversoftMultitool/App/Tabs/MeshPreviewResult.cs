@@ -17,6 +17,9 @@ internal sealed record MeshPreviewResult(byte[]? GlbBytes, int Triangles,
     /// <summary>Owned original parser output retained only when compatibility or capture may need a lazy GLB.</summary>
     public ModelDocument? SourceDocument { get; init; }
 
+    /// <summary>Requests placed-DDM capability admission before lazily encoding a compatibility preview.</summary>
+    public bool NativeWorldCandidate { get; init; }
+
     /// <summary>The explicit capability reason for keeping the compatibility renderer.</summary>
     public string? UnsupportedReason { get; init; }
 }
