@@ -77,21 +77,8 @@ public static class ArchiveCommand
                             pendingRetirements, cancellationToken);
 
                     case ".ddx":
-                        AnsiConsole.MarkupLine("[blue]DDX[/] texture archive detected");
-                        var ddxEntries = DdxArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{ddxEntries.Count}[/] textures");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Ddx, ddxEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(ddxEntries[current - 1].Name));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Ddx, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".bon":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Bon, verbose, stopwatch,
@@ -280,7 +267,7 @@ public static class ArchiveCommand
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
-    /// <param name="format">The already selected ZIP, PKR, BON, WAD, PAK or plain/compressed PRE route.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON, DDX, WAD, PAK or plain/compressed PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
@@ -311,6 +298,9 @@ public static class ArchiveCommand
                     break;
                 case ArchiveExtractionFormat.Bon:
                     AnsiConsole.MarkupLine("[blue]BON[/] model archive detected");
+                    break;
+                case ArchiveExtractionFormat.Ddx:
+                    AnsiConsole.MarkupLine("[blue]DDX[/] texture archive detected");
                     break;
                 case ArchiveExtractionFormat.Pre:
                     AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
@@ -350,7 +340,7 @@ public static class ArchiveCommand
             {
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
-            // PKR, BON, PAK and PRE historically finish their synchronous listing after banner-observer cancellation.
+            // PKR, BON, DDX, PAK and PRE finish their synchronous listing after banner-observer cancellation.
             // Their original next cancellation boundary is ArchiveExtractionOperation.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
@@ -360,7 +350,7 @@ public static class ArchiveCommand
                     AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
                 }
                 var entries = input!.Entries;
-                var countNoun = format == ArchiveExtractionFormat.Bon ? "textures" : "files";
+                var countNoun = format is ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Ddx ? "textures" : "files";
                 AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] {countNoun}");
                 job = input.AcquireExtractionLease();
                 ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(inputPath, output,
