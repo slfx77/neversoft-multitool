@@ -201,7 +201,7 @@ public sealed class StandardWaveSourceProbeTests
         using var source = new WavePassThroughTestSource("cancel.wav", () => cursor);
         if (cancelBeforeOpen)
         {
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
         }
 
         var actual = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
