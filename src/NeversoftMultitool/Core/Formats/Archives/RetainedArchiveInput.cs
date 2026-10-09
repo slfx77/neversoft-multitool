@@ -5,7 +5,8 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// <summary>Retains an archive and its exact selected companions through independently leased extraction jobs.</summary>
 /// <remarks>
 ///     Shared owns reference counting and retryable stream retirement. This adapter only serializes cursor use;
-///     it does not copy archive bytes or borrow another browser's source. Callers retain failed disposal for retry.
+///     PAK preparation retains its existing decoded wrapper once. No reader borrows another browser's source.
+///     Callers retain failed disposal for retry.
 /// </remarks>
 internal sealed class RetainedArchiveInput : IAsyncDisposable
 {
@@ -14,17 +15,32 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     private readonly Lock _admission = new();
     private readonly SemaphoreSlim _cursor = new(1, 1);
     private readonly RetainedArchiveCompanion[] _companions;
+    private readonly PakArchivePreparation? _pakPreparation;
     private IReadOnlyList<(string Path, Stream Source)>? _companionSources;
     private IReadOnlyList<ArchiveEntry>? _entries;
+    private bool _pakCompanionDiscoveryPending;
+    private bool _hasPakCompanion;
     private bool _closing;
 
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported ZIP, plain PRE, PKR, BON or WAD readers.</param>
-    /// <param name="companions">Required ordered WAD indexes; no other reader accepts companion ownership.</param>
+    /// <param name="format">One of the supported ZIP, plain PRE, PKR, BON, WAD or PAK readers.</param>
+    /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
         IReadOnlyList<RetainedArchiveCompanion>? companions = null)
+        : this(source, inputPath, format, companions, false)
+    {
+    }
+
+    /// <summary>Captures all retirement resources before any listing or deferred companion discovery runs.</summary>
+    /// <param name="source">The original readable, seekable archive stream.</param>
+    /// <param name="inputPath">The original naming path.</param>
+    /// <param name="format">The selected supported archive reader.</param>
+    /// <param name="companions">The exact selected companions, or the factory's unopened PAK candidate.</param>
+    /// <param name="discoverPakCompanion">Whether listing must first apply the existing physical PAB length policy.</param>
+    private RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
+        IReadOnlyList<RetainedArchiveCompanion>? companions, bool discoverPakCompanion)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
@@ -33,7 +49,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             throw new ArgumentException("Archive input must be readable and seekable.", nameof(source));
         }
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or
-            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad))
+            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
+            ArchiveExtractionFormat.Pak))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
         }
@@ -44,6 +61,13 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 throw new ArgumentException("A retained WAD requires its selected HED companions.", nameof(companions));
             }
         }
+        else if (format == ArchiveExtractionFormat.Pak)
+        {
+            if (companions is { Count: > 1 })
+            {
+                throw new ArgumentException("A retained PAK accepts only its selected PAB or MPK companion.", nameof(companions));
+            }
+        }
         else if (companions is not null)
         {
             throw new ArgumentException("This archive reader does not accept companions.", nameof(companions));
@@ -51,7 +75,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         _companions = companions is null ? [] : [.. companions];
         var holders = new HashSet<RetainedArchiveCompanion>(ReferenceEqualityComparer.Instance);
         var sources = new HashSet<Stream>(ReferenceEqualityComparer.Instance) { source };
-        var resources = new IAsyncDisposable[_companions.Length + 1];
+        var preparationCount = format == ArchiveExtractionFormat.Pak ? 1 : 0;
+        var resources = new IAsyncDisposable[_companions.Length + preparationCount + 1];
         for (var index = 0; index < _companions.Length; index++)
         {
             var companion = _companions[index];
@@ -61,40 +86,61 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             {
                 throw new ArgumentException("Archive resources cannot transfer the same holder or stream twice.", nameof(companions));
             }
-            resources[index] = companion;
+            resources[index + preparationCount] = companion;
+        }
+        if (format == ArchiveExtractionFormat.Pak)
+        {
+            // Construct without I/O so every resource is owned before wrapper decoding can fail.
+            _pakPreparation = new PakArchivePreparation(source, inputPath);
+            resources[0] = _pakPreparation;
         }
         resources[^1] = source;
-        CompanionPaths = Array.AsReadOnly(_companions.Select(companion => companion.Path).ToArray());
+        CompanionPaths = discoverPakCompanion
+            ? Array.Empty<string>()
+            : Array.AsReadOnly(_companions.Select(companion => companion.Path).ToArray());
+        _pakCompanionDiscoveryPending = discoverPakCompanion;
+        _hasPakCompanion = format == ArchiveExtractionFormat.Pak && !discoverPakCompanion && _companions.Length != 0;
         _owner = new MediaInputOwner(resources);
         _source = source;
         InputPath = inputPath;
         Format = format;
     }
 
-    /// <summary>Captures existing companion discovery and opens the primary before any companion listing can fail.</summary>
+    /// <summary>Opens the primary and owns lazy companion holders before any companion listing can fail.</summary>
     /// <param name="path">The original physical archive and naming path.</param>
-    /// <param name="format">The selected existing reader; WAD uses its established ordered HED discovery.</param>
+    /// <param name="format">The selected reader; WAD and PAK retain their established companion selection.</param>
     /// <param name="cancellationToken">Cancels discovery and primary admission; listing later controls companion opening.</param>
     /// <returns>The root responsible for the primary and lazy companions, ready for TryLoadListing.</returns>
-    /// <remarks>Callers retain and dispose this root even if subsequent listing opens only some of its companions.</remarks>
+    /// <remarks>
+    ///     WAD discovery precedes primary opening. PAK discovery is deferred until listing, after its primary-only
+    ///     probe, preserving the caller's probe/error boundary. Callers retain the root even if listing fails.
+    /// </remarks>
     internal static RetainedArchiveInput Open(string path, ArchiveExtractionFormat format,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or
-            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad))
+            ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
+            ArchiveExtractionFormat.Pak))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
         }
-        RetainedArchiveCompanion[]? companions = format == ArchiveExtractionFormat.Wad
-            ? WadArchive.GetHedPaths(path, cancellationToken).Select(hedPath => new RetainedArchiveCompanion(hedPath)).ToArray()
-            : null;
+        RetainedArchiveCompanion[]? companions = null;
+        if (format == ArchiveExtractionFormat.Wad)
+        {
+            companions = WadArchive.GetHedPaths(path, cancellationToken)
+                .Select(hedPath => new RetainedArchiveCompanion(hedPath)).ToArray();
+        }
+        else if (format == ArchiveExtractionFormat.Pak)
+        {
+            companions = [new RetainedArchiveCompanion(PakArchive.GetPabPath(path))];
+        }
         cancellationToken.ThrowIfCancellationRequested();
         var source = File.OpenRead(path);
         try
         {
-            return new RetainedArchiveInput(source, path, format, companions);
+            return new RetainedArchiveInput(source, path, format, companions, format == ArchiveExtractionFormat.Pak);
         }
         catch (Exception constructionFailure)
         {
@@ -116,8 +162,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>The admitted reader; compressed PRE and other specialized routes retain their existing adapters.</summary>
     internal ArchiveExtractionFormat Format { get; }
 
-    /// <summary>An immutable copy of the original ordered companion paths, empty for single-input readers.</summary>
-    internal IReadOnlyList<string> CompanionPaths { get; }
+    /// <summary>The captured companion paths; PAK publishes its optional selection only after primary admission.</summary>
+    internal IReadOnlyList<string> CompanionPaths { get; private set; }
 
     /// <summary>The existing machine format label used by the independent archive pane.</summary>
     internal string FormatLabel => Format switch
@@ -127,6 +173,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         ArchiveExtractionFormat.Pkr => "PKR3",
         ArchiveExtractionFormat.Bon => "BON",
         ArchiveExtractionFormat.Wad => "WAD",
+        ArchiveExtractionFormat.Pak => "PAK",
         _ => throw new InvalidOperationException("Unsupported retained archive reader.")
     };
 
@@ -134,9 +181,31 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     internal IReadOnlyList<ArchiveEntry> Entries => Volatile.Read(ref _entries) ??
         throw new InvalidOperationException("The retained archive has no complete listing.");
 
+    /// <summary>Probes only the original PAK primary and retains its prepared wrapper for subsequent listing.</summary>
+    /// <param name="token">Cancels cursor admission and publication; existing wrapper decoding is synchronous.</param>
+    /// <returns>Whether the primary contains a recognized PAK table, without opening its companion.</returns>
+    /// <remarks>Probe failures propagate so callers can preserve their existing raw-data/error presentation boundary.</remarks>
+    internal bool TryIsPakArchive(CancellationToken token = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _closing), this);
+        if (Format != ArchiveExtractionFormat.Pak)
+        {
+            throw new InvalidOperationException("Only retained PAK inputs support the PAK table probe.");
+        }
+        _cursor.Wait(token);
+        try
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _closing), this);
+            var recognized = PakArchive.IsPakArchive(PreparePak());
+            token.ThrowIfCancellationRequested();
+            return recognized;
+        }
+        finally { _cursor.Release(); }
+    }
+
     /// <summary>Probes and lists the same retained cursor before making extraction leases available.</summary>
     /// <param name="token">Cancels admission and publication around each existing synchronous grammar.</param>
-    /// <returns>False for non-ZIP magic or recognized compressed PRE; malformed supported listings still throw.</returns>
+    /// <returns>False for non-ZIP magic, recognized compressed PRE or raw PAK data; malformed listings still throw.</returns>
     internal bool TryLoadListing(CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _closing), this);
@@ -156,6 +225,14 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             {
                 return false;
             }
+            if (Format == ArchiveExtractionFormat.Pak)
+            {
+                if (!PakArchive.IsPakArchive(PreparePak()))
+                {
+                    return false;
+                }
+                CapturePakCompanion();
+            }
             var entries = Format switch
             {
                 ArchiveExtractionFormat.Zip => QZipArchive.GetFileList(_source),
@@ -163,6 +240,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Pkr => PkrArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Bon => BonArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
+                ArchiveExtractionFormat.Pak => PakArchive.GetFileList(PreparePak(), _hasPakCompanion),
                 _ => throw new InvalidOperationException("Unsupported retained archive reader.")
             };
             token.ThrowIfCancellationRequested();
@@ -220,10 +298,47 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 case ArchiveExtractionFormat.Pkr: PkrArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Bon: BonArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Pak:
+                    token.ThrowIfCancellationRequested();
+                    if (Entries.Count != 0)
+                    {
+                        var companion = _hasPakCompanion ? _companions[0].Open(token) : null;
+                        PakArchive.ExtractFiles(PreparePak(), companion, outputDirectory, progress, token);
+                    }
+                    break;
                 default: throw new InvalidOperationException("Unsupported retained archive reader.");
             }
         }
         finally { _cursor.Release(); }
+    }
+
+    /// <summary>Initializes the already owned PAK holder once while its caller holds cursor exclusion.</summary>
+    /// <returns>The original prepared primary; partial preparation remains owned if initialization throws.</returns>
+    private PakArchivePreparation PreparePak()
+    {
+        var preparation = _pakPreparation ??
+            throw new InvalidOperationException("The retained archive has no PAK preparation.");
+        if (!preparation.IsInitialized)
+        {
+            preparation.Initialize();
+        }
+        return preparation;
+    }
+
+    /// <summary>Captures optional PAB/MPK presence once without opening or decoding the companion.</summary>
+    /// <remarks>The candidate holder is already owned, including when metadata discovery throws.</remarks>
+    private void CapturePakCompanion()
+    {
+        if (!_pakCompanionDiscoveryPending)
+        {
+            return;
+        }
+        var path = _companions[0].Path;
+        var selected = File.Exists(path) && new FileInfo(path).Length > 32;
+        var paths = selected ? Array.AsReadOnly(new[] { path }) : (IReadOnlyList<string>)Array.Empty<string>();
+        _hasPakCompanion = selected;
+        CompanionPaths = paths;
+        _pakCompanionDiscoveryPending = false;
     }
 
     /// <summary>Opens each original companion under cursor exclusion and reuses that exact set for extraction.</summary>

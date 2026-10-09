@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -133,11 +135,13 @@ public static class PakArchive
         [0x52D95838] = ".unknown"
     };
 
-    private static uint ReadU32(byte[] data, int offset, bool bigEndian)
+    /// <summary>Reads one table word from the same bounded raw or decoded view.</summary>
+    private static uint ReadU32(PakArchiveData data, long offset, bool bigEndian)
     {
+        var bytes = data.ReadSpan(offset, sizeof(uint));
         return bigEndian
-            ? BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset))
-            : BitConverter.ToUInt32(data, offset);
+            ? BinaryPrimitives.ReadUInt32BigEndian(bytes)
+            : BinaryPrimitives.ReadUInt32LittleEndian(bytes);
     }
 
     private static bool IsSentinel(uint value)
@@ -223,7 +227,7 @@ public static class PakArchive
     }
 
     /// <summary>Re-applies the pak's wrapper codec to its companion .pab bytes.</summary>
-    private static byte[] DecodeCompanion(byte[] rawPab, PakWrapperCodec codec)
+    internal static byte[] DecodeCompanion(byte[] rawPab, PakWrapperCodec codec)
     {
         switch (codec)
         {
@@ -269,7 +273,9 @@ public static class PakArchive
     {
         try
         {
-            return IsPakArchive(File.ReadAllBytes(filePath));
+            using var source = File.OpenRead(filePath);
+            using var prepared = Prepare(source, filePath);
+            return IsPakArchive(prepared);
         }
         catch
         {
@@ -293,20 +299,37 @@ public static class PakArchive
         return codec != PakWrapperCodec.None;
     }
 
+    /// <summary>Returns the cached primary probe without reopening or decoding the input again.</summary>
+    /// <param name="prepared">An initialized primary preparation.</param>
+    /// <returns>Whether a raw or decoded table passed the existing archive probe.</returns>
+    internal static bool IsPakArchive(PakArchivePreparation prepared)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        return prepared.IsArchive;
+    }
+
     /// <summary>Raw (unwrapped) table check shared by detection and wrapper decode.</summary>
     private static bool IsPakTable(byte[] data)
+    {
+        using var view = new PakArchiveData(data);
+        return IsPakTable(view);
+    }
+
+    /// <summary>Tests raw tables without materializing the borrowed stream.</summary>
+    internal static bool IsPakTable(PakArchiveData data)
     {
         return IsPakTable(data, false) || IsPakTable(data, true);
     }
 
-    private static bool IsPakTable(byte[] data, bool bigEndian)
+    /// <summary>Preserves the probe's four-byte sentinel check and compact-before-full predecessor admission.</summary>
+    private static bool IsPakTable(PakArchiveData data, bool bigEndian)
     {
         if (data.Length < CompactEntrySize)
         {
             return false;
         }
 
-        for (var i = CompactEntrySize; i <= data.Length - 4; i += 4)
+        for (long i = CompactEntrySize; i <= data.Length - 4; i += 4)
         {
             if (!IsSentinel(ReadU32(data, i, bigEndian)))
             {
@@ -332,8 +355,9 @@ public static class PakArchive
     /// </summary>
     public static List<ArchiveEntry> GetFileList(string pakPath)
     {
-        var (data, _) = DecodeWrapper(File.ReadAllBytes(pakPath));
-        return GetFileListCore(data, HasCompanionData(pakPath), GetBeSourceSuffix(pakPath));
+        using var source = File.OpenRead(pakPath);
+        using var prepared = Prepare(source, pakPath);
+        return GetFileList(prepared, HasCompanionData(pakPath));
     }
 
     /// <summary>
@@ -345,10 +369,22 @@ public static class PakArchive
     public static List<ArchiveEntry> GetFileList(byte[] data, bool hasPab = false, string? sourceName = null)
     {
         var (decoded, _) = DecodeWrapper(data);
-        return GetFileListCore(decoded, hasPab, GetBeSourceSuffix(sourceName));
+        using var view = new PakArchiveData(decoded);
+        return GetFileListCore(view, hasPab, GetBeSourceSuffix(sourceName));
     }
 
-    private static List<ArchiveEntry> GetFileListCore(byte[] data, bool hasPab, string? beSourceSuffix)
+    /// <summary>Lists the prepared primary without opening or validating any companion payload.</summary>
+    /// <param name="prepared">An initialized view exclusively held by the caller until return.</param>
+    /// <param name="hasPab">The captured legacy companion-presence marker, independent of entry residency.</param>
+    /// <returns>The original ordered metadata, omitting zero-byte table slots.</returns>
+    internal static List<ArchiveEntry> GetFileList(PakArchivePreparation prepared, bool hasPab = false)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        return GetFileListCore(prepared.Data, hasPab, GetBeSourceSuffix(prepared.OriginalPath));
+    }
+
+    /// <summary>Lists every concatenated table with the existing companion marker and collision naming.</summary>
+    private static List<ArchiveEntry> GetFileListCore(PakArchiveData data, bool hasPab, string? beSourceSuffix)
     {
         var entries = new List<ArchiveEntry>();
 
@@ -419,8 +455,9 @@ public static class PakArchive
     /// </summary>
     public static List<(uint TypeHash, ArchiveEntry Entry)> GetTypedEntries(string pakPath)
     {
-        var (data, _) = DecodeWrapper(File.ReadAllBytes(pakPath));
-        return GetTypedEntriesCore(data, HasCompanionData(pakPath), GetBeSourceSuffix(pakPath));
+        using var source = File.OpenRead(pakPath);
+        using var prepared = Prepare(source, pakPath);
+        return GetTypedEntries(prepared, HasCompanionData(pakPath));
     }
 
     /// <summary>In-memory variant of <see cref="GetTypedEntries(string)" />.</summary>
@@ -428,11 +465,24 @@ public static class PakArchive
         byte[] data, bool hasPab = false, string? sourceName = null)
     {
         var (decoded, _) = DecodeWrapper(data);
-        return GetTypedEntriesCore(decoded, hasPab, GetBeSourceSuffix(sourceName));
+        using var view = new PakArchiveData(decoded);
+        return GetTypedEntriesCore(view, hasPab, GetBeSourceSuffix(sourceName));
     }
 
+    /// <summary>Lists typed metadata in original table order from the same prepared coordinates.</summary>
+    /// <param name="prepared">An initialized view exclusively held by the caller until return.</param>
+    /// <param name="hasPab">The captured legacy companion-presence marker.</param>
+    /// <returns>The ordered type hashes and collision-disambiguated entry descriptors.</returns>
+    internal static List<(uint TypeHash, ArchiveEntry Entry)> GetTypedEntries(
+        PakArchivePreparation prepared, bool hasPab = false)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        return GetTypedEntriesCore(prepared.Data, hasPab, GetBeSourceSuffix(prepared.OriginalPath));
+    }
+
+    /// <summary>Lists typed records in the same table order and applies the same collision names.</summary>
     private static List<(uint TypeHash, ArchiveEntry Entry)> GetTypedEntriesCore(
-        byte[] data, bool hasPab, string? beSourceSuffix)
+        PakArchiveData data, bool hasPab, string? beSourceSuffix)
     {
         var typedEntries = new List<(uint TypeHash, ArchiveEntry Entry)>();
 
@@ -454,12 +504,13 @@ public static class PakArchive
         return typedEntries;
     }
 
+    /// <summary>Walks table slots in order, omitting zero-byte placeholders without ending the table.</summary>
     private static void ParseTypedEntries(
-        byte[] data, int tableStart, int sentinelPos, bool hasPab, PakContext context,
+        PakArchiveData data, long tableStart, long sentinelPos, bool hasPab, PakContext context,
         List<(uint TypeHash, ArchiveEntry Entry)> output)
     {
         var current = tableStart;
-        while (current < sentinelPos && current + CompactEntrySize <= data.Length)
+        while (current < sentinelPos && current <= data.Length - CompactEntrySize)
         {
             var parsed = TryReadTypedEntry(data, current, sentinelPos, hasPab, context);
             if (parsed is null)
@@ -480,8 +531,9 @@ public static class PakArchive
         }
     }
 
+    /// <summary>Reads a single compact or full record using the source platform offset and checksum rules.</summary>
     private static ((uint TypeHash, ArchiveEntry Entry) Typed, int EntrySize)? TryReadTypedEntry(
-        byte[] data, int current, int sentinelPos, bool hasPab, PakContext context)
+        PakArchiveData data, long current, long sentinelPos, bool hasPab, PakContext context)
     {
         var bigEndian = context.BigEndian;
         var fileType = ReadU32(data, current, bigEndian);
@@ -509,7 +561,7 @@ public static class PakArchive
         var entrySize = hasFilename ? FullEntrySize : CompactEntrySize;
         var nameOnlyCrc = ReadNameCrc(data, current, context);
 
-        var (name, directory) = hasFilename && current + CompactEntrySize + 160 <= data.Length
+        var (name, directory) = hasFilename && current <= data.Length - FullEntrySize
             ? ParseFilename(data, current + CompactEntrySize)
             : GenerateName(fileType, nameOnlyCrc, (uint)resolved, context);
 
@@ -529,37 +581,84 @@ public static class PakArchive
         return ((fileType, entry), entrySize);
     }
 
-    /// <summary>
-    ///     Extracts all files from a PAK archive.
-    /// </summary>
+    /// <summary>Creates an initialized primary-only view without taking ownership of the borrowed source.</summary>
+    /// <param name="source">The caller-owned readable, seekable primary, exclusively accessed until return.</param>
+    /// <param name="originalPath">The original path used only for platform and output naming semantics.</param>
+    /// <returns>An initialized holder that the caller must dispose before releasing its original inputs.</returns>
+    /// <remarks>Retained owners should capture a new holder before calling Initialize instead.</remarks>
+    internal static PakArchivePreparation Prepare(Stream source, string originalPath)
+    {
+        var prepared = new PakArchivePreparation(source, originalPath);
+        try
+        {
+            prepared.Initialize();
+            return prepared;
+        }
+        catch
+        {
+            prepared.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Lists and extracts through one primary handle, opening the companion only for a nonempty listing.</summary>
+    /// <param name="pakPath">The physical primary archive and original output naming path.</param>
+    /// <param name="outputDir">The caller-selected destination root.</param>
+    /// <param name="onFileExtracted">Receives the original completed-entry counts after publication.</param>
+    /// <param name="token">Cancels admission, preflight and entry boundaries, preserving complete admitted entries.</param>
     public static void ExtractFiles(string pakPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var entries = GetFileList(pakPath);
+        using var source = File.OpenRead(pakPath);
+        using var prepared = Prepare(source, pakPath);
+        var entries = GetFileList(prepared, HasCompanionData(pakPath));
         if (entries.Count == 0)
         {
             return;
         }
+        using var companion = HasCompanionData(pakPath) ? File.OpenRead(GetPabPath(pakPath)) : null;
+        ExtractEntries(prepared, companion, entries, outputDir, onFileExtracted, token);
+    }
 
-        var archiveName = Path.GetFileNameWithoutExtension(pakPath);
-        var (pakData, wrapperCodec) = DecodeWrapper(File.ReadAllBytes(pakPath));
-
-        // Load companion data file if present (.pab for PS2/X360, .mpk.ngc for GC).
-        // X360 companions carry the same whole-file wrapper as their pak, and entry
-        // offsets address the DECOMPRESSED coordinates on both sides.
-        var pabPath = GetPabPath(pakPath);
-        byte[]? pabData = null;
-        if (HasCompanionData(pakPath))
+    /// <summary>Extracts the same prepared inputs through bounded staged ranges without reopening naming paths.</summary>
+    /// <param name="prepared">The exclusively held primary preparation; it remains alive through every callback.</param>
+    /// <param name="companion">The exact separately owned companion, or null; whole-file decoding is cached lazily.</param>
+    /// <param name="outputDir">The destination root checked for every entry before publication begins.</param>
+    /// <param name="onFileExtracted">Receives historical completed-entry counts, excluding zero-byte table slots.</param>
+    /// <param name="token">Cancels between entries; cancellation in the final callback still completes successfully.</param>
+    /// <remarks>Raw reads and all entry copies are bounded. Existing wrapped codecs still buffer complete files.</remarks>
+    internal static void ExtractFiles(PakArchivePreparation prepared, Stream? companion, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        token.ThrowIfCancellationRequested();
+        var entries = GetFileList(prepared);
+        if (entries.Count == 0)
         {
-            pabData = DecodeCompanion(File.ReadAllBytes(pabPath), wrapperCodec);
+            return;
         }
+        ExtractEntries(prepared, companion, entries, outputDir, onFileExtracted, token);
+    }
 
+    /// <summary>Preflights the complete list, then stages each admitted payload with original order and names.</summary>
+    /// <param name="prepared">The initialized, exclusively held primary coordinates.</param>
+    /// <param name="companion">The separately retained optional companion cursor.</param>
+    /// <param name="entries">The nonempty original ordered listing.</param>
+    /// <param name="outputDir">The caller-selected destination root.</param>
+    /// <param name="onFileExtracted">The callback after each successfully published entry.</param>
+    /// <param name="token">Cancellation for preflight and entry admission only.</param>
+    private static void ExtractEntries(PakArchivePreparation prepared, Stream? companion,
+        List<ArchiveEntry> entries, string outputDir, Action<int, int>? onFileExtracted, CancellationToken token)
+    {
+        var archiveName = Path.GetFileNameWithoutExtension(prepared.OriginalPath);
+        var pakData = prepared.Data;
+        var pabData = prepared.GetCompanion(companion);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
             outputRoot, archiveName, "PAK extraction directory");
-        var exportPaths = new string?[entries.Count];
-        var entrySources = new byte[]?[entries.Count];
+        var exportPaths = new string[entries.Count];
+        var entrySources = new PakArchiveData[entries.Count];
         var entryPositions = new long[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
@@ -569,14 +668,12 @@ public static class PakArchive
             {
                 throw new InvalidDataException($"PAK entry '{entry.FullName}' has invalid size {entry.Size}.");
             }
-
             if (!TryResolveEntryData(entry, pakData, pabData, out var sourceData, out var position))
             {
                 throw new InvalidDataException(
                     $"PAK entry '{entry.FullName}' data range starting at {entry.Offset} with length {entry.Size} " +
                     "is unavailable or outside the PAK/companion data.");
             }
-
             exportPaths[i] = ArchiveExtractionPath.GetContainedPath(
                 extractionRoot, entry.FullName, "PAK entry");
             entrySources[i] = sourceData;
@@ -586,40 +683,41 @@ public static class PakArchive
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
-
             var entry = entries[i];
-            var sourceData = entrySources[i]!;
+            var sourceData = entrySources[i];
             var position = entryPositions[i];
-
-            var fileData = new byte[entry.Size];
-            Array.Copy(sourceData, position, fileData, 0, (int)entry.Size);
-
-            // QbKey("unknown")-typed entries are the pak builder's fallback for
-            // unclassified files; sniff RIFF/WAVE payloads so THAW PC zone
-            // ambience extracts directly playable.
-            var exportPath = exportPaths[i]!;
-            if (entry.FullName.EndsWith(".unknown", StringComparison.OrdinalIgnoreCase)
-                && fileData.Length >= 12
-                && fileData.AsSpan(0, 4).SequenceEqual("RIFF"u8)
-                && fileData.AsSpan(8, 4).SequenceEqual("WAVE"u8))
-            {
-                exportPath = Path.ChangeExtension(exportPath, ".wav");
-            }
-
-            var exportDir = Path.GetDirectoryName(exportPath);
-            if (!string.IsNullOrEmpty(exportDir))
-            {
-                Directory.CreateDirectory(exportDir);
-            }
-
-            File.WriteAllBytes(exportPath, fileData);
-
+            var exportPath = GetExportPath(entry, sourceData, position, exportPaths[i]);
+            using var payload = new BorrowedReadOnlyRangeStream(sourceData.GetPayloadStream(), position, entry.Size);
+            // Finish an admitted entry even if cancellation arrives during its copy or final callback.
+            StagedStreamExport.WriteAsync(payload, exportPath, entry.Size, overwrite: true,
+                cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }
     }
 
+    /// <summary>Retains the exact unknown-type RIFF/WAVE naming rule using only the first twelve payload bytes.</summary>
+    /// <param name="entry">The original entry descriptor.</param>
+    /// <param name="source">The resolved raw or decoded payload coordinates.</param>
+    /// <param name="position">The resolved payload start within that source.</param>
+    /// <param name="exportPath">The already contained, collision-disambiguated output path.</param>
+    /// <returns>The existing path, or its WAV extension for an eligible RIFF/WAVE payload.</returns>
+    private static string GetExportPath(ArchiveEntry entry, PakArchiveData source, long position, string exportPath)
+    {
+        if (entry.FullName.EndsWith(".unknown", StringComparison.OrdinalIgnoreCase) && entry.Size >= 12)
+        {
+            var header = source.ReadSpan(position, 12);
+            if (header[..4].SequenceEqual("RIFF"u8) && header[8..12].SequenceEqual("WAVE"u8))
+            {
+                return Path.ChangeExtension(exportPath, ".wav");
+            }
+        }
+        return exportPath;
+    }
+
+    /// <summary>Resolves explicit GC residency or the original whole-range-invalid PAB subtraction fallback.</summary>
     private static bool TryResolveEntryData(
-        ArchiveEntry entry, byte[] pakData, byte[]? pabData, out byte[] sourceData, out long position)
+        ArchiveEntry entry, PakArchiveData pakData, PakArchiveData? pabData, out PakArchiveData sourceData,
+        out long position)
     {
         sourceData = pakData;
         position = entry.Offset;
@@ -629,16 +727,14 @@ public static class PakArchive
             {
                 return false;
             }
-
             sourceData = pabData;
         }
-        else if (!IsRangeWithin(position, entry.Size, pakData.LongLength) && pabData != null)
+        else if (!IsRangeWithin(position, entry.Size, pakData.Length) && pabData != null)
         {
             sourceData = pabData;
             position -= pakData.Length;
         }
-
-        return IsRangeWithin(position, entry.Size, sourceData.LongLength);
+        return IsRangeWithin(position, entry.Size, sourceData.Length);
     }
 
     private static bool IsRangeWithin(long position, long size, long length)
@@ -692,12 +788,12 @@ public static class PakArchive
     ///     Finds all positions of the QbKey("last") sentinel in the file data.
     ///     Tries little-endian (PS2/PC) first, then big-endian (GC .apk.ngc/.pak.ngc).
     /// </summary>
-    private static (List<int> Positions, bool BigEndian) FindSentinelPositions(byte[] data)
+    private static (List<long> Positions, bool BigEndian) FindSentinelPositions(PakArchiveData data)
     {
         foreach (var bigEndian in (ReadOnlySpan<bool>)[false, true])
         {
-            var positions = new List<int>();
-            for (var i = 0; i <= data.Length - CompactEntrySize; i += 4)
+            var positions = new List<long>();
+            for (long i = 0; i <= data.Length - CompactEntrySize; i += 4)
             {
                 if (IsSentinel(ReadU32(data, i, bigEndian)) && i + CompactEntrySize <= data.Length)
                 {
@@ -719,13 +815,14 @@ public static class PakArchive
     ///     then parses forward to collect all entries.
     ///     Validation stays conservative so raw-data families are not misclassified as archives.
     /// </summary>
-    private static List<ArchiveEntry> WalkBackward(byte[] data, int sentinelPos, PakContext context)
+    private static List<ArchiveEntry> WalkBackward(PakArchiveData data, long sentinelPos, PakContext context)
     {
         var tableStart = FindTableStart(data, sentinelPos, context);
         return ParseEntries(data, tableStart, sentinelPos, context);
     }
 
-    private static int FindTableStart(byte[] data, int sentinelPos, PakContext context)
+    /// <summary>Backtracks using the original full-record-before-compact precedence.</summary>
+    private static long FindTableStart(PakArchiveData data, long sentinelPos, PakContext context)
     {
         var pos = sentinelPos;
 
@@ -744,8 +841,9 @@ public static class PakArchive
         return pos;
     }
 
+    /// <summary>Tests one predecessor without reading beyond the captured coordinate space.</summary>
     private static bool TryStepBack(
-        byte[] data, int pos, int entrySize, bool hasFilename, bool bigEndian, out int newPos)
+        PakArchiveData data, long pos, int entrySize, bool hasFilename, bool bigEndian, out long newPos)
     {
         newPos = pos;
         if (pos < entrySize)
@@ -763,13 +861,14 @@ public static class PakArchive
         return true;
     }
 
-    private static List<ArchiveEntry> ParseEntries(byte[] data, int start, int sentinelPos, PakContext context)
+    /// <summary>Parses the existing table grammar and omits zero-byte slots while retaining later records.</summary>
+    private static List<ArchiveEntry> ParseEntries(PakArchiveData data, long start, long sentinelPos, PakContext context)
     {
         var entries = new List<ArchiveEntry>();
         var current = start;
         var bigEndian = context.BigEndian;
 
-        while (current < sentinelPos && current + CompactEntrySize <= data.Length)
+        while (current < sentinelPos && current <= data.Length - CompactEntrySize)
         {
             var fileType = ReadU32(data, current, bigEndian);
             if (IsSentinel(fileType))
@@ -805,7 +904,7 @@ public static class PakArchive
                 continue;
             }
 
-            var (name, directory) = hasFilename && current + CompactEntrySize + 160 <= data.Length
+            var (name, directory) = hasFilename && current <= data.Length - FullEntrySize
                 ? ParseFilename(data, current + CompactEntrySize)
                 : GenerateName(fileType, nameOnlyCrc, (uint)resolved, context);
 
@@ -827,9 +926,10 @@ public static class PakArchive
         return entries;
     }
 
-    private static bool LooksLikeEntryAt(byte[] data, int pos, bool hasFilename, int nextPos, bool bigEndian)
+    /// <summary>Applies the existing conservative flags, name and lenient big-endian offset probe.</summary>
+    private static bool LooksLikeEntryAt(PakArchiveData data, long pos, bool hasFilename, long nextPos, bool bigEndian)
     {
-        if (pos < 0 || pos + CompactEntrySize > data.Length)
+        if (pos < 0 || pos > data.Length - CompactEntrySize)
         {
             return false;
         }
@@ -889,14 +989,15 @@ public static class PakArchive
         return context is { BigEndian: true, Xenon: false } && (flags & DataInPakFlag) == 0;
     }
 
-    private static bool LooksLikeFilename(byte[] data, int filenameOffset)
+    /// <summary>Validates one bounded 160-byte embedded ASCII filename field.</summary>
+    private static bool LooksLikeFilename(PakArchiveData data, long filenameOffset)
     {
-        if (filenameOffset < 0 || filenameOffset + 160 > data.Length)
+        if (filenameOffset < 0 || filenameOffset > data.Length - 160)
         {
             return false;
         }
 
-        var fnBytes = data.AsSpan(filenameOffset, 160);
+        var fnBytes = data.ReadSpan(filenameOffset, 160);
         var nullIdx = fnBytes.IndexOf((byte)0);
         if (nullIdx <= 0)
         {
@@ -926,9 +1027,10 @@ public static class PakArchive
         return hasDirectorySeparator && hasDot;
     }
 
-    private static (string Name, string Directory) ParseFilename(byte[] data, int filenameOffset)
+    /// <summary>Decodes an embedded filename with the original slash normalization and path split.</summary>
+    private static (string Name, string Directory) ParseFilename(PakArchiveData data, long filenameOffset)
     {
-        var fnBytes = data.AsSpan(filenameOffset, 160);
+        var fnBytes = data.ReadSpan(filenameOffset, 160);
         var nullIdx = fnBytes.IndexOf((byte)0);
         var fnLength = nullIdx >= 0 ? nullIdx : 160;
         var fullPath = Encoding.ASCII.GetString(fnBytes[..fnLength]);
@@ -948,7 +1050,7 @@ public static class PakArchive
     ///     entries), while Project 8 / Proving Ground leave +0x0C zero and populate
     ///     +0x14/+0x10 like LE — hence the zero-skipping chain for Xenon.
     /// </summary>
-    private static uint ReadNameCrc(byte[] data, int entryPos, PakContext context)
+    private static uint ReadNameCrc(PakArchiveData data, long entryPos, PakContext context)
     {
         var bigEndian = context.BigEndian;
         if (bigEndian && !context.Xenon)

@@ -125,29 +125,10 @@ public static class ArchiveCommand
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pre, verbose, stopwatch,
                             pendingRetirements, cancellationToken);
 
-                    case ".pak" when PakArchive.IsPakArchive(input):
-                    case ".apk" when PakArchive.IsPakArchive(input):
-                        AnsiConsole.MarkupLine("[blue]PAK[/] archive detected");
-                        var pakEntries = PakArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{pakEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Pak, pakEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(pakEntries[current - 1].FullName));
-                            }
-                        }), cancellationToken);
-                        break;
-
                     case ".pak":
                     case ".apk":
-                        AnsiConsole.MarkupLine(
-                            "[red]PAK raw data file[/] (no entry table, not an extractable archive)");
-                        return Task.FromResult(1);
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pak, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".jar" when JarArchive.IsJar(input):
                         filesExtracted = ExtractMobile(input, output, "JAR", verbose, JarArchive.GetFileList,
@@ -312,7 +293,7 @@ public static class ArchiveCommand
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
-    /// <param name="format">The already selected ZIP, PKR, BON, WAD or plain PRE route.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON, WAD, PAK or plain PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
@@ -335,6 +316,7 @@ public static class ArchiveCommand
         var filesExtracted = 0;
         try
         {
+            var canList = true;
             switch (format)
             {
                 case ArchiveExtractionFormat.Pkr:
@@ -352,22 +334,42 @@ public static class ArchiveCommand
                 case ArchiveExtractionFormat.Zip:
                     cancellationToken.ThrowIfCancellationRequested();
                     break;
+                case ArchiveExtractionFormat.Pak:
+                    // The historical path probe catches all primary read/decoder failures before the banner.
+                    // Keep its retained root reachable, including failed preparation, for normal retirement.
+                    try
+                    {
+                        input = RetainedArchiveInput.Open(inputPath, format, CancellationToken.None);
+                        canList = input.TryIsPakArchive(CancellationToken.None);
+                    }
+                    catch (Exception)
+                    {
+                        canList = false;
+                    }
+                    if (canList)
+                    {
+                        AnsiConsole.MarkupLine("[blue]PAK[/] archive detected");
+                    }
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported retained CLI route.");
             }
             var listingToken = format is ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Wad
                 ? cancellationToken : CancellationToken.None;
-            input = RetainedArchiveInput.Open(inputPath, format, listingToken);
-            // PKR, BON and plain PRE historically finish their synchronous listing after banner-observer cancellation.
+            if (canList)
+            {
+                input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
+            }
+            // PKR, BON, PAK and plain PRE historically finish their synchronous listing after banner-observer cancellation.
             // Their original next cancellation boundary is ArchiveExtractionOperation.Execute below.
-            listed = input.TryLoadListing(listingToken);
+            listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
             {
                 if (format == ArchiveExtractionFormat.Zip)
                 {
                     AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
                 }
-                var entries = input.Entries;
+                var entries = input!.Entries;
                 var countNoun = format == ArchiveExtractionFormat.Bon ? "textures" : "files";
                 AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] {countNoun}");
                 job = input.AcquireExtractionLease();
@@ -378,7 +380,8 @@ public static class ArchiveCommand
                         if (verbose)
                         {
                             var entry = entries[current - 1];
-                            var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Wad
+                            var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or
+                                ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak
                                 ? entry.FullName : entry.Name;
                             AnsiConsole.MarkupLine($"  [[{current}/{total}]] " + Markup.Escape(name));
                         }
@@ -414,9 +417,12 @@ public static class ArchiveCommand
         }
         if (!listed)
         {
-            AnsiConsole.MarkupLine(format == ArchiveExtractionFormat.Zip
-                ? "[red]Not a PKZip file[/] (no local file header magic)"
-                : "[red]Error:[/] The selected input requires the compressed PRE route.");
+            AnsiConsole.MarkupLine(format switch
+            {
+                ArchiveExtractionFormat.Zip => "[red]Not a PKZip file[/] (no local file header magic)",
+                ArchiveExtractionFormat.Pak => "[red]PAK raw data file[/] (no entry table, not an extractable archive)",
+                _ => "[red]Error:[/] The selected input requires the compressed PRE route."
+            });
             return 1;
         }
         stopwatch.Stop();
