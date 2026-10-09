@@ -1,4 +1,6 @@
 using System.Text;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -10,7 +12,7 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 ///     - Hashed: hash(u32) → offset(u32) → size(u32) ... all-zeros sentinel
 ///     Credit to JayRedFox: https://github.com/JayFoxRox/thps2-tools/blob/master/extract-hed-wad.py
 /// </summary>
-public static partial class WadArchive
+public static class WadArchive
 {
     /// <summary>
     ///     Gets the conventional same-stem HED spelling. Use GetHedPaths for discovery,
@@ -23,6 +25,18 @@ public static partial class WadArchive
         return Path.Combine(directory, nameWithoutExt + ".HED");
     }
 
+    /// <summary>Resolves actual same-directory companion spellings, preferring a same-stem HED over e/f/g/i/s indexes.</summary>
+    /// <param name="wadPath">The original carrier path; ordinary discovery does not require that carrier to exist.</param>
+    /// <param name="cancellationToken">Cancels discovery using the existing directory and selector boundaries.</param>
+    /// <returns>The original discovery order, with no inferred default language or recursive search.</returns>
+    public static IReadOnlyList<string> GetHedPaths(string wadPath, CancellationToken cancellationToken = default)
+        => WadArchiveLanguageIndexes.GetHedPaths(wadPath, cancellationToken);
+
+    /// <summary>Checks only companion availability, preserving the existing discovery-error fallback.</summary>
+    /// <param name="wadPath">The carrier naming path whose companions are considered.</param>
+    /// <returns>Whether discovery succeeds; this does not validate archive contents.</returns>
+    public static bool HasCompanionIndex(string wadPath) => WadArchiveLanguageIndexes.HasCompanionIndex(wadPath);
+
     /// <summary>
     ///     Reads the file list from the HED companion file.
     ///     Supports both plaintext HED (null-terminated names) and hashed HED
@@ -33,6 +47,10 @@ public static partial class WadArchive
         return GetFileList(wadPath, CancellationToken.None);
     }
 
+    /// <summary>Lists the existing HED grammar, opening the WAD only when localized range validation requires it.</summary>
+    /// <param name="wadPath">The original carrier naming path used by companion discovery.</param>
+    /// <param name="cancellationToken">Preserves existing listing cancellation boundaries.</param>
+    /// <returns>Ordinary table order or the validated localized union with selector provenance.</returns>
     public static List<ArchiveEntry> GetFileList(string wadPath, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -40,12 +58,51 @@ public static partial class WadArchive
         if (hedPaths.Count != 1 || !Path.GetFileNameWithoutExtension(hedPaths[0]).Equals(
                 Path.GetFileNameWithoutExtension(wadPath), StringComparison.OrdinalIgnoreCase))
         {
-            return ReadLanguageIndexUnion(wadPath, hedPaths, cancellationToken);
+            return WadArchiveLanguageIndexes.ReadLanguageIndexUnion(wadPath, hedPaths, cancellationToken);
         }
 
         using var stream = File.OpenRead(hedPaths[0]);
-        using var reader = new BinaryReader(stream);
+        return ReadIndex(stream, cancellationToken);
+    }
 
+    /// <summary>Lists captured WAD/HED inputs without rediscovery, path reopening or ownership transfer.</summary>
+    /// <param name="wadSource">The original WAD cursor, retained and exclusively accessed by the caller.</param>
+    /// <param name="wadPath">The original naming path used to distinguish ordinary and localized indexes.</param>
+    /// <param name="indexes">The exact ordered GetHedPaths selection, including every captured localized companion.</param>
+    /// <param name="token">Preserves ordinary listing and complete localized-union cancellation checks.</param>
+    /// <returns>The existing three-grammar listing or full range-ordered localized union.</returns>
+    /// <remarks>Resets all original cursors to zero before reading; every borrowed stream remains open.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream wadSource, string wadPath,
+        IReadOnlyList<(string Path, Stream Source)> indexes, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(wadSource);
+        ArgumentNullException.ThrowIfNull(indexes);
+        token.ThrowIfCancellationRequested();
+        wadSource.Position = 0;
+        foreach (var index in indexes)
+        {
+            index.Source.Position = 0;
+        }
+        if (indexes.Count == 0)
+        {
+            throw new FileNotFoundException($"Companion HED file not found: {GetHedPath(wadPath)}");
+        }
+        if (indexes.Count != 1 || !Path.GetFileNameWithoutExtension(indexes[0].Path).Equals(
+                Path.GetFileNameWithoutExtension(wadPath), StringComparison.OrdinalIgnoreCase))
+        {
+            return WadArchiveLanguageIndexes.ReadLanguageIndexUnion(wadSource, indexes, token);
+        }
+        return ReadIndex(indexes[0].Source, token);
+    }
+
+    /// <summary>Runs the unchanged PS1, THUG or hashed HED grammar on one borrowed index from its beginning.</summary>
+    /// <param name="stream">The selected index cursor, which remains open after parsing.</param>
+    /// <param name="cancellationToken">The existing post-parse cancellation check.</param>
+    /// <returns>The original entry descriptors in table order.</returns>
+    private static List<ArchiveEntry> ReadIndex(Stream stream, CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         var format = DetectHedFormat(stream);
         stream.Position = 0;
 
@@ -361,17 +418,62 @@ public static partial class WadArchive
     /// <summary>
     ///     Extracts all files from a WAD archive.
     /// </summary>
+    /// <param name="wadPath">The original physical carrier and companion naming path.</param>
+    /// <param name="outputDir">The existing caller-selected output root.</param>
+    /// <param name="onFileExtracted">Receives original processed-entry counts, including historical skipped entries.</param>
+    /// <param name="token">Cancels listing, path planning and admission between complete entry writes.</param>
     public static void ExtractFiles(string wadPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var entries = GetFileList(wadPath, token);
-        var archiveName = Path.GetFileNameWithoutExtension(wadPath);
-        var outputRoot = Path.GetFullPath(outputDir);
-        var extractionRoot = ArchiveExtractionPath.GetContainedPath(
-            outputRoot, archiveName, "WAD extraction directory");
+        var extractionRoot = GetExtractionRoot(wadPath, outputDir);
 
         using var wadStream = File.OpenRead(wadPath);
+        ExtractEntries(wadStream, entries, extractionRoot, onFileExtracted, token);
+    }
+
+    /// <summary>Lists and extracts retained WAD/HED inputs without opening any naming path.</summary>
+    /// <param name="wadSource">The original readable, seekable WAD, retained exclusively through callbacks.</param>
+    /// <param name="wadPath">The original carrier naming path used by the existing extraction-root policy.</param>
+    /// <param name="indexes">The complete exact ordered companion selection captured by GetHedPaths.</param>
+    /// <param name="outputDir">The destination root; all non-skipped paths are checked before any payload write.</param>
+    /// <param name="onFileExtracted">Receives the unchanged processed-entry sequence, including skipped entries.</param>
+    /// <param name="token">Cancels listing, preflight and admission between complete entries.</param>
+    /// <remarks>
+    ///     All borrowed cursors are reset for listing and remain open. Shared copies bounded entry ranges through a
+    ///     64 KiB buffer and stages publication; read/write failure preserves an existing destination and prior outputs.
+    /// </remarks>
+    internal static void ExtractFiles(Stream wadSource, string wadPath,
+        IReadOnlyList<(string Path, Stream Source)> indexes, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        var entries = GetFileList(wadSource, wadPath, indexes, token);
+        var extractionRoot = GetExtractionRoot(wadPath, outputDir);
+        ExtractEntries(wadSource, entries, extractionRoot, onFileExtracted, token);
+    }
+
+    /// <summary>Preserves the original carrier-stem extraction directory and containment policy.</summary>
+    /// <param name="wadPath">The original carrier naming path.</param>
+    /// <param name="outputDir">The caller-selected destination root.</param>
+    /// <returns>The admitted archive directory, without creating it.</returns>
+    private static string GetExtractionRoot(string wadPath, string outputDir)
+    {
+        var archiveName = Path.GetFileNameWithoutExtension(wadPath);
+        var outputRoot = Path.GetFullPath(outputDir);
+        return ArchiveExtractionPath.GetContainedPath(
+            outputRoot, archiveName, "WAD extraction directory");
+    }
+
+    /// <summary>Preflights and publishes existing WAD descriptors with unchanged skip and callback semantics.</summary>
+    /// <param name="wadStream">The borrowed original carrier retained until all callbacks finish.</param>
+    /// <param name="entries">The already parsed original table or localized union.</param>
+    /// <param name="extractionRoot">The original contained carrier-stem output directory.</param>
+    /// <param name="onFileExtracted">The historical processed-entry callback after each skip or publication.</param>
+    /// <param name="token">The original preflight and entry-admission token; admitted writes finish with None.</param>
+    private static void ExtractEntries(Stream wadStream, List<ArchiveEntry> entries, string extractionRoot,
+        Action<int, int>? onFileExtracted, CancellationToken token)
+    {
         var exportPaths = new string?[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
@@ -400,19 +502,9 @@ public static partial class WadArchive
                 continue;
             }
 
-            wadStream.Seek(entry.Offset, SeekOrigin.Begin);
-
-            var exportPath = exportPaths[i]!;
-            var exportDir = Path.GetDirectoryName(exportPath);
-            if (!string.IsNullOrEmpty(exportDir))
-            {
-                Directory.CreateDirectory(exportDir);
-            }
-
-            var data = new byte[entry.Size];
-            wadStream.ReadExactly(data);
-
-            File.WriteAllBytes(exportPath, data);
+            using var payload = new BorrowedReadOnlyRangeStream(wadStream, entry.Offset, entry.Size);
+            StagedStreamExport.WriteAsync(payload, exportPaths[i]!, entry.Size, overwrite: true,
+                cancellationToken: CancellationToken.None).GetAwaiter().GetResult();
 
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }

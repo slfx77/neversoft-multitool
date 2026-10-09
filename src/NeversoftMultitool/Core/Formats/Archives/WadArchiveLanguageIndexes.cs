@@ -2,7 +2,8 @@ using System.Text;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
-public static partial class WadArchive
+/// <summary>Preserves WAD companion discovery and the authored localized stream-index union.</summary>
+internal static class WadArchiveLanguageIndexes
 {
     private static readonly string[] StreamIndexSuffixes = ["e", "f", "g", "i", "s"];
 
@@ -12,7 +13,7 @@ public static partial class WadArchive
     ///     Missing selectors are allowed; no recursive search or default language is inferred.
     ///     This resolves names only. GetFileList validates the alternative tables and ranges.
     /// </summary>
-    public static IReadOnlyList<string> GetHedPaths(
+    internal static IReadOnlyList<string> GetHedPaths(
         string wadPath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -78,7 +79,7 @@ public static partial class WadArchive
 
         if (result.Count == 0)
         {
-            throw new FileNotFoundException($"Companion HED file not found: {GetHedPath(wadPath)}");
+            throw new FileNotFoundException($"Companion HED file not found: {WadArchive.GetHedPath(wadPath)}");
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -86,7 +87,7 @@ public static partial class WadArchive
     }
 
     /// <summary>Companion availability only, not a complete archive/content validation.</summary>
-    public static bool HasCompanionIndex(string wadPath)
+    internal static bool HasCompanionIndex(string wadPath)
     {
         try
         {
@@ -100,20 +101,36 @@ public static partial class WadArchive
         }
     }
 
-    private static List<ArchiveEntry> ReadLanguageIndexUnion(
+    /// <summary>Retains legacy path listing: open the WAD for range checks and each selected index in order.</summary>
+    /// <param name="wadPath">The original carrier whose length validates localized entry ranges.</param>
+    /// <param name="hedPaths">The exact discovery result, preserving selector order and actual spellings.</param>
+    /// <param name="cancellationToken">Cancels before and during the existing localized grammar.</param>
+    /// <returns>The validated range-ordered union with all original selector provenance.</returns>
+    internal static List<ArchiveEntry> ReadLanguageIndexUnion(
         string wadPath, IReadOnlyList<string> hedPaths, CancellationToken cancellationToken)
+    {
+        using var wad = File.OpenRead(wadPath);
+        return ReadLanguageIndexUnion(wad, OpenIndexes(hedPaths, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Reads the complete localized union from original borrowed cursors without reopening any path.</summary>
+    /// <param name="wad">The retained WAD supplying the same original range checks.</param>
+    /// <param name="indexes">The exact captured discovery selection in e/f/g/i/s order with original naming paths.</param>
+    /// <param name="cancellationToken">Cancels the existing per-record, per-name and union validation work.</param>
+    /// <returns>The same range-ordered entries and selector provenance as path-based listing.</returns>
+    internal static List<ArchiveEntry> ReadLanguageIndexUnion(Stream wad,
+        IEnumerable<(string Path, Stream Source)> indexes, CancellationToken cancellationToken)
     {
         // The index dialect and sector unit are explicit for this carrier family, not
         // inferred from the first pair of offsets. Even a single-entry index uses sectors.
-        using var wad = File.OpenRead(wadPath);
         var byPath = new Dictionary<string, IndexedStream>(StringComparer.OrdinalIgnoreCase);
         var byRange = new Dictionary<(long Offset, long Size), string>();
-        foreach (var hedPath in hedPaths)
+        foreach (var (hedPath, stream) in indexes)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var indexName = Path.GetFileName(hedPath);
-            using var stream = File.OpenRead(hedPath);
-            using var reader = new BinaryReader(stream);
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
             var localNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var localRanges = new HashSet<(long Offset, long Size)>();
             while (true)
@@ -207,6 +224,21 @@ public static partial class WadArchive
 
         cancellationToken.ThrowIfCancellationRequested();
         return result;
+    }
+
+    /// <summary>Opens one selected legacy index at a time and closes it when enumeration advances or stops.</summary>
+    /// <param name="hedPaths">The already resolved original companion paths.</param>
+    /// <param name="cancellationToken">Preserves cancellation before each companion is opened.</param>
+    /// <returns>Borrowed tuples valid only until the enumerator advances.</returns>
+    private static IEnumerable<(string Path, Stream Source)> OpenIndexes(IReadOnlyList<string> hedPaths,
+        CancellationToken cancellationToken)
+    {
+        foreach (var path in hedPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using var source = File.OpenRead(path);
+            yield return (path, source);
+        }
     }
 
     private static string ReadLanguageIndexName(

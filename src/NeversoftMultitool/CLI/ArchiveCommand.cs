@@ -69,21 +69,8 @@ public static class ArchiveCommand
                 switch (ext)
                 {
                     case ".wad":
-                        AnsiConsole.MarkupLine("[blue]WAD[/] archive detected");
-                        var wadEntries = WadArchive.GetFileList(input, cancellationToken);
-                        AnsiConsole.MarkupLine($"Found [green]{wadEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Wad, wadEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(wadEntries[current - 1].FullName));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Wad, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".pkr":
                         return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Pkr, verbose, stopwatch,
@@ -325,7 +312,7 @@ public static class ArchiveCommand
     /// <summary>Lists and extracts one retained input while preserving each CLI route's presentation and cleanup.</summary>
     /// <param name="inputPath">The original naming path, opened once for this command invocation.</param>
     /// <param name="output">The caller's existing output directory.</param>
-    /// <param name="format">The already selected ZIP, PKR, BON or plain PRE route.</param>
+    /// <param name="format">The already selected ZIP, PKR, BON, WAD or plain PRE route.</param>
     /// <param name="verbose">Whether to print the original ordered entry names.</param>
     /// <param name="stopwatch">The unchanged command timing scope.</param>
     /// <param name="pendingRetirements">Command-owned, drained inputs whose cleanup is still retryable.</param>
@@ -359,17 +346,21 @@ public static class ArchiveCommand
                 case ArchiveExtractionFormat.Pre:
                     AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
                     break;
+                case ArchiveExtractionFormat.Wad:
+                    AnsiConsole.MarkupLine("[blue]WAD[/] archive detected");
+                    break;
                 case ArchiveExtractionFormat.Zip:
                     cancellationToken.ThrowIfCancellationRequested();
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported retained CLI route.");
             }
-            input = OpenRetainedInput(inputPath, format);
+            var listingToken = format is ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Wad
+                ? cancellationToken : CancellationToken.None;
+            input = RetainedArchiveInput.Open(inputPath, format, listingToken);
             // PKR, BON and plain PRE historically finish their synchronous listing after banner-observer cancellation.
             // Their original next cancellation boundary is ArchiveExtractionOperation.Execute below.
-            listed = input.TryLoadListing(format == ArchiveExtractionFormat.Zip
-                ? cancellationToken : CancellationToken.None);
+            listed = input.TryLoadListing(listingToken);
             if (listed)
             {
                 if (format == ArchiveExtractionFormat.Zip)
@@ -387,7 +378,7 @@ public static class ArchiveCommand
                         if (verbose)
                         {
                             var entry = entries[current - 1];
-                            var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip
+                            var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Wad
                                 ? entry.FullName : entry.Name;
                             AnsiConsole.MarkupLine($"  [[{current}/{total}]] " + Markup.Escape(name));
                         }
@@ -431,31 +422,6 @@ public static class ArchiveCommand
         stopwatch.Stop();
         AnsiConsole.MarkupLine($"Extracted [green]{filesExtracted}[/] files in {stopwatch.Elapsed.TotalSeconds:F2}s");
         return 0;
-    }
-
-    /// <summary>Opens the original cursor and transfers it only after retained-reader construction succeeds.</summary>
-    /// <param name="inputPath">The admitted physical archive path.</param>
-    /// <param name="format">The supported reader already selected by extension and existing content gates.</param>
-    /// <returns>The responsible input owner; failed construction closes the still-untransferred stream.</returns>
-    private static RetainedArchiveInput OpenRetainedInput(string inputPath, ArchiveExtractionFormat format)
-    {
-        var source = File.OpenRead(inputPath);
-        try
-        {
-            return new RetainedArchiveInput(source, inputPath, format);
-        }
-        catch (Exception constructionFailure)
-        {
-            try
-            {
-                source.Dispose();
-            }
-            catch (Exception cleanupFailure)
-            {
-                throw new AggregateException(constructionFailure, cleanupFailure);
-            }
-            throw;
-        }
     }
 
     /// <summary>Retries only drained jobs, releasing the child before its root and retaining any failed pair.</summary>
