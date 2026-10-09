@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -240,6 +241,76 @@ internal static class StandardAudioFormatSupport
             "WMA" => ConvertWindowsMediaToWav(data, outputStem, outputDirectory, RunFfmpeg),
             _ => null
         };
+    }
+
+    /// <summary>Streams an ordinary WAV through shared validation and staging, owning only its opened cursor.</summary>
+    /// <param name="source">The borrowed source whose caller retains any archive owner or job lease.</param>
+    /// <param name="outputStem">The existing planned filename stem without path components.</param>
+    /// <param name="outputDirectory">The existing output directory policy.</param>
+    /// <param name="cancellationToken">Cancels opening, copying and the final publication boundary.</param>
+    /// <returns>One written sample, the original malformed-WAV skipped result, or an output-error result.</returns>
+    /// <exception cref="IOException">Opening, reading or retiring the owned source cursor fails.</exception>
+    /// <exception cref="OperationCanceledException">The original job token is canceled before publication.</exception>
+    /// <remarks>Reads from the opened cursor's current position. A supported remaining length is captured once;
+    /// unknown-length forward streams are allowed. Shared copying is bounded, but an AssetSource compatibility
+    /// OpenRead fallback may still allocate its complete payload. Every original suffix byte is retained.
+    /// The cursor closes after the complete copy and before publication, permitting the original path as output.</remarks>
+    internal static async Task<AudioConvertResult> CopyWaveAsync(AssetSource source, string outputStem,
+        string outputDirectory, CancellationToken cancellationToken)
+    {
+        var input = source.OpenRead(cancellationToken);
+        var closed = false;
+        try
+        {
+            long? expectedLength;
+            try
+            {
+                expectedLength = checked(input.Length - input.Position);
+            }
+            catch (NotSupportedException)
+            {
+                expectedLength = null;
+            }
+
+            using var observed = new WaveSourceReadStream(input);
+            try
+            {
+                var outputPath = PrepareOutputPath(outputStem, outputDirectory);
+                await WavePassthroughExporter.WriteAsync(observed, outputPath, expectedLength, overwrite: true,
+                    validateBeforePublish: () => CloseWaveInput(input, ref closed), cancellationToken: cancellationToken)
+                    .ConfigureAwait(false);
+                return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+            }
+            catch (Exception error)
+            {
+                observed.ThrowIfReadFailed(error);
+                if (error is OperationCanceledException)
+                {
+                    throw;
+                }
+
+                return error is InvalidWaveContainerException
+                    ? NotThisFormat("Not a complete, playable RIFF/WAVE file")
+                    : new AudioConvertResult { ErrorMessage = error.Message };
+            }
+        }
+        finally
+        {
+            CloseWaveInput(input, ref closed);
+        }
+    }
+
+    /// <summary>Closes an owned WAV cursor before publication or while unwinding failed preparation.</summary>
+    /// <param name="input">The exact cursor opened by this conversion.</param>
+    /// <param name="closed">Tracks successful closure so the publication callback and finally do not close it twice.</param>
+    /// <exception cref="IOException">The source cursor cannot close successfully.</exception>
+    private static void CloseWaveInput(Stream input, ref bool closed)
+    {
+        if (!closed)
+        {
+            input.Dispose();
+            closed = true;
+        }
     }
 
     private static AudioConvertResult CopyWave(byte[] data, string outputStem, string outputDirectory)

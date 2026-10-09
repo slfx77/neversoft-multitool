@@ -593,7 +593,7 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
-        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA"
+        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV"
             || source.FileSystemPath is not null
             && entry.AudioFormat is "FSB3" or "DEE" or "SMO" or "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
@@ -819,7 +819,10 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        var data = parent.Source.ReadBytes();
+        // Ordinary WAVE preparation uses the same bounded source operation as export.
+        var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : parent.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         var stem = LatePlatformAudio.HasSupportedFileName(parent.FileName)
             ? LatePlatformAudio.GetSourceStem(parent.FileName)
