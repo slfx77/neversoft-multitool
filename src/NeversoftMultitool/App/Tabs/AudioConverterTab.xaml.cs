@@ -447,24 +447,35 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         var files = AudioConverterTabOperations.FindAudioFiles(path, token);
         List<ScanSummaryDialog.UnsupportedFile> unsupported = [];
         List<string> supported = [];
+        Dictionary<string, StandardAudioFormatSupport.ProbeResult?> waveMetadata = new(StringComparer.Ordinal);
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
             if (!AudioConverterTabOperations.IsN64RomCandidate(file) && !AudioConverterTabOperations.IsSfxCueSheet(file))
             {
-                var probe = FormatProbe.ProbeAudio(file);
+                StandardAudioFormatSupport.ProbeResult? metadata = null;
+                var isWave = Path.GetExtension(file).Equals(".wav", StringComparison.OrdinalIgnoreCase);
+                var probe = isWave
+                    ? FormatProbeAudio.ProbeStandardWaveSource(new FileSystemAssetSource(file), out metadata, token)
+                    : FormatProbe.ProbeAudio(file);
                 if (probe.Support == FormatProbe.FormatSupport.Unsupported)
                 {
                     unsupported.Add(new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(file), probe.UnsupportedReason ?? "Unknown format"));
                     continue;
                 }
+                if (isWave) waveMetadata.Add(file, metadata);
             }
             supported.Add(file);
         }
         return BuildAudioScan(supported.Select(file =>
         {
             var relative = MakeRelativePath(file, path);
-            return new AudioScanAsset(relative, Path.GetFileName(file), relative, new FileInfo(file).Length, new FileSystemAssetSource(file));
+            var prepared = waveMetadata.TryGetValue(file, out var metadata);
+            return new AudioScanAsset(relative, Path.GetFileName(file), relative, new FileInfo(file).Length, new FileSystemAssetSource(file))
+            {
+                WaveMetadataPrepared = prepared,
+                WaveDurationSeconds = metadata?.DurationSeconds
+            };
         }), source, token) with { Unsupported = unsupported };
     }
 
@@ -573,11 +584,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// </summary>
     private void StartAudioMetadataProbe()
     {
-        // A bank has no truthful aggregate timeline; its independent child
-        // durations resolve lazily when the bank is expanded.
+        // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
+        // Loose WAV admission already resolved even an unknown duration, so it must not open again.
         var entries = _parentFiles
             .Where(static parent =>
-                parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
+                !parent.WaveMetadataPrepared && parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
                     or "N64 ROM"))
             .ToList();
         if (entries.Count == 0)
@@ -587,7 +598,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
         var token = _scanCts?.Token ?? new CancellationToken(true);
         var dispatcher = DispatcherQueue;
-        _metadataTask = Task.Run(() =>
+        _metadataTask = Task.Run(async () =>
         {
             foreach (var entry in entries)
             {
@@ -600,7 +611,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 {
                     byte[]? data = null;
                     double? duration;
-                    if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
+                    if (entry.AudioFormat == "WAV")
+                    {
+                        duration = (await StandardAudioFormatSupport.ProbeWaveAsync(entry.Source, token)
+                            .ConfigureAwait(false))?.DurationSeconds;
+                    }
+                    else if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
                     {
                         duration = WiiDspAudio.Probe(dspPath, token)?.DurationSeconds;
                     }
@@ -752,6 +768,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 Source = asset.Source,
                 RelativePath = asset.RelativePath,
                 Size = asset.Size,
+                WaveMetadataPrepared = asset.WaveMetadataPrepared,
+                DurationSeconds = asset.WaveDurationSeconds,
                 CueSheets = cueSheets,
                 N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
                     ? new N64RomAudioSession(asset.Source)
@@ -1571,7 +1589,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         string FileName,
         string RelativePath,
         long Size,
-        AssetSource Source);
+        AssetSource Source)
+    {
+        /// <summary>Whether loose WAV admission completed, independently of a known duration.</summary>
+        internal bool WaveMetadataPrepared { get; init; }
+
+        /// <summary>The legacy signed-byte-rate duration resolved during that admission.</summary>
+        internal double? WaveDurationSeconds { get; init; }
+    }
 
     private sealed record AudioScanResult(
         IReadOnlyList<AudioFileEntry> Entries,
