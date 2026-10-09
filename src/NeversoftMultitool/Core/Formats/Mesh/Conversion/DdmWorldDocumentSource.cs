@@ -36,16 +36,17 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
     /// <param name="inputOwner">The exact input lease, accepted only after every descriptor has been constructed.</param>
     /// <param name="placements">Per-scene original node identities and complete world transforms.</param>
     /// <param name="bounds">Finite indexed geometry bounds for every original scene.</param>
+    /// <param name="meshOffsets">Compatibility presentation offsets, applied only to isolated content roots.</param>
     /// <param name="sourceCancellation">The source lifetime token; cancellation never relinquishes ownership.</param>
     /// <param name="cancellationToken">Cancels descriptor construction before ownership transfers.</param>
     private DdmWorldDocumentSource(SharedModelDocument scene, long sourceGeneration, IAsyncDisposable inputOwner,
-        WorldSceneInstance[][] placements, Bounds3[] bounds, CancellationToken sourceCancellation,
+        WorldSceneInstance[][] placements, Bounds3[] bounds, Vector3[] meshOffsets, CancellationToken sourceCancellation,
         CancellationToken cancellationToken)
     {
         Scene = scene;
         _sourceGeneration = sourceGeneration;
         _sourceCancellation = sourceCancellation;
-        _models = CreateModels(scene, cancellationToken);
+        _models = CreateModels(scene, meshOffsets, cancellationToken);
         var coordinates = new MapCoordinateSpace(scene.SourceIdentity!, null, "DDM preview coordinates");
         var entries = new WorldEntry[scene.Scenes.Count];
         for (var index = 0; index < entries.Length; index++)
@@ -122,7 +123,13 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
             }
             var placements = new WorldSceneInstance[scene.Scenes.Count][];
             var bounds = new Bounds3[scene.Scenes.Count];
-            var evaluator = new ScenePoseEvaluator(scene, preparation.Token);
+            var meshOffsets = new Vector3[scene.Meshes.Count];
+            for (var index = 0; index < meshOffsets.Length; index++)
+            {
+                preparation.Token.ThrowIfCancellationRequested();
+                meshOffsets[index] = DdmNeutralSceneAdapter.GetNativeWorldMeshOffset(document.Meshes[index], preparation.Token);
+            }
+            var evaluator = ScenePoseEvaluator.CreateRetainingSourceMaterials(scene, preparation.Token);
             for (var sceneIndex = 0; sceneIndex < scene.Scenes.Count; sceneIndex++)
             {
                 preparation.Token.ThrowIfCancellationRequested();
@@ -136,8 +143,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
                 }
                 var pose = evaluator.CreateWorkspace(sceneIndex, preparation.Token);
                 evaluator.EvaluateRest(pose, preparation.Token);
-                bounds[sceneIndex] = ScenePoseBounds.Measure(pose, preparation.Token)
-                    ?? throw new InvalidDataException("The placed DDM scene has no indexed geometry.");
+                bounds[sceneIndex] = MeasurePresentedBounds(pose, meshOffsets, preparation.Token);
                 placements[sceneIndex] = new WorldSceneInstance[nodes.Count];
                 for (var index = 0; index < nodes.Count; index++)
                 {
@@ -148,7 +154,7 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
                 }
             }
             preparation.Token.ThrowIfCancellationRequested();
-            source = new DdmWorldDocumentSource(scene, sourceGeneration, inputOwner, placements, bounds,
+            source = new DdmWorldDocumentSource(scene, sourceGeneration, inputOwner, placements, bounds, meshOffsets,
                 sourceCancellation, preparation.Token);
             unsupportedReason = null;
             return true;
@@ -245,9 +251,11 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
 
     /// <summary>Creates one lightweight model document per mesh while preserving shared immutable surfaces and geometry.</summary>
     /// <param name="scene">The complete neutral source hierarchy.</param>
+    /// <param name="meshOffsets">Local offsets retained separately from authored source nodes and geometry.</param>
     /// <param name="token">Cancels descriptor preparation.</param>
     /// <returns>Ordinal-keyed reusable content with no per-placement vertex copies.</returns>
-    private static Dictionary<string, SharedModelDocument> CreateModels(SharedModelDocument scene, CancellationToken token)
+    private static Dictionary<string, SharedModelDocument> CreateModels(SharedModelDocument scene,
+        Vector3[] meshOffsets, CancellationToken token)
     {
         var models = new Dictionary<string, SharedModelDocument>(scene.Meshes.Count, StringComparer.Ordinal);
         for (var index = 0; index < scene.Meshes.Count; index++)
@@ -255,10 +263,51 @@ internal sealed class DdmWorldDocumentSource : IWorldDocumentSource, IWorldScene
             token.ThrowIfCancellationRequested();
             var mesh = scene.Meshes[index];
             models.Add(ModelKey(index), new SharedModelDocument(scene.SourceFormat, mesh.Name,
-                [new SceneDefinition(mesh.Name, [0])], [new SceneNode(mesh.Name, Matrix4x4.Identity, meshIndex: 0)],
+                [new SceneDefinition(mesh.Name, [0])],
+                [new SceneNode(mesh.Name, Matrix4x4.CreateTranslation(meshOffsets[index]), meshIndex: 0)],
                 [mesh], scene.Materials, scene.Images, scene.Samplers, sourceIdentity: scene.SourceIdentity));
         }
         return models;
+    }
+
+    /// <summary>Measures displayed indexed geometry with each mesh's rigid compatibility offset applied exactly once.</summary>
+    /// <param name="pose">The complete authored rest pose supplying unchanged placement matrices.</param>
+    /// <param name="meshOffsets">The first nonzero local offset of each original mesh.</param>
+    /// <param name="cancellationToken">Cancels between instances and within large index streams.</param>
+    /// <returns>Finite bounds in the same coordinates as the composed content and native picking.</returns>
+    /// <exception cref="InvalidDataException">The selected scene contains no indexed geometry.</exception>
+    /// <remarks>
+    ///     Offsets affect only the referenced mesh, never children of its authored node. The matrix product matches
+    ///     the isolated content root followed by the world placement; geometry remains shared and unchanged.
+    ///     Work is linear in indexed corners with constant measurement storage.
+    /// </remarks>
+    private static Bounds3 MeasurePresentedBounds(ScenePoseWorkspace pose, Vector3[] meshOffsets,
+        CancellationToken cancellationToken)
+    {
+        var minimum = new Vector3(float.PositiveInfinity);
+        var maximum = new Vector3(float.NegativeInfinity);
+        var found = false;
+        foreach (var instance in pose.Instances)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var primitive = pose.Document.Meshes[instance.MeshIndex].Primitives[instance.PrimitiveIndex];
+            var transform = Matrix4x4.CreateTranslation(meshOffsets[instance.MeshIndex]) *
+                pose.WorldMatrices.Span[instance.NodeIndex];
+            for (var index = 0; index < primitive.Indices.Count; index++)
+            {
+                if ((index & 4095) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+                var point = Vector3.Transform(primitive.Vertices[primitive.Indices[index]].Position, transform);
+                minimum = Vector3.Min(minimum, point);
+                maximum = Vector3.Max(maximum, point);
+                found = true;
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return found ? new Bounds3(minimum, maximum)
+            : throw new InvalidDataException("The placed DDM scene has no indexed geometry.");
     }
 
     /// <summary>Finds reachable mesh nodes in original index order without allocating duplicated posed vertex buffers.</summary>
