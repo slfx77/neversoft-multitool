@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
-using Windows.Storage.Pickers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -16,7 +15,7 @@ using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
-using WinRT.Interop;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -32,6 +31,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private readonly HashSet<RetainedArchiveExtractionLease> _archiveJobs = [];
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private LocalizationController? _localization;
+    private IWindowWorkflowServices? _window;
     private IGlobalProgressScope? _activeProgress;
     private string _activeArchiveType = "";
     private RetainedArchiveInput? _selectedInput;
@@ -57,27 +57,37 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
         _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState, ReportFailure);
-        Loaded += OnArchiveLoaded;
     }
 
-    /// <summary>Attaches the mounted window's existing language service once it is available.</summary>
-    /// <param name="sender">The retained archive pane.</param>
-    /// <param name="args">The native loaded notification; a pane without context retries on its next load.</param>
-    private void OnArchiveLoaded(object sender, RoutedEventArgs args)
+    /// <summary>Borrows the existing window's picker, status and language services before this pane is activated.</summary>
+    /// <param name="window">Services retained by the window that owns this pane and its pending picker requests.</param>
+    /// <exception cref="ArgumentNullException">The window services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun shutdown.</exception>
+    /// <exception cref="InvalidOperationException">The pane was already attached to another window service.</exception>
+    /// <remarks>Repeated configuration with the same service is harmless; no window or controller ownership transfers.</remarks>
+    internal void ConfigureWindow(IWindowWorkflowServices window)
     {
-        if (_disposed || _localization is not null)
+        ArgumentNullException.ThrowIfNull(window);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (ReferenceEquals(_window, window))
         {
             return;
         }
-        if (Localization.GetContext(this) is not { } localization)
+        if (_window is not null)
         {
-            return;
+            throw new InvalidOperationException("The archive pane already belongs to another window service.");
         }
+        _window = window;
+        var localization = window.Localization;
         _localization = localization;
-        Loaded -= OnArchiveLoaded;
         localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
     }
+
+    /// <summary>Gets the configured native owner without looking up an application's active window.</summary>
+    /// <exception cref="InvalidOperationException">The window has not configured this pane before a picker request.</exception>
+    private IWindowWorkflowServices WindowServices => _window
+        ?? throw new InvalidOperationException("The archive pane requires its owning window services.");
 
     /// <summary>Refreshes retained archive presentation after the window changes its display language.</summary>
     /// <param name="sender">The existing window language service.</param>
@@ -113,19 +123,12 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private async Task OpenArchiveAsync()
     {
         var revision = _sourceRevision;
-        var picker = new FileOpenPicker();
-        foreach (var extension in ArchiveExtractorRoute.PickerExtensions)
-        {
-            picker.FileTypeFilter.Add(extension);
-        }
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(MainWindow.Instance));
-        var file = await picker.PickSingleFileAsync();
-        if (file is null || !IsCurrentSource(revision))
+        var path = await WindowServices.PickFileAsync(ArchiveExtractorRoute.PickerExtensions);
+        if (path is null || !IsCurrentSource(revision))
         {
             return;
         }
 
-        var path = file.Path;
         _listing.Cancel();
         _loading = true;
         UpdateUiState();
@@ -170,7 +173,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 }
                 if (result.Error is { } error)
                 {
-                    MainWindow.Instance?.SetStatus(error);
+                    _window?.SetStatus(error);
                     return;
                 }
                 revision = ++_sourceRevision;
@@ -208,11 +211,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             {
                 if (error is NotSupportedException or FileNotFoundException)
                 {
-                    MainWindow.Instance?.SetStatus(error.Message);
+                    _window?.SetStatus(error.Message);
                 }
                 else
                 {
-                    MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveLoadFailed", error.Message);
+                    _window?.SetStatusResource("Status.ArchiveLoadFailed", error.Message);
                 }
             }
         }
@@ -402,7 +405,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             var sourceRevision = _sourceRevision;
             var outputRevision = ++_outputRevision;
-            var path = await FolderPickerHelper.PickFolderAsync();
+            var path = await WindowServices.PickFolderAsync();
             if (path is null || !IsCurrentSource(sourceRevision) || outputRevision != _outputRevision)
             {
                 return;
@@ -494,7 +497,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             succeeded = true;
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveExtractionCompleted",
+                _window?.SetStatusResource("Status.ArchiveExtractionCompleted",
                     rows.Length, stopwatch.Elapsed.TotalSeconds);
             }
         }
@@ -502,7 +505,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             if (IsCurrentJob(sourceRevision, jobRevision))
             {
-                MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveExtractionCancelled");
+                _window?.SetStatusResource("Status.ArchiveExtractionCancelled");
             }
         }
         catch (Exception error)
@@ -604,7 +607,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     {
         if (!_disposed)
         {
-            MainWindow.Instance?.SetLocalizedStatus("Status.ArchiveOperationFailed", error.Message);
+            _window?.SetStatusResource("Status.ArchiveOperationFailed", error.Message);
         }
     }
 
@@ -635,7 +638,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
-            Loaded -= OnArchiveLoaded;
             if (_localization is { } localization)
             {
                 localization.Language.Changed -= OnLanguageChanged;

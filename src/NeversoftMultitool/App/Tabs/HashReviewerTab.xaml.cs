@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Windows.ApplicationModel.DataTransfer;
-using Windows.Storage.Pickers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -10,7 +9,7 @@ using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.QbKey;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Media;
-using WinRT.Interop;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -40,11 +39,33 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private bool _inputChanging;
     private bool _disposed;
     private Task? _disposal;
+    private IWindowWorkflowServices? _window;
 
     public HashReviewerTab()
     {
         InitializeComponent();
     }
+
+    /// <summary>Borrows the existing window services without changing review data or preview ownership.</summary>
+    /// <param name="window">The same window owner used for picker and status presentation throughout this pane's lifetime.</param>
+    /// <exception cref="ArgumentNullException">The window services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun disposal.</exception>
+    /// <exception cref="InvalidOperationException">The pane is already attached to a different window owner.</exception>
+    internal void ConfigureWindow(IWindowWorkflowServices window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_window is not null && !ReferenceEquals(_window, window))
+        {
+            throw new InvalidOperationException("Hash Reviewer is already attached to a different window.");
+        }
+        _window = window;
+    }
+
+    /// <summary>Gets the borrowed services required before the window presents this pane.</summary>
+    /// <exception cref="InvalidOperationException">The window has not configured this pane.</exception>
+    private IWindowWorkflowServices WindowServices => _window
+        ?? throw new InvalidOperationException("Hash Reviewer window services have not been configured.");
 
     // ── File Pickers ────────────────────────────────────────────────────
 
@@ -54,7 +75,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         {
             return;
         }
-        var path = await FolderPickerHelper.PickFolderAsync();
+        var path = await WindowServices.PickFolderAsync();
         if (path == null || _disposed || !await RetirePreviewForInputAsync())
         {
             return;
@@ -73,18 +94,13 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         {
             return;
         }
-        var picker = new FileOpenPicker();
-        picker.FileTypeFilter.Add(".json");
-        var hwnd = WindowNative.GetWindowHandle(MainWindow.Instance);
-        InitializeWithWindow.Initialize(picker, hwnd);
-
-        var file = await picker.PickSingleFileAsync();
-        if (file == null || _disposed || !await RetirePreviewForInputAsync())
+        var path = await WindowServices.PickFileAsync([".json"]);
+        if (path == null || _disposed || !await RetirePreviewForInputAsync())
         {
             return;
         }
 
-        _candidatesPath = file.Path;
+        _candidatesPath = path;
         CandidatesPathText.Text = _candidatesPath;
         _session.CandidatesPath = _candidatesPath;
 
@@ -110,7 +126,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetLocalizedStatus("HashReviewer.LoadFailed", ex.Message);
+            WindowServices.SetStatusResource("HashReviewer.LoadFailed", ex.Message);
         }
     }
 
@@ -160,7 +176,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             });
         }
 
-        MainWindow.Instance?.SetLocalizedStatus("HashReviewer.Loaded", _allEntries.Count);
+        WindowServices.SetStatusResource("HashReviewer.Loaded", _allEntries.Count);
     }
 
     private void LoadSession()
@@ -548,7 +564,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             var computedHash = QbKey.Hash(name);
             if (computedHash != entry.HashValue)
             {
-                MainWindow.Instance?.SetLocalizedStatus("HashReviewer.HashMismatch", name, computedHash, entry.HashHex);
+                WindowServices.SetStatusResource("HashReviewer.HashMismatch", name, computedHash, entry.HashHex);
                 return;
             }
 
@@ -566,7 +582,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var entry = _reviewQueue[_currentIndex];
         _session.Confirmed[entry.HashHex] = name;
 
-        MainWindow.Instance?.SetLocalizedStatus("HashReviewer.Confirmed", entry.HashHex, name);
+        WindowServices.SetStatusResource("HashReviewer.Confirmed", entry.HashHex, name);
 
         // Remove from queue and advance
         _reviewQueue.RemoveAt(_currentIndex);
@@ -645,7 +661,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     {
         if (_session.Confirmed.Count == 0)
         {
-            MainWindow.Instance?.SetLocalizedStatus("HashReviewer.NoConfirmedNames");
+            WindowServices.SetStatusResource("HashReviewer.NoConfirmedNames");
             return;
         }
 
@@ -660,7 +676,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         package.SetText(sb.ToString());
         Clipboard.SetContent(package);
 
-        MainWindow.Instance?.SetLocalizedStatus("HashReviewer.CopiedNames", _session.Confirmed.Count);
+        WindowServices.SetStatusResource("HashReviewer.CopiedNames", _session.Confirmed.Count);
     }
 
     // ── Session Persistence ─────────────────────────────────────────────
