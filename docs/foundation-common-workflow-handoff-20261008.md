@@ -8,7 +8,25 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current NMT route/status checkpoint (October 9):** NMT **2fa1a324** is committed;
+**Current native request-status checkpoint (October 9):** Canonical Shared
+**6ba1b0ab** and NMT **dc395d12** are committed; recorded/working Shared pins
+match and the child is clean. The existing native scene presenter now accepts
+immutable request services without changing its constructor localization/picker
+owner or legacy APIs. Scene-choice failures keep their attempt identity through
+cleanup; inspection catches retain exact adopted scene/source/request authority.
+Expired display authority still reaches diagnostics. NMT passes its existing
+captured request status through one native admission call.
+Full Shared **649 warnings/0 errors** and actual Windows consumer **982/0** builds
+pass with fixed sources/locks, normalized committed correspondence, payload hashes
+and exact native library copy. Existing presenter findings remain debt. Native
+fault/reentrant/lifecycle interaction, other consumers' deliberate adoption and
+the full M1-M6/TB1-TB6/fidelity/quality/licensing/platform/release gates remain open.
+No new GUI/GPU/portable tests, restore/publish, WSL, backups or payload copies.
+Completed logs and one published draft are retired after byte/hash verification,
+freeing **1,803,713 bytes**; the earlier rejected cleanup was not retried.
+[Receipt](../../Multitool.Shared/docs/validation/native-request-status-20261009.md).
+
+**Previous NMT route/status checkpoint (October 9):** NMT **2fa1a324** is committed;
 exact recorded/working Shared **eb59dad4** remains unchanged. Seven retained Explore
 panes now use Shared registered routes and one `WorkspaceContent` grid; Archive,
 Unpacker and Hash Reviewer remain independent. Settled presentation determines
@@ -67,12 +85,13 @@ authority, localization, full M1-M6/TB1-TB6 and release readiness remain open.
 
 **Previous WAV export checkpoint (October 9):** Shared **48933fc4** and NMT **f68a8ea8** are committed; recorded and working Shared pins both equal **48933fc4**. Unprepared ordinary WAVE conversion uses one bounded Shared pass-through and the existing source cursor. Prepared bytes, other decoders, original metadata and trailing bytes retain their existing routes/identity. The owned cursor closes before atomic publication, including same-file replacement. Final Full Shared **455 warnings/0 errors**, NMT portable **1364/0**, Windows **983/0**; no scoped diagnostics, all **13 sources/28 locks** unchanged during selected builds. **72 focused tests pass** (30 Shared, 15 new NMT and 27 unchanged anchors). **Four actual native GUI checks pass** with the inspected WAV screenshot, native readiness, one exact export, normal exit 0/empty stderr, restored preference and released unchanged input. Actual CLI and GUI both produce the original **176,444 bytes**; those disposable exports were individually hash-verified and retired. Five logs compress losslessly from 2,749,892 to 128,070 bytes. Builds preceded the runtime commits; frozen bytes match committed blobs, not a clean-release build claim. [Receipt and actual preview](../../Multitool.Shared/docs/validation/nmt-wav-streaming-20261009.md). The type-local RCS1194 exception excludes obsolete formatter serialization; inherited analyzer debt remains. OpenRead fallbacks can still buffer. Streaming creates the stage parent before full validation, so concurrent malformed-input/destination failure ordering differs. Native WAV preview does not exercise the conversion fallback; broader fidelity and GUI acceptance remain open. All owned component jobs/windows are terminal, claims released at the mailbox checkpoint; four staged deletions and inherited source remain. Full M1-M6/TB1-TB6/platform/quality/release remain active.
 
-**Next implementation:** Add captured request-status admission to Shared's existing
-native scene presenter, then deliberately adopt it in NMT. Its internally initiated
-scene-choice and inspection failures still use constructor pane services. Preserve
-the existing renderer, source leases and readonly localization/picker owner; native
-route/status interaction and the remaining NMT checklist stay separate acceptance
-work. Bethesda packing/world settings/probe/docs remain peer-owned; no R6 freeze.
+**Next implementation:** Continue remaining NMT common processing and source
+adapters, beginning with the recorded whole-payload WMA conversion input. The
+native request-status API and NMT admission are now implemented; actual scene-choice
+and inspection fault/reentrancy checks, route/status interaction, other consumer
+adoption and release readiness remain separate gates. Preserve the current CLI
+contracts, output planning, codec interpretation and native playback. Bethesda's
+packing/world settings/probe/docs remain peer-owned; no R6 freeze.
 
 - Previous Scan Summary component: **70ca216e5fb9a2eb3d359e6d16f6c9082f5c7d2c**, preceding thin adapter **bf94f6dc**; exact recorded/working Shared **b9542a41c1dd9179ce6e2f846a6bb714f291c928**. Shared owns native Scan Summary, virtualized constrained rows, complete accessible reasons and live existing-controller captions. Final scoped Shared Full104/0, actual all-reference Windows983/0; six sources/27 locks unchanged and no final scoped diagnostics. Two final native checks pass with inspected actual unclipped dialog capture, Continue/navigation release and normal exit0/stderr0/preferences/unchanged-input release. [Receipt and actual screenshot](../../Multitool.Shared/docs/validation/nmt-scan-summary-20261009.md). Earlier duplicate native aliases and screenshot clipping are recorded. Broader keyboard/DPI/language/large-list/Cancel/fault checks remain open; the separate GIF batch is not accepted. Full plan and inherited staging remain.
 - Previous manual GIF component: **ec3b9366afd5cd1ac8fc80eb86134620b713e57c**, exact recorded/working Shared **43c2fd0399062ee4e4345d1638b6812e65e03107**. Manual GIF frames reuse Shared inspection/decoding/native selectors and existing source/latest-only ownership. Optional input is bounded independently from decoded frame budgets; unchanged first-frame thumbnails/exports and CLI behavior remain. **38 focused passes**, four explicit corpus cases unrun; final Full portable314/0 and Windows339/0, six sources/24locks match, no changed-file diagnostics. **GUI acceptance remains open:** three bounded attempts stopped before first preview; no screenshot or proven readiness cause. Retry cap reached; do not repeat that batch. [GIF receipt](../../Multitool.Shared/docs/validation/nmt-bitmap-gif-frames-20261009.md). Six-path implementation claim is released after recording this checkpoint. Earlier malformed-input failure and all native attempts are retained. Wider fidelity/quality/platform/release gates remain.
