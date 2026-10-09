@@ -463,7 +463,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     unsupported.Add(new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(file), probe.UnsupportedReason ?? "Unknown format"));
                     continue;
                 }
-                if (isWave) waveMetadata.Add(file, metadata);
+                if (isWave)
+                {
+                    waveMetadata.Add(file, metadata);
+                }
             }
             supported.Add(file);
         }
