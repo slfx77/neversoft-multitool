@@ -1,0 +1,41 @@
+using Microsoft.UI.Xaml;
+
+namespace NeversoftMultitool.Validation.VideoBrowserRetirement;
+
+/// <summary>Loads compiled native XAML metadata and actual shared resources for the app-owned lifecycle probe.</summary>
+public sealed partial class ProbeApplication : Application
+{
+    private readonly string? _receipt;
+    private readonly Action<VideoBrowserRetirementProbe>? _publishWindow;
+
+    /// <summary>Initializes the compiled application resources and metadata used by shared native controls.</summary>
+    /// <remarks>The parameterless constructor is available to generated XAML metadata; launch requires explicit probe context.</remarks>
+    public ProbeApplication()
+    {
+        InitializeComponent();
+    }
+
+    /// <summary>Initializes actual compiled resources and retains the explicit evidence destination and window callback.</summary>
+    /// <param name="receipt">The already validated new JSON receipt path.</param>
+    /// <param name="publishWindow">Retains the actual window for the process's final result.</param>
+    internal ProbeApplication(string receipt, Action<VideoBrowserRetirementProbe> publishWindow) : this()
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(receipt);
+        ArgumentNullException.ThrowIfNull(publishWindow);
+        _receipt = receipt;
+        _publishWindow = publishWindow;
+    }
+
+    /// <summary>Creates and activates actual native controls after application resources and the dispatcher are ready.</summary>
+    /// <param name="args">The native launch notification; file and protocol activation are not handled.</param>
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        if (_receipt is null || _publishWindow is null)
+        {
+            throw new InvalidOperationException("The native probe requires its explicit evidence and window context.");
+        }
+        var window = new VideoBrowserRetirementProbe(_receipt);
+        _publishWindow(window);
+        window.Activate();
+    }
+}
