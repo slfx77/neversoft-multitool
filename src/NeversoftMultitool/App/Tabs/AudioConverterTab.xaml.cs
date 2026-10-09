@@ -447,25 +447,37 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         var files = AudioConverterTabOperations.FindAudioFiles(path, token);
         List<ScanSummaryDialog.UnsupportedFile> unsupported = [];
         List<string> supported = [];
-        Dictionary<string, StandardAudioFormatSupport.ProbeResult?> waveMetadata = new(StringComparer.Ordinal);
+        Dictionary<string, StandardAudioFormatSupport.ProbeResult?> standardMetadata = new(StringComparer.Ordinal);
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
             if (!AudioConverterTabOperations.IsN64RomCandidate(file) && !AudioConverterTabOperations.IsSfxCueSheet(file))
             {
                 StandardAudioFormatSupport.ProbeResult? metadata = null;
-                var isWave = Path.GetExtension(file).Equals(".wav", StringComparison.OrdinalIgnoreCase);
-                var probe = isWave
-                    ? FormatProbeAudio.ProbeStandardWaveSource(new FileSystemAssetSource(file), out metadata, token)
-                    : FormatProbe.ProbeAudio(file);
+                var extension = Path.GetExtension(file);
+                var isWave = extension.Equals(".wav", StringComparison.OrdinalIgnoreCase);
+                var isWindowsMedia = extension.Equals(".wma", StringComparison.OrdinalIgnoreCase);
+                FormatProbe.FormatProbeResult probe;
+                if (isWave)
+                {
+                    probe = FormatProbeAudio.ProbeStandardWaveSource(new FileSystemAssetSource(file), out metadata, token);
+                }
+                else if (isWindowsMedia)
+                {
+                    probe = FormatProbeAudio.ProbeWindowsMediaAudioSource(new FileSystemAssetSource(file), out metadata, token);
+                }
+                else
+                {
+                    probe = FormatProbe.ProbeAudio(file);
+                }
                 if (probe.Support == FormatProbe.FormatSupport.Unsupported)
                 {
                     unsupported.Add(new ScanSummaryDialog.UnsupportedFile(Path.GetFileName(file), probe.UnsupportedReason ?? "Unknown format"));
                     continue;
                 }
-                if (isWave)
+                if (isWave || isWindowsMedia)
                 {
-                    waveMetadata.Add(file, metadata);
+                    standardMetadata.Add(file, metadata);
                 }
             }
             supported.Add(file);
@@ -473,11 +485,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         return BuildAudioScan(supported.Select(file =>
         {
             var relative = MakeRelativePath(file, path);
-            var prepared = waveMetadata.TryGetValue(file, out var metadata);
+            var prepared = standardMetadata.TryGetValue(file, out var metadata);
             return new AudioScanAsset(relative, Path.GetFileName(file), relative, new FileInfo(file).Length, new FileSystemAssetSource(file))
             {
-                WaveMetadataPrepared = prepared,
-                WaveDurationSeconds = metadata?.DurationSeconds
+                StandardMetadataPrepared = prepared,
+                StandardDurationSeconds = metadata?.DurationSeconds
             };
         }), source, token) with { Unsupported = unsupported };
     }
@@ -588,10 +600,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void StartAudioMetadataProbe()
     {
         // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
-        // Loose WAV admission already resolved even an unknown duration, so it must not open again.
+        // Loose WAV/WMA admission already resolved even an unknown duration, so it must not open again.
         var entries = _parentFiles
             .Where(static parent =>
-                !parent.WaveMetadataPrepared && parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
+                !parent.StandardMetadataPrepared && parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
                     or "N64 ROM"))
             .ToList();
         if (entries.Count == 0)
@@ -617,6 +629,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     if (entry.AudioFormat == "WAV")
                     {
                         duration = (await StandardAudioFormatSupport.ProbeWaveAsync(entry.Source, token)
+                            .ConfigureAwait(false))?.DurationSeconds;
+                    }
+                    else if (entry.AudioFormat == "WMA")
+                    {
+                        duration = (await StandardAudioFormatSupport.ProbeWindowsMediaAudioAsync(entry.Source, token)
                             .ConfigureAwait(false))?.DurationSeconds;
                     }
                     else if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
@@ -771,8 +788,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 Source = asset.Source,
                 RelativePath = asset.RelativePath,
                 Size = asset.Size,
-                WaveMetadataPrepared = asset.WaveMetadataPrepared,
-                DurationSeconds = asset.WaveDurationSeconds,
+                StandardMetadataPrepared = asset.StandardMetadataPrepared,
+                DurationSeconds = asset.StandardDurationSeconds,
                 CueSheets = cueSheets,
                 N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
                     ? new N64RomAudioSession(asset.Source)
@@ -1594,11 +1611,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         long Size,
         AssetSource Source)
     {
-        /// <summary>Whether loose WAV admission completed, independently of a known duration.</summary>
-        internal bool WaveMetadataPrepared { get; init; }
+        /// <summary>Whether loose WAV/WMA admission completed, independently of a known duration.</summary>
+        internal bool StandardMetadataPrepared { get; init; }
 
-        /// <summary>The legacy signed-byte-rate duration resolved during that admission.</summary>
-        internal double? WaveDurationSeconds { get; init; }
+        /// <summary>The existing format-specific duration resolved during that admission.</summary>
+        internal double? StandardDurationSeconds { get; init; }
     }
 
     private sealed record AudioScanResult(

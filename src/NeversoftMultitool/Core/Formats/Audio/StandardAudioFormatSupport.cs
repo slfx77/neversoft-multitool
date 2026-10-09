@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Diagnostics;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
@@ -15,21 +14,6 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// </summary>
 internal static class StandardAudioFormatSupport
 {
-    private static readonly byte[] AsfHeaderObjectGuid =
-        [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C];
-
-    private static readonly byte[] AsfDataObjectGuid =
-        [0x36, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C];
-
-    private static readonly byte[] AsfFilePropertiesObjectGuid =
-        [0xA1, 0xDC, 0xAB, 0x8C, 0x47, 0xA9, 0xCF, 0x11, 0x8E, 0xE4, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65];
-
-    private static readonly byte[] AsfStreamPropertiesObjectGuid =
-        [0x91, 0x07, 0xDC, 0xB7, 0xB7, 0xA9, 0xCF, 0x11, 0x8E, 0xE6, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65];
-
-    private static readonly byte[] AsfAudioMediaGuid =
-        [0x40, 0x9E, 0x69, 0xF8, 0x4D, 0x5B, 0xCF, 0x11, 0xA8, 0xFD, 0x00, 0x80, 0x5F, 0x5C, 0x44, 0x2B];
-
     public static readonly string[] Extensions = [".wav", ".wma"];
 
     public static string? DetectFormat(string extension)
@@ -88,151 +72,41 @@ internal static class StandardAudioFormatSupport
         }
     }
 
-    /// <summary>
-    ///     Validates the ASF object graph far enough to distinguish WMA from a
-    ///     video-only WMV: a File Properties object, an audio Stream Properties
-    ///     object with WAVEFORMATEX data, and its matching Data object are all
-    ///     required and bounds-checked.
-    /// </summary>
-    public static ProbeResult? ProbeWindowsMediaAudio(ReadOnlySpan<byte> data)
+    /// <summary>Inspects borrowed ASF memory through the shared bounded audio-container reader.</summary>
+    /// <param name="data">Original container bytes retained by the synchronous caller.</param>
+    /// <returns>Legacy preroll-adjusted duration, possibly unknown, or null for invalid audio-container framing.</returns>
+    public static ProbeResult? ProbeWindowsMediaAudio(ReadOnlyMemory<byte> data)
     {
-        const int headerObjectBytes = 30;
-        const int objectHeaderBytes = 24;
-        const int filePropertiesBytes = 104;
-        const int streamPropertiesFixedBytes = 78;
-        const int waveFormatExBytes = 16;
-        const int dataObjectBytes = 50;
+        using var input = new BorrowedMemoryReadStream(data);
+        return ProbeWindowsMediaStreamAsync(input, CancellationToken.None).GetAwaiter().GetResult();
+    }
 
-        if (data.Length < headerObjectBytes
-            || !data[..16].SequenceEqual(AsfHeaderObjectGuid)
-            || data[28] != 0x01
-            || data[29] != 0x02)
-        {
-            return null;
-        }
+    /// <summary>Inspects ASF audio metadata without requesting the source's whole payload.</summary>
+    /// <param name="source">Borrowed asset whose source lease or archive owner remains with the caller.</param>
+    /// <param name="cancellationToken">Cancels opening and bounded reads or verified seeks.</param>
+    /// <returns>Existing nullable duration on admission, or null for malformed or video-only ASF.</returns>
+    /// <exception cref="IOException">Opening, reading or closing the owned cursor fails.</exception>
+    /// <exception cref="OperationCanceledException">The original scan token is canceled.</exception>
+    /// <remarks>Only the independently opened cursor is disposed. OpenRead compatibility implementations may
+    /// still buffer; no native codec availability or successful decoding is inferred from container admission.</remarks>
+    internal static async Task<ProbeResult?> ProbeWindowsMediaAudioAsync(AssetSource source,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var input = source.OpenRead(cancellationToken);
+        return await ProbeWindowsMediaStreamAsync(input, cancellationToken).ConfigureAwait(false);
+    }
 
-        var headerSize64 = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(16, 8));
-        if (headerSize64 < headerObjectBytes || headerSize64 > (ulong)data.Length || headerSize64 > int.MaxValue)
-        {
-            return null;
-        }
-
-        var headerSize = (int)headerSize64;
-        var objectCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24, 4));
-        if (objectCount == 0 || objectCount > (headerSize - headerObjectBytes) / objectHeaderBytes)
-        {
-            return null;
-        }
-
-        ReadOnlySpan<byte> fileId = default;
-        ulong declaredPacketCount = 0;
-        double? durationSeconds = null;
-        var hasAudioStream = false;
-        var offset = headerObjectBytes;
-
-        for (var objectIndex = 0U; objectIndex < objectCount; objectIndex++)
-        {
-            if (offset > headerSize - objectHeaderBytes)
-            {
-                return null;
-            }
-
-            var objectSize64 = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 16, 8));
-            if (objectSize64 < objectHeaderBytes || objectSize64 > int.MaxValue)
-            {
-                return null;
-            }
-
-            var objectSize = (int)objectSize64;
-            if (objectSize > headerSize - offset)
-            {
-                return null;
-            }
-
-            var objectGuid = data.Slice(offset, 16);
-            if (objectGuid.SequenceEqual(AsfFilePropertiesObjectGuid))
-            {
-                if (objectSize < filePropertiesBytes)
-                {
-                    return null;
-                }
-
-                fileId = data.Slice(offset + objectHeaderBytes, 16);
-                declaredPacketCount = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 56, 8));
-                var playDuration = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 64, 8));
-                var prerollMilliseconds = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(offset + 80, 8));
-                var seconds = playDuration / 10_000_000d - prerollMilliseconds / 1_000d;
-                if (seconds > 0 && double.IsFinite(seconds))
-                {
-                    durationSeconds = seconds;
-                }
-            }
-            else if (objectGuid.SequenceEqual(AsfStreamPropertiesObjectGuid))
-            {
-                if (objectSize < streamPropertiesFixedBytes)
-                {
-                    return null;
-                }
-
-                var typeSpecificLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 64, 4));
-                var errorCorrectionLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 68, 4));
-                var requiredSize = (long)streamPropertiesFixedBytes + typeSpecificLength + errorCorrectionLength;
-                if (requiredSize > objectSize)
-                {
-                    return null;
-                }
-
-                var isAudio = data.Slice(offset + objectHeaderBytes, 16).SequenceEqual(AsfAudioMediaGuid);
-                if (isAudio)
-                {
-                    if (typeSpecificLength < waveFormatExBytes)
-                    {
-                        return null;
-                    }
-
-                    var waveFormat = data.Slice(offset + streamPropertiesFixedBytes, waveFormatExBytes);
-                    var formatTag = BinaryPrimitives.ReadUInt16LittleEndian(waveFormat);
-                    var channels = BinaryPrimitives.ReadUInt16LittleEndian(waveFormat.Slice(2, 2));
-                    var sampleRate = BinaryPrimitives.ReadUInt32LittleEndian(waveFormat.Slice(4, 4));
-                    var blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(waveFormat.Slice(12, 2));
-                    var streamNumber = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset + 72, 2)) & 0x7F;
-                    if (formatTag == 0 || channels == 0 || sampleRate == 0 || blockAlign == 0 || streamNumber == 0)
-                    {
-                        return null;
-                    }
-
-                    hasAudioStream = true;
-                }
-            }
-
-            offset += objectSize;
-        }
-
-        if (offset != headerSize || fileId.IsEmpty || !hasAudioStream)
-        {
-            return null;
-        }
-
-        if (headerSize > data.Length - dataObjectBytes
-            || !data.Slice(headerSize, 16).SequenceEqual(AsfDataObjectGuid))
-        {
-            return null;
-        }
-
-        var dataObjectSize = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(headerSize + 16, 8));
-        var dataPacketCount = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(headerSize + 40, 8));
-        if (dataObjectSize < dataObjectBytes
-            || dataObjectSize > (ulong)(data.Length - headerSize)
-            || declaredPacketCount == 0
-            || dataPacketCount != declaredPacketCount
-            || !data.Slice(headerSize + 24, 16).SequenceEqual(fileId)
-            || data[headerSize + 48] != 0x01
-            || data[headerSize + 49] != 0x01)
-        {
-            return null;
-        }
-
-        return new ProbeResult(durationSeconds);
+    /// <summary>Maps the shared ASF reader's duration to the unchanged NMT metadata result.</summary>
+    /// <param name="input">Borrowed stable cursor at the ASF header.</param>
+    /// <param name="cancellationToken">Cancels inspection without taking cursor ownership.</param>
+    /// <returns>Preroll-adjusted duration or null when container admission fails.</returns>
+    private static async Task<ProbeResult?> ProbeWindowsMediaStreamAsync(Stream input,
+        CancellationToken cancellationToken)
+    {
+        var info = await AsfAudioContainerReader.ReadAsync(input, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        return info == null ? null : new ProbeResult(info.DurationSeconds);
     }
 
     /// <summary>
