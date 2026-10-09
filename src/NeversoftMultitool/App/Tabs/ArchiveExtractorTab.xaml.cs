@@ -173,7 +173,14 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 }
                 if (result.Error is { } error)
                 {
-                    _window?.SetStatus(error);
+                    if (error.ResourceKey is { } key)
+                    {
+                        WindowServices.SetStatusResource(key, error.Arguments.ToArray());
+                    }
+                    else
+                    {
+                        WindowServices.SetStatus(error.Text!);
+                    }
                     return;
                 }
                 revision = ++_sourceRevision;
@@ -241,7 +248,8 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     /// <param name="cancellationToken">Cancels admission and supported listing; noncancellable readers drain before retirement.</param>
     /// <returns>The legacy route and original listing, or the existing unsupported-input message.</returns>
     /// <remarks>Admitted readers retain the same listed inputs until dependent extraction jobs finish.</remarks>
-    private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries, string? Error)
+    private static (ArchiveExtractionFormat? Format, string Type, IReadOnlyList<ArchiveEntry> Entries,
+        WorkflowStatusMessage? Error)
         ReadArchive(string path, RetainedArchiveInput? input, Func<RetainedArchiveInput> preparePak,
             CancellationToken cancellationToken)
     {
@@ -329,29 +337,33 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             case ".z64":
                 // .v64/.n64 byte orders and non-ROM files get the precise
                 // re-dump message instead of a generic failure.
-                return (null, "", [], N64RomArchive.ClassifyRom(path) ?? "Not an N64 ROM");
+                return (null, "", [], N64RomArchive.ClassifyRom(path) is { } reason
+                    ? WorkflowStatusMessage.Raw(reason)
+                    : WorkflowStatusMessage.Resource("Status.ArchiveNotN64Rom"));
             case ".nds" when NdsRomArchive.IsNdsRom(path):
                 archiveType = "NDS";
                 entries = NdsRomArchive.GetFileList(path);
                 break;
             case ".nds":
-                return (null, "", [], "Not a Nintendo DS ROM (header/logo CRC or FNT/FAT check failed)");
+                return (null, "", [], WorkflowStatusMessage.Resource("Status.ArchiveNotNdsRom"));
             case ".gob" when GobArchive.IsGobArchive(path):
                 archiveType = "GOB";
                 entries = GobArchive.GetFileList(path);
                 break;
             case ".gob":
-                return (null, "", [], "Not a GOB container (no companion .gfc index, or it does not describe this file)");
+                return (null, "", [], WorkflowStatusMessage.Resource("Status.ArchiveNotGobContainer"));
             case ".gba" when GbaLevelCarver.IsVvLevelRom(path):
                 archiveType = "GBA";
                 entries = GbaLevelCarver.GetFileList(path);
                 break;
             case ".gba":
-                return (null, "", [], "Not a supported GBA ROM (no Vicarious Visions level table found)");
+                return (null, "", [], WorkflowStatusMessage.Resource("Status.ArchiveNotGbaRom"));
             default:
                 var probe = FormatProbe.ProbeArchive(path);
-                var reason = probe.UnsupportedReason ?? $"Unsupported archive format: {ext}";
-                return (null, "", [], reason);
+                var message = probe.UnsupportedReason is { } diagnostic
+                    ? WorkflowStatusMessage.Raw(diagnostic)
+                    : WorkflowStatusMessage.Resource("Status.ArchiveUnsupportedFormat", ext);
+                return (null, "", [], message);
         }
         cancellationToken.ThrowIfCancellationRequested();
         var format = archiveType switch

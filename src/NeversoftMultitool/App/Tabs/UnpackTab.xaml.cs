@@ -1,10 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
+using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
@@ -17,6 +21,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private readonly ExclusiveWorkflowOperation _unpacking;
     private readonly HashSet<Task> _requests = [];
     private IWindowWorkflowServices? _window;
+    private LocalizationController? _localization;
+    private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
+    private IGlobalProgressScope? _activeProgress;
     private Task _unpackTask = Task.CompletedTask;
     private Task? _disposal;
     private long _inputRevision;
@@ -32,7 +39,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         ArchivesListView.ItemsSource = _archives;
     }
 
-    /// <summary>Borrows the existing window's picker and status services before admitting unpack requests.</summary>
+    /// <summary>Borrows the existing window's picker, status and language services before admitting unpack requests.</summary>
     /// <param name="window">The owning window's services; this pane never disposes them.</param>
     /// <exception cref="ArgumentNullException">The supplied services are null.</exception>
     /// <exception cref="ObjectDisposedException">Pane retirement has already begun.</exception>
@@ -42,12 +49,19 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     {
         ArgumentNullException.ThrowIfNull(window);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_window is not null && !ReferenceEquals(_window, window))
+        if (ReferenceEquals(_window, window))
+        {
+            return;
+        }
+        if (_window is not null)
         {
             throw new InvalidOperationException("The unpack pane already belongs to another window.");
         }
 
         _window = window;
+        _localization = window.Localization;
+        _localization.Language.Changed += OnLanguageChanged;
+        RefreshLanguage();
     }
 
     /// <summary>Gets the borrowed services required by this live pane's picker and status callbacks.</summary>
@@ -60,6 +74,31 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             ObjectDisposedException.ThrowIf(_disposed, this);
             return _window ?? throw new InvalidOperationException("The unpack pane has no configured window services.");
         }
+    }
+
+    /// <summary>Refreshes retained captions when the existing window changes its display language.</summary>
+    /// <param name="sender">The borrowed language service.</param>
+    /// <param name="args">The synchronous language-change notification.</param>
+    private void OnLanguageChanged(object? sender, EventArgs args)
+    {
+        RefreshLanguage();
+    }
+
+    /// <summary>Updates the same rows, numeric statistics and active label without replacing input or unpack work.</summary>
+    private void RefreshLanguage()
+    {
+        if (_disposed || _localization is not { } localization)
+        {
+            return;
+        }
+
+        _catalog = localization.Language.Catalog;
+        foreach (var row in _archives)
+        {
+            row.RefreshLanguage(_catalog);
+        }
+        UpdateStats();
+        _activeProgress?.SetLabel(_catalog.GetString("UnpackBrowser.Progress"));
     }
 
     /// <summary>Starts shutdown without blocking the UI context needed by pending picker and worker continuations.</summary>
@@ -76,6 +115,12 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposal = completion.Task;
         _disposed = true;
+        if (_localization is { } localization)
+        {
+            localization.Language.Changed -= OnLanguageChanged;
+            _localization = null;
+        }
+        _activeProgress = null;
         _inputRevision++;
         _generation++;
         _ = CompleteDisposalAsync(completion);
@@ -201,11 +246,12 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <param name="revision">The input request captured before opening its picker.</param>
     private bool IsCurrentInput(long revision) => !_disposed && revision == _inputRevision;
 
+    /// <summary>Formats existing archive counts using the selected display culture without changing any row state.</summary>
     private void UpdateStats()
     {
-        TotalArchivesText.Text = _archives.Count.ToString();
-        PendingArchivesText.Text = _archives.Count(a => a.Status == ExtractionStatus.Pending).ToString();
-        SkippedArchivesText.Text = _archives.Count(a => a.Status == ExtractionStatus.Skipped).ToString();
+        TotalArchivesText.Text = _archives.Count.ToString(_catalog.Culture);
+        PendingArchivesText.Text = _archives.Count(a => a.Status == ExtractionStatus.Pending).ToString(_catalog.Culture);
+        SkippedArchivesText.Text = _archives.Count(a => a.Status == ExtractionStatus.Skipped).ToString(_catalog.Culture);
     }
 
     private void UpdateUiState()
@@ -256,8 +302,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         IGlobalProgressScope? scope = null;
         try
         {
-            var progress = GlobalProgress.Begin("Unpacking archives");
+            var progress = GlobalProgress.Begin(_catalog.GetString("UnpackBrowser.Progress"));
             scope = progress;
+            _activeProgress = progress;
             UnpackProgress.Visibility = Visibility.Visible;
             UnpackProgress.Value = 0;
             await Task.Run(() =>
@@ -310,10 +357,15 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                 UnpackProgress.Value = 100;
                 var doneCount = _archives.Count(a => a.Status == ExtractionStatus.Done);
                 var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
-                WindowServices.SetStatus(
-                    $"Unpacked {doneCount} archives" +
-                    (errorCount > 0 ? $" ({errorCount} errors)" : "") +
-                    $" in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                if (errorCount > 0)
+                {
+                    WindowServices.SetStatusResource("Status.UnpackCompletedWithErrors", doneCount, errorCount,
+                        stopwatch.Elapsed.TotalSeconds);
+                }
+                else
+                {
+                    WindowServices.SetStatusResource("Status.UnpackCompleted", doneCount, stopwatch.Elapsed.TotalSeconds);
+                }
             });
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -322,7 +374,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             {
                 if (IsCurrentGeneration(generation))
                 {
-                    WindowServices.SetStatus("Unpack cancelled");
+                    WindowServices.SetStatusResource("Status.UnpackCancelled");
                 }
             });
         }
@@ -352,7 +404,11 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                     UpdateStats();
                 });
             }
-            finally { scope?.Dispose(); }
+            finally
+            {
+                _activeProgress = null;
+                scope?.Dispose();
+            }
         }
     }
 
@@ -384,7 +440,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             return existing;
         }
 
-        var entry = new UnpackArchiveEntry
+        var entry = new UnpackArchiveEntry(_catalog)
         {
             FilePath = info.FilePath,
             RelativePath = Path.GetRelativePath(rootDir, info.FilePath),
@@ -444,7 +500,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         Trace.TraceError("Unpack pane failed: {0}", error);
         if (!_disposed)
         {
-            WindowServices.SetStatus($"Error: {error.Message}");
+            WindowServices.SetStatusResource("Status.UnpackOperationFailed", error.Message);
         }
     }
 }

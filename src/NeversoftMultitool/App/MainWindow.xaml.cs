@@ -411,9 +411,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     internal void SetLocalizedStatus(string key, params object?[] arguments) =>
         LiveText.Bind(GlobalStatusTextBlock, TextBlock.TextProperty, key, arguments);
 
+    /// <summary>Publishes exact raw status or clears it, retiring any former live localized message.</summary>
+    /// <param name="message">The unchanged source or diagnostic text; an empty string clears status.</param>
     public void SetStatus(string message)
     {
-        GlobalStatusTextBlock.Text = message;
+        Localization.SetRaw(GlobalStatusTextBlock, TextBlock.TextProperty, message);
     }
 
     /// <summary>
