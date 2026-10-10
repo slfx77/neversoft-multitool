@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Script;
@@ -9,6 +10,7 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
@@ -25,6 +27,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private readonly PresentationActivity _presentationActivity;
     private ScriptDocumentAdapter? _documentAdapter;
     private readonly ScriptDecompilerTabExporter _exporter;
+    private NativeExportJobStatus? _exportPresentation;
+    private ExploreSourceLifetime? _exportPresentationSource;
     private readonly List<ExploreSourceLifetime> _retiredSources = [];
     private ExploreSourceLifetime? _source;
     private LatestOnlyJob? _details;
@@ -55,16 +59,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private long _exportStatusRevision;
     private long _openFileStatusRevision;
 
+    /// <summary>Initializes retained native controls and borrows the shared export display after status configuration.</summary>
     public ScriptDecompilerTab()
     {
         InitializeComponent();
         _exporter = new ScriptDecompilerTabExporter(UpdateUiState,
-            (key, arguments) => _exportStatus?.SetStatusResource(key, arguments),
-            progress =>
-            {
-                ExportProgress.Visibility = Visibility.Visible;
-                ExportProgress.Value = progress;
-            });
+            (key, arguments) => _exportStatus?.SetStatusResource(key, arguments), ApplyExportProgress);
         SharedTable.SetHeader(FileTableHost, FileColumnHeader);
         SharedTable.SetItemsView(FileTableHost, FilesListView);
         SharedTable.SetSource(FileTableHost, _fileFilter.VisibleItems);
@@ -91,6 +91,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
         _paneStatus ??= _status;
         ConfigureSearch(status.Localization);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _exportPresentation ??= new NativeExportJobStatus(ExportProgress, ExportStatusText, _paneStatus.Localization);
     }
 
     /// <summary>Initializes retained shared search controls once using the existing window language owner.</summary>
@@ -224,6 +226,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _nodeListRequestId++;
         _navigationRevision++;
         List<Exception> failures = [];
+        // Invalidate queued shared display updates before cancellation callbacks or awaits can reenter.
+        try { ClearExportPresentation(); }
+        catch (Exception error) { failures.Add(error); }
         try
         {
             if (cancellation is not null)
@@ -247,7 +252,6 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             }
         }
         catch (Exception error) { failures.Add(error); }
-        ExportProgress.Visibility = Visibility.Collapsed;
         UpdateUiState();
         try { await Task.WhenAll(_scanTask, detailDrain); }
         catch (Exception error) { failures.Add(error); }
@@ -300,12 +304,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         _disposed = true;
+        List<Exception> failures = [];
+        // Clear attempts every native property/binding before the pinned Dispose can stop on its first failure.
+        try { ClearExportPresentation(); }
+        catch (Exception error) { failures.Add(error); }
+        try { _exportPresentation?.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
         FilesSearchToolbar.SearchChanged -= FilesSearchChanged;
         NodesSearchToolbar.SearchChanged -= NodesSearchChanged;
         SharedTable.SetProjectionChangedHandler(FileTableHost, null);
         SharedTable.SetProjectionChangedHandler(NodeTableHost, null);
         var exportDrain = _exporter.DisposeAsync();
-        List<Exception> failures = [];
         try { await ResetExploreAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await exportDrain; }
@@ -959,6 +968,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         ShowDetailStatus("UI.ClickOnAnEntryToPreview");
     }
 
+    /// <summary>Exports every original source row through the retained owner, independent of visibility filters.</summary>
+    /// <param name="sender">The existing export command.</param>
+    /// <param name="e">The native click notification.</param>
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
     {
         if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _exporter.IsBusy)
@@ -975,7 +987,57 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             DispatcherQueue,
             source,
             () => IsCurrent(source),
-            status?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts");
+            status?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts",
+            _exportPresentation);
+    }
+
+    /// <summary>Preserves the original visible starting or terminal percentage for the exact retained source.</summary>
+    /// <param name="source">The admitted source; a replacement never inherits this display.</param>
+    /// <param name="progress">The original percentage, including partial cancellation or failure.</param>
+    private void ApplyExportProgress(ExploreSourceLifetime source, double progress)
+    {
+        if (!IsCurrent(source)) { return; }
+        _exportPresentationSource = source;
+        ExportProgress.Maximum = 100;
+        if (!CanPresentExport(source)) { return; }
+        ExportProgress.Visibility = Visibility.Visible;
+        if (!CanPresentExport(source)) { return; }
+        ExportProgress.Value = progress;
+        if (!CanPresentExport(source)) { return; }
+        ExportStatusText.Visibility = _exportPresentation is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Rejects native writes after synchronous source reset, retirement or reentrant replacement.</summary>
+    /// <param name="source">The exact source captured by the original export callback.</param>
+    /// <returns>Whether the original source still owns this pane's export presentation.</returns>
+    private bool CanPresentExport(ExploreSourceLifetime source) =>
+        ReferenceEquals(_exportPresentationSource, source) && IsCurrent(source);
+
+    /// <summary>Invalidates local display identity and queued captions without canceling the independent export.</summary>
+    /// <exception cref="AggregateException">Multiple native properties or the shared clear failed.</exception>
+    private void ClearExportPresentation()
+    {
+        var presentation = _exportPresentation;
+        _exportPresentationSource = null;
+        List<Exception> failures = [];
+        try { presentation?.Clear(); }
+        catch (Exception error) { failures.Add(error); }
+        if (_exportPresentationSource is null && ReferenceEquals(_exportPresentation, presentation))
+        {
+            try { ExportStatusText.Visibility = Visibility.Collapsed; }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (presentation is null && _exportPresentationSource is null)
+        {
+            try { ExportProgress.Visibility = Visibility.Collapsed; }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            var error = failures.Count == 1 ? failures[0]
+                : new AggregateException("Script export presentation could not be cleared.", failures);
+            ExceptionDispatchInfo.Capture(error).Throw();
+        }
     }
 
     /// <summary>Cancels the accepted job while retaining its source until the worker exits.</summary>
