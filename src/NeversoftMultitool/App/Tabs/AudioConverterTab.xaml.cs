@@ -665,6 +665,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     {
                         duration = WiiDspAudio.Probe(dspPath, token)?.DurationSeconds;
                     }
+                    else if (entry.AudioFormat == "FSB3")
+                    {
+                        // Bank children are independent timelines; no parent duration requires reading the bank.
+                        duration = null;
+                    }
                     else
                     {
                         data = entry.Source.ReadBytes();

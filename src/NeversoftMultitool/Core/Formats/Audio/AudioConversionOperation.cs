@@ -6,14 +6,15 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Executes the common GUI/CLI audio routes without owning discovery, output planning or source lifetime.</summary>
 internal sealed class AudioConversionOperation : IExecutableOperation<AudioConversionRequest, AudioConvertResult>
 {
-    /// <summary>Converts one captured input with bounded unprepared WAV/WMA/VID routes and existing prepared decoder routes.</summary>
+    /// <summary>Converts one captured input with streamed unprepared WAV/WMA/VID/FSB3 routes and existing prepared decoders.</summary>
     /// <param name="request">The original source, resolved interpretation, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The caller's existing job token, passed unchanged to cancellable decoders.</param>
     /// <returns>The decoder result after conversion and any owned ordinary-audio cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
     /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID routes own
-    /// only their conversion cursors. Same-stem physical VID and prepared payloads retain their existing boundaries.</remarks>
+    /// only their conversion cursors. Archived FSB3 banks reuse the strict stream parser. Physical routes and prepared
+    /// payloads retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -107,6 +108,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             && ConvertPhysical(request, path, cancellationToken) is { } physical)
         {
             return physical;
+        }
+
+        if (request.Payload is null && request.AudioFormat == "FSB3")
+        {
+            return Fsb3AudioBank.ConvertToWav(source, stem, output, cancellationToken);
         }
 
         var data = request.Payload ?? source.ReadBytes();

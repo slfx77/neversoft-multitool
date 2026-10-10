@@ -1,0 +1,165 @@
+using System.Runtime.ExceptionServices;
+using Slfx77.Multitool.Core.IO;
+
+namespace NeversoftMultitool.Core.Formats.Audio;
+
+/// <summary>Runs an existing seekable audio operation over an owned cursor without owning its asset or archive lease.</summary>
+/// <remarks>
+/// Seekable sources expose their remaining range without a payload copy. Forward-only sources use Shared's
+/// delete-on-close seekable snapshot with one bounded copy buffer. All cursor access and retirement are synchronous
+/// and serialized; callers retain the source and its lease until this operation returns or throws.
+/// </remarks>
+internal static class AudioSourceInput
+{
+    /// <summary>Opens one asset cursor, invokes the existing operation and retires every owned input component once.</summary>
+    /// <typeparam name="TResult">The unchanged result type returned by the existing audio operation.</typeparam>
+    /// <param name="source">The borrowed asset whose source or archive owner remains retained by the caller.</param>
+    /// <param name="operation">The synchronous operation borrowing a readable seekable cursor positioned at zero.</param>
+    /// <param name="cancellationToken">Cancels source preparation and the existing operation.</param>
+    /// <returns>The operation result after all owned inputs have retired.</returns>
+    /// <exception cref="ArgumentNullException">The source or operation is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Source access, temporary storage or owned-input retirement fails.</exception>
+    /// <remarks>
+    /// Original source exceptions retain their identity even when the operation normalizes them into a result.
+    /// Independent follow-up and cleanup failures are attached to the original exception's Data. A first retirement
+    /// failure after an ordinary result is propagated; any already published outputs remain under the operation's policy.
+    /// If the operation returned a nonnull result before failure, Data["AudioSourceInput.OperationResult"] retains that
+    /// result for diagnostics without interpreting its contents or changing the operation's result contract.
+    /// </remarks>
+    internal static TResult Execute<TResult>(AssetSource source, Func<Stream, TResult> operation,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(operation);
+        cancellationToken.ThrowIfCancellationRequested();
+        var input = source.OpenRead(cancellationToken);
+        using var observed = new AudioSourceReadStream(input, allowSeek: true);
+        BorrowedReadOnlyRangeStream? range = null;
+        SeekableInputSnapshot? snapshot = null;
+        TResult result = default!;
+        var operationCompleted = false;
+        Exception? failure = null;
+        try
+        {
+            Stream operationInput;
+            if (observed.CanSeek)
+            {
+                var position = observed.Position;
+                var length = observed.Length;
+                if (position < 0 || position > length)
+                {
+                    throw new IOException("The audio source position is outside its readable extent.");
+                }
+
+                range = new BorrowedReadOnlyRangeStream(observed, position, length - position, cancellationToken);
+                operationInput = range;
+            }
+            else
+            {
+                snapshot = SeekableInputSnapshot.Create(observed, long.MaxValue, cancellationToken);
+                operationInput = snapshot.Stream;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            result = operation(operationInput);
+            operationCompleted = true;
+            observed.ThrowIfSourceFailed();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (Exception error)
+        {
+            failure = RestoreSourceFailure(observed, error);
+        }
+        finally
+        {
+            failure = RetireComponent(range, failure);
+            failure = RetireComponent(snapshot, failure);
+            failure = RetireComponent(input, failure);
+        }
+
+        if (failure is not null)
+        {
+            if (operationCompleted && result is not null)
+            {
+                failure.Data["AudioSourceInput.OperationResult"] = result;
+            }
+
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        return result;
+    }
+
+    /// <summary>Restores the first observed source exception while retaining independent range-restoration failures.</summary>
+    /// <param name="observed">The nonowning observer retaining original source error identity.</param>
+    /// <param name="operationFailure">The exception thrown by preparation or the existing audio operation.</param>
+    /// <returns>The observed original exception with distinct diagnostics, or the unchanged operation exception.</returns>
+    private static Exception RestoreSourceFailure(AudioSourceReadStream observed, Exception operationFailure)
+    {
+        Exception sourceFailure;
+        try
+        {
+            observed.ThrowIfSourceFailed();
+            return operationFailure;
+        }
+        catch (Exception error)
+        {
+            sourceFailure = error;
+        }
+
+        if (ReferenceEquals(sourceFailure, operationFailure))
+        {
+            return sourceFailure;
+        }
+
+        const string followupKey = "AudioSourceReadStream.FollowupFailure";
+        var previous = sourceFailure.Data[followupKey] as Exception;
+        IEnumerable<Exception> retained = previous switch
+        {
+            AggregateException previousAggregate => previousAggregate.Flatten().InnerExceptions,
+            Exception retainedFailure => [retainedFailure],
+            _ => []
+        };
+        IEnumerable<Exception> candidates = operationFailure is AggregateException aggregate
+            ? aggregate.Flatten().InnerExceptions : [operationFailure];
+        var followups = retained.Concat(candidates)
+            .Where(error => !ReferenceEquals(error, sourceFailure))
+            .Distinct<Exception>(ReferenceEqualityComparer.Instance).ToArray();
+        if (followups.Length > 0)
+        {
+            sourceFailure.Data[followupKey] = followups.Length == 1 ? followups[0] : new AggregateException(followups);
+        }
+
+        return sourceFailure;
+    }
+
+    /// <summary>Attempts one owned-component retirement without replacing an existing failure or retrying disposal.</summary>
+    /// <param name="component">The owned range, snapshot or original cursor, if preparation created it.</param>
+    /// <param name="failure">The primary source, operation or earlier cleanup exception.</param>
+    /// <returns>The existing exception with secondary cleanup attached, or a first retirement exception.</returns>
+    private static Exception? RetireComponent(IDisposable? component, Exception? failure)
+    {
+        try
+        {
+            component?.Dispose();
+        }
+        catch (Exception cleanupFailure)
+        {
+            if (failure is null)
+            {
+                return cleanupFailure;
+            }
+
+            if (!ReferenceEquals(failure, cleanupFailure))
+            {
+                const string cleanupKey = "AudioSourceInput.InputCleanupFailure";
+                failure.Data[cleanupKey] = failure.Data[cleanupKey] is Exception previous
+                    ? new AggregateException(previous, cleanupFailure)
+                    : cleanupFailure;
+            }
+        }
+
+        return failure;
+    }
+}
