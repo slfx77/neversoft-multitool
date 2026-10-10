@@ -8,6 +8,15 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT Bitmap export presentation (October 10):** `05bdbc42` adopts
+the pinned Shared native presenter, retaining original ordered conversions,
+source-independent cancellation, completed-row counts, output policies, terminal
+percentages and failed-lease retries. Source/reset/reentry fencing suppresses only
+obsolete local display. Full Windows338/0 passes in311.50s,36 frozen inputs fixed,
+no changed-file findings; inherited debt remains. Shared56ebdd27/staging/README
+are preserved. Native interaction is queued; no unrelated portable checks repeated.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-bitmap-export-presentation-20261010.md).
+
 **NMT archived THAW bank streaming (October 10):** `2b2d050a`
 uses existing Shared-backed cursors for archived conversion, child discovery and
 selected audition. Physical/prepared routes, exact original-name DAT resolution,
