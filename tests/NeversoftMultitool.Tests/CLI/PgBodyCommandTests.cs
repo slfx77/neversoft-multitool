@@ -123,9 +123,8 @@ public sealed class PgBodyCommandTests(TestPaths paths)
 
     private void WithJar(Action<string, string, Dictionary<int, byte[]>, Dictionary<string, byte[]>> action)
     {
-        var original = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)",
-            "Variants",
-            "06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e", "original.jar");
+        var original = MobileCorpus.Package(paths.SampleBuildsDir, "06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e",
+            Path.Combine("Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", "06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e"));
         Assert.SkipUnless(File.Exists(original), "PG original class corpus required.");
         var classes = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         using (var jar = ZipFile.OpenRead(original))

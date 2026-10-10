@@ -93,7 +93,7 @@ public sealed class FluidSynthMidiCorpusTests(TestPaths paths)
         var location = source.GetProperty("locations")[0];
         var hash = location.GetProperty("package").GetString()!;
         var directory = Path.Combine(builds, packages[hash]);
-        var jarPath = Path.Combine(directory, "original.jar");
+        var jarPath = MobileCorpus.PackageIn(directory);
         Assert.Equal(hash, Hash(File.ReadAllBytes(jarPath)));
         var member = location.GetProperty("member").GetString()!;
         using var jar = ZipFile.OpenRead(jarPath);

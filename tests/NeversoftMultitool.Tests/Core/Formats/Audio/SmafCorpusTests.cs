@@ -73,8 +73,8 @@ public sealed class SmafCorpusTests(TestPaths paths)
     internal static byte[] ReadOriginal(TestPaths paths, int id)
     {
         Assert.SkipUnless(paths.HasSampleBuilds, "Mobile corpus required.");
-        var path = Path.Combine(paths.SampleBuildsDir!, "Tony Hawk's Proving Ground (J2ME - Variants)", "Variants",
-            PackageHash, "original.jar");
+        var path = MobileCorpus.Package(paths.SampleBuildsDir, PackageHash,
+            Path.Combine("Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", PackageHash));
         using var source = File.OpenRead(path);
         Assert.Equal(PackageHash, Convert.ToHexStringLower(SHA256.HashData(source)));
         source.Position = 0;

@@ -204,7 +204,7 @@ public sealed class GbcThps2SpriteSequencerTests(TestPaths paths)
 
     private GbcThps2SpriteCatalog Catalog()
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
         Assert.SkipWhen(path is null, "THPS2 GBC cartridge not available");
         return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path));
     }

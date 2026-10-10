@@ -115,8 +115,8 @@ public sealed class PgSceneRendererTests(TestPaths paths)
 
     private PgSceneSource Read(JsonElement row)
     {
-        var source = PgSceneSource.Read(Path.Combine(paths.SampleBuildsDir!, row.GetProperty("outputPath").GetString()!,
-            "original.jar"));
+        var source = PgSceneSource.Read(MobileCorpus.Package(paths.SampleBuildsDir, row.GetProperty("package").GetString()!,
+            row.GetProperty("outputPath").GetString()!));
         Assert.Equal(row.GetProperty("package").GetString(), source.PackageSha256);
         Assert.True(source.IsKnownOriginalPackage);
         return source;

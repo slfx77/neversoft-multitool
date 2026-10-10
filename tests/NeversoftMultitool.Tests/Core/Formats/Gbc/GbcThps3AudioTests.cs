@@ -304,7 +304,7 @@ public sealed class GbcThps3AudioTests(TestPaths paths)
 
     private (GbcThps3AudioCatalog Catalog, byte[] Rom) Catalog()
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)");
         Assert.SkipWhen(path == null, "THPS3 cartridge not available");
         var bytes = File.ReadAllBytes(path);
         return (GbcThps3AudioCatalog.Load(bytes), bytes);

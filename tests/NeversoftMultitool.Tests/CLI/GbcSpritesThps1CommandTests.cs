@@ -184,7 +184,7 @@ public sealed class GbcSpritesThps1CommandTests(TestPaths paths)
 
     private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var sample = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
+        var sample = paths.FindGbcRom("Tony Hawk's Pro Skater (2000-3, GBC - Final)");
         Assert.SkipWhen(sample == null, "THPS1 GBC cartridge not available");
         var rom = File.ReadAllBytes(sample);
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));

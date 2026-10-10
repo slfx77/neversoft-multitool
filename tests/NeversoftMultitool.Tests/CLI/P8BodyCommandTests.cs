@@ -85,8 +85,8 @@ public sealed class P8BodyCommandTests(TestPaths paths)
 
     private void WithJar(Action<string, string, Dictionary<int, byte[]>, byte[]> action)
     {
-        var reference = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
-            "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a", "original.jar");
+        var reference = MobileCorpus.Package(paths.SampleBuildsDir, "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a",
+            Path.Combine("Tony Hawk's Project 8 (J2ME - Variants)", "Variants", "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a"));
         Assert.SkipWhen(!File.Exists(reference), "Mobile corpus unavailable.");
         using var jar = ZipFile.OpenRead(reference);
         using var stream = jar.GetEntry("a.class")!.Open();

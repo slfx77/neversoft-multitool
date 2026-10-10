@@ -183,8 +183,8 @@ public sealed class PgAnimationCommandTests(TestPaths paths)
 
     private void Prepare(string input)
     {
-        var source = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)",
-            "Variants", Package, "original.jar");
+        var source = MobileCorpus.Package(paths.SampleBuildsDir, Package,
+            Path.Combine("Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", Package));
         Assert.SkipWhen(!File.Exists(source), "Imported PG corpus unavailable.");
         var bytes = File.ReadAllBytes(source);
         Assert.Equal(Package, Hash(bytes));

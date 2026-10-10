@@ -140,7 +140,7 @@ public sealed class P8PoseRenderCommandTests(TestPaths paths)
                 P8PoseRenderCommand.Execute(input, output, new P8PoseRenderRequest(3), new CancellationToken(true)));
             foreach (var pair in before)
             {
-                Assert.Equal(pair.Value, File.ReadAllBytes(Path.Combine(output, pair.Key!)));
+                Assert.Equal(pair.Value, File.ReadAllBytes(Path.Combine(output, pair.Key)));
             }
 
             Assert.Equal(before.Count, Directory.GetFiles(output).Length);
@@ -149,8 +149,8 @@ public sealed class P8PoseRenderCommandTests(TestPaths paths)
 
     private void WithJar(Action<string, string, Dictionary<int, byte[]>, byte[]> action)
     {
-        var reference = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
-            "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a", "original.jar");
+        var reference = MobileCorpus.Package(paths.SampleBuildsDir, "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a",
+            Path.Combine("Tony Hawk's Project 8 (J2ME - Variants)", "Variants", "04668905f46a41212fba074ed081d9d1dd28cab71873ca7046ed155d13095e6a"));
         Assert.SkipWhen(!File.Exists(reference), "Mobile corpus unavailable.");
         using var archive = ZipFile.OpenRead(reference);
         using var stream = archive.GetEntry("a.class")!.Open();

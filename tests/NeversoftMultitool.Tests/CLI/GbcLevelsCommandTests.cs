@@ -142,7 +142,7 @@ public sealed class GbcLevelsCommandTests(TestPaths paths)
 
     private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var source = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
+        var source = paths.FindGbcRom("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)");
         Assert.SkipWhen(source == null, "THPS3 GBC cartridge not available");
         var original = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");

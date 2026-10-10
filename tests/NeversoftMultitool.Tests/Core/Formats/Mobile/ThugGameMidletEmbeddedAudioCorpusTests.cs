@@ -96,7 +96,8 @@ public sealed class ThugGameMidletEmbeddedAudioCorpusTests(TestPaths paths)
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null, "Imported GameMIDlet corpus unavailable.");
         var pathsToCheck = Releases.Select(release =>
-                Path.Combine(root, "Tony Hawk's Underground (J2ME - Variants)", "Variants", release, "Contents"))
+                MobileCorpus.Contents(root, release,
+                    Path.Combine("Tony Hawk's Underground (J2ME - Variants)", "Variants", release)))
             .ToArray();
         Assert.SkipWhen(pathsToCheck.Any(directory => !File.Exists(Path.Combine(directory, "h.class"))),
             "Imported GameMIDlet corpus unavailable.");

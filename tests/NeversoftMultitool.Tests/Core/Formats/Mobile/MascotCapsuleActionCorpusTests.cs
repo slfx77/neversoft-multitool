@@ -14,8 +14,8 @@ public sealed class MascotCapsuleActionCorpusTests(TestPaths paths)
         using var golden =
             JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "MascotCapsuleActions.json")));
         var package = golden.RootElement.GetProperty("packageSha256").GetString()!;
-        var input = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants",
-            package, "original.jar");
+        var input = MobileCorpus.Package(paths.SampleBuildsDir, package,
+            Path.Combine("Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants", package));
         Assert.SkipWhen(!File.Exists(input), "Imported Downhill Jam corpus unavailable.");
         Assert.Equal(package, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(input))));
         using var archive = ZipFile.OpenRead(input);

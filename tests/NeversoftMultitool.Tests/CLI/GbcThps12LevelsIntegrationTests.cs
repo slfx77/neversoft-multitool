@@ -89,8 +89,7 @@ public sealed class GbcThps12LevelsIntegrationTests(TestPaths paths)
 
     private void WithSource(int title, [JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var sample = paths.FindSampleFile($"Tony Hawk's Pro Skater{(title == 1 ? "" : " 2")} (GBC - Variants)",
-            "game.gbc");
+        var sample = paths.FindGbcRom(title == 1 ? "Tony Hawk's Pro Skater (2000-3, GBC - Final)" : "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
         Assert.SkipWhen(sample == null, $"THPS{title} GBC cartridge not available");
         var rom = File.ReadAllBytes(sample);
         var parent = Path.GetFullPath(Path.Combine(paths.SampleBuildsDir!, "..", "..", "TestOutput"));
