@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -13,9 +14,12 @@ using NeversoftMultitool.Core.Formats.Nds;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
@@ -37,6 +41,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private readonly HashSet<RetainedArchiveExtractionLease> _archiveJobs = [];
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private LocalizationController? _localization;
+    private NativeExportJobStatus? _exportPresentation;
     private ScopedWindowWorkflowServices? _window;
     private ScopedWindowWorkflowServices? _openStatus;
     private ScopedWindowWorkflowServices? _outputStatus;
@@ -149,8 +154,10 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             throw new InvalidOperationException("The archive pane already belongs to another window service.");
         }
-        _window = window;
         var localization = window.Localization;
+        var presentation = new NativeExportJobStatus(ExtractionProgress, ExtractionStatusText, localization);
+        _window = window;
+        _exportPresentation = presentation;
         _localization = localization;
         ArchiveSearchToolbar.InitializeSearch(localization);
         localization.Language.Changed += OnLanguageChanged;
@@ -274,6 +281,11 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     return;
                 }
                 revision = ++_sourceRevision;
+                ClearExtractionPresentation(revision, cleanupStatus);
+                if (!IsCurrentSource(revision))
+                {
+                    return;
+                }
                 _archivePath = path;
                 _format = result.Format;
                 _archiveType = result.Type;
@@ -584,121 +596,311 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         var dispatcher = DispatcherQueue;
         var progress = new ArchiveExtractionProgress(rows.Length);
         var succeeded = false;
+        var outcome = OperationJobOutcome.Completed;
+        Exception? processingError = null;
+        Exception? escapedError = null;
+        Exception? terminalObserverError = null;
+        var presentation = _exportPresentation;
+        long? displayRevision = null;
+        List<Exception> presentationFailures = [];
         using var cancellation = new CancellationTokenSource();
         _cts = cancellation;
         RetainedArchiveExtractionLease? archiveJob = null;
         try
         {
-            // Acquire synchronously before queueing: replacing the selected root cannot orphan this job.
-            archiveJob = _selectedInput?.AcquireExtractionLease();
-            if (archiveJob is not null)
+            try
             {
-                _archiveJobs.Add(archiveJob);
-            }
-            foreach (var row in rows)
-            {
-                row.Status = ExtractionStatus.Pending;
-            }
-            ExtractionProgress.Visibility = Visibility.Visible;
-            ExtractionProgress.Value = 0;
-            UpdateUiState();
-            var stopwatch = Stopwatch.StartNew();
-            using var scope = GlobalProgress.Begin(_catalog.Format("ArchiveBrowser.ExtractionProgress", archiveType));
-            _activeArchiveType = archiveType;
-            _activeProgress = scope;
-            var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>
-            {
-                progress.RecordProcessed(current, total);
-                scope.Report(current, total);
-                dispatcher.TryEnqueue(() =>
+                // Acquire synchronously before queueing: replacing the selected root cannot orphan this job.
+                archiveJob = _selectedInput?.AcquireExtractionLease();
+                if (archiveJob is not null)
+                {
+                    _archiveJobs.Add(archiveJob);
+                }
+                foreach (var row in rows)
                 {
                     if (!IsCurrentJob(sourceRevision, jobRevision))
                     {
-                        return;
+                        break;
                     }
-                    progress.ApplyLive((index, state) => rows[index].Status = state,
-                        value => ExtractionProgress.Value = value);
-                });
-            }, archiveJob);
-            await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
-            succeeded = true;
-            if (IsCurrentJob(sourceRevision, jobRevision))
-            {
-                status.SetStatusResource("Status.ArchiveExtractionCompleted",
-                    rows.Length, stopwatch.Elapsed.TotalSeconds);
+                    row.Status = ExtractionStatus.Pending;
+                }
+                if (presentation is not null && IsCurrentJob(sourceRevision, jobRevision))
+                {
+                    try
+                    {
+                        displayRevision = presentation.Begin(rows.Length, presentationFailures.Add, 100,
+                            static planned => DocumentText.Resource("Operation.Process.Preparing", planned),
+                            static summary => DocumentText.Resource("Operation.Process.Progress",
+                                summary.ConfirmedCount, summary.PlannedCount));
+                        if (IsCurrentJob(sourceRevision, jobRevision))
+                        {
+                            ExtractionStatusText.Visibility = Visibility.Visible;
+                        }
+                    }
+                    catch (Exception error)
+                    {
+                        presentationFailures.Add(error);
+                    }
+                }
+                else if (IsCurrentJob(sourceRevision, jobRevision))
+                {
+                    ExtractionProgress.Visibility = Visibility.Visible;
+                    if (IsCurrentJob(sourceRevision, jobRevision))
+                    {
+                        ExtractionProgress.Value = 0;
+                    }
+                }
+                UpdateUiState();
+                var stopwatch = Stopwatch.StartNew();
+                using var scope = GlobalProgress.Begin(_catalog.Format("ArchiveBrowser.ExtractionProgress", archiveType));
+                _activeArchiveType = archiveType;
+                _activeProgress = scope;
+                var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>
+                {
+                    progress.RecordProcessed(current, total);
+                    scope.Report(current, total);
+                    if (displayRevision is { } revision)
+                    {
+                        var snapshot = progress.CapturePresentation();
+                        presentation!.Report(revision, snapshot.ConfirmedCount, snapshot.Percentage);
+                    }
+                    dispatcher.TryEnqueue(() =>
+                    {
+                        if (!IsCurrentJob(sourceRevision, jobRevision))
+                        {
+                            return;
+                        }
+                        progress.ApplyLive((index, state) =>
+                        {
+                            if (IsCurrentJob(sourceRevision, jobRevision))
+                            {
+                                rows[index].Status = state;
+                            }
+                        }, value =>
+                        {
+                            if (displayRevision is null && IsCurrentJob(sourceRevision, jobRevision))
+                            {
+                                ExtractionProgress.Value = value;
+                            }
+                        });
+                    });
+                }, archiveJob);
+                await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
+                succeeded = true;
+                if (IsCurrentJob(sourceRevision, jobRevision))
+                {
+                    status.SetStatusResource("Status.ArchiveExtractionCompleted",
+                        rows.Length, stopwatch.Elapsed.TotalSeconds);
+                }
             }
-        }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
-        {
-            if (IsCurrentJob(sourceRevision, jobRevision))
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
-                status.SetStatusResource("Status.ArchiveExtractionCancelled");
+                outcome = OperationJobOutcome.Canceled;
+                if (IsCurrentJob(sourceRevision, jobRevision))
+                {
+                    status.SetStatusResource("Status.ArchiveExtractionCancelled");
+                }
+            }
+            catch (Exception error)
+            {
+                outcome = OperationJobOutcome.Faulted;
+                processingError = error;
+                if (IsCurrentJob(sourceRevision, jobRevision))
+                {
+                    ReportFailure(status, error);
+                }
+                else
+                {
+                    Trace.TraceError("Archive extraction failed for {0}: {1}", path, error);
+                }
+            }
+            finally
+            {
+                _activeProgress = null;
+                _activeArchiveType = "";
+                try
+                {
+                    progress.Complete(succeeded, (index, state) =>
+                    {
+                        if (IsCurrentJob(sourceRevision, jobRevision))
+                        {
+                            rows[index].Status = state;
+                        }
+                    }, value =>
+                    {
+                        if (IsCurrentJob(sourceRevision, jobRevision))
+                        {
+                            ExtractionProgress.Value = value;
+                        }
+                    });
+                }
+                catch (Exception error)
+                {
+                    // Preserve original terminal observer failures even if another cleanup step also fails.
+                    terminalObserverError = error;
+                }
+                finally
+                {
+                    try
+                    {
+                        // Fence the display at the original terminal row/percentage boundary, before awaited retirement.
+                        if (displayRevision is { } revision && IsCurrentJob(sourceRevision, jobRevision))
+                        {
+                            try
+                            {
+                                var snapshot = progress.CapturePresentation(succeeded);
+                                var terminal = CreateExtractionTerminal(outcome, snapshot.ConfirmedCount,
+                                    rows.Length, processingError?.Message);
+                                try
+                                {
+                                    presentation!.Complete(revision, snapshot.ConfirmedCount, outcome, terminal);
+                                }
+                                catch (Exception error)
+                                {
+                                    presentationFailures.Add(error);
+                                }
+                                // Shared fences queued updates and collapses the bar; retain the historical visible value.
+                                try
+                                {
+                                    RestoreExtractionPercentage(sourceRevision, jobRevision, snapshot.Percentage);
+                                }
+                                catch (Exception error)
+                                {
+                                    presentationFailures.Add(error);
+                                }
+                            }
+                            catch (Exception error)
+                            {
+                                presentationFailures.Add(error);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            await _cancellationDrain;
+                        }
+                        finally
+                        {
+                            if (archiveJob is not null)
+                            {
+                                try
+                                {
+                                    await archiveJob.DisposeAsync();
+                                    _archiveJobs.Remove(archiveJob);
+                                }
+                                catch (Exception error)
+                                {
+                                    // A released root cannot retry retirement now owned by this final child.
+                                    // Keep the child in _archiveJobs for the next explicit shutdown attempt.
+                                    ReportFailure(status, error);
+                                    Trace.TraceError("Archive job retirement failed: {0}", error);
+                                }
+                            }
+                            if (ReferenceEquals(_cts, cancellation))
+                            {
+                                _cts = null;
+                            }
+                            if (_jobRevision == jobRevision)
+                            {
+                                ++_jobRevision;
+                            }
+                        }
+                    }
+                }
             }
         }
         catch (Exception error)
         {
-            if (IsCurrentJob(sourceRevision, jobRevision))
-            {
-                ReportFailure(status, error);
-            }
-            else
-            {
-                Trace.TraceError("Archive extraction failed for {0}: {1}", path, error);
-            }
+            // Preserve originally propagated terminal/cleanup failures after all existing finally blocks run.
+            escapedError = error;
         }
-        finally
+        if (terminalObserverError is not null)
         {
-            _activeProgress = null;
-            _activeArchiveType = "";
-            try
+            escapedError = escapedError is null ? terminalObserverError
+                : new AggregateException("Archive terminal presentation and retirement failed.",
+                    terminalObserverError, escapedError);
+        }
+        if (presentationFailures.Count > 0)
+        {
+            if (escapedError is not null)
             {
-                progress.Complete(succeeded, (index, state) =>
-                {
-                    if (IsCurrentJob(sourceRevision, jobRevision))
-                    {
-                        rows[index].Status = state;
-                    }
-                }, value =>
-                {
-                    if (IsCurrentJob(sourceRevision, jobRevision))
-                    {
-                        ExtractionProgress.Value = value;
-                    }
-                });
+                presentationFailures.Insert(0, escapedError);
             }
-            finally
+            if (processingError is not null && !ReferenceEquals(processingError, escapedError))
             {
-                try
-                {
-                    await _cancellationDrain;
-                }
-                finally
-                {
-                    if (archiveJob is not null)
-                    {
-                        try
-                        {
-                            await archiveJob.DisposeAsync();
-                            _archiveJobs.Remove(archiveJob);
-                        }
-                        catch (Exception error)
-                        {
-                            // A released root cannot retry retirement now owned by this final child.
-                            // Keep the child in _archiveJobs for the next explicit shutdown attempt.
-                            ReportFailure(status, error);
-                            Trace.TraceError("Archive job retirement failed: {0}", error);
-                        }
-                    }
-                    if (ReferenceEquals(_cts, cancellation))
-                    {
-                        _cts = null;
-                    }
-                    if (_jobRevision == jobRevision)
-                    {
-                        ++_jobRevision;
-                    }
-                }
+                presentationFailures.Insert(0, processingError);
             }
+            var error = presentationFailures.Count == 1 ? presentationFailures[0]
+                : new AggregateException("Archive extraction presentation failed.", presentationFailures);
+            ExceptionDispatchInfo.Capture(error).Throw();
+        }
+        if (escapedError is not null)
+        {
+            ExceptionDispatchInfo.Capture(escapedError).Throw();
+        }
+    }
+
+    /// <summary>Captures a neutral processed-occurrence caption without claiming emitted output files.</summary>
+    /// <param name="outcome">The original extraction outcome.</param>
+    /// <param name="processed">The bounded processed prefix, including format-specific skips.</param>
+    /// <param name="listed">The captured original listing count.</param>
+    /// <param name="error">The original raw failure message, if any.</param>
+    /// <returns>Immutable Shared caption data refreshed by the existing localization controller.</returns>
+    private static DocumentText CreateExtractionTerminal(OperationJobOutcome outcome, int processed, int listed,
+        string? error)
+    {
+        return outcome switch
+        {
+            OperationJobOutcome.Canceled => DocumentText.Resource("Operation.Process.Canceled", processed, listed),
+            OperationJobOutcome.Faulted => DocumentText.Resource("Operation.Process.Failed", processed, listed, error ?? ""),
+            _ => DocumentText.Resource("Operation.Process.Completed", processed, listed)
+        };
+    }
+
+    /// <summary>Restores only the existing terminal percentage after Shared fences its queued display updates.</summary>
+    /// <param name="sourceRevision">The job's original independent source identity.</param>
+    /// <param name="jobRevision">The original exclusive operation identity.</param>
+    /// <param name="percentage">The unchanged format percentage, or 100 after callback-free successful extraction.</param>
+    private void RestoreExtractionPercentage(long sourceRevision, long jobRevision, double percentage)
+    {
+        if (!IsCurrentJob(sourceRevision, jobRevision))
+        {
+            return;
+        }
+        ExtractionProgress.Maximum = 100;
+        if (!IsCurrentJob(sourceRevision, jobRevision))
+        {
+            return;
+        }
+        ExtractionProgress.Value = percentage;
+        if (IsCurrentJob(sourceRevision, jobRevision))
+        {
+            ExtractionProgress.Visibility = Visibility.Visible;
+        }
+    }
+
+    /// <summary>Invalidates the old borrowed status only after a replacement listing has been accepted.</summary>
+    /// <param name="sourceRevision">The newly accepted source generation, checked after each native callback.</param>
+    /// <param name="status">The original listing request's cleanup authority.</param>
+    private void ClearExtractionPresentation(long sourceRevision, ScopedWindowWorkflowServices status)
+    {
+        try
+        {
+            _exportPresentation?.Clear();
+        }
+        catch (Exception error)
+        {
+            ReportFailure(status, error);
+        }
+        if (IsCurrentSource(sourceRevision))
+        {
+            ExtractionStatusText.Visibility = Visibility.Collapsed;
+        }
+        if (IsCurrentSource(sourceRevision))
+        {
+            ExtractionProgress.Maximum = 100;
         }
     }
 
@@ -769,6 +971,16 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
+            Exception? presentationFailure = null;
+            try
+            {
+                // Close Shared's independent pending slot before native callbacks or awaited owner drains.
+                _exportPresentation?.Clear();
+            }
+            catch (Exception error)
+            {
+                presentationFailure = error;
+            }
             _focusedRow = null;
             ArchiveSearchToolbar.SearchChanged -= ArchiveSearchChanged;
             SharedTable.SetProjectionChangedHandler(FileTableHost, null);
@@ -782,16 +994,21 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             ++_jobRevision;
             StatusAuthorityChanged?.Invoke();
             IsEnabled = false;
-            _ = CompleteShutdownAsync(completion);
+            _ = CompleteShutdownAsync(completion, presentationFailure);
         }
         return new ValueTask(_shutdown);
     }
 
     /// <summary>Observes every owner even if cancellation or another independent action reports a failure.</summary>
     /// <param name="completion">The shutdown marker published before callbacks can reenter.</param>
-    private async Task CompleteShutdownAsync(TaskCompletionSource completion)
+    /// <param name="presentationFailure">An immediate display-fence failure, retained while every owner drains.</param>
+    private async Task CompleteShutdownAsync(TaskCompletionSource completion, Exception? presentationFailure)
     {
         List<Exception> failures = [];
+        if (presentationFailure is not null)
+        {
+            failures.Add(presentationFailure);
+        }
         Task[] drains =
         [
             _openAction.DisposeAsync().AsTask(), _outputAction.DisposeAsync().AsTask(),
@@ -857,6 +1074,34 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         catch (Exception error)
         {
             failures.Add(error);
+        }
+        // The existing complete operation owners have drained before borrowed status retirement.
+        if (_exportPresentation is { } presentation)
+        {
+            var cleared = false;
+            var retired = false;
+            try
+            {
+                presentation.Clear();
+                cleared = true;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+            try
+            {
+                presentation.Dispose();
+                retired = true;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+            if (cleared && retired)
+            {
+                _exportPresentation = null;
+            }
         }
         // All preparation and extraction callbacks have drained before roots or failed final children retire.
         _selectedInput = null;

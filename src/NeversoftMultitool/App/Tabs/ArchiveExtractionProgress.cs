@@ -44,6 +44,22 @@ internal sealed class ArchiveExtractionProgress
         }
     }
 
+    /// <summary>Captures bounded processed occurrences and the original percentage under the existing progress lock.</summary>
+    /// <param name="succeeded">Uses the original listing and 100 percent only after extraction returned normally.</param>
+    /// <returns>Processed occurrences including skips, and the historical percentage from the format's reported total.</returns>
+    /// <remarks>This is presentation data only; it neither proves written outputs nor changes row or worker ownership.</remarks>
+    internal (int ConfirmedCount, double Percentage) CapturePresentation(bool succeeded = false)
+    {
+        lock (_gate)
+        {
+            if (succeeded)
+            {
+                return (_listedEntryCount, 100);
+            }
+            return (Math.Clamp(_processedCount, 0, _listedEntryCount), Percentage(_processedCount, _totalCount));
+        }
+    }
+
     /// <summary>Publishes the latest processed prefix once, ignoring obsolete callbacks after terminal reconciliation.</summary>
     /// <param name="setStatus">Sets one captured row's state on the presentation thread.</param>
     /// <param name="setProgress">Sets the percentage on the presentation thread.</param>

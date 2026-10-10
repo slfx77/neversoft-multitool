@@ -232,11 +232,20 @@
       </StackPanel>
     </Grid>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-      x:Name="ExtractionProgress"
-      Grid.Row="3"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <!-- Shared non-owning progress and neutral processed-occurrence status. -->
+    <StackPanel Grid.Row="3" Spacing="4">
+      <ProgressBar
+        x:Name="ExtractionProgress"
+        Maximum="100"
+        AutomationProperties.AutomationId="Archives.Export.Progress"
+        Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock
+        x:Name="ExtractionStatusText"
+        TextWrapping="Wrap"
+        Visibility="Collapsed"
+        AutomationProperties.AutomationId="Archives.Export.Status"
+        AutomationProperties.LiveSetting="Polite"
+        Style="{StaticResource CaptionTextBlockStyle}" />
+    </StackPanel>
   </Grid>
 </UserControl>
