@@ -551,23 +551,38 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
                 var source = new ArchiveAssetSource(current, archiveEntry);
                 var extension = Path.GetExtension(archiveEntry.Name);
-                var needsContentProbe = extension.Equals(
-                                            ".dee", StringComparison.OrdinalIgnoreCase)
-                                        || extension.Equals(
-                                            ".smo", StringComparison.OrdinalIgnoreCase)
+                var isDee = extension.Equals(".dee", StringComparison.OrdinalIgnoreCase);
+                var isSmo = extension.Equals(".smo", StringComparison.OrdinalIgnoreCase);
+                var needsContentProbe = isDee || isSmo
                                         || extension.Equals(
                                             ".pmf", StringComparison.OrdinalIgnoreCase)
                                         || MobileAudioFormatSupport.NeedsContentProbe(archiveEntry.Name)
                                         || LatePlatformAudio.HasSupportedFileName(
                                             archiveEntry.Name);
                 var isNamedAudio = false;
+                double? admittedBinkDuration = null;
                 try
                 {
-                    // Overloaded names and compound suffixes must prove their
-                    // complete carrier structure before entering the tab.
-                    isNamedAudio = AudioConverterTabOperations.IsAudioFile(
-                        archiveEntry.Name,
-                        needsContentProbe ? source.ReadBytes() : null);
+                    // Retain strict Bink metadata from the original occurrence without a complete payload read.
+                    if (isDee)
+                    {
+                        var metadata = Thps4PcDeeAudio.ProbeSource(source, token);
+                        isNamedAudio = metadata != null;
+                        admittedBinkDuration = metadata?.DurationSeconds;
+                    }
+                    else if (isSmo)
+                    {
+                        var metadata = Thps4PcSmoAudio.ProbeSource(source, token);
+                        isNamedAudio = metadata != null;
+                        admittedBinkDuration = metadata?.DurationSeconds;
+                    }
+                    else
+                    {
+                        // Other overloaded names keep their original complete-content admission.
+                        isNamedAudio = AudioConverterTabOperations.IsAudioFile(
+                            archiveEntry.Name,
+                            needsContentProbe ? source.ReadBytes() : null);
+                    }
                 }
                 catch when (needsContentProbe)
                 {
@@ -597,7 +612,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         EntryLeaf(entryPath),
                         $"{current.DisplayPath}::{entryPath}",
                         archiveEntry.Size,
-                        source));
+                        source)
+                    {
+                        StandardDurationSeconds = admittedBinkDuration
+                    });
                     continue;
                 }
 
@@ -625,10 +643,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void StartAudioMetadataProbe()
     {
         // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
-        // Loose WAV/WMA admission already resolved even an unknown duration, so it must not open again.
+        // Loose WAV/WMA admission resolved even unknown duration; strict Bink admission always resolves a positive duration.
         var entries = _parentFiles
             .Where(static parent =>
-                !parent.StandardMetadataPrepared && parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
+                !parent.StandardMetadataPrepared
+                && !((parent.AudioFormat is "DEE" or "SMO") && parent.DurationSeconds is > 0)
+                && parent.AudioFormat is not ("VAB" or "KAT" or "FSB3" or "THAW XMA" or "GAX" or "Zodiac SFX"
                     or "N64 ROM"))
             .ToList();
         if (entries.Count == 0)
@@ -660,6 +680,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     {
                         duration = (await StandardAudioFormatSupport.ProbeWindowsMediaAudioAsync(entry.Source, token)
                             .ConfigureAwait(false))?.DurationSeconds;
+                    }
+                    else if (entry.AudioFormat == "DEE")
+                    {
+                        duration = Thps4PcDeeAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
+                    }
+                    else if (entry.AudioFormat == "SMO")
+                    {
+                        duration = Thps4PcSmoAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
                     }
                     else if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
                     {
@@ -805,8 +833,16 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             var isPhysicalDsp = string.IsNullOrEmpty(extension)
                                 && asset.Source.FileSystemPath is { } dspPath
                                 && WiiDspAudio.Probe(dspPath, cancellationToken) != null;
+            var preparedDuration = asset.StandardDurationSeconds;
+            if (preparedDuration == null && extension == ".dee")
+            {
+                preparedDuration = Thps4PcDeeAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
+            }
+            else if (preparedDuration == null && extension == ".smo")
+            {
+                preparedDuration = Thps4PcSmoAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
+            }
             var probeData = !isPhysicalDsp && (string.IsNullOrEmpty(extension)
-                                               || extension is ".dee" or ".smo"
                                                || MobileAudioFormatSupport.NeedsContentProbe(asset.FileName)
                                                || LatePlatformAudio.HasSupportedFileName(asset.FileName))
                 ? asset.Source.ReadBytes()
@@ -823,7 +859,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 RelativePath = asset.RelativePath,
                 Size = asset.Size,
                 StandardMetadataPrepared = asset.StandardMetadataPrepared,
-                DurationSeconds = asset.StandardDurationSeconds,
+                DurationSeconds = preparedDuration,
                 CueSheets = cueSheets,
                 N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
                     ? new N64RomAudioSession(asset.Source)
@@ -1654,7 +1690,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         /// <summary>Whether loose WAV/WMA admission completed, independently of a known duration.</summary>
         internal bool StandardMetadataPrepared { get; init; }
 
-        /// <summary>The existing format-specific duration resolved during that admission.</summary>
+        /// <summary>The format-specific duration retained from loose standard or strict archived Bink admission.</summary>
         internal double? StandardDurationSeconds { get; init; }
     }
 
