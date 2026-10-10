@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -172,72 +173,182 @@ public static class VagDecoder
         try
         {
             using var stream = File.OpenRead(filePath);
-            if (stream.Length < 4)
-            {
-                return null;
-            }
-
-            var headerBytes = new byte[Math.Min(VagHeaderSize, stream.Length)];
-            stream.ReadExactly(headerBytes);
-
-            if (KvagAudio.HasMagic(headerBytes))
-            {
-                return Probe(File.ReadAllBytes(filePath));
-            }
-
-            if (stream.Length < SpuAdpcm.BlockSize)
-            {
-                return null;
-            }
-
-            if (TryParseVagHeader(headerBytes, out var header))
-            {
-                if (!HasCompleteVagPayload(stream.Length, header.DataSize))
-                {
-                    return null;
-                }
-
-                var totalSamples = CountDecodedSamples(
-                    stream,
-                    VagHeaderSize,
-                    header.DataSize);
-                return new VagProbeResult(
-                    header.SampleRate,
-                    totalSamples / (double)header.SampleRate,
-                    true,
-                    header.Name);
-            }
-
-            // Headerless music streams are chunk-interleaved stereo — detection
-            // needs a bounded prefix (only files big enough to hold 2 L/R chunk
-            // pairs pay this read; voice streams skip it on size alone).
-            if (stream.Length >= SpuStereoMusicStream.ChunkSize * 4)
-            {
-                var prefixLength = (int)Math.Min(stream.Length, SpuStereoMusicStream.ChunkSize * 2L * 24);
-                var prefix = new byte[prefixLength];
-                stream.Position = 0;
-                stream.ReadExactly(prefix);
-
-                if (SpuStereoMusicStream.IsStereoMusic(prefix))
-                {
-                    return new VagProbeResult(
-                        SpuStereoMusicStream.SampleRate,
-                        SpuStereoMusicStream.EstimateDuration(stream.Length),
-                        false,
-                        null,
-                        2);
-                }
-            }
-
-            // Headerless mono: scan only the 2-byte block headers so authored
-            // padding after the end marker does not inflate the timeline.
-            var samples = CountDecodedSamples(stream, 0, stream.Length);
-            var duration = samples / (double)DefaultSampleRate;
-            return new VagProbeResult(DefaultSampleRate, duration, false, null);
+            return ProbeSeekableInput(stream, (_, _) => Probe(File.ReadAllBytes(filePath)), default);
         }
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>Probes the VAG branch of the existing extensionless-file admission gate without a payload array.</summary>
+    /// <param name="source">The original borrowed source; its asset or archive owner remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels preparation, bounded complete-input reads and metadata reads.</param>
+    /// <returns>Unchanged VAG, raw SPU, stereo or KVAG metadata when the complete input has a positive 16-byte-aligned
+    /// extent within the original Array.MaxLength limit; otherwise null.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels opening, preparation or a bounded read.</exception>
+    /// <exception cref="IOException">Source access, an extent beyond the original Array.MaxLength limit, temporary storage or
+    /// owned-cursor retirement fails.</exception>
+    /// <remarks>
+    /// This is the VAG branch only: callers retain their preceding Wii DSP probe and existing I/O rejection policy.
+    /// One source cursor is owned by AudioSourceInput; forward-only sources use its existing Shared snapshot.
+    /// Every admitted-size input is read completely before its alignment or codec is classified, including bytes
+    /// after the first SPU end marker. The later metadata reads reuse that cursor and the existing codec helpers.
+    /// Memory is bounded by a 64 KiB drain buffer and the existing 24-pair stereo detection prefix and its
+    /// existing detector arrays. No input-sized encoded payload or PCM materialization is added. Original source
+    /// failures and independent cleanup diagnostics propagate.
+    /// Cancellation during bounded reads is an intentional improvement over the original synchronous full read.
+    /// </remarks>
+    public static VagProbeResult? ProbeHeaderlessSource(AssetSource source,
+        CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, stream =>
+        {
+            // Seekable sources already carry the caller token in the adapter's Shared range.
+            // Only its forward-only snapshot needs a token-bound borrowed range during metadata reads.
+            if (stream is BorrowedReadOnlyRangeStream)
+            {
+                return ProbeHeaderlessInput(stream, cancellationToken);
+            }
+
+            using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length, cancellationToken);
+            return ProbeHeaderlessInput(input, cancellationToken);
+        }, cancellationToken);
+    }
+
+    /// <summary>Preserves the complete-read boundary before the original extensionless VAG admission rules.</summary>
+    /// <param name="input">The prepared cursor whose bounded reads carry the original caller token.</param>
+    /// <param name="cancellationToken">Cancels the complete read and existing metadata operation.</param>
+    /// <returns>Unchanged codec metadata for the original positive, aligned, array-bounded candidate extent.</returns>
+    /// <exception cref="IOException">The source exceeds the original Array.MaxLength byte-array admission limit.</exception>
+    private static VagProbeResult? ProbeHeaderlessInput(Stream input, CancellationToken cancellationToken)
+    {
+        var length = input.Length;
+        if (length > Array.MaxLength)
+        {
+            throw new IOException("The audio input exceeds the original Array.MaxLength byte-array admission limit.");
+        }
+
+        DrainCompleteInput(input, cancellationToken);
+        if (length <= 0 || length % SpuAdpcm.BlockSize != 0)
+        {
+            return null;
+        }
+
+        // Keep codec-only normalization inside the callback, after the complete source-read boundary.
+        // Input/storage I/O and cancellation remain failures; AudioSourceInput additionally restores any
+        // observed original source exception even when a codec-only failure was normalized here.
+        try
+        {
+            input.Position = 0;
+            return ProbeSeekableInput(input, static (header, extent) =>
+                KvagAudio.ProbeHeader(header, extent) is { } kvag
+                    ? new VagProbeResult(kvag.SampleRate, kvag.DurationSeconds, true, null, kvag.Channels)
+                    : null, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception error) when (error is not IOException and not UnauthorizedAccessException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
+    }
+
+    /// <summary>Consumes the complete retained extent before any codec or alignment result can be returned.</summary>
+    /// <param name="stream">The same independently owned operation cursor, initially at zero.</param>
+    /// <param name="cancellationToken">Checked before and after each bounded read, including completion.</param>
+    private static void DrainCompleteInput(Stream stream, CancellationToken cancellationToken)
+    {
+        var buffer = new byte[64 * 1024];
+        var remaining = stream.Length;
+        while (remaining > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = (int)Math.Min(remaining, buffer.Length);
+            var read = stream.Read(buffer.AsSpan(0, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (read == 0)
+            {
+                throw new EndOfStreamException("The audio input ended before its retained extent was completely read.");
+            }
+
+            remaining -= read;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Runs the existing VAG, stereo and SPU metadata rules over one prepared seekable cursor.</summary>
+    /// <param name="stream">The borrowed cursor positioned at zero.</param>
+    /// <param name="probeKvag">The original file compatibility probe or the bounded complete-extent KVAG probe.</param>
+    /// <param name="cancellationToken">Checked around bounded prefix reads; source admission also carries it in its range.</param>
+    /// <returns>Unchanged codec metadata, or null for a malformed declared payload.</returns>
+    private static VagProbeResult? ProbeSeekableInput(Stream stream,
+        Func<byte[], long, VagProbeResult?> probeKvag, CancellationToken cancellationToken)
+    {
+        if (stream.Length < 4)
+        {
+            return null;
+        }
+
+        var headerBytes = new byte[Math.Min(VagHeaderSize, stream.Length)];
+        ReadProbePrefix(stream, headerBytes, cancellationToken);
+        if (KvagAudio.HasMagic(headerBytes))
+        {
+            return probeKvag(headerBytes, stream.Length);
+        }
+
+        if (stream.Length < SpuAdpcm.BlockSize)
+        {
+            return null;
+        }
+
+        if (TryParseVagHeader(headerBytes, out var header))
+        {
+            if (!HasCompleteVagPayload(stream.Length, header.DataSize))
+            {
+                return null;
+            }
+
+            var totalSamples = CountDecodedSamples(stream, VagHeaderSize, header.DataSize);
+            return new VagProbeResult(header.SampleRate, totalSamples / (double)header.SampleRate, true, header.Name);
+        }
+
+        // The same first 24 complete L/R pairs are sufficient for the existing stereo detector.
+        if (stream.Length >= SpuStereoMusicStream.ChunkSize * 4)
+        {
+            var prefixLength = (int)Math.Min(stream.Length, SpuStereoMusicStream.ChunkSize * 2L * 24);
+            var prefix = new byte[prefixLength];
+            stream.Position = 0;
+            ReadProbePrefix(stream, prefix, cancellationToken);
+            if (SpuStereoMusicStream.IsStereoMusic(prefix))
+            {
+                return new VagProbeResult(SpuStereoMusicStream.SampleRate,
+                    SpuStereoMusicStream.EstimateDuration(stream.Length), false, null, 2);
+            }
+        }
+
+        var samples = CountDecodedSamples(stream, 0, stream.Length);
+        return new VagProbeResult(DefaultSampleRate, samples / (double)DefaultSampleRate, false, null);
+    }
+
+    /// <summary>Reads the existing bounded header or stereo prefix with cancellation between bounded chunks.</summary>
+    /// <param name="stream">The same borrowed metadata cursor.</param>
+    /// <param name="destination">The header or at most 24 stereo pairs.</param>
+    /// <param name="cancellationToken">Checked before and after each at most 64 KiB read.</param>
+    private static void ReadProbePrefix(Stream stream, Span<byte> destination, CancellationToken cancellationToken)
+    {
+        while (!destination.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(destination.Length, 64 * 1024);
+            stream.ReadExactly(destination[..count]);
+            cancellationToken.ThrowIfCancellationRequested();
+            destination = destination[count..];
         }
     }
 

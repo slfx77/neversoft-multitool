@@ -3,8 +3,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>
 ///     Wiring checks, not executed WinUI, playback, bounded-allocation measurements,
 ///     or native loop semantics. The DSP converter has separate behavioral tests.
-///     Archive AssetSource reads remain materialized; only physical DSP routes are
-///     asserted to bypass whole-source byte arrays here.
+///     Source operations have separate behavioral tests; these assertions establish
+///     routing and guard order only.
 /// </summary>
 public sealed class WiiDspRoutingSourceContractTests
 {
@@ -43,7 +43,7 @@ public sealed class WiiDspRoutingSourceContractTests
         var outer = Method(operations, "public static string? ConvertForPreview(");
         Assert.Contains("ConvertFilePreview(parent, conversionDir, midiOptions, cancellationToken)", outer);
         var preview = Method(operations, "private static string? ConvertFilePreview(");
-        var branch = Between(preview, "if (parent.AudioFormat == \"DSP\")", "var data = parent.Source.ReadBytes();");
+        var branch = Between(preview, "if (parent.AudioFormat == \"DSP\")", "var data =");
         const string convert = "ConvertResolved(parent, tempDir, dspStem, cancellationToken: cancellationToken)";
         AssertBefore(branch, convert, "cancellationToken.ThrowIfCancellationRequested();");
         AssertBefore(branch, "cancellationToken.ThrowIfCancellationRequested();", "if (!dspResult.Success)");
@@ -88,7 +88,7 @@ public sealed class WiiDspRoutingSourceContractTests
     }
 
     [Fact]
-    public void GuiAndCliDiscovery_UseCancellablePathProbesBeforeTheLegacyByteFallback()
+    public void GuiAndCliDiscovery_KeepDspBeforeTheCommonVagSourceGate()
     {
         var cli = ReadSource("CLI/AudioCommand.cs");
         Assert.Contains(".Where(file => IsSupportedHeaderlessAudio(file, cancellationToken))",
@@ -103,8 +103,8 @@ public sealed class WiiDspRoutingSourceContractTests
                  })
         {
             AssertBefore(probe, "WiiDspAudio.Probe(filePath, cancellationToken)", "return true;");
-            AssertBefore(probe, "return true;", "File.ReadAllBytes(filePath)");
-            Assert.Contains("VagDecoder.Probe(data)", probe);
+            AssertBefore(probe, "return true;",
+                "VagDecoder.ProbeHeaderlessSource(new FileSystemAssetSource(filePath), cancellationToken)");
             var failure = probe[probe.IndexOf("catch (Exception ex)", StringComparison.Ordinal)..];
             AssertBefore(failure, "cancellationToken.ThrowIfCancellationRequested();", "return false;");
         }

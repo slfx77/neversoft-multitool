@@ -25,15 +25,25 @@ public static class KvagAudio
 
     public static Info? Probe(ReadOnlySpan<byte> data)
     {
-        if (data.Length <= 14 || !HasMagic(data))
+        return ProbeHeader(data, data.Length);
+    }
+
+    /// <summary>Applies the original KVAG metadata rules to a header and its completely read input extent.</summary>
+    /// <param name="header">At least the first 14 input bytes; no encoded audio is required.</param>
+    /// <param name="inputLength">The complete input length, after its source-read boundary has succeeded.</param>
+    /// <returns>The original metadata when the declared payload exactly matches the complete extent; otherwise null.</returns>
+    /// <remarks>Callers must establish the complete readable extent first. This helper neither opens nor owns an input.</remarks>
+    internal static Info? ProbeHeader(ReadOnlySpan<byte> header, long inputLength)
+    {
+        if (inputLength <= 14 || header.Length < 14 || !HasMagic(header))
         {
             return null;
         }
 
-        var size = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-        var rate = BinaryPrimitives.ReadInt32LittleEndian(data[8..]);
-        var stereo = BinaryPrimitives.ReadUInt16LittleEndian(data[12..]);
-        if (size != data.Length - 14 || size > 64 * 1024 * 1024 || rate is < 1 or > 384000 || stereo > 1)
+        var size = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+        var rate = BinaryPrimitives.ReadInt32LittleEndian(header[8..]);
+        var stereo = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
+        if (size != inputLength - 14 || size > 64 * 1024 * 1024 || rate is < 1 or > 384000 || stereo > 1)
         {
             return null;
         }
