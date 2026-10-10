@@ -6,14 +6,15 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Executes the common GUI/CLI audio routes without owning discovery, output planning or source lifetime.</summary>
 internal sealed class AudioConversionOperation : IExecutableOperation<AudioConversionRequest, AudioConvertResult>
 {
-    /// <summary>Converts one captured input with streamed unprepared WAV/WMA/VID/FSB3 routes and existing prepared decoders.</summary>
+    /// <summary>Converts one captured input with streamed unprepared WAV/WMA/VID/FSB3 and archived DEE/SMO routes and existing prepared decoders.</summary>
     /// <param name="request">The original source, resolved interpretation, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The caller's existing job token, passed unchanged to cancellable decoders.</param>
     /// <returns>The decoder result after conversion and any owned ordinary-audio cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
     /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID routes own
-    /// only their conversion cursors. Archived FSB3 banks reuse the strict stream parser. Physical routes and prepared
+    /// only their conversion cursors. Archived FSB3 banks reuse the strict stream parser; archived DEE/SMO carriers use
+    /// one bounded process input. Physical routes and prepared
     /// payloads retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
@@ -37,13 +38,18 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                 request.OutputDirectory, trackIndex: null, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
+        if (UsesBinkSourceRoute(request))
+        {
+            return await ConvertBinkSourceAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+
         return Convert(request, cancellationToken);
     }
 
     /// <summary>Runs the same decoder implementation directly for existing synchronous GUI workers and CLI callers.</summary>
     /// <param name="request">The captured source, format, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The original job token.</param>
-    /// <returns>The decoder result after any selected source-based WAV/WMA/VID path has completed.</returns>
+    /// <returns>The decoder result after any selected source-based WAV/WMA/VID or archived DEE/SMO path has completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The job is canceled before reading or during supported decoding.</exception>
     /// <remarks>This compatibility bridge is for existing CLI callers and background GUI workers, not the UI thread.
@@ -70,7 +76,35 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
                 request.OutputDirectory, trackIndex: null, cancellationToken: cancellationToken).GetAwaiter().GetResult();
         }
 
+        if (UsesBinkSourceRoute(request))
+        {
+            return ConvertBinkSourceAsync(request, cancellationToken).GetAwaiter().GetResult();
+        }
+
         return Convert(request, cancellationToken);
+    }
+
+    /// <summary>Selects only unprepared archived DEE/SMO carriers, preserving physical and prepared-byte routes.</summary>
+    /// <param name="request">The admitted source and resolved format.</param>
+    /// <returns>Whether the prior fallback would materialize the complete archived carrier.</returns>
+    private static bool UsesBinkSourceRoute(AudioConversionRequest request)
+    {
+        return request.Payload is null && request.Source.FileSystemPath is null
+            && request.AudioFormat is "DEE" or "SMO";
+    }
+
+    /// <summary>Dispatches an admitted archived Bink carrier without reopening or owning the asset source.</summary>
+    /// <param name="request">The captured source, exact format and planned destination.</param>
+    /// <param name="cancellationToken">The existing operation token.</param>
+    /// <returns>The source converter's asynchronous preparation and strict decoder result.</returns>
+    private static Task<AudioConvertResult> ConvertBinkSourceAsync(AudioConversionRequest request,
+        CancellationToken cancellationToken)
+    {
+        return request.AudioFormat == "DEE"
+            ? Thps4PcDeeAudio.ConvertSourceAsync(request.Source, request.OutputStem, request.OutputDirectory,
+                cancellationToken: cancellationToken)
+            : Thps4PcSmoAudio.ConvertSourceAsync(request.Source, request.OutputStem, request.OutputDirectory,
+                cancellationToken: cancellationToken);
     }
 
     /// <summary>Selects the source route while preserving prepared bytes and the existing same-stem physical VID boundary.</summary>

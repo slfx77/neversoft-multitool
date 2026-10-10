@@ -598,9 +598,9 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
-        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3"
+        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO"
             || source.FileSystemPath is not null
-            && entry.AudioFormat is "DEE" or "SMO" or "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
+            && entry.AudioFormat is "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -824,10 +824,11 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // WAVE, WMA and VID preparation use the same source operations as export.
+        // WAVE, WMA, VID and archived DEE/SMO preparation use the same source operations as export.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
+            || parent.Source.FileSystemPath is null && parent.AudioFormat is "DEE" or "SMO"
             ? null
             : parent.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
