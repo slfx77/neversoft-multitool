@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,9 +9,12 @@ using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Settings;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
@@ -31,6 +35,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private ScopedWindowWorkflowServices? _unpackStatus;
     private long _unpackStatusRevision;
     private LocalizationController? _localization;
+    private NativeExportJobStatus? _exportPresentation;
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
     private IGlobalProgressScope? _activeProgress;
     private Task _unpackTask = Task.CompletedTask;
@@ -150,8 +155,11 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             throw new InvalidOperationException("The unpack pane already belongs to another window.");
         }
 
+        var localization = window.Localization;
+        var presentation = new NativeExportJobStatus(UnpackProgress, UnpackStatusText, localization);
         _window = window;
-        _localization = window.Localization;
+        _localization = localization;
+        _exportPresentation = presentation;
         UnpackSearchToolbar.InitializeSearch(_localization);
         _localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
@@ -219,8 +227,17 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         _activeProgress = null;
         _inputRevision++;
         _generation++;
+        List<Exception> failures = [];
+        try
+        {
+            _exportPresentation?.Clear();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
         StatusAuthorityChanged?.Invoke();
-        _ = CompleteDisposalAsync(completion);
+        _ = CompleteDisposalAsync(completion, failures);
         return new ValueTask(_disposal);
     }
 
@@ -233,9 +250,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
 
     /// <summary>Attempts all independent drains before reporting retained shutdown failures.</summary>
     /// <param name="completion">The shutdown marker published before callbacks can reenter.</param>
-    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    /// <param name="failures">Any native display-clear failures retained after synchronous admission closure.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion, List<Exception> failures)
     {
-        List<Exception> failures = [];
         var unpackDrain = _unpacking.DisposeAsync().AsTask();
         var scanDrain = _scans.DisposeAsync().AsTask();
         try { _operations.Dispose(); }
@@ -293,6 +310,34 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         {
             failures.Add(error);
         }
+        // Original picker, scan and complete unpack actions have drained before borrowed display retirement.
+        if (_exportPresentation is { } presentation)
+        {
+            var cleared = false;
+            var retired = false;
+            try
+            {
+                presentation.Clear();
+                cleared = true;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+            try
+            {
+                presentation.Dispose();
+                retired = true;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+            if (cleared && retired)
+            {
+                _exportPresentation = null;
+            }
+        }
         if (failures.Count > 0)
         {
             completion.TrySetException(new AggregateException("Unpack pane retirement failed.", failures));
@@ -316,6 +361,8 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _requests.Add(completion.Task);
         long? acceptedGeneration = null;
+        List<Exception> presentationFailures = [];
+        Exception? processingError = null;
         try
         {
             StatusAuthorityChanged?.Invoke();
@@ -325,6 +372,11 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                 return;
             }
             var generation = ++_generation;
+            presentationFailures.AddRange(ClearUnpackPresentation(generation));
+            if (!IsCurrentGeneration(generation))
+            {
+                return;
+            }
             // An accepted replacement invalidates old deferred work even if draining that input later fails.
             _projectionRefreshQueued = false;
             acceptedGeneration = generation;
@@ -371,6 +423,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         }
         catch (Exception error)
         {
+            processingError = error;
             if (acceptedGeneration is { } generation
                     ? IsCurrentGeneration(generation)
                     : IsCurrentInput(revision))
@@ -390,8 +443,24 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             }
             finally
             {
-                _requests.Remove(completion.Task);
-                completion.TrySetResult();
+                try
+                {
+                    if (presentationFailures.Count > 0)
+                    {
+                        if (processingError is not null)
+                        {
+                            presentationFailures.Insert(0, processingError);
+                        }
+                        var error = presentationFailures.Count == 1 ? presentationFailures[0]
+                            : new AggregateException("Unpack source presentation failed.", presentationFailures);
+                        ReportFailure(status, error);
+                    }
+                }
+                finally
+                {
+                    _requests.Remove(completion.Task);
+                    completion.TrySetResult();
+                }
             }
         }
     }
@@ -460,117 +529,313 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         List<RecursiveUnpacker.ArchiveInfo> discovered = [];
         List<RecursiveUnpacker.ArchiveInfo> completed = [];
         IGlobalProgressScope? scope = null;
-        try
-        {
-            var progress = GlobalProgress.Begin(_catalog.GetString("UnpackBrowser.Progress"));
-            scope = progress;
-            _activeProgress = progress;
-            UnpackProgress.Visibility = Visibility.Visible;
-            UnpackProgress.Value = 0;
-            await Task.Run(() =>
-            {
-                RecursiveUnpacker.ExtractAll(
-                    rootDir,
-                    archive =>
-                    {
-                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
-                        {
-                            if (!IsCurrentGeneration(generation)) { return; }
-                            var entry = FindOrAddEntry(archive, rootDir);
-                            entry.Status = ExtractionStatus.Processing;
-                        }));
-                    },
-                    archive =>
-                    {
-                        completed.Add(archive);
-                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
-                        {
-                            if (!IsCurrentGeneration(generation)) { return; }
-                            ApplyCompletedArchive(archive, rootDir);
-                            UpdateProgress(progress);
-                            UpdateStats();
-                        }));
-                    },
-                    (_, newArchives) =>
-                    {
-                        discovered.AddRange(newArchives);
-                        dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
-                        {
-                            if (!IsCurrentGeneration(generation)) { return; }
-                            foreach (var info in newArchives)
-                            {
-                                FindOrAddEntry(info, rootDir);
-                            }
+        var presentation = _exportPresentation;
+        long? displayRevision = null;
+        var lastPercentage = 0.0;
+        var outcome = OperationJobOutcome.Completed;
+        DocumentText? terminal = null;
+        Exception? processingError = null;
+        Exception? escapedError = null;
+        Exception? terminalObserverError = null;
+        List<Exception> presentationFailures = [];
 
-                            UpdateStats();
-                        }));
-                    },
-                    token);
-            }, token);
-            // A final synchronous scan can return no archives after cancellation without throwing.
-            token.ThrowIfCancellationRequested();
-            stopwatch.Stop();
-            operation.TryApplyUnlessCancellationRequested(() =>
-            {
-                if (!IsCurrentGeneration(generation)) { return; }
-                foreach (var archive in completed) { ApplyCompletedArchive(archive, rootDir); }
-                UnpackProgress.Value = 100;
-                var doneCount = _archives.Count(a => a.Status == ExtractionStatus.Done);
-                var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
-                if (errorCount > 0)
-                {
-                    status.SetStatusResource("Status.UnpackCompletedWithErrors", doneCount, errorCount,
-                        stopwatch.Elapsed.TotalSeconds);
-                }
-                else
-                {
-                    status.SetStatusResource("Status.UnpackCompleted", doneCount, stopwatch.Elapsed.TotalSeconds);
-                }
-            });
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        // The existing UI callback records the historical value, then delegates only borrowed presentation.
+        Action<int, int, double> publishProgress = (done, total, percentage) =>
         {
-            operation.TryApply(() =>
+            if (!IsCurrentGeneration(generation))
             {
-                if (IsCurrentGeneration(generation))
-                {
-                    status.SetStatusResource("Status.UnpackCancelled");
-                }
-            });
-        }
-        catch (Exception error)
-        {
-            if (!operation.TryApply(() =>
-            {
-                if (IsCurrentGeneration(generation)) { ReportFailure(status, error); }
-            }))
-            {
-                throw;
+                return;
             }
-        }
-        finally
+            lastPercentage = percentage;
+            if (displayRevision is { } revision)
+            {
+                try
+                {
+                    presentation!.Report(revision, plannedCount: total, confirmedCount: done,
+                        progressValue: percentage);
+                }
+                catch (Exception error)
+                {
+                    presentationFailures.Add(error);
+                }
+            }
+            else
+            {
+                UnpackProgress.Value = percentage;
+            }
+        };
+
+        try
         {
             try
             {
-                operation.Complete(() =>
+                var progress = GlobalProgress.Begin(_catalog.GetString("UnpackBrowser.Progress"));
+                scope = progress;
+                _activeProgress = progress;
+                if (presentation is not null && IsCurrentGeneration(generation))
+                {
+                    try
+                    {
+                        displayRevision = presentation.Begin(
+                            _archives.Count(entry => entry.Status != ExtractionStatus.Skipped),
+                            presentationFailures.Add, 100,
+                            static _ => DocumentText.Resource("UnpackBrowser.Progress"),
+                            static _ => DocumentText.Resource("UnpackBrowser.Progress"),
+                            static text => (catalog, _) => text.Resolve(catalog));
+                        if (IsCurrentGeneration(generation))
+                        {
+                            UnpackStatusText.Visibility = Visibility.Visible;
+                        }
+                    }
+                    catch (Exception error)
+                    {
+                        presentationFailures.Add(error);
+                    }
+                }
+                else if (IsCurrentGeneration(generation))
+                {
+                    UnpackProgress.Visibility = Visibility.Visible;
+                    if (IsCurrentGeneration(generation))
+                    {
+                        UnpackProgress.Value = 0;
+                    }
+                }
+                await Task.Run(() =>
+                {
+                    RecursiveUnpacker.ExtractAll(
+                        rootDir,
+                        archive =>
+                        {
+                            dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
+                            {
+                                if (!IsCurrentGeneration(generation)) { return; }
+                                var entry = FindOrAddEntry(archive, rootDir);
+                                entry.Status = ExtractionStatus.Processing;
+                            }));
+                        },
+                        archive =>
+                        {
+                            completed.Add(archive);
+                            dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
+                            {
+                                if (!IsCurrentGeneration(generation)) { return; }
+                                ApplyCompletedArchive(archive, rootDir);
+                                UpdateProgress(progress, publishProgress);
+                                UpdateStats();
+                            }));
+                        },
+                        (_, newArchives) =>
+                        {
+                            discovered.AddRange(newArchives);
+                            dispatcher.TryEnqueue(() => operation.TryApplyUnlessCancellationRequested(() =>
+                            {
+                                if (!IsCurrentGeneration(generation)) { return; }
+                                foreach (var info in newArchives)
+                                {
+                                    FindOrAddEntry(info, rootDir);
+                                }
+
+                                UpdateStats();
+                            }));
+                        },
+                        token);
+                }, token);
+                // A final synchronous scan can return no archives after cancellation without throwing.
+                token.ThrowIfCancellationRequested();
+                stopwatch.Stop();
+                operation.TryApplyUnlessCancellationRequested(() =>
                 {
                     if (!IsCurrentGeneration(generation)) { return; }
-                    foreach (var archive in discovered) { FindOrAddEntry(archive, rootDir); }
                     foreach (var archive in completed) { ApplyCompletedArchive(archive, rootDir); }
-                    foreach (var entry in _archives.Where(entry => entry.Status == ExtractionStatus.Processing))
+                    lastPercentage = 100;
+                    UnpackProgress.Value = 100;
+                    var doneCount = _archives.Count(a => a.Status == ExtractionStatus.Done);
+                    var errorCount = _archives.Count(a => a.Status == ExtractionStatus.Error);
+                    if (errorCount > 0)
                     {
-                        entry.Status = ExtractionStatus.Pending;
+                        status.SetStatusResource("Status.UnpackCompletedWithErrors", doneCount, errorCount,
+                            stopwatch.Elapsed.TotalSeconds);
+                        terminal = DocumentText.Resource("Status.UnpackCompletedWithErrors", doneCount, errorCount,
+                            stopwatch.Elapsed.TotalSeconds);
                     }
-                    FlushArchiveProjection();
-                    UpdateStats();
+                    else
+                    {
+                        status.SetStatusResource("Status.UnpackCompleted", doneCount, stopwatch.Elapsed.TotalSeconds);
+                        terminal = DocumentText.Resource("Status.UnpackCompleted", doneCount, stopwatch.Elapsed.TotalSeconds);
+                    }
                 });
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                outcome = OperationJobOutcome.Canceled;
+                terminal = DocumentText.Resource("Status.UnpackCancelled");
+                operation.TryApply(() =>
+                {
+                    if (IsCurrentGeneration(generation))
+                    {
+                        status.SetStatusResource("Status.UnpackCancelled");
+                    }
+                });
+            }
+            catch (Exception error)
+            {
+                outcome = OperationJobOutcome.Faulted;
+                processingError = error;
+                terminal = DocumentText.Resource("Status.UnpackOperationFailed", error.Message);
+                if (!operation.TryApply(() =>
+                {
+                    if (IsCurrentGeneration(generation)) { ReportFailure(status, error); }
+                }))
+                {
+                    throw;
+                }
             }
             finally
             {
-                _activeProgress = null;
-                scope?.Dispose();
+                try
+                {
+                    operation.Complete(() =>
+                    {
+                        if (!IsCurrentGeneration(generation)) { return; }
+                        foreach (var archive in discovered) { FindOrAddEntry(archive, rootDir); }
+                        foreach (var archive in completed) { ApplyCompletedArchive(archive, rootDir); }
+                        foreach (var entry in _archives.Where(entry => entry.Status == ExtractionStatus.Processing))
+                        {
+                            entry.Status = ExtractionStatus.Pending;
+                        }
+                        FlushArchiveProjection();
+                        UpdateStats();
+                    });
+                }
+                catch (Exception error)
+                {
+                    terminalObserverError = error;
+                }
+                finally
+                {
+                    try
+                    {
+                        if (displayRevision is { } revision && IsCurrentGeneration(generation))
+                        {
+                            try
+                            {
+                                var total = _archives.Count(entry => entry.Status != ExtractionStatus.Skipped);
+                                var done = _archives.Count(entry => entry.Status is ExtractionStatus.Done or ExtractionStatus.Error);
+                                // A rejected original success callback retains its original neutral progress caption.
+                                var caption = terminal ?? DocumentText.Resource("UnpackBrowser.Progress");
+                                try
+                                {
+                                    presentation!.Complete(revision, done, outcome, caption, plannedCount: total);
+                                }
+                                catch (Exception error)
+                                {
+                                    presentationFailures.Add(error);
+                                }
+                                try
+                                {
+                                    RestoreUnpackPercentage(generation, lastPercentage);
+                                }
+                                catch (Exception error)
+                                {
+                                    presentationFailures.Add(error);
+                                }
+                            }
+                            catch (Exception error)
+                            {
+                                presentationFailures.Add(error);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        _activeProgress = null;
+                        scope?.Dispose();
+                    }
+                }
             }
         }
+        catch (Exception error)
+        {
+            escapedError = error;
+        }
+        if (terminalObserverError is not null)
+        {
+            escapedError = escapedError is null ? terminalObserverError
+                : new AggregateException("Unpack terminal presentation and progress retirement failed.",
+                    terminalObserverError, escapedError);
+        }
+        if (presentationFailures.Count > 0)
+        {
+            if (escapedError is not null)
+            {
+                presentationFailures.Insert(0, escapedError);
+            }
+            if (processingError is not null && !ReferenceEquals(processingError, escapedError))
+            {
+                presentationFailures.Insert(0, processingError);
+            }
+            var error = presentationFailures.Count == 1 ? presentationFailures[0]
+                : new AggregateException("Unpack native presentation failed.", presentationFailures);
+            ExceptionDispatchInfo.Capture(error).Throw();
+        }
+        if (escapedError is not null)
+        {
+            ExceptionDispatchInfo.Capture(escapedError).Throw();
+        }
+    }
+
+    /// <summary>Restores the original terminal percentage without recomputing canceled or failed row counts.</summary>
+    /// <param name="generation">The original input generation, checked before every native property write.</param>
+    /// <param name="percentage">The last historical displayed value, or 100 after the original successful terminal callback.</param>
+    private void RestoreUnpackPercentage(long generation, double percentage)
+    {
+        if (!IsCurrentGeneration(generation)) { return; }
+        UnpackProgress.Maximum = 100;
+        if (!IsCurrentGeneration(generation)) { return; }
+        UnpackProgress.Value = percentage;
+        if (IsCurrentGeneration(generation))
+        {
+            UnpackProgress.Visibility = Visibility.Visible;
+        }
+    }
+
+    /// <summary>Invalidates the old display immediately when an input replacement is accepted, before its original drain.</summary>
+    /// <param name="generation">The newly accepted source generation.</param>
+    /// <returns>Every native clear error, reported after the existing cancellation and scan workflow drains.</returns>
+    private List<Exception> ClearUnpackPresentation(long generation)
+    {
+        List<Exception> failures = [];
+        try
+        {
+            _exportPresentation?.Clear();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        if (IsCurrentGeneration(generation))
+        {
+            try
+            {
+                UnpackStatusText.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        if (IsCurrentGeneration(generation))
+        {
+            try
+            {
+                UnpackProgress.Maximum = 100;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        return failures;
     }
 
     /// <summary>Rejects queued rows and terminal status after input replacement or shutdown.</summary>
@@ -613,13 +878,16 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         return entry;
     }
 
-    private void UpdateProgress(IGlobalProgressScope scope)
+    /// <summary>Reports the unchanged current archive totals globally, then delegates only native percentage presentation.</summary>
+    /// <param name="scope">The original independent global-progress owner.</param>
+    /// <param name="publishProgress">The current job's source-fenced presentation callback; no worker or output ownership transfers.</param>
+    private void UpdateProgress(IGlobalProgressScope scope, Action<int, int, double> publishProgress)
     {
         var total = _archives.Count(a => a.Status != ExtractionStatus.Skipped);
         var done = _archives.Count(a =>
             a.Status is ExtractionStatus.Done or ExtractionStatus.Error);
         scope.Report(done, total);
-        UnpackProgress.Value = total > 0 ? (double)done / total * 100 : 0;
+        publishProgress(done, total, total > 0 ? (double)done / total * 100 : 0);
     }
 
     private async void CancelButton_Click(object sender, RoutedEventArgs e)

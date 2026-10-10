@@ -153,12 +153,21 @@
       </StackPanel>
     </Border>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-      x:Name="UnpackProgress"
-      Grid.Row="3"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <!-- Borrowed Shared progress retains this route's recursive archive policy. -->
+    <StackPanel Grid.Row="3" Spacing="4">
+      <ProgressBar
+        x:Name="UnpackProgress"
+        Maximum="100"
+        AutomationProperties.AutomationId="Unpack.Progress"
+        Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock
+        x:Name="UnpackStatusText"
+        TextWrapping="Wrap"
+        Visibility="Collapsed"
+        AutomationProperties.AutomationId="Unpack.Status"
+        AutomationProperties.LiveSetting="Polite"
+        Style="{StaticResource CaptionTextBlockStyle}" />
+    </StackPanel>
 
     <!-- I/O Section (input only) -->
     <Grid Grid.Row="4"
