@@ -8,6 +8,19 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT shared media export presentation (October 10):** `89c3590d` makes both
+actual Audio/Video panes use pinned Shared native export presentation. Shared owns
+localized inline captions, coalesced batch progress and the job; adapters retain
+row/result policies, source ownership, global elapsed status and terminal percentages.
+Audio source reset cancels/drains; Video source replacement keeps its independent
+lease and reachable Cancel while clearing obsolete inline display. Per-write guards
+prevent reentrant source clearing from restoring old Audio controls. Full Windows
+338/0 passed; ten scoped Video findings match unchanged lines/messages in the preceding
+build, with zero introduced findings. Existing diagnostic debt remains actionable.
+No portable checks were repeated for this App-only change, and native interaction
+is queued. Exact clean Shared `56ebdd27`, inherited staging and README remain.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-media-export-presentation-20261010.md).
+
 **NMT PVR mip-preview checkpoint (October 10):** `659dcb02` exposes complete
 authored square twiddled/VQ levels through the existing Shared native mip selector.
 The original base pixels, PNG/thumbnail APIs and base-only fallbacks remain; VQ
