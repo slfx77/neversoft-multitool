@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -32,7 +33,47 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         _companion = companionData != null ? new WeakReference<byte[]>(companionData) : null;
     }
 
+    /// <summary>Reads one independently owned entry array through the existing type-specific decoder.</summary>
+    /// <param name="entry">The original table occurrence, including companion flags and offsets.</param>
+    /// <returns>The same decoded or stored bytes as the existing array API.</returns>
+    /// <exception cref="InvalidDataException">The entry exceeds the array limit or its source range is unavailable.</exception>
     public override byte[] ReadEntry(ArchiveEntry entry)
+    {
+        var (source, position, storedSize) = ResolveStoredRange(entry);
+        var stored = new byte[storedSize];
+        Array.Copy(source, position, stored, 0, storedSize);
+        return ArchiveEntryDecoder.Decode(Type, entry, stored);
+    }
+
+    /// <summary>Prepares compressed PKR entries through the existing bounded snapshot, retaining other byte-reader fallbacks.</summary>
+    /// <param name="entry">The exact original table occurrence, without another name lookup.</param>
+    /// <param name="cancellationToken">Cancels preparation; subsequent reads accept their own token.</param>
+    /// <returns>An independent caller-disposed cursor; a PKR cursor owns only its decoded temporary snapshot.</returns>
+    /// <exception cref="InvalidDataException">The existing range, codec, or declared decoded-size validation fails.</exception>
+    /// <exception cref="OperationCanceledException">Opening is canceled.</exception>
+    /// <remarks>The borrowed container array is retained only during PKR snapshot preparation. Required container
+    /// and index memory, weak-reference reloads, other codecs, raw-entry behavior, and byte-array APIs are unchanged.
+    /// The caller still retains the archive/source lease; this method neither acquires nor disposes that owner.</remarks>
+    public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Type != ArchiveAssetType.Pkr || !entry.IsCompressed)
+        {
+            return base.OpenRead(entry, cancellationToken);
+        }
+
+        var (source, position, storedSize) = ResolveStoredRange(entry);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stored = new BorrowedMemoryReadStream(source.AsMemory(position, storedSize));
+        return PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken);
+    }
+
+    /// <summary>Resolves the original integer-sized range without copying its bytes or changing companion precedence.</summary>
+    /// <param name="entry">The original table occurrence.</param>
+    /// <returns>The retained array, range start and stored byte count.</returns>
+    /// <exception cref="InvalidDataException">The existing array limit, companion or range checks reject the entry.</exception>
+    /// <exception cref="OverflowException">The original stored-size integer conversion overflows.</exception>
+    private (byte[] Source, int Position, int StoredSize) ResolveStoredRange(ArchiveEntry entry)
     {
         if (entry.Size > int.MaxValue)
         {
@@ -68,9 +109,7 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
                 $"is outside the container (length {source.Length}).");
         }
 
-        var stored = new byte[storedSize];
-        Array.Copy(source, position, stored, 0, storedSize);
-        return ArchiveEntryDecoder.Decode(Type, entry, stored);
+        return (source, checked((int)position), storedSize);
     }
 
     private byte[] GetBuffer()
