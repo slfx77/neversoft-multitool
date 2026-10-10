@@ -8,6 +8,18 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT Unpack shared presentation (October 10):** `b4fd9f84` adopts clean exact Shared `b027c8e2`.
+The existing native status now presents growing plans, original percentages and live application captions.
+Recursive processing, discovery/retries, outputs/CLI, partial-error and cancellation policy, source owners
+and drains remain. Shared Full 537/0 passed. Initial consumer Full Windows 983/0
+had one new CA1859 finding, repaired by returning the existing private List directly.
+Final App-only Windows 335/0 passed with 166 fixed inputs and 7 unchanged
+reference binaries; no affected-file findings remain. Inherited debt persists.
+No unrelated portable tests or native GUI were run. Native growth/retry/source/language/fault/retirement,
+fidelity and full M1-M6/TB1-TB6/platform/release acceptance remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-unpack-export-presentation-20261010.md).
+The ordinary Windows-first video controller is claimed and applied in the same final App-only gate; its separate component checkpoint follows. Its source claim remains active.
+
 **NMT Archive Extractor shared presentation (October 10):** `f73f797f`
 adopts exact clean Shared `c2d87999`. Existing Shared native status now accepts
 independent percentages and neutral processed captions; skipped entries count
