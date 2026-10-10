@@ -8,6 +8,17 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT archived THAW bank streaming (October 10):** `2b2d050a`
+uses existing Shared-backed cursors for archived conversion, child discovery and
+selected audition. Physical/prepared routes, exact original-name DAT resolution,
+partial outputs and source/cleanup diagnostics remain. Seekable WADs avoid a full
+managed array; forward-only inputs retain bounded disk snapshots. Full portable
+930/0, final test-only 620/0 and Windows 338/0 pass; 51 focused cases pass (23 new),
+two explicit corpus tests are unrun. The initial test-helper S4136 is repaired;
+final affected files have no findings, and inherited debt remains. Shared56ebdd27,
+staging and README stay unchanged. Native/real-codec and full-program acceptance
+remain open. [Receipt](../../Multitool.Shared/docs/validation/nmt-thaw-bank-streaming-20261010.md).
+
 **NMT shared media export presentation (October 10):** `89c3590d` makes both
 actual Audio/Video panes use pinned Shared native export presentation. Shared owns
 localized inline captions, coalesced batch progress and the job; adapters retain
