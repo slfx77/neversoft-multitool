@@ -245,9 +245,9 @@ internal static class TextureTabTextureOperations
         return (result.TotalTextures, result.TexturesWritten, result.Skipped, result.Success);
     }
 
-    /// <summary>Returns the original decoded surface or every complete authored N64 mip level.</summary>
+    /// <summary>Returns the original decoded surface or supported complete authored N64/PVR mip levels.</summary>
     /// <param name="source">The retained source, read through the existing format decoder.</param>
-    /// <param name="textureIndex">The original container ordinal; N64 records have only ordinal zero.</param>
+    /// <param name="textureIndex">The original container ordinal; standalone N64/PVR records have only ordinal zero.</param>
     /// <param name="format">The already classified source format.</param>
     /// <param name="token">Cancellation checked before decoding and before returning its images.</param>
     /// <returns>
@@ -260,6 +260,10 @@ internal static class TextureTabTextureOperations
         AssetSource source, int textureIndex, TextureFileFormat format, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (format == TextureFileFormat.Pvr)
+        {
+            return textureIndex == 0 ? PvrFileDecoder.DecodePreviewImages(source.ReadBytes(), token) : null;
+        }
         if (format != TextureFileFormat.N64Tex)
         {
             var preview = GetPreviewRgba(source, textureIndex, format, token);
