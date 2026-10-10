@@ -103,7 +103,7 @@ public sealed class ScriptExportOperationTests
         Assert.Equal(Encoding.UTF8.GetBytes(QbDecompiler.Decompile(ScriptAssetParser.ParseQb(qbSource))),
             await File.ReadAllBytesAsync(plans[3].OutputPath, TestContext.Current.CancellationToken));
         var originalJson = Path.Combine(scratch.Path, "original.json");
-        ScriptAssetParser.ParseTrg(trgSource).WriteJson(originalJson);
+        ScriptAssetParser.ParseTrg(trgSource, TestContext.Current.CancellationToken).WriteJson(originalJson);
         Assert.Equal(await File.ReadAllBytesAsync(originalJson, TestContext.Current.CancellationToken),
             await File.ReadAllBytesAsync(plans[4].OutputPath, TestContext.Current.CancellationToken));
     }
@@ -120,7 +120,7 @@ public sealed class ScriptExportOperationTests
             Path.Combine(scratch.Path, qb ? "cached.q" : "cached.json"))
         {
             ParsedQb = qb ? ScriptAssetParser.ParseQb(source) : null,
-            ParsedTrg = qb ? null : ScriptAssetParser.ParseTrg(source)
+            ParsedTrg = qb ? null : ScriptAssetParser.ParseTrg(source, TestContext.Current.CancellationToken)
         };
         source.OnRead = () => throw new ObjectDisposedException("original catalog");
 
@@ -216,6 +216,31 @@ public sealed class ScriptExportOperationTests
             new ScriptExportOperation().ExecuteAsync(request, TestContext.Current.CancellationToken));
 
         Assert.False(File.Exists(request.OutputPath));
+    }
+
+    /// <summary>The common export action passes its own cancellation into forward TRG staging before publishing output.</summary>
+    [Fact]
+    public async Task Execute_ForwardTrgStagingCancellationPreservesDestination()
+    {
+        using var scratch = new ScratchDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var bytes = new byte[200_003];
+        ScriptSourceScannerFixture.BuildTerminatorTrg().CopyTo(bytes, 0);
+        using var stream = new ScriptParserObservedStream(bytes, seekable: false);
+        stream.AfterRead = cancellation.Cancel;
+        var source = new ScriptParserStreamSource(stream);
+        var output = Path.Combine(scratch.Path, "existing.json");
+        await File.WriteAllTextAsync(output, "preserve original", TestContext.Current.CancellationToken);
+        var request = new ScriptExportRequest(source, ScriptAssetKind.Trg, output);
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new ScriptExportOperation().ExecuteAsync(request, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Equal(1, stream.ReadCalls);
+        Assert.Equal(64 * 1024, stream.Consumed);
+        Assert.True(stream.IsDisposed);
+        Assert.Equal("preserve original", await File.ReadAllTextAsync(output, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Cancellation after completion retains the written script and prevents any access to the next source.</summary>

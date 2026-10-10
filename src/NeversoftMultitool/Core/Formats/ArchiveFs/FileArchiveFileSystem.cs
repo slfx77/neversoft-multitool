@@ -82,16 +82,21 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         return ArchiveEntryDecoder.Decode(Type, entry, stored);
     }
 
-    /// <summary>Opens raw entries as bounded ranges of the retained container handle, falling back to existing decompression when needed.</summary>
+    /// <summary>Opens raw entries as retained file ranges and compressed PKR entries as bounded, eagerly validated snapshots.</summary>
     /// <param name="entry">The original table occurrence, including companion flags and offsets.</param>
     /// <param name="cancellationToken">Cancels opening; subsequent asynchronous reads accept their own token.</param>
-    /// <returns>A caller-disposed stream with an independent cursor. Compressed and non-file fallbacks remain materialized.</returns>
-    /// <remarks>The caller keeps the filesystem and its source lease alive until the stream is disposed. No handle is reopened or transferred.</remarks>
+    /// <returns>A caller-disposed independent cursor. PKR snapshot disposal also retires its private temporary file; other compressed fallbacks remain materialized.</returns>
+    /// <remarks>The caller retains its filesystem/source lease. Raw cursors borrow its handle; a completed PKR snapshot owns only its decoded temporary file. No archive handle is reopened or transferred.</remarks>
     /// <exception cref="InvalidDataException">The entry references unavailable data or lies outside its container.</exception>
     /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (Type == ArchiveAssetType.Pkr && entry.IsCompressed)
+        {
+            return OpenCompressedPkr(entry, cancellationToken);
+        }
+
         if (ArchiveEntryDecoder.RequiresDecoding(Type, entry))
         {
             return base.OpenRead(entry, cancellationToken);
@@ -102,6 +107,52 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         var (handle, position) = ResolveStoredRange(entry, storedSize);
         cancellationToken.ThrowIfCancellationRequested();
         return new ReadOnlyFileRangeStream(handle, position, storedSize);
+    }
+
+    /// <summary>Preserves the existing PKR entry limits and range rules before bounded snapshot preparation.</summary>
+    /// <param name="entry">The exact compressed table occurrence, without name lookup.</param>
+    /// <param name="cancellationToken">Cancels decoding, padding reads, and admission of the completed cursor.</param>
+    /// <returns>An owning decoded snapshot at position zero, after exact-size validation completes.</returns>
+    /// <exception cref="InvalidDataException">The declared decoded size exceeds the existing limit, the stored range is invalid, or decoded size differs.</exception>
+    /// <exception cref="OverflowException">The existing integer-sized stored-payload limit is exceeded.</exception>
+    /// <remarks>FileShare.Read excludes ordinary concurrent modification. For an externally truncated, malformed codec stream,
+    /// decode and container-extent failure ordering can differ from the former whole-stored-array path.</remarks>
+    private Stream OpenCompressedPkr(ArchiveEntry entry, CancellationToken cancellationToken)
+    {
+        if (entry.Size > int.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"{DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        ValidateStoredEntry(entry);
+        var storedSize = checked((int)ArchiveEntryDecoder.GetStoredSize(Type, entry));
+        var (handle, position) = ResolveStoredRange(entry, storedSize);
+        cancellationToken.ThrowIfCancellationRequested();
+        ReadOnlyFileRangeStream stored;
+        try
+        {
+            stored = new ReadOnlyFileRangeStream(handle, position, storedSize);
+        }
+        catch (ArgumentOutOfRangeException exception) when (exception.ParamName is "offset" or "length")
+        {
+            // The cached range was valid: a new shortage is the old eager container-read EOF boundary.
+            throw new EndOfStreamException(
+                $"{DisplayPath}::{entry.FullName}: unexpected end of container.", exception);
+        }
+
+        using (stored)
+        {
+            try
+            {
+                return PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken);
+            }
+            catch (EndOfStreamException exception)
+            {
+                throw new EndOfStreamException(
+                    $"{DisplayPath}::{entry.FullName}: unexpected end of container.", exception);
+            }
+        }
     }
 
     /// <summary>Rejects THUG-era WAD references to loose files before reading the stored range.</summary>

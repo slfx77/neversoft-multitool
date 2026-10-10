@@ -482,7 +482,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 if (selectedFile is not null)
                 {
                     var entry = CreateUnparsedEntry(ScriptSourceScanner.ScanFile(selectedFile, source, token));
-                    PopulateMetadata(entry);
+                    PopulateMetadata(entry, token);
                     token.ThrowIfCancellationRequested();
                     return new List<IListEntry> { entry };
                 }
@@ -492,7 +492,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 foreach (var asset in assets)
                 {
                     token.ThrowIfCancellationRequested();
-                    loaded.Add(CreateEntryWithMetadata(asset));
+                    loaded.Add(CreateEntryWithMetadata(asset, token));
                 }
                 token.ThrowIfCancellationRequested();
                 return loaded;
@@ -538,14 +538,18 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         UpdateUiState();
     }
 
-    private static IListEntry CreateEntryWithMetadata(ScriptScanAsset asset)
+    /// <summary>Parses an original row while retaining ordinary per-item diagnostics and propagating cancellation.</summary>
+    /// <param name="asset">The exact source occurrence admitted by the current scan.</param>
+    /// <param name="cancellationToken">The existing source scan's cancellation token.</param>
+    /// <returns>The original row with cached metadata or its ordinary parse failure.</returns>
+    private static IListEntry CreateEntryWithMetadata(ScriptScanAsset asset, CancellationToken cancellationToken)
     {
         var entry = CreateUnparsedEntry(asset);
         try
         {
-            PopulateMetadata(entry);
+            PopulateMetadata(entry, cancellationToken);
         }
-        catch (Exception error)
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             var script = (ScriptFileEntry)entry;
             script.Status = ExtractionStatus.Error;
@@ -571,12 +575,15 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _ => throw new ArgumentOutOfRangeException(nameof(asset), asset.Kind, "Unknown script asset kind.")
     };
 
-    private static void PopulateMetadata(IListEntry entry)
+    /// <summary>Populates cached parser metadata on the existing worker, retaining each format's decoding rules.</summary>
+    /// <param name="entry">The original script row whose cached parse is updated after successful parsing.</param>
+    /// <param name="cancellationToken">Cancels TRG input admission or bounded forward staging.</param>
+    private static void PopulateMetadata(IListEntry entry, CancellationToken cancellationToken)
     {
         switch (entry)
         {
             case TrgFileEntry trgEntry:
-                var trg = ScriptAssetParser.ParseTrg(trgEntry.Source);
+                var trg = ScriptAssetParser.ParseTrg(trgEntry.Source, cancellationToken);
                 trgEntry.CachedParsedFile = trg;
                 trgEntry.NodeCount = trg.NodeCount;
                 trgEntry.VersionDisplay = $"{trg.VersionMajor}.{trg.VersionMinor}";
@@ -788,7 +795,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         switch (file)
         {
             case TrgFileEntry trg:
-                children = GetTrgChildren(trg);
+                children = GetTrgChildren(trg, cancellationToken);
                 adapter = new ScriptDocumentAdapter(snapshot, snapshot.Generation, file.Reference,
                     trg.CachedParsedFile!, cancellationToken);
                 break;
@@ -867,14 +874,15 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     /// <summary>Retains parsed TRG rows in original occurrence order; parser failures remain visible to the caller.</summary>
     /// <param name="parent">The retained original TRG file.</param>
+    /// <param name="cancellationToken">The existing detail job token, used when its parse is not cached.</param>
     /// <returns>Rows borrowing the parsed node objects.</returns>
-    private static List<IListEntry> GetTrgChildren(TrgFileEntry parent)
+    private static List<IListEntry> GetTrgChildren(TrgFileEntry parent, CancellationToken cancellationToken)
     {
         if (parent.CachedChildren == null)
         {
             if (parent.CachedParsedFile == null)
             {
-                parent.CachedParsedFile = ScriptAssetParser.ParseTrg(parent.Source);
+                parent.CachedParsedFile = ScriptAssetParser.ParseTrg(parent.Source, cancellationToken);
             }
 
             parent.CachedChildren = parent.CachedParsedFile.Nodes

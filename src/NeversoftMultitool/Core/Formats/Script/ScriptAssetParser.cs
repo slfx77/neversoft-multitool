@@ -1,6 +1,7 @@
 using System.Text;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Trg;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Script;
 
@@ -55,21 +56,33 @@ internal static class ScriptAssetParser
         return QbFile.Parse(source.ReadBytes(), source.EntryName);
     }
 
-    /// <summary>Parses a trigger script directly from a seekable original source cursor when available.</summary>
-    /// <param name="source">The exact original script input whose owner remains retained through parsing.</param>
-    /// <returns>The parsed trigger nodes with their original script entry name.</returns>
-    /// <remarks>Nonseekable cursors are buffered for the parser's offset reads; existing byte-only sources retain their OpenRead fallback.</remarks>
-    public static TrgFile ParseTrg(AssetSource source)
+    /// <summary>Retains the original trigger-parser entry point for callers without a cancellable operation.</summary>
+    /// <param name="source">The original script input and entry identity.</param>
+    /// <returns>The unchanged trigger parse, after retiring the acquired cursor and any encoded-input snapshot.</returns>
+    public static TrgFile ParseTrg(AssetSource source) => ParseTrg(source, CancellationToken.None);
+
+    /// <summary>Parses a trigger script through its original seekable cursor or a bounded encoded-input snapshot.</summary>
+    /// <param name="source">The exact input whose surrounding asset lease remains borrowed through parsing.</param>
+    /// <param name="cancellationToken">Cancels source opening, forward copying, and admission to the existing parser.</param>
+    /// <returns>The unchanged parsed trigger nodes with their original script entry name.</returns>
+    /// <remarks>
+    /// Forward-only input uses a delete-on-close disk snapshot with a 64 KiB copy buffer and the legacy
+    /// int.MaxValue addressable encoded-input envelope. Direct seekable parsing and byte-only sources'
+    /// OpenRead fallback remain unchanged. Parsed nodes may still allocate according to their content.
+    /// The opened cursor is owned here; the surrounding source and its lease are never disposed.
+    /// Existing using-disposal failure precedence remains unchanged.
+    /// </remarks>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before parsing or during encoded-input staging.</exception>
+    /// <exception cref="NotSupportedException">A forward input exceeds the encoded-input limit.</exception>
+    public static TrgFile ParseTrg(AssetSource source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        using var stream = source.OpenRead();
-        using var buffer = stream.CanSeek ? null : new MemoryStream();
-        if (buffer is not null)
-        {
-            stream.CopyTo(buffer);
-            buffer.Position = 0;
-        }
-        using var reader = new BinaryReader(buffer ?? stream, Encoding.UTF8, leaveOpen: true);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = source.OpenRead(cancellationToken);
+        using var snapshot = stream.CanSeek ? null
+            : SeekableInputSnapshot.Create(stream, int.MaxValue, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var reader = new BinaryReader(snapshot?.Stream ?? stream, Encoding.UTF8, leaveOpen: true);
         return TrgFile.Parse(reader, source.EntryName);
     }
 
