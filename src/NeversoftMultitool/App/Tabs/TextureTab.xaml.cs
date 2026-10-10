@@ -1,4 +1,5 @@
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
@@ -53,6 +54,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private ScopedWindowWorkflowServices? _paneStatus;
     private ScopedWindowWorkflowServices? _extractionStatus;
     private long _extractionStatusRevision;
+    private NativeExportJobStatus? _exportStatus;
+    private long? _presentedExtractionRevision;
 
     /// <summary>Creates the retained texture presentation and its exclusive export coordinator.</summary>
     public TextureTab()
@@ -81,6 +84,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         // Status follows identity and lifetime so canceled work can still report its terminal result.
         _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
         _paneStatus ??= _status;
+        _exportStatus ??= new NativeExportJobStatus(ExtractionProgress, ExtractionStatusText, _paneStatus.Localization);
         _browser.ConfigureStatus(_paneStatus);
     }
 
@@ -174,6 +178,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             _retiredSources.Add(source);
         }
         List<Exception> failures = [];
+        try { ClearExportPresentation(); }
+        catch (Exception error) { failures.Add(error); }
         try
         {
             if (cancellation is not null)
@@ -321,6 +327,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             failures.Add(error);
         }
+        try { _exportStatus?.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
         try { await _browser.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0)
@@ -864,6 +872,10 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             return;
         }
 
+        var exportStatus = _exportStatus
+            ?? throw new InvalidOperationException("Configure texture window services before extraction.");
+        var presentationRevision = _extractionStatusRevision;
+        _presentedExtractionRevision = presentationRevision;
         using var cts = new CancellationTokenSource();
         foreach (var file in entries)
         {
@@ -874,8 +886,6 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
         ExtractButton.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Visible;
-        ExtractionProgress.Visibility = Visibility.Visible;
-        ExtractionProgress.Value = 0;
 
         using var scope = GlobalProgress.Begin("Extracting textures");
 
@@ -888,9 +898,26 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         var completed = new SequentialOperationItemResult<PsxFileEntry, TextureExtractionResult>?[totalFiles];
         var lease = source.AcquireLease();
         Exception? operationFailure = null;
+        List<Exception> presentationFailures = [];
+        long nativeRevision = 0;
         try
         {
             _cts = cts;
+            nativeRevision = exportStatus.Begin(totalFiles, presentationFailures.Add);
+            try
+            {
+                if (CanPresentExport(source, presentationRevision))
+                {
+                    ApplyExportPresentation(source, presentationRevision,
+                        () => ExtractionStatusText.Visibility = Visibility.Visible);
+                }
+                else
+                {
+                    // Source replacement may reenter native setup; the accepted export keeps its lease.
+                    exportStatus.Clear();
+                }
+            }
+            catch (Exception error) { presentationFailures.Add(error); }
             await Parallel.ForEachAsync(Enumerable.Range(0, totalFiles),
                 new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, 4) },
                 (index, workerToken) =>
@@ -949,13 +976,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 });
                 var processed = Interlocked.Increment(ref filesProcessed);
                 scope.Report(processed, totalFiles);
-                dispatcher.TryEnqueue(() =>
-                {
-                    if (IsCurrent(source) && ReferenceEquals(_cts, cts))
-                    {
-                        ExtractionProgress.Value = (double)Volatile.Read(ref filesProcessed) / totalFiles * 100;
-                    }
-                });
+                exportStatus.Report(nativeRevision, processed);
                 return ValueTask.CompletedTask;
             });
         }
@@ -1012,15 +1033,56 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                 }
             }
         }
+        var terminalPercent = 0.0;
+        if (CanPresentExport(source, presentationRevision))
+        {
+            try
+            {
+                terminalPercent = 100.0 * ExtractionProgress.Value / ExtractionProgress.Maximum;
+            }
+            catch (Exception error) { presentationFailures.Add(error); }
+        }
+        var outcome = OperationJobOutcome.Completed;
+        if (operationFailure is not null || presentationFailures.Count > 0)
+        {
+            outcome = OperationJobOutcome.Faulted;
+        }
+        else if (token.IsCancellationRequested)
+        {
+            outcome = OperationJobOutcome.Canceled;
+        }
+        try
+        {
+            // Recorded occurrences remain authoritative even if logging failed before progress advanced.
+            exportStatus.Complete(nativeRevision, completed.Count(item => item is not null),
+                completed.Count(item => item?.Result is { Success: true, Skipped: false }), outcome,
+                operationFailure?.Message ?? presentationFailures.FirstOrDefault()?.Message);
+        }
+        catch (Exception error) { presentationFailures.Add(error); }
+        try
+        {
+            // Shared uses item counts and hides terminal progress. Preserve Texture's visible percentage.
+            var normalCompletion = operationFailure is null && presentationFailures.Count == 0 && !token.IsCancellationRequested;
+            ApplyExportPresentation(source, presentationRevision, () => ExtractionProgress.Maximum = 100);
+            ApplyExportPresentation(source, presentationRevision,
+                () => ExtractionProgress.Value = normalCompletion ? 100 : terminalPercent);
+            ApplyExportPresentation(source, presentationRevision, () => ExtractionProgress.Visibility = Visibility.Visible);
+        }
+        catch (Exception error) { presentationFailures.Add(error); }
+        if (presentationFailures.Count > 0)
+        {
+            if (operationFailure is not null)
+            {
+                presentationFailures.Insert(0, operationFailure);
+            }
+            operationFailure = presentationFailures.Count == 1 ? presentationFailures[0]
+                : new AggregateException("Texture export presentation failed.", presentationFailures);
+        }
         if (operationFailure is not null)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(operationFailure);
         }
         stopwatch.Stop();
-        if (IsCurrent(source))
-        {
-            ExtractionProgress.Value = token.IsCancellationRequested ? ExtractionProgress.Value : 100;
-        }
         if (token.IsCancellationRequested)
         {
             status?.SetStatusResource("Status.TextureExtractionCancelled");
@@ -1029,6 +1091,43 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             status?.SetStatusResource("Status.TextureExtractionCompleted",
                 filesProcessed, failures, stopwatch.Elapsed.TotalSeconds);
+        }
+    }
+
+    /// <summary>Clears obsolete native progress without canceling the independently leased texture workers.</summary>
+    private void ClearExportPresentation()
+    {
+        _presentedExtractionRevision = null;
+        List<Exception> failures = [];
+        try { _exportStatus?.Clear(); }
+        catch (Exception error) { failures.Add(error); }
+        if (!_disposed && _presentedExtractionRevision is null)
+        {
+            try { ExtractionStatusText.Visibility = Visibility.Collapsed; }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Texture export presentation could not be cleared.", failures);
+        }
+    }
+
+    /// <summary>Checks original source and display admission before touching borrowed native controls.</summary>
+    /// <param name="source">The original source captured by the accepted parallel export.</param>
+    /// <param name="revision">The app admission whose inline progress is still displayed.</param>
+    /// <returns>Whether this export still owns the displayed progress and caption.</returns>
+    private bool CanPresentExport(ExploreSourceLifetime source, long revision) =>
+        IsCurrent(source) && _presentedExtractionRevision == revision;
+
+    /// <summary>Rejects source reset or shutdown between individual native property writes.</summary>
+    /// <param name="source">The original source retained by the independent export lease.</param>
+    /// <param name="revision">The app admission that requested the native update.</param>
+    /// <param name="mutation">One property update whose callbacks may reenter source replacement.</param>
+    private void ApplyExportPresentation(ExploreSourceLifetime source, long revision, Action mutation)
+    {
+        if (CanPresentExport(source, revision))
+        {
+            mutation();
         }
     }
 
