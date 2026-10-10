@@ -6,14 +6,14 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// <summary>Executes the common GUI/CLI audio routes without owning discovery, output planning or source lifetime.</summary>
 internal sealed class AudioConversionOperation : IExecutableOperation<AudioConversionRequest, AudioConvertResult>
 {
-    /// <summary>Converts one captured input with streamed unprepared WAV/WMA/VID/FSB3 and archived DEE/SMO routes and existing prepared decoders.</summary>
+    /// <summary>Converts one captured input through existing prepared decoders and supported streamed source routes.</summary>
     /// <param name="request">The original source, resolved interpretation, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The caller's existing job token, passed unchanged to cancellable decoders.</param>
     /// <returns>The decoder result after conversion and any owned ordinary-audio cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
     /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID routes own
-    /// only their conversion cursors. Archived FSB3 banks reuse the strict stream parser; archived DEE/SMO carriers use
+    /// only their conversion cursors. Archived FSB3 and THAW XMA banks reuse their strict stream parsers; DEE/SMO carriers use
     /// one bounded process input. Physical routes and prepared
     /// payloads retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
@@ -147,6 +147,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         if (request.Payload is null && request.AudioFormat == "FSB3")
         {
             return Fsb3AudioBank.ConvertToWav(source, stem, output, cancellationToken);
+        }
+
+        if (request.Payload is null && request.AudioFormat == "THAW XMA")
+        {
+            return ThawXmaBank.ConvertSourceToWav(source, request.FileName, stem, output, cancellationToken);
         }
 
         var data = request.Payload ?? source.ReadBytes();

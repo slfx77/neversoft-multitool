@@ -81,6 +81,31 @@ public static class ThawXmaBank
         return TryRead(wad, indexData, out var bank, cancellationToken) ? bank : null;
     }
 
+    /// <summary>Probes the original DAT/WAD pair through one owned WAD cursor without materializing its payload.</summary>
+    /// <param name="source">The borrowed WAD asset; the caller retains its archive or source lease.</param>
+    /// <param name="originalFileName">The original WAD name used to resolve its exact companion DAT.</param>
+    /// <param name="cancellationToken">Cancels preparation, companion boundaries and strict index validation.</param>
+    /// <returns>The existing bank metadata, or null for a missing index or invalid pair.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="ArgumentException">The original filename is blank.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or validation is canceled.</exception>
+    /// <exception cref="IOException">Observed source, companion or owned-cursor retirement fails.</exception>
+    /// <remarks>
+    /// Seekable inputs borrow their remaining extent; forward inputs use the existing bounded Shared snapshot.
+    /// The DAT and required sample metadata remain in memory. Opening and preparation precede companion lookup;
+    /// unlike the old whole-WAD read, unread seekable payload faults need not precede a missing or invalid DAT.
+    /// </remarks>
+    internal static ThawXmaBankInfo? ProbeSource(AssetSource source, string originalFileName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalFileName);
+        return AudioSourceInput.Execute<ThawXmaBankInfo?>(source, wad =>
+        {
+            var index = ReadSourceIndex(source, originalFileName, cancellationToken);
+            return index is not null && TryRead(wad, index, out var bank, cancellationToken) ? bank : null;
+        }, cancellationToken);
+    }
+
     public static byte[] CreatePlayableStream(
         byte[] wadData,
         byte[] indexData,
@@ -231,6 +256,56 @@ public static class ThawXmaBank
         return ConvertToWav(wad, indexData, outputStem, outputDirectory, transcoder, cancellationToken);
     }
 
+    /// <summary>Converts an archived DAT/WAD bank using its existing stream decoder and staged sample outputs.</summary>
+    /// <param name="source">The borrowed original WAD source retained by the caller through conversion.</param>
+    /// <param name="originalFileName">The original WAD name, independent of the planned output stem.</param>
+    /// <param name="outputStem">The existing planned bank-directory stem.</param>
+    /// <param name="outputDirectory">The root receiving the unchanged sample names.</param>
+    /// <param name="cancellationToken">Cancels input preparation and the existing per-sample pipeline.</param>
+    /// <returns>The original conversion result, retaining counts and already completed sample outputs.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="ArgumentException">The original filename is blank.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Source access, companion reading or owned-input retirement fails.</exception>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string originalFileName,
+        string outputStem, string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        return ConvertSourceToWav(source, originalFileName, outputStem, outputDirectory,
+            XmaRiffAudio.RunFfmpeg, cancellationToken);
+    }
+
+    /// <summary>Runs the unchanged sample writer with an explicit decoder over one retained source cursor.</summary>
+    /// <param name="source">The borrowed WAD asset whose owner remains with the caller.</param>
+    /// <param name="originalFileName">The original companion-lookup identity, never the output name.</param>
+    /// <param name="outputStem">The existing planned bank-directory stem.</param>
+    /// <param name="outputDirectory">The destination receiving existing per-sample staged publication.</param>
+    /// <param name="transcoder">The existing synchronous XMA-to-WAV decoder.</param>
+    /// <param name="cancellationToken">Cancels preparation, range copying and decoder work.</param>
+    /// <returns>The unchanged result after cursor retirement; earlier published outputs remain on later failure.</returns>
+    /// <exception cref="ArgumentNullException">The source or decoder is null.</exception>
+    /// <exception cref="ArgumentException">The original filename is blank.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Observed source, companion or owned-input retirement fails.</exception>
+    /// <remarks>
+    /// Source and companion failures remain outside ordinary decoder-result normalization. If the stream loop
+    /// contains a source failure, the existing input owner restores that original exception and retains any
+    /// completed partial result in its diagnostic data. No ownership of the asset or archive is transferred.
+    /// </remarks>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string originalFileName,
+        string outputStem, string outputDirectory, AudioTranscoder transcoder,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalFileName);
+        ArgumentNullException.ThrowIfNull(transcoder);
+        return AudioSourceInput.Execute(source, wad =>
+        {
+            var index = ReadSourceIndex(source, originalFileName, cancellationToken);
+            return index is null
+                ? NotThisFormat("Matching XMA .dat index not found")
+                : ConvertToWav(wad, index, outputStem, outputDirectory, transcoder, cancellationToken);
+        }, cancellationToken);
+    }
+
     public static string? ConvertSingleToWav(
         string wadPath,
         int sampleIndex,
@@ -317,6 +392,64 @@ public static class ThawXmaBank
             cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
+    }
+
+    /// <summary>Auditions one original archived sample through the existing selected-sample stream writer.</summary>
+    /// <param name="source">The borrowed original WAD asset retained by the preview request.</param>
+    /// <param name="originalFileName">The original WAD name used for exact DAT lookup.</param>
+    /// <param name="outputStem">The existing preview bank-directory stem.</param>
+    /// <param name="sampleIndex">The original sample ordinal, not its sorted physical offset.</param>
+    /// <param name="outputDirectory">The preview request's existing output root.</param>
+    /// <param name="cancellationToken">Cancels input preparation and selected-sample conversion.</param>
+    /// <returns>The original published path, or null under the existing invalid-input/decoder policy.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="ArgumentException">The original filename is blank.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Source, companion or owned-input retirement fails.</exception>
+    internal static string? ConvertSingleSourceToWav(AssetSource source, string originalFileName,
+        string outputStem, int sampleIndex, string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        return ConvertSingleSourceToWav(source, originalFileName, outputStem, sampleIndex, outputDirectory,
+            XmaRiffAudio.RunFfmpeg, cancellationToken);
+    }
+
+    /// <summary>Uses an explicit decoder while preserving original selected-sample output and failure policy.</summary>
+    /// <param name="source">The borrowed WAD source; only its request-owned cursor is retired here.</param>
+    /// <param name="originalFileName">The unchanged DAT companion namespace.</param>
+    /// <param name="outputStem">The planned preview bank-directory stem.</param>
+    /// <param name="sampleIndex">The original sample ordinal.</param>
+    /// <param name="outputDirectory">The existing preview destination root.</param>
+    /// <param name="transcoder">The existing synchronous decoder borrowing a completed encoded sample.</param>
+    /// <param name="cancellationToken">Cancels preparation and the selected conversion.</param>
+    /// <returns>The existing path/null result after owned-input retirement.</returns>
+    /// <exception cref="ArgumentNullException">The source or decoder is null.</exception>
+    /// <exception cref="ArgumentException">The original filename is blank.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Observed source, companion or owned-input retirement fails.</exception>
+    internal static string? ConvertSingleSourceToWav(AssetSource source, string originalFileName,
+        string outputStem, int sampleIndex, string outputDirectory, AudioTranscoder transcoder,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(originalFileName);
+        ArgumentNullException.ThrowIfNull(transcoder);
+        return AudioSourceInput.Execute<string?>(source, wad =>
+        {
+            var index = ReadSourceIndex(source, originalFileName, cancellationToken);
+            if (index is null)
+            {
+                return null;
+            }
+            try
+            {
+                return ConvertSingleToWav(wad, index, outputStem, sampleIndex, outputDirectory,
+                    transcoder, cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+        }, cancellationToken);
     }
 
     internal static AudioConvertResult ExtractEncoded(
@@ -635,6 +768,22 @@ public static class ThawXmaBank
 
         wad.Position = sample.DataOffset;
         CopyExactly(wad, output, sample.CompressedSize, cancellationToken);
+    }
+
+    /// <summary>Reads the existing exact-name companion after WAD opening/preparation and before decoder normalization.</summary>
+    /// <param name="source">The borrowed source whose companion namespace must remain unchanged.</param>
+    /// <param name="originalFileName">The original bank filename, independent of destination renaming.</param>
+    /// <param name="cancellationToken">Checked before and after the existing synchronous companion API.</param>
+    /// <returns>The existing independently owned DAT bytes, or null when no companion is found.</returns>
+    /// <exception cref="OperationCanceledException">The request is canceled at either companion boundary.</exception>
+    /// <exception cref="IOException">The original companion read fails.</exception>
+    private static byte[]? ReadSourceIndex(AssetSource source, string originalFileName,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var index = source.TryReadCompanion(GetCompanionIndexName(originalFileName));
+        cancellationToken.ThrowIfCancellationRequested();
+        return index;
     }
 
     private static byte[] ReadIndexData(string path, CancellationToken cancellationToken)

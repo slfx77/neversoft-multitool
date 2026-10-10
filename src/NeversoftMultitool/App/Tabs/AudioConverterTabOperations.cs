@@ -269,6 +269,10 @@ internal static partial class AudioConverterTabOperations
         }
     }
 
+    /// <summary>Resolves original child rows lazily, using existing source cursors for supported archived banks.</summary>
+    /// <param name="parent">The original parent row whose source owner remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels preparation and the selected bank's existing metadata parser.</param>
+    /// <returns>Original sample identities in the existing bank order, or an empty list for an unsupported bank.</returns>
     public static List<AudioSampleEntry> EnumerateChildren(AudioFileEntry parent,
         CancellationToken cancellationToken = default)
     {
@@ -285,13 +289,8 @@ internal static partial class AudioConverterTabOperations
                 return EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(xmaPath, cancellationToken));
             }
 
-            var wadData = parent.Source.ReadBytes();
-            var indexData = parent.Source.TryReadCompanion(
-                ThawXmaBank.GetCompanionIndexName(parent.FileName));
-            cancellationToken.ThrowIfCancellationRequested();
-            return indexData == null
-                ? []
-                : EnumerateThawXmaChildren(parent, ThawXmaBank.Probe(wadData, indexData, cancellationToken));
+            return EnumerateThawXmaChildren(parent,
+                ThawXmaBank.ProbeSource(parent.Source, parent.FileName, cancellationToken));
         }
 
         if (parent is { AudioFormat: "FSB3", Source.FileSystemPath: { } path })
@@ -870,6 +869,12 @@ internal static partial class AudioConverterTabOperations
         return File.Exists(channelPath) ? channelPath : null;
     }
 
+    /// <summary>Auditions one original child without buffering supported archived FSB3 or THAW XMA bank payloads.</summary>
+    /// <param name="sample">The original child ordinal and retained parent/companion identity.</param>
+    /// <param name="tempDir">The existing request-owned preview destination.</param>
+    /// <param name="vabSampleRate">The unchanged VAB-only override, ignored by other bank formats.</param>
+    /// <param name="cancellationToken">Cancels cursor preparation and supported sample decoders.</param>
+    /// <returns>The existing playable path, or null when the selected route produces no supported preview.</returns>
     private static string? ConvertSamplePreview(
         AudioSampleEntry sample,
         string tempDir,
@@ -887,18 +892,9 @@ internal static partial class AudioConverterTabOperations
                     xmaPath, sample.SampleIndex, tempDir, cancellationToken);
             }
 
-            var wadData = parentEntry.Source.ReadBytes();
-            var indexData = parentEntry.Source.TryReadCompanion(
-                ThawXmaBank.GetCompanionIndexName(parentEntry.FileName));
-            cancellationToken.ThrowIfCancellationRequested();
-            if (indexData == null)
-            {
-                return null;
-            }
-
-            return ThawXmaBank.ConvertSingleToWav(
-                    wadData,
-                    indexData,
+            return ThawXmaBank.ConvertSingleSourceToWav(
+                    parentEntry.Source,
+                    parentEntry.FileName,
                     LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
                         ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
                         : Path.GetFileNameWithoutExtension(parentEntry.FileName),
