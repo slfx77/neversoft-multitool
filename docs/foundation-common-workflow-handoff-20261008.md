@@ -8,6 +8,17 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT Scripts staged publication (October 10):** `e948e89e` uses pinned
+Shared's existing staged writer for exact QB/TRG UTF-8 text. Parsing, names,
+source ownership and result policies remain; prepublication failures preserve
+existing outputs. Full portable 930/0 qualifies unchanged runtime;
+final Full tests-only 620/0 repairs one test write; Windows
+338/0 and 56 focused passes qualify this scope. 131
+inputs fixed, zero final affected-file findings; inherited diagnostic debt remains.
+Shared `94bf7f9d`, staging and README remain. QB arrays/full strings, existing
+post-publication/post-handler cancellation accounting and native acceptance remain
+open. [Receipt](../../Multitool.Shared/docs/validation/nmt-script-staged-publication-20261010.md).
+
 **NMT bounded ZIP/DTRZ reads (October 10):** `9cf15d99` uses existing Shared
 snapshots and one exact-size codec adapter for ZIP/DTRZ Deflate and existing PKR
 zlib. Raw/array APIs, ranges, duplicate occurrences, borrowed owners and exact
