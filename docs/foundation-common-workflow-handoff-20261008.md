@@ -8,6 +8,17 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT parallel Texture export presentation (October 10):** `232d2f8f`
+adopts Shared's single native status implementation. Canonical Shared `c50a07ae`
+and the two-file backport `94bf7f9d` preserve the prior `56ebdd27` rendering,
+portable contracts and dependency tree. Existing typed Audio/Video/Bitmap clients
+delegate display to the same control; Texture retains its four-worker scheduler,
+occurrence slots, partial outputs, source leases and cleanup retries. Windows Full
+982/0 passes in 315.75s with 61 frozen inputs fixed. Introduced
+scoped findings: zero; inherited debt remains. Native interaction is queued;
+portable checks were not repeated for this UI-only component.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-texture-export-presentation-20261010.md).
+
 **NMT Bitmap export presentation (October 10):** `05bdbc42` adopts
 the pinned Shared native presenter, retaining original ordered conversions,
 source-independent cancellation, completed-row counts, output policies, terminal
