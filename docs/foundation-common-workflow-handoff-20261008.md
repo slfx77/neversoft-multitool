@@ -8,6 +8,15 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**Confirmed canceled script publication (October 10):** NMT `cbb5058b`, exact clean Shared `1de60757`.
+Canonical Shared `52038f57` supplies one runtime-file backport from `3767732e`; four NMT paths adopt it.
+Exact returned-result and writer-confirmed receipts preserve the canceled current row after worker drainage.
+Existing token/exception identity, callback counts/progress/global/CLI and source/output ownership remain.
+Shared Full 326/0 and 44 focused passes; NMT Full portable 1362/0, Windows 979/0 and 59 focused passes.
+No introduced scoped findings; proven inherited findings and all historical attempts remain in the receipt.
+Native row/source/retirement acceptance is open. [Receipt](../../Multitool.Shared/docs/validation/script-canceled-publication-20261010.md).
+Next is the ignored PRE draft, unclaimed and unapplied. The UV oracle repair is committed at `82d15f68`; Full Gallery compilation passed, while native replay remains open. Native canceled-current-row/source replacement/retirement acceptance and late-native media fallback remain open. M1-M6/TB1-TB6/platform/quality/fidelity/release remain incomplete.
+
 **NMT initial provider-decline fallback (October 10):** `558f9ee6` adopts clean exact Shared `3767732e`
 through two successive backports affecting only two runtime files overall. Clean origin-qualified initial decline reuses the original FFmpeg
 preview conversion/cache and native owner; failed cleanup and other failures retain their existing paths.
