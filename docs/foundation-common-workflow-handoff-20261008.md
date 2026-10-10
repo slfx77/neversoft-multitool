@@ -8,6 +8,14 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT bounded PRE browsing (October 10):** `57cba4f6`, exact clean Shared `82fec37a`.
+Canonical Shared `540a0c77` supplies bounded generated snapshots; Full 326/0 and 21 focused passes.
+NMT Full portable 1362/0, Windows 979/0 and 134 focused passes; no introduced scoped findings.
+Full encoded capture precedes unchanged LZSS decoding; existing snapshot cursors own decoded temporary files.
+Array/raw/extraction/CLI, duplicate identities and borrowed source owners remain; native/real-game/storage-fault acceptance stays open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-pre-snapshot-20261010.md).
+Next: remaining media fallback/lifecycle integration and native consumer acceptance; full M1-M6/TB1-TB6/fidelity/quality/platform/release remains active.
+
 **Confirmed canceled script publication (October 10):** NMT `cbb5058b`, exact clean Shared `1de60757`.
 Canonical Shared `52038f57` supplies one runtime-file backport from `3767732e`; four NMT paths adopt it.
 Exact returned-result and writer-confirmed receipts preserve the canceled current row after worker drainage.
