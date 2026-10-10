@@ -236,11 +236,18 @@
       </StackPanel>
     </Grid>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-      x:Name="ConversionProgress"
-      Grid.Row="2"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <!-- Shared localized export presentation; original percentage remains visible at terminal. -->
+    <StackPanel Grid.Row="2" Spacing="4">
+      <ProgressBar x:Name="ConversionProgress"
+                   AutomationProperties.AutomationId="Bitmaps.Export.Progress"
+                   Maximum="100"
+                   Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock x:Name="ConversionStatus"
+                 AutomationProperties.AutomationId="Bitmaps.Export.Status"
+                 AutomationProperties.LiveSetting="Polite"
+                 Style="{StaticResource CaptionTextBlockStyle}"
+                 TextWrapping="Wrap"
+                 Visibility="Collapsed" />
+    </StackPanel>
   </Grid>
 </UserControl>
