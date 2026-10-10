@@ -12,6 +12,7 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Media.Images;
 using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
@@ -28,6 +29,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private LatestOnlyJob? _preview;
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _conversionCts;
+    private ExportJobPresenter<BitmapConversionRequest, BitmapConversionOutcome>? _exportPresenter;
+    private long? _presentedConversionGeneration;
     private Task _scanTask = Task.CompletedTask;
     private Task? _resetTask;
     private Task? _disposeTask;
@@ -76,6 +79,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         // Status follows identity and lifetime so canceled work can still report its terminal result.
         _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
         _paneStatus ??= _status;
+        _exportPresenter ??= new ExportJobPresenter<BitmapConversionRequest, BitmapConversionOutcome>(
+            new BitmapConverterTabConversionOperation(), ConversionProgress, ConversionStatus, CancelButton,
+            _paneStatus.Localization, static result => result.Success);
         _browser.ConfigureStatus(_paneStatus);
     }
 
@@ -184,6 +190,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         _previewRevision++;
         ClearFrameChoices();
         List<Exception> failures = [];
+        try { ClearExportPresentation(); }
+        catch (Exception error) { failures.Add(error); }
         try
         {
             if (scanCancellation is not null)
@@ -627,26 +635,29 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         {
             return;
         }
-        var lease = source.AcquireLease();
+        var presenter = _exportPresenter
+            ?? throw new InvalidOperationException("Configure bitmap window services before conversion.");
+        MediaInputLease? lease = source.AcquireLease();
         using var cancellation = new CancellationTokenSource();
         _conversionCts = cancellation;
         var token = cancellation.Token;
         var generation = ++_conversionGeneration;
-        foreach (var entry in entries)
-        {
-            entry.Status = ExtractionStatus.Pending;
-            entry.ConversionError = "";
-        }
-        ConversionProgress.Visibility = Visibility.Visible;
-        ConversionProgress.Value = 0;
-        using var scope = GlobalProgress.Begin(status?.Localization.Language.Catalog.GetString("BitmapBrowser.Converting") ?? "Converting bitmaps");
+        _presentedConversionGeneration = generation;
         var stopwatch = Stopwatch.StartNew();
         var processed = 0;
         var failures = 0;
+        var canceled = false;
         Exception? operationFailure = null;
+        List<Exception> presentationFailures = [];
         try
         {
-            var operation = new SequentialOperation<BitmapConversionRequest, BitmapConversionOutcome>(new BitmapConversionOperation());
+            foreach (var entry in entries)
+            {
+                entry.Status = ExtractionStatus.Pending;
+                entry.ConversionError = "";
+            }
+            ApplyExportPresentation(source, generation, () => ConversionStatus.Visibility = Visibility.Visible);
+            using var scope = GlobalProgress.Begin(status?.Localization.Language.Catalog.GetString("BitmapBrowser.Converting") ?? "Converting bitmaps");
             var request = new SequentialOperationRequest<BitmapConversionRequest, BitmapConversionOutcome>(requests,
                 starting: (index, _) => DispatcherQueue.TryEnqueue(() =>
                 {
@@ -671,30 +682,144 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                         }
                         entries[item.Index].Status = item.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
                         entries[item.Index].ConversionError = item.Result.ErrorMessage ?? "";
-                        ConversionProgress.Value = 100.0 * done / entries.Length;
                     });
                 });
-            await Task.Run(() => operation.ExecuteAsync(request, token), token);
+            // Transfer only this admitted child lease, never the source owner. The returned result
+            // retains the same handle if its one release attempt fails; navigation does not cancel it.
+            var execution = presenter.RunAsync(request, inputOwner: lease, cancellationToken: token);
+            lease = null;
+            if (!CanPresentExport(source, generation))
+            {
+                // Row/setup notifications can replace the source before native job admission.
+                // Drain the admitted job even if clearing its obsolete controls fails.
+                try { presenter.ClearPresentation(); }
+                catch (Exception error) { presentationFailures.Add(error); }
+                try { UpdateUiState(); }
+                catch (Exception error) { presentationFailures.Add(error); }
+            }
+            var presented = await execution;
+            if (presented.Operation.FailedInputOwner is MediaInputLease failedLease)
+            {
+                _failedJobLeases.Add(failedLease);
+            }
+            canceled = presented.Operation.Outcome == OperationJobOutcome.Canceled;
+            // Keep retirement/observer failures outside the cooperative-cancellation catch below.
+            operationFailure = GetExportFailure(presented, token.IsCancellationRequested);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Completed outputs remain valid. */ }
         catch (Exception error) { operationFailure = error; }
         finally
         {
             _conversionCts = null;
-            try { await lease.DisposeAsync(); }
-            catch (Exception error)
+            if (lease is not null)
             {
-                _failedJobLeases.Add(lease);
-                operationFailure = operationFailure is null ? error : new AggregateException(operationFailure, error);
+                // Admission failed before Shared accepted ownership. Keep local cleanup retryable.
+                try { await lease.DisposeAsync(); }
+                catch (Exception error)
+                {
+                    _failedJobLeases.Add(lease);
+                    operationFailure = operationFailure is null ? error : new AggregateException(operationFailure, error);
+                }
             }
+            try
+            {
+                // Shared uses item counts while running and hides terminal progress. Keep Bitmap's
+                // original visible percentage, based on completed callbacks rather than post-cancel returns.
+                ApplyExportPresentation(source, generation, () => ConversionProgress.Maximum = 100);
+                ApplyExportPresentation(source, generation, () => ConversionProgress.Value = 100.0 * processed / entries.Length);
+                ApplyExportPresentation(source, generation, () => ConversionProgress.Visibility = Visibility.Visible);
+            }
+            catch (Exception error) { presentationFailures.Add(error); }
+        }
+        if (presentationFailures.Count > 0)
+        {
+            if (operationFailure is not null)
+            {
+                presentationFailures.Insert(0, operationFailure);
+            }
+            operationFailure = presentationFailures.Count == 1
+                ? presentationFailures[0]
+                : new AggregateException("Bitmap export presentation failed.", presentationFailures);
         }
         if (operationFailure is not null)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(operationFailure);
         }
         status?.SetStatusResource(
-            token.IsCancellationRequested ? "Status.BitmapConversionCancelled" : "Status.BitmapConversionCompleted",
+            canceled || token.IsCancellationRequested ? "Status.BitmapConversionCancelled" : "Status.BitmapConversionCompleted",
             processed, failures, stopwatch.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>Preserves Bitmap's original execution-then-release failure policy while observing native failures.</summary>
+    /// <param name="presentation">The result after Shared has attempted the admitted lease release once.</param>
+    /// <param name="cancellationRequested">The existing caller token state used by Bitmap's cancellation policy.</param>
+    /// <returns>The retained original failure or aggregate, or null for a successful/cooperatively canceled job.</returns>
+    private static Exception? GetExportFailure(
+        ExportPresentationResult<BitmapConversionRequest, BitmapConversionOutcome> presentation,
+        bool cancellationRequested)
+    {
+        var result = presentation.Operation;
+        var failure = result.ExecutionFailure;
+        if (failure is OperationCanceledException && cancellationRequested)
+        {
+            failure = null;
+        }
+        if (result.CleanupFailure is { } cleanupFailure)
+        {
+            failure = failure is null ? cleanupFailure : new AggregateException(failure, cleanupFailure);
+        }
+        List<Exception> displayFailures = [.. presentation.PresentationFailures, .. result.PresentationFailures];
+        if (result.CancellationFailure is { } cancellationFailure)
+        {
+            displayFailures.Add(cancellationFailure);
+        }
+        if (displayFailures.Count > 0)
+        {
+            if (failure is not null)
+            {
+                displayFailures.Insert(0, failure);
+            }
+            failure = displayFailures.Count == 1 ? displayFailures[0]
+                : new AggregateException("Bitmap export presentation failed.", displayFailures);
+        }
+        return failure;
+    }
+
+    /// <summary>Revokes obsolete inline progress without canceling an independently leased conversion.</summary>
+    /// <remarks>The existing busy-state refresh keeps cancellation reachable after a source replacement.</remarks>
+    private void ClearExportPresentation()
+    {
+        _presentedConversionGeneration = null;
+        try
+        {
+            _exportPresenter?.ClearPresentation();
+        }
+        finally
+        {
+            if (!_disposed && _presentedConversionGeneration is null)
+            {
+                ConversionStatus.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    /// <summary>Checks the original displayed source and export identity before a native property write.</summary>
+    /// <param name="source">The source captured before job admission.</param>
+    /// <param name="generation">The original conversion's independent identity.</param>
+    /// <returns>Whether this export still owns local progress presentation.</returns>
+    private bool CanPresentExport(ExploreSourceLifetime source, long generation) =>
+        IsCurrent(source) && _presentedConversionGeneration == generation;
+
+    /// <summary>Applies one native property update while rejecting source reset or reentrant replacement.</summary>
+    /// <param name="source">The originally displayed source.</param>
+    /// <param name="generation">The exact admitted conversion.</param>
+    /// <param name="mutation">One property update, not a group of reentrant writes.</param>
+    private void ApplyExportPresentation(ExploreSourceLifetime source, long generation, Action mutation)
+    {
+        if (CanPresentExport(source, generation))
+        {
+            mutation();
+        }
     }
 
     /// <summary>Cancels the active conversion independently of browser navigation.</summary>
@@ -759,6 +884,16 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         try { await ResetExploreAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await conversionDrain; }
+        catch (Exception error) { failures.Add(error); }
+        try
+        {
+            // Original explicit cancellation and the full action drain retire all admitted work first.
+            // Shared then detaches idle borrowed controls without replaying a failed lease retirement.
+            if (_exportPresenter is not null)
+            {
+                await _exportPresenter.DisposeAsync();
+            }
+        }
         catch (Exception error) { failures.Add(error); }
         try { await RetireFailedJobLeasesAsync(); }
         catch (Exception error) { failures.Add(error); }
