@@ -8,6 +8,16 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT initial provider-decline fallback (October 10):** `558f9ee6` adopts clean exact Shared `3767732e`
+through two successive backports affecting only two runtime files overall. Clean origin-qualified initial decline reuses the original FFmpeg
+preview conversion/cache and native owner; failed cleanup and other failures retain their existing paths.
+Initial Full Windows 979/0 remains historical; final Full 979/0 qualifies the hardened marker/consumer check.
+167 final inputs fixed, 0 inherited controller findings and zero introduced. Shared origin 687/0
+and 47 focused passes include nested/same-chain propagation; five Shared inherited findings/zero introduced remain.
+Original source/staging/cancel/output/CLI policies and inherited staging/README remain.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-initial-provider-decline-20261010.md).
+Initial ffmpeg-only fallback is implemented but actual codec/native checks remain open. Next are the separately claimed Gallery headless admission checks, pending qualification with no runtime result claimed here. Late-native provider decline and retirement recovery still require a separate owning fallback contract; no late-fallback implementation or complete playback qualification is claimed.
+
 **NMT original-container video preview (October 10):** `4f239fe3` reuses existing Shared
 Windows-first playback at clean exact `b027c8e2` for content-qualified SFD/Bink inputs. PSS/PSMF,
 false content gates and STR/VID retain their prior routes; conversion/CLI and source owners remain.
