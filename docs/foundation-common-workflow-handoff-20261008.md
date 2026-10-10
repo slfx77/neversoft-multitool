@@ -8,6 +8,16 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT PVR mip-preview checkpoint (October 10):** `659dcb02` exposes complete
+authored square twiddled/VQ levels through the existing Shared native mip selector.
+The original base pixels, PNG/thumbnail APIs and base-only fallbacks remain; VQ
+stops at its authored 2x2 level. Full portable 929/0 and Windows 338/0 passed;
+24 focused tests pass, including 11 new cases, with no skips or scoped findings.
+Exact clean Shared `56ebdd27`, inherited staging and README remain unchanged.
+Native selector/channel/zoom/localization/source-replacement acceptance is open;
+no new real-game fidelity, performance or release qualification is claimed.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-pvr-mip-previews-20261010.md).
+
 **NMT archived Bink conversion checkpoint (October 10):** `31f9bdfe`
 captures five adapters and one focused test file. Unprepared archived DEE/SMO export
 and audition reuse Shared's bounded process-input staging, strict metadata and
