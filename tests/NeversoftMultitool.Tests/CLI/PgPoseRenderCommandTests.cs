@@ -124,9 +124,8 @@ public sealed class PgPoseRenderCommandTests(TestPaths paths)
 
     private void WithOriginal([JetBrains.Annotations.InstantHandle] Action<string, string> action)
     {
-        var original = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)",
-            "Variants",
-            "06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e", "original.jar");
+        var original = MobileCorpus.Package(paths.SampleBuildsDir, "06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e",
+            Path.Combine("Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", "06fc12bbf51d9e2e53de2811ead2799ab3bfba98ca62d083dd725852fc50328e"));
         Assert.SkipUnless(File.Exists(original), "PG original class corpus required.");
         var directory = Path.Combine(Path.GetTempPath(), "pg-pose-command-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);

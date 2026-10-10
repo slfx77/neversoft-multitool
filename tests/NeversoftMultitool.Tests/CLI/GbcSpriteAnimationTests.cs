@@ -210,12 +210,12 @@ public sealed class GbcSpriteAnimationTests(TestPaths paths)
     private JsonDocument LoadGolden(string name)
     {
         Assert.SkipWhen(paths.GoldenFilesDir == null, "Independent sprite golden unavailable");
-        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, name)));
+        return JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir, name)));
     }
 
     private void WithSource([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)");
         Assert.SkipWhen(path == null, "THPS3 cartridge unavailable");
         var original = File.ReadAllBytes(path);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");

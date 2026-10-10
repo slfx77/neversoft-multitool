@@ -68,8 +68,8 @@ public sealed class DhjSceneCommandTests(TestPaths paths) : IDisposable
     private string Prepare()
     {
         const string package = "1e3351f3dbe14b5def750b977a2b6df78b2a114b1ace68cf976dc82994ee4c04";
-        var path = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants",
-            package, "original.jar");
+        var path = MobileCorpus.Package(paths.SampleBuildsDir, package,
+            Path.Combine("Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants", package));
         Assert.SkipWhen(!File.Exists(path), "Imported Downhill Jam source-profile classes unavailable.");
         Assert.Equal(package, Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path))));
         var input = Path.Combine(_root, "source");

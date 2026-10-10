@@ -196,9 +196,8 @@ public sealed class GbcAudioEventsCommandTests(TestPaths paths)
     private void WithSource(bool sequel, [JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
         var source =
-            paths.FindSampleFile(
-                sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
-                "game.gbc");
+            paths.FindGbcRom(
+                sequel ? "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)" : "Tony Hawk's Pro Skater (2000-3, GBC - Final)");
         Assert.SkipWhen(source == null, "THPS1/2 GBC cartridge not available");
         var original = File.ReadAllBytes(source);
         var parent = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(paths.SampleBuildsDir!)!)!, "TestOutput");

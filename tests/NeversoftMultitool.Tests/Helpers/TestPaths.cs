@@ -95,11 +95,13 @@ public class TestPaths
 
     /// <summary>
     ///     The cartridge ROM of a Game Boy Color build. Each build holds exactly one, under the name
-    ///     it has inside its source ZIP; null when the build is not staged.
+    ///     it has inside its source ZIP; extension matching is case-insensitive on every platform.
+    ///     Returns null when no ROM is staged and rejects multiple ROMs instead of choosing one.
     /// </summary>
     public string? FindGbcRom(string buildName)
     {
-        return FindSampleFiles(buildName, "*.gbc").SingleOrDefault();
+        return FindSampleFiles(buildName, "*")
+            .SingleOrDefault(static file => Path.GetExtension(file).Equals(".gbc", StringComparison.OrdinalIgnoreCase));
     }
 
     private FrozenDictionary<string, string> GetBuildIndex(string buildName)

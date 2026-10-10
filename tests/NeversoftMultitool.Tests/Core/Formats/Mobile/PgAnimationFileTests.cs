@@ -14,8 +14,8 @@ public sealed class PgAnimationFileTests(TestPaths paths)
     [InlineData("missing-scene")]
     public void SourceBindingRejectsUnknownCallersAndBrokenGraphDependencies(string kind)
     {
-        var source = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Proving Ground (J2ME - Variants)",
-            "Variants", Package, "original.jar");
+        var source = MobileCorpus.Package(paths.SampleBuildsDir, Package,
+            Path.Combine("Tony Hawk's Proving Ground (J2ME - Variants)", "Variants", Package));
         Assert.SkipWhen(!File.Exists(source), "Imported PG corpus unavailable.");
         Assert.Equal(Package, Hash(File.ReadAllBytes(source)));
         var original = PgAnimationFile.Read(source, TestContext.Current.CancellationToken);

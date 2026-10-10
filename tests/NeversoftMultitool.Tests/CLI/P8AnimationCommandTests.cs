@@ -158,8 +158,8 @@ public sealed class P8AnimationCommandTests(TestPaths paths)
 
     private void Prepare(string input)
     {
-        var source = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
-            Package, "original.jar");
+        var source = MobileCorpus.Package(paths.SampleBuildsDir, Package,
+            Path.Combine("Tony Hawk's Project 8 (J2ME - Variants)", "Variants", Package));
         Assert.SkipWhen(!File.Exists(source), "Imported P8 corpus unavailable.");
         var bytes = File.ReadAllBytes(source);
         Assert.Equal(Package, Hash(bytes));

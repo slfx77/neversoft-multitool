@@ -116,8 +116,8 @@ public sealed class DhjAnimationCommandTests(TestPaths paths)
 
     private void Prepare(string input)
     {
-        var path = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants",
-            Package, "original.jar");
+        var path = MobileCorpus.Package(paths.SampleBuildsDir, Package,
+            Path.Combine("Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants", Package));
         Assert.SkipWhen(!File.Exists(path), "Imported DHJ corpus unavailable.");
         Assert.Equal(Package, Hash(File.ReadAllBytes(path)));
         using var archive = ZipFile.OpenRead(path);

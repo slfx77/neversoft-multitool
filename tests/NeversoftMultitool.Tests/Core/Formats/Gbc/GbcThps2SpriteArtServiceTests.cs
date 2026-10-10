@@ -5,7 +5,7 @@ using Art = NeversoftMultitool.Core.Formats.Gbc.GbcThps2SpriteArtService;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gbc;
 
-public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
+public sealed partial class GbcThps2SpriteArtServiceTests(TestPaths paths)
 {
     private static readonly int[] ExpectedDecodedBytes = [88, 88, 89, 102, 103, 42];
 
@@ -428,7 +428,7 @@ public sealed class GbcThps2SpriteArtServiceTests(TestPaths paths)
 
     private GbcThps2SpriteCatalog Catalog()
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
         Assert.SkipWhen(path is null, "THPS2 GBC cartridge not available");
         return GbcThps2SpriteCatalog.Load(File.ReadAllBytes(path));
     }

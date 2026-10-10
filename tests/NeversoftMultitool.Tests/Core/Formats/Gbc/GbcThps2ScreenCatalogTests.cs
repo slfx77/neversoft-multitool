@@ -306,7 +306,7 @@ public sealed class GbcThps2ScreenCatalogTests(TestPaths paths)
 
     private byte[] LoadRom()
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
         Assert.SkipWhen(path == null, "THPS2 GBC cartridge not available");
         return File.ReadAllBytes(path);
     }
@@ -314,7 +314,7 @@ public sealed class GbcThps2ScreenCatalogTests(TestPaths paths)
     private JsonDocument LoadGolden()
     {
         Assert.SkipWhen(paths.GoldenFilesDir == null, "GBC goldens unavailable");
-        return JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps2Screens.json")));
+        return JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "GbcThps2Screens.json")));
     }
 
     private static JsonElement ScreenGolden(JsonDocument golden, int mapIndex)

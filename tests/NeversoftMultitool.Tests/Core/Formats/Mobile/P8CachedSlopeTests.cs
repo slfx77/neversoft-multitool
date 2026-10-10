@@ -110,8 +110,8 @@ public sealed class P8CachedSlopeTests(TestPaths paths)
 
     private void WithJar([JetBrains.Annotations.InstantHandle] Action<string, string, byte[]> action)
     {
-        var reference = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Project 8 (J2ME - Variants)", "Variants",
-            "7e214ec584f9ece456fab7b3cc3ee5368ca13f0b902400f8ed74accdc544484c", "original.jar");
+        var reference = MobileCorpus.Package(paths.SampleBuildsDir, "7e214ec584f9ece456fab7b3cc3ee5368ca13f0b902400f8ed74accdc544484c",
+            Path.Combine("Tony Hawk's Project 8 (J2ME - Variants)", "Variants", "7e214ec584f9ece456fab7b3cc3ee5368ca13f0b902400f8ed74accdc544484c"));
         Assert.SkipWhen(!File.Exists(reference), "Mobile corpus unavailable.");
         using var jar = ZipFile.OpenRead(reference);
         using var stream = jar.GetEntry("a.class")!.Open();

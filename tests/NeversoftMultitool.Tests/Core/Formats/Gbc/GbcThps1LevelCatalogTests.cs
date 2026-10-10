@@ -226,7 +226,7 @@ public sealed class GbcThps1LevelCatalogTests(TestPaths paths)
 
     private byte[] Rom()
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater (2000-3, GBC - Final)");
         Assert.SkipWhen(path == null, "THPS1 GBC cartridge not available");
         return File.ReadAllBytes(path);
     }

@@ -9,11 +9,11 @@ public sealed class GbcThps2CompressionTests(TestPaths paths)
     [Fact]
     public void StoredDescriptorSelectionsMatchIndependentNativeControlReference()
     {
-        var path = paths.FindSampleFile("Tony Hawk's Pro Skater 2 (GBC - Variants)", "game.gbc");
+        var path = paths.FindGbcRom("Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)");
         Assert.SkipWhen(path == null || paths.GoldenFilesDir == null, "GBC fixture or goldens unavailable");
         var rom = File.ReadAllBytes(path);
         using var golden =
-            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir!, "GbcThps2Compression.json")));
+            JsonDocument.Parse(File.ReadAllText(Path.Combine(paths.GoldenFilesDir, "GbcThps2Compression.json")));
         Assert.Equal(golden.RootElement.GetProperty("romSha256").GetString(),
             Convert.ToHexStringLower(SHA256.HashData(rom)));
         var records = golden.RootElement.GetProperty("records");

@@ -175,9 +175,8 @@ public sealed class GbcThps12AudioCatalogTests(TestPaths paths)
 
     private byte[] LoadRom(bool sequel)
     {
-        var path = paths.FindSampleFile(
-            sequel ? "Tony Hawk's Pro Skater 2 (GBC - Variants)" : "Tony Hawk's Pro Skater (GBC - Variants)",
-            "game.gbc");
+        var path = paths.FindGbcRom(
+            sequel ? "Tony Hawk's Pro Skater 2 (2000-11, GBC - Final)" : "Tony Hawk's Pro Skater (2000-3, GBC - Final)");
         Assert.SkipWhen(path == null, "THPS1/2 GBC cartridge not available");
         return File.ReadAllBytes(path);
     }

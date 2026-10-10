@@ -90,7 +90,7 @@ public sealed class GbcThps3SpanPositionTests(TestPaths paths)
 
     private byte[] Rom()
     {
-        var file = paths.FindSampleFile("Tony Hawk's Pro Skater 3 (GBC - Variants)", "game.gbc");
+        var file = paths.FindGbcRom("Tony Hawk's Pro Skater 3 (2001-11, GBC - Final)");
         Assert.SkipWhen(file is null, "THPS3 GBC cartridge is unavailable");
         return File.ReadAllBytes(file);
     }

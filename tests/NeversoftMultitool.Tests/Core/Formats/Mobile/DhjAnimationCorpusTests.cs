@@ -17,8 +17,8 @@ public sealed class DhjAnimationCorpusTests(TestPaths paths)
             JsonDocument.Parse(File.ReadAllBytes(Path.Combine(paths.GoldenFilesDir!, "DhjAnimationPoses.json")));
         var root = golden.RootElement;
         var package = root.GetProperty("packageSha256").GetString()!;
-        var input = Path.Combine(paths.SampleBuildsDir ?? "", "Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants",
-            package, "original.jar");
+        var input = MobileCorpus.Package(paths.SampleBuildsDir, package,
+            Path.Combine("Tony Hawk's Downhill Jam (J2ME - Variants)", "Variants", package));
         Assert.SkipWhen(!File.Exists(input), "Imported DHJ corpus unavailable.");
         Assert.Equal(package, Hash(File.ReadAllBytes(input)));
         using var archive = ZipFile.OpenRead(input);
