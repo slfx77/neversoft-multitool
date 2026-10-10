@@ -374,11 +374,19 @@
       </ComboBox>
     </Grid>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-      x:Name="ConversionProgress"
-      Grid.Row="2"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <!-- Retained shared export presentation; Audio keeps its terminal percentage visible. -->
+    <StackPanel Grid.Row="2" Spacing="4">
+      <ProgressBar
+        x:Name="ConversionProgress"
+        Maximum="100"
+        AutomationProperties.AutomationId="Audio.Export.Progress"
+        Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock x:Name="ConversionStatus"
+                 Style="{StaticResource CaptionTextBlockStyle}"
+                 TextWrapping="Wrap"
+                 Visibility="Collapsed"
+                 AutomationProperties.AutomationId="Audio.Export.Status"
+                 AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
   </Grid>
 </UserControl>

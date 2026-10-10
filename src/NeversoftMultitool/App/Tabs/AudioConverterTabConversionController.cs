@@ -5,23 +5,57 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
-/// <summary>Owns one audio conversion job and drains its decoder work before source retirement.</summary>
+/// <summary>Adapts audio row policies to Shared export presentation and drains work before source retirement.</summary>
 /// <remarks>Entry points run on the pane's UI thread; dispatcher callbacks publish only for the current job.</remarks>
 internal sealed class AudioConverterTabConversionController : IAsyncDisposable
 {
-    private readonly OwnedSequentialJob<AudioConverterTabConversionInput, AudioConvertResult> _jobs =
-        new(new AudioConverterTabConversionOperation());
+    private ExportJobPresenter<AudioConverterTabConversionInput, AudioConvertResult>? _presenter;
+    private LocalizationController? _localization;
+    private TextBlock? _exportStatus;
     // Shared owns processing and accounting. This task encloses the caller's UI setup and terminal
     // reconciliation as well, so the pane retains its existing source leases until both have drained.
     private Task _actionTask = Task.CompletedTask;
+    private Task? _presentedAction;
     private Task? _latestStatusAction;
     private ScopedWindowWorkflowServices? _latestActionStatus;
     private bool _cancellationRequested;
     private bool _disposed;
+
+    /// <summary>Borrows the retained pane controls and its existing window localization owner once.</summary>
+    /// <param name="localization">The same window controller used by the Audio browser.</param>
+    /// <param name="progress">The existing batch progress bar.</param>
+    /// <param name="status">The retained, wrapping local export status field.</param>
+    /// <param name="cancel">The existing cancellation button; its handler still drains the complete action.</param>
+    /// <exception cref="ArgumentNullException">A required borrowed dependency is null.</exception>
+    /// <exception cref="ObjectDisposedException">The controller has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">An initialized pane is rebound to a different window.</exception>
+    internal void Initialize(LocalizationController localization, ProgressBar progress, TextBlock status, Button cancel)
+    {
+        ArgumentNullException.ThrowIfNull(localization);
+        ArgumentNullException.ThrowIfNull(progress);
+        ArgumentNullException.ThrowIfNull(status);
+        ArgumentNullException.ThrowIfNull(cancel);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_presenter is not null)
+        {
+            if (!ReferenceEquals(_localization, localization))
+            {
+                throw new InvalidOperationException("The audio export presenter belongs to its original window.");
+            }
+            return;
+        }
+        _presenter = new ExportJobPresenter<AudioConverterTabConversionInput, AudioConvertResult>(
+            new AudioConverterTabConversionOperation(), progress, status, cancel, localization,
+            static result => result.Success && !result.Skipped);
+        _localization = localization;
+        _exportStatus = status;
+    }
 
     /// <summary>Gets the active admitted job's status scope before cancellation can drain or replace its action task.</summary>
     public ScopedWindowWorkflowServices? CurrentActionStatus => _actionTask.IsCompleted
@@ -44,7 +78,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         var actionTask = _actionTask;
         _disposed = true;
         _cancellationRequested = true;
-        var jobDrain = _jobs.DisposeAsync().AsTask();
+        var jobDrain = _presenter?.DisposeAsync().AsTask() ?? Task.CompletedTask;
         await Task.WhenAll(jobDrain, DrainCapturedActionAsync(actionTask));
     }
 
@@ -54,7 +88,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     {
         // Also fence a reentrant request during UI setup, before Shared job admission.
         _cancellationRequested = true;
-        _jobs.Cancel();
+        _presenter?.Cancel();
     }
 
     /// <summary>Cancels exactly the admitted job and waits for its complete execution and cleanup.</summary>
@@ -69,6 +103,27 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         finally
         {
             await DrainCapturedActionAsync(actionTask);
+        }
+    }
+
+    /// <summary>Clears only obsolete inline presentation while the existing cancellation path drains its work.</summary>
+    /// <remarks>
+    ///     Source reset calls this after requesting cancellation. Confirmed rows and the admitted global status
+    ///     retain their original accounting; queued Shared captions and the old terminal bar cannot reappear.
+    /// </remarks>
+    internal void ClearPresentation()
+    {
+        _presentedAction = null;
+        try
+        {
+            _presenter?.ClearPresentation();
+        }
+        finally
+        {
+            if (!_disposed && _presentedAction is null && _exportStatus is not null)
+            {
+                _exportStatus.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
@@ -120,11 +175,16 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         {
             return Task.CompletedTask;
         }
+        if (_presenter is null)
+        {
+            throw new InvalidOperationException("Initialize the audio export presenter before conversion.");
+        }
 
         var entries = parentFiles.ToArray();
         var midiOptions = MidiRenderOptions.FromSettings();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _actionTask = completion.Task;
+        _presentedAction = completion.Task;
         _latestStatusAction = completion.Task;
         _latestActionStatus = presentation.Status.WithStatusAuthority(
             () => !_disposed && ReferenceEquals(_latestStatusAction, completion.Task), CancellationToken.None);
@@ -176,6 +236,9 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         OperationJobResult<AudioConverterTabConversionInput, AudioConvertResult>? result = null;
         var totalFiles = entries.Length;
         var stopwatch = Stopwatch.StartNew();
+        var completedNormally = false;
+        var presenter = _presenter
+            ?? throw new InvalidOperationException("Initialize the audio export presenter before conversion.");
 
         try
         {
@@ -184,10 +247,12 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                 file.SampleCount = 0;
                 file.Status = ExtractionStatus.Pending;
             }
-            convertButton.Visibility = Visibility.Collapsed;
-            cancelButton.Visibility = Visibility.Visible;
-            conversionProgress.Visibility = Visibility.Visible;
-            conversionProgress.Value = 0;
+            ApplyPresentation(actionTask, () => convertButton.Visibility = Visibility.Collapsed);
+            ApplyPresentation(actionTask, () => cancelButton.Visibility = Visibility.Visible);
+            ApplyPresentation(actionTask, () => conversionProgress.Visibility = Visibility.Visible);
+            ApplyPresentation(actionTask, () => conversionProgress.Maximum = 100);
+            ApplyPresentation(actionTask, () => conversionProgress.Value = 0);
+            ApplyPresentation(actionTask, () => _exportStatus!.Visibility = Visibility.Visible);
             using var scope = GlobalProgress.Begin("Converting audio files");
             var outputStems = AudioOutputStemPlanner.Plan(entries
                 .Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());
@@ -211,15 +276,15 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                     dispatcher.TryEnqueue(() => ApplyProgress(actionTask, () =>
                     {
                         ApplyResult(item.Input.Entry, item.Result);
-                        conversionProgress.Value = (double)processed / totalFiles * 100;
                     }));
                 });
             // The pane already retains original sources until this complete action drains. No owner
             // transfers to Shared, and a source reset continues to cancel this conversion policy.
-            result = await _jobs.RunAsync(request);
+            var presentationResult = await presenter.RunAsync(request, cancellationToken: CancellationToken.None);
+            result = presentationResult.Operation;
 
             stopwatch.Stop();
-            ThrowIfFailed(result);
+            ThrowIfFailed(presentationResult);
             if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
             {
                 ApplyTerminal(actionTask, () => status.SetStatus(
@@ -227,9 +292,9 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             }
             else
             {
+                completedNormally = true;
                 ApplyTerminal(actionTask, () =>
                 {
-                    conversionProgress.Value = 100;
                     status.SetStatus(
                         $"Converted {result.Results.Count} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
                 });
@@ -255,6 +320,16 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         {
             ApplyTerminal(actionTask, () =>
             {
+                if (ReferenceEquals(_presentedAction, actionTask))
+                {
+                    // Shared uses confirmed item counts and hides the bar at terminal publication.
+                    // Audio retains its visible percentage unless source reset cleared this presentation.
+                    var percentage = conversionProgress.Maximum > 0
+                        ? conversionProgress.Value / conversionProgress.Maximum * 100 : 0;
+                    ApplyPresentation(actionTask, () => conversionProgress.Maximum = 100);
+                    ApplyPresentation(actionTask, () => conversionProgress.Value = completedNormally ? 100 : percentage);
+                    ApplyPresentation(actionTask, () => conversionProgress.Visibility = Visibility.Visible);
+                }
                 // Reconcile completed items even if their dispatcher callbacks have not run yet.
                 if (result is not null)
                 {
@@ -263,9 +338,20 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                         ApplyResult(item.Input.Entry, item.Result);
                     }
                 }
-                cancelButton.Visibility = Visibility.Collapsed;
-                convertButton.Visibility = Visibility.Visible;
+                ApplyTerminal(actionTask, () => cancelButton.Visibility = Visibility.Collapsed);
+                ApplyTerminal(actionTask, () => convertButton.Visibility = Visibility.Visible);
             });
+        }
+    }
+
+    /// <summary>Rejects each native display write after source clearing, replacement or shutdown, including callback reentry.</summary>
+    /// <param name="actionTask">The exact conversion whose source display admitted this update.</param>
+    /// <param name="mutation">One native property update, never a group of independently reentrant writes.</param>
+    private void ApplyPresentation(Task actionTask, Action mutation)
+    {
+        if (!_disposed && ReferenceEquals(_presentedAction, actionTask))
+        {
+            mutation();
         }
     }
 
@@ -274,7 +360,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="mutation">The original row or progress update.</param>
     private void ApplyProgress(Task actionTask, Action mutation)
     {
-        if (!_cancellationRequested && _jobs.IsRunning && !actionTask.IsCompleted)
+        if (!_cancellationRequested && _presenter?.IsRunning == true && !actionTask.IsCompleted)
         {
             ApplyTerminal(actionTask, mutation);
         }
@@ -307,10 +393,14 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     }
 
     /// <summary>Preserves execution failures and surfaces independent cancellation, cleanup and presentation failures.</summary>
-    /// <param name="result">The immutable terminal accounting returned after the Shared job retires.</param>
-    private static void ThrowIfFailed(OperationJobResult<AudioConverterTabConversionInput, AudioConvertResult> result)
+    /// <param name="presentation">Unchanged terminal accounting and separately retained native display failures.</param>
+    private static void ThrowIfFailed(
+        ExportPresentationResult<AudioConverterTabConversionInput, AudioConvertResult> presentation)
     {
-        List<Exception> failures = [.. result.PresentationFailures];
+        // Keep Audio's existing distinction: execution I/O can become row errors, but retirement or
+        // observer failures remain an aggregate observed by the pane's admitted job status boundary.
+        var result = presentation.Operation;
+        List<Exception> failures = [.. presentation.PresentationFailures, .. result.PresentationFailures];
         if (result.CancellationFailure is { } cancellationFailure)
         {
             failures.Add(cancellationFailure);

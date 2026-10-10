@@ -311,12 +311,21 @@
       </Border>
     </Grid>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-      x:Name="ConversionProgress"
-      Grid.Row="2"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <!-- Shared export progress and live-localized status retain the workflow's existing output row. -->
+    <StackPanel Grid.Row="2" Spacing="4">
+      <ProgressBar
+        x:Name="ConversionProgress"
+        AutomationProperties.AutomationId="Video.ExportProgress"
+        Maximum="100"
+        Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock
+        x:Name="ConversionStatus"
+        AutomationProperties.AutomationId="Video.ExportStatus"
+        AutomationProperties.LiveSetting="Polite"
+        Style="{StaticResource CaptionTextBlockStyle}"
+        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+        TextWrapping="Wrap" />
+    </StackPanel>
 
     <!-- I/O Section -->
     <Grid Grid.Row="3"
@@ -364,11 +373,13 @@
              are toggled as a pair, only one visible at a time). -->
         <Button
           x:Name="CancelButton"
+          AutomationProperties.AutomationId="Video.CancelExport"
           MinWidth="120"
           Click="CancelButton_Click"
           Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
         <Button
           x:Name="ConvertButton"
+          AutomationProperties.AutomationId="Video.Convert"
           Click="ConvertButton_Click"
           IsEnabled="False"
           MinWidth="120"
