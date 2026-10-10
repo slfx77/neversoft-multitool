@@ -8,7 +8,26 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current VID audio source checkpoint (October 9):** NMT **c1a7280e** is committed;
+**Current FSB3 source checkpoint (October 9):** NMT **e0d98213** is committed,
+with exact clean recorded/working Shared **56ebdd27** unchanged. Archived bank
+export, child listing and selected-child audition use the original strict stream
+parser/converters through borrowed source ranges or bounded disk snapshots.
+Prepared payloads, physical routes, sample ordinals/names, cancellation throwing,
+partial counts and staged output protection remain. The metadata worker keeps the
+existing null parent duration without reading bank bytes. Source/cleanup errors
+retain original identity; completed results attached to exceptions are diagnostics,
+not new visible GUI counts or serialized fields.
+Full portable **931/0**, Windows **338/0**, **70 focused passes (19 new cases)**;
+two explicit corpus tests were not run. Six scoped sources and 29 locks remained
+fixed; normalized committed-source and actual payload hashes are recorded.
+Scoped review passed with no changed-file diagnostics. Inherited source/diagnostic
+debt remains; these are scoped gates, not clean recursive or release validation.
+No new GUI, real-codec/audio-fidelity, Linux/macOS or publish qualification.
+Next: source-aware VID duration metadata through its existing stream probe.
+Full M1-M6/TB1-TB6 and deferred acceptance remain active.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-fsb3-source-20261009.md).
+
+**Previous VID audio source checkpoint (October 9):** NMT **c1a7280e** is committed;
 exact clean recorded/working Shared **56ebdd27** remains unchanged. Archived and
 renamed VID export/audition use the original scanner and one track loop through
 owned source cursors. Seekable inputs remain direct; forward inputs use Shared's
