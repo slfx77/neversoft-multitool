@@ -1,21 +1,28 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
+using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
 namespace NeversoftMultitool;
 
 public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposable
 {
     private readonly ObservableCollection<UnpackArchiveEntry> _archives = [];
+    private readonly BrowserFilterController<UnpackArchiveEntry> _filter = new(SearchFields);
+    private bool _filterDisposed;
+    private bool _projectionDirty;
+    private bool _projectionRefreshQueued;
     private readonly LatestOnlyJob _scans = new(1);
     private readonly OperationCoordinator _operations = new();
     private readonly ExclusiveWorkflowOperation _unpacking;
@@ -39,7 +46,86 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         InitializeComponent();
         _unpacking = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error => ReportFailure(_unpackStatus, error));
-        ArchivesListView.ItemsSource = _archives;
+        SharedTable.SetHeader(ArchiveTableHost, ArchiveColumnHeader);
+        SharedTable.SetItemsView(ArchiveTableHost, ArchivesListView);
+        SharedTable.SetSource(ArchiveTableHost, _filter.VisibleItems);
+        UnpackSearchToolbar.SearchChanged += UnpackSearchChanged;
+    }
+
+    /// <summary>Searches stable archive paths and type identifiers without consulting extraction status.</summary>
+    /// <param name="row">An original archive row whose object identity and job membership remain unchanged.</param>
+    /// <returns>The existing finite path and type fields; no archive or filesystem content is read.</returns>
+    private static string?[] SearchFields(UnpackArchiveEntry row)
+    {
+        return [row.FilePath, row.RelativePath, row.ArchiveType];
+    }
+
+    /// <summary>Changes displayed membership without changing the complete unpack input or its statistics.</summary>
+    /// <param name="sender">The retained shared search toolbar.</param>
+    /// <param name="args">The query-change notification.</param>
+    private void UnpackSearchChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            FlushArchiveProjection();
+            _filter.SetFilter(UnpackSearchToolbar.Query);
+        }
+    }
+
+    /// <summary>Coalesces newly discovered rows into one pending low-priority UI projection refresh.</summary>
+    /// <remarks>
+    /// Repeated discoveries before dispatcher admission only mark the projection dirty. Status updates do not
+    /// rebuild search membership. The current source generation fences deferred work after replacement or shutdown.
+    /// </remarks>
+    private void QueueArchiveProjectionRefresh()
+    {
+        _projectionDirty = true;
+        if (_projectionRefreshQueued || _disposed || _filterDisposed)
+        {
+            return;
+        }
+
+        var generation = _generation;
+        var status = WindowServices.WithStatusAuthority(() => IsCurrentGeneration(generation),
+            token: CancellationToken.None);
+        _projectionRefreshQueued = true;
+        if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (!IsCurrentGeneration(generation))
+            {
+                return;
+            }
+
+            _projectionRefreshQueued = false;
+            try
+            {
+                FlushArchiveProjection();
+            }
+            catch (Exception error)
+            {
+                ReportFailure(status, error);
+            }
+        }))
+        {
+            _projectionRefreshQueued = false;
+            FlushArchiveProjection();
+        }
+    }
+
+    /// <summary>Publishes all current original rows once while retaining the existing query and sorted table.</summary>
+    /// <remarks>
+    /// Initial scans and terminal replay flush explicitly; a queued refresh then becomes a no-op unless more
+    /// archives have appeared. Evaluation copies original row references but never changes extraction order.
+    /// </remarks>
+    private void FlushArchiveProjection()
+    {
+        if (_disposed || _filterDisposed || !_projectionDirty)
+        {
+            return;
+        }
+
+        _filter.ReplaceItems(_archives);
+        _projectionDirty = false;
     }
 
     /// <summary>Notifies the window status controller after an existing input or request authority changes.</summary>
@@ -66,6 +152,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
 
         _window = window;
         _localization = window.Localization;
+        UnpackSearchToolbar.InitializeSearch(_localization);
         _localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
     }
@@ -121,6 +208,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposal = completion.Task;
         _disposed = true;
+        _projectionDirty = false;
+        _projectionRefreshQueued = false;
+        UnpackSearchToolbar.SearchChanged -= UnpackSearchChanged;
         if (_localization is { } localization)
         {
             localization.Language.Changed -= OnLanguageChanged;
@@ -157,6 +247,52 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             if (pending.Exception is { } aggregate) { failures.AddRange(aggregate.InnerExceptions); }
             else { failures.Add(error); }
         }
+        // Release borrowed rows after the existing actions drain, visiting both added owners independently.
+        try
+        {
+            if (!_filterDisposed)
+            {
+                _filter.ReplaceItems([]);
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            _archives.Clear();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            await UnpackSearchToolbar.DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            if (!_filterDisposed)
+            {
+                if (_filter.IsUpdating)
+                {
+                    throw new InvalidOperationException("The unpack search filter is still updating.");
+                }
+
+                // The controller commits disposal before native collection observers can report a failure.
+                _filterDisposed = true;
+                _filter.Dispose();
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
         if (failures.Count > 0)
         {
             completion.TrySetException(new AggregateException("Unpack pane retirement failed.", failures));
@@ -189,6 +325,8 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                 return;
             }
             var generation = ++_generation;
+            // An accepted replacement invalidates old deferred work even if draining that input later fails.
+            _projectionRefreshQueued = false;
             acceptedGeneration = generation;
             status = WindowServices.WithStatusAuthority(() => IsCurrentGeneration(generation), token: CancellationToken.None);
             StatusAuthorityChanged?.Invoke();
@@ -202,6 +340,9 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             }
             _rootDir = path;
             InputPathText.Text = path;
+            _projectionDirty = false;
+            _projectionRefreshQueued = false;
+            _filter.ReplaceItems([]);
             _archives.Clear();
             UpdateStats();
             await _scans.RunAsync(token =>
@@ -221,6 +362,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                         var entry = FindOrAddEntry(info, path);
                         entry.Status = info.AlreadyExtracted ? ExtractionStatus.Skipped : ExtractionStatus.Pending;
                     }
+                    FlushArchiveProjection();
                     UpdateStats();
                     EmptyStatePanel.Visibility = Visibility.Collapsed;
                     FileListCard.Visibility = Visibility.Visible;
@@ -419,6 +561,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                     {
                         entry.Status = ExtractionStatus.Pending;
                     }
+                    FlushArchiveProjection();
                     UpdateStats();
                 });
             }
@@ -466,6 +609,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             Pass = info.Pass
         };
         _archives.Add(entry);
+        QueueArchiveProjectionRefresh();
         return entry;
     }
 
