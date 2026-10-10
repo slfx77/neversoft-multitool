@@ -258,9 +258,9 @@ internal static partial class AudioConverterTabOperations
                 return true;
             }
 
-            var data = File.ReadAllBytes(filePath);
+            var probe = VagDecoder.ProbeHeaderlessSource(new FileSystemAssetSource(filePath), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            return data.Length > 0 && data.Length % 16 == 0 && VagDecoder.Probe(data) != null;
+            return probe != null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
