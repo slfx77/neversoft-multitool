@@ -327,7 +327,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         {
             // The existing stage transfers on entry; no second archive copy is needed.
             await StartSharedCodecPlaybackAsync(entry, sourceOwner, reference, autoplayVersion, generation, token,
-                stagedPreview);
+                stagedPreview, ffmpegAvailable);
             return;
         }
 
@@ -340,70 +340,24 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
             return;
         }
 
-        // Converted previews cache on disk keyed by source identity, so a file
-        // previewed in an earlier session plays instantly.
-        var cachePath = GetPreviewCachePath(entry);
         string? mp4Path;
-        if (File.Exists(cachePath))
+        try
         {
-            mp4Path = cachePath;
+            mp4Path = await GetConvertedPreviewPathAsync(entry, previewPath, token);
         }
-        else
+        catch (OperationCanceledException)
         {
-            var conversionTask = Task.Run(() =>
-            {
-                // Convert into a unique scratch dir (the converter names output
-                // by stem), then move the result to its cache slot.
-                var scratchDir = Path.Combine(_view.TempDir, Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(scratchDir);
-                try
-                {
-                    var result = VideoConverterTabOperations.ConvertFile(
-                        previewPath,
-                        scratchDir,
-                        cancellationToken: token,
-                        previewQuality: true);
-                    token.ThrowIfCancellationRequested();
-                    if (!result.Success || result.OutputPath == null)
-                    {
-                        return null;
-                    }
-
-                    Directory.CreateDirectory(_cacheDir);
-                    File.Move(result.OutputPath, cachePath, true);
-                    return cachePath;
-                }
-                finally
-                {
-                    try
-                    {
-                        Directory.Delete(scratchDir, true);
-                    }
-                    catch
-                    {
-                        /* ignore */
-                    }
-                }
-            }, token);
-
-            try
-            {
-                mp4Path = await conversionTask;
-            }
-            catch (OperationCanceledException)
+            return;
+        }
+        catch (Exception ex)
+        {
+            if (!IsCurrentPreview(generation, token))
             {
                 return;
             }
-            catch (Exception ex)
-            {
-                if (!IsCurrentPreview(generation, token))
-                {
-                    return;
-                }
 
-                ShowCurrentPreviewError(generation, $"Preview error: {ex.Message}", token);
-                return;
-            }
+            ShowCurrentPreviewError(generation, $"Preview error: {ex.Message}", token);
+            return;
         }
 
         if (!IsCurrentPreview(generation, token))
@@ -420,6 +374,59 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         }
 
         ShowCurrentPreviewError(generation, "Failed to convert for preview", token);
+    }
+
+    /// <summary>Reuses the existing full-transcode cache without opening a second playback session or restaging input.</summary>
+    /// <param name="entry">The same source occurrence used by the original cache identity.</param>
+    /// <param name="previewPath">The caller-retained original loose path or completed archive stage.</param>
+    /// <param name="token">The existing conversion lifetime; cancellation is checked before cache publication.</param>
+    /// <returns>The compatible cached MP4 path, or null for the original converter's no-output result.</returns>
+    /// <remarks>Codec selection, preview quality, scratch cleanup and overwrite behavior remain in the existing converter.</remarks>
+    private Task<string?> GetConvertedPreviewPathAsync(SfdFileEntry entry, string previewPath, CancellationToken token)
+    {
+        // Converted previews cache on disk keyed by source identity, so a file
+        // previewed in an earlier session plays instantly.
+        var cachePath = GetPreviewCachePath(entry);
+        if (File.Exists(cachePath))
+        {
+            return Task.FromResult<string?>(cachePath);
+        }
+
+        return Task.Run(() =>
+        {
+            // Convert into a unique scratch dir (the converter names output
+            // by stem), then move the result to its cache slot.
+            var scratchDir = Path.Combine(_view.TempDir, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratchDir);
+            try
+            {
+                var result = VideoConverterTabOperations.ConvertFile(
+                    previewPath,
+                    scratchDir,
+                    cancellationToken: token,
+                    previewQuality: true);
+                token.ThrowIfCancellationRequested();
+                if (!result.Success || result.OutputPath == null)
+                {
+                    return null;
+                }
+
+                Directory.CreateDirectory(_cacheDir);
+                File.Move(result.OutputPath, cachePath, true);
+                return cachePath;
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(scratchDir, true);
+                }
+                catch
+                {
+                    /* ignore */
+                }
+            }
+        }, token);
     }
 
     /// <summary>Stops playback immediately and observes retirement for legacy synchronous callers.</summary>
@@ -617,14 +624,16 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <param name="autoplayVersion">Captured pane activation.</param><param name="generation">Selection identity.</param>
     /// <param name="token">Cancellation for the complete playback lifetime.</param>
     /// <param name="preparedStage">Optional validated archive stage; ownership transfers on entry, including a rejected factory.</param>
+    /// <param name="ffmpegAvailable">Captured legacy conversion capability for ordinary qualified containers; STR/VID keep the default.</param>
     private async Task StartSharedCodecPlaybackAsync(SfdFileEntry entry, MediaInputOwner sourceOwner, AssetReference? reference,
-        long? autoplayVersion, long generation, CancellationToken token, ArchiveVideoTempFile? preparedStage = null)
+        long? autoplayVersion, long generation, CancellationToken token, ArchiveVideoTempFile? preparedStage = null,
+        bool ffmpegAvailable = false)
     {
         var stageOwner = preparedStage is null ? null : new MediaInputOwner(preparedStage);
         try
         {
             await ReplaceSharedCodecInputAsync(entry, sourceOwner, reference, autoplayVersion, generation,
-                preparedStage, stageOwner, token);
+                preparedStage, stageOwner, ffmpegAvailable, token);
         }
         catch (Exception failure)
         {
@@ -649,65 +658,105 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <param name="token">The full source cancellation lifetime.</param>
     /// <param name="preparedStage">The already completed original-name stage, or null for the existing path.</param>
     /// <param name="stageOwner">The stage root retained by the caller until adoption or failure finishes.</param>
+    /// <param name="ffmpegAvailable">Captured legacy conversion capability, used only after clean universal decoded decline.</param>
     /// <returns>Completion after native source admission, with playback retaining its independent source and stage leases.</returns>
+    /// <remarks>Legacy recovery applies only inside this initial factory; late native fallback still belongs to Shared.</remarks>
     private async Task ReplaceSharedCodecInputAsync(SfdFileEntry entry, MediaInputOwner sourceOwner,
         AssetReference? reference, long? autoplayVersion, long generation,
-        ArchiveVideoTempFile? preparedStage, MediaInputOwner? stageOwner, CancellationToken token)
+        ArchiveVideoTempFile? preparedStage, MediaInputOwner? stageOwner, bool ffmpegAvailable, CancellationToken token)
     {
         var decoders = _decoders ?? throw new InvalidOperationException("Video codec providers were not configured.");
-        await _sharedMedia.ReplaceAsync(async preparationToken =>
+        MediaDecoderProvidersDeclinedException? conversionWithoutOutput = null;
+        try
         {
-            var sourceRetention = sourceOwner.AcquireLease();
-            IAsyncDisposable? retained = sourceRetention;
-            try
+            await _sharedMedia.ReplaceAsync(async preparationToken =>
             {
-                var path = preparedStage?.Path ?? entry.Source.FileSystemPath;
-                if (stageOwner is not null)
+                var sourceRetention = sourceOwner.AcquireLease();
+                IAsyncDisposable? retained = sourceRetention;
+                try
                 {
-                    retained = new MediaInputOwner(stageOwner.AcquireLease(), sourceRetention);
-                }
-                if (path is null)
-                {
-                    path = await Task.Run(async () =>
+                    var path = preparedStage?.Path ?? entry.Source.FileSystemPath;
+                    if (stageOwner is not null)
                     {
-                        // Retain even the original read cursor until all prepared-input consumers drain.
-                        var cursor = entry.Source.OpenRead(preparationToken);
-                        var cursorOwner = new MediaInputOwner(cursor, sourceRetention);
-                        retained = cursorOwner;
-                        var staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName,
-                            cursor, preparationToken).ConfigureAwait(false);
-                        retained = new MediaInputOwner(staged, cursorOwner);
-                        return staged.Path;
-                    }, preparationToken);
-                }
-                var input = new MediaDecoderInput(path, Path.GetFileName(entry.FileName), reference);
-                var transferred = retained ?? throw new InvalidOperationException("Prepared video ownership was lost.");
-                retained = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
-                return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders, preparationToken);
-            }
-            catch (Exception failure)
-            {
-                if (retained is not null)
-                {
-                    if (failure.Data[WindowsFirstMediaInput.RetirementDataKey] is IAsyncDisposable partial)
-                    {
-                        retained = new MediaInputOwner(partial, retained);
+                        retained = new MediaInputOwner(stageOwner.AcquireLease(), sourceRetention);
                     }
-                    try { await retained.DisposeAsync(); }
-                    catch (Exception cleanup)
+                    if (path is null)
                     {
-                        failure.Data[WindowsFirstMediaInput.RetirementDataKey] = retained;
-                        failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanup;
+                        path = await Task.Run(async () =>
+                        {
+                            // Retain even the original read cursor until all prepared-input consumers drain.
+                            var cursor = entry.Source.OpenRead(preparationToken);
+                            var cursorOwner = new MediaInputOwner(cursor, sourceRetention);
+                            retained = cursorOwner;
+                            var staged = await ArchiveVideoTempFile.WriteAsync("VideoPreview", entry.FileName,
+                                cursor, preparationToken).ConfigureAwait(false);
+                            retained = new MediaInputOwner(staged, cursorOwner);
+                            return staged.Path;
+                        }, preparationToken);
+                    }
+                    var input = new MediaDecoderInput(path, Path.GetFileName(entry.FileName), reference);
+                    var transferred = retained ?? throw new InvalidOperationException("Prepared video ownership was lost.");
+                    retained = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
+                    try
+                    {
+                        return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders, preparationToken);
+                    }
+                    catch (MediaDecoderProvidersDeclinedException decline)
+                        when (decline.IsFinalChainDecline && ffmpegAvailable && !HasFailedInputRetirement(decline))
+                    {
+                        // The failed attempt released its lease; caller roots still retain these exact original bytes.
+                        // A provider-thrown rejection, malformed/I/O failure or retained cleanup never enters this path.
+                        var convertedPath = await GetConvertedPreviewPathAsync(entry, path, preparationToken);
+                        preparationToken.ThrowIfCancellationRequested();
+                        if (convertedPath is null || !File.Exists(convertedPath))
+                        {
+                            conversionWithoutOutput = decline;
+                            throw;
+                        }
+
+                        return PreparedMediaInput.FromFile(convertedPath);
                     }
                 }
-                throw;
-            }
-        }, ShouldAutoPlay(autoplayVersion), token);
+                catch (Exception failure)
+                {
+                    if (retained is not null)
+                    {
+                        if (failure.Data[WindowsFirstMediaInput.RetirementDataKey] is IAsyncDisposable partial)
+                        {
+                            retained = new MediaInputOwner(partial, retained);
+                        }
+                        try { await retained.DisposeAsync(); }
+                        catch (Exception cleanup)
+                        {
+                            failure.Data[WindowsFirstMediaInput.RetirementDataKey] = retained;
+                            failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanup;
+                        }
+                    }
+                    throw;
+                }
+            }, ShouldAutoPlay(autoplayVersion), token);
+        }
+        catch (MediaDecoderProvidersDeclinedException decline)
+            when (ReferenceEquals(decline, conversionWithoutOutput))
+        {
+            // Preserve the original converter's status-only no-output outcome without inventing an admission error.
+            ShowCurrentPreviewError(generation, "Failed to convert for preview", token);
+            return;
+        }
         if (IsCurrentPreview(generation, token))
         {
             _view.PreviewLoading.IsActive = false;
         }
     }
+
+    /// <summary>Blocks legacy recovery while the failed native/decoded attempt still carries unsafe retirement.</summary>
+    /// <param name="failure">The exact final-decline exception, never an inferred message or broad unsupported error.</param>
+    /// <returns>True when an existing cleanup failure or retry owner must remain on the original failure path.</returns>
+    private static bool HasFailedInputRetirement(MediaDecoderProvidersDeclinedException failure) =>
+        failure.Data.Contains(DecodedMediaProviderChain.CleanupFailureDataKey) ||
+        failure.Data.Contains(DecodedMediaProviderChain.RetirementDataKey) ||
+        failure.Data.Contains(WindowsFirstMediaInput.CleanupFailureDataKey) ||
+        failure.Data.Contains(WindowsFirstMediaInput.RetirementDataKey);
 
     /// <summary>Closes the stage root without disposing playback's live lease, retaining failed final retirement for retry.</summary>
     /// <param name="stageOwner">The transferred stage root; the existing Shared input owns any remaining lease.</param>
