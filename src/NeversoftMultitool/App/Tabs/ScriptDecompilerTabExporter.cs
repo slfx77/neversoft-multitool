@@ -213,6 +213,8 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         finally
         {
             _cancellation = null;
+            // Invalidate queued worker updates before input retirement can yield to the UI queue.
+            var terminalGeneration = ++_jobGeneration;
             try
             {
                 await lease.DisposeAsync();
@@ -222,8 +224,6 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 _failedJobLeases.Add(lease);
                 Trace.TraceError("Script export input retirement failed: {0}", error);
             }
-            // Retire queued callbacks before reconciling the completed worker snapshot.
-            var terminalGeneration = ++_jobGeneration;
             try
             {
                 for (var index = 0; index < entries.Length; index++)
