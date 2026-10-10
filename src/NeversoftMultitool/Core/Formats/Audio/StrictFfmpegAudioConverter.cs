@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Video;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -88,6 +90,197 @@ internal static class StrictFfmpegAudioConverter
         {
             TryDelete(stagedInputPath);
         }
+    }
+
+    /// <summary>Stages one original source with bounded memory, validates that exact input and reuses strict WAV publication.</summary>
+    /// <param name="source">The asset retained by its caller; only its newly opened cursor is owned here.</param>
+    /// <param name="outputStem">The existing explicit file-name stem.</param>
+    /// <param name="outputDirectory">The existing destination directory.</param>
+    /// <param name="formatName">The original diagnostic format label.</param>
+    /// <param name="unsupportedMessage">The original skipped-format message.</param>
+    /// <param name="probe">The existing strict metadata gate over the protected staged input.</param>
+    /// <param name="transcoder">The existing optional final PCM decoder seam; null uses the unchanged FFmpeg runner.</param>
+    /// <param name="cancellationToken">The caller's original preparation and decoder token.</param>
+    /// <returns>The existing skipped, successful or ordinary staging/decoder/output failure result.</returns>
+    /// <exception cref="IOException">An original source read, extent query or cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original cancellation propagates, including its token.</exception>
+    /// <remarks>One Shared private process input replaces the encoded array. Its original cursor closes before decoding;
+    /// the private input remains retained through decoding, bounded alias checks and output publication. Existing
+    /// prepared byte APIs remain unchanged. This synchronous decoder seam is for existing background workers/CLI;
+    /// async input/retirement continuations never capture a UI context. Cleanup is attempted once, with independent
+    /// failures retained in Data["StrictFfmpegAudioConverter.InputCleanupFailure"] for thrown source/cancellation errors.
+    /// After an ordinary result, independent retirement failure is traced without changing an already published result,
+    /// retaining the existing byte converter's best-effort input-cleanup boundary.</remarks>
+    internal static async Task<AudioConvertResult> ConvertSourceAsync(AssetSource source, string outputStem,
+        string outputDirectory, string formatName, string unsupportedMessage,
+        Func<Stream, CancellationToken, (int SampleRate, int Channels)?> probe,
+        AudioPcmTranscoder? transcoder = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(probe);
+        cancellationToken.ThrowIfCancellationRequested();
+        var input = source.OpenRead(cancellationToken);
+        using var observed = new AudioSourceReadStream(input);
+        MediaProcessInputFile? prepared = null;
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        Exception? preparationFailure = null;
+        var propagateFailure = false;
+        try
+        {
+            var expectedLength = GetSourceRemainingLength(input);
+            try
+            {
+                prepared = await MediaProcessInputFile.CreateAsync(observed, expectedLength ?? Array.MaxLength,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                // Source errors stay outside ordinary staging/output failure results.
+                observed.ThrowIfSourceFailed();
+                if (error is OperationCanceledException)
+                {
+                    throw;
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                preparationFailure = error;
+                result = new AudioConvertResult { ErrorMessage = error.Message };
+            }
+            if (prepared != null && expectedLength is { } expected && prepared.Length != expected)
+            {
+                throw new IOException("Compressed audio source length changed during input preparation.");
+            }
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            propagateFailure = true;
+        }
+        try
+        {
+            await input.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            if (failure != null)
+            {
+                AttachInputCleanupFailure(failure, error);
+            }
+            else
+            {
+                failure = error;
+                propagateFailure = true;
+                if (preparationFailure != null)
+                {
+                    failure.Data["StrictFfmpegAudioConverter.PreparationFailure"] = preparationFailure;
+                }
+            }
+        }
+
+        if (failure == null && result == null)
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var retained = prepared ?? throw new InvalidOperationException("Audio input preparation returned no owner.");
+                (int SampleRate, int Channels)? metadata;
+                using (var inspected = File.OpenRead(retained.Path))
+                {
+                    metadata = probe(inspected, cancellationToken);
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                if (metadata is not { } admitted)
+                {
+                    result = new AudioConvertResult { Skipped = true, ErrorMessage = unsupportedMessage };
+                }
+                else
+                {
+                    result = ConvertValidatedInput(retained.Path, outputStem, outputDirectory,
+                        admitted.SampleRate, admitted.Channels, formatName, transcoder ?? RunFfmpeg, cancellationToken);
+                }
+            }
+            catch (Exception error)
+            {
+                failure = error;
+                if (error is not OperationCanceledException && cancellationToken.IsCancellationRequested)
+                {
+                    failure = new OperationCanceledException("Compressed audio conversion was canceled.", error,
+                        cancellationToken);
+                }
+                propagateFailure = failure is OperationCanceledException;
+                result = new AudioConvertResult { ErrorMessage = error.Message };
+            }
+        }
+        if (prepared != null)
+        {
+            try
+            {
+                await prepared.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception cleanupFailure)
+            {
+                if (failure != null)
+                {
+                    AttachInputCleanupFailure(failure, cleanupFailure);
+                }
+                if (!propagateFailure)
+                {
+                    // Publication has already completed or failed; never imply that cleanup prevented a published WAV.
+                    Trace.TraceError("Compressed audio input cleanup failed: {0}", cleanupFailure);
+                }
+            }
+        }
+        if (failure != null && propagateFailure)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result ?? throw new InvalidOperationException("Source audio conversion returned no result.");
+    }
+
+    /// <summary>Captures the original supported remainder while retaining the practical byte-input size ceiling.</summary>
+    /// <param name="source">The owned cursor, positioned at the original source remainder.</param>
+    /// <returns>A supported nonnegative remainder, or null when seeking is unavailable.</returns>
+    /// <exception cref="IOException">The source reports an invalid or formerly unbufferable extent.</exception>
+    private static long? GetSourceRemainingLength(Stream source)
+    {
+        if (!source.CanSeek)
+        {
+            return null;
+        }
+        long length;
+        try
+        {
+            length = checked(source.Length - source.Position);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+        if (length < 0 || length > Array.MaxLength)
+        {
+            throw new IOException("Compressed audio source exceeds its valid byte-input extent.");
+        }
+        return length;
+    }
+
+    /// <summary>Preserves a primary source/cancellation exception while retaining independent retirement diagnostics.</summary>
+    /// <param name="primary">The exact original exception that must escape.</param>
+    /// <param name="cleanup">The independent retirement exception.</param>
+    private static void AttachInputCleanupFailure(Exception primary, Exception cleanup)
+    {
+        if (ReferenceEquals(primary, cleanup))
+        {
+            return;
+        }
+        const string key = "StrictFfmpegAudioConverter.InputCleanupFailure";
+        var earlier = primary.Data[key] as Exception;
+        if (ReferenceEquals(earlier, cleanup)
+            || earlier is AggregateException aggregate
+            && aggregate.Flatten().InnerExceptions.Any(error => ReferenceEquals(error, cleanup)))
+        {
+            return;
+        }
+        primary.Data[key] = earlier is null ? cleanup : new AggregateException(earlier, cleanup);
     }
 
     private static AudioConvertResult ConvertValidatedInput(

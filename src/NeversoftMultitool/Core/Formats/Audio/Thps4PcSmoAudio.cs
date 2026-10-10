@@ -123,6 +123,29 @@ public static class Thps4PcSmoAudio
                 transcoder, cancellationToken);
     }
 
+    /// <summary>Converts an unprepared archived carrier through one bounded Shared process input.</summary>
+    /// <param name="source">The caller-retained asset; only its opened cursor is owned by this operation.</param>
+    /// <param name="outputStem">The existing explicit output file-name stem.</param>
+    /// <param name="outputDirectory">The caller's destination directory.</param>
+    /// <param name="transcoder">Optional final PCM decoder; null uses the unchanged FFmpeg command.</param>
+    /// <param name="cancellationToken">The original preparation, decoder and publication token.</param>
+    /// <returns>The original strict-format skip or conversion result.</returns>
+    /// <exception cref="IOException">Original source access, extent observation or cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller cancellation propagates.</exception>
+    /// <remarks>Validates the exact staged BIKi profile before decoding. Public path and prepared-byte APIs stay
+    /// unchanged. Managed preparation memory is bounded; temporary input disk space is proportional to source size.
+    /// The source remains borrowed. Input cleanup after publication retains the converter's best-effort boundary.</remarks>
+    internal static Task<AudioConvertResult> ConvertSourceAsync(AssetSource source, string outputStem,
+        string outputDirectory, AudioPcmTranscoder? transcoder = null, CancellationToken cancellationToken = default)
+    {
+        return StrictFfmpegAudioConverter.ConvertSourceAsync(source, outputStem, outputDirectory, "SMO",
+            "Not an exact THPS4 PC BIKi SMO audio carrier", static (stream, token) =>
+            {
+                var metadata = BinkAudioCarrier.Probe(stream, BinkAudioCarrierProfile.Thps4Smo, token);
+                return metadata is null ? null : (metadata.SampleRate, metadata.Channels);
+            }, transcoder, cancellationToken);
+    }
+
     /// <summary>Projects the common strict carrier metadata into the unchanged family result.</summary>
     /// <param name="info">The admitted carrier metadata, or null.</param>
     /// <returns>The existing family result with the same authored fields, or null.</returns>
