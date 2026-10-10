@@ -8,6 +8,17 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT Models/Levels checked-export presentation (October 10):** `b4460da4`
+adopts pinned Shared `NativeExportJobStatus` in both actual native panes. Existing
+operation/input owners retain cancellation, complete drain, occurrence results,
+partial outputs and global elapsed/first-error messages. Rendering and animated
+exports keep their original percentage presentation. Full Windows 338/0
+passes in 343.28s; 88 frozen inputs fixed, zero introduced
+scoped findings. Exact clean Shared `94bf7f9d`, inherited staging and README remain.
+No portable reassurance run; native cancel/reentry/language/resize/shutdown checks
+and broader fidelity/platform/quality/release acceptance remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-mesh-export-presentation-20261010.md).
+
 **NMT static DFF native admission (October 10):** `35adee26` extends the
 existing scene copier, native Models presenter and bounded thumbnail producer for
 source-qualified static untextured DFF. Parser-owned observations reject discarded
