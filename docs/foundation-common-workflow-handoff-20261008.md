@@ -8,6 +8,17 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT bounded ZIP/DTRZ reads (October 10):** `9cf15d99` uses existing Shared
+snapshots and one exact-size codec adapter for ZIP/DTRZ Deflate and existing PKR
+zlib. Raw/array APIs, ranges, duplicate occurrences, borrowed owners and exact
+diagnostics remain. Whole stored/decoded entry arrays are absent from this
+OpenRead route; decoded temporary disk remains O(entry size). Full portable
+933/0, final Full tests-only 620/0 and Windows 338/0 pass; 82 focused cases,
+zero failures/skips, 116 fixed inputs and zero affected-file findings.
+Shared `94bf7f9d`, inherited staging and README remain. Forced storage/cleanup
+faults, allocation measurements, parent/PRE/QB buffering and native/full-program
+acceptance remain open. [Receipt](../../Multitool.Shared/docs/validation/nmt-deflate-snapshot-20261010.md).
+
 **NMT Scripts export presentation (October 10):** `87a67ed2` adopts pinned
 Shared native count/caption/coalesced progress in the actual Scripts pane.
 Original all-row membership, names/cached parses/outputs, exclusive operation,
