@@ -82,19 +82,19 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         return ArchiveEntryDecoder.Decode(Type, entry, stored);
     }
 
-    /// <summary>Opens raw entries as retained file ranges and compressed PKR entries as bounded, eagerly validated snapshots.</summary>
+    /// <summary>Opens raw entries as retained ranges and compressed PKR, ZIP or DTRZ entries as eagerly validated bounded snapshots.</summary>
     /// <param name="entry">The original table occurrence, including companion flags and offsets.</param>
     /// <param name="cancellationToken">Cancels opening; subsequent asynchronous reads accept their own token.</param>
-    /// <returns>A caller-disposed independent cursor. PKR snapshot disposal also retires its private temporary file; other compressed fallbacks remain materialized.</returns>
-    /// <remarks>The caller retains its filesystem/source lease. Raw cursors borrow its handle; a completed PKR snapshot owns only its decoded temporary file. No archive handle is reopened or transferred.</remarks>
+    /// <returns>A caller-disposed independent cursor. Snapshot disposal retires its private temporary file; compressed PRE fallbacks remain materialized.</returns>
+    /// <remarks>The caller retains its filesystem/source lease. Raw cursors borrow its handle; completed decoded snapshots own only their temporary files. No archive handle is reopened or transferred.</remarks>
     /// <exception cref="InvalidDataException">The entry references unavailable data or lies outside its container.</exception>
     /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Type == ArchiveAssetType.Pkr && entry.IsCompressed)
+        if (entry.IsCompressed && Type is ArchiveAssetType.Pkr or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz)
         {
-            return OpenCompressedPkr(entry, cancellationToken);
+            return OpenCompressedEntry(entry, cancellationToken);
         }
 
         if (ArchiveEntryDecoder.RequiresDecoding(Type, entry))
@@ -109,7 +109,7 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         return new ReadOnlyFileRangeStream(handle, position, storedSize);
     }
 
-    /// <summary>Preserves the existing PKR entry limits and range rules before bounded snapshot preparation.</summary>
+    /// <summary>Preserves original compressed-entry limits and ranges before exact-size snapshot preparation.</summary>
     /// <param name="entry">The exact compressed table occurrence, without name lookup.</param>
     /// <param name="cancellationToken">Cancels decoding, padding reads, and admission of the completed cursor.</param>
     /// <returns>An owning decoded snapshot at position zero, after exact-size validation completes.</returns>
@@ -117,7 +117,7 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
     /// <exception cref="OverflowException">The existing integer-sized stored-payload limit is exceeded.</exception>
     /// <remarks>FileShare.Read excludes ordinary concurrent modification. For an externally truncated, malformed codec stream,
     /// decode and container-extent failure ordering can differ from the former whole-stored-array path.</remarks>
-    private Stream OpenCompressedPkr(ArchiveEntry entry, CancellationToken cancellationToken)
+    private Stream OpenCompressedEntry(ArchiveEntry entry, CancellationToken cancellationToken)
     {
         if (entry.Size > int.MaxValue)
         {
@@ -145,7 +145,9 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         {
             try
             {
-                return PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken);
+                return Type == ArchiveAssetType.Pkr
+                    ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
+                    : DeflateEntrySnapshot.Open(stored, entry.Size, cancellationToken);
             }
             catch (EndOfStreamException exception)
             {
