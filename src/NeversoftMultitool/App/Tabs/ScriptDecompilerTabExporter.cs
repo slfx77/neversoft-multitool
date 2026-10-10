@@ -117,6 +117,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         var processed = 0;
         var failures = 0;
         var outcomes = new ScriptExportOutcome?[entries.Length];
+        SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>? confirmedCanceledItem = null;
         var outcome = OperationJobOutcome.Completed;
         Exception? processingError = null;
         long? displayRevision = null;
@@ -184,8 +185,10 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 _reportStatus("Status.ScriptExportComplete", [processed - failures, failures, stopwatch.Elapsed.TotalSeconds]);
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        catch (OperationCanceledException canceled) when (cancellation.IsCancellationRequested)
         {
+            // A confirmed current item is presentation evidence, separate from original completed-callback accounting.
+            confirmedCanceledItem = ScriptExportPublishedResult.TryGetConfirmedItem(canceled, requests);
             outcome = OperationJobOutcome.Canceled;
             if (!_disposed)
             {
@@ -226,7 +229,8 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 for (var index = 0; index < entries.Length; index++)
                 {
                     if (!IsPresentationCurrent(terminalGeneration, isCurrentSource)) { break; }
-                    var result = outcomes[index];
+                    var result = outcomes[index] ?? (confirmedCanceledItem is { } confirmed && confirmed.Index == index
+                        ? confirmed.Result : null);
                     entries[index].Status = result switch
                     {
                         null => ExtractionStatus.Pending,
@@ -238,7 +242,8 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 }
             }
             catch (Exception error) { presentationFailures.Add(error); }
-            // Counts describe completed callbacks, not textures or files potentially written before cancellation.
+            // Counts and terminal percentages retain completed-callback accounting. A separately confirmed
+            // canceled current item affects only its original row, not processed/global/CLI/native job counts.
             if (displayRevision is { } revision && IsPresentationCurrent(terminalGeneration, isCurrentSource))
             {
                 try
