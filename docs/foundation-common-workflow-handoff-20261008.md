@@ -8,7 +8,25 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current NMT search checkpoint (October 9):** Runtime **04ca0437**
+**Current NMT Unpack checkpoint (October 9):** Runtime **459335f0**
+adopts existing Shared native search/filter/table projection for recursive Unpack.
+Exact clean recorded/working Shared **56ebdd27** is unchanged. Search uses stable
+paths/type; the original complete archive list retains recursion, extraction order,
+counts, progress and status. Selection remains disabled. Discovery refreshes
+coalesce through one pending low-priority generation-fenced callback, with explicit
+initial/terminal flush. Queries retain across accepted source/navigation/language;
+canceled pickers retain the listing. Added owners retire after original jobs drain.
+Full Windows **338/0**, no changed-file findings;
+**14 existing Unpack/CLI contract tests pass**, no failures/skips.
+Two App sources/29 locks remained fixed; actual deployed Shared WinUI matches its
+child output. Portable compilation is reused from the unchanged map test binary;
+these contracts do not validate native filtering or deferred UI delivery.
+Interactive recursive discovery, search, cancellation and shutdown remain open.
+Next common implementation gap: Hash Reviewer candidate search/pagination.
+Full M1-M6/TB1-TB6 and fidelity/platform/quality/licensing/release remain active.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-unpack-search-20261009.md).
+
+**Previous NMT search checkpoint (October 9):** Runtime **04ca0437**
 adopts existing Shared search for Scripts file/node tables and independent Archives.
 Exact recorded/working Shared **56ebdd27** remains clean and unchanged.
 Original rows, node indices and export membership remain authoritative; hidden
