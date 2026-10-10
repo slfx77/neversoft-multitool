@@ -96,7 +96,7 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     private static (string Text, ScriptExportOutcome Outcome) SerializeTrg(ScriptExportRequest request,
         CancellationToken cancellationToken)
     {
-        var trg = request.ParsedTrg ?? ScriptAssetParser.ParseTrg(request.Source);
+        var trg = request.ParsedTrg ?? ScriptAssetParser.ParseTrg(request.Source, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var text = trg.ToJson();
         cancellationToken.ThrowIfCancellationRequested();
