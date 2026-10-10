@@ -299,6 +299,11 @@ internal static partial class AudioConverterTabOperations
             return EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(path, cancellationToken));
         }
 
+        if (parent.AudioFormat == "FSB3")
+        {
+            return EnumerateFsbChildren(parent, Fsb3AudioBank.Probe(parent.Source, cancellationToken));
+        }
+
         return EnumerateChildren(parent, parent.Source.ReadBytes(), cancellationToken);
     }
 
@@ -593,9 +598,9 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
-        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID"
+        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3"
             || source.FileSystemPath is not null
-            && entry.AudioFormat is "FSB3" or "DEE" or "SMO" or "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
+            && entry.AudioFormat is "DEE" or "SMO" or "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -906,6 +911,15 @@ internal static partial class AudioConverterTabOperations
                 fsbPath, sample.SampleIndex, tempDir, cancellationToken);
         }
 
+        if (parentEntry.AudioFormat == "FSB3")
+        {
+            var bankStem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
+                ? LatePlatformAudio.GetSourceStem(parentEntry.FileName)
+                : Path.GetFileNameWithoutExtension(parentEntry.FileName);
+            return Fsb3AudioBank.ConvertSingleToWav(
+                parentEntry.Source, bankStem, sample.SampleIndex, tempDir, cancellationToken);
+        }
+
         var data = parentEntry.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         var stem = LatePlatformAudio.HasSupportedFileName(parentEntry.FileName)
@@ -923,8 +937,6 @@ internal static partial class AudioConverterTabOperations
             "VAB" => VabExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir, vabSampleRate),
             "KAT" => KatExtractor.ExtractSingleToWav(data, stem, sample.SampleIndex, tempDir),
             "XA" => XaExtractor.ExtractChannelToWav(data, stem, sample.SampleIndex, tempDir),
-            "FSB3" => Fsb3AudioBank.ConvertSingleToWav(
-                data, stem, sample.SampleIndex, tempDir, cancellationToken),
             "GAX" when sample.GaxEntry is { } gax => ConvertGaxPreview(data, gax, stem, tempDir),
             _ => null
         };

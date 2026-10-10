@@ -59,6 +59,19 @@ public static class Fsb3AudioBank
         return TryRead(stream, out var bank, cancellationToken) ? bank : null;
     }
 
+    /// <summary>Inspects a retained asset occurrence through the existing strict stream reader without loading its payload.</summary>
+    /// <param name="source">The borrowed bank source whose archive or asset lease remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels source preparation and the existing metadata parser.</param>
+    /// <returns>The original bank metadata, or null for an invalid or unsupported container.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Source preparation or inspection is canceled.</exception>
+    /// <exception cref="IOException">The original source cursor or temporary storage fails.</exception>
+    public static Fsb3BankInfo? Probe(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute<Fsb3BankInfo?>(source,
+            input => TryRead(input, out var bank, cancellationToken) ? bank : null, cancellationToken);
+    }
+
     public static bool IsFsb3(string inputPath, CancellationToken cancellationToken = default)
     {
         return Probe(inputPath, cancellationToken) != null;
@@ -221,6 +234,39 @@ public static class Fsb3AudioBank
         return ConvertToWav(input, outputStem, outputDirectory, transcoder, cancellationToken);
     }
 
+    /// <summary>Converts a retained bank occurrence with the existing staged sample pipeline and bounded source preparation.</summary>
+    /// <param name="source">The borrowed source whose asset or archive lease remains retained by the caller.</param>
+    /// <param name="outputStem">The planned bank directory stem, independent of the physical member name.</param>
+    /// <param name="outputDirectory">The existing destination root for named sample outputs.</param>
+    /// <param name="cancellationToken">Cancels preparation, encoded copying and decoder work.</param>
+    /// <returns>The original conversion result, including the count of earlier completed samples on failure.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-input retirement fails.</exception>
+    public static AudioConvertResult ConvertToWav(AssetSource source, string outputStem, string outputDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        return ConvertToWav(source, outputStem, outputDirectory, RunFfmpeg, cancellationToken);
+    }
+
+    /// <summary>Runs the unchanged bank conversion loop with an explicit sample decoder over a retained source.</summary>
+    /// <param name="source">The borrowed source whose owner remains alive through cursor retirement.</param>
+    /// <param name="outputStem">The planned bank directory stem.</param>
+    /// <param name="outputDirectory">The root receiving the existing sample filenames.</param>
+    /// <param name="transcoder">The existing synchronous decoder, supplied each completed encoded sample path.</param>
+    /// <param name="cancellationToken">Cancels preparation and the existing sample pipeline.</param>
+    /// <returns>The unchanged result after source retirement, preserving successful earlier outputs.</returns>
+    /// <exception cref="ArgumentNullException">The source or transcoder is null.</exception>
+    /// <exception cref="OperationCanceledException">Source preparation or sample conversion is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-input retirement fails.</exception>
+    internal static AudioConvertResult ConvertToWav(AssetSource source, string outputStem, string outputDirectory,
+        AudioTranscoder transcoder, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transcoder);
+        return AudioSourceInput.Execute(source,
+            input => ConvertToWav(input, outputStem, outputDirectory, transcoder, cancellationToken), cancellationToken);
+    }
+
     /// <summary>
     ///     Decodes one bank stream for GUI preview without loading a loose bank
     ///     into memory. The returned path is committed atomically and is null
@@ -300,6 +346,51 @@ public static class Fsb3AudioBank
             cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
+    }
+
+    /// <summary>Converts one original sample occurrence without loading an archived bank's complete payload.</summary>
+    /// <param name="source">The borrowed bank source whose asset or archive lease remains retained by the caller.</param>
+    /// <param name="outputStem">The planned bank directory stem.</param>
+    /// <param name="sampleIndex">The original zero-based sample ordinal.</param>
+    /// <param name="outputDirectory">The existing destination root for the sample output.</param>
+    /// <param name="cancellationToken">Cancels preparation, encoded copying and decoding.</param>
+    /// <returns>The atomically published sample path, or null under the existing invalid-bank/index/decoder policy.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-input retirement fails.</exception>
+    public static string? ConvertSingleToWav(AssetSource source, string outputStem, int sampleIndex,
+        string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        return ConvertSingleToWav(source, outputStem, sampleIndex, outputDirectory, RunFfmpeg, cancellationToken);
+    }
+
+    /// <summary>Uses an explicit sample decoder with the unchanged single-sample parser and staged publication policy.</summary>
+    /// <param name="source">The borrowed source whose owner remains alive through cursor retirement.</param>
+    /// <param name="outputStem">The planned bank directory stem.</param>
+    /// <param name="sampleIndex">The original sample ordinal, including its existing output-name prefix.</param>
+    /// <param name="outputDirectory">The existing sample destination root.</param>
+    /// <param name="transcoder">The existing synchronous decoder borrowing the completed encoded sample path.</param>
+    /// <param name="cancellationToken">Cancels source preparation and the existing conversion pipeline.</param>
+    /// <returns>The original published path or null result after owned inputs retire.</returns>
+    /// <exception cref="ArgumentNullException">The source or transcoder is null.</exception>
+    /// <exception cref="OperationCanceledException">Preparation or conversion is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-input retirement fails.</exception>
+    internal static string? ConvertSingleToWav(AssetSource source, string outputStem, int sampleIndex,
+        string outputDirectory, AudioTranscoder transcoder, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(transcoder);
+        return AudioSourceInput.Execute(source, input =>
+        {
+            try
+            {
+                return ConvertSingleToWav(input, outputStem, sampleIndex, outputDirectory, transcoder, cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+        }, cancellationToken);
     }
 
     internal static AudioConvertResult ExtractEncoded(
