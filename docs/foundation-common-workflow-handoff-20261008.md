@@ -8,6 +8,18 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT Scripts export presentation (October 10):** `87a67ed2` adopts pinned
+Shared native count/caption/coalesced progress in the actual Scripts pane.
+Original all-row membership, names/cached parses/outputs, exclusive operation,
+independent source lease/drain/retry, global statuses and visible terminal
+percentage remain. Source replacement clears only local display; Cancel remains
+reachable. Full Windows App 338/0 passes in 290.05s,
+94 fixed inputs and six unchanged reference binaries reused
+from the preceding Full consumer gate. Zero introduced scoped findings; inherited
+debt and native mixed/partial/cancel/source/language/reentry/shutdown checks remain
+open. Exact clean Shared `94bf7f9d`, staging and README stay unchanged.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-script-export-presentation-20261010.md).
+
 **NMT Models/Levels checked-export presentation (October 10):** `b4460da4`
 adopts pinned Shared `NativeExportJobStatus` in both actual native panes. Existing
 operation/input owners retain cancellation, complete drain, occurrence results,
