@@ -123,10 +123,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         _browser.Configure(cache, _mediaDecoders ?? throw new InvalidOperationException("Configure audio decoders first."));
     }
 
-    /// <summary>Restores the Audio browser's view preference and current live display language.</summary>
+    /// <summary>Shares the window's live display owner with retained Audio export and browser presentation.</summary>
     /// <param name="localization">The existing window localization controller.</param>
     /// <returns>The Shared toolbar initialization task.</returns>
-    internal Task InitializeBrowserAsync(LocalizationController localization) => _browser.InitializeAsync(localization);
+    internal Task InitializeBrowserAsync(LocalizationController localization)
+    {
+        _conversionController.Initialize(localization, ConversionProgress, ConversionStatus, CancelButton);
+        return _browser.InitializeAsync(localization);
+    }
 
     /// <summary>Reports presentation failures without importing application singletons into the shared-control adapter.</summary>
     /// <param name="error">The original settings, artwork or native-event failure.</param>
@@ -172,6 +176,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         _parentFiles.Clear();
         UpdateUiState();
         var conversionDrain = _conversionController.CancelAndDrainAsync();
+        try { _conversionController.ClearPresentation(); }
+        catch (Exception error) { failures.Add(error); }
         try
         {
             if (cancellation is not null)

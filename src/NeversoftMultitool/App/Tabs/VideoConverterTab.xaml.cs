@@ -238,11 +238,18 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion or the captured disposal failure.</returns>
     private static async Task DisposeOwnerAsync(IAsyncDisposable owner) => await owner.DisposeAsync();
 
-    /// <summary>Retires both preview preparation and thumbnail work even when one cleanup fails.</summary>
-    /// <returns>Completion after both owners have released their previous presentation.</returns>
+    /// <summary>Clears the old source's export display and retires preview/thumbnail work independently.</summary>
+    /// <returns>Completion after presentation clears; independently leased conversions continue with their original results.</returns>
     private async Task ClearPresentationAsync()
     {
         var failures = new List<Exception>();
+        try { _conversionController.ClearPresentation(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try
+        {
+            UpdateUiState();
+        }
+        catch (Exception exception) { failures.Add(exception); }
         try { await _previewController.ClearPreviewAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         try { await _browser.ClearAsync(); }
@@ -502,8 +509,12 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
+        // A leased export can outlive its displayed source; keep its cancellation command reachable.
+        var converting = _conversionController.IsRunning;
+        ConvertButton.Visibility = converting ? Visibility.Collapsed : Visibility.Visible;
+        CancelButton.Visibility = converting ? Visibility.Visible : Visibility.Collapsed;
         ConvertButton.IsEnabled = _sourceReady && hasFiles && hasOutput && _ffmpegAvailable
-            && _conversionSnapshot?.CancellationToken.IsCancellationRequested != true;
+            && _conversionSnapshot?.CancellationToken.IsCancellationRequested != true && !converting;
     }
 
     /// <summary>Applies the existing batch check to every source entry, including entries hidden by search.</summary>
@@ -536,7 +547,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
                 (DispatcherQueue, status),
                 ConvertButton,
                 CancelButton,
-                ConversionProgress,
+                (ConversionProgress, ConversionStatus),
                 _conversionSnapshot);
             status = _conversionController.GetStatusForAction(actionTask) ?? status;
             await actionTask;
@@ -544,6 +555,13 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         catch (Exception error)
         {
             ReportConversionFailure(status, error);
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                UpdateUiState();
+            }
         }
     }
 
