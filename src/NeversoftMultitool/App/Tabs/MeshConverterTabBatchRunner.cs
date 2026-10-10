@@ -48,7 +48,11 @@ internal sealed class MeshConverterTabBatchRunner(
         var skeletons = CaptureSkeletonSelections(entries);
         var sources = entries.Select(static entry => entry.SourceLifetime).ToArray();
         var sourceTokens = sources.Select(static source => source?.Snapshot.CancellationToken ?? CancellationToken.None).ToArray();
-        var operation = operationCoordinator.Begin("Converting meshes");
+        var operation = operationCoordinator.Begin("Converting meshes", plannedExportCount: entries.Count);
+        MeshConversionBatchOperation? handler = null;
+        var exportOutcome = OperationJobOutcome.Faulted;
+        Exception? exportFailure = null;
+        Exception? propagatedFailure = null;
         try
         {
             operation.TryApply(() =>
@@ -72,7 +76,7 @@ internal sealed class MeshConverterTabBatchRunner(
             var outputPlan = entries.Count > 1
                 ? PlanBatchOutputs(entries, MeshBatchOutputNaming.ConversionStem)
                 : null;
-            var handler = new MeshConversionBatchOperation(entries.Count, (entryIndex, cancellationToken) =>
+            handler = new MeshConversionBatchOperation(entries.Count, (entryIndex, cancellationToken) =>
             {
                 var entry = entries[entryIndex];
                 var planned = outputPlan?[entryIndex];
@@ -157,38 +161,68 @@ internal sealed class MeshConverterTabBatchRunner(
 
             if (executionFailure is not null)
             {
+                exportFailure = executionFailure;
                 operation.SetStatus($"Conversion failed: {executionFailure.Message}");
-                return;
             }
-            if (cancelled || token.IsCancellationRequested)
+            else if (cancelled || token.IsCancellationRequested)
             {
-                operation.SetStatus("Conversion cancelled");
-                return;
-            }
-
-            stopwatch.Stop();
-            operation.SetProgress(100);
-
-            var completed = handler.Results.OfType<SequentialOperationItemResult<int, MeshConversionItemResult>>().ToArray();
-            var successful = completed.Where(static item => item.Result.Error is null).ToArray();
-            var totalTriangles = successful.Aggregate(0, static (sum, item) => unchecked(sum + item.Result.Triangles));
-            var firstError = completed.FirstOrDefault(static item => item.Result.Error is not null)?.Result.Error?.Message;
-
-            var status = $"Converted {successful.Length}/{totalFiles} files " +
-                         $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F2}s";
-            if (firstError != null)
-            {
-                status += $". First error: {firstError}";
-            }
-
-            if (!operation.TrySetSuccessStatus(status))
-            {
+                exportOutcome = OperationJobOutcome.Canceled;
                 operation.SetStatus("Conversion cancelled");
             }
+            else
+            {
+                stopwatch.Stop();
+                operation.SetProgress(100);
+
+                var completed = handler.Results.OfType<SequentialOperationItemResult<int, MeshConversionItemResult>>().ToArray();
+                var successful = completed.Where(static item => item.Result.Error is null).ToArray();
+                var totalTriangles = successful.Aggregate(0, static (sum, item) => unchecked(sum + item.Result.Triangles));
+                var firstError = completed.FirstOrDefault(static item => item.Result.Error is not null)?.Result.Error?.Message;
+
+                var status = $"Converted {successful.Length}/{totalFiles} files " +
+                             $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F2}s";
+                if (firstError != null)
+                {
+                    status += $". First error: {firstError}";
+                }
+
+                exportOutcome = OperationJobOutcome.Completed;
+                if (!operation.TrySetSuccessStatus(status))
+                {
+                    exportOutcome = OperationJobOutcome.Canceled;
+                    operation.SetStatus("Conversion cancelled");
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            exportFailure = propagatedFailure = error;
         }
         finally
         {
-            operation.Complete();
+            // Recorded output wins over delayed or rejected progress observers; worker results are already drained.
+            var confirmed = 0;
+            var written = 0;
+            if (handler is not null)
+            {
+                foreach (var item in handler.Results)
+                {
+                    if (item is null) { continue; }
+                    confirmed++;
+                    if (item.Result.Error is null) { written++; }
+                }
+            }
+            try { operation.Complete(confirmed, written, exportOutcome, exportFailure?.Message); }
+            catch (Exception presentationFailure)
+            {
+                propagatedFailure = exportFailure is null ? presentationFailure
+                    : new AggregateException("Mesh conversion and presentation failed.", exportFailure, presentationFailure);
+            }
+        }
+        if (propagatedFailure is not null)
+        {
+            // Cleanup has finished; preserve the original failure type and stack without throwing from finally.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(propagatedFailure);
         }
     }
 
