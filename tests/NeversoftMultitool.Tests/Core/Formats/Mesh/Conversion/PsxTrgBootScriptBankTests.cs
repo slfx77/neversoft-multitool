@@ -18,9 +18,9 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class PsxTrgBootScriptBankTests(TestPaths paths)
 {
-    private const string Thps1Final = "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+    private const string Thps1Final = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
     private const string Thps2Final = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
-    private const string Apocalypse = "Apocalypse (1998-11-17, PSX - Final)";
+    private const string Apocalypse = "Apocalypse (1998-10-13, PSX - Final)";
 
     [CorpusTheory]
     // AUTOEXEC2 present but with no SetObjFile: no bank, in both games.

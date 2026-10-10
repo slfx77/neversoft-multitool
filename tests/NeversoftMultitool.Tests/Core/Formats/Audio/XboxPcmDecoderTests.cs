@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public class XboxPcmDecoderTests
 {
-    private const string XboxBuild = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+    private const string XboxBuild = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     private readonly TestPaths _paths = new();
 

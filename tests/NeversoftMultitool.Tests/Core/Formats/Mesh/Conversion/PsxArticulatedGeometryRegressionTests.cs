@@ -14,8 +14,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxArticulatedGeometryRegressionTests(TestPaths paths)
 {
     private const string BuildName = "Spider-Man (2000-9-1, PSX - Final)";
-    private const string PcBuildName = "Spider-Man (2001-9-17, PC - Final)";
-    private const string PrototypeBuildName = "Spider-Man (2000-2-18, PSX - Prototype)";
+    private const string PcBuildName = "Spider-Man (2001-8-20, PC - Final)";
+    private const string PrototypeBuildName = "Spider-Man (1999-12-15, PSX - Prototype)";
     private static readonly int[] CarnageHandObjects = [13, 14, 17, 18];
 
     [Fact]

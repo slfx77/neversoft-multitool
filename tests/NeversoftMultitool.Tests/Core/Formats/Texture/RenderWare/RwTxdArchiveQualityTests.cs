@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.RenderWare;
 
 public sealed class RwTxdArchiveQualityTests(TestPaths paths)
 {
-    private const string Thps3Build = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+    private const string Thps3Build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     [CorpusFact]
     public void PedProDictionaries_FromSkate3Wad_DecodeTheirAuthoredTopLevelRasters()

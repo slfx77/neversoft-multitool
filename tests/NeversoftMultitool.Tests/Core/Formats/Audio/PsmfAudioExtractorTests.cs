@@ -9,8 +9,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 public sealed class PsmfAudioExtractorTests(TestPaths paths)
 {
     private const string RemixBuild = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
-    private const string Project8FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
-    private const string Project8Rev1Build = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+    private const string Project8FinalBuild = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
+    private const string Project8Rev1Build = "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)";
     private static readonly int[] AtracFrameSizes = [568, 752];
 
     [Theory]

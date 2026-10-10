@@ -23,7 +23,7 @@ public class NextGenSceneFileTests(TestPaths paths)
     private const string ThawGc = "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
     private const string P8X360 = "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
     private const string ProvingGroundX360 = "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)";
-    private const string P8Ps3 = "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+    private const string P8Ps3 = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
     private const string PgPs3 = "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";
     private const int SyntheticMaterial = 0x30;
     private const int SyntheticScene = 0x214;
@@ -642,7 +642,7 @@ public class NextGenSceneFileTests(TestPaths paths)
     {
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
         var files = paths
-            .FindSampleFiles("Tony Hawk's American Wasteland (2006-2-6, PC - Final)", "*.wpc")
+            .FindSampleFiles("Tony Hawk's American Wasteland (2006-3-1, PC - Final)", "*.wpc")
             .Where(f => MeshTypeDetector.DetectByName(Path.GetFileName(f)).Kind == MeshFileKind.XbxScene)
             .ToArray();
         Assert.SkipWhen(files.Length == 0, "THAW PC scene files not present");

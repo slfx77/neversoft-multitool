@@ -11,8 +11,8 @@ public sealed class PspGeLightingStateTests(TestPaths paths)
     private static readonly string[] Builds =
     [
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)",
-        "Tony Hawk's Project 8 (2006-10-14, PSP - Final)",
-        "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)"
+        "Tony Hawk's Project 8 (2006-10-15, PSP - Final)",
+        "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)"
     ];
 
     [Fact]

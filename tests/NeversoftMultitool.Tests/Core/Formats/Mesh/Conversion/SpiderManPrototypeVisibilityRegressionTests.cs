@@ -12,7 +12,7 @@ public sealed class SpiderManPrototypeVisibilityRegressionTests(TestPaths paths)
         ReadFailure
     }
 
-    private const string BuildName = "Spider-Man (2000-2-18, PSX - Prototype)";
+    private const string BuildName = "Spider-Man (1999-12-15, PSX - Prototype)";
     private const string GeometryEntryName = "l1a2_g.psx";
     private const string ObjectEntryName = "l1a2_o.psx";
 

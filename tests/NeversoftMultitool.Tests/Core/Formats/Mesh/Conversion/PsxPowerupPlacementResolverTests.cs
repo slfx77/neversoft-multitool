@@ -184,7 +184,7 @@ public sealed class PsxPowerupPlacementResolverTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData("Spider-Man (2000-2-18, PSX - Prototype)")]
+    [InlineData("Spider-Man (1999-12-15, PSX - Prototype)")]
     [InlineData("Spider-Man (2000-4-29, PSX - Prototype)")]
     [InlineData("Spider-Man (2000-6-12, PSX - Prototype)")]
     [InlineData("Spider-Man (2000-9-1, PSX - Final)")]

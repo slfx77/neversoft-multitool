@@ -17,7 +17,7 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
 {
     private static readonly char[] PathSeparators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
 
-    private const string Build = "Spider-Man (2001-9-17, PC - Final)";
+    private const string Build = "Spider-Man (2001-8-20, PC - Final)";
 
     [Fact]
     public void OwnerSelector_RequiresOneExactCaseFoldedName()
@@ -325,8 +325,8 @@ public sealed class SpiderManWindowsLevelSkyCompositionTests(TestPaths paths)
 
         const string psxPrototype = "Spider-Man (2000-6-12, PSX - Prototype)";
         const string psxFinal = "Spider-Man (2000-9-1, PSX - Final)";
-        const string dcPrototype = "Spider-Man (2001-2-14, DC - Prototype)";
-        const string windowsFinal = "Spider-Man (2001-9-17, PC - Final)";
+        const string dcPrototype = "Spider-Man (2001-1-16, DC - Prototype)";
+        const string windowsFinal = "Spider-Man (2001-8-20, PC - Final)";
         var candidates = Directory.EnumerateDirectories(paths.SampleBuildsDir!)
             .Where(build =>
             {

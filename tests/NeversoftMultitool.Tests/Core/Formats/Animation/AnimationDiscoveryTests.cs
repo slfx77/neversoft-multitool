@@ -276,8 +276,8 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
     }
 
     [Theory]
-    [InlineData("Apocalypse (1998-11-17, PSX - Final)", "bruce.psx", 19)]
-    [InlineData("Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)", "hawk.psx", 63)]
+    [InlineData("Apocalypse (1998-10-13, PSX - Final)", "bruce.psx", 19)]
+    [InlineData("Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)", "hawk.psx", 63)]
     public void FindForCharacter_FromWad_DiscoversFlatSuperAnimations(
         string buildName,
         string characterName,
@@ -475,7 +475,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
     [Fact]
     public void ArchiveAssetSource_DisplayName_IncludesEntryDirectory()
     {
-        const string buildName = "Apocalypse (1998-11-17, PSX - Final)";
+        const string buildName = "Apocalypse (1998-10-13, PSX - Final)";
         var wadPath = paths.FindSampleFile(buildName, "CD.WAD");
         Assert.SkipWhen(wadPath == null, "Apocalypse CD.WAD not found in sample builds");
 
@@ -493,7 +493,7 @@ public sealed class AnimationDiscoveryTests(TestPaths paths)
     [CorpusFact]
     public void FindForCharacter_Thps3NestedPre_DerivesUnknownClipBoneCounts()
     {
-        const string buildName = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+        const string buildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
         var wadPath = paths.FindSampleFile(buildName, "SKATE3.WAD");
         Assert.SkipWhen(wadPath == null, "THPS3 SKATE3.WAD not found in sample builds");
 

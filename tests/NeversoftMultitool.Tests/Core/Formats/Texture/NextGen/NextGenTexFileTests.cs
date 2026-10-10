@@ -719,7 +719,7 @@ public class NextGenTexFileTests(TestPaths paths)
             ThawX360,
             "Tony Hawk's Project 8 (2006-11-7, X360 - Final)",
             "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)",
-            "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)",
+            "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)",
             "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)"
         ];
 

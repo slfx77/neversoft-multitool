@@ -14,7 +14,7 @@ public sealed class ThawXenV3MaterialRosettaTests(TestPaths paths)
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
 
     private const string ThawPc =
-        "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+        "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     [CorpusFact]
     public void AllLooseWindowsTwinsAgreeOnProvenMaterialFields()

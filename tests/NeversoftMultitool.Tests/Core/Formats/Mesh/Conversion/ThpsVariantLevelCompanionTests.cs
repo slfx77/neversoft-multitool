@@ -15,7 +15,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
 {
-    private const string Thps1Final = "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+    private const string Thps1Final = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
 
     [Theory]
     // THPS1 final: 8.3-squeezed reduced bank (skmall_o2 was too long).
@@ -106,11 +106,11 @@ public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
     // is now a correct outcome and the assertion is that a NAMED bank exists —
     // a bank we invent for a region that never loads one is the defect this
     // sweep should catch.
-    [InlineData("Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)", 4)]
+    [InlineData("Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)", 4)]
     [InlineData(Thps1Final, 11)]
     [InlineData("Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)", 1)]
     [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", 21)]
-    [InlineData("Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)", 10)]
+    [InlineData("Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)", 10)]
     public void Companions_ThpsVariantSweep_ResolvesEveryShippedVariant(
         string buildName,
         int expectedVariants)
@@ -166,7 +166,7 @@ public sealed class ThpsVariantLevelCompanionTests(TestPaths paths)
             "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)" => ["skmar_2"],
             "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)" =>
                 ["skbul_2", "skdown_2", "skdown_h", "skmar_2", "skven_2"],
-            "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)" =>
+            "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)" =>
                 ["skbul_2", "skmar_2", "skven_2"],
             // The 1999-4-9 prototype predates the reduced two-player banks: all
             // four of its variants run the one-player AUTOEXEC bank.

@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class PsxBlendColourPulseTests
 {
-    private const string ProtoBuild = "Spider-Man (2000-2-18, PSX - Prototype)";
+    private const string ProtoBuild = "Spider-Man (1999-12-15, PSX - Prototype)";
     private const string FinalBuild = "Spider-Man (2000-9-1, PSX - Final)";
 
     private const string PulseInspectionScript = """

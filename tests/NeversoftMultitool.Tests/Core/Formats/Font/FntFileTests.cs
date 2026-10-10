@@ -37,7 +37,7 @@ public sealed class FntFileTests(TestPaths paths)
 {
     private const string Thps2Retail = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
     private const string Thps2Proto = "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)";
-    private const string Thps2Dreamcast = "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)";
+    private const string Thps2Dreamcast = "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)";
 
     [Fact]
     public void SyntheticPalettedFont_ParsesEveryStoredField()

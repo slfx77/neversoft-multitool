@@ -5,12 +5,12 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 
 public sealed class PsxFormatRevisionCrossGameTests(TestPaths paths)
 {
-    private const string Thps1ProtoBuild = "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)";
-    private const string Thps1FinalBuild = "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+    private const string Thps1ProtoBuild = "Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)";
+    private const string Thps1FinalBuild = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
     private const string Thps2ProtoBuild = "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)";
     private const string Thps2FinalBuild = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
     private const string EnterElectroFinalBuild = "Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)";
-    private const string SpiderManDcProtoBuild = "Spider-Man (2001-2-14, DC - Prototype)";
+    private const string SpiderManDcProtoBuild = "Spider-Man (2001-1-16, DC - Prototype)";
 
     [CorpusTheory]
     [InlineData(

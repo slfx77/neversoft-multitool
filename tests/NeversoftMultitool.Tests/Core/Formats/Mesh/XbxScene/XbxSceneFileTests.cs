@@ -4,7 +4,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.XbxScene;
 
 public sealed class XbxSceneFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+    private const string BuildName = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     // â”€â”€ IsXbxScene â”€â”€
 

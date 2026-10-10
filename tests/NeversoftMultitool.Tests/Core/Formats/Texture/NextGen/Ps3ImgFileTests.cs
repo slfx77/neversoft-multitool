@@ -11,7 +11,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.NextGen;
 public sealed class Ps3ImgFileTests(TestPaths paths)
 {
     private const string Project8Build =
-        "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+        "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
 
     private const string ProvingGroundBuild =
         "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";

@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class PsxSplineClawLocatorTests(TestPaths paths)
 {
     private const string FinalBuild = "Spider-Man (2000-9-1, PSX - Final)";
-    private const string PrototypeBuild = "Spider-Man (2000-2-18, PSX - Prototype)";
+    private const string PrototypeBuild = "Spider-Man (1999-12-15, PSX - Prototype)";
 
     [CorpusFact]
     public void Locate_RetailDocock_PrefersUniqueSelfContainedStructuralKit()

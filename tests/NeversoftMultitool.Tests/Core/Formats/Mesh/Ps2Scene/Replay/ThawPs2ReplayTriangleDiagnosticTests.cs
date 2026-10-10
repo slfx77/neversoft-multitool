@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Ps2Scene.Replay;
 public sealed class ThawPs2ReplayTriangleDiagnosticTests(TestPaths paths)
 {
     private const string ThawPs2Build = "Tony Hawk's American Wasteland (2005-8-22, PS2 - Final)";
-    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string ThawPcBuild = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     [CorpusTheory]
     [InlineData("skater_lasek", 3070)]

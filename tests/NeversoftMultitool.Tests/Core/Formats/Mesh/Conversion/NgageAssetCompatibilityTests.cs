@@ -309,7 +309,7 @@ public sealed class NgageAssetCompatibilityTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData("Tony Hawk's Pro Skater (1999-9-29, PSX - Final)", 9)]
+    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", 9)]
     [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", 25)]
     public void NativeSkyProfile_DoesNotChangeMainPs1FinalScenes(string build, int expectedFiles)
     {

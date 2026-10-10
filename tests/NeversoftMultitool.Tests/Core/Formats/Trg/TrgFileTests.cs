@@ -7,9 +7,9 @@ namespace NeversoftMultitool.Tests.Core.Formats.Trg;
 
 public class TrgFileTests(TestPaths paths)
 {
-    private const string ApocalypseFinalBuild = "Apocalypse (1998-11-17, PSX - Final)";
+    private const string ApocalypseFinalBuild = "Apocalypse (1998-10-13, PSX - Final)";
     private const string SpiderManFinalBuild = "Spider-Man (2000-9-1, PSX - Final)";
-    private const string Thps1FinalBuild = "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+    private const string Thps1FinalBuild = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
 
     private string? FindTrgFile(string buildName, string fileName)
     {

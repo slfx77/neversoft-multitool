@@ -10,8 +10,8 @@ public class CutArchiveTests(TestPaths paths)
 {
     private const string ThugPs2Build = "Tony Hawk's Underground (2003-10-2, PS2 - Final)";
     private const string Thug2Ps2Build = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
-    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
-    private const string Thug2WindowsBuild = "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
+    private const string Thug2XboxBuild = "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
+    private const string Thug2WindowsBuild = "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
 
     private const uint ExtQb = 0x2BBEA5C3;
     private const uint ExtCif = 0x5AC14717;

@@ -10,7 +10,7 @@ public sealed class PsxPlacedCoplanarOverlayResolverTests(
     TestPaths paths,
     ITestOutputHelper output)
 {
-    private const string Thps1Final = "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+    private const string Thps1Final = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
     private const uint SchoolOuterWall05 = 0x8D4A74FF;
     private const uint ObjGymDoor = 0xFA591A6B;
 

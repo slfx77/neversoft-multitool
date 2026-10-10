@@ -8,7 +8,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class LatePlatformAudioTests(TestPaths paths)
 {
-    private const string Project8Ps3 = "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+    private const string Project8Ps3 = "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
     private const string ProvingGroundPs3 = "Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)";
     private const string Project8Xen = "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
     private const string ProvingGroundXen = "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)";

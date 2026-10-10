@@ -453,7 +453,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         "Veh_ElephantTruck_Gate.geom.ps2",
         ModelSourceKind.Ps2Geom)]
     [InlineData(
-        "Tony Hawks Underground 2 (2004-10-4, Windows - Final)",
+        "Tony Hawk's Underground 2 (2004-10-5, PC - Final)",
         "AP.scn.xbx",
         ModelSourceKind.XbxScene)]
     [InlineData(
@@ -461,7 +461,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
         "Alcscn.dat",
         ModelSourceKind.XbxScene)]
     [InlineData(
-        "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)",
+        "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)",
         "skhvn.DDM",
         ModelSourceKind.Ddm)]
     public void Parser_RealExactStemPair_ComposesAndExportsGlb(
@@ -517,7 +517,7 @@ public sealed class CollisionOverlayResolverTests(TestPaths paths)
     {
         Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample/Builds is not available");
         const string buildName =
-            "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
+            "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)";
         var buildRoot = Path.Combine(paths.SampleBuildsDir!, buildName);
         Assert.SkipWhen(!Directory.Exists(buildRoot), "THPS2X final build is not available");
 

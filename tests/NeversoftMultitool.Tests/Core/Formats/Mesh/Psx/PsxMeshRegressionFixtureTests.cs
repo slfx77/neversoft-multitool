@@ -10,8 +10,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
 {
     private const string SpiderManBuild = "Spider-Man (2000-9-1, PSX - Final)";
-    private const string Thps1ProtoBuild = "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)";
-    private const string ApocalypseBuild = "Apocalypse (1998-11-17, PSX - Final)";
+    private const string Thps1ProtoBuild = "Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)";
+    private const string ApocalypseBuild = "Apocalypse (1998-10-13, PSX - Final)";
     private const string Thps2ProtoBuild = "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)";
 
     // Baselines re-locked 2026-07-10: these fixtures silently SKIPPED for a
@@ -32,7 +32,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         new()
         {
             {
-                @"Apocalypse (1998-11-17, PSX - Final)\CD\bruce.psx",
+                @"Apocalypse (1998-10-13, PSX - Final)\CD\bruce.psx",
                 0x0003, false, 15, 15, 329, 278, 74, 76, 474,
                 "8ad98c736b64e3bb8bc887ad07b8c334020dd641e00b8b527f82e7a3dc4c09dc"
             },
@@ -42,12 +42,12 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
                 "83e69c7184c26ad7837da6b74bb47339edaf10e05e2aabbe6d81edd201240516"
             },
             {
-                @"Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)\HAWK2.PSX",
+                @"Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)\HAWK2.PSX",
                 0x0004, true, 19, 19, 402, 376, 79, 85, 573,
                 "1c2156df7c54f8d72b3f0e48bfd9f697d0235a9f0daad1e50b841f4dc15af238"
             },
             {
-                @"Spider-Man (2001-2-14, DC - Prototype)\BLACKCAT.PSX",
+                @"Spider-Man (2001-1-16, DC - Prototype)\BLACKCAT.PSX",
                 0x0006, true, 18, 18, 762, 1151, 96, 103, 1303,
                 "f1cd1d144faf455b6ed73c04752c691d4afef9aa39896e6b8742539eb5561745"
             }
@@ -55,10 +55,10 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
 
     public static TheoryData<string> LockedCharacterFixturePaths =>
         [
-            @"Apocalypse (1998-11-17, PSX - Final)\CD\bruce.psx",
+            @"Apocalypse (1998-10-13, PSX - Final)\CD\bruce.psx",
             @"Spider-Man (2000-9-1, PSX - Final)\CD\blackcat.psx",
-            @"Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)\HAWK2.PSX",
-            @"Spider-Man (2001-2-14, DC - Prototype)\BLACKCAT.PSX"
+            @"Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)\HAWK2.PSX",
+            @"Spider-Man (2001-1-16, DC - Prototype)\BLACKCAT.PSX"
        ];
 
     // Accepted faces sit below the raw record count since the universal b7
@@ -72,7 +72,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
                 0x0004, 138, 3883, 2834, 2871, 5162
             },
             {
-                @"Spider-Man (2001-2-14, DC - Prototype)\L1A1_G.PSX",
+                @"Spider-Man (2001-1-16, DC - Prototype)\L1A1_G.PSX",
                 0x0006, 137, 3861, 2838, 2875, 5176
             }
         };
@@ -107,16 +107,16 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
 
     [CorpusTheory]
     [InlineData(
-        @"Apocalypse (1998-11-17, PSX - Final)\CD\bruce.psx",
+        @"Apocalypse (1998-10-13, PSX - Final)\CD\bruce.psx",
         PsxMeshFormatRevision.ApocalypseV3)]
     [InlineData(
         @"Spider-Man (2000-9-1, PSX - Final)\CD\blackcat.psx",
         PsxMeshFormatRevision.NeversoftV4)]
     [InlineData(
-        @"Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)\HAWK2.PSX",
+        @"Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)\HAWK2.PSX",
         PsxMeshFormatRevision.NeversoftV4)]
     [InlineData(
-        @"Spider-Man (2001-2-14, DC - Prototype)\BLACKCAT.PSX",
+        @"Spider-Man (2001-1-16, DC - Prototype)\BLACKCAT.PSX",
         PsxMeshFormatRevision.NeversoftV6)]
     public void Parse_LockedCharacterFixtures_ClassifyMeshRevision(
         string relativePath,
@@ -396,7 +396,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
         var path = RequireSampleBuildFile(
-            @"Spider-Man (2001-9-17, PC - Final)\Setup\data\data\sp_alt01.PSX");
+            @"Spider-Man (2001-8-20, PC - Final)\Setup\data\data\sp_alt01.PSX");
         var psxFile = PsxMeshFile.Parse(path);
         Assert.NotNull(psxFile);
         Assert.Equal((ushort)0x0004, psxFile.Version);
@@ -521,7 +521,7 @@ public sealed class PsxMeshRegressionFixtureTests(TestPaths paths)
         Assert.SkipWhen(!paths.HasSampleBuilds, "Sample builds not available");
 
         var filePath = RequireSampleBuildFile(
-            @"Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)\hawk2.PSX");
+            @"Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)\hawk2.PSX");
         var psxFile = PsxMeshFile.Parse(filePath);
         Assert.NotNull(psxFile);
 

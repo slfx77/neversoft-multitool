@@ -13,7 +13,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
 {
     private const string BuildName = "Spider-Man (2000-9-1, PSX - Final)";
-    private const string PcBuildName = "Spider-Man (2001-9-17, PC - Final)";
+    private const string PcBuildName = "Spider-Man (2001-8-20, PC - Final)";
 
     [CorpusTheory]
     // Re-pinned 2026-07-23: the POWERUP layer adds items.psx pickups
@@ -1057,7 +1057,7 @@ public sealed class SpiderManPsxArchiveMeshRegressionTests(TestPaths paths)
     [Fact]
     public void DreamcastJameson_UsesTheSameRuntimeLightingFaceFlag()
     {
-        const string dreamcastBuild = "Spider-Man (2001-2-14, DC - Prototype)";
+        const string dreamcastBuild = "Spider-Man (2001-1-16, DC - Prototype)";
         var path = paths.FindSampleFile(dreamcastBuild, "jameson.psx");
         Assert.SkipWhen(path == null, "Spider-Man Dreamcast Jameson sample not available");
 

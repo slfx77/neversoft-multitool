@@ -5,7 +5,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
 public sealed class SeqFileValidationTests(TestPaths paths)
 {
-    private const string ApocalypseBuild = "Apocalypse (1998-11-17, PSX - Final)";
+    private const string ApocalypseBuild = "Apocalypse (1998-10-13, PSX - Final)";
 
     [Fact]
     public void Parse_RejectsEveryTruncationOfACompleteMixedEventSong()
@@ -254,9 +254,9 @@ public sealed class SeqFileValidationTests(TestPaths paths)
             [$"{ApocalypseBuild}/CD/sewer.seq"] = "067ECBDA7D0BB4E1F6258A6A11ECB03EB082346545190539797CFB09831775FB",
             [$"{ApocalypseBuild}/CD/warboss.seq"] = "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07",
             [$"{ApocalypseBuild}/CD/warfact.seq"] = "D16C272BC8E91B18E0D1E675AD8A68F467251A3FA4772714D96CAE2FAB4F7669",
-            ["Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)/SKATE.SEQ"] =
+            ["Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)/SKATE.SEQ"] =
                 "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07",
-            ["Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)/skate.seq"] =
+            ["Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)/skate.seq"] =
                 "B3C5B302A821D6E04E2954532F7E01836CC7A1136FD17CBC7391B82BD7BD0C07"
         };
         var found = new HashSet<string>(StringComparer.Ordinal);

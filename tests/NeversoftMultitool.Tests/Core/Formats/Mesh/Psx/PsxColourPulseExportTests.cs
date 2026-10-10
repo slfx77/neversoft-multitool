@@ -15,7 +15,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 /// </summary>
 public class PsxColourPulseExportTests
 {
-    private const string ProtoBuild = "Spider-Man (2000-2-18, PSX - Prototype)";
+    private const string ProtoBuild = "Spider-Man (1999-12-15, PSX - Prototype)";
 
     private readonly TestPaths _paths = new();
 

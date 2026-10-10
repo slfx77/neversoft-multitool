@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.CLI;
 
 public sealed class MeshCommandPspPakTests(TestPaths paths)
 {
-    private const string FinalBuild = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+    private const string FinalBuild = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
 
     [Fact]
     public void Execute_GaragePackageExportsExactlyTwoAuthoredWeightedSkins()

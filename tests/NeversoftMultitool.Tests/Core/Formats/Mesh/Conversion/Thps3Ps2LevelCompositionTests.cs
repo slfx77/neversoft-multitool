@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
 public sealed class Thps3Ps2LevelCompositionTests(TestPaths paths)
 {
-    private const string Build = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+    private const string Build = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     [Fact]
     public void Writer_AppendsMaterialWindowsAndTagsOnlySkyPrimitives()

@@ -13,10 +13,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
 {
     private const string Thug2XboxBuild =
-        "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+        "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     private const string ThawPcBuild =
-        "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+        "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     private const string ThawGcBuild =
         "Tony Hawk's American Wasteland (2005-8-22, GC - Final)";
@@ -25,7 +25,7 @@ public sealed class XbxGeometryWriterSkinTests(TestPaths paths)
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
 
     private const string P8Ps3Build =
-        "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+        "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
 
     private const string NgcBlendInspectionScript = """
                                                     import bpy

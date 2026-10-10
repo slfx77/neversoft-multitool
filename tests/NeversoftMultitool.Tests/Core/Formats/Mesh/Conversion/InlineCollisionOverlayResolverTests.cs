@@ -13,13 +13,13 @@ public sealed class InlineCollisionOverlayResolverTests(TestPaths paths)
         "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
 
     private const string ApocalypsePsxBuild =
-        "Apocalypse (1998-11-17, PSX - Final)";
+        "Apocalypse (1998-10-13, PSX - Final)";
 
     private const string SpiderManDcBuild =
-        "Spider-Man (2001-2-14, DC - Prototype)";
+        "Spider-Man (2001-1-16, DC - Prototype)";
 
     private const string Thps3Ps2Build =
-        "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+        "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     [Fact]
     public void PsxLevelGeometryRole_ComposesInlineCollisionWithoutAnObjectBank()

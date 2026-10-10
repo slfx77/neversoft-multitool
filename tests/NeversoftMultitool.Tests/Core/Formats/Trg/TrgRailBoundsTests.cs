@@ -110,7 +110,7 @@ public sealed class TrgRailBoundsTests(TestPaths paths)
     }
 
     [CorpusTheory]
-    [InlineData("Tony Hawk's Pro Skater (1999-9-29, PSX - Final)", 2301, 0)]
+    [InlineData("Tony Hawk's Pro Skater (1999-8-22, PSX - Final)", 2301, 0)]
     [InlineData("Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)", 9055, 6677)]
     public void Ps1FinalCorporaMatchIndependentNodeExtentsAndCommonFields(string build, int expectedRails,
         int expectedShort)

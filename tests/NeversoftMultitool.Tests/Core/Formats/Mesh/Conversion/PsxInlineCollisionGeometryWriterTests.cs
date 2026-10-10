@@ -10,28 +10,28 @@ public sealed class PsxInlineCollisionGeometryWriterTests(
     TestPaths paths,
     ITestOutputHelper output)
 {
-    private const string ApocalypseBuild = "Apocalypse (1998-11-17, PSX - Final)";
-    private const string SpiderManWindowsBuild = "Spider-Man (2001-9-17, PC - Final)";
+    private const string ApocalypseBuild = "Apocalypse (1998-10-13, PSX - Final)";
+    private const string SpiderManWindowsBuild = "Spider-Man (2001-8-20, PC - Final)";
 
     private static readonly string[] CorpusBuilds =
     [
         ApocalypseBuild,
         "Spider-Man (2000-2-4, PSX - Prototype)",
-        "Spider-Man (2000-2-18, PSX - Prototype)",
+        "Spider-Man (1999-12-15, PSX - Prototype)",
         "Spider-Man (2000-4-29, PSX - Prototype)",
         "Spider-Man (2000-6-12, PSX - Prototype)",
         "Spider-Man (2000-9-1, PSX - Final)",
-        "Spider-Man (2001-2-14, DC - Prototype)",
-        "Spider-Man 2 - Enter Electro (2001-8-14, PSX - Prototype)",
+        "Spider-Man (2001-1-16, DC - Prototype)",
+        "Spider-Man 2 - Enter Electro (2001-8-13, PSX - Prototype)",
         "Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)",
         "Spider-Man 2 - Enter Electro (2001-9-28, PSX - Rev1)",
-        "Tony Hawk's Pro Skater (1999-4-9, PSX - Prototype)",
-        "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)",
+        "Tony Hawk's Pro Skater (1999-1-4, PSX - Prototype)",
+        "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)",
         "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)",
         "Tony Hawk's Pro Skater 2 (2000-5-9, PSX - Demo)",
         "Tony Hawk's Pro Skater 2 (2000-6-2, PSX - Prototype)",
         "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)",
-        "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)",
+        "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)",
         "Tony Hawk's Pro Skater 3 (2001-10-3, PSX - Final)",
         "Tony Hawk's Pro Skater 4 (2002-9-28, PSX - Final)",
         SpiderManWindowsBuild

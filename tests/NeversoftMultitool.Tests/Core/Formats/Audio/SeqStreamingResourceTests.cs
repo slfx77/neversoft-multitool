@@ -179,7 +179,7 @@ public sealed class SeqStreamingResourceTests(TestPaths paths)
     public void CitySong_StreamsFullSeventeenMinuteTimelineWithBoundedManagedAllocation()
     {
         Assert.SkipWhen(paths.SampleBuildsDir == null, "Sample builds unavailable");
-        var directory = Path.Combine(paths.SampleBuildsDir!, "Apocalypse (1998-11-17, PSX - Final)", "CD");
+        var directory = Path.Combine(paths.SampleBuildsDir!, "Apocalypse (1998-10-13, PSX - Final)", "CD");
         var songPath = Path.Combine(directory, "city.seq");
         var bankPath = Path.Combine(directory, "city.vab");
         Assert.SkipWhen(!File.Exists(songPath) || !File.Exists(bankPath), "Exact city song/bank unavailable");

@@ -10,10 +10,10 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class Thug2XbxLevelCompositionTests(TestPaths paths)
 {
     private const string XboxBuild =
-        "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+        "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     private const string WindowsBuild =
-        "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
+        "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
 
     [Fact]
     public void UniqueOwnerSelectionRejectsCaseFoldedAmbiguity()

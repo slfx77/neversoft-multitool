@@ -4,7 +4,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.XbxScene;
 
 public sealed class ThawImgFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string BuildName = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     [Fact]
     public void IsThawImg_EmptyData_ReturnsFalse()

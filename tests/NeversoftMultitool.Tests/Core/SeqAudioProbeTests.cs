@@ -86,8 +86,8 @@ public sealed class SeqAudioProbeTests(TestPaths paths)
     }
 
     [Theory]
-    [InlineData("Apocalypse (1998-11-17, PSX - Final)", "backwall.seq", true)]
-    [InlineData("Spider-Man (2001-2-14, DC - Prototype)", "COST99.SEQ", false)]
+    [InlineData("Apocalypse (1998-10-13, PSX - Final)", "backwall.seq", true)]
+    [InlineData("Spider-Man (2001-1-16, DC - Prototype)", "COST99.SEQ", false)]
     public void ExactRealPsyQAndDreamcastWitnesses_HaveDifferentFolderRoutes(string build, string name, bool supported)
     {
         var input = paths.FindSampleFile(build, name);
