@@ -7,7 +7,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
-  xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+  xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
   xmlns:local="using:NeversoftMultitool"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls">
 
@@ -274,11 +274,6 @@
               <SelectorBarItem x:Name="View2DItem" Text="2D" />
               <SelectorBarItem x:Name="View3DItem" Text="3D" />
             </SelectorBar>
-            <ComboBox x:Name="LayerCombo"
-                      MinWidth="180"
-                      VerticalAlignment="Center"
-                      Visibility="Collapsed"
-                      SelectionChanged="LayerCombo_SelectionChanged"  loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer;ToolTipService.ToolTip=UI.WhichPictureOfTheLevelToShowArtworkIsWhatTheGameDrawsTheCollisionViewsSh" />
           </StackPanel>
 
           <Button
@@ -296,7 +291,9 @@
         </Grid>
 
         <Grid Grid.Row="1">
-          <images:ImagePreviewControl FilteringEnabled="True" x:Name="ImageViewer" Visibility="Collapsed" />
+          <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
+                                  AutomationProperties.AutomationId="Levels.Map.View"
+                                  loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
           <local:ModelViewerControl x:Name="ModelViewer" />
           <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"

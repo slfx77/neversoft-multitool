@@ -10,6 +10,22 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// </summary>
 public sealed class MeshScanSlicingTests
 {
+    /// <summary>Explicit cartridge-level facts do not require a filename to remain exclusive to Levels.</summary>
+    /// <param name="isGbc">Whether the synthesized level belongs to a Game Boy Color cartridge.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnnamedCartridgeLevelsRetainExplicitClassification(bool isGbc)
+    {
+        var facts = default(MeshLevelFacts) with { IsGbcLevel = isGbc, IsNdsLevel = !isGbc };
+        var original = facts;
+
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.All, facts));
+        Assert.True(MeshScanSlicing.Includes(MeshScanSlice.Levels, facts));
+        Assert.False(MeshScanSlicing.Includes(MeshScanSlice.Models, facts));
+        Assert.Equal(original, facts);
+    }
+
     private static readonly MeshLevelFacts[] Scan =
     [
         Facts("l1a1_g.psx"), // level  (PSX _g)
