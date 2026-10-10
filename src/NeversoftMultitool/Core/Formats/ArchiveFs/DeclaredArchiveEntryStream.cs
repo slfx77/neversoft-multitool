@@ -1,9 +1,10 @@
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
-/// <summary>Admits exactly the declared PKR decoded bytes and eagerly rejects a short or longer codec output.</summary>
-/// <param name="decoded">The borrowed zlib cursor; its lifetime belongs to the snapshot factory.</param>
+/// <summary>Admits exactly the declared decoded bytes and eagerly rejects a short or longer codec output.</summary>
+/// <param name="decoded">The borrowed codec cursor; its lifetime belongs to the snapshot factory.</param>
 /// <param name="declaredLength">The nonnegative exact decoded extent.</param>
-internal sealed class DeclaredPkrEntryStream(Stream decoded, long declaredLength) : Stream
+/// <param name="formatName">The original diagnostic label, PKR or ZIP; DTRZ uses the existing ZIP label.</param>
+internal sealed class DeclaredArchiveEntryStream(Stream decoded, long declaredLength, string formatName) : Stream
 {
     private readonly long _declaredLength = declaredLength;
     private long _remaining = declaredLength;
@@ -57,7 +58,7 @@ internal sealed class DeclaredPkrEntryStream(Stream decoded, long declaredLength
             if (decoded.ReadByte() != -1)
             {
                 throw new InvalidDataException(
-                    $"Decompressed PKR entry exceeds its declared size of {_declaredLength} bytes.");
+                    $"Decompressed {formatName} entry exceeds its declared size of {_declaredLength} bytes.");
             }
 
             return 0;
@@ -67,7 +68,7 @@ internal sealed class DeclaredPkrEntryStream(Stream decoded, long declaredLength
         if (read == 0)
         {
             throw new InvalidDataException(
-                $"Decompressed PKR entry is shorter than its declared size of {_declaredLength} bytes.",
+                $"Decompressed {formatName} entry is shorter than its declared size of {_declaredLength} bytes.",
                 new EndOfStreamException());
         }
 

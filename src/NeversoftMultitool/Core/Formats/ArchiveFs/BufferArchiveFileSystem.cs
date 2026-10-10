@@ -45,19 +45,19 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         return ArchiveEntryDecoder.Decode(Type, entry, stored);
     }
 
-    /// <summary>Prepares compressed PKR entries through the existing bounded snapshot, retaining other byte-reader fallbacks.</summary>
+    /// <summary>Prepares compressed PKR, ZIP and DTRZ entries through bounded snapshots; raw and other codec fallbacks stay unchanged.</summary>
     /// <param name="entry">The exact original table occurrence, without another name lookup.</param>
     /// <param name="cancellationToken">Cancels preparation; subsequent reads accept their own token.</param>
-    /// <returns>An independent caller-disposed cursor; a PKR cursor owns only its decoded temporary snapshot.</returns>
+    /// <returns>An independent caller-disposed cursor; a compressed snapshot cursor owns only its decoded temporary file.</returns>
     /// <exception cref="InvalidDataException">The existing range, codec, or declared decoded-size validation fails.</exception>
     /// <exception cref="OperationCanceledException">Opening is canceled.</exception>
-    /// <remarks>The borrowed container array is retained only during PKR snapshot preparation. Required container
+    /// <remarks>The borrowed container array is retained only during snapshot preparation. Required container
     /// and index memory, weak-reference reloads, other codecs, raw-entry behavior, and byte-array APIs are unchanged.
     /// The caller still retains the archive/source lease; this method neither acquires nor disposes that owner.</remarks>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Type != ArchiveAssetType.Pkr || !entry.IsCompressed)
+        if (!entry.IsCompressed || Type is not (ArchiveAssetType.Pkr or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz))
         {
             return base.OpenRead(entry, cancellationToken);
         }
@@ -65,7 +65,9 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         var (source, position, storedSize) = ResolveStoredRange(entry);
         cancellationToken.ThrowIfCancellationRequested();
         using var stored = new BorrowedMemoryReadStream(source.AsMemory(position, storedSize));
-        return PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken);
+        return Type == ArchiveAssetType.Pkr
+            ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
+            : DeflateEntrySnapshot.Open(stored, entry.Size, cancellationToken);
     }
 
     /// <summary>Resolves the original integer-sized range without copying its bytes or changing companion precedence.</summary>
