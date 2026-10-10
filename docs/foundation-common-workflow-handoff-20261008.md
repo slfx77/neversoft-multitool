@@ -8,6 +8,12 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**Late native final-decline preparation (October 10):** NMT `b5230add`, clean exact Shared `3a0ea1e2`; canonical `1f9b8f5a`. Full Shared 511/0; NMT initial Full988/0, final App-only 335/0 with six unchanged references; 35 actual windowless request/ownership checks passed, normal exit and release. Shared retains the exact original input through decoded decline and optional application preparation; NativeMediaSession remains the playback owner. NMT qualifies only sole enabled observed A/V occurrences using strict original/output inventories and native output admission. Missing observations, disabled kinds and ambiguous inventories remain refused. Native late events, actual NMT conversion/playback, clock restoration and consumer retirement remain open. [Receipt](../../Multitool.Shared/docs/validation/nmt-late-native-recovery-20261010.md).
+
+## Historical component checkpoints
+
+The following results and next steps describe their recorded source; they are not competing current plans.
+
 **NMT bounded PRE browsing (October 10):** `57cba4f6`, exact clean Shared `82fec37a`.
 Canonical Shared `540a0c77` supplies bounded generated snapshots; Full 326/0 and 21 focused passes.
 NMT Full portable 1362/0, Windows 979/0 and 134 focused passes; no introduced scoped findings.
