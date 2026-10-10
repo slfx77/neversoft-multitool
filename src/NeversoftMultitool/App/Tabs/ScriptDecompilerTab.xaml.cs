@@ -8,7 +8,9 @@ using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
+using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
 namespace NeversoftMultitool;
 
@@ -29,8 +31,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private Task _scanTask = Task.CompletedTask;
     private Task? _resetTask;
     private bool _sourceReady;
-    private readonly ObservableCollection<IListEntry> _items = [];
+    private readonly BrowserFilterController<IListEntry> _fileFilter = new(FileSearchFields);
+    private readonly BrowserFilterController<IListEntry> _nodeFilter = new(NodeSearchFields);
     private readonly ObservableCollection<IListEntry> _nodeItems = [];
+    private ScriptFileEntry? _focusedFile;
+    private IListEntry? _focusedNode;
+    private LocalizationController? _searchLocalization;
+    private bool _restoringFileSelection;
+    private bool _restoringNodeSelection;
+    private bool _fileFilterDisposed;
+    private bool _nodeFilterDisposed;
+    private long _navigationRevision;
     private readonly List<IListEntry> _parentFiles = [];
     private bool _disposed;
     private CancellationTokenSource? _loadCts;
@@ -54,8 +65,16 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 ExportProgress.Visibility = Visibility.Visible;
                 ExportProgress.Value = progress;
             });
-        FilesListView.ItemsSource = _items;
-        NodesListView.ItemsSource = _nodeItems;
+        SharedTable.SetHeader(FileTableHost, FileColumnHeader);
+        SharedTable.SetItemsView(FileTableHost, FilesListView);
+        SharedTable.SetSource(FileTableHost, _fileFilter.VisibleItems);
+        SharedTable.SetProjectionChangedHandler(FileTableHost, RestoreFileFocus);
+        SharedTable.SetHeader(NodeTableHost, NodeColumnHeader);
+        SharedTable.SetItemsView(NodeTableHost, NodesListView);
+        SharedTable.SetSource(NodeTableHost, _nodeFilter.VisibleItems);
+        SharedTable.SetProjectionChangedHandler(NodeTableHost, RestoreNodeFocus);
+        FilesSearchToolbar.SearchChanged += FilesSearchChanged;
+        NodesSearchToolbar.SearchChanged += NodesSearchChanged;
         DetailsPane.SetPresentationActive(false);
         _presentationActivity = new PresentationActivity(this,
             () => DetailsPane.SetPresentationActive(false),
@@ -71,6 +90,111 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         // Status follows identity and lifetime so canceled work can still report its terminal result.
         _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
         _paneStatus ??= _status;
+        ConfigureSearch(status.Localization);
+    }
+
+    /// <summary>Initializes retained shared search controls once using the existing window language owner.</summary>
+    /// <param name="localization">The borrowed controller already supplied with the pane's status scope.</param>
+    /// <exception cref="InvalidOperationException">Another window attempts to rebind the search controls.</exception>
+    private void ConfigureSearch(LocalizationController localization)
+    {
+        if (_searchLocalization is not null)
+        {
+            if (!ReferenceEquals(_searchLocalization, localization))
+            {
+                throw new InvalidOperationException("The script searches already belong to another window.");
+            }
+            return;
+        }
+        FilesSearchToolbar.InitializeSearch(localization);
+        NodesSearchToolbar.InitializeSearch(localization);
+        _searchLocalization = localization;
+    }
+
+    /// <summary>Provides cached file-table metadata without parsing source bytes or altering export membership.</summary>
+    /// <param name="entry">An original source-qualified file row.</param>
+    /// <returns>The current finite searchable display fields, including the full source path.</returns>
+    private static string?[] FileSearchFields(IListEntry entry)
+    {
+        return entry switch
+        {
+            TrgFileEntry trg => [trg.FileName, trg.FilePath, trg.VersionDisplay, trg.NodeCountDisplay],
+            QbFileEntry qb => [qb.FileName, qb.FilePath, qb.VersionDisplay, qb.NodeCountDisplay],
+            _ => Array.Empty<string?>()
+        };
+    }
+
+    /// <summary>Provides original node indices, kinds, and summaries without decompiling documents.</summary>
+    /// <param name="entry">An original node row in parser occurrence order.</param>
+    /// <returns>The existing finite display fields, preserving their original identifiers.</returns>
+    private static string?[] NodeSearchFields(IListEntry entry)
+    {
+        return entry switch
+        {
+            TrgNodeEntry trg => [trg.IndexDisplay, trg.TypeDisplay, trg.SummaryDisplay],
+            QbItemEntry qb => [qb.IndexDisplay, qb.TypeDisplay, qb.SummaryDisplay],
+            _ => Array.Empty<string?>()
+        };
+    }
+
+    /// <summary>Changes file visibility without clearing an independently retained detail or export input.</summary>
+    /// <param name="sender">The retained shared file-search toolbar.</param>
+    /// <param name="args">The query-change notification.</param>
+    private void FilesSearchChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            _fileFilter.SetFilter(FilesSearchToolbar.Query);
+        }
+    }
+
+    /// <summary>Changes node visibility without changing original node indices or the displayed detail.</summary>
+    /// <param name="sender">The retained shared node-search toolbar.</param>
+    /// <param name="args">The query-change notification.</param>
+    private void NodesSearchChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            _nodeFilter.SetFilter(NodesSearchToolbar.Query);
+        }
+    }
+
+    /// <summary>Restores a visible original file focus after shared sorting or filtering without decoding it again.</summary>
+    private void RestoreFileFocus()
+    {
+        if (_disposed || _source is not { } source || !IsCurrent(source) || _focusedFile is not IListEntry row ||
+            !_fileFilter.VisibleItems.Contains(row) || !FilesListView.Items.Contains(row))
+        {
+            return;
+        }
+        _restoringFileSelection = true;
+        try
+        {
+            FilesListView.SelectedItem = row;
+        }
+        finally
+        {
+            _restoringFileSelection = false;
+        }
+    }
+
+    /// <summary>Restores a visible original node focus after projection without replaying its detail preparation.</summary>
+    private void RestoreNodeFocus()
+    {
+        if (_disposed || _source is not { } source || !IsCurrent(source) || _focusedNode is not { } row ||
+            !_nodeFilter.VisibleItems.Contains(row) || !NodesListView.Items.Contains(row))
+        {
+            return;
+        }
+        _restoringNodeSelection = true;
+        try
+        {
+            NodesListView.SelectedItem = row;
+        }
+        finally
+        {
+            _restoringNodeSelection = false;
+        }
     }
 
     /// <summary>Shares one retirement across overlapping source replacement requests.</summary>
@@ -98,6 +222,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _source = null;
         _sourceReady = false;
         _nodeListRequestId++;
+        _navigationRevision++;
         List<Exception> failures = [];
         try
         {
@@ -108,9 +233,20 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
         catch (Exception error) { failures.Add(error); }
         var detailDrain = details?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-        ClearDetail();
-        _items.Clear();
+        // Invalidate logical focus before collection resets raise native selection notifications.
+        _focusedFile = null;
+        _focusedNode = null;
+        try { ClearDetail(); }
+        catch (Exception error) { failures.Add(error); }
         _parentFiles.Clear();
+        try
+        {
+            if (!_fileFilterDisposed)
+            {
+                _fileFilter.ReplaceItems([]);
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
         ExportProgress.Visibility = Visibility.Collapsed;
         UpdateUiState();
         try { await Task.WhenAll(_scanTask, detailDrain); }
@@ -120,10 +256,15 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             cancellation?.Dispose();
             _scanTask = Task.CompletedTask;
         }
-        foreach (var owner in _retiredSources.ToArray())
+        // Failed projection clearance keeps source owners reachable until a later retirement attempt.
+        if ((_fileFilterDisposed || _fileFilter.SourceCount == 0) &&
+            (_nodeFilterDisposed || _nodeFilter.SourceCount == 0))
         {
-            try { await owner.DisposeAsync(); _retiredSources.Remove(owner); }
-            catch (Exception error) { failures.Add(error); }
+            foreach (var owner in _retiredSources.ToArray())
+            {
+                try { await owner.DisposeAsync(); _retiredSources.Remove(owner); }
+                catch (Exception error) { failures.Add(error); }
+            }
         }
         if (failures.Count > 0)
         {
@@ -159,6 +300,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         _disposed = true;
+        FilesSearchToolbar.SearchChanged -= FilesSearchChanged;
+        NodesSearchToolbar.SearchChanged -= NodesSearchChanged;
+        SharedTable.SetProjectionChangedHandler(FileTableHost, null);
+        SharedTable.SetProjectionChangedHandler(NodeTableHost, null);
         var exportDrain = _exporter.DisposeAsync();
         List<Exception> failures = [];
         try { await ResetExploreAsync(); }
@@ -167,6 +312,38 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         catch (Exception error) { failures.Add(error); }
         try { _presentationActivity.Dispose(); DetailsPane.Dispose(); }
         catch (Exception error) { failures.Add(error); }
+        try { await FilesSearchToolbar.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { await NodesSearchToolbar.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try
+        {
+            if (!_fileFilterDisposed)
+            {
+                if (_fileFilter.IsUpdating)
+                {
+                    throw new InvalidOperationException("The script file filter is still updating.");
+                }
+                // Dispose commits before collection notifications, which may independently fail.
+                _fileFilterDisposed = true;
+                _fileFilter.Dispose();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try
+        {
+            if (!_nodeFilterDisposed)
+            {
+                if (_nodeFilter.IsUpdating)
+                {
+                    throw new InvalidOperationException("The script node filter is still updating.");
+                }
+                _nodeFilterDisposed = true;
+                _nodeFilter.Dispose();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        _searchLocalization = null;
         if (failures.Count == 0)
         {
             completion.TrySetResult();
@@ -216,7 +393,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 status?.SetStatusResource("Status.ScriptFileUnavailable", Path.GetFileName(path));
                 return;
             }
-            FilesListView.SelectedItem = entry;
+            await SelectScriptFileAsync(entry);
             status?.SetStatusResource("Status.ScriptFileLoaded", Path.GetFileName(path));
         }
         catch (Exception error)
@@ -355,9 +532,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         foreach (var entry in entries)
         {
             _parentFiles.Add(entry);
-            _items.Add(entry);
         }
 
+        _fileFilter.ReplaceItems(_parentFiles);
         UpdateUiState();
     }
 
@@ -454,18 +631,44 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     // File selection populates the node list; node selection populates details.
 
-    /// <summary>Prepares one file's child list at a time and rejects obsolete selections and sources.</summary>
+    /// <summary>Admits an actual user-selected file while ignoring shared projection and selection restoration.</summary>
+    /// <param name="sender">The retained native file view.</param>
+    /// <param name="e">The native selection notification.</param>
     private async void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_source is not { } source || !IsCurrent(source) || _details is not { } details)
+        if (_disposed || _restoringFileSelection || _fileFilter.IsUpdating || SharedTable.GetIsUpdating(FileTableHost) ||
+            FilesListView.SelectedItem is not ScriptFileEntry selected || ReferenceEquals(_focusedFile, selected))
         {
             return;
         }
-        var selected = FilesListView.SelectedItem;
+        await SelectScriptFileAsync(selected);
+    }
+
+    /// <summary>Focuses an original file, including an explicitly opened hidden row, without rewriting the query.</summary>
+    /// <param name="selected">The original file belonging to the current source, independent of visible sorting.</param>
+    /// <returns>Completion after current file rows and details are prepared or the existing request becomes obsolete.</returns>
+    /// <remarks>Refocusing the same file restores native selection only when visible; it never replays detail decoding.</remarks>
+    private async Task SelectScriptFileAsync(ScriptFileEntry selected)
+    {
+        if (_source is not { } source || !IsCurrent(source) || _details is not { } details ||
+            !_parentFiles.Any(candidate => ReferenceEquals(candidate, selected)))
+        {
+            return;
+        }
+        _navigationRevision++;
+        if (ReferenceEquals(_focusedFile, selected))
+        {
+            RestoreFileFocus();
+            return;
+        }
+        _focusedFile = selected;
+        _focusedNode = null;
+        RestoreFileFocus();
         _documentAdapter = null;
         var requestId = ++_nodeListRequestId;
         var status = _status?.WithStatusAuthority(() => IsCurrent(source) && requestId == _nodeListRequestId, token: CancellationToken.None);
         _nodeItems.Clear();
+        _nodeFilter.ReplaceItems([]);
         LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
         if (selected is not (TrgFileEntry or QbFileEntry))
@@ -477,10 +680,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         ShowDetailStatus("Script.Detail.Loading");
         try
         {
-            await details.RunAsync(token => PrepareFileRows((ScriptFileEntry)selected, source.Snapshot, token), result =>
+            await details.RunAsync(token => PrepareFileRows(selected, source.Snapshot, token), result =>
             {
                 if (!IsCurrent(source) || requestId != _nodeListRequestId ||
-                    !ReferenceEquals(FilesListView.SelectedItem, selected))
+                    !ReferenceEquals(_focusedFile, selected))
                 {
                     return;
                 }
@@ -492,25 +695,27 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 {
                     RefreshQbDisplay(qb);
                 }
+                _fileFilter.SetFilter(FilesSearchToolbar.Query);
                 foreach (var child in result.Children)
                 {
                     _nodeItems.Add(child);
                 }
+                _nodeFilter.ReplaceItems(_nodeItems);
                 _documentAdapter = result.Adapter;
                 LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty,
                     result.Children.Count > 0 ? "Script.Detail.SelectFile" : "Script.Detail.EmptyNodes");
                 NodesPlaceholderText.Visibility = result.Children.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             }, source.Snapshot.CancellationToken);
             if (!IsCurrent(source) || requestId != _nodeListRequestId ||
-                !ReferenceEquals(FilesListView.SelectedItem, selected) || _documentAdapter is not { } adapter)
+                !ReferenceEquals(_focusedFile, selected) || _documentAdapter is not { } adapter)
             {
                 return;
             }
             // Publish parsed rows first: a full-file decompilation failure must not hide inspectable items.
-            await details.RunAsync(token => adapter.CreateFileDocument(((ScriptFileEntry)selected).FileName, token), document =>
+            await details.RunAsync(token => adapter.CreateFileDocument(selected.FileName, token), document =>
             {
                 if (IsCurrent(source) && requestId == _nodeListRequestId &&
-                    ReferenceEquals(_documentAdapter, adapter) && ReferenceEquals(FilesListView.SelectedItem, selected))
+                    ReferenceEquals(_documentAdapter, adapter) && ReferenceEquals(_focusedFile, selected))
                 {
                     ShowDetailDocument(document, source);
                 }
@@ -530,16 +735,23 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private async void NodesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_source is not { } source || !IsCurrent(source) || _details is not { } details ||
-            _documentAdapter is not { } adapter)
+            _documentAdapter is not { } adapter || _restoringNodeSelection || _nodeFilter.IsUpdating ||
+            SharedTable.GetIsUpdating(NodeTableHost) || NodesListView.SelectedItem is not IListEntry selected ||
+            !_nodeItems.Contains(selected))
         {
             return;
         }
-        var selected = NodesListView.SelectedItem;
         var index = selected switch { TrgNodeEntry trg => trg.NodeIndex, QbItemEntry qb => qb.ItemIndex, _ => -1 };
         if (index < 0)
         {
             return;
         }
+        _navigationRevision++;
+        if (ReferenceEquals(_focusedNode, selected))
+        {
+            return;
+        }
+        _focusedNode = selected;
         var requestId = ++_nodeListRequestId;
         ShowDetailStatus("Script.Detail.Loading");
         try
@@ -547,7 +759,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             await details.RunAsync(token => adapter.CreateItemDocument(index, token), document =>
             {
                 if (IsCurrent(source) && requestId == _nodeListRequestId &&
-                    ReferenceEquals(_documentAdapter, adapter) && ReferenceEquals(NodesListView.SelectedItem, selected))
+                    ReferenceEquals(_documentAdapter, adapter) && ReferenceEquals(_focusedNode, selected))
                 {
                     ShowDetailDocument(document, source);
                 }
@@ -623,6 +835,31 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             return;
         }
         var row = _nodeItems[index];
+        var revision = ++_navigationRevision;
+        if (!_nodeFilter.VisibleItems.Contains(row))
+        {
+            // Reference navigation reveals the original occurrence, never a projected row index.
+            NodesSearchToolbar.Query = string.Empty;
+            DispatcherQueue.TryEnqueue(() => CompleteScriptNavigation(row, source, adapter, revision));
+            return;
+        }
+        CompleteScriptNavigation(row, source, adapter, revision);
+    }
+
+    /// <summary>Selects a revealed original row only while its source and adapter still belong to this pane.</summary>
+    /// <param name="row">The original node row, independent of filtered or sorted display order.</param>
+    /// <param name="source">The exact owner captured by the validated navigation request.</param>
+    /// <param name="adapter">The original detail binding that resolved the target.</param>
+    /// <param name="revision">The admitted navigation request, invalidated by newer file or node gestures.</param>
+    private void CompleteScriptNavigation(IListEntry row, ExploreSourceLifetime source, ScriptDocumentAdapter adapter,
+        long revision)
+    {
+        if (revision != _navigationRevision || !_presentationActivity.IsActive || !IsCurrent(source) ||
+            !ReferenceEquals(_documentAdapter, adapter) ||
+            !_nodeFilter.VisibleItems.Contains(row) || !NodesListView.Items.Contains(row))
+        {
+            return;
+        }
         NodesListView.SelectedItem = row;
         NodesListView.ScrollIntoView(row);
         NodesListView.Focus(FocusState.Programmatic);
@@ -703,7 +940,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     {
         _nodeListRequestId++;
         _documentAdapter = null;
+        _focusedNode = null;
         _nodeItems.Clear();
+        if (!_nodeFilterDisposed)
+        {
+            _nodeFilter.ReplaceItems([]);
+        }
         LiveText.Bind(NodesPlaceholderText, TextBlock.TextProperty, "Script.Detail.SelectFile");
         NodesPlaceholderText.Visibility = Visibility.Visible;
         ShowDetailStatus("UI.ClickOnAnEntryToPreview");

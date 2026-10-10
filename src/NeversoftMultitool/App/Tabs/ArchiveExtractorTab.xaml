@@ -5,7 +5,8 @@
   xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-  xmlns:local="using:NeversoftMultitool">
+  xmlns:local="using:NeversoftMultitool"
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -71,15 +72,18 @@
       VerticalAlignment="Stretch"
       Style="{StaticResource CardBorderStyle}"
       Visibility="Collapsed">
-      <Grid VerticalAlignment="Stretch"
+      <Grid x:Name="FileTableHost" VerticalAlignment="Stretch"
             local:FileTableBehavior.IsEnabled="True">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <browsing:BrowserFilterToolbar x:Name="ArchiveSearchToolbar" Grid.Row="0" Margin="8,8,8,0"
+            AutomationProperties.AutomationId="Archives.SearchToolbar" />
 
         <!-- Column headers -->
-        <Grid Grid.Row="0"
+        <Grid x:Name="FileColumnHeader" Grid.Row="1"
               Style="{StaticResource ColumnHeaderGridStyle}">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -105,8 +109,9 @@
 
         <!-- Files ListView -->
         <ListView
-          x:Name="FilesListView"
-          Grid.Row="1"
+          x:Name="FilesListView" AutomationProperties.AutomationId="Archives.Files"
+          Grid.Row="2" SelectionMode="Single"
+          SelectionChanged="FilesListView_SelectionChanged"
           Style="{StaticResource FileListViewStyle}">
           <ListView.ItemTemplate>
             <DataTemplate x:DataType="local:ArchiveFileEntry">

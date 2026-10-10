@@ -7,7 +7,8 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
   xmlns:controls="using:CommunityToolkit.WinUI.Controls"
-  xmlns:documents="using:Slfx77.Multitool.WinUI.Documents">
+  xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+  xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -55,15 +56,18 @@
         VerticalAlignment="Stretch"
         Style="{StaticResource CardBorderStyle}"
         Visibility="Collapsed">
-        <Grid VerticalAlignment="Stretch"
+        <Grid x:Name="FileTableHost" VerticalAlignment="Stretch"
               local:FileTableBehavior.IsEnabled="True">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
+          <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar" Grid.Row="0" Margin="8,8,8,0"
+              AutomationProperties.AutomationId="Scripts.FileSearchToolbar" />
 
           <!-- Column headers -->
-          <Grid Grid.Row="0"
+          <Grid x:Name="FileColumnHeader" Grid.Row="1"
                 Style="{StaticResource ColumnHeaderGridStyle}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -90,7 +94,7 @@
           <!-- Files ListView (TrgFileEntry / QbFileEntry share the row shape) -->
           <ListView
             x:Name="FilesListView" AutomationProperties.AutomationId="Scripts.Files"
-            Grid.Row="1"
+            Grid.Row="2"
             SelectionMode="Single"
             Style="{StaticResource FileListViewStyle}"
             SelectionChanged="FilesListView_SelectionChanged">
@@ -161,14 +165,17 @@
         Grid.Column="2"
         VerticalAlignment="Stretch"
         Style="{StaticResource CardBorderStyle}">
-        <Grid VerticalAlignment="Stretch"
+        <Grid x:Name="NodeTableHost" VerticalAlignment="Stretch"
               local:FileTableBehavior.IsEnabled="True">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
+          <browsing:BrowserFilterToolbar x:Name="NodesSearchToolbar" Grid.Row="0" Margin="8,8,8,0"
+              AutomationProperties.AutomationId="Scripts.NodeSearchToolbar" />
 
-          <Grid Grid.Row="0"
+          <Grid x:Name="NodeColumnHeader" Grid.Row="1"
                 Style="{StaticResource ColumnHeaderGridStyle}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="50" />
@@ -190,7 +197,7 @@
           <!-- Nodes ListView (TrgNodeEntry / QbItemEntry share the row shape) -->
           <ListView
             x:Name="NodesListView" AutomationProperties.AutomationId="Scripts.Nodes"
-            Grid.Row="1"
+            Grid.Row="2"
             SelectionMode="Single"
             Style="{StaticResource FileListViewStyle}"
             SelectionChanged="NodesListView_SelectionChanged">
@@ -228,7 +235,7 @@
 
           <TextBlock
             x:Name="NodesPlaceholderText"
-            Grid.Row="1"
+            Grid.Row="2"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             TextWrapping="Wrap"

@@ -11,11 +11,13 @@ using NeversoftMultitool.Core.Formats.Gob;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
 using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
+using SharedTable = Slfx77.Multitool.WinUI.Tables.FileTableBehavior;
 
 namespace NeversoftMultitool;
 
@@ -23,6 +25,10 @@ namespace NeversoftMultitool;
 public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
 {
     private readonly ObservableCollection<ArchiveFileEntry> _files = [];
+    private readonly BrowserFilterController<ArchiveFileEntry> _filter = new(SearchFields);
+    private ArchiveFileEntry? _focusedRow;
+    private bool _restoringSelection;
+    private bool _filterDisposed;
     private readonly LatestOnlyJob _listing = new(1);
     private readonly ExclusiveWorkflowOperation _openAction;
     private readonly ExclusiveWorkflowOperation _outputAction;
@@ -58,13 +64,68 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     public ArchiveExtractorTab()
     {
         InitializeComponent();
-        FilesListView.ItemsSource = _files;
+        SharedTable.SetHeader(FileTableHost, FileColumnHeader);
+        SharedTable.SetItemsView(FileTableHost, FilesListView);
+        SharedTable.SetSource(FileTableHost, _filter.VisibleItems);
+        SharedTable.SetProjectionChangedHandler(FileTableHost, RestoreFocusedRow);
+        ArchiveSearchToolbar.SearchChanged += ArchiveSearchChanged;
         _openAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error => ReportFailure(_openStatus, error));
         _outputAction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error => ReportFailure(_outputStatus, error));
         _extraction = new ExclusiveWorkflowOperation(UpdateUiState, UpdateUiState,
             error => ReportFailure(_extractionStatus, error));
+    }
+
+    /// <summary>Searches stable archive names and folders without changing extraction order or status membership.</summary>
+    /// <param name="row">An original listing occurrence, preserved by object identity even for duplicate names.</param>
+    /// <returns>The existing finite filename and directory fields; no input is read.</returns>
+    private static IEnumerable<string?> SearchFields(ArchiveFileEntry row)
+    {
+        return [row.FileName, row.Folder];
+    }
+
+    /// <summary>Changes only displayed rows while retaining original extraction input and hidden logical focus.</summary>
+    /// <param name="sender">The retained shared search toolbar.</param>
+    /// <param name="args">The query-change notification.</param>
+    private void ArchiveSearchChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            _filter.SetFilter(ArchiveSearchToolbar.Query);
+        }
+    }
+
+    /// <summary>Retains an actual user-selected original row independently of the filtered or sorted table.</summary>
+    /// <param name="sender">The retained native archive list.</param>
+    /// <param name="args">The native selection notification.</param>
+    private void FilesListView_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (_disposed || _restoringSelection || _filter.IsUpdating || SharedTable.GetIsUpdating(FileTableHost) ||
+            FilesListView.SelectedItem is not ArchiveFileEntry row || !_files.Contains(row))
+        {
+            return;
+        }
+        _focusedRow = row;
+    }
+
+    /// <summary>Restores a visible original occurrence after projection without admitting another action.</summary>
+    private void RestoreFocusedRow()
+    {
+        if (_disposed || _focusedRow is not { } row || !_files.Contains(row) ||
+            !_filter.VisibleItems.Contains(row) || !FilesListView.Items.Contains(row))
+        {
+            return;
+        }
+        _restoringSelection = true;
+        try
+        {
+            FilesListView.SelectedItem = row;
+        }
+        finally
+        {
+            _restoringSelection = false;
+        }
     }
 
     /// <summary>Requests reevaluation of retained pane messages after input or request authority changes.</summary>
@@ -91,6 +152,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         _window = window;
         var localization = window.Localization;
         _localization = localization;
+        ArchiveSearchToolbar.InitializeSearch(localization);
         localization.Language.Changed += OnLanguageChanged;
         RefreshLanguage();
     }
@@ -216,6 +278,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 _format = result.Format;
                 _archiveType = result.Type;
                 _selectedInput = result.Format == preparedInput?.Format ? preparedInput : null;
+                // Clear logical focus and the borrowed old projection only after this listing is accepted.
+                _focusedRow = null;
+                _filter.ReplaceItems([]);
                 _files.Clear();
                 InputPathText.Text = path;
                 foreach (var entry in result.Entries)
@@ -227,6 +292,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                         Size = entry.Size
                     });
                 }
+                _filter.ReplaceItems(_files);
                 if (!_outputManuallySet && Path.GetDirectoryName(path) is { Length: > 0 } archiveDir)
                 {
                     _outputDir = archiveDir;
@@ -703,6 +769,9 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _shutdown = completion.Task;
             _disposed = true;
+            _focusedRow = null;
+            ArchiveSearchToolbar.SearchChanged -= ArchiveSearchChanged;
+            SharedTable.SetProjectionChangedHandler(FileTableHost, null);
             if (_localization is { } localization)
             {
                 localization.Language.Changed -= OnLanguageChanged;
@@ -751,6 +820,44 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 failures.Add(error);
             }
         }
+        // Clear borrowed rows before roots retire, including the first shutdown and cleanup retries.
+        try
+        {
+            if (!_filterDisposed)
+            {
+                _filter.ReplaceItems([]);
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        _files.Clear();
+        try
+        {
+            await ArchiveSearchToolbar.DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            if (!_filterDisposed)
+            {
+                if (_filter.IsUpdating)
+                {
+                    throw new InvalidOperationException("The archive search filter is still updating.");
+                }
+                // Disposal commits before native collection observers can report an independent failure.
+                _filterDisposed = true;
+                _filter.Dispose();
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
         // All preparation and extraction callbacks have drained before roots or failed final children retire.
         _selectedInput = null;
         foreach (var job in _archiveJobs.ToArray())
@@ -765,16 +872,20 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 failures.Add(error);
             }
         }
-        foreach (var input in _archiveInputs.ToArray())
+        // An uncleared borrowed projection keeps its source reachable for the next explicit shutdown attempt.
+        if (_filterDisposed || _filter.SourceCount == 0)
         {
-            try
+            foreach (var input in _archiveInputs.ToArray())
             {
-                await input.DisposeAsync();
-                _archiveInputs.Remove(input);
-            }
-            catch (Exception error)
-            {
-                failures.Add(error);
+                try
+                {
+                    await input.DisposeAsync();
+                    _archiveInputs.Remove(input);
+                }
+                catch (Exception error)
+                {
+                    failures.Add(error);
+                }
             }
         }
         if (failures.Count > 0)
