@@ -8,6 +8,20 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**NMT Archive Extractor shared presentation (October 10):** `f73f797f`
+adopts exact clean Shared `c2d87999`. Existing Shared native status now accepts
+independent percentages and neutral processed captions; skipped entries count
+as processed, with original row/global/output/CLI and source/cancel/drain policies.
+Full tests-only 620/0 and 43 unchanged archive checks pass;
+Initial Full Windows 982/0 qualifies the adapter/pin; final
+Full App 338/0 compiles the immediate shutdown fence with
+nine unchanged references. The initial source remains historical for that fix. All
+145 recorded inputs stayed fixed; zero affected-file findings,
+inherited debt remains. The prior status disposal fix is included. Native
+failure/reentry, source/language/keyboard and actual pane acceptance remain open.
+Unpack growing totals are a separate draft; M1-M6/TB1-TB6 remains incomplete.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-archive-export-presentation-20261010.md).
+
 **NMT Scripts staged publication (October 10):** `e948e89e` uses pinned
 Shared's existing staged writer for exact QB/TRG UTF-8 text. Parsing, names,
 source ownership and result policies remain; prepublication failures preserve
