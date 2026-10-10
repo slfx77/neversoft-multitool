@@ -82,17 +82,18 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         return ArchiveEntryDecoder.Decode(Type, entry, stored);
     }
 
-    /// <summary>Opens raw entries as retained ranges and compressed PKR, ZIP or DTRZ entries as eagerly validated bounded snapshots.</summary>
+    /// <summary>Opens raw entries as retained ranges and compressed PRE, PKR, ZIP or DTRZ entries as eagerly validated bounded snapshots.</summary>
     /// <param name="entry">The original table occurrence, including companion flags and offsets.</param>
     /// <param name="cancellationToken">Cancels opening; subsequent asynchronous reads accept their own token.</param>
-    /// <returns>A caller-disposed independent cursor. Snapshot disposal retires its private temporary file; compressed PRE fallbacks remain materialized.</returns>
+    /// <returns>A caller-disposed independent cursor. Snapshot disposal retires its private decoded temporary file.</returns>
     /// <remarks>The caller retains its filesystem/source lease. Raw cursors borrow its handle; completed decoded snapshots own only their temporary files. No archive handle is reopened or transferred.</remarks>
     /// <exception cref="InvalidDataException">The entry references unavailable data or lies outside its container.</exception>
     /// <exception cref="OperationCanceledException">Opening was canceled.</exception>
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (entry.IsCompressed && Type is ArchiveAssetType.Pkr or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz)
+        if (entry.IsCompressed && Type is ArchiveAssetType.CompressedPre or ArchiveAssetType.Pkr
+                or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz)
         {
             return OpenCompressedEntry(entry, cancellationToken);
         }
@@ -116,7 +117,8 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
     /// <exception cref="InvalidDataException">The declared decoded size exceeds the existing limit, the stored range is invalid, or decoded size differs.</exception>
     /// <exception cref="OverflowException">The existing integer-sized stored-payload limit is exceeded.</exception>
     /// <remarks>FileShare.Read excludes ordinary concurrent modification. For an externally truncated, malformed codec stream,
-    /// decode and container-extent failure ordering can differ from the former whole-stored-array path.</remarks>
+    /// PKR/ZIP/DTRZ decode and container-extent failure ordering can differ from the former whole-stored-array
+    /// path. PRE captures the complete stored range first, preserving its input-I/O-before-decoding boundary.</remarks>
     private Stream OpenCompressedEntry(ArchiveEntry entry, CancellationToken cancellationToken)
     {
         if (entry.Size > int.MaxValue)
@@ -145,6 +147,11 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         {
             try
             {
+                if (Type == ArchiveAssetType.CompressedPre)
+                {
+                    return PreEntrySnapshot.Open(stored, storedSize, entry.Size, cancellationToken);
+                }
+
                 return Type == ArchiveAssetType.Pkr
                     ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
                     : DeflateEntrySnapshot.Open(stored, entry.Size, cancellationToken);

@@ -45,7 +45,7 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         return ArchiveEntryDecoder.Decode(Type, entry, stored);
     }
 
-    /// <summary>Prepares compressed PKR, ZIP and DTRZ entries through bounded snapshots; raw and other codec fallbacks stay unchanged.</summary>
+    /// <summary>Prepares compressed PRE, PKR, ZIP and DTRZ entries through bounded snapshots; raw and other codec fallbacks stay unchanged.</summary>
     /// <param name="entry">The exact original table occurrence, without another name lookup.</param>
     /// <param name="cancellationToken">Cancels preparation; subsequent reads accept their own token.</param>
     /// <returns>An independent caller-disposed cursor; a compressed snapshot cursor owns only its decoded temporary file.</returns>
@@ -57,7 +57,8 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
     public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!entry.IsCompressed || Type is not (ArchiveAssetType.Pkr or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz))
+        if (!entry.IsCompressed || Type is not (ArchiveAssetType.CompressedPre or ArchiveAssetType.Pkr
+                or ArchiveAssetType.Zip or ArchiveAssetType.Dtrz))
         {
             return base.OpenRead(entry, cancellationToken);
         }
@@ -65,6 +66,11 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         var (source, position, storedSize) = ResolveStoredRange(entry);
         cancellationToken.ThrowIfCancellationRequested();
         using var stored = new BorrowedMemoryReadStream(source.AsMemory(position, storedSize));
+        if (Type == ArchiveAssetType.CompressedPre)
+        {
+            return PreEntrySnapshot.Open(stored, storedSize, entry.Size, cancellationToken);
+        }
+
         return Type == ArchiveAssetType.Pkr
             ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
             : DeflateEntrySnapshot.Open(stored, entry.Size, cancellationToken);
