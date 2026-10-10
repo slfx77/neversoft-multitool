@@ -40,11 +40,7 @@ public static class AudioDurationProbe
                 "PMF" => PsmfAudioExtractor.Probe(data) is { HasAudio: true } pmf
                     ? pmf.DurationSeconds
                     : null,
-                "VID" => Vid1AudioExtractor.ProbeTracks(data)
-                    .Select(static track => track.DurationSeconds)
-                    .Where(static duration => duration is > 0)
-                    .DefaultIfEmpty()
-                    .Max(),
+                "VID" => ProjectVidDuration(Vid1AudioExtractor.ProbeTracks(data)),
                 "SEQ" => ProbeSeq(data),
                 _ => null
             };
@@ -53,6 +49,29 @@ public static class AudioDurationProbe
         {
             return null;
         }
+    }
+
+    /// <summary>Reads the existing longest positive VID1 language duration without buffering the complete asset.</summary>
+    /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels source preparation and the original track metadata scan.</param>
+    /// <returns>The longest positive declared track duration, or null when no such duration is available.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, preparation or inspection is canceled.</exception>
+    /// <exception cref="IOException">Source access, temporary storage or owned-cursor retirement fails.</exception>
+    public static double? ProbeVid(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return ProjectVidDuration(Vid1AudioExtractor.ProbeTracks(source, cancellationToken));
+    }
+
+    /// <summary>Applies the same nullable longest-positive-duration policy to byte-based and source-based VID1 probes.</summary>
+    /// <param name="tracks">Original language metadata from the existing VID1 probe.</param>
+    /// <returns>The greatest positive duration, or null for empty tracks or unknown/nonpositive durations.</returns>
+    private static double? ProjectVidDuration(IReadOnlyList<Vid1AudioExtractor.Vid1AudioProbeResult> tracks)
+    {
+        return tracks.Select(static track => track.DurationSeconds)
+            .Where(static duration => duration is > 0)
+            .DefaultIfEmpty()
+            .Max();
     }
 
     /// <summary>Converts a decoded per-channel frame count to seconds.</summary>
