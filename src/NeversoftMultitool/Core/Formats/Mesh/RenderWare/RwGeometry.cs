@@ -7,6 +7,10 @@ namespace NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 /// </summary>
 public sealed class RwGeometry
 {
+    /// <summary>The declared source morph-target count, or null when no parser provenance is available.</summary>
+    /// <remarks>Existing geometry preparation still retains target zero only. Native static preview requires exactly one.</remarks>
+    public int? SourceMorphTargetCount { get; init; }
+
     public required int Flags { get; init; }
     public required Vector3[] Vertices { get; init; }
     public required Vector3[]? Normals { get; init; }

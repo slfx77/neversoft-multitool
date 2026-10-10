@@ -6,10 +6,23 @@ using static RwChunkReader;
 
 internal static class RwDffDataSections
 {
-    public static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset)
+    /// <summary>Preserves the existing material parser and discards only the optional native-preview admission observation.</summary>
+    public static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset) =>
+        ParseMaterialList(data, ref offset, endOffset, out _);
+
+    /// <summary>Parses the same material records while reporting source extensions not represented by static preview.</summary>
+    /// <param name="data">The original DFF bytes, borrowed for this parse.</param>
+    /// <param name="offset">The existing material-list cursor, advanced with unchanged compatibility semantics.</param>
+    /// <param name="endOffset">The original enclosing material-list limit.</param>
+    /// <param name="nativePreviewUnsupportedReason">The first unsupported or incomplete source declaration.</param>
+    /// <returns>The original parsed materials; the observation never filters or changes them.</returns>
+    internal static RwMaterial[] ParseMaterialList(byte[] data, ref int offset, int endOffset,
+        out string? nativePreviewUnsupportedReason)
     {
+        nativePreviewUnsupportedReason = null;
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason = "An unobserved DFF material list retains the compatibility viewer.";
             return [];
         }
 
@@ -17,19 +30,34 @@ internal static class RwDffDataSections
             || structSize > (long)endOffset - offset
             || structSize > (long)data.Length - offset)
         {
+            nativePreviewUnsupportedReason = "An incomplete DFF material-list header retains the compatibility viewer.";
             return [];
         }
 
         var numMaterials = BitConverter.ToInt32(data, offset);
         if (numMaterials <= 0 || numMaterials > 1000)
         {
+            nativePreviewUnsupportedReason = "An unsupported DFF material count retains the compatibility viewer.";
             return [];
         }
 
         var requiredStructSize = sizeof(int) + (long)numMaterials * sizeof(int);
         if (structSize < requiredStructSize)
         {
+            nativePreviewUnsupportedReason = "An incomplete DFF material table retains the compatibility viewer.";
             return [];
+        }
+        if (structSize != requiredStructSize)
+        {
+            nativePreviewUnsupportedReason ??= "The DFF material-list struct extent contains unrepresented declarations.";
+        }
+        for (var index = 0; index < numMaterials; index++)
+        {
+            if (BitConverter.ToInt32(data, offset + sizeof(int) + index * sizeof(int)) != -1)
+            {
+                nativePreviewUnsupportedReason ??= "DFF material reference-table declarations retain the compatibility viewer.";
+                break;
+            }
         }
 
         offset += (int)structSize;
@@ -39,6 +67,7 @@ internal static class RwDffDataSections
         {
             if (offset + 12 <= data.Length && BitConverter.ToUInt32(data, offset) != RW_MATERIAL)
             {
+                nativePreviewUnsupportedReason ??= "A recovered DFF material list retains the compatibility viewer.";
                 var found = false;
                 for (var scan = offset + 1; scan + 12 <= endOffset && scan + 12 <= data.Length; scan++)
                 {
@@ -62,6 +91,10 @@ internal static class RwDffDataSections
             }
 
             var materialEnd = offset + (int)materialSize;
+            if (materialSize > endOffset - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF material retains the compatibility viewer.";
+            }
             if (materialEnd > data.Length)
             {
                 break;
@@ -69,12 +102,20 @@ internal static class RwDffDataSections
 
             if (materialType == RW_MATERIAL)
             {
-                materials.Add(ParseMaterial(data, ref offset, materialEnd));
+                materials.Add(ParseMaterial(data, ref offset, materialEnd, ref nativePreviewUnsupportedReason));
+            }
+            else
+            {
+                nativePreviewUnsupportedReason ??= $"DFF material-list chunk 0x{materialType:X8} requires the compatibility viewer.";
             }
 
             offset = materialEnd;
         }
 
+        if (materials.Count != numMaterials || offset != endOffset)
+        {
+            nativePreviewUnsupportedReason ??= "Incomplete DFF material declarations retain the compatibility viewer.";
+        }
         return materials.ToArray();
     }
 
@@ -137,14 +178,25 @@ internal static class RwDffDataSections
         };
     }
 
-    private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset)
+    /// <summary>Retains compatibility material factors and observes otherwise skipped effect/texture declarations.</summary>
+    private static RwMaterial ParseMaterial(byte[] data, ref int offset, int endOffset,
+        ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF material retains the compatibility viewer.";
             return DefaultMaterial();
         }
 
+        if (structSize != 28)
+        {
+            nativePreviewUnsupportedReason ??= "The DFF material struct extent is not the supported source declaration.";
+        }
         var pos = offset + 4;
+        if (structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
+        {
+            nativePreviewUnsupportedReason ??= "An out-of-range DFF material header retains the compatibility viewer.";
+        }
         var red = data[pos];
         var green = data[pos + 1];
         var blue = data[pos + 2];
@@ -172,16 +224,32 @@ internal static class RwDffDataSections
                 }
 
                 var childEnd = offset + (int)childSize;
+                if (childSize > endOffset - (long)offset)
+                {
+                    nativePreviewUnsupportedReason ??= "An out-of-range DFF material child retains the compatibility viewer.";
+                }
                 if (childType == RW_TEXTURE)
                 {
-                    (textureName, maskName) = ParseTexture(data, ref offset, childEnd);
+                    (textureName, maskName) = ParseTexture(data, ref offset, childEnd, ref nativePreviewUnsupportedReason);
                     offset = childEnd;
                     break;
                 }
 
+                nativePreviewUnsupportedReason ??= childType == RW_EXTENSION
+                    ? RwDffFile.StaticPreviewExtensionReason(data, offset, childSize, RW_MATERIAL)
+                    : $"DFF material chunk 0x{childType:X8} requires the compatibility viewer.";
                 offset = childEnd;
             }
         }
+        if (isTextured && string.IsNullOrWhiteSpace(textureName))
+        {
+            nativePreviewUnsupportedReason ??= "An unresolved DFF texture declaration retains the compatibility viewer.";
+        }
+        if (!string.IsNullOrEmpty(maskName))
+        {
+            nativePreviewUnsupportedReason ??= "A separate DFF texture mask retains the compatibility viewer.";
+        }
+        nativePreviewUnsupportedReason ??= RwDffFile.StaticPreviewRemainingChildrenReason(data, offset, endOffset, RW_MATERIAL);
 
         return new RwMaterial
         {
@@ -197,13 +265,22 @@ internal static class RwDffDataSections
         };
     }
 
-    private static (string? name, string? mask) ParseTexture(byte[] data, ref int offset, int endOffset)
+    /// <summary>Parses the original texture names while observing any additional source declarations for preview admission.</summary>
+    private static (string? name, string? mask) ParseTexture(byte[] data, ref int offset, int endOffset,
+        ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF texture retains the compatibility viewer.";
             return (null, null);
         }
+        // Compatibility retains its existing name-only preparation; no source sampler lowering is certified here.
+        nativePreviewUnsupportedReason ??= "DFF texture sampler declarations retain the compatibility viewer.";
 
+        if (structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
+        {
+            nativePreviewUnsupportedReason ??= "An out-of-range DFF texture header retains the compatibility viewer.";
+        }
         offset += (int)structSize;
 
         string? name = null;
@@ -225,6 +302,7 @@ internal static class RwDffDataSections
             offset += (int)maskSize;
         }
 
+        nativePreviewUnsupportedReason ??= RwDffFile.StaticPreviewRemainingChildrenReason(data, offset, endOffset, RW_TEXTURE);
         return (name, mask);
     }
 

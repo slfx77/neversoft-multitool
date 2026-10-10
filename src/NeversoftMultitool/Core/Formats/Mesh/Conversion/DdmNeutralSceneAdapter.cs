@@ -6,7 +6,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Copies ordinary DDM geometry after the native parser has prepared coordinates, materials and PNGs.</summary>
+/// <summary>Copies admitted DDM and static DFF geometry after the native parser has prepared coordinates, materials and PNGs.</summary>
 internal static class DdmNeutralSceneAdapter
 {
     /// <summary>Returns a complete neutral snapshot or the exact native capability requiring the existing writer.</summary>
@@ -43,6 +43,31 @@ internal static class DdmNeutralSceneAdapter
         return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken);
     }
 
+    /// <summary>Reuses the ordinary scene copy for strictly admitted static RenderWare DFF preview without broadening exports.</summary>
+    /// <param name="document">The parsed DFF retaining original static geometry, prepared PNGs and raw material metadata.</param>
+    /// <param name="sourceIdentity">The exact caller-retained source occurrence; this label does not grant source ownership.</param>
+    /// <param name="scene">An independent neutral scene only when the complete document fits the admitted profile.</param>
+    /// <param name="unsupportedReason">The exact capability requiring the existing compatibility preview.</param>
+    /// <param name="cancellationToken">Cancels admission, normal preparation and copying without mutating the source.</param>
+    /// <returns>True for untextured static DFF with no active GS blend declaration or unrepresented extension.</returns>
+    /// <exception cref="ArgumentException">The source identity is empty or whitespace.</exception>
+    /// <exception cref="ArgumentNullException">The document is null.</exception>
+    /// <exception cref="OperationCanceledException">Preparation was canceled.</exception>
+    /// <remarks>
+    /// The current source parser does not retain texture sampler declarations, so textured/prepared-image DFF remains
+    /// on compatibility until a complete lowering is certified. Only GS byte zero with coherent inactive flags is
+    /// admitted; raw register/FIX/name values remain metadata. Active GS alpha domains and depth policy are not inferred
+    /// from the generic GLB approximation. Skin, animation, morph and unsupported native extensions retain fallback.
+    /// </remarks>
+    internal static bool TryAdaptStaticDffForNativePreview(ModelDocument document, string sourceIdentity,
+        [NotNullWhen(true)] out SharedModelDocument? scene, out string? unsupportedReason,
+        CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+        return TryAdapt(document, out scene, out unsupportedReason, true, sourceIdentity, cancellationToken,
+            forStaticDff: true);
+    }
+
     /// <summary>Copies explicitly supported placed DDM content for the shared world presenter without changing model/export admission.</summary>
     /// <param name="document">The fully parsed level, retaining original hierarchy and reused mesh indices.</param>
     /// <param name="sourceIdentity">The exact caller-retained source occurrence, never a display-name lookup.</param>
@@ -64,12 +89,12 @@ internal static class DdmNeutralSceneAdapter
     /// <summary>Copies one admitted scene, smoothing only direct-preview copies while preserving the export boundary.</summary>
     private static bool TryAdapt(ModelDocument document, [NotNullWhen(true)] out SharedModelDocument? scene,
         out string? unsupportedReason, bool forNativePreview, string? sourceIdentity, CancellationToken cancellationToken,
-        bool forPlacedWorld = false)
+        bool forPlacedWorld = false, bool forStaticDff = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         cancellationToken.ThrowIfCancellationRequested();
         scene = null;
-        unsupportedReason = UnsupportedReason(document, forPlacedWorld, cancellationToken);
+        unsupportedReason = UnsupportedReason(document, forPlacedWorld, cancellationToken, forStaticDff);
         cancellationToken.ThrowIfCancellationRequested();
         if (unsupportedReason is not null)
         {
@@ -77,7 +102,9 @@ internal static class DdmNeutralSceneAdapter
         }
         if (forNativePreview)
         {
-            unsupportedReason = NativePreviewUnsupportedReason(document, forPlacedWorld, cancellationToken);
+            unsupportedReason = forStaticDff
+                ? StaticDffUnsupportedReason(document, cancellationToken)
+                : NativePreviewUnsupportedReason(document, forPlacedWorld, cancellationToken);
             if (unsupportedReason is not null)
             {
                 return false;
@@ -102,7 +129,13 @@ internal static class DdmNeutralSceneAdapter
             SceneTextureBinding? binding = material.TextureIndex is { } image && (uint)image < (uint)images.Count
                 ? new SceneTextureBinding(image, image) : null;
             materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
-                material.AlphaCutoff, material.DoubleSided, material.Unlit, MaterialExtras(material)));
+                material.AlphaCutoff, material.DoubleSided, material.Unlit, MaterialExtras(material, forStaticDff))
+            {
+                // The generic DFF GLB writer explicitly uses dielectric roughness-one PBR for lit surfaces.
+                // Existing DDM preview lighting remains unchanged.
+                LightingModel = forStaticDff && !material.Unlit
+                    ? SceneLightingModel.MetallicRoughness : SceneLightingModel.Lambert
+            });
         }
         var fallbackIndex = materials.Count;
         if (document.Meshes.SelectMany(static mesh => mesh.Primitives)
@@ -144,7 +177,7 @@ internal static class DdmNeutralSceneAdapter
         }
         var nodes = document.Nodes.Select(static node =>
             new SceneNode(node.Name, node.Transform, node.ChildNodeIndices, node.MeshIndex)).ToArray();
-        scene = new SharedModelDocument("DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers,
+        scene = new SharedModelDocument(forStaticDff ? "DFF" : "DDM", document.Name, Scenes(document), nodes, meshes, materials, images, samplers,
             sourceIdentity: sourceIdentity);
         if (forPlacedWorld)
         {
@@ -282,12 +315,91 @@ internal static class DdmNeutralSceneAdapter
         return null;
     }
 
-    /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
-    private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken)
+    /// <summary>Admits only already prepared ordinary DFF surfaces and retains every unsupported effect on fallback.</summary>
+    /// <param name="document">The static source after common geometry and extension validation.</param>
+    /// <param name="cancellationToken">Cancels material admission before any neutral output is published.</param>
+    /// <returns>A capability reason, or null when each original material can retain its prepared portable meaning.</returns>
+    private static string? StaticDffUnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
     {
-        var expectedKind = forPlacedWorld ? ModelSourceKind.DdmPlacedLevel : ModelSourceKind.Ddm;
+        if (document.NativeSource is not RenderWareDffNativeSource source)
+        {
+            return "DFF static preview requires the original parsed source declarations.";
+        }
+        if (source.Clump.NativePreviewUnsupportedReason is { } sourceReason)
+        {
+            return sourceReason;
+        }
+        if (source.Clump.Frames.Length == 0 || source.Clump.Geometries.Length == 0 || source.Clump.Atomics.Length == 0)
+        {
+            return "Incomplete DFF source geometry retains the compatibility viewer.";
+        }
+        foreach (var geometry in source.Clump.Geometries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (geometry is null || geometry.SourceMorphTargetCount != 1 || geometry.Vertices.Length == 0)
+            {
+                return "DFF static preview requires one observed morph target with original position data per geometry.";
+            }
+        }
+        foreach (var atomic in source.Clump.Atomics)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (atomic is null || atomic.SkinData is not null ||
+                (uint)atomic.FrameIndex >= (uint)source.Clump.Frames.Length ||
+                (uint)atomic.GeometryIndex >= (uint)source.Clump.Geometries.Length)
+            {
+                return "Original DFF skin or unresolved atomic declarations retain the compatibility viewer.";
+            }
+        }
+        if (document.Textures.Count != 0 || document.Materials.Any(static material => material.TextureIndex.HasValue))
+        {
+            return "DFF texture sampling requires source-complete preparation before native preview.";
+        }
+        foreach (var material in document.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (material.TextureIndex is { } bound && (uint)bound >= (uint)document.Textures.Count)
+            {
+                return "An invalid DFF texture binding retains the compatibility viewer.";
+            }
+            if (material.NativeMetadata.Count > 1)
+            {
+                return "Multiple DFF material declarations retain the compatibility viewer.";
+            }
+            foreach (var metadata in material.NativeMetadata.Cast<RwGsAlphaRenderMetadata>())
+            {
+                if (metadata.GsAlpha != 0 || metadata.IsAdditive || metadata.IsSubtractive || metadata.IsBlend)
+                {
+                    return "An active, unknown or contradictory DFF GS-alpha declaration retains the compatibility viewer.";
+                }
+                if (!string.IsNullOrWhiteSpace(metadata.TextureName) && material.TextureIndex is null)
+                {
+                    return "An unresolved named DFF texture retains the compatibility viewer.";
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
+    private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken,
+        bool forStaticDff = false)
+    {
+        var expectedKind = ModelSourceKind.Ddm;
+        if (forPlacedWorld)
+        {
+            expectedKind = ModelSourceKind.DdmPlacedLevel;
+        }
+        else if (forStaticDff)
+        {
+            expectedKind = ModelSourceKind.RenderWareDff;
+        }
         if (document.SourceKind != expectedKind)
         {
+            if (forStaticDff)
+            {
+                return "Only static RenderWare DFF documents use this preview adapter.";
+            }
             return forPlacedWorld ? "Only placed DDM documents use this world adapter." : "Only ordinary DDM documents use this pilot.";
         }
         if (document.Skeletons.Count > 0 || document.Animations.Count > 0 || document.PerspectiveCameras.Count > 0)
@@ -299,8 +411,13 @@ internal static class DdmNeutralSceneAdapter
         {
             return "Native scene, visibility and node behavior retain the native exporter.";
         }
-        if (document.Materials.Any(static material => material.NativeMetadata.Any(static metadata => metadata is not DdmBlendRenderMetadata)))
+        if (document.Materials.Any(material => material.NativeMetadata.Any(metadata =>
+            forStaticDff ? metadata is not RwGsAlphaRenderMetadata : metadata is not DdmBlendRenderMetadata)))
         {
+            if (forStaticDff)
+            {
+                return "A non-RenderWare material extension requires its native rendering policy.";
+            }
             return "A non-DDM material extension requires its native rendering policy.";
         }
         if (document.Textures.Any(static texture => texture.NativePspMipLevels is not null || texture.PngBytes is not { Length: > 0 }))
@@ -328,7 +445,9 @@ internal static class DdmNeutralSceneAdapter
                 if (primitive.Skin is not null || primitive.MorphTargets is { Count: > 0 } ||
                     primitive.NativeMetadata.Any(metadata => !forPlacedWorld || metadata is not MeshDrawOrderMetadata))
                 {
-                    return "Skin, morph and native primitive data are outside the ordinary DDM pilot.";
+                    return forStaticDff
+                        ? "Skin, morph and native primitive data retain the DFF compatibility viewer."
+                        : "Skin, morph and native primitive data are outside the ordinary DDM pilot.";
                 }
                 if (forPlacedWorld)
                 {
@@ -365,7 +484,7 @@ internal static class DdmNeutralSceneAdapter
                         return "Native overbright colors retain the existing floating-point vertex path.";
                     }
                 }
-                if (HasCoincidentTriangleCorners(primitive, cancellationToken))
+                if (HasCoincidentTriangleCorners(primitive, forStaticDff ? "DFF" : "DDM", cancellationToken))
                 {
                     return "Triangles with coincident corners retain native triangle rejection and smoothing.";
                 }
@@ -378,13 +497,14 @@ internal static class DdmNeutralSceneAdapter
     /// <summary>Declines triangles with coincident corners before the pinned native writer's vertex-rejection policy matters.</summary>
     /// <param name="primitive">A triangle primitive already accepted by the native-feature gate.</param>
     /// <param name="cancellationToken">Cancels inspection of long index arrays.</param>
+    /// <param name="format">The already selected source profile used only for malformed-index diagnostics.</param>
     /// <returns>True when any triangle contains two exactly coincident positions.</returns>
     /// <exception cref="InvalidDataException">The primitive has incomplete or out-of-range indices.</exception>
-    private static bool HasCoincidentTriangleCorners(ModelPrimitive primitive, CancellationToken cancellationToken)
+    private static bool HasCoincidentTriangleCorners(ModelPrimitive primitive, string format, CancellationToken cancellationToken)
     {
         if (primitive.Indices.Length % 3 != 0)
         {
-            throw new InvalidDataException("DDM contains incomplete triangle indices.");
+            throw new InvalidDataException($"{format} contains incomplete triangle indices.");
         }
         for (var corner = 0; corner < primitive.Indices.Length; corner += 3)
         {
@@ -398,7 +518,7 @@ internal static class DdmNeutralSceneAdapter
             if ((uint)first >= (uint)primitive.Vertices.Length || (uint)second >= (uint)primitive.Vertices.Length ||
                 (uint)third >= (uint)primitive.Vertices.Length)
             {
-                throw new InvalidDataException("DDM contains an out-of-range triangle index.");
+                throw new InvalidDataException($"{format} contains an out-of-range triangle index.");
             }
             var a = primitive.Vertices[first].Position;
             var b = primitive.Vertices[second].Position;
@@ -439,14 +559,34 @@ internal static class DdmNeutralSceneAdapter
         return [new SceneDefinition(document.Name, Enumerable.Range(0, document.Nodes.Count).Where(index => !children.Contains(index)))];
     }
 
-    /// <summary>Preserves every original DDM blend record without reflection or replacing the portable baked surface.</summary>
-    private static string? MaterialExtras(RenderMaterial material)
+    /// <summary>Preserves admitted raw material records without replacing or inventing their prepared portable surface.</summary>
+    /// <param name="material">A source material whose complete extension list passed the corresponding profile gate.</param>
+    /// <param name="forStaticDff">Selects the explicitly inactive RenderWare GS declaration instead of DDM metadata.</param>
+    /// <returns>Scoped immutable source JSON, or null when the source declared no extension.</returns>
+    private static string? MaterialExtras(RenderMaterial material, bool forStaticDff)
     {
         if (material.NativeMetadata.Count == 0)
         {
             return null;
         }
         var records = new JsonArray();
+        if (forStaticDff)
+        {
+            foreach (var metadata in material.NativeMetadata.Cast<RwGsAlphaRenderMetadata>())
+            {
+                records.Add((JsonNode)new JsonObject
+                {
+                    ["kind"] = metadata.Kind,
+                    ["gsAlpha"] = metadata.GsAlpha,
+                    ["gsAlphaFix"] = metadata.GsAlphaFix,
+                    ["isAdditive"] = metadata.IsAdditive,
+                    ["isSubtractive"] = metadata.IsSubtractive,
+                    ["isBlend"] = metadata.IsBlend,
+                    ["textureName"] = metadata.TextureName
+                });
+            }
+            return SceneJson.Serialize(new JsonObject { ["neversoftRwGsAlpha"] = new JsonObject { ["version"] = 1, ["records"] = records } });
+        }
         foreach (var metadata in material.NativeMetadata.Cast<DdmBlendRenderMetadata>())
         {
             records.Add((JsonNode)new JsonObject

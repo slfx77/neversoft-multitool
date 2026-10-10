@@ -13,7 +13,7 @@ using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
 namespace NeversoftMultitool;
 
-/// <summary>Captures admitted static DDM artwork on bounded gallery workers using Shared native rendering and persistence.</summary>
+/// <summary>Captures admitted DDM and strict static DFF artwork on bounded gallery workers using Shared native rendering.</summary>
 /// <remarks>
 ///     Native admission, normal smoothing and material preparation are the same as the existing Models preview.
 ///     Placed DDMs use the same retained world composition as Models. Unsupported formats remain diagnostic-only;
@@ -27,6 +27,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PlacedRecipe = "nmt-ddm-placed-native-smoothing-ranked-offsets-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -102,7 +103,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_stopping, this);
             token.ThrowIfCancellationRequested();
-            if (entry.Format is not ("DDM" or "DDM (placed)") || entry.IsAnimatableCharacter)
+            if ((!entry.IsRwDff && entry.Format is not ("DDM" or "DDM (placed)")) || entry.IsAnimatableCharacter)
             {
                 return Diagnostic(DocumentText.Resource("Models.Thumbnail.UnsupportedFormat"));
             }
@@ -138,7 +139,11 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
                 }
                 else
                 {
-                    var recipe = prepared.NativeWorldCandidate ? PlacedRecipe : Recipe;
+                    var recipe = entry.IsRwDff ? StaticDffRecipe : Recipe;
+                    if (prepared.NativeWorldCandidate)
+                    {
+                        recipe = PlacedRecipe;
+                    }
                     var key = observed.Complete(reference, recipe + ";" + PortraitFraming.RecipeVersion, pixels);
                     var request = CreateRequest(pixels);
                     nativePending = true;
