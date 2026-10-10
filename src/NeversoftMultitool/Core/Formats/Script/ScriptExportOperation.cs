@@ -7,6 +7,36 @@ namespace NeversoftMultitool.Core.Formats.Script;
 /// <summary>Exports QB source or TRG JSON with recoverable per-item failures and independent job cancellation.</summary>
 internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportRequest, ScriptExportOutcome>
 {
+    /// <summary>The exception-data key carrying a real completed publication suppressed by this operation's existing post-write cancellation check.</summary>
+    internal const string PublishedResultDataKey = "ScriptExportOperation.PublishedResult";
+
+    private readonly Func<string, Func<Stream, CancellationToken, Task>, CancellationToken,
+        Task<StagedStreamExportResult>> _publish;
+
+    /// <summary>Preserves parameterless construction and the existing Shared writer, overwrite, cancellation and cleanup policy.</summary>
+    public ScriptExportOperation() : this(PublishAsync)
+    {
+    }
+
+    /// <summary>Borrows an internal publication wrapper for deterministic boundary observations.</summary>
+    /// <param name="publish">An owning publication delegate; its return confirms publication and must use the supplied original text writer and token.</param>
+    /// <remarks>No output is inferred from file existence; ordinary callers use the unchanged parameterless construction.</remarks>
+    internal ScriptExportOperation(Func<string, Func<Stream, CancellationToken, Task>, CancellationToken,
+        Task<StagedStreamExportResult>> publish)
+    {
+        ArgumentNullException.ThrowIfNull(publish);
+        _publish = publish;
+    }
+
+    /// <summary>Invokes the sole Shared generated-stream publisher with the existing overwrite and ownership policy.</summary>
+    /// <param name="path">The original planned output destination.</param>
+    /// <param name="write">The existing UTF-8 writer over Shared's borrowed temporary stream.</param>
+    /// <param name="cancellationToken">The unchanged owning job token.</param>
+    /// <returns>The actual committed byte count supplied by Shared after publication.</returns>
+    private static Task<StagedStreamExportResult> PublishAsync(string path,
+        Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken) =>
+        StagedStreamExport.WriteGeneratedAsync(path, write, overwrite: true, cancellationToken: cancellationToken);
+
     /// <summary>Parses or borrows one captured script and stages its existing serialized representation before publication.</summary>
     /// <param name="request">The source, optional parse and output plan retained by the caller until completion.</param>
     /// <param name="cancellationToken">Cancels this job independently of source navigation.</param>
@@ -14,7 +44,8 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
     /// <exception cref="OperationCanceledException">Cancellation stops execution; earlier outputs remain intact.</exception>
     /// <remarks>Existing formatting, overwrite policy and caller-owned input lifetime remain unchanged. Shared owns
     /// only the sibling temporary and publication; a prepublication failure retains any previous output. The original
-    /// post-write cancellation check remains, so cancellation observed after publication may still suppress the result.</remarks>
+    /// post-write cancellation check remains. Cancellation after publication still suppresses the ordinary return,
+    /// but its original exception carries a confirmed publication receipt without changing CLI accounting.</remarks>
     public async Task<ScriptExportOutcome> ExecuteAsync(ScriptExportRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -37,10 +68,18 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            await StagedStreamExport.WriteGeneratedAsync(request.OutputPath,
-                (output, token) => WriteTextAsync(output, text, token), overwrite: true,
-                cancellationToken: cancellationToken).ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
+            var publication = await _publish(request.OutputPath,
+                (output, token) => WriteTextAsync(output, text, token), cancellationToken).ConfigureAwait(false);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException cancellation)
+            {
+                // Construct the receipt only after the real publisher returns; the original cancellation still propagates.
+                cancellation.Data[PublishedResultDataKey] = new ScriptExportPublishedResult(request, outcome, publication);
+                throw;
+            }
             return outcome;
         }
         catch (Exception error) when (error is not OperationCanceledException)
