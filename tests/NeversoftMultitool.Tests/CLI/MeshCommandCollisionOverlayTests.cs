@@ -9,10 +9,10 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
 
     private const string SpiderManDcBuild =
-        "Spider-Man (2001-2-14, DC - Prototype)";
+        "Spider-Man (2001-1-16, DC - Prototype)";
 
     private const string Thps3Ps2Build =
-        "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+        "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     private const string Thps4Ps2Build =
         "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
@@ -21,13 +21,13 @@ public sealed class MeshCommandCollisionOverlayTests(TestPaths paths)
         "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
     private const string Thps2XBuild =
-        "Tony Hawk's Pro Skater 2X (2001-11-15, Xbox - Final)";
+        "Tony Hawk's Pro Skater 2X (2001-11-3, Xbox - Final)";
 
     private const string Thug2RemixPspBuild =
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
 
     private const string Project8PspBuild =
-        "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+        "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
 
     [Fact]
     public void CollisionOverlayOption_IsAcceptedAsAFlag()

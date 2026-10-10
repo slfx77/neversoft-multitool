@@ -9,7 +9,7 @@ public class PsxAnimDecoderTests(TestPaths paths)
 {
     private const string SpiderManBuild = "Spider-Man (2000-9-1, PSX - Final)";
     private const string Thps2ProtoBuild = "Tony Hawk's Pro Skater 2 (2000-3-29, PSX - Prototype)";
-    private const string ApocalypseBuild = "Apocalypse (1998-11-17, PSX - Final)";
+    private const string ApocalypseBuild = "Apocalypse (1998-10-13, PSX - Final)";
 
     [Fact]
     public void Decompress_Mode0Linear_WritesExactSegmentEndpoint()

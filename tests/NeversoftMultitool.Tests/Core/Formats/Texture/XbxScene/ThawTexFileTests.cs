@@ -4,7 +4,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Texture.XbxScene;
 
 public sealed class ThawTexFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's American Wasteland (2006-2-6, PC - Final)";
+    private const string BuildName = "Tony Hawk's American Wasteland (2006-3-1, PC - Final)";
 
     // ── IsThawTex ──
 

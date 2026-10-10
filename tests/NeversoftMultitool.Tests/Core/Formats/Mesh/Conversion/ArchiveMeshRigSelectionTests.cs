@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 public sealed class ArchiveMeshRigSelectionTests(TestPaths paths)
 {
     private const string Thug2XboxBuild =
-        "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+        "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     [CorpusFact]
     public void RealThug2SkeletonArchive_PigeonMatchesLooseRigAndPreparedGlbAfterDisposal()

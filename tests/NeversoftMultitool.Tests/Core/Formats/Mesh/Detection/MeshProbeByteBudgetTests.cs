@@ -32,7 +32,7 @@ public class MeshProbeByteBudgetTests(TestPaths paths)
         return new TheoryData<string, string>
         {
             { "Tony Hawk's American Wasteland (2005-8-22, GC - Final)", "BA94BD41.skin.ngc" },
-            { "Tony Hawk's American Wasteland (2006-2-6, PC - Final)", "arrow.mdl.wpc" }
+            { "Tony Hawk's American Wasteland (2006-3-1, PC - Final)", "arrow.mdl.wpc" }
         };
     }
 

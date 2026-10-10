@@ -7,8 +7,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 public sealed class PsxAlternateLeafCorpusRegressionTests(TestPaths paths)
 {
     private const string SpiderManBuild = "Spider-Man (2000-9-1, PSX - Final)";
-    private const string SpiderManPcBuild = "Spider-Man (2001-9-17, PC - Final)";
-    private const string SpiderManPrototypeBuild = "Spider-Man (2000-2-18, PSX - Prototype)";
+    private const string SpiderManPcBuild = "Spider-Man (2001-8-20, PC - Final)";
+    private const string SpiderManPrototypeBuild = "Spider-Man (1999-12-15, PSX - Prototype)";
     private const string EnterElectroBuild = "Spider-Man 2 - Enter Electro (2001-8-15, PSX - Final)";
     private const string Thps2Build = "Tony Hawk's Pro Skater 2 (2000-9-19, PSX - Final)";
     private static readonly int[] MercenaryGunObjects = [12, 13];

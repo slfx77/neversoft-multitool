@@ -18,7 +18,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
         "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
 
     private const string P8Ps3Build =
-        "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+        "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
 
     private const string Thps4Ps2Build =
         "Tony Hawk's Pro Skater 4 (2002-9-30, PS2 - Final)";
@@ -34,7 +34,7 @@ public sealed class ThawXenSkeletonRoutingTests(TestPaths paths)
             (P8X360Build, "*.ske.xen", 429, 3_606_768, 31_726, 142),
             ("Tony Hawk's Proving Ground (2007-8-30, X360 - Final)",
                 "*.ske.xen", 143, 1_598_452, 14_082, 138),
-            ("Tony Hawk's Project 8 (2006-10-5, PS3 - Final)",
+            ("Tony Hawk's Project 8 (2006-10-6, PS3 - Final)",
                 "*.ske.ps3", 161, 1_185_840, 10_422, 142),
             ("Tony Hawk's Proving Ground (2007-8-31, PS3 - Final)",
                 "*.ske.ps3", 2, 2_136, 18, 1)

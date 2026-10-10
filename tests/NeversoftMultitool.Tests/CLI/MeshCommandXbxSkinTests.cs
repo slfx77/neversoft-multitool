@@ -6,7 +6,7 @@ namespace NeversoftMultitool.Tests.CLI;
 public sealed class MeshCommandXbxSkinTests(TestPaths paths)
 {
     private const string Thug2XboxBuild =
-        "Tony Hawk's Underground 2 (2004-10-4, Xbox - Final)";
+        "Tony Hawk's Underground 2 (2004-8-25, Xbox - Final)";
 
     private const string ThawX360Build =
         "Tony Hawk's American Wasteland (2005-10-29, X360 - Final)";
@@ -15,7 +15,7 @@ public sealed class MeshCommandXbxSkinTests(TestPaths paths)
         "Tony Hawk's Project 8 (2006-11-7, X360 - Final)";
 
     private const string P8Ps3Build =
-        "Tony Hawk's Project 8 (2006-10-5, PS3 - Final)";
+        "Tony Hawk's Project 8 (2006-10-6, PS3 - Final)";
 
     private const string PgX360Build =
         "Tony Hawk's Proving Ground (2007-8-30, X360 - Final)";

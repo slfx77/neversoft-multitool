@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
 public class PkrArchiveTests(TestPaths paths)
 {
-    private const string SpiderManPcBuild = "Spider-Man (2001-9-17, PC - Final)";
+    private const string SpiderManPcBuild = "Spider-Man (2001-8-20, PC - Final)";
 
     [Fact]
     public void GetFileList_ValidPayloadBeforeDirectoryTable_PreservesHeaderCountTolerance()

@@ -18,13 +18,13 @@ public sealed class PspLevelFileTests(TestPaths paths)
         "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
 
     private const string Project8FinalBuild =
-        "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
+        "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
 
     private const string Project8Rev1Build =
-        "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+        "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)";
 
     private const string Thug2WindowsBuild =
-        "Tony Hawks Underground 2 (2004-10-4, Windows - Final)";
+        "Tony Hawk's Underground 2 (2004-10-5, PC - Final)";
 
     [Fact]
     public void Parse_SyntheticFixedAndFloatStrips_DecodesProvenGeometryAndT4Pixels()

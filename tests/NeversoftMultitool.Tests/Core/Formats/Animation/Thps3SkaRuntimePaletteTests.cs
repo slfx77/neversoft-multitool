@@ -16,7 +16,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Animation;
 /// </summary>
 public sealed class Thps3SkaRuntimePaletteTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+    private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
     private const string ExecutableSha256 = "361B89107B8ACB87DCD89B71330F0AE54FF6ACC498F40E9462D4CCFB24B8E00C";
     private const string SavestateSha256 = "633B8BB6C80E34E212F693DAD09D29A4ADD4568859A2C11056861B38B897CD05";
     private const string SknSha256 = "DB56BFBC17E0772E7B3C1DD03D9C0CE5863A2723C714525B325F6533779F99B6";

@@ -7,7 +7,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.RenderWare;
 
 public sealed class RwBspFileTests(TestPaths paths)
 {
-    private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-22, PS2 - Final)";
+    private const string BuildName = "Tony Hawk's Pro Skater 3 (2001-10-25, PS2 - Final)";
 
     // â”€â”€ IsBspFile â”€â”€
 

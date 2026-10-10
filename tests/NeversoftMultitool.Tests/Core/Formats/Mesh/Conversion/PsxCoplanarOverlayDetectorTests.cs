@@ -168,7 +168,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
             ? string.Empty
             : Path.Combine(
                 paths.SampleBuildsDir,
-                "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)",
+                "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)",
                 "SKB2.PSX");
         Assert.SkipWhen(!File.Exists(path), "THPS2 DC sample not available");
 
@@ -204,7 +204,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
         const uint topTexture = 0xA89F675A;
         const uint bottomTexture = 0x71E2F16A;
         var path = paths.FindSampleFile(
-            "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)",
+            "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)",
             "SKPH.PSX");
         Assert.SkipWhen(path == null, "THPS2 DC SKPH fixture not available");
 
@@ -488,7 +488,7 @@ public sealed class PsxCoplanarOverlayDetectorTests(TestPaths paths)
     public void KnownRound3ResiduePairs_UseWriterGeometryAndRecoverEverySameFilePair()
     {
         var schoolPath = paths.FindSampleFile(
-            "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)",
+            "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)",
             "skschl.psx");
         var l2A1Path = paths.FindSampleFile(
             "Spider-Man (2000-9-1, PSX - Final)",

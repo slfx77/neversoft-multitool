@@ -19,8 +19,8 @@ public sealed class PspGeMeshTextureTests(TestPaths paths)
     private static readonly string[] ModelExtensions = [".skin.psp", ".mdl.psp", ".geom.psp", ".skin", ".mdl"];
 
     private const string Remix = "Tony Hawk's Underground 2 Remix (2005-2-15, PSP - Final)";
-    private const string P8Final = "Tony Hawk's Project 8 (2006-10-14, PSP - Final)";
-    private const string P8Rev1 = "Tony Hawk's Project 8 (2007-2-16, PSP - Rev1)";
+    private const string P8Final = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
+    private const string P8Rev1 = "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)";
     private const int TextureOffset = 0x80;
     private const uint FirstPalette = 0x20;
     private const uint SecondPalette = 0x420;

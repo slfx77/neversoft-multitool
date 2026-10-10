@@ -8,8 +8,8 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Psx;
 
 public sealed class PsxArchiveTextureResolutionTests(TestPaths paths)
 {
-    private const string ApocalypseBuild = "Apocalypse (1998-11-17, PSX - Final)";
-    private const string Thps1Build = "Tony Hawk's Pro Skater (1999-9-29, PSX - Final)";
+    private const string ApocalypseBuild = "Apocalypse (1998-10-13, PSX - Final)";
+    private const string Thps1Build = "Tony Hawk's Pro Skater (1999-8-22, PSX - Final)";
 
     [Fact]
     public void CompanionLibraryStems_ApocalypseRegion_IncludesFamilyLibrary()
