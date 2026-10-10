@@ -8,7 +8,27 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current VID metadata checkpoint (October 9):** NMT **03d1f9c0**
+**Current NMT 2D map checkpoint (October 9):** Runtime **74cb7dd1**
+adopts existing Shared MapPreviewControl for GBA/GBC Levels; exact recorded/working
+Shared **56ebdd27** is unchanged. The independent image preview and layer dropdown
+are removed. NMT retains decoding, defaults, source ownership and PNG policies;
+Shared provides native layer choices, navigation, filtering and presentation.
+One lazy layer is prepared off-thread with stale-result rejection and drained
+source leases. Separate layer views are retained without assuming art/collision
+alignment or world coordinates. A classified unnamed-row routing repair preserves
+the original GBC test and all named-row behavior.
+Full portable **931/0**, Windows **338/0**;
+**31 focused passes, 0 failures**, 3 explicit GBA corpus cases not run.
+Each build's frozen inputs stayed fixed; deployed Shared WinUI matches the child output.
+The initial 19-pass/1-failure run remains recorded. There are no scoped diagnostics;
+inherited debt remains. GUI layer/source/nav/cleanup checks, full localization,
+2D↔3D mapping, inspection and release acceptance remain open. Shared's nearest
+filtering default is a deliberate visible change from the old enabled filtering.
+Next: shared search for NMT's file/node script tables with retained hidden focus.
+Full M1-M6/TB1-TB6 remains active.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-level-map-20261009.md).
+
+**Previous VID metadata checkpoint (October 9):** NMT **03d1f9c0**
 is committed; exact clean recorded/working Shared **56ebdd27** is unchanged.
 The existing background metadata worker probes VID tracks through owned source
 cursors and the existing scanner. Seekable scans skip compressed audio bodies;
