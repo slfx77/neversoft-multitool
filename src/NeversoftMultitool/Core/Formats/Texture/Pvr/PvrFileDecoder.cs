@@ -1,5 +1,6 @@
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Texture.Psx;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Texture.Pvr;
 
@@ -51,6 +52,85 @@ public static class PvrFileDecoder
         var rgbaPixels = ColorHelpers.Convert16BitTextureToRgba(
             header.PixelFormat, header.Width, header.Height, textureBuffer);
         return (rgbaPixels, header.Width, header.Height);
+    }
+
+    /// <summary>Returns the unchanged base preview plus complete authored standalone PVR mip levels when available.</summary>
+    /// <param name="data">Borrowed complete GBIX/PVRT bytes; the input array is never modified or retained.</param>
+    /// <param name="cancellationToken">Cancels before decoding, between decoder stages and before returning images.</param>
+    /// <returns>Producer-owned RGBA images largest-first, or the original null result when the base cannot decode.</returns>
+    /// <exception cref="OperationCanceledException">The original preview request is canceled.</exception>
+    /// <exception cref="EndOfStreamException">The existing base decoder encounters truncated encoded pixels.</exception>
+    /// <remarks>
+    ///     Only existing square power-of-two twiddled/VQ mip layouts expose additional levels. Other layouts and
+    ///     incomplete declared mip extents retain the exact base-only path. VQ stops at its authored 2x2 level;
+    ///     no levels are synthesized. Existing base PNG, thumbnail and public decoder APIs are unchanged.
+    ///     Existing decoder calls remain synchronous; cancellation is observed at their boundaries. Decoded arrays
+    ///     use O(width*height) memory, including the original base and the existing full-chain decoder workspace.
+    /// </remarks>
+    internal static IReadOnlyList<DecodedImage>? DecodePreviewImages(byte[] data,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = new MemoryStream(data, false);
+        using var reader = new BinaryReader(stream);
+        var decoded = DecodeToRgba(reader, 0);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (decoded is not { } surface)
+        {
+            return null;
+        }
+
+        var baseImage = new DecodedImage(surface.Width, surface.Height, surface.Rgba);
+        // Reuse the same header parser after the unchanged base decoder; do not duplicate container grammar.
+        var header = ParseHeader(reader, 0);
+        if (header is null || !HasCompletePreviewMipChain(header))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return [baseImage];
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var chain = PvrTextureDecoder.Extract16BitTextureWithMips(reader, header);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (chain is null || chain.MipCount <= 1)
+        {
+            return [baseImage];
+        }
+
+        var images = new DecodedImage[chain.MipCount];
+        images[0] = baseImage;
+        for (var level = 1; level < images.Length; level++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var dimension = header.Width >> level;
+            var pixels = ColorHelpers.Convert16BitTextureToRgba(header.PixelFormat, dimension, dimension,
+                chain.Levels[level]);
+            images[level] = new DecodedImage(dimension, dimension, pixels);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return images;
+    }
+
+    /// <summary>Limits optional level exposure to the existing full-chain decoder's complete square layouts.</summary>
+    /// <param name="header">The already parsed PVRT metadata and declared encoded extent.</param>
+    /// <returns>Whether every existing decoder level fits within the declared PVRT payload.</returns>
+    /// <remarks>This only admits optional preview levels; it never rejects or changes the original base surface.</remarks>
+    private static bool HasCompletePreviewMipChain(PsxTextureHeader header)
+    {
+        var format = header.PixelFormat & 0xFF00;
+        if (format is not (0x200 or 0x400) || header.Width != header.Height
+            || header.Width < 2 || (header.Width & (header.Width - 1)) != 0)
+        {
+            return false;
+        }
+
+        var vq = format == 0x400;
+        long required = vq ? 0x801 : 2; // Existing codebook/sentinel or 16-bit sentinel.
+        for (var dimension = vq ? 2 : 1; dimension <= header.Width; dimension *= 2)
+        {
+            required += vq ? (long)(dimension / 2) * (dimension / 2) : (long)dimension * dimension * 2;
+        }
+        return required <= header.Size;
     }
 
     /// <summary>
