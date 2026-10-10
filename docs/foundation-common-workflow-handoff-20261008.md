@@ -8,7 +8,32 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current NMT nested PKR streaming checkpoint (October 9):** Runtime **6f901ecb**
+**Current NMT Bink metadata checkpoint (October 10):** `2fef7ca2`
+captures seven runtime/test/GUI paths. Strict DEE/SMO metadata uses existing source
+ownership, bounded header/index reads and one final-byte check instead of whole
+payload buffering. Span admission and decoding are unchanged; packet interiors
+are skipped deliberately. Forward inputs retain O(payload) snapshot disk/time.
+Full Windows 338/0 and the final combined test-only build 620/0 qualify these bytes;
+53 metadata cases pass (38 new/15 original), alongside 23 helper cases. Five explicit
+CorpusFacts remain unrun/reported skipped. Portable runtime bytes match the earlier
+Full producer, while its warning total does not qualify final helper sources.
+Exact clean Shared `56ebdd27` is unchanged. No GUI, corpus/codec fidelity, broader
+platform, performance, clean recursive or release acceptance is claimed; the full
+six-milestone program and TB1-TB6 remain active. Scoped findings and source/payload
+hashes are recorded separately for both commits.
+
+**NMT fixture-helper checkpoint (October 10):** `9c19da46` captures
+64 helper/adoption paths. Catalog identity retains precedence; explicit legacy
+directories apply only without a mapping, and GBC lookup keeps case-insensitive
+unique-ROM semantics. The final combined test-only Full build has 620 warnings/0 errors;
+23 helper cases pass within the same 76-pass run. Initial portable 940/0 is
+historical for helper bytes; intermediate 630/0 predates the final ten S8969 repairs.
+Original assertions, four staged deletions and exact clean Shared `56ebdd27` remain.
+Synthetic lookup success does not validate every original corpus artifact.
+[Metadata receipt](../../Multitool.Shared/docs/validation/nmt-bink-metadata-20261010.md) and
+[fixture helper receipt](../../Multitool.Shared/docs/validation/nmt-fixture-helpers-20261010.md).
+
+**Previous NMT nested PKR streaming checkpoint (October 9):** Runtime **6f901ecb**
 extends the existing bounded PKR snapshot to compressed nested/in-memory entries.
 `BufferArchiveFileSystem.OpenRead` borrows the exact retained compressed slice,
 then returns an independently owned decoded snapshot; no second stored-entry or
@@ -394,7 +419,7 @@ limits; they are the references for the concise route map below.
 | Data / Scripts | Shared structured details, latest-only preparation, retained archive occurrences and sequential export; common QB/TRG processing used by GUI and CLI; forward-only TRG uses Shared bounded encoded snapshots with existing parser/export cancellation. | Wider archive/large-input interaction, pseudo-localization clipping, and remaining whole-payload QB parsing and TRG parsed-structure allocations. |
 | Assets / Textures | Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
 | Assets / Bitmaps | Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
-| Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs. | Broader artwork/archive/codec coverage, large-batch cancellation and existing whole-payload/PCM paths. |
+| Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs; DEE/SMO metadata uses bounded header/index probing with existing source ownership. | Broader artwork/archive/codec coverage, large-batch cancellation and remaining other whole-payload/PCM paths; skipped packet interiors and unrun Bink corpus/GUI checks. |
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. | Six actual routing/thumbnail/navigation/replacement checks and95 focused tests pass. Actual GUI conversion, richer native admission, materials/animation, non-DDM/actor artwork and compatibility retirement remain open. |
 | Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
