@@ -8,7 +8,26 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current NMT TRG/PKR streaming checkpoint (October 9):** Runtime **f1097a6b**
+**Current NMT nested PKR streaming checkpoint (October 9):** Runtime **6f901ecb**
+extends the existing bounded PKR snapshot to compressed nested/in-memory entries.
+`BufferArchiveFileSystem.OpenRead` borrows the exact retained compressed slice,
+then returns an independently owned decoded snapshot; no second stored-entry or
+full decoded managed array is created on this route. Parent-container/index bytes,
+weak-cache reloads, `ReadEntry` arrays, raw entries, companions and other codec
+backends remain. Exact clean recorded/working Shared **56ebdd27** is unchanged.
+Full portable **939/0**, Windows **338/0**;
+**63 focused passes/0 failures/0 skipped**,
+**0 explicitly not run**. Two source/test paths, six unchanged dependencies
+and 29 locks stayed fixed; source/consumer/test/Windows payload correspondence is recorded.
+No final scoped findings; inherited diagnostic debt remains.
+No GUI, original-game archive fidelity, global memory/performance, clean recursive,
+Linux/macOS publish or release acceptance is claimed. Other formats' buffered read
+fallbacks, QB whole-payload parsing, BON1 decoded surfaces/encoder workspace and
+eager DDX texture-companion dictionaries remain; DDX extraction is already bounded.
+Full M1-M6/TB1-TB6 and deferred application acceptance remain active.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-nested-pkr-streams-20261009.md).
+
+**Previous NMT TRG/PKR streaming checkpoint (October 9):** Runtime **f1097a6b**
 reuses pinned Shared bounded snapshots for forward-only TRG encoded input and
 compressed disk-backed PKR decoded input. Exact clean recorded/working Shared
 **56ebdd27** is unchanged. Seekable TRG input still parses directly; cancellation
@@ -379,7 +398,7 @@ limits; they are the references for the concise route map below.
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. | Six actual routing/thumbnail/navigation/replacement checks and95 focused tests pass. Actual GUI conversion, richer native admission, materials/animation, non-DDM/actor artwork and compatibility retirement remain open. |
 | Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
-| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other compressed/memory-backed archive read fallbacks, BON1 decoded surfaces/encoder workspace and eager DDX texture-companion dictionaries (archive extraction is already bounded), earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
+| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and eager DDX texture-companion dictionaries (archive extraction is already bounded), earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
 
 ## Work that remains after this handoff
 
