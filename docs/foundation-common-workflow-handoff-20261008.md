@@ -1,12 +1,26 @@
 # Neversoft common-workflow handoff
 
-Updated October 9, 2026. This is an application handoff within the existing six-milestone
+Updated October 10, 2026. This is an application handoff within the existing six-milestone
 program, including TB1–TB6. It does not replace the plan or declare Neversoft,
 native rendering, or release qualification complete.
 
 ## Integrated checkpoint and acceptance boundaries
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
+
+**NMT archived Bink conversion checkpoint (October 10):** `31f9bdfe`
+captures five adapters and one focused test file. Unprepared archived DEE/SMO export
+and audition reuse Shared's bounded process-input staging, strict metadata and
+transactional WAV publication. Original physical/byte routes and prepared-payload
+precedence remain. The source cursor closes before decoding; the asset stays borrowed.
+Full portable 937/0 and Windows 338/0 qualify runtime bytes. Final test-only 620/0
+repairs eight invalid local-function XML comments without executable changes;
+46 focused cases pass, with five explicit corpus checks unrun/reported skipped.
+Two real files produce identical first-quarter-second PCM by filename and unnamed
+stream. That does not qualify full decoding, protected input.bin lifecycle or GUI.
+Exact clean Shared `56ebdd27`, inherited staging and README are preserved. Broader
+M1-M6/TB1-TB6, fidelity, platform, quality and release acceptance remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-bink-conversion-20261010.md).
 
 **Current NMT Bink metadata checkpoint (October 10):** `2fef7ca2`
 captures seven runtime/test/GUI paths. Strict DEE/SMO metadata uses existing source
