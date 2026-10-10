@@ -8,7 +8,23 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current FSB3 source checkpoint (October 9):** NMT **e0d98213** is committed,
+**Current VID metadata checkpoint (October 9):** NMT **03d1f9c0**
+is committed; exact clean recorded/working Shared **56ebdd27** is unchanged.
+The existing background metadata worker probes VID tracks through owned source
+cursors and the existing scanner. Seekable scans skip compressed audio bodies;
+forward input uses the existing bounded disk snapshot. Byte/source paths share
+the longest-positive-duration rule, including unknown/malformed results.
+Original errors, cancellation and caller leases remain; no new VID child list.
+Full portable **931/0** and Windows
+**338/0**, **43 focused passes (13 new cases)**;
+6 explicit corpus tests not run. Four sources/29 locks stayed fixed;
+committed-source/payload correspondence is recorded, with no scoped diagnostics.
+Synthetic metadata checks do not qualify codec fidelity or interactive behavior.
+Next: adopt Shared's native map presentation for NMT's GBA/GBC Levels.
+Full M1-M6/TB1-TB6 and platform/quality/release acceptance remain open.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-vid-metadata-20261009.md).
+
+**Previous FSB3 source checkpoint (October 9):** NMT **e0d98213** is committed,
 with exact clean recorded/working Shared **56ebdd27** unchanged. Archived bank
 export, child listing and selected-child audition use the original strict stream
 parser/converters through borrowed source ranges or bounded disk snapshots.
