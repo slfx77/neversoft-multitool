@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Script;
@@ -6,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
+using Slfx77.Multitool.WinUI.Operations;
 
 namespace NeversoftMultitool;
 
@@ -14,7 +16,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
 {
     private readonly ExclusiveWorkflowOperation _operation;
     private readonly Action<string, object?[]> _reportStatus;
-    private readonly Action<double> _reportProgress;
+    private readonly Action<ExploreSourceLifetime, double> _reportProgress;
     private readonly List<MediaInputLease> _failedJobLeases = [];
     private CancellationTokenSource? _cancellation;
     private long _jobGeneration;
@@ -23,9 +25,9 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
     /// <summary>Borrows presentation callbacks; admission and retirement run on the UI context.</summary>
     /// <param name="refresh">Refreshes command availability when admission changes.</param>
     /// <param name="reportStatus">Displays a localized job status and its arguments.</param>
-    /// <param name="reportProgress">Displays progress for the current source only.</param>
+    /// <param name="reportProgress">Restores the original starting and terminal percentage for the captured source only.</param>
     public ScriptDecompilerTabExporter(Action refresh, Action<string, object?[]> reportStatus,
-        Action<double> reportProgress)
+        Action<ExploreSourceLifetime, double> reportProgress)
     {
         _reportStatus = reportStatus;
         _reportProgress = reportProgress;
@@ -65,27 +67,32 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
     public void Cancel() => _cancellation?.Cancel();
 
     /// <summary>Captures the original rows, cached parses and output plan before asynchronous work begins.</summary>
-    /// <param name="parentFiles">Rows visible when export was requested.</param>
+    /// <param name="parentFiles">All source rows when export was requested, independent of visibility-only filters.</param>
     /// <param name="outputDir">The destination, independent of later navigation.</param>
     /// <param name="dispatcher">The owning UI queue.</param>
     /// <param name="source">The completed scan owner retained independently by the accepted export.</param>
     /// <param name="isCurrentSource">Rejects presentation after source replacement.</param>
     /// <param name="progressTitle">Localized independent job title.</param>
+    /// <param name="presentation">The borrowed native display; it does not own admission, cancellation or inputs.</param>
     /// <returns>The complete operation, or immediate completion if busy or retired.</returns>
     public Task ExportAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
-        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle) =>
-        _operation.RunAsync(() => ExportCapturedAsync(parentFiles, outputDir, dispatcher, source, isCurrentSource, progressTitle));
+        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle,
+        NativeExportJobStatus? presentation) =>
+        _operation.RunAsync(() => ExportCapturedAsync(parentFiles, outputDir, dispatcher, source, isCurrentSource,
+            progressTitle, presentation));
 
     /// <summary>Runs the existing name policy and shared sequential processor off the UI thread.</summary>
     /// <param name="parentFiles">Rows captured synchronously before the first await.</param>
     /// <param name="outputDir">The captured output directory.</param>
-    /// <param name="dispatcher">Queue for guarded presentation updates.</param>
+    /// <param name="dispatcher">Queue for guarded row presentation updates.</param>
     /// <param name="source">The original completed scan, never replaced by later navigation.</param>
     /// <param name="isCurrentSource">Tests the caller's source generation.</param>
     /// <param name="progressTitle">The localized independent progress title.</param>
-    /// <returns>Completion after processing and status publication; earlier successful files are preserved.</returns>
+    /// <param name="presentation">The caller's independently invalidatable native display.</param>
+    /// <returns>Completion after processing and cleanup; successful files and original job outcomes are preserved.</returns>
     private async Task ExportCapturedAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
-        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle)
+        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle,
+        NativeExportJobStatus? presentation)
     {
         if (_disposed || parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
         {
@@ -110,14 +117,29 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         var processed = 0;
         var failures = 0;
         var outcomes = new ScriptExportOutcome?[entries.Length];
+        var outcome = OperationJobOutcome.Completed;
+        Exception? processingError = null;
+        long? displayRevision = null;
+        List<Exception> presentationFailures = [];
         try
         {
             foreach (var entry in entries)
             {
+                if (!IsPresentationCurrent(generation, isCurrentSource)) { break; }
                 entry.Status = ExtractionStatus.Pending;
+                if (!IsPresentationCurrent(generation, isCurrentSource)) { break; }
                 entry.ExportError = "";
             }
-            _reportProgress(0);
+            if (IsPresentationCurrent(generation, isCurrentSource))
+            {
+                _reportProgress(source, 0);
+                // The original native callback may replace the source before display admission.
+                if (presentation is not null && IsPresentationCurrent(generation, isCurrentSource))
+                {
+                    try { displayRevision = presentation.Begin(entries.Length, presentationFailures.Add); }
+                    catch (Exception error) { presentationFailures.Add(error); }
+                }
+            }
             await RetireFailedJobLeasesAsync();
             cancellation.Token.ThrowIfCancellationRequested();
             using var scope = GlobalProgress.Begin(progressTitle);
@@ -125,7 +147,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
             var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(requests,
                 starting: (index, _) => dispatcher.TryEnqueue(() =>
                 {
-                    if (!_disposed && _jobGeneration == generation && isCurrentSource())
+                    if (IsPresentationCurrent(generation, isCurrentSource))
                     {
                         entries[index].Status = ExtractionStatus.Processing;
                     }
@@ -139,15 +161,20 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                         failures++;
                     }
                     scope.Report(done, entries.Length);
+                    if (displayRevision is { } revision)
+                    {
+                        presentation!.Report(revision, done);
+                    }
                     dispatcher.TryEnqueue(() =>
                     {
-                        if (_disposed || _jobGeneration != generation || !isCurrentSource())
-                        {
-                            return;
-                        }
+                        if (!IsPresentationCurrent(generation, isCurrentSource)) { return; }
                         entries[item.Index].Status = item.Result.Success ? ExtractionStatus.Done : ExtractionStatus.Error;
+                        if (!IsPresentationCurrent(generation, isCurrentSource)) { return; }
                         entries[item.Index].ExportError = item.Result.ErrorMessage ?? "";
-                        _reportProgress(100.0 * done / entries.Length);
+                        if (displayRevision is null && IsPresentationCurrent(generation, isCurrentSource))
+                        {
+                            _reportProgress(source, 100.0 * done / entries.Length);
+                        }
                     });
                 });
             await Task.Run(() => operation.ExecuteAsync(request, cancellation.Token), cancellation.Token);
@@ -159,20 +186,25 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+            outcome = OperationJobOutcome.Canceled;
             if (!_disposed)
             {
-                _reportStatus("Status.ScriptExportCanceled", []);
+                try { _reportStatus("Status.ScriptExportCanceled", []); }
+                catch (Exception error) { presentationFailures.Add(error); }
             }
         }
         catch (Exception error)
         {
+            outcome = OperationJobOutcome.Faulted;
+            processingError = error;
             if (_disposed || !isCurrentSource())
             {
                 Trace.TraceError("Script export failed during source retirement: {0}", error);
             }
             if (!_disposed)
             {
-                _reportStatus("Status.ScriptExportFailed", [error.Message]);
+                try { _reportStatus("Status.ScriptExportFailed", [error.Message]); }
+                catch (Exception statusError) { presentationFailures.Add(statusError); }
             }
         }
         finally
@@ -187,13 +219,13 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 _failedJobLeases.Add(lease);
                 Trace.TraceError("Script export input retirement failed: {0}", error);
             }
-            // Retire queued callbacks, then settle rows from the completed worker snapshot.
-            // A canceled parser must not leave a row displaying an active export indefinitely.
-            _jobGeneration++;
-            if (!_disposed && isCurrentSource())
+            // Retire queued callbacks before reconciling the completed worker snapshot.
+            var terminalGeneration = ++_jobGeneration;
+            try
             {
                 for (var index = 0; index < entries.Length; index++)
                 {
+                    if (!IsPresentationCurrent(terminalGeneration, isCurrentSource)) { break; }
                     var result = outcomes[index];
                     entries[index].Status = result switch
                     {
@@ -201,11 +233,48 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                         { Success: true } => ExtractionStatus.Done,
                         _ => ExtractionStatus.Error
                     };
+                    if (!IsPresentationCurrent(terminalGeneration, isCurrentSource)) { break; }
                     entries[index].ExportError = result?.ErrorMessage ?? "";
                 }
-                _reportProgress(100.0 * processed / entries.Length);
+            }
+            catch (Exception error) { presentationFailures.Add(error); }
+            // Counts describe completed callbacks, not textures or files potentially written before cancellation.
+            if (displayRevision is { } revision && IsPresentationCurrent(terminalGeneration, isCurrentSource))
+            {
+                try
+                {
+                    presentation!.Complete(revision, processed, outcomes.Count(result => result?.Success == true),
+                        outcome, processingError?.Message);
+                }
+                catch (Exception error) { presentationFailures.Add(error); }
+            }
+            if (IsPresentationCurrent(terminalGeneration, isCurrentSource))
+            {
+                try { _reportProgress(source, 100.0 * processed / entries.Length); }
+                catch (Exception error) { presentationFailures.Add(error); }
             }
         }
+        if (presentationFailures.Count > 0)
+        {
+            // Existing processing failures stay handled unless another failure must also be retained.
+            if (processingError is not null) { presentationFailures.Insert(0, processingError); }
+            var presentationError = presentationFailures.Count == 1 ? presentationFailures[0]
+                : new AggregateException("Script export presentation failed.", presentationFailures);
+            ExceptionDispatchInfo.Capture(presentationError).Throw();
+        }
+    }
+
+    /// <summary>Fences each row or native callback by its original job and source after possible reentry.</summary>
+    /// <param name="generation">The job or terminal-reconciliation generation.</param>
+    /// <param name="isCurrentSource">Tests the original source, never a replacement owner.</param>
+    /// <returns>Whether this job still owns presentation after the source predicate returns.</returns>
+    private bool IsPresentationCurrent(long generation, Func<bool> isCurrentSource)
+    {
+        if (_disposed || _jobGeneration != generation || !isCurrentSource())
+        {
+            return false;
+        }
+        return !_disposed && _jobGeneration == generation;
     }
 
     /// <summary>Retries failed input retirement without losing its original cleanup handles.</summary>
