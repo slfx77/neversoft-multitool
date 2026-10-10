@@ -8,7 +8,24 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
-**Current NMT 2D map checkpoint (October 9):** Runtime **74cb7dd1**
+**Current NMT search checkpoint (October 9):** Runtime **04ca0437**
+adopts existing Shared search for Scripts file/node tables and independent Archives.
+Exact recorded/working Shared **56ebdd27** remains clean and unchanged.
+Original rows, node indices and export membership remain authoritative; hidden
+focused details and retained queries survive projection. Explicit node navigation
+reveals the original occurrence and rejects superseded queued gestures.
+Archive single-row focus is new; extraction still uses the complete original listing.
+Full Windows **338/0**, no changed-file findings;
+**47 existing portable contract tests pass**, no failures/skips.
+The existing portable payload is reused because all four changes are App/UI-only;
+these tests do not validate native search/focus behavior. Four sources/29 locks
+stayed fixed and deployed Shared WinUI matches its child project output.
+Keyboard/filter/sort interaction, hidden focus, queued navigation, language and
+loaded shutdown acceptance remain open. Next coding slice: Unpack archive search.
+Full M1-M6/TB1-TB6 and fidelity/platform/quality/licensing/release remain active.
+[Receipt](../../Multitool.Shared/docs/validation/nmt-script-search-20261009.md).
+
+**Previous NMT 2D map checkpoint (October 9):** Runtime **74cb7dd1**
 adopts existing Shared MapPreviewControl for GBA/GBC Levels; exact recorded/working
 Shared **56ebdd27** is unchanged. The independent image preview and layer dropdown
 are removed. NMT retains decoding, defaults, source ownership and PNG policies;
