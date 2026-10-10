@@ -660,7 +660,7 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
     /// <param name="stageOwner">The stage root retained by the caller until adoption or failure finishes.</param>
     /// <param name="ffmpegAvailable">Captured legacy conversion capability, used only after clean universal decoded decline.</param>
     /// <returns>Completion after native source admission, with playback retaining its independent source and stage leases.</returns>
-    /// <remarks>Legacy recovery applies only inside this initial factory; late native fallback still belongs to Shared.</remarks>
+    /// <remarks>Shared owns late native replacement; the optional hook only prepares an eligible converted input.</remarks>
     private async Task ReplaceSharedCodecInputAsync(SfdFileEntry entry, MediaInputOwner sourceOwner,
         AssetReference? reference, long? autoplayVersion, long generation,
         ArchiveVideoTempFile? preparedStage, MediaInputOwner? stageOwner, bool ffmpegAvailable, CancellationToken token)
@@ -695,11 +695,17 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
                         }, preparationToken);
                     }
                     var input = new MediaDecoderInput(path, Path.GetFileName(entry.FileName), reference);
+                    // This flag was captured only by the qualified ordinary-container route; STR/VID pass false.
+                    NativeMediaFinalDeclineRecovery? lateRecovery = ffmpegAvailable
+                        ? (context, inputLease, recoveryToken) => RecoverLateConvertedPreviewAsync(
+                            context, inputLease, input, entry, generation, recoveryToken)
+                        : null;
                     var transferred = retained ?? throw new InvalidOperationException("Prepared video ownership was lost.");
                     retained = null; // WindowsFirstMediaInput owns prerequisites on entry, including failed admission.
                     try
                     {
-                        return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders, preparationToken);
+                        return await WindowsFirstMediaInput.CreateAsync(input, transferred, decoders, null,
+                            lateRecovery, preparationToken);
                     }
                     catch (MediaDecoderProvidersDeclinedException decline)
                         when (decline.IsFinalChainDecline && ffmpegAvailable && !HasFailedInputRetirement(decline))
@@ -747,6 +753,164 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         {
             _view.PreviewLoading.IsActive = false;
         }
+    }
+
+    /// <summary>Prepares one late converted input within Shared's existing owning replacement task.</summary>
+    /// <param name="context">The exact final decline and copied original native selection.</param>
+    /// <param name="inputLease">The transferred original-input lease, closed on every outcome.</param>
+    /// <param name="originalInput">The exact input captured by this qualified ordinary-container registration.</param>
+    /// <param name="entry">The same source occurrence used by the existing conversion cache.</param>
+    /// <param name="generation">The accepted selection identity.</param>
+    /// <param name="token">The existing source/replacement lifetime.</param>
+    /// <returns>An owning converted input without recursive fallback, or null to preserve the exact decline.</returns>
+    /// <remarks>
+    ///     Conversion has no selected-track option. Strict all-stream probing must establish a sole actual occurrence
+    ///     for each observed enabled kind over the original bytes. The actual converted output must pass the same
+    ///     inventory check and native admission before adoption; no multitrack correspondence is inferred.
+    /// </remarks>
+    private async Task<PreparedMediaInput?> RecoverLateConvertedPreviewAsync(NativeMediaFinalDeclineContext context,
+        MediaInputLease inputLease, MediaDecoderInput originalInput, SfdFileEntry entry, long generation,
+        CancellationToken token)
+    {
+        PreparedMediaInput? prepared = null;
+        Exception? failure = null;
+        try
+        {
+            prepared = await PrepareLateConvertedPreviewAsync(context, originalInput, entry, generation, token)
+                .ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+
+        try
+        {
+            await inputLease.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception cleanup)
+        {
+            failure ??= context.Decline;
+            PreserveLateRecoveryRetirement(failure, cleanup, inputLease);
+        }
+
+        if (failure is not null)
+        {
+            if (prepared is not null)
+            {
+                try { await prepared.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception cleanup) { PreserveLateRecoveryRetirement(failure, cleanup, prepared); }
+            }
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return prepared;
+    }
+
+    /// <summary>Validates sole source/output occurrences before admitting the existing converted cache result.</summary>
+    /// <param name="context">The copied native observations and still-leased original input.</param>
+    /// <param name="originalInput">The exact input identity registered by this qualified ordinary-container route.</param>
+    /// <param name="entry">The source occurrence used by the conversion cache.</param>
+    /// <param name="generation">The accepted preview identity.</param>
+    /// <param name="token">The owning replacement/source lifetime.</param>
+    /// <returns>An unregistered owning native input, or null when safe selection correspondence is unavailable.</returns>
+    private async Task<PreparedMediaInput?> PrepareLateConvertedPreviewAsync(NativeMediaFinalDeclineContext context,
+        MediaDecoderInput originalInput, SfdFileEntry entry, long generation, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!ReferenceEquals(context.Input, originalInput) || !IsCurrentPreview(generation, token) ||
+            !HasSoleEnabledNativeOccurrences(context))
+        {
+            return null;
+        }
+        var ffprobe = SfdConverter.FindFfprobe(token);
+        if (ffprobe is null)
+        {
+            return null;
+        }
+        // Windows may omit unsupported tracks; inspect the exact retained container with the strict all-stream probe.
+        var original = await FfmpegMediaProbe.ReadAsync(ffprobe, context.Input.PreparedPath, token).ConfigureAwait(false);
+        if (!MatchesSoleSourceInventory(context, original))
+        {
+            return null;
+        }
+        var convertedPath = await GetConvertedPreviewPathAsync(entry, context.Input.PreparedPath, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if (convertedPath is null || !File.Exists(convertedPath) || !IsCurrentPreview(generation, token))
+        {
+            return null;
+        }
+        // Check actual cache/output bytes rather than inferring output selection from the converter's command.
+        var converted = await FfmpegMediaProbe.ReadAsync(ffprobe, convertedPath, token).ConfigureAwait(false);
+        if (!MatchesConvertedInventory(original, converted))
+        {
+            throw new InvalidDataException("Converted preview has an unexpected audio/video track layout.");
+        }
+        var metadata = await NativeFileMediaProbe.ReadAsync(convertedPath, token).ConfigureAwait(false);
+        if (metadata.AudioTrackCount != converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Audio) ||
+            metadata.VideoTrackCount != converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Video))
+        {
+            throw new InvalidDataException("Windows did not admit every converted audio/video occurrence.");
+        }
+        token.ThrowIfCancellationRequested();
+        return IsCurrentPreview(generation, token) ? PreparedMediaInput.FromFile(convertedPath) : null;
+    }
+
+    /// <summary>Requires complete unambiguous original occurrences and refuses any disabled present media kind.</summary>
+    private static bool HasSoleEnabledNativeOccurrences(NativeMediaFinalDeclineContext context)
+    {
+        if (context.NativeTracks is not { Count: > 0 and <= 2 } tracks || context.NativeSelection is not { } selection)
+        {
+            return false;
+        }
+        if (tracks.Any(track => string.IsNullOrWhiteSpace(track.Id) || !Enum.IsDefined(track.Kind)) ||
+            tracks.Select(track => track.Id).Distinct(StringComparer.Ordinal).Count() != tracks.Count)
+        {
+            return false;
+        }
+        var audio = tracks.Where(track => track.Kind == DecodedMediaKind.Audio).ToArray();
+        var video = tracks.Where(track => track.Kind == DecodedMediaKind.Video).ToArray();
+        return audio.Length <= 1 && video.Length <= 1 &&
+               selection.AudioTrackId == audio.SingleOrDefault()?.Id &&
+               selection.VideoTrackId == video.SingleOrDefault()?.Id;
+    }
+
+    /// <summary>Establishes sole actual source occurrences from all-stream metadata over the same retained bytes.</summary>
+    /// <remarks>Unknown stream categories refuse recovery; a hidden extra audio or video occurrence cannot pass this gate.</remarks>
+    private static bool MatchesSoleSourceInventory(NativeMediaFinalDeclineContext context, FfmpegMediaProbeResult source)
+    {
+        if (source.Tracks.Any(track => track.CodecType is not ("audio" or "video" or "subtitle" or "data" or "attachment")))
+        {
+            return false;
+        }
+        var observed = context.NativeTracks!;
+        return source.Tracks.Count(track => track.Kind == DecodedMediaKind.Audio) ==
+                   observed.Count(track => track.Kind == DecodedMediaKind.Audio) &&
+               source.Tracks.Count(track => track.Kind == DecodedMediaKind.Video) ==
+                   observed.Count(track => track.Kind == DecodedMediaKind.Video);
+    }
+
+    /// <summary>Checks the converter's actual single-occurrence AAC/H.264 output without inventing general source-track parity.</summary>
+    private static bool MatchesConvertedInventory(FfmpegMediaProbeResult source, FfmpegMediaProbeResult converted) =>
+        converted.Tracks.All(track => track.Kind switch
+        {
+            DecodedMediaKind.Audio => track.CodecName == "aac",
+            DecodedMediaKind.Video => track.CodecName == "h264",
+            _ => false
+        }) &&
+        converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Audio) ==
+            source.Tracks.Count(track => track.Kind == DecodedMediaKind.Audio) &&
+        converted.Tracks.Count(track => track.Kind == DecodedMediaKind.Video) ==
+            source.Tracks.Count(track => track.Kind == DecodedMediaKind.Video);
+
+    /// <summary>Preserves the primary error and previously retained retry owners when callback cleanup also fails.</summary>
+    private static void PreserveLateRecoveryRetirement(Exception failure, Exception cleanup, IAsyncDisposable owner)
+    {
+        var previousFailure = failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] as Exception;
+        failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = previousFailure is null
+            ? cleanup : new AggregateException(previousFailure, cleanup);
+        var previousOwner = failure.Data[WindowsFirstMediaInput.RetirementDataKey] as IAsyncDisposable;
+        failure.Data[WindowsFirstMediaInput.RetirementDataKey] = previousOwner is null || ReferenceEquals(previousOwner, owner)
+            ? owner : new MediaInputOwner(previousOwner, owner);
     }
 
     /// <summary>Blocks legacy recovery while the failed native/decoded attempt still carries unsafe retirement.</summary>
