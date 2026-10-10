@@ -8,6 +8,8 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**Scripts terminal callback fence (October 10):** NMT `d6f81be9`; unchanged clean Shared `3a0ea1e2`. Existing worker-row generation closes before awaited input retirement. Confirmed completed/canceled rows, counts, jobs, leases and cleanup retries remain. App-only Full 335/0, 91 fixed inputs and six unchanged Shared references; zero introduced scoped findings. Delayed native dispatcher/retirement acceptance remains open. [Evidence](../../Multitool.Shared/docs/validation/nmt-script-terminal-fence-20261010.json).
+
 **Late native final-decline preparation (October 10):** NMT `b5230add`, clean exact Shared `3a0ea1e2`; canonical `1f9b8f5a`. Full Shared 511/0; NMT initial Full988/0, final App-only 335/0 with six unchanged references; 35 actual windowless request/ownership checks passed, normal exit and release. Shared retains the exact original input through decoded decline and optional application preparation; NativeMediaSession remains the playback owner. NMT qualifies only sole enabled observed A/V occurrences using strict original/output inventories and native output admission. Missing observations, disabled kinds and ambiguous inventories remain refused. Native late events, actual NMT conversion/playback, clock restoration and consumer retirement remain open. [Receipt](../../Multitool.Shared/docs/validation/nmt-late-native-recovery-20261010.md).
 
 ## Historical component checkpoints
