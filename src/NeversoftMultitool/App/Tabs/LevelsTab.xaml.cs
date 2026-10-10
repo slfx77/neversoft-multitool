@@ -4,7 +4,9 @@ using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.WinUI.Layout;
-using Slfx77.Multitool.WinUI.Images;
+using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Maps;
 using Slfx77.Multitool.WinUI.Localization;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -64,6 +66,19 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>The 2D source for the selected level, or null when it has no picture.</summary>
     private ILevel2DSource? _level2D;
 
+    private readonly LatestOnlyJob _mapPreparation = new(1);
+    private readonly Lock _mapRenderGate = new();
+    private readonly List<MediaInputLease> _retiringMapLeases = [];
+    private readonly Dictionary<Level2DLayer, (MapPoint Center, double Scale)> _mapViews = [];
+    private MediaInputLease? _mapLease;
+    private MeshFileEntry? _mapEntry;
+    private BrowserSnapshot? _mapSnapshot;
+    private InspectionDomain? _mapDomain;
+    private string? _mapOccurrence;
+    private long _mapGeneration;
+    private long _mapRenderGeneration;
+    private Exception? _mapDisposalFailure;
+
     private Level2DLayer _level2DLayer = Level2DLayer.Art;
     private bool _disposed;
     private Task? _disposeTask;
@@ -87,6 +102,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     public LevelsTab()
     {
         InitializeComponent();
+        MapViewer.VisibilityChanged += MapVisibilityChanged;
         _previewVisibilityToken = RegisterPropertyChangedCallback(VisibilityProperty,
             static (owner, _) => ((LevelsTab)owner).UpdatePreviewActivity());
         _browser = new MeshBrowserPresentation(LevelsGallery, LevelsSearchToolbar, LevelsCacheActions,
@@ -198,8 +214,12 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     }
 
     /// <summary>Stops hidden native presentation while retaining the pane's source and camera.</summary>
-    private void UpdatePreviewActivity() =>
-        _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible && !ShowingTwoDimensional);
+    private void UpdatePreviewActivity()
+    {
+        var active = !_disposed && Visibility == Visibility.Visible;
+        _preview?.SetPresentationActive(active && !ShowingTwoDimensional);
+        MapViewer?.SetPresentationActive(active && ShowingTwoDimensional);
+    }
 
     /// <summary>Refreshes native visibility and export readiness after adoption or deferred fallback.</summary>
     private void OnPreviewChanged(object? sender, EventArgs args)
@@ -281,6 +301,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         List<Exception> failures = [];
         try
         {
+            try { await ClearTwoDimensionalAsync(); }
+            catch (Exception error) { failures.Add(error); }
             var browserDrain = _browser.ClearAsync();
             var previewDrain = _preview?.ClearAsync() ?? Task.CompletedTask;
             try { await browserDrain; }
@@ -296,7 +318,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             _items.Clear();
             _visibilityEntry = null;
             _visibilityOverrides.Clear();
-            BindTwoDimensionalSource(null);
+            ConfigureTwoDimensionalMode(null);
             UpdateDisplaySettingsVisibility(null);
             UpdateUiState();
         }
@@ -348,6 +370,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private async Task RetrySourceDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [.. _nonRetryableDisposalFailures];
+        try { await ClearTwoDimensionalAsync(); _mapDisposalFailure = null; }
+        catch (Exception error) { _mapDisposalFailure = error; failures.Add(error); }
         if (_browserDisposalFailure is not null)
         {
             try { await _browser.DisposeAsync(); _browserDisposalFailure = null; }
@@ -390,6 +414,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         List<Exception> failures = [];
         var exportDrain = _exportWorkflow.DisposeAsync();
         Exception? exportFailure = null;
+        MapViewer.VisibilityChanged -= MapVisibilityChanged;
+        try { await ClearTwoDimensionalAsync(); }
+        catch (Exception error) { _mapDisposalFailure = error; }
+        try { await _mapPreparation.DisposeAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { MapViewer.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
         if (_scan is not null)
@@ -435,6 +466,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         if (_previewDisposalFailure is not null)
         {
             failures.Add(_previewDisposalFailure);
+        }
+        if (_mapDisposalFailure is not null)
+        {
+            failures.Add(_mapDisposalFailure);
         }
         if (exportFailure is not null)
         {
@@ -901,7 +936,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private void ViewModeSelector_SelectionChanged(
         SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        if (_applyingViewMode || ImageViewer == null || ModelViewer == null)
+        if (_applyingViewMode || MapViewer == null || ModelViewer == null)
         {
             return;
         }
@@ -914,20 +949,23 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     ///     Show the surface the current mode selects and hide the other.
     /// </summary>
     /// <remarks>
-    ///     Focus moves with the surface: the 3D viewer owns WASD, F and P, and
-    ///     leaving focus on a hidden WebView sends those keys nowhere the user can see.
+    ///     Focus and input admission follow the visible surface. Native map state remains retained while
+    ///     the three-dimensional viewer is active or the pane is hidden.
     /// </remarks>
     private void ApplyViewMode()
     {
         var twoD = ShowingTwoDimensional;
-        LayerCombo.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
-        ImageViewer.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
+        MapViewer.Visibility = twoD ? Visibility.Visible : Visibility.Collapsed;
         UpdatePreviewSurfaces();
 
         if (twoD)
         {
-            RenderTwoDimensional();
-            ImageViewer.Focus(FocusState.Programmatic);
+            if (MapViewer.Document is null && _level2D is not null)
+            {
+                var generation = _mapGeneration;
+                StartBrowserTask(RenderTwoDimensionalAsync, () => IsMapCurrent(generation));
+            }
+            MapViewer.Focus(FocusState.Programmatic);
         }
         else
         {
@@ -953,26 +991,59 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     ///     session. It is deliberately NOT persisted: it is a way of looking at one
     ///     level, not a preference about the app.
     /// </remarks>
-    private void BindTwoDimensionalSource(MeshFileEntry? entry)
+    /// <param name="entry">The exact selected original row, or null to retire the previous source.</param>
+    /// <param name="generation">The selection request captured before preparation begins.</param>
+    /// <returns>Completion after old source retirement and current-only source preparation.</returns>
+    private async Task BindTwoDimensionalSourceAsync(MeshFileEntry? entry, long generation)
     {
-        _level2D = TryCreateLevel2DSource(entry);
-
-        _applyingViewMode = true;
-        LayerCombo.Items.Clear();
-        if (_level2D != null)
+        await ClearTwoDimensionalAsync();
+        if (!IsPreviewCurrent(entry, generation))
         {
-            foreach (var layer in _level2D.Layers)
+            return;
+        }
+        if (entry is not null && Level2DViewPolicy.Supports(entry.FileName) && _previewSnapshot is { } snapshot)
+        {
+            snapshot.CancellationToken.ThrowIfCancellationRequested();
+            if (entry.SourceLifetime is { } lifetime && !ReferenceEquals(lifetime.Snapshot, snapshot))
             {
-                LayerCombo.Items.Add(new ComboBoxItem
-                {
-                    Content = Level2DViewPolicy.LayerLabel(layer),
-                    Tag = layer
-                });
+                throw new InvalidOperationException("The selected level belongs to an obsolete source.");
             }
+            _mapLease = entry.SourceLifetime?.AcquireLease() ?? _scan?.AcquireSourceLease()
+                ?? throw new InvalidOperationException("No level source is available for presentation.");
+            _mapEntry = entry;
+            _mapSnapshot = snapshot;
+            _mapDomain = new InspectionDomain(snapshot.Source, snapshot.Generation, entry, this,
+                typeof(Level2DMapAdapter), 0);
+            _mapOccurrence = Guid.NewGuid().ToString("N");
+            var mapGeneration = _mapGeneration;
+            await _mapPreparation.RunAsync(token =>
+            {
+                token.ThrowIfCancellationRequested();
+                var source = TryCreateLevel2DSource(entry);
+                token.ThrowIfCancellationRequested();
+                return source;
+            }, source =>
+            {
+                if (IsMapCurrent(mapGeneration) && IsPreviewCurrent(entry, generation))
+                {
+                    _level2D = source;
+                }
+            }, snapshot.CancellationToken);
+        }
+        if (IsPreviewCurrent(entry, generation))
+        {
+            ConfigureTwoDimensionalMode(entry);
+        }
+    }
 
-            var index = _level2D.Layers.ToList().IndexOf(_level2DLayer);
-            LayerCombo.SelectedIndex = index >= 0 ? index : 0;
-            _level2DLayer = SelectedLayer();
+    /// <summary>Applies format defaults without resetting a retained map on navigation or language changes.</summary>
+    /// <param name="entry">The exact selected level, or null after source retirement.</param>
+    private void ConfigureTwoDimensionalMode(MeshFileEntry? entry)
+    {
+        _applyingViewMode = true;
+        if (_level2D != null && !_level2D.Layers.Contains(_level2DLayer))
+        {
+            _level2DLayer = _level2D.Layers[0];
         }
 
         var imageOnly = entry?.IsGbcLevel == true;
@@ -1014,43 +1085,139 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
-    private Level2DLayer SelectedLayer() =>
-        (LayerCombo.SelectedItem as ComboBoxItem)?.Tag is Level2DLayer layer ? layer : Level2DLayer.Art;
-
-    private void LayerCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Requests only the alternative chosen in the shared exclusive-layer panel.</summary>
+    /// <param name="sender">The retained shared map control.</param>
+    /// <param name="args">The committed visibility notification.</param>
+    private void MapVisibilityChanged(object? sender, EventArgs args)
     {
-        if (_applyingViewMode || _level2D == null)
+        if (_level2D is null || _disposed || _resettingBrowser)
         {
             return;
         }
-
-        _level2DLayer = SelectedLayer();
-        RenderTwoDimensional();
+        var id = MapViewer.VisibleLayers.SingleOrDefault();
+        if (!Level2DMapAdapter.TryGetLayer(id, out var layer) || layer == _level2DLayer ||
+            !_level2D.Layers.Contains(layer))
+        {
+            return;
+        }
+        RememberMapView();
+        _level2DLayer = layer;
+        var generation = _mapGeneration;
+        StartBrowserTask(RenderTwoDimensionalAsync, () => IsMapCurrent(generation));
         UpdateRenderButtons();
     }
 
-    private void RenderTwoDimensional()
+    /// <summary>Prepares one native-resolution raster off the UI thread and rejects obsolete layer or source work.</summary>
+    /// <returns>Completion after bounded preparation and current-only shared map publication.</returns>
+    private async Task RenderTwoDimensionalAsync()
     {
-        if (_level2D == null)
+        if (_level2D is not { } source || _mapDomain is not { } domain ||
+            _mapSnapshot is not { } snapshot || _mapOccurrence is not { } occurrence)
         {
-            ImageViewer.Clear();
             return;
         }
-
-        var render = _level2D.Render(_level2DLayer);
-        if (render == null)
+        var generation = _mapGeneration;
+        var request = ++_mapRenderGeneration;
+        var layer = _level2DLayer;
+        var status = Status.WithStatusAuthority(() => IsMapCurrent(generation) &&
+            request == _mapRenderGeneration, CancellationToken.None);
+        MapViewer.SetLoading(true);
+        try
         {
-            ImageViewer.Clear();
-            Status.SetStatus(
-                $"{_level2D.DisplayName}: no {Level2DViewPolicy.LayerLabel(_level2DLayer)} to show.");
-            return;
+            await _mapPreparation.RunAsync(token =>
+            {
+                Level2DRender? render;
+                lock (_mapRenderGate)
+                {
+                    token.ThrowIfCancellationRequested();
+                    render = source.Render(layer);
+                }
+                token.ThrowIfCancellationRequested();
+                return Level2DMapAdapter.CreateDocument(domain, occurrence, source.Layers, layer, render);
+            }, document =>
+            {
+                if (!IsMapCurrent(generation) || request != _mapRenderGeneration || layer != _level2DLayer)
+                {
+                    return;
+                }
+                RememberMapView();
+                MapViewer.SetDocument(document, preserveView: true, sourceCancellation: snapshot.CancellationToken);
+                if (_mapViews.TryGetValue(layer, out var view))
+                {
+                    MapViewer.TrySetView(view.Center, view.Scale);
+                }
+                status.SetStatus(document.Layers.Any(static candidate => candidate.Rasters.Count > 0)
+                    ? $"{source.DisplayName} - {Level2DViewPolicy.LayerLabel(layer)} " +
+                      $"{document.Bounds.Width} x {document.Bounds.Height} px"
+                    : $"{source.DisplayName}: no {Level2DViewPolicy.LayerLabel(layer)} to show.");
+            }, snapshot.CancellationToken);
         }
+        finally
+        {
+            if (IsMapCurrent(generation) && request == _mapRenderGeneration)
+            {
+                MapViewer.SetLoading(false);
+            }
+        }
+    }
 
-        ImageViewer.SetSource(
-            BitmapHelper.CreateFromRgba(render.Value.Width, render.Value.Height, render.Value.Rgba));
-        Status.SetStatus(
-            $"{_level2D.DisplayName} - {Level2DViewPolicy.LayerLabel(_level2DLayer)} "
-            + $"{render.Value.Width} x {render.Value.Height} px");
+    /// <summary>Saves the displayed layer's session-only pan and zoom without assuming cross-layer registration.</summary>
+    private void RememberMapView()
+    {
+        if (MapViewer.Document is { } document && MapViewer.ViewState is { } view &&
+            Level2DMapAdapter.TryGetLayer(document.Coordinates.CellId, out var layer))
+        {
+            _mapViews[layer] = (view.Center, view.Scale);
+        }
+    }
+
+    /// <summary>Checks exact selection and source authority before publishing asynchronous map work.</summary>
+    /// <param name="generation">The map binding captured before preparation.</param>
+    /// <returns>True while the same original row and uncanceled snapshot own presentation.</returns>
+    private bool IsMapCurrent(long generation) => !_disposed && !_resettingBrowser &&
+        generation == _mapGeneration && ReferenceEquals(_mapEntry, _browser.SelectedEntry) &&
+        _mapSnapshot is { } snapshot && ReferenceEquals(snapshot, _previewSnapshot) &&
+        !snapshot.CancellationToken.IsCancellationRequested;
+
+    /// <summary>Clears native references, cancels and drains preparation, then retires the exact nested-source leases.</summary>
+    /// <returns>Completion after source ownership ends; failed leases remain available for retry.</returns>
+    private async Task ClearTwoDimensionalAsync()
+    {
+        ++_mapGeneration;
+        ++_mapRenderGeneration;
+        if (_mapLease is { } lease)
+        {
+            _retiringMapLeases.Add(lease);
+            _mapLease = null;
+        }
+        var leases = _retiringMapLeases.ToArray();
+        var drain = _mapPreparation.CancelAndDrainAsync();
+        MapViewer.Clear();
+        _level2D = null;
+        _mapEntry = null;
+        _mapSnapshot = null;
+        _mapDomain = null;
+        _mapOccurrence = null;
+        _mapViews.Clear();
+        await drain;
+        await RetireMapLeasesAsync(leases);
+    }
+
+    /// <summary>Retires each captured lease once, retaining failed final owners for explicit retries.</summary>
+    /// <param name="leases">Only the leases captured before their preparation drain began.</param>
+    /// <returns>Completion after all retained lease attempts; multiple failures are aggregated.</returns>
+    private async Task RetireMapLeasesAsync(IReadOnlyList<MediaInputLease> leases)
+    {
+        List<Exception> failures = [];
+        foreach (var lease in leases)
+        {
+            try { await lease.DisposeAsync(); _retiringMapLeases.Remove(lease); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Level map source retirement failed.", failures);
+        }
     }
 
     /// <summary>
@@ -1226,7 +1393,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         if (entry == null)
         {
             UpdateDisplaySettingsVisibility(null);
-            BindTwoDimensionalSource(null);
+            await BindTwoDimensionalSourceAsync(null, generation);
+            if (!IsPreviewCurrent(entry, generation))
+            {
+                return;
+            }
             await ModelViewer.SetLightingModeAsync("day");
             if (!IsPreviewCurrent(entry, generation))
             {
@@ -1241,7 +1412,11 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         UpdateDisplaySettingsVisibility(entry);
-        BindTwoDimensionalSource(entry);
+        await BindTwoDimensionalSourceAsync(entry, generation);
+        if (!IsPreviewCurrent(entry, generation))
+        {
+            return;
+        }
         if (entry.IsGbcLevel)
         {
             PopulateVisibilityGroups(null);
@@ -1496,14 +1671,17 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// </remarks>
     private async Task ExportTwoDimensionalAsync()
     {
-        if (_level2D == null)
+        if (_level2D is not { } source)
         {
             return;
         }
 
-        if (_browser.SelectedEntry is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
+        var selectedLayer = _level2DLayer;
+        var selectedEntry = _browser.SelectedEntry;
+
+        if (selectedEntry is MeshFileEntry { GbcLevelSource: { } gbc } gbcEntry)
         {
-            var layer = _level2DLayer;
+            var layer = selectedLayer;
             var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
                           + Level2DViewPolicy.LayerStemSuffix(layer);
             var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
@@ -1515,7 +1693,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var operation = _operationCoordinator.Begin("Exporting PNG", indeterminate: true);
             try
             {
-                await Task.Run(() => GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget, operation.Token), operation.Token);
+                await Task.Run(() =>
+                {
+                    lock (_mapRenderGate)
+                    {
+                        operation.Token.ThrowIfCancellationRequested();
+                        GbcLevelTabOperations.ExportPng(gbcEntry, layer, gbcTarget, operation.Token);
+                    }
+                }, operation.Token);
                 operation.TrySetSuccessStatus($"Wrote {gbc.Width} x {gbc.Height} px -> {Path.GetFileName(gbcTarget)}");
             }
             catch (OperationCanceledException) when (operation.Token.IsCancellationRequested)
@@ -1534,7 +1719,17 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        var render = _level2D.Render(_level2DLayer);
+        var render = await Task.Run(() =>
+        {
+            lock (_mapRenderGate)
+            {
+                return source.Render(selectedLayer);
+            }
+        }, CancellationToken.None); // The admitted export owns its input independently of browsing cancellation.
+        if (_disposed)
+        {
+            return;
+        }
         if (render == null)
         {
             ExportStatus.SetStatus("Nothing to export in this view.");
@@ -1542,10 +1737,10 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
 
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(
-                       _browser.SelectedEntry is MeshFileEntry entry
+                       selectedEntry is MeshFileEntry entry
                            ? entry.FileName
-                           : _level2D.DisplayName)
-                   + Level2DViewPolicy.LayerStemSuffix(_level2DLayer);
+                           : source.DisplayName)
+                   + Level2DViewPolicy.LayerStemSuffix(selectedLayer);
 
         var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
         if (_disposed || target == null)

@@ -17,7 +17,7 @@ public static class MeshScanSlicing
         return slice switch
         {
             MeshScanSlice.Levels => MeshLevelPolicy.IsLevelContent(facts),
-            MeshScanSlice.Models => facts.FileName.EndsWith(".ddm", StringComparison.OrdinalIgnoreCase) ||
+            MeshScanSlice.Models => facts.FileName?.EndsWith(".ddm", StringComparison.OrdinalIgnoreCase) == true ||
                                     !MeshLevelPolicy.IsLevelContent(facts),
             _ => true
         };
