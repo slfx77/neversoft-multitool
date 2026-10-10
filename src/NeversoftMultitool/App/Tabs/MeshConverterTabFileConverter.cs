@@ -84,7 +84,7 @@ internal static class MeshConverterTabFileConverter
     /// <param name="xbxSkeletonSelection">The caller's retained explicit rig.</param>
     /// <param name="includeCollisionOverlay">Whether to include the reader's collision overlay.</param>
     /// <param name="cancellationToken">Cancels preparation and rejects obsolete results.</param>
-    /// <param name="preferNative">Admits supported static DDM with retained loose or exact archive identity.</param>
+    /// <param name="preferNative">Admits supported static DDM or strictly ordinary static DFF with retained loose or exact archive identity.</param>
     /// <param name="preparationSource">Optional same-read thumbnail observer; native identity still comes from the original row.</param>
     /// <param name="encodeCompatibility">Whether a declined native preparation needs an encoded compatibility preview; thumbnails pass false.</param>
     /// <param name="preferNativeWorld">Whether the owning Models, Levels or thumbnail presenter may attempt placed-DDM admission before compatibility encoding.</param>
@@ -113,17 +113,24 @@ internal static class MeshConverterTabFileConverter
                 NativeWorldCandidate = true
             };
         }
-        if (preferNative && entry.Format == "DDM" && !entry.IsLevelContent && GetNativeSourceIdentity(entry) is { } sourceIdentity &&
-            DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
-                out var scene, out unsupportedReason, cancellationToken))
+        if (preferNative && !entry.IsLevelContent && (entry.Format == "DDM" || entry.IsRwDff) &&
+            GetNativeSourceIdentity(entry) is { } sourceIdentity)
         {
-            var triangles = scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3));
-            return new MeshPreviewResult(null, triangles, groups, null,
-                $"{entry.FormatDisplay} | {triangles:N0} triangles")
+            var admitted = entry.IsRwDff
+                ? DdmNeutralSceneAdapter.TryAdaptStaticDffForNativePreview(document, sourceIdentity,
+                    out var scene, out unsupportedReason, cancellationToken)
+                : DdmNeutralSceneAdapter.TryAdaptForNativePreview(document, sourceIdentity,
+                    out scene, out unsupportedReason, cancellationToken);
+            if (admitted && scene is not null)
             {
-                SharedScene = scene,
-                SourceDocument = document
-            };
+                var triangles = scene.Meshes.Sum(static mesh => mesh.Primitives.Sum(static primitive => primitive.Indices.Count / 3));
+                return new MeshPreviewResult(null, triangles, groups, null,
+                    $"{entry.FormatDisplay} | {triangles:N0} triangles")
+                {
+                    SharedScene = scene,
+                    SourceDocument = document
+                };
+            }
         }
         if (!encodeCompatibility)
         {

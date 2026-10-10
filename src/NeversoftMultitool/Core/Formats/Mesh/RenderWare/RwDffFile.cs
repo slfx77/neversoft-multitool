@@ -20,6 +20,10 @@ public static class RwDffFile
         return Parse(File.ReadAllBytes(filePath));
     }
 
+    /// <summary>Parses the original compatibility geometry and adds conservative source evidence for optional static preview.</summary>
+    /// <param name="data">The complete borrowed DFF bytes; this method does not mutate them.</param>
+    /// <returns>The original target-zero clump plus observed morph counts and any unsupported preview declaration.</returns>
+    /// <remarks>Unsupported preview metadata never rejects or changes a compatibility parse that previously succeeded.</remarks>
     public static RwDffClump Parse(byte[] data)
     {
         var offset = 0;
@@ -47,13 +51,14 @@ public static class RwDffFile
             throw new InvalidDataException("RW Clump Struct exceeds its parent chunk");
         }
 
-        _ = BitConverter.ToInt32(data, offset);
+        var declaredAtomicCount = BitConverter.ToInt32(data, offset);
         offset += (int)structSize;
 
         // Parse children
         RwFrame[]? frames = null;
         RwGeometry[]? geometries = null;
         var atomics = new List<RwAtomic>();
+        string? nativePreviewUnsupportedReason = null;
 
         while (offset < clumpEnd && offset + 12 <= data.Length)
         {
@@ -63,6 +68,10 @@ public static class RwDffFile
             }
 
             var childEnd = offset + (int)childSize;
+            if (childSize > clumpEnd - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF clump child retains the compatibility viewer.";
+            }
             if (childEnd < offset || childEnd > data.Length)
             {
                 break;
@@ -71,21 +80,42 @@ public static class RwDffFile
             switch (childType)
             {
                 case RW_FRAME_LIST:
-                    frames = ParseFrameList(data, ref offset, childEnd);
+                    if (frames is not null)
+                    {
+                        nativePreviewUnsupportedReason ??= "Multiple DFF frame lists retain the compatibility viewer.";
+                    }
+                    frames = ParseFrameList(data, ref offset, childEnd, ref nativePreviewUnsupportedReason);
                     break;
                 case RW_GEOMETRY_LIST:
-                    geometries = ParseGeometryList(data, ref offset, childEnd, version);
+                    if (geometries is not null)
+                    {
+                        nativePreviewUnsupportedReason ??= "Multiple DFF geometry lists retain the compatibility viewer.";
+                    }
+                    geometries = ParseGeometryList(data, ref offset, childEnd, version, ref nativePreviewUnsupportedReason);
                     break;
                 case RW_ATOMIC:
-                    atomics.Add(ParseAtomic(data, ref offset, childEnd));
+                    atomics.Add(ParseAtomic(data, ref offset, childEnd, ref nativePreviewUnsupportedReason));
+                    break;
+                case RW_EXTENSION:
+                    nativePreviewUnsupportedReason ??= StaticPreviewExtensionReason(data, offset, childSize, RW_CLUMP);
+                    break;
+                default:
+                    nativePreviewUnsupportedReason ??= $"DFF clump chunk 0x{childType:X8} requires the compatibility viewer.";
                     break;
             }
 
             offset = childEnd;
         }
 
+        if (declaredAtomicCount != atomics.Count)
+        {
+            nativePreviewUnsupportedReason ??= "The DFF declared atomic count differs from the parsed source records.";
+        }
         return new RwDffClump
         {
+            NativePreviewUnsupportedReason = nativePreviewUnsupportedReason ??
+                (offset != clumpEnd || frames is null || geometries is null || atomics.Count == 0
+                    ? "Incomplete DFF source declarations retain the compatibility viewer." : null),
             Frames = frames ?? [],
             Geometries = geometries ?? [],
             Atomics = atomics.ToArray()
@@ -103,16 +133,24 @@ public static class RwDffFile
         return BitConverter.ToUInt32(data, 0) == RW_CLUMP;
     }
 
-    private static RwFrame[] ParseFrameList(byte[] data, ref int offset, int endOffset)
+    /// <summary>Parses the existing frame hierarchy while observing skipped native preview declarations.</summary>
+    private static RwFrame[] ParseFrameList(byte[] data, ref int offset, int endOffset,
+        ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF frame list retains the compatibility viewer.";
             return [];
         }
 
         var numFrames = BitConverter.ToInt32(data, offset);
+        if (structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
+        {
+            nativePreviewUnsupportedReason ??= "An out-of-range DFF frame header retains the compatibility viewer.";
+        }
         if (numFrames <= 0 || numFrames > 10000)
         {
+            nativePreviewUnsupportedReason ??= "An unsupported DFF frame count retains the compatibility viewer.";
             return [];
         }
 
@@ -124,6 +162,7 @@ public static class RwDffFile
             // 3×3 rotation matrix (9 floats) + position (3 floats) + parentIndex(i32) + flags(i32) = 56 bytes
             if (pos + 56 > data.Length)
             {
+                nativePreviewUnsupportedReason ??= "Incomplete DFF frame data retains the compatibility viewer.";
                 break;
             }
 
@@ -160,32 +199,55 @@ public static class RwDffFile
             pos += 56;
         }
 
+        if ((long)pos != (long)offset + structSize)
+        {
+            nativePreviewUnsupportedReason ??= "The DFF frame data consumption differs from its declared struct extent.";
+        }
         offset += (int)structSize;
 
-        // Skip per-frame Extension chunks
+        // Compatibility still skips per-frame extensions; native preview observes unsupported declarations.
         for (var i = 0; i < numFrames && offset < endOffset; i++)
         {
-            if (!TryReadAnyChunk(data, ref offset, endOffset, out _, out var cs))
+            if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var cs))
             {
                 break;
             }
 
+            nativePreviewUnsupportedReason ??= childType == RW_EXTENSION
+                ? StaticPreviewExtensionReason(data, offset, cs, RW_FRAME_LIST)
+                : $"DFF frame chunk 0x{childType:X8} requires the compatibility viewer.";
+            if (cs > endOffset - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF frame extension retains the compatibility viewer.";
+            }
             offset += (int)cs;
+        }
+        if (offset != endOffset)
+        {
+            nativePreviewUnsupportedReason ??= "Unobserved DFF frame declarations retain the compatibility viewer.";
         }
 
         return frames;
     }
 
-    private static RwGeometry[] ParseGeometryList(byte[] data, ref int offset, int endOffset, uint version)
+    /// <summary>Parses geometry records once and carries source preview eligibility through the existing traversal.</summary>
+    private static RwGeometry[] ParseGeometryList(byte[] data, ref int offset, int endOffset, uint version,
+        ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF geometry list retains the compatibility viewer.";
             return [];
+        }
+        if (structSize != sizeof(int))
+        {
+            nativePreviewUnsupportedReason ??= "The DFF geometry-list struct extent is not the supported count declaration.";
         }
 
         var numGeometries = BitConverter.ToInt32(data, offset);
         if (numGeometries <= 0 || numGeometries > 1000)
         {
+            nativePreviewUnsupportedReason ??= "An unsupported DFF geometry count retains the compatibility viewer.";
             return [];
         }
 
@@ -200,25 +262,41 @@ public static class RwDffFile
             }
 
             var geomEnd = offset + (int)gSize;
+            if (gSize > endOffset - (long)offset || gSize > data.Length - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF geometry retains the compatibility viewer.";
+            }
             if (gType == RW_GEOMETRY)
             {
-                geometries[i] = ParseGeometry(data, ref offset, geomEnd, version);
+                geometries[i] = ParseGeometry(data, ref offset, geomEnd, version, ref nativePreviewUnsupportedReason);
+            }
+            else
+            {
+                nativePreviewUnsupportedReason ??= $"DFF geometry-list chunk 0x{gType:X8} requires the compatibility viewer.";
             }
 
             offset = geomEnd;
         }
 
+        nativePreviewUnsupportedReason ??= StaticPreviewRemainingChildrenReason(data, offset, endOffset, RW_GEOMETRY_LIST);
         return geometries;
     }
 
-    private static RwGeometry ParseGeometry(byte[] data, ref int offset, int endOffset, uint version)
+    /// <summary>Retains the declared morph count while preserving the original target-zero geometry parser.</summary>
+    private static RwGeometry ParseGeometry(byte[] data, ref int offset, int endOffset, uint version,
+        ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason ??= "Unobserved DFF geometry retains the compatibility viewer.";
             return EmptyGeometry();
         }
 
         var pos = offset;
+        if (structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
+        {
+            nativePreviewUnsupportedReason ??= "An out-of-range DFF geometry header retains the compatibility viewer.";
+        }
         var flags = BitConverter.ToUInt16(data, pos);
         var texCountField = BitConverter.ToUInt16(data, pos + 2);
         var numTriangles = BitConverter.ToInt32(data, pos + 4);
@@ -231,6 +309,10 @@ public static class RwDffFile
         if (version < 0x34000)
         {
             numUvSets = (flags & GeometryTextured) != 0 ? 1 : 0;
+        }
+        if (numUvSets > 1 || (texCountField & 0x0100) != 0)
+        {
+            nativePreviewUnsupportedReason ??= "DFF multiple UV sets or native geometry requires the compatibility viewer.";
         }
 
         // Surface properties (ambient, specular, diffuse) for version < 0x34000
@@ -352,10 +434,15 @@ public static class RwDffFile
             }
         }
 
+        if ((long)pos != (long)offset + structSize)
+        {
+            nativePreviewUnsupportedReason ??= "The DFF geometry data consumption differs from its declared struct extent.";
+        }
         offset += (int)structSize;
 
         // MaterialList child
         RwMaterial[] materials = [];
+        var hasMaterialList = false;
         while (offset < endOffset && offset + 12 <= data.Length)
         {
             if (!TryReadAnyChunk(data, ref offset, endOffset, out var childType, out var childSize))
@@ -364,16 +451,39 @@ public static class RwDffFile
             }
 
             var childEnd = offset + (int)childSize;
+            if (childSize > endOffset - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF geometry child retains the compatibility viewer.";
+            }
             if (childType == RW_MATERIAL_LIST)
             {
-                materials = RwDffDataSections.ParseMaterialList(data, ref offset, childEnd);
+                if (hasMaterialList)
+                {
+                    nativePreviewUnsupportedReason ??= "Multiple DFF material lists retain the compatibility viewer.";
+                }
+                hasMaterialList = true;
+                materials = RwDffDataSections.ParseMaterialList(data, ref offset, childEnd, out var materialReason);
+                nativePreviewUnsupportedReason ??= materialReason;
+            }
+            else if (childType == RW_EXTENSION)
+            {
+                nativePreviewUnsupportedReason ??= StaticPreviewExtensionReason(data, offset, childSize, RW_GEOMETRY);
+            }
+            else
+            {
+                nativePreviewUnsupportedReason ??= $"DFF geometry chunk 0x{childType:X8} requires the compatibility viewer.";
             }
 
             offset = childEnd;
         }
 
+        if (offset != endOffset)
+        {
+            nativePreviewUnsupportedReason ??= "Unobserved DFF geometry children retain the compatibility viewer.";
+        }
         return new RwGeometry
         {
+            SourceMorphTargetCount = numMorphTargets,
             Flags = flags,
             Vertices = vertices,
             Normals = normals,
@@ -385,11 +495,18 @@ public static class RwDffFile
         };
     }
 
-    private static RwAtomic ParseAtomic(byte[] data, ref int offset, int endOffset)
+    /// <summary>Parses original atomic/skin data and separately marks unsupported static-preview plugins.</summary>
+    private static RwAtomic ParseAtomic(byte[] data, ref int offset, int endOffset,
+        ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF atomic retains the compatibility viewer.";
             return new RwAtomic { FrameIndex = 0, GeometryIndex = 0, Flags = 0 };
+        }
+        if (structSize != 4 * sizeof(int) || structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
+        {
+            nativePreviewUnsupportedReason ??= "The DFF atomic struct extent is not the supported source declaration.";
         }
 
         var frameIndex = BitConverter.ToInt32(data, offset);
@@ -402,6 +519,10 @@ public static class RwDffFile
         if (TryReadChunk(data, ref offset, endOffset, RW_EXTENSION, out var extSize))
         {
             var extEnd = offset + (int)extSize;
+            if (extSize > endOffset - (long)offset || extSize > data.Length - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An incomplete DFF atomic extension retains the compatibility viewer.";
+            }
             while (offset < extEnd && offset + 12 <= data.Length)
             {
                 if (!TryReadAnyChunk(data, ref offset, extEnd, out var plgType, out var plgSize))
@@ -411,13 +532,23 @@ public static class RwDffFile
 
                 if (plgType == RW_SKIN_PLG)
                 {
+                    nativePreviewUnsupportedReason ??= "A DFF skin plugin retains the compatibility viewer.";
                     skinData = RwDffDataSections.ParseSkinPlg(data, offset, (int)plgSize);
+                }
+                else
+                {
+                    nativePreviewUnsupportedReason ??= $"DFF atomic plugin 0x{plgType:X8} requires the compatibility viewer.";
                 }
 
                 offset += (int)plgSize;
             }
+            if (offset != extEnd)
+            {
+                nativePreviewUnsupportedReason ??= "An incomplete DFF atomic plugin retains the compatibility viewer.";
+            }
         }
 
+        nativePreviewUnsupportedReason ??= StaticPreviewRemainingChildrenReason(data, offset, endOffset, RW_ATOMIC);
         return new RwAtomic
         {
             FrameIndex = frameIndex,
@@ -425,6 +556,74 @@ public static class RwDffFile
             Flags = flags,
             SkinData = skinData
         };
+    }
+
+    /// <summary>Observes plugin headers in an already located extension without decoding or changing compatibility data.</summary>
+    /// <param name="data">The original borrowed DFF bytes.</param>
+    /// <param name="offset">The extension payload offset.</param>
+    /// <param name="size">The declared extension payload size.</param>
+    /// <param name="owner">The enclosing RenderWare chunk kind, restricting otherwise benign metadata to its domain.</param>
+    /// <returns>The first unrepresented declaration, or null for empty or supported static metadata.</returns>
+    /// <remarks>
+    /// Frame names and HAnim identity/hierarchy metadata do not animate an unskinned static clump: retained frame
+    /// transforms remain authoritative. BinMesh topology/material equivalence has not been certified and retains
+    /// compatibility alongside skin, morph, effects, material plugins and unknown plugins. No payload is synthesized.
+    /// </remarks>
+    internal static string? StaticPreviewExtensionReason(byte[] data, int offset, uint size, uint owner)
+    {
+        if (offset < 0 || size > data.Length - (long)offset)
+        {
+            return "An incomplete DFF extension retains the compatibility viewer.";
+        }
+        var end = offset + (int)size;
+        while (offset < end)
+        {
+            if (!TryReadAnyChunk(data, ref offset, end, out var pluginType, out var pluginSize) ||
+                pluginSize > end - (long)offset)
+            {
+                return "An incomplete DFF plugin retains the compatibility viewer.";
+            }
+            var supportedMetadata = owner == RW_FRAME_LIST &&
+                (pluginType == 0x0253F2FE || pluginType == 0x011E && pluginSize >= 12);
+            if (!supportedMetadata)
+            {
+                return $"DFF plugin 0x{pluginType:X8} in chunk 0x{owner:X4} requires the compatibility viewer.";
+            }
+            offset += (int)pluginSize;
+        }
+        return null;
+    }
+
+    /// <summary>Observes otherwise skipped trailing child headers, preserving the compatibility parser's own cursor.</summary>
+    /// <param name="data">The original borrowed bytes.</param>
+    /// <param name="offset">The start of the trailing children.</param>
+    /// <param name="end">The original enclosing chunk limit.</param>
+    /// <param name="owner">The enclosing chunk kind used to admit only domain-specific metadata.</param>
+    /// <returns>The first unsupported declaration, or null for an empty/supported remainder.</returns>
+    internal static string? StaticPreviewRemainingChildrenReason(byte[] data, int offset, int end, uint owner)
+    {
+        if (offset < 0 || end < offset || end > data.Length)
+        {
+            return "Incomplete DFF source children retain the compatibility viewer.";
+        }
+        while (offset < end)
+        {
+            if (!TryReadAnyChunk(data, ref offset, end, out var childType, out var size) || size > end - (long)offset)
+            {
+                return "An incomplete DFF source child retains the compatibility viewer.";
+            }
+            if (childType != RW_EXTENSION)
+            {
+                return $"DFF chunk 0x{childType:X8} in chunk 0x{owner:X4} requires the compatibility viewer.";
+            }
+            var reason = StaticPreviewExtensionReason(data, offset, size, owner);
+            if (reason is not null)
+            {
+                return reason;
+            }
+            offset += (int)size;
+        }
+        return null;
     }
 
     private static RwGeometry EmptyGeometry()
