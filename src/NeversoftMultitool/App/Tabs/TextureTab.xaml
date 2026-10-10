@@ -280,11 +280,18 @@
       </StackPanel>
     </Grid>
 
-    <!-- Progress Bar -->
-    <ProgressBar
-      x:Name="ExtractionProgress"
-      Grid.Row="2"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <!-- Shared export presentation; Texture retains its independent parallel workers and terminal percentage. -->
+    <StackPanel Grid.Row="2" Spacing="4">
+      <ProgressBar x:Name="ExtractionProgress"
+                   Maximum="100"
+                   AutomationProperties.AutomationId="Textures.Export.Progress"
+                   Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock x:Name="ExtractionStatusText"
+                 Style="{StaticResource CaptionTextBlockStyle}"
+                 TextWrapping="Wrap"
+                 Visibility="Collapsed"
+                 AutomationProperties.AutomationId="Textures.Export.Status"
+                 AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
   </Grid>
 </UserControl>
