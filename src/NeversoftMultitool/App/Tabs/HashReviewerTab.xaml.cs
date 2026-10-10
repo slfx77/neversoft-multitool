@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.QbKey;
+using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -24,6 +25,9 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     };
 
     private List<HashReviewEntry> _allEntries = [];
+    private readonly BrowserFilterController<HashCandidate> _candidateSearch = new(CandidateSearchFields);
+    private List<HashCandidate>? _candidateSource;
+    private bool _candidateSearchDisposed;
 
     private string _buildsDir = "";
     private string _candidateFilter = "";
@@ -44,6 +48,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     public HashReviewerTab()
     {
         InitializeComponent();
+        CandidateSearchToolbar.SearchChanged += CandidateSearchChanged;
     }
 
     /// <summary>Notifies the window status controller after an existing input or request authority changes.</summary>
@@ -58,11 +63,16 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(window);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_window is not null && !ReferenceEquals(_window, window))
+        if (ReferenceEquals(_window, window))
+        {
+            return;
+        }
+        if (_window is not null)
         {
             throw new InvalidOperationException("Hash Reviewer is already attached to a different window.");
         }
         _window = window;
+        CandidateSearchToolbar.InitializeSearch(window.Localization);
     }
 
     /// <summary>Gets the borrowed services required before the window presents this pane.</summary>
@@ -249,6 +259,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
     // ── Navigation ──────────────────────────────────────────────────────
 
+    /// <summary>Retains the existing per-hash query reset while presenting one original review occurrence.</summary>
     private void NavigateToCurrentHash()
     {
         if (_disposed || _inputChanging)
@@ -258,10 +269,12 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         InvalidatePreview();
         _candidatePage = 0;
         _candidateFilter = "";
-        CandidateFilterText.Text = "";
+        CandidateSearchToolbar.Query = "";
+        _candidateSearch.SetFilter(_candidateFilter);
 
         if (_reviewQueue.Count == 0 || _currentIndex < 0 || _currentIndex >= _reviewQueue.Count)
         {
+            UpdateCandidatesPage();
             EmptyStatePanel.Visibility = Visibility.Visible;
             ReviewCard.Visibility = Visibility.Collapsed;
             ReviewProgress.Visibility = Visibility.Collapsed;
@@ -300,18 +313,42 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         ManualEntryText.Text = "";
     }
 
-    private void CandidateFilter_TextChanged(object sender, TextChangedEventArgs e)
+    /// <summary>Supplies only the existing candidate name for the retained shared search projection.</summary>
+    /// <param name="candidate">An original ranked candidate; search never clones or changes its name.</param>
+    /// <returns>A single invariant name field without score, length, hash or localized presentation text.</returns>
+    private static string?[] CandidateSearchFields(HashCandidate candidate)
     {
-        _candidateFilter = CandidateFilterText.Text.Trim();
+        return [candidate.Name];
+    }
+
+    /// <summary>Applies the original trimmed, ordinal case-insensitive name query before resetting its page.</summary>
+    /// <param name="sender">The retained shared search toolbar.</param>
+    /// <param name="args">The native or programmatic query-change notification.</param>
+    private void CandidateSearchChanged(object? sender, EventArgs args)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _candidateFilter = CandidateSearchToolbar.Query.Trim();
         _candidatePage = 0;
+        _candidateSearch.SetFilter(_candidateFilter);
         UpdateCandidatesPage();
     }
 
+    /// <summary>Presents ten original candidates using one shared projection for both page rows and counts.</summary>
+    /// <remarks>Ranking and review membership remain application-owned; paging never reparses input or changes candidates.</remarks>
     private void UpdateCandidatesPage()
     {
         if (_disposed || _reviewQueue.Count == 0 || _currentIndex < 0 || _currentIndex >= _reviewQueue.Count)
         {
             CandidatesListView.ItemsSource = null;
+            _candidateSource = null;
+            if (!_candidateSearchDisposed)
+            {
+                _candidateSearch.ReplaceItems([]);
+            }
             PrevPageButton.IsEnabled = false;
             NextPageButton.IsEnabled = false;
             return;
@@ -319,11 +356,12 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var entry = _reviewQueue[_currentIndex];
         var allCandidates = entry.Candidates;
 
-        var filtered = string.IsNullOrEmpty(_candidateFilter)
-            ? allCandidates
-            : allCandidates
-                .Where(c => c.Name.Contains(_candidateFilter, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+        if (!ReferenceEquals(_candidateSource, allCandidates))
+        {
+            _candidateSearch.ReplaceItems(allCandidates);
+            _candidateSource = allCandidates;
+        }
+        var filtered = _candidateSearch.VisibleItems;
 
         var totalFiltered = filtered.Count;
         var startIdx = _candidatePage * PageSize;
@@ -526,6 +564,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _disposal = completion.Task;
         _disposed = true;
+        CandidateSearchToolbar.SearchChanged -= CandidateSearchChanged;
         _inputRevision++;
         _previewRevision++;
         StatusAuthorityChanged?.Invoke();
@@ -550,6 +589,53 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             await TexturePreview.ChannelUpdate;
         }
         catch (Exception error) { failures.Add(error); }
+        // Release original candidate references and visit the added owners even if image cleanup failed.
+        try
+        {
+            CandidatesListView.ItemsSource = null;
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        _candidateSource = null;
+        try
+        {
+            if (!_candidateSearchDisposed)
+            {
+                _candidateSearch.ReplaceItems([]);
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            await CandidateSearchToolbar.DisposeAsync();
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
+        try
+        {
+            if (!_candidateSearchDisposed)
+            {
+                if (_candidateSearch.IsUpdating)
+                {
+                    throw new InvalidOperationException("Hash Reviewer candidate filtering is still updating.");
+                }
+
+                // Disposal commits before native collection observers can report an independent failure.
+                _candidateSearchDisposed = true;
+                _candidateSearch.Dispose();
+            }
+        }
+        catch (Exception error)
+        {
+            failures.Add(error);
+        }
         if (failures.Count > 0)
         {
             completion.TrySetException(new AggregateException("Hash Reviewer preview retirement failed.", failures));
@@ -658,12 +744,12 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         }
     }
 
+    /// <summary>Advances within the same filtered candidate projection without repeating its matching rules.</summary>
+    /// <param name="sender">The native next-page button.</param>
+    /// <param name="e">The admitted click notification.</param>
     private void NextPage_Click(object sender, RoutedEventArgs e)
     {
-        var entry = _reviewQueue[_currentIndex];
-        var filteredCount = string.IsNullOrEmpty(_candidateFilter)
-            ? entry.Candidates.Count
-            : entry.Candidates.Count(c => c.Name.Contains(_candidateFilter, StringComparison.OrdinalIgnoreCase));
+        var filteredCount = _candidateSearch.VisibleItems.Count;
         if ((_candidatePage + 1) * PageSize < filteredCount)
         {
             _candidatePage++;
