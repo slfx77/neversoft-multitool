@@ -496,11 +496,19 @@
       </Grid>
     </Grid>
 
-    <ProgressBar
-      x:Name="ConversionProgress"
-      Grid.Row="2"
-      Maximum="100"
-      Style="{StaticResource TabProgressBarStyle}" />
+    <StackPanel Grid.Row="2" Spacing="4">
+      <ProgressBar
+        x:Name="ConversionProgress"
+        Maximum="100"
+        AutomationProperties.AutomationId="Levels.Export.Progress"
+        Style="{StaticResource TabProgressBarStyle}" />
+      <TextBlock x:Name="ConversionStatusText"
+                 Style="{StaticResource CaptionTextBlockStyle}"
+                 TextWrapping="Wrap"
+                 Visibility="Collapsed"
+                 AutomationProperties.AutomationId="Levels.Export.Status"
+                 AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
 
     <!-- I/O Section -->
     <Grid Grid.Row="3"

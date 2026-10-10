@@ -115,7 +115,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         UserSettings.Changed += OnUserSettingsChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
-            ConversionProgress, ConvertButton, CancelButton, () => ExportStatus);
+            ConversionProgress, ConversionStatusText, ConvertButton, CancelButton, () => ExportStatus);
         _exportWorkflow = new MeshExportWorkflow(
             AcquireExportSourceLease,
             UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),

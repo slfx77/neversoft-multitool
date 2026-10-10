@@ -111,7 +111,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _browser.ChecksChanged += Browser_ChecksChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
-            ConversionProgress, ConvertButton, CancelButton, () => ExportStatus);
+            ConversionProgress, ConversionStatusText, ConvertButton, CancelButton, () => ExportStatus);
         _exportWorkflow = new MeshExportWorkflow(
             AcquireExportSourceLease,
             UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
