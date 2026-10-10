@@ -74,6 +74,33 @@ public static class Vid1AudioExtractor
         }
     }
 
+    /// <summary>Inspects every original VID1 language through a retained asset cursor without collecting audio payloads.</summary>
+    /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels source preparation and the existing bounded metadata scan.</param>
+    /// <returns>Metadata in original language order, or an empty list for an invalid container.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, preparation or inspection is canceled.</exception>
+    /// <exception cref="IOException">Source access, temporary storage or owned-cursor retirement fails.</exception>
+    /// <remarks>Seekable inputs expose their remaining range; forward-only inputs use the existing bounded snapshot.
+    /// The callback retains the byte probe's malformed-metadata fallback, including numeric overflow. Cancellation is
+    /// not normalized; the source owner restores observed source failures after the callback and retires owned cursors.
+    /// The caller keeps ownership of the asset and its lease through the operation's cursor retirement.</remarks>
+    public static IReadOnlyList<Vid1AudioProbeResult> ProbeTracks(AssetSource source,
+        CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute<IReadOnlyList<Vid1AudioProbeResult>>(source, input =>
+        {
+            try
+            {
+                return TryProbeTracks(input, out var probes, out _, cancellationToken) ? probes : [];
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                return [];
+            }
+        }, cancellationToken);
+    }
+
     /// <summary>
     ///     Converts VID1 audio to WAV. If <paramref name="trackIndex" /> is null, every audio
     ///     track is converted (one file per dubbed language track); otherwise only the
