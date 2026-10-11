@@ -147,6 +147,18 @@ public static class Ps2SceneCommand
         return command;
     }
 
+    /// <summary>Exports one recognized worldzone while reporting confirmed outputs retained after a later writer failure.</summary>
+    /// <param name="input">Original physical worldzone package.</param>
+    /// <param name="output">Destination root, including the existing empty-directory failure behavior.</param>
+    /// <param name="texPath">Optional independent texture companion.</param>
+    /// <param name="format">Selected model writers.</param>
+    /// <param name="blenderHelperPath">Optional explicitly selected Blender helper.</param>
+    /// <param name="timeOfDay">Worldzone geometry variant selection.</param>
+    /// <param name="coordinateScale">Existing world coordinate scale.</param>
+    /// <param name="verbose">Whether to report completed writer paths.</param>
+    /// <param name="cancellationToken">Original processing token.</param>
+    /// <returns>Zero for complete export or an unrecognized package; one for invalid input or any export failure.</returns>
+    /// <exception cref="OperationCanceledException">The original cancellation exception propagates after reporting retained outputs.</exception>
     private static int ExecuteWorldzone(
         string input,
         string output,
@@ -179,6 +191,7 @@ public static class Ps2SceneCommand
             $"scale: [green]{coordinateScale:G}[/]");
 
         var stopwatch = Stopwatch.StartNew();
+        var publishedPaths = new List<string>();
         try
         {
             var result = MeshExportCliOptions.ExportFile(
@@ -192,7 +205,8 @@ public static class Ps2SceneCommand
                 Ps2SceneSubFormat.PakWorldzone,
                 texturePath: texPath,
                 worldzoneTimeOfDay: timeOfDay,
-                worldzoneScale: coordinateScale);
+                worldzoneScale: coordinateScale,
+                onPublished: publication => publishedPaths.AddRange(publication.OutputPaths));
 
             if (result.OutputPaths.Count == 0)
             {
@@ -216,10 +230,16 @@ public static class Ps2SceneCommand
                 $"in {stopwatch.Elapsed.TotalSeconds:F2}s");
             return 0;
         }
+        catch (OperationCanceledException)
+        {
+            MeshExportCliOptions.ReportRetainedOutputs(input, output, publishedPaths);
+            throw;
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             stopwatch.Stop();
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            MeshExportCliOptions.ReportRetainedOutputs(input, output, publishedPaths);
             return 1;
         }
     }

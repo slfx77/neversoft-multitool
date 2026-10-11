@@ -443,6 +443,9 @@ public static class MeshCommand
     ///     separate from ordinary mesh/archive discovery: directory scans do
     ///     not implicitly enumerate these containers or choose nearby rigs.
     /// </summary>
+    /// <returns>Zero when all authored pairs complete; one for rejected inputs or any failed pair.</returns>
+    /// <remarks>Confirmed writer outputs remain reported on later failure or cancellation; archive ownership always retires in the finally block.</remarks>
+    /// <exception cref="OperationCanceledException">The original cancellation exception propagates after reporting retained outputs.</exception>
     private static int ExecutePspArchive(
         string input,
         string output,
@@ -647,6 +650,7 @@ public static class MeshCommand
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var candidate = byFile[file];
+                var publishedPaths = new List<string>();
                 try
                 {
                     var request = new MeshImportRequest
@@ -672,7 +676,8 @@ public static class MeshCommand
                         format,
                         blenderHelperPath,
                         cancellationToken,
-                        exportStem);
+                        exportStem,
+                        onPublished: publication => publishedPaths.AddRange(publication.OutputPaths));
 
                     if (result.OutputPaths.Count == 0)
                     {
@@ -690,12 +695,18 @@ public static class MeshCommand
                             Markup.Escape(paths));
                     }
                 }
+                catch (OperationCanceledException)
+                {
+                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
+                    throw;
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     failed++;
                     AnsiConsole.MarkupLine(
                         $"  [red]error[/] {Markup.Escape(candidate.Source.EntryName)}: " +
                         Markup.Escape(ex.Message));
+                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
                 }
             }
 
