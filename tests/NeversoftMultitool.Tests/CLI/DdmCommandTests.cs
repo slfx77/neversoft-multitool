@@ -1,11 +1,184 @@
+using System.Globalization;
 using System.Text;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
+using Spectre.Console;
 
 namespace NeversoftMultitool.Tests.CLI;
 
-public sealed class DdmCommandTests
+[Collection(nameof(AudioBatchCommandTests))]
+public sealed class DdmCommandTests(ITestOutputHelper testOutput)
 {
+    /// <summary>Mixed batches keep normal GLB accounting or confirmed partial outputs and continue after each original failure.</summary>
+    /// <param name="format">Original one-writer or combined-writer mode.</param>
+    /// <param name="verbose">Whether original successful per-file lines are requested.</param>
+    /// <returns>Completion after independently validating both actual GLBs.</returns>
+    [Theory]
+    [InlineData(MeshOutputFormat.Glb, false)]
+    [InlineData(MeshOutputFormat.Glb, true)]
+    [InlineData(MeshOutputFormat.Both, false)]
+    [InlineData(MeshOutputFormat.Both, true)]
+    public async Task ExportFiles_MixedBatchPreservesNormalCountsAndConfirmedPartialOutputs(
+        MeshOutputFormat format, bool verbose)
+    {
+        var validator = GbaGlbExportValidator.Require();
+        using var temp = new TempDirectory();
+        var output = Path.Combine(temp.Path, "batch");
+        var first = Path.Combine(temp.Path, "[first].ddm");
+        var bad = Path.Combine(temp.Path, "[bad].ddm");
+        var last = Path.Combine(temp.Path, "[last].ddm");
+        await File.WriteAllBytesAsync(first, CreateOneTriangleDdm(), TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(bad, "NOPE"u8.ToArray(), TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(last, CreateOneTriangleDdm(), TestContext.Current.CancellationToken);
+        var result = -1;
+        var text = CaptureConsole(() => result = MeshExportCliOptions.ExportFiles(
+            [first, bad, last], output, ModelSourceKind.Ddm, format,
+            Path.Combine(temp.Path, "missing-helper[fixture].exe"), verbose,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, result);
+        Assert.Equal(2, Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories).Length);
+        Assert.Empty(Directory.GetFiles(output, "*.blend", SearchOption.AllDirectories));
+        Assert.False(File.Exists(Path.Combine(output, "[bad].glb")));
+        var partial = format == MeshOutputFormat.Both;
+        Assert.Contains(partial ? "Converted 0/3 files (0 triangles), 3 failed"
+            : "Converted 2/3 files (2 triangles), 1 failed", text, StringComparison.Ordinal);
+        if (partial)
+        {
+            Assert.Contains("retained [first].ddm -> [first].glb", text, StringComparison.Ordinal);
+            Assert.Contains("retained [last].ddm -> [last].glb", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("retained [bad].ddm", text, StringComparison.Ordinal);
+            Assert.Contains("[first].ddm:", text, StringComparison.Ordinal);
+            Assert.Contains("[last].ddm:", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("[first].ddm: 1 triangles ->", text, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.DoesNotContain("retained", text, StringComparison.Ordinal);
+            if (verbose)
+            {
+                Assert.Contains("[first].ddm: 1 triangles -> [first].glb", text, StringComparison.Ordinal);
+                Assert.Contains("[last].ddm: 1 triangles -> [last].glb", text, StringComparison.Ordinal);
+            }
+        }
+        Assert.Contains("[bad].ddm:", text, StringComparison.Ordinal);
+        foreach (var name in new[] { "[first].glb", "[last].glb" })
+        {
+            var path = Path.Combine(output, name);
+            AssertGlb(path);
+            Assert.DoesNotContain(path, text, StringComparison.Ordinal);
+            await GbaGlbExportValidator.ValidateAsync(validator, path, testOutput);
+        }
+        Assert.Equal("NOPE"u8.ToArray(), await File.ReadAllBytesAsync(bad, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Partial combined exports retain the existing collision planner and report each mirrored path relative to the batch root.</summary>
+    /// <param name="verbose">Whether original successful per-file lines are requested.</param>
+    /// <returns>Completion after both distinct retained GLBs are independently validated.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportFiles_DuplicateStemsRetainMirroredPathsAndCallerOrder(bool verbose)
+    {
+        var validator = GbaGlbExportValidator.Require();
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "input");
+        var output = Path.Combine(temp.Path, "output");
+        var first = Path.Combine(input, "[zeta]", "[shared].ddm");
+        var last = Path.Combine(input, "[alpha]", "[shared].ddm");
+        Directory.CreateDirectory(Path.GetDirectoryName(first)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(last)!);
+        await File.WriteAllBytesAsync(first, CreateOneTriangleDdm(), TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(last, CreateOneTriangleDdm(), TestContext.Current.CancellationToken);
+        var result = -1;
+        var text = CaptureConsole(() => result = MeshExportCliOptions.ExportFiles(
+            [first, last], output, ModelSourceKind.Ddm, MeshOutputFormat.Both,
+            Path.Combine(temp.Path, "missing-helper.exe"), verbose,
+            TestContext.Current.CancellationToken, inputRoot: input));
+
+        Assert.Equal(1, result);
+        Assert.Contains("2 file(s) share an output name", text, StringComparison.Ordinal);
+        Assert.Contains("Converted 0/2 files (0 triangles), 2 failed", text, StringComparison.Ordinal);
+        Assert.Equal(2, Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories).Length);
+        Assert.Empty(Directory.GetFiles(output, "*.blend", SearchOption.AllDirectories));
+        var earlier = -1;
+        foreach (var folder in new[] { "[zeta]", "[alpha]" })
+        {
+            var relative = Path.Combine(folder, "[shared].glb");
+            var status = "retained [shared].ddm -> " + relative;
+            var position = text.IndexOf(status, StringComparison.Ordinal);
+            Assert.True(position > earlier, "Retained status must follow caller input order.");
+            earlier = position;
+            var path = Path.Combine(output, relative);
+            AssertGlb(path);
+            Assert.DoesNotContain(path, text, StringComparison.Ordinal);
+            await GbaGlbExportValidator.ValidateAsync(validator, path, testOutput);
+        }
+    }
+
+    /// <summary>Cancellation at a later input preserves an earlier completed file and propagates the original token without classifying cancellation as failure.</summary>
+    /// <returns>Completion after validating the retained first file and checking the canceled input has no output.</returns>
+    [Fact]
+    public async Task ExportFiles_LaterInputCancellationPreservesCompletedOutputAndOriginalToken()
+    {
+        var validator = GbaGlbExportValidator.Require();
+        using var temp = new TempDirectory();
+        var output = Path.Combine(temp.Path, "output");
+        var first = Path.Combine(temp.Path, "first.ddm");
+        var last = Path.Combine(temp.Path, "last.ddm");
+        await File.WriteAllBytesAsync(first, CreateOneTriangleDdm(), TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(last, CreateOneTriangleDdm(), TestContext.Current.CancellationToken);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        OperationCanceledException? failure = null;
+        var text = CaptureConsole(() => failure = Assert.Throws<OperationCanceledException>(() =>
+            MeshExportCliOptions.ExportFiles([first, last], output, ModelSourceKind.Ddm,
+                MeshOutputFormat.Glb, null, true, cancellation.Token,
+                hasPlacedPsxCompanion: file =>
+                {
+                    if (file == last)
+                    {
+                        Assert.True(File.Exists(Path.Combine(output, "first.glb")));
+                        cancellation.Cancel(); // The synchronous original input callback cancels on its own stack.
+                    }
+                    return false;
+                })));
+
+        Assert.NotNull(failure);
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        var glb = Assert.Single(Directory.GetFiles(output, "*.glb"));
+        Assert.Equal("first.glb", Path.GetFileName(glb));
+        Assert.Contains("first.ddm: 1 triangles -> first.glb", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("retained last.ddm", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Converted", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("failed", text, StringComparison.Ordinal);
+        await GbaGlbExportValidator.ValidateAsync(validator, glb, testOutput);
+    }
+
+    /// <summary>Captures the existing static console during one synchronous CLI action and restores its previous owner on every exit.</summary>
+    /// <param name="action">The actual command or batch operation under test.</param>
+    /// <returns>Plain invariant text with enough width to retain original status lines.</returns>
+    private static string CaptureConsole(Action action)
+    {
+        using var captured = new StringWriter(CultureInfo.InvariantCulture);
+        var console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(captured), Ansi = AnsiSupport.No, Interactive = InteractionSupport.No
+        });
+        console.Profile.Width = 4096;
+        var previous = AnsiConsole.Console;
+        try
+        {
+            AnsiConsole.Console = console;
+            action();
+        }
+        finally
+        {
+            AnsiConsole.Console = previous;
+        }
+        return captured.ToString();
+    }
+
     [Fact]
     public void FindDuplicateOutputStems_UsesExactStemIdentity()
     {
@@ -72,8 +245,33 @@ public sealed class DdmCommandTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(output));
     }
 
+    /// <summary>A valid explicit layout file remains accepted as the companion path, preserving the original successful export assertions.</summary>
+    /// <returns>Completion after validating the actual placed GLB on hosts with the existing validator support.</returns>
     [Fact]
-    public void Execute_ExplicitPsxFile_IsAcceptedAsACompanionPath()
+    public async Task Execute_ExplicitPsxFile_IsAcceptedAsACompanionPath()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "input");
+        var output = Path.Combine(temp.Path, "output");
+        var psx = Path.Combine(temp.Path, "[layout].psx");
+        Directory.CreateDirectory(input);
+        await File.WriteAllBytesAsync(Path.Combine(input, "level.ddm"), CreateOneTriangleDdm(),
+            TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(psx, DdmObservedParserFixtureSource.CreatePsx("triangle", 0, 0, 0),
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, Execute(input, output, psxPath: psx));
+        AssertGlb(Path.Combine(output, "level.glb"));
+        if (OperatingSystem.IsWindows())
+        {
+            await GbaGlbExportValidator.ValidateAsync(GbaGlbExportValidator.Require(),
+                Path.Combine(output, "level.glb"), testOutput);
+        }
+    }
+
+    /// <summary>An existing explicit file with malformed layout bytes fails without exporting an unplaced substitute.</summary>
+    [Fact]
+    public void Execute_MalformedExplicitPsxFile_RemainsFailureWithoutArtifact()
     {
         using var temp = new TempDirectory();
         var input = Path.Combine(temp.Path, "input");
@@ -83,8 +281,10 @@ public sealed class DdmCommandTests
         File.WriteAllBytes(Path.Combine(input, "level.ddm"), CreateOneTriangleDdm());
         File.WriteAllBytes(psx, "NOPE"u8.ToArray());
 
-        Assert.Equal(0, Execute(input, output, psxPath: psx));
-        AssertGlb(Path.Combine(output, "level.glb"));
+        var text = CaptureConsole(() => Assert.Equal(1, Execute(input, output, verbose: true, psxPath: psx)));
+        Assert.Contains("no valid placement layout", text, StringComparison.Ordinal);
+        Assert.Contains("Converted 0/1 files (0 triangles), 1 failed", text, StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(output));
     }
 
     [Fact]
