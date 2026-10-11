@@ -1,5 +1,23 @@
 # Neversoft common-workflow handoff
 
+**Source-opening/navigation checkpoint (October 10):** NMT `9dfe0b26` injects
+an app-local chooser/continuation adapter into the existing ExploreWorkspace admission
+and captured window services. Six source-opening panes retain original filters, source
+policies and scans. Only the newly adopted exact snapshot can run leased continuations;
+Scripts cannot fall back to the previous source after a caught opening failure.
+Levels-to-Models navigation retains the existing window projection and model focus,
+rejecting stale, canceled, busy or closing sources. Shared runtime/catalogs/CLI and the
+exact clean `8719c12c` pin remain unchanged.
+Final App-only Release Full Windows passes with 334 warnings/0 errors, eleven fixed
+committed sources and six unchanged references; five inherited scoped signatures and
+zero introduced signatures. Scoped review found no introduced blocker. The initial
+336/0 build exposed a local-function XML comment warning, repaired before the final gate.
+Native picker/source/navigation/reentry/shutdown and inherited post-publication cleanup
+recovery remain open. Next: the separate character/skeleton/rig/animation input pickers;
+these require their existing character leases and task drainage, outside the workspace
+source gate. Deferred AWE and full M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-source-actions-20261010.json).
+
 **Model/map/animation destination checkpoint (October 10):** NMT `b7a5021a`
 uses the existing captured window services for six folder and ten save calls.
 Input/animation leases, checked rows, options, capture inputs, names/extensions and
