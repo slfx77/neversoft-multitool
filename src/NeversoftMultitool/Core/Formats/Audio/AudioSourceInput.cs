@@ -91,6 +91,109 @@ internal static class AudioSourceInput
         return result;
     }
 
+    /// <summary>Fully captures an encoded input and retires its original cursor before decoder admission.</summary>
+    /// <param name="source">The borrowed asset whose lease remains owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening and every bounded capture boundary.</param>
+    /// <returns>One owning, completed snapshot positioned at zero.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Input preparation is canceled.</exception>
+    /// <exception cref="IOException">Original input, temporary storage or cursor retirement fails.</exception>
+    /// <remarks>Original cursor retirement precedes decoding. Its failure remains primary over an earlier
+    /// preparation failure, retained in Data["AudioSourceInput.InputPreparationFailure"]. A failed cursor
+    /// remains available under Data["AudioSourceInput.InputRetirement"]; snapshot cleanup retains the primary.</remarks>
+    internal static SeekableInputSnapshot PrepareSnapshot(AssetSource source,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        var input = source.OpenRead(cancellationToken);
+        SeekableInputSnapshot? snapshot = null;
+        Exception? failure = null;
+        try
+        {
+            snapshot = SeekableInputSnapshot.Create(input, long.MaxValue, cancellationToken);
+        }
+        catch (Exception preparationFailure)
+        {
+            failure = preparationFailure;
+        }
+
+        try
+        {
+            input.Dispose();
+        }
+        catch (Exception closeFailure)
+        {
+            if (failure is not null && !ReferenceEquals(failure, closeFailure))
+            {
+                closeFailure.Data["AudioSourceInput.InputPreparationFailure"] = failure;
+            }
+
+            closeFailure.Data["AudioSourceInput.InputRetirement"] = input;
+            failure = closeFailure;
+        }
+
+        if (failure is null)
+        {
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException canceled)
+            {
+                failure = canceled;
+            }
+        }
+
+        if (failure is not null)
+        {
+            if (snapshot is not null)
+            {
+                RetireSnapshot(snapshot, failure);
+            }
+
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+
+        return snapshot!;
+    }
+
+    /// <summary>Retires a completed capture without replacing an active decoder or preparation failure.</summary>
+    /// <param name="snapshot">The owning completed capture whose original source has already closed.</param>
+    /// <param name="failure">The active failure, if any, to retain as primary.</param>
+    /// <param name="result">An already returned operation result, retained only if retirement itself fails.</param>
+    /// <remarks>A failed snapshot remains available under Data["AudioSourceInput.SnapshotRetirement"].
+    /// Successful outputs and operation counts are not interpreted or changed.</remarks>
+    internal static void RetireSnapshot(SeekableInputSnapshot snapshot, Exception? failure,
+        object? result = null)
+    {
+        try
+        {
+            snapshot.Dispose();
+        }
+        catch (Exception cleanupFailure)
+        {
+            var primary = failure ?? cleanupFailure;
+            primary.Data["AudioSourceInput.SnapshotRetirement"] = snapshot;
+            if (failure is not null && !ReferenceEquals(failure, cleanupFailure))
+            {
+                const string cleanupKey = "AudioSourceInput.InputCleanupFailure";
+                primary.Data[cleanupKey] = primary.Data[cleanupKey] is Exception previous
+                    ? new AggregateException(previous, cleanupFailure) : cleanupFailure;
+            }
+
+            if (result is not null)
+            {
+                primary.Data["AudioSourceInput.OperationResult"] = result;
+            }
+
+            if (failure is null)
+            {
+                throw;
+            }
+        }
+    }
+
     /// <summary>Restores the first observed source exception while retaining independent range-restoration failures.</summary>
     /// <param name="observed">The nonowning observer retaining original source error identity.</param>
     /// <param name="operationFailure">The exception thrown by preparation or the existing audio operation.</param>
