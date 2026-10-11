@@ -36,6 +36,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private LocalizationController? _localization;
     private TextureBrowserTile? _focused;
     private bool _disposed;
+    private Task? _disposal;
     private ScopedWindowWorkflowServices? _status;
 
     /// <summary>Attaches one retained native view to cached hierarchy metadata without loading texture payloads.</summary>
@@ -341,7 +342,10 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             tile.Dispose();
         }
         _tiles.Clear();
-        _gallery.ResetScrollPositions();
+        if (!_disposed)
+        {
+            _gallery.ResetScrollPositions();
+        }
         List<Exception> failures = [];
         foreach (var retiring in _retiringLoaders.ToArray())
         {
@@ -358,8 +362,40 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         }
     }
 
-    /// <summary>Drains thumbnail readers and accepted preference/cache writes before detaching the native view.</summary>
-    public async ValueTask DisposeAsync()
+    /// <summary>Shares one shutdown attempt and retains successful completion without touching the retired native view.</summary>
+    /// <returns>The active or successful attempt; a later call retries an unsuccessful resource retirement.</returns>
+    /// <remarks>Call on the owning UI thread, like the existing native presentation methods.</remarks>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposal is { IsFaulted: false, IsCanceled: false })
+        {
+            return new ValueTask(_disposal);
+        }
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _disposal = completion.Task;
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(completion.Task);
+    }
+
+    /// <summary>Completes the published marker after the original ordered cleanup succeeds or reports its failure.</summary>
+    /// <param name="completion">The attempt already visible to concurrent and reentrant callers.</param>
+    /// <returns>Completion after the marker receives the original cleanup outcome.</returns>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            await DisposeCoreAsync();
+            completion.TrySetResult();
+        }
+        catch (Exception error)
+        {
+            completion.TrySetException(error);
+        }
+    }
+
+    /// <summary>Drains thumbnail readers before the existing preference, cache and native-view retirement steps.</summary>
+    /// <returns>Completion in the original cleanup order, preserving an unsuccessful loader for a later retry.</returns>
+    private async Task DisposeCoreAsync()
     {
         if (!_disposed)
         {
