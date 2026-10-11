@@ -497,7 +497,18 @@ internal sealed class VideoConverterTabPreviewController : IDisposable, IAsyncDi
         catch (Exception exception) { System.Diagnostics.Trace.TraceError("Video preview retirement failed: {0}", exception); }
     }
 
+    /// <summary>Retains a failed scan's input prerequisites followed by its original source lease for explicit retry.</summary>
+    /// <param name="owner">The ordered owner transferred by the source callback on the UI thread.</param>
+    /// <remarks>Admission never disposes the owner; replacement, clear and shutdown reuse the existing retry collection.</remarks>
+    /// <exception cref="ArgumentNullException">The transferred owner is null.</exception>
+    internal void RetainSourceRetirement(IAsyncDisposable owner)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        _retiredSourceOwners.Add(owner);
+    }
+
     /// <summary>Retries failed source cleanup without losing the source or later prerequisites on another failure.</summary>
+    /// <returns>Completion after each retained owner retires; a failure retains that owner and all later entries.</returns>
     private async Task RetrySourceRetirementsAsync()
     {
         foreach (var owner in _retiredSourceOwners.ToArray())

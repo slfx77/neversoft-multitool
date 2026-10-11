@@ -51,6 +51,21 @@ Exact Shared pin remains unchanged; native interaction, clean builds, published
 binaries and the wider program remain open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-capabilities-20261011.json).
 
+Archive video discovery now applies the original TGR/SMO admission rules through
+source cursors rather than requesting complete encoded arrays. TGR reads four
+bytes; seekable SMO reads sixty and its actual length. Unknown-length or forward
+SMO uses Shared's bounded-memory snapshot. Other suffixes remain name-only.
+Cancellation reaches the scan; failed cursor/snapshot cleanup retains its source
+lease for retry. Pane shutdown drains admitted scans before preview retirement.
+All 54 selected checks pass, including 20 new admission/ownership cases; two
+unchanged explicit corpus sweeps were excluded. Portable production compiled;
+two test-only errors were repaired through a passing tests-only build. Windows
+compilation passes, with nine shifted pane diagnostics matching the preceding
+build and no introduced finding. Real archive GUI replacement/shutdown, legacy
+internally buffering sources and peak-memory/throughput checks remain open.
+Exact Shared runtime and pin are unchanged.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-video-discovery-20261011.json).
+
 Previous caller checkpoint: Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
 and GUI ADX/uncued KAT export and ADX preparation. Existing operations preserve
 output stems, PCM, errors/skips, source lifetime and cue-aware banks. Physical
