@@ -8,6 +8,18 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**ADX GUI source delegation and audio retirement (October 10):** NMT `d49b535f`, exact clean
+Shared `00a36cff` unchanged. Nonphysical ADX export/audition use the already qualified source
+converter. Preview and export retain failed cursor/snapshot cleanup handles before their original
+source leases; export captures handles before error/cancellation normalization, preserving row
+continuation and own-job cancellation. Reset/shutdown retries follow worker drainage.
+Existing decoder/capture methods, physical/prepared paths, stems and result fields remain.
+Full portable933/0, repaired Tests-only620/0, App-only Windows335/0 and six focused passes;
+four portable/six Windows references unchanged and zero final scoped findings. Initial test-helper
+stack overflow and four test findings are retained with their fixes. Actual native/archive/storage/
+corpus interactions and full-program acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-adx-gui-delegation-20261010.json).
+
 **KAT raw source conversion (October 10):** NMT `6c7c9155`, exact clean Shared `00a36cff` unchanged.
 Unprepared KAT conversion and raw nonphysical GUI banks without cue sheets reuse one Shared
 encoded snapshot, closing original input before existing parsing/output. Public/prepared/physical
