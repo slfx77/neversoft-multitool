@@ -28,6 +28,16 @@ remain open. The pinned runner's cleanup is bounded and best-effort, not a guara
 child drain. Exact Shared runtime and pin are unchanged.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-mobile-conversion-20261011.json).
 
+Failed-input projection now retains async-only owners, including Mobile's actual
+`MediaInputOwner` marker. Single/list markers preserve existing synchronous and
+dual-interface behavior, stage order, reference deduplication and cached lookup.
+The source lease remains behind incomplete retirement and failed retries. All 58
+selected lifecycle checks pass, including three new regressions; two unchanged
+explicit real-codec cases were excluded. Affected portable Full and Windows
+builds pass without changed-file findings. This does not qualify stronger native
+or child-process shutdown. Exact Shared pin remains unchanged.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-async-retirement-20261011.json).
+
 Previous caller checkpoint: Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
 and GUI ADX/uncued KAT export and ADX preparation. Existing operations preserve
 output stems, PCM, errors/skips, source lifetime and cue-aware banks. Physical

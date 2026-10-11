@@ -17,8 +17,9 @@ internal static class AssetInputRetirement
     /// <exception cref="ArgumentNullException">A failure, marker collection, stage or marker key is null.</exception>
     /// <exception cref="ArgumentException">The cache key is empty or whitespace.</exception>
     /// <remarks>
-    /// Known preparation links and aggregate children are visited once by reference identity. Single disposable
-    /// markers and disposable lists preserve their declared order; repeated resources are retained once.
+    /// Known preparation links and aggregate children are visited once by reference identity. Synchronous and
+    /// asynchronous markers and lists preserve their declared order; repeated resources are retained once.
+    /// Resources implementing both interfaces retain the existing synchronous disposal route.
     /// Lookup does not dispose resources or alter existing markers. The caller must retain this owner before
     /// its original borrowed source lease and retry retirement explicitly after all readers have drained.
     /// Call only after the failure's known markers have been fully published. One owner is cached per original
@@ -39,7 +40,7 @@ internal static class AssetInputRetirement
             }
 
             var failures = CollectFailures(error, preparationKeys);
-            var resources = new HashSet<IDisposable>(ReferenceEqualityComparer.Instance);
+            var resources = new HashSet<object>(ReferenceEqualityComparer.Instance);
             var owners = new List<IAsyncDisposable>();
             foreach (var stage in ownerStages)
             {
@@ -97,15 +98,15 @@ internal static class AssetInputRetirement
         return failures;
     }
 
-    /// <summary>Admits a known single resource or disposable list, preserving order and reference identity.</summary>
+    /// <summary>Admits a known synchronous or asynchronous resource or list, preserving order and reference identity.</summary>
     /// <param name="marker">The unchanged marker value; incompatible diagnostic values are ignored.</param>
     /// <param name="resources">Resource references already retained by an earlier marker.</param>
-    /// <param name="owners">Existing synchronous adapters in their required retirement order.</param>
-    private static void AddMarker(object? marker, HashSet<IDisposable> resources, List<IAsyncDisposable> owners)
+    /// <param name="owners">Owners and synchronous adapters in their required retirement order.</param>
+    private static void AddMarker(object? marker, HashSet<object> resources, List<IAsyncDisposable> owners)
     {
-        if (marker is IDisposable resource)
+        if (marker is IDisposable or IAsyncDisposable)
         {
-            AddResource(resource, resources, owners);
+            AddResource(marker, resources, owners);
         }
         else if (marker is IReadOnlyList<IDisposable> listed)
         {
@@ -114,18 +115,29 @@ internal static class AssetInputRetirement
                 AddResource(item, resources, owners);
             }
         }
+        else if (marker is IReadOnlyList<IAsyncDisposable> asynchronous)
+        {
+            foreach (var item in asynchronous)
+            {
+                AddResource(item, resources, owners);
+            }
+        }
     }
 
-    /// <summary>Wraps one previously unseen resource without starting its retirement.</summary>
+    /// <summary>Retains one previously unseen owner or wraps its synchronous disposal without starting retirement.</summary>
     /// <param name="resource">The failed resource, or null for an absent list element.</param>
     /// <param name="resources">Resource references already admitted.</param>
     /// <param name="owners">Existing ordered adapters receiving this resource exactly once.</param>
-    private static void AddResource(IDisposable? resource, HashSet<IDisposable> resources,
+    private static void AddResource(object? resource, HashSet<object> resources,
         List<IAsyncDisposable> owners)
     {
-        if (resource is not null && resources.Add(resource))
+        if (resource is IDisposable synchronous && resources.Add(resource))
         {
-            owners.Add(new ExploreArchiveOwner(resource));
+            owners.Add(new ExploreArchiveOwner(synchronous));
+        }
+        else if (resource is IAsyncDisposable asynchronous && resources.Add(resource))
+        {
+            owners.Add(asynchronous);
         }
     }
 }
