@@ -1,5 +1,16 @@
 # Neversoft common-workflow handoff
 
+**Latest common presentation checkpoint (October 10):** `894a94a2` adopts
+pinned Shared BrowserWorkspace in Models and Levels; `8c5b831b` localizes retained
+Audio/Video terminal and preflight messages. The same body controls, width defaults, splitter
+identities, source Reveal, counts, diagnostics and preview/job owners remain. Shared now
+owns both panel controllers and width clamping through explicit layout disposal.
+Both affected App-only Release Full Windows builds pass335/0, six unchanged references,
+fixed sources and no introduced scoped warnings. Exact Shared `8719c12c` stays.
+Native layout/focus/resize/source continuity and live language/job checks remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-common-presentation-20261010.json).
+Next common extraction: Audio/Video workspace composition; retain current playback policy.
+
 Updated October 10, 2026. This is an application handoff within the existing six-milestone
 program, including TB1–TB6. It does not replace the plan or declare Neversoft,
 native rendering, or release qualification complete.
