@@ -18,6 +18,8 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
 {
     private readonly ThumbnailGallery _gallery;
     private readonly BrowserFilterToolbar _toolbar;
+    private readonly BrowserTypeFilterSelection _types = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailCacheControl _cacheControl;
     private readonly Grid _tableHost;
     private readonly Dictionary<RleFileEntry, BitmapBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
@@ -52,6 +54,8 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
         toolbar.SearchChanged += OnSearchChanged;
+        _types.Changed += OnSearchChanged;
+        toolbar.Filters = _typeFilters;
         toolbar.SettingsFailed += OnFailure;
         cacheControl.Failed += OnFailure;
     }
@@ -98,6 +102,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
             return;
         }
         _localization = localization;
+        _typeFilters.Initialize(_types, localization, "Bitmaps.FilterTypes");
         localization.Language.Changed += OnLanguageChanged;
         if (_cache is { } cache)
         {
@@ -153,6 +158,9 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         {
             entry.PropertyChanged += OnEntryChanged;
         }
+        _types.ReplaceOptions(_entries.GroupBy(FormatIdentity, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
         Refresh();
     }
 
@@ -261,14 +269,25 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         ChecksChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Filters cached row metadata and restores retained focus after the native collection updates.</summary>
+    /// <summary>Identifies the original bitmap's file type independently of dimensions and conversion status.</summary>
+    /// <param name="entry">The original file row, including an archive occurrence.</param>
+    /// <returns>The uppercase extension, or the shared unknown-value localization key for extensionless inputs.</returns>
+    private static string FormatIdentity(RleFileEntry entry)
+    {
+        var extension = Path.GetExtension(entry.FileName);
+        return extension.Length == 0 ? "SceneInspection.Unknown" : extension.ToUpperInvariant();
+    }
+
+    /// <summary>Combines cached search and file-type visibility, preserving hidden focus and conversion checks.</summary>
+    /// <param name="sender">The Shared search toolbar or type-selection controller.</param>
+    /// <param name="args">The committed query or format-visibility notification.</param>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
         if (_disposed)
         {
             return;
         }
-        _filter.SetFilter(_toolbar.Query);
+        _filter.SetFilter(_toolbar.Query, tile => _types.IsSelected(FormatIdentity(tile.Entry)));
         _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
     }
 
@@ -344,6 +363,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         _checks = null;
         _focused = null;
         _filter.ReplaceItems([]);
+        _types.ReplaceOptions([]);
         foreach (var entry in _entries)
         {
             entry.PropertyChanged -= OnEntryChanged;
@@ -383,6 +403,9 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
             _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
+            _types.Changed -= OnSearchChanged;
+            _toolbar.Filters = null;
+            _typeFilters.Dispose();
             _toolbar.SettingsFailed -= OnFailure;
             _cacheControl.Failed -= OnFailure;
             FileTableBehavior.SetIsEnabled(_tableHost, false);

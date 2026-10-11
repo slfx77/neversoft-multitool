@@ -20,6 +20,8 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
 {
     private readonly ThumbnailGallery _gallery;
     private readonly BrowserFilterToolbar _toolbar;
+    private readonly BrowserTypeFilterSelection _types = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailCacheControl _cacheControl;
     private readonly Grid _tableHost;
     private readonly Action<Exception> _failure;
@@ -71,6 +73,8 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         gallery.ViewModeChanged += OnViewModeChanged;
         gallery.ItemContextRequested += OnContextRequested;
         toolbar.SearchChanged += OnSearchChanged;
+        _types.Changed += OnSearchChanged;
+        toolbar.Filters = _typeFilters;
         toolbar.SettingsFailed += OnFailure;
         cacheControl.Failed += OnFailure;
     }
@@ -114,6 +118,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             return;
         }
         _localization = localization;
+        _typeFilters.Initialize(_types, localization, "Audio.FilterTypes");
         _catalog = localization.Language.Catalog;
         localization.Language.Changed += OnLanguageChanged;
         if (_cache is { } cache)
@@ -182,6 +187,9 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             {
                 parent.PropertyChanged += OnParentChanged;
             }
+            _types.ReplaceOptions(entries.GroupBy(FormatIdentity, StringComparer.Ordinal)
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
             Refresh();
         }
         catch (Exception failure)
@@ -242,14 +250,20 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         }
     }
 
-    /// <summary>Applies Shared's cached hierarchy search without mutating conversion inputs or playing hidden rows.</summary>
-    /// <param name="sender">The Shared search toolbar.</param>
-    /// <param name="args">The committed query notification.</param>
+    /// <summary>Uses the containing file's codec identity for a bank and all its cached children.</summary>
+    /// <param name="entry">The original root row; lazy expansion never changes its format.</param>
+    /// <returns>The invariant codec name, or the shared unknown-value localization key.</returns>
+    private static string FormatIdentity(AudioFileEntry entry) => string.IsNullOrWhiteSpace(entry.AudioFormat)
+        ? "SceneInspection.Unknown" : entry.AudioFormat;
+
+    /// <summary>Combines Shared's cached hierarchy search and format visibility without changing exports or playback.</summary>
+    /// <param name="sender">The Shared search toolbar or type-selection controller.</param>
+    /// <param name="args">The committed query or format-visibility notification.</param>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
         if (!_disposed)
         {
-            _filter.SetFilter(_toolbar.Query);
+            _filter.SetFilter(_toolbar.Query, tile => _types.IsSelected(FormatIdentity(tile.Parent)));
             _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
         }
     }
@@ -356,6 +370,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         _loader = null;
         if (_owner is { } owner) { _retiring.Add(owner); _owner = null; }
         _filter.ReplaceItems([]);
+        _types.ReplaceOptions([]);
         foreach (var parent in _parents) { parent.PropertyChanged -= OnParentChanged; }
         foreach (var tile in _tiles.Values) { tile.Dispose(); }
         _tiles.Clear();
@@ -395,6 +410,9 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             _gallery.ViewModeChanged -= OnViewModeChanged;
             _gallery.ItemContextRequested -= OnContextRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
+            _types.Changed -= OnSearchChanged;
+            _toolbar.Filters = null;
+            _typeFilters.Dispose();
             _toolbar.SettingsFailed -= OnFailure;
             _cacheControl.Failed -= OnFailure;
             FileTableBehavior.SetIsEnabled(_tableHost, false);

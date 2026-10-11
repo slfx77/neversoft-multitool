@@ -21,6 +21,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
 {
     private readonly ThumbnailGallery _gallery;
     private readonly BrowserFilterToolbar _toolbar;
+    private readonly BrowserTypeFilterSelection _types = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly ThumbnailCacheControl _cacheControl;
     private readonly Grid _tableHost;
     private readonly Dictionary<IListEntry, TextureBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
@@ -57,6 +59,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
         toolbar.SearchChanged += OnSearchChanged;
+        _types.Changed += OnSearchChanged;
+        toolbar.Filters = _typeFilters;
         toolbar.SettingsFailed += OnFailure;
         cacheControl.Failed += OnFailure;
     }
@@ -103,6 +107,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             return;
         }
         _localization = localization;
+        _typeFilters.Initialize(_types, localization, "Textures.FilterTypes");
         localization.Language.Changed += OnLanguageChanged;
         if (_cache is { } cache)
         {
@@ -144,6 +149,10 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             return producer.Produce(parent.Source, identity ?? parent.Source.DisplayName, index, size, persistent,
                 (asset, textureIndex, cancellation) => Decode(asset, textureIndex, parent.Format, cancellation), token);
         }, source.Snapshot.CancellationToken);
+        _types.ReplaceOptions(parents.GroupBy(parent => parent.Format)
+            .OrderBy(group => group.Key)
+            .Select(group => new BrowserTypeFilterOption(group.Key.ToString(),
+                "TextureFilter.Format." + group.Key, group.LongCount())));
         Refresh();
     }
 
@@ -249,14 +258,16 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         ChecksChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Filters only cached metadata and restores a still-visible focus after the table's queued projection.</summary>
+    /// <summary>Combines cached search and container-format visibility without changing child expansion or export checks.</summary>
+    /// <param name="sender">The Shared search toolbar or type-selection controller.</param>
+    /// <param name="args">The committed query or format-visibility notification.</param>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
         if (_disposed)
         {
             return;
         }
-        _filter.SetFilter(_toolbar.Query);
+        _filter.SetFilter(_toolbar.Query, tile => _types.IsSelected(tile.Parent.Format.ToString()));
         _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
     }
 
@@ -324,6 +335,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         _focused = null;
         _parents = [];
         _filter.ReplaceItems([]);
+        _types.ReplaceOptions([]);
         foreach (var tile in _tiles.Values)
         {
             tile.Dispose();
@@ -355,6 +367,9 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
+            _types.Changed -= OnSearchChanged;
+            _toolbar.Filters = null;
+            _typeFilters.Dispose();
             _toolbar.SettingsFailed -= OnFailure;
             _cacheControl.Failed -= OnFailure;
             FileTableBehavior.SetIsEnabled(_tableHost, false);

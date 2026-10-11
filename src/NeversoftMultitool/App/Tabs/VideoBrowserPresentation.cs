@@ -24,6 +24,8 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private readonly BrowserFilterToolbar _toolbar;
     private readonly Grid _tableHost;
     private readonly BrowserFilterController<VideoBrowserTile> _filter = new(SearchFields);
+    private readonly BrowserTypeFilterSelection _typeSelection = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly List<VideoBrowserTile> _tiles = [];
     private readonly HashSet<VideoBrowserTile> _tileMembership = new(ReferenceEqualityComparer.Instance);
     private readonly List<IAsyncDisposable> _retiringOwners = [];
@@ -31,6 +33,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private VideoBrowserTile? _focused;
     private bool _disposed;
     private bool _galleryDisposed;
+    private bool _updatingTypes;
     private long _revision;
     private Task? _disposeTask;
     private Task _retirement = Task.CompletedTask;
@@ -54,6 +57,8 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
         gallery.ItemsView.SelectionChanged += OnSelectionChanged;
         toolbar.SearchChanged += OnSearchChanged;
+        _typeSelection.Changed += OnSearchChanged;
+        toolbar.Filters = _typeFilters;
         gallery.ThumbnailRequested += OnThumbnailRequested;
     }
 
@@ -68,6 +73,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_localization is not null) return;
         _localization = localization;
+        _typeFilters.Initialize(_typeSelection, localization, "Video.FilterTypes");
         localization.Language.Changed += OnLanguageChanged;
         OnLanguageChanged(null, EventArgs.Empty);
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication("NeversoftMultitool"))!, "workflow.json");
@@ -133,7 +139,16 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             foreach (var entry in items)
                 _tiles.Add(new VideoBrowserTile(entry, catalog, shared, references.ContainsKey(entry)));
             _tileMembership.UnionWith(_tiles);
-            _filter.ReplaceItems(_tiles);
+            _updatingTypes = true;
+            try
+            {
+                _typeSelection.ReplaceOptions(items.GroupBy(TypeId, StringComparer.Ordinal)
+                    .OrderBy(group => group.Key, StringComparer.Ordinal)
+                    .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
+                _filter.SetFilter(_toolbar.Query, MatchesType);
+                _filter.ReplaceItems(_tiles);
+            }
+            finally { _updatingTypes = false; }
             _gallery.ResetScrollPositions();
         }
         catch
@@ -217,6 +232,9 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _focused = null;
             _gallery.ItemsView.SelectedItem = null;
             _filter.ReplaceItems([]);
+            _updatingTypes = true;
+            try { _typeSelection.ReplaceOptions([]); }
+            finally { _updatingTypes = false; }
             foreach (var tile in _tiles) tile.Dispose();
             _tiles.Clear();
             _tileMembership.Clear();
@@ -271,13 +289,27 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private static IEnumerable<string?> SearchFields(VideoBrowserTile tile) =>
         [tile.FileName, tile.Reference.RelativePath, tile.FilePath];
 
+    /// <summary>Uses the original extension as an invariant filter identity without inspecting media.</summary>
+    /// <param name="entry">The original scanned occurrence.</param>
+    /// <returns>The uppercase extension, or the Shared unknown-type label key for an extensionless name.</returns>
+    private static string TypeId(SfdFileEntry entry)
+    {
+        var extension = Path.GetExtension(entry.FileName).ToUpperInvariant();
+        return extension.Length == 0 ? "SceneInspection.Unknown" : extension;
+    }
+
+    /// <summary>Applies the source's retained type decisions without altering preview or export state.</summary>
+    /// <param name="tile">The exact original occurrence in the current projection.</param>
+    /// <returns>Whether its type remains selected.</returns>
+    private bool MatchesType(VideoBrowserTile tile) => _typeSelection.IsSelected(TypeId(tile.Reference));
+
     /// <summary>Changes visibility while preserving a hidden preview and all conversion checks.</summary>
     /// <param name="sender">The shared toolbar.</param>
     /// <param name="args">The native query-change notification.</param>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
-        if (_disposed) return;
-        _filter.SetFilter(_toolbar.Query);
+        if (_disposed || _updatingTypes) return;
+        _filter.SetFilter(_toolbar.Query, MatchesType);
         // A sorted table queues its source reset first; restore only after that committed projection.
         _gallery.DispatcherQueue.TryEnqueue(RestoreFocusedSelection);
     }
@@ -295,7 +327,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     /// <param name="args">The native selection notification.</param>
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (_disposed || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not VideoBrowserTile tile ||
+        if (_disposed || _updatingTypes || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not VideoBrowserTile tile ||
             ReferenceEquals(tile, _focused) || !_tileMembership.Contains(tile)) return;
         _focused = tile;
         PreviewRequested?.Invoke(this, tile.Reference);
@@ -345,6 +377,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
             _disposed = true;
             _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
+            _typeSelection.Changed -= OnSearchChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
             _localization = null;
@@ -357,7 +390,19 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         }
         List<Exception> failures = [];
         try { await retirement; } catch (Exception error) { failures.Add(error); }
-        try { await _toolbar.DisposeAsync(); } catch (Exception error) { failures.Add(error); }
+        try
+        {
+            if (ReferenceEquals(_toolbar.Filters, _typeFilters))
+            {
+                _toolbar.Filters = null;
+            }
+            _typeFilters.Dispose();
+        }
+        catch (Exception error) { failures.Add(error); }
+        if (!ReferenceEquals(_toolbar.Filters, _typeFilters))
+        {
+            try { await _toolbar.DisposeAsync(); } catch (Exception error) { failures.Add(error); }
+        }
         if (retirement.IsCompletedSuccessfully && !_galleryDisposed)
         {
             try { _gallery.Dispose(); _galleryDisposed = true; }

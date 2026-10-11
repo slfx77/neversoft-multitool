@@ -27,6 +27,8 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     private readonly Dictionary<MeshFileEntry, MeshBrowserTile> _tiles = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<MeshFileEntry> _visible = new(ReferenceEqualityComparer.Instance);
     private readonly BrowserFilterController<MeshBrowserTile> _filter;
+    private readonly BrowserTypeFilterSelection _typeSelection = new();
+    private readonly BrowserTypeFilterControl _typeFilters = new();
     private readonly List<MediaInputOwner> _retiringOwners = [];
     private IReadOnlyList<MeshFileEntry> _entries = [];
     private IStringCatalog _catalog = ExploreStrings.Create();
@@ -40,6 +42,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     private bool _active;
     private bool _batchChecks;
     private bool _restoring;
+    private bool _updatingTypes;
     private bool _disposed;
     private bool _galleryDisposed;
     private Task? _disposal;
@@ -73,6 +76,8 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         gallery.ThumbnailRequested += OnThumbnailRequested;
         gallery.ViewModeChanged += OnViewModeChanged;
         toolbar.SearchChanged += OnSearchChanged;
+        _typeSelection.Changed += OnSearchChanged;
+        toolbar.Filters = _typeFilters;
         toolbar.SettingsFailed += OnFailure;
         cacheControl.Failed += OnFailure;
     }
@@ -116,6 +121,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         }
         ArgumentNullException.ThrowIfNull(localization);
         _localization = localization;
+        _typeFilters.Initialize(_typeSelection, localization, _workflowId + ".FilterTypes");
         _catalog = localization.Language.Catalog;
         localization.Language.Changed += OnLanguageChanged;
         if (_cache is { } cache)
@@ -211,7 +217,16 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
                 _tiles.Add(entry, tile);
                 entry.PropertyChanged += OnEntryChanged;
             }
-            _filter.ReplaceItems(captured.Select(entry => _tiles[entry]));
+            _updatingTypes = true;
+            try
+            {
+                _typeSelection.ReplaceOptions(captured.GroupBy(TypeId, StringComparer.Ordinal)
+                    .OrderBy(group => group.Key, StringComparer.Ordinal)
+                    .Select(group => new BrowserTypeFilterOption(group.Key, group.Key, group.LongCount())));
+                _filter.SetFilter(_toolbar.Query, MatchesType);
+                _filter.ReplaceItems(captured.Select(entry => _tiles[entry]));
+            }
+            finally { _updatingTypes = false; }
             UpdateVisible();
         }
         catch (Exception attachmentError)
@@ -249,20 +264,41 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
 
     /// <summary>Reveals an existing occurrence without reopening its preview or changing checked exports.</summary>
     /// <param name="entry">The exact retained source row requested by current inspection.</param>
+    /// <remarks>Explicit navigation enables only the target's type and clears a query that hides it.</remarks>
     internal void Reveal(MeshFileEntry entry)
     {
         if (!IsCurrent || !ReferenceEquals(_selected, entry) || !_tiles.TryGetValue(entry, out var tile))
         {
             return;
         }
+        var revision = _revision;
+        if (!_typeSelection.IsSelected(TypeId(entry)))
+        {
+            if (_typeSelection.IsUpdating)
+            {
+                _gallery.DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (IsCurrent && revision == _revision) { Reveal(entry); }
+                });
+                return;
+            }
+            _typeSelection.SetSelected(TypeId(entry), true);
+            if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry))
+            {
+                return;
+            }
+        }
         if (!_visible.Contains(entry))
         {
             _toolbar.Query = string.Empty;
             ApplyFilter();
         }
+        if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry) || !_visible.Contains(entry))
+        {
+            return;
+        }
         RestoreFocus();
         _gallery.ItemsView.ScrollIntoView(tile);
-        var revision = _revision;
         _gallery.DispatcherQueue.TryEnqueue(() =>
         {
             if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry)
@@ -306,7 +342,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <summary>Commits the Shared query and restores retained focus after native collection notifications settle.</summary>
     private void ApplyFilter()
     {
-        _filter.SetFilter(_toolbar.Query);
+        _filter.SetFilter(_toolbar.Query, MatchesType);
         var membershipChanged = UpdateVisible();
         _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
         if (membershipChanged)
@@ -314,6 +350,17 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             ChecksChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    /// <summary>Preserves the reader's technical format identity without deriving it from localized captions.</summary>
+    /// <param name="entry">The original scanned model or level occurrence.</param>
+    /// <returns>The raw format, or the Shared unknown-type label key when no format was supplied.</returns>
+    private static string TypeId(MeshFileEntry entry) => string.IsNullOrWhiteSpace(entry.Format)
+        ? "SceneInspection.Unknown" : entry.Format;
+
+    /// <summary>Applies current type decisions without modifying the row's checks or retained preview identity.</summary>
+    /// <param name="tile">The original model or level occurrence.</param>
+    /// <returns>Whether its source format remains selected.</returns>
+    private bool MatchesType(MeshBrowserTile tile) => _typeSelection.IsSelected(TypeId(tile.Entry));
 
     /// <summary>Caches current projection membership for existing pane selection and command checks.</summary>
     /// <returns>Whether visibility changed, requiring checked-versus-visible command labels to refresh.</returns>
@@ -334,7 +381,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <param name="args">The committed search change.</param>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
-        if (!_disposed)
+        if (!_disposed && !_updatingTypes)
         {
             ApplyFilter();
         }
@@ -363,7 +410,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <param name="args">The native selection notification.</param>
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (!IsCurrent || _restoring || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost)
+        if (!IsCurrent || _restoring || _updatingTypes || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost)
             || _gallery.ItemsView.SelectedItem is not MeshBrowserTile tile || ReferenceEquals(_selected, tile.Entry)
             || !_tiles.TryGetValue(tile.Entry, out var current) || !ReferenceEquals(tile, current))
         {
@@ -425,6 +472,9 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         _loader = null;
         if (_owner is { } owner) { _retiringOwners.Add(owner); _owner = null; }
         _filter.ReplaceItems([]);
+        _updatingTypes = true;
+        try { _typeSelection.ReplaceOptions([]); }
+        finally { _updatingTypes = false; }
         _visible.Clear();
         foreach (var pair in _tiles)
         {
@@ -473,6 +523,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             _gallery.ViewModeChanged -= OnViewModeChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
+            _typeSelection.Changed -= OnSearchChanged;
             _toolbar.SettingsFailed -= OnFailure;
             _cacheControl.Failed -= OnFailure;
             FileTableBehavior.SetIsEnabled(_tableHost, false);
@@ -495,8 +546,20 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         List<Exception> failures = [];
         try { await ClearAsync(); }
         catch (Exception error) { failures.Add(error); }
-        try { await _toolbar.DisposeAsync(); }
+        try
+        {
+            if (ReferenceEquals(_toolbar.Filters, _typeFilters))
+            {
+                _toolbar.Filters = null;
+            }
+            _typeFilters.Dispose();
+        }
         catch (Exception error) { failures.Add(error); }
+        if (!ReferenceEquals(_toolbar.Filters, _typeFilters))
+        {
+            try { await _toolbar.DisposeAsync(); }
+            catch (Exception error) { failures.Add(error); }
+        }
         try { await _cacheControl.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (!_galleryDisposed)
