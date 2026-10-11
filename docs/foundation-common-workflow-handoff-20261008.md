@@ -1,6 +1,19 @@
 # Neversoft common-workflow handoff
 
-**Latest common presentation checkpoint (October 10):** `894a94a2` adopts
+**Audio/Video workspace checkpoint (October 10):** NMT `655adbbc` adopts the
+existing pinned Shared BrowserWorkspace in both media panes. All 45 existing named body
+controls, proportional widths/minima, splitter IDs, native playback/waveform, source/check/focus
+and conversion policy remain. Only the file list can collapse; central preview stays active.
+Independent layout disposal retains its first terminal failure across pane retries.
+App-only Release Full Windows passes with 335 warnings/0 errors, with four fixed sources, six unchanged references,
+six inherited scoped warning signatures and zero introduced warning signatures; scoped WinUI review
+found no introduced blocker. Exact clean Shared `8719c12c` stays. Native collapse/resize/keyboard/
+focus/source/language/playback acceptance remains open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-shared-media-layout-20261010.json).
+Next common extraction: Bitmap and Texture workspace composition. Deferred AWE acceptance
+and full M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
+
+**Earlier common presentation checkpoint (October 10):** `894a94a2` adopts
 pinned Shared BrowserWorkspace in Models and Levels; `8c5b831b` localizes retained
 Audio/Video terminal and preflight messages. The same body controls, width defaults, splitter
 identities, source Reveal, counts, diagnostics and preview/job owners remain. Shared now
@@ -9,7 +22,7 @@ Both affected App-only Release Full Windows builds pass335/0, six unchanged refe
 fixed sources and no introduced scoped warnings. Exact Shared `8719c12c` stays.
 Native layout/focus/resize/source continuity and live language/job checks remain open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-common-presentation-20261010.json).
-Next common extraction: Audio/Video workspace composition; retain current playback policy.
+Audio/Video workspace adoption is now recorded above; native acceptance remains open.
 
 Updated October 10, 2026. This is an application handoff within the existing six-milestone
 program, including TB1–TB6. It does not replace the plan or declare Neversoft,
