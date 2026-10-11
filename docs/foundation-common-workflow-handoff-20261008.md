@@ -1,5 +1,17 @@
 # Neversoft common-workflow handoff
 
+**DFF thumbnail companion checkpoint (October 11):** Production preparation now
+observes ordered texture searches and the original archive fallback, preserving
+LOD order, loose/local precedence and ambiguity. Missing, empty and changed
+bytes produce separate keys without rereading inputs. Only the DFF recipe moves
+to v2; DDM keys, source leases, cache bounds and native retirement remain.
+Full portable runtime314/0, App-only Windows334/0 and Tests-only620/0 pass;
+111 affected checks pass against fixed payloads. One inherited resolver diagnostic
+remains, with zero introduced scoped findings. Exact clean `7f043f9a` stays.
+Native thumbnail pixels/replacement, private-corpus parity and release work
+remain open. Existing allocation-before-budget and synchronous-reader limits stay.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-dff-thumbnail-companions-20261011.json).
+
 **DFF declared texture sampling checkpoint (October 11):** The production native
 model adapter now retains the original sampler word and admits source-complete
 nearest/linear level-zero textures, with a separate sampler per material even
@@ -8,8 +20,8 @@ masks, effects and unsupported declarations retain compatibility. Full Release
 portable and App-only Windows builds pass (929/334 warnings, zero errors), with
 187 affected checks passing and no changed-file findings. Exact clean Shared
 `7f043f9a` stays. Native visual parity and engine dictionary precedence remain
-open. DFF thumbnails still need bounded companion fingerprinting and a local
-recipe revision; preview normalization does not close that route.
+open. The thumbnail companion gap from this checkpoint is addressed above;
+preview normalization alone did not establish thumbnail integration.
 [Format policy](formats/renderware-native-textures.md),
 [evidence](../../Multitool.Shared/docs/validation/nmt-dff-texture-sampling-20261011.json).
 
@@ -874,7 +886,7 @@ limits; they are the references for the concise route map below.
 | Assets / Bitmaps | Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
 | Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs; DEE/SMO metadata uses bounded header/index probing with existing source ownership. `9e668a2c` adopts bounded MIDI/SMAF PCM, source-based archived ATRAC3+ and known-metadata search; exact clean Shared `7f043f9a` stays. Initial and late provider fallback are connected. | Broader artwork/archive/codec coverage, large-batch cancellation and remaining other encoded-payload paths; MIDI/SMAF whole-PCM buffering is replaced, with native synthesis acceptance still open; skipped packet interiors and unrun Bink corpus/GUI checks. |
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
-| Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Static DFF preview normalization now includes source-complete declared nearest/linear level-zero textures; unsupported materials/samplers, skin/morph/animation retain compatibility paths. | Earlier six routing/thumbnail/navigation/replacement checks and95 focused tests remain historical evidence. The current DFF sampler component passes187 affected checks and portable/Windows compilation; native visual parity and engine dictionary precedence remain open. DFF thumbnail preparation needs bounded companion fingerprinting and its own recipe revision. Actual GUI conversion, richer materials/animation, actor artwork and compatibility retirement remain open. |
+| Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Static DFF preview normalization includes source-complete declared nearest/linear level-zero textures; thumbnail preparation observes original companion discovery and fallback with DFF recipev2. Unsupported materials/samplers, skin/morph/animation retain compatibility paths. | Earlier six routing/thumbnail/navigation/replacement checks and95 focused tests remain historical evidence. DFF samplers pass187 affected checks; companion identity/preparation passes111 checks and portable/Windows compilation. Native thumbnail pixels/replacement, wider visual parity and engine dictionary precedence remain open. Actual GUI conversion, richer materials/animation, actor artwork and compatibility retirement remain open. |
 | Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
 | Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and ordinary DDM eager DDX texture-companion dictionaries (placed-DDM now uses scoped snapshots; archive extraction is already bounded), earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
 

@@ -27,7 +27,7 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
     private const long Mebibyte = 1024L * 1024;
     private const string Recipe = "nmt-ddm-native-preview-smoothing-materials-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private const string PlacedRecipe = "nmt-ddm-placed-native-smoothing-ranked-offsets-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
-    private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-v1;static-prop-front:-Z;up:+Y;lower-left;transparent";
+    private const string StaticDffRecipe = "nmt-dff-native-static-single-morph-inactive-gs-declared-sampler-observed-companions-v2;static-prop-front:-Z;up:+Y;lower-left;transparent";
     private readonly ApplicationThumbnailCache? _cache;
     private NativeSceneThumbnailProducer _producer;
     private readonly SemaphoreSlim _gate = new(1, 1);

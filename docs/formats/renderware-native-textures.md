@@ -65,7 +65,7 @@ this gate. Retaining sampler metadata does not broaden that revision boundary.
 
 ## Verification
 
-The affected Full Release portable build passes (929 warnings, zero errors);
+The sampler checkpoint at `2f6f89da` passes its Full Release portable build (929 warnings, zero errors);
 187 checks pass with no skips, including 28 sampler cases, 76 static DFF cases
 and 23 explicit DFF parser/export cases. The Windows App-only build passes
 (334 warnings, zero errors) against six unchanged qualified Shared references.
@@ -81,11 +81,30 @@ Actual native pixels, private-corpus sampler/rendering parity,
 source replacement during image preparation and engine dictionary precedence
 remain separate acceptance work.
 
-## Thumbnail integration boundary
+## Thumbnail preparation
 
-The current DFF thumbnail identity source refuses alternate companion searches,
-while the production TXD preparation route requests one. That route still needs
-bounded companion fingerprinting and a local DFF recipe revision before thumbnail
-adoption. Compatibility fallback images and declined outcomes are not written to
-the persistent PNG cache; no stale-cache collision was found for this checkpoint.
-Model preview normalization and thumbnail integration remain separate gates.
+The same-read observer now fingerprints the ordered stem, suffixes and directory
+policy, followed by the exact returned bytes or absence. The original resolver
+keeps same-stem and LOD base-stem ordering, loose-file precedence, archive-local
+ownership, duplicate ambiguity and nearest-preceding PAK fallback. Fallback uses
+the original archive source. Finalizing a key does not reopen any input.
+
+Only the DFF recipe changes to declaration-sampler/observed-companion v2; DDM
+recipes and exact-name transcript bytes stay unchanged. Search metadata is bounded
+to 256 fields per list and 64 KiB per request; existing 128 MiB individual and
+192 MiB aggregate payload checks stay. Payload admission still occurs after the
+original reader allocates its array, and synchronous discovery is cancellable
+only at its existing boundaries. Explicit texture files, build-tree searches and
+existence-only decisions cannot bypass the observer.
+
+The current companion component passes Full Release portable runtime and Windows
+App-only builds (314/334 warnings, zero errors) and a tests-only build (620 warnings,
+zero errors) against the fixed portable runtime. All 111 focused checks pass,
+including a tiny independently encoded textured DFF/TXD through the production
+parser, resolver, adapter and decoded PNG pixel assertions. One existing resolver
+regex diagnostic remains; no scoped warning was introduced.
+
+The transcript proves consumed image content and original lookup policy. It is
+not a separate provenance ledger for the selected companion occurrence. Native
+thumbnail pixels, source replacement and wider private-corpus parity remain open.
+[Companion evidence](../../../Multitool.Shared/docs/validation/nmt-dff-thumbnail-companions-20261011.json).
