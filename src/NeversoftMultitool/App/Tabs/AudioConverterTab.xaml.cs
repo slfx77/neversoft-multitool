@@ -61,6 +61,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private Task? _disposeTask;
     private bool _sourceReady;
     private bool _playerDisposed;
+    private bool _layoutDisposalAttempted;
+    private Exception? _layoutDisposalFailure;
 
     public AudioConverterTab()
     {
@@ -123,11 +125,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         _browser.Configure(cache, _mediaDecoders ?? throw new InvalidOperationException("Configure audio decoders first."));
     }
 
-    /// <summary>Shares the window's live display owner with retained Audio export and browser presentation.</summary>
+    /// <summary>Shares the window's live display owner with retained Audio layout, export and browser presentation.</summary>
     /// <param name="localization">The existing window localization controller.</param>
     /// <returns>The Shared toolbar initialization task.</returns>
     internal Task InitializeBrowserAsync(LocalizationController localization)
     {
+        AudioWorkspace.Initialize(localization, "UI.Files", null, "Audio");
         _conversionController.Initialize(localization, ConversionProgress, ConversionStatus, CancelButton);
         return _browser.InitializeAsync(localization);
     }
@@ -279,6 +282,17 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             catch (Exception error) { failures.Add(error); }
             try { await _browser.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
+            // Shared closes layout admission before fallible cleanup; preserve its first failure on retries.
+            if (!_layoutDisposalAttempted)
+            {
+                _layoutDisposalAttempted = true;
+                try { AudioWorkspace.Dispose(); }
+                catch (Exception error) { _layoutDisposalFailure = error; }
+            }
+            if (_layoutDisposalFailure is { } layoutFailure)
+            {
+                failures.Add(layoutFailure);
+            }
             try { await _conversionController.DisposeAsync(); }
             catch (Exception error) { failures.Add(error); }
             if (!_mediaDisposed)
