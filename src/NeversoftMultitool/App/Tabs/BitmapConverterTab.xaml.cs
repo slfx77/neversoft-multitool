@@ -646,6 +646,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         }
         var presenter = _exportPresenter
             ?? throw new InvalidOperationException("Configure bitmap window services before conversion.");
+        var progressStatus = status
+            ?? throw new InvalidOperationException("Configure bitmap window services before conversion.");
         MediaInputLease? lease = source.AcquireLease();
         using var cancellation = new CancellationTokenSource();
         _conversionCts = cancellation;
@@ -666,7 +668,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 entry.ConversionError = "";
             }
             ApplyExportPresentation(source, generation, () => ConversionStatus.Visibility = Visibility.Visible);
-            using var scope = GlobalProgress.Begin(status?.Localization.Language.Catalog.GetString("BitmapBrowser.Converting") ?? "Converting bitmaps");
+            using var scope = progressStatus.BeginProgress(progressStatus.Localization.Language.Catalog.GetString("BitmapBrowser.Converting"));
             var request = new SequentialOperationRequest<BitmapConversionRequest, BitmapConversionOutcome>(requests,
                 starting: (index, _) => DispatcherQueue.TryEnqueue(() =>
                 {

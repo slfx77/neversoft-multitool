@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Workflows;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Operations;
@@ -47,8 +48,14 @@ internal sealed class MeshConverterTabOperationCoordinator(
             }
             _exportStatus ??= new NativeExportJobStatus(progressBar, exportStatusText, status.Localization);
         }
-        var lease = _operations.Begin();
-        var progressScope = GlobalProgress.Begin(label, indeterminate);
+        var progressScope = status.BeginProgress(label, indeterminate);
+        OperationCoordinator.OperationLease lease;
+        try { lease = _operations.Begin(); }
+        catch
+        {
+            progressScope.Dispose();
+            throw;
+        }
         var cancellationRegistration = lease.Token.Register(progressScope.Dispose);
         var operation = new Operation(this, lease, progressScope, cancellationRegistration, status, plannedExportCount);
         _latestStatusOperation = operation;
@@ -209,7 +216,7 @@ internal sealed class MeshConverterTabOperationCoordinator(
         internal Operation(
             MeshConverterTabOperationCoordinator owner,
             OperationCoordinator.OperationLease lease,
-            IGlobalProgressScope progressScope,
+            WindowProgressScope progressScope,
             CancellationTokenRegistration cancellationRegistration,
             ScopedWindowWorkflowServices status,
             int? plannedExportCount)
@@ -225,7 +232,7 @@ internal sealed class MeshConverterTabOperationCoordinator(
         }
 
         internal OperationCoordinator.OperationLease Lease { get; }
-        internal IGlobalProgressScope ProgressScope { get; }
+        internal WindowProgressScope ProgressScope { get; }
         internal CancellationTokenRegistration CancellationRegistration { get; }
         /// <summary>Gets captured occurrence units, or null for the original render presentation.</summary>
         internal int? PlannedExportCount { get; }

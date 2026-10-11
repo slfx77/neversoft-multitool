@@ -928,6 +928,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
 
         var exportStatus = _exportStatus
             ?? throw new InvalidOperationException("Configure texture window services before extraction.");
+        var progressStatus = status
+            ?? throw new InvalidOperationException("Configure texture window services before extraction.");
         var presentationRevision = _extractionStatusRevision;
         _presentedExtractionRevision = presentationRevision;
         using var cts = new CancellationTokenSource();
@@ -941,7 +943,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         ExtractButton.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Visible;
 
-        using var scope = GlobalProgress.Begin("Extracting textures");
+        using var scope = progressStatus.BeginProgress("Extracting textures");
 
         var stopwatch = Stopwatch.StartNew();
         var filesProcessed = 0;
