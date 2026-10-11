@@ -1233,7 +1233,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 (DispatcherQueue, status),
                 ConvertButton,
                 CancelButton,
-                ConversionProgress);
+                ConversionProgress,
+                source);
             status = _conversionController.GetStatusForAction(actionTask) ?? status;
             await actionTask;
         }
@@ -1577,6 +1578,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 pending.Add(staging);
             }
+            var sourceRetirement = AudioSourceInput.GetRetirement(error);
+            if (sourceRetirement is not null)
+            {
+                pending.Add(sourceRetirement);
+            }
             if (preparedFile is not null)
             {
                 pending.Add(preparedFile);
@@ -1588,7 +1594,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             if (pending.Count > 0)
             {
                 var owner = new MediaInputOwner([.. pending]);
-                if (error.Data[AudioPlaybackPreparation.RetirementDataKey] is IAsyncDisposable)
+                if (error.Data[AudioPlaybackPreparation.RetirementDataKey] is IAsyncDisposable
+                    || sourceRetirement is not null)
                 {
                     // Keep the failed stream and its original source together for explicit retirement retry.
                     _retiredPreviewOwners.Add(owner);

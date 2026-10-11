@@ -3,7 +3,9 @@ using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
@@ -18,6 +20,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     private ExportJobPresenter<AudioConverterTabConversionInput, AudioConvertResult>? _presenter;
     private LocalizationController? _localization;
     private TextBlock? _exportStatus;
+    private readonly List<MediaInputOwner> _failedInputOwners = [];
     // Shared owns processing and accounting. This task encloses the caller's UI setup and terminal
     // reconciliation as well, so the pane retains its existing source leases until both have drained.
     private Task _actionTask = Task.CompletedTask;
@@ -72,14 +75,25 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     }
 
     /// <summary>Closes admission, cancels the current job and waits for decoder work and cleanup.</summary>
-    /// <returns>Completion after the captured job has released its cancellation source.</returns>
+    /// <returns>Completion after the captured job and all retained input retirement attempts have drained.</returns>
     public async ValueTask DisposeAsync()
     {
         var actionTask = _actionTask;
         _disposed = true;
         _cancellationRequested = true;
-        var jobDrain = _presenter?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-        await Task.WhenAll(jobDrain, DrainCapturedActionAsync(actionTask));
+        List<Exception> failures = [];
+        try
+        {
+            if (_presenter is not null)
+            {
+                await _presenter.DisposeAsync();
+            }
+        }
+        catch (Exception error) { failures.Add(error); }
+        try { await DrainCapturedActionAsync(actionTask); }
+        catch (Exception error) { failures.Add(error); }
+        await RetryFailedInputsAsync(failures);
+        ThrowRetirementFailures(failures);
     }
 
     /// <summary>Requests cancellation without releasing resources still used by the conversion worker.</summary>
@@ -92,17 +106,50 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     }
 
     /// <summary>Cancels exactly the admitted job and waits for its complete execution and cleanup.</summary>
-    /// <returns>The captured job's terminal state, including unexpected converter failures.</returns>
+    /// <returns>The captured job's terminal state after explicit input retirement retries.</returns>
     public async Task CancelAndDrainAsync()
     {
         var actionTask = _actionTask;
+        List<Exception> failures = [];
         try
         {
             CancelCurrent();
         }
-        finally
+        catch (Exception error) { failures.Add(error); }
+        try { await DrainCapturedActionAsync(actionTask); }
+        catch (Exception error) { failures.Add(error); }
+        await RetryFailedInputsAsync(failures);
+        ThrowRetirementFailures(failures);
+    }
+
+    /// <summary>Retries ordered failed inputs only after the captured worker has stopped publishing owners.</summary>
+    /// <param name="failures">Existing action failures, followed by independent retirement failures.</param>
+    /// <returns>Completion after every currently retained owner has had one retry.</returns>
+    private async Task RetryFailedInputsAsync(List<Exception> failures)
+    {
+        foreach (var owner in _failedInputOwners.ToArray())
         {
-            await DrainCapturedActionAsync(actionTask);
+            try
+            {
+                await owner.DisposeAsync();
+                _failedInputOwners.Remove(owner);
+            }
+            catch (Exception error) { failures.Add(error); }
+        }
+    }
+
+    /// <summary>Preserves one original failure or reports independent action and retirement failures together.</summary>
+    /// <param name="failures">The observed failures in execution and retirement order.</param>
+    private static void ThrowRetirementFailures(List<Exception> failures)
+    {
+        var distinct = failures.Distinct<Exception>(ReferenceEqualityComparer.Instance).ToArray();
+        if (distinct.Length == 1)
+        {
+            ExceptionDispatchInfo.Capture(distinct[0]).Throw();
+        }
+        if (distinct.Length > 1)
+        {
+            throw new AggregateException("Audio conversion input retirement failed.", distinct);
         }
     }
 
@@ -153,6 +200,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="convertButton">The workflow's conversion control.</param>
     /// <param name="cancelButton">The workflow's cancellation control.</param>
     /// <param name="conversionProgress">The native progress display.</param>
+    /// <param name="source">The exact admitted source, retained independently until failed inputs can retire.</param>
     /// <returns>The complete job task; repeated activation observes an existing job without overlapping writes.</returns>
     public Task ConvertAsync(
         IReadOnlyList<AudioFileEntry> parentFiles,
@@ -161,7 +209,8 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
         Button convertButton,
         Button cancelButton,
-        ProgressBar conversionProgress)
+        ProgressBar conversionProgress,
+        ExploreSourceLifetime source)
     {
         if (_disposed)
         {
@@ -191,7 +240,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         _cancellationRequested = false;
         _ = FinishAsync(RunAsync(completion.Task, entries, outputDir, vabSampleRate, midiOptions,
             (presentation.Dispatcher, _latestActionStatus),
-            convertButton, cancelButton, conversionProgress), completion);
+            convertButton, cancelButton, conversionProgress, source), completion);
         return completion.Task;
     }
 
@@ -216,7 +265,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
         }
     }
 
-    /// <summary>Adapts captured rows to Shared execution and reconciles its confirmed results on the owning UI thread.</summary>
+    /// <summary>Retains the admitted source before UI callbacks and keeps failed inputs ahead of its lease.</summary>
     /// <param name="actionTask">The full caller continuation published before row notifications can reenter.</param>
     /// <param name="entries">The captured original rows.</param>
     /// <param name="outputDir">The captured output directory.</param>
@@ -226,10 +275,57 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
     /// <param name="convertButton">The conversion control restored after the worker stops.</param>
     /// <param name="cancelButton">The cancellation control hidden after the worker stops.</param>
     /// <param name="conversionProgress">The native batch progress display.</param>
+    /// <param name="source">The original source captured by the pane before conversion admission.</param>
     /// <returns>Completion after converters and terminal cleanup have finished.</returns>
     private async Task RunAsync(Task actionTask, AudioFileEntry[] entries, string outputDir, int vabSampleRate,
         MidiRenderOptions midiOptions, (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation, Button convertButton,
-        Button cancelButton, ProgressBar conversionProgress)
+        Button cancelButton, ProgressBar conversionProgress, ExploreSourceLifetime source)
+    {
+        var sourceLease = source.AcquireLease();
+        List<IAsyncDisposable> failedInputs = [];
+        List<Exception> failures = [];
+        try
+        {
+            await RunOwnedAsync(actionTask, entries, outputDir, vabSampleRate, midiOptions, presentation,
+                convertButton, cancelButton, conversionProgress, failedInputs);
+        }
+        catch (Exception error) { failures.Add(error); }
+
+        // RunOwnedAsync includes worker and terminal presentation drainage. Only its sequential
+        // worker writes failedInputs, so no UI state or rebound source is touched by its callback.
+        var owner = new MediaInputOwner([.. failedInputs, sourceLease]);
+        if (failedInputs.Count > 0)
+        {
+            // These resources already failed cleanup. Keep them for explicit cancel/reset/shutdown retry.
+            _failedInputOwners.Add(owner);
+        }
+        else
+        {
+            try { await owner.DisposeAsync(); }
+            catch (Exception error)
+            {
+                _failedInputOwners.Add(owner);
+                failures.Add(error);
+            }
+        }
+        ThrowRetirementFailures(failures);
+    }
+
+    /// <summary>Adapts captured rows to Shared execution while the surrounding action retains their source.</summary>
+    /// <param name="actionTask">The complete admitted action used to fence native presentation.</param>
+    /// <param name="entries">The exact original ordered parent rows.</param>
+    /// <param name="outputDir">The preflighted destination directory.</param>
+    /// <param name="vabSampleRate">The captured VAB-only rate.</param>
+    /// <param name="midiOptions">The captured MIDI rendering settings.</param>
+    /// <param name="presentation">The original dispatcher and admitted status authority.</param>
+    /// <param name="convertButton">The conversion control restored after execution.</param>
+    /// <param name="cancelButton">The cancellation control hidden after execution.</param>
+    /// <param name="conversionProgress">The original percentage display.</param>
+    /// <param name="failedInputs">The action-local list written only by the sequential worker before it drains.</param>
+    /// <returns>Completion after worker and original terminal presentation behavior.</returns>
+    private async Task RunOwnedAsync(Task actionTask, AudioFileEntry[] entries, string outputDir, int vabSampleRate,
+        MidiRenderOptions midiOptions, (DispatcherQueue Dispatcher, ScopedWindowWorkflowServices Status) presentation,
+        Button convertButton, Button cancelButton, ProgressBar conversionProgress, List<IAsyncDisposable> failedInputs)
     {
         var dispatcher = presentation.Dispatcher;
         var status = presentation.Status;
@@ -264,7 +360,8 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                 return;
             }
 
-            var batch = new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems);
+            var batch = new AudioConverterTabConversionBatch(entries, outputDir, vabSampleRate, midiOptions, outputStems,
+                failedInputs.Add);
             var inputs = entries.Select((entry, index) => new AudioConverterTabConversionInput(batch, index, () =>
                 dispatcher.TryEnqueue(() => ApplyProgress(actionTask,
                     () => entry.Status = ExtractionStatus.Processing))));
