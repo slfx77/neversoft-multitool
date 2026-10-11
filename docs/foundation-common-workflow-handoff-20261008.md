@@ -1,6 +1,26 @@
 # Neversoft common-workflow handoff
 
-**Source-opening/navigation checkpoint (October 10):** NMT `9dfe0b26` injects
+**Independent input/settings checkpoint (October 10):** NMT `7967c71d`
+uses captured native window services for six skeleton/rig/animation inputs and two
+Blender/MIDI settings pickers. Original filters, strict gates, catalogs, rig choices,
+status hints and preview reconciliation remain. Panel source-read/failed-release owners
+and pane tasks retain complete input callbacks; rig selection occurs inside acquisition,
+skeleton cancellation follows the exact source, and only the installed rig can continue.
+Independent inputs stay outside Explore source admission. Existing shell admission,
+closing guards and settings setters remain. Shared runtime/catalogs/CLI and exact clean
+`8719c12c` stay unchanged. Generic picker helpers now have no production callers but
+remain pending applicable parity.
+Final App-only Release Full Windows passes334/0, three fixed committed sources/six
+unchanged references and zero scoped/introduced warning signatures. Initial338/0
+private-type findings were repaired without changing borrowed interface contracts.
+Scoped review found no introduced blocker. Native picker/source/reentry/reconciliation/
+shutdown, existing clear callbacks and complete lifecycle recovery remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-independent-inputs-20261010.json).
+
+Next common extraction is the existing window progress scope registry. Native/fidelity/
+quality/platform/release and deferred AWE acceptance remain open.
+
+**Earlier source-opening/navigation checkpoint (October 10):** NMT `9dfe0b26` injects
 an app-local chooser/continuation adapter into the existing ExploreWorkspace admission
 and captured window services. Six source-opening panes retain original filters, source
 policies and scans. Only the newly adopted exact snapshot can run leased continuations;
