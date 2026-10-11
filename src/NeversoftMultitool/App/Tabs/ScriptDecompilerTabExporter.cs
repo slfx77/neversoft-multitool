@@ -1,3 +1,4 @@
+using Slfx77.Multitool.WinUI.Workflows;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
@@ -74,12 +75,13 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
     /// <param name="isCurrentSource">Rejects presentation after source replacement.</param>
     /// <param name="progressTitle">Localized independent job title.</param>
     /// <param name="presentation">The borrowed native display; it does not own admission, cancellation or inputs.</param>
+    /// <param name="status">The admitted window services, retained independently of later source navigation.</param>
     /// <returns>The complete operation, or immediate completion if busy or retired.</returns>
     public Task ExportAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
         DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle,
-        NativeExportJobStatus? presentation) =>
+        NativeExportJobStatus? presentation, ScopedWindowWorkflowServices? status) =>
         _operation.RunAsync(() => ExportCapturedAsync(parentFiles, outputDir, dispatcher, source, isCurrentSource,
-            progressTitle, presentation));
+            progressTitle, presentation, status));
 
     /// <summary>Runs the existing name policy and shared sequential processor off the UI thread.</summary>
     /// <param name="parentFiles">Rows captured synchronously before the first await.</param>
@@ -89,10 +91,11 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
     /// <param name="isCurrentSource">Tests the caller's source generation.</param>
     /// <param name="progressTitle">The localized independent progress title.</param>
     /// <param name="presentation">The caller's independently invalidatable native display.</param>
+    /// <param name="status">The admitted window services, retained independently of later source navigation.</param>
     /// <returns>Completion after processing and cleanup; successful files and original job outcomes are preserved.</returns>
     private async Task ExportCapturedAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
         DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle,
-        NativeExportJobStatus? presentation)
+        NativeExportJobStatus? presentation, ScopedWindowWorkflowServices? status)
     {
         if (_disposed || parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
         {
@@ -109,6 +112,8 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                 { ParsedTrg = trg.CachedParsedFile },
             _ => throw new InvalidOperationException($"Unsupported script entry type '{entry.GetType().Name}'.")
         }).ToArray();
+        var progressStatus = status
+            ?? throw new InvalidOperationException("Configure script window services before export.");
         var lease = source.AcquireLease();
         using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
@@ -143,7 +148,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
             }
             await RetireFailedJobLeasesAsync();
             cancellation.Token.ThrowIfCancellationRequested();
-            using var scope = GlobalProgress.Begin(progressTitle);
+            using var scope = progressStatus.BeginProgress(progressTitle);
             var operation = new SequentialOperation<ScriptExportRequest, ScriptExportOutcome>(new ScriptExportOperation());
             var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(requests,
                 starting: (index, _) => dispatcher.TryEnqueue(() =>

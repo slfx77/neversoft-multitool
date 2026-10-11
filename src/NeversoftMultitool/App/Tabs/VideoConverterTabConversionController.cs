@@ -265,7 +265,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
             ApplyPresentation(actionTask, () => conversionProgress.Maximum = 100);
             ApplyPresentation(actionTask, () => conversionProgress.Value = 0);
             ApplyPresentation(actionTask, () => conversionProgress.Visibility = Visibility.Visible);
-            using var scope = GlobalProgress.Begin("Converting videos");
+            using var scope = status.BeginProgress("Converting videos");
             var stopwatch = Stopwatch.StartNew();
             var outputStems = VideoOutputStemPlanner.Plan(items.Select(static entry =>
                 new VideoOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());

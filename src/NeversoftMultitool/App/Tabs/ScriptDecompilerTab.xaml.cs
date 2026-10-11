@@ -1052,7 +1052,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             source,
             () => IsCurrent(source),
             status?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts",
-            _exportPresentation);
+            _exportPresentation, status);
     }
 
     /// <summary>Preserves the original visible starting or terminal percentage for the exact retained source.</summary>

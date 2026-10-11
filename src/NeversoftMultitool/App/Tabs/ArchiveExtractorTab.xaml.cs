@@ -48,7 +48,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private ScopedWindowWorkflowServices? _extractionStatus;
     private long _openStatusRevision;
     private long _extractionStatusRevision;
-    private IGlobalProgressScope? _activeProgress;
+    private WindowProgressScope? _activeProgress;
     private string _activeArchiveType = "";
     private RetainedArchiveInput? _selectedInput;
     private string _archivePath = "";
@@ -652,7 +652,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 }
                 UpdateUiState();
                 var stopwatch = Stopwatch.StartNew();
-                using var scope = GlobalProgress.Begin(_catalog.Format("ArchiveBrowser.ExtractionProgress", archiveType));
+                using var scope = status.BeginProgress(_catalog.Format("ArchiveBrowser.ExtractionProgress", archiveType));
                 _activeArchiveType = archiveType;
                 _activeProgress = scope;
                 var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>

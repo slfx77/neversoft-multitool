@@ -26,14 +26,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>The shared status display for the application's current operation.</summary>
     private TextBlock GlobalStatusTextBlock => ApplicationFrame.StatusElement;
 
-    /// <summary>The common progress controls displaying the active application job.</summary>
-    private StackPanel GlobalProgressPanel => ApplicationFrame.ProgressElement;
-    /// <summary>The common operation progress indicator.</summary>
-    private ProgressBar GlobalProgressBar => ApplicationFrame.ProgressBarElement;
-    /// <summary>The common operation progress caption.</summary>
-    private TextBlock GlobalProgressLabel => ApplicationFrame.ProgressLabelElement;
-
-
     private ExploreWorkspace? _exploreWorkspace;
     private MeshTabScanSession? _meshScan;
     private Slfx77.Multitool.WinUI.Direct3D12.Direct3D12Graphics? _nativeGraphics;
@@ -42,6 +34,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly ExclusiveWorkflowOperation _shellActions;
     private readonly WorkflowStatusController _workflowStatus;
     private readonly WindowWorkflowServices _windowServices;
+    private readonly WindowProgressController _windowProgress;
     private NavigationViewItem? _presentedNavigation;
     private bool _synchronizingNavigation;
 
@@ -71,8 +64,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["Textures", "RleBitmaps", "MeshConverter", "AudioConverter", "VideoConverter", "Levels",
                 "ScriptDecompiler", "Archives", "Unpack", "HashReviewer"],
             DispatchStatus, PresentStatus, () => _windowLifetime?.IsClosing == true);
+        _windowProgress = new WindowProgressController(action => DispatcherQueue.TryEnqueue(() => action()),
+            (snapshot, isCurrent) => WindowProgressRenderer.Apply(ApplicationFrame.ProgressElement,
+                ApplicationFrame.ProgressBarElement, ApplicationFrame.ProgressLabelElement, snapshot, isCurrent),
+            error => ReportWorkflowDiagnostic("WindowProgress", error));
         _windowServices = new WindowWorkflowServices(this, Localization, SetStatus, SetLocalizedStatus,
-            ReportWorkflowDiagnostic);
+            ReportWorkflowDiagnostic, _windowProgress);
         _shellActions = new ExclusiveWorkflowOperation(static () => { }, static () => { }, ReportShellActionFailure);
         ApplicationFrame.BindLocalization(Localization);
         ApplicationFrame.SettingsNavigationItem.Tag = "Settings";
@@ -246,6 +243,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             workspace.Shell.NavigationSelectionChanged -= OnExploreNavigationChanged;
         }
         List<Exception> failures = [];
+        try { _windowProgress.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
         var shellDisposal = _shellActions.DisposeAsync();
         var workspaceDisposal = _exploreWorkspace?.DisposeAsync() ?? ValueTask.CompletedTask;
         var videoDisposal = VideoConverterTabContent.DisposeAsync();
@@ -545,31 +544,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <param name="error">The unchanged original exception.</param>
     private static void ReportWorkflowDiagnostic(string workflow, Exception error) =>
         System.Diagnostics.Trace.TraceError("{0}: {1}", workflow, error);
-
-    /// <summary>
-    ///     Reflects the displayed <see cref="GlobalProgress" /> operation in the
-    ///     status bar; null hides the progress panel (no active operation).
-    /// </summary>
-    internal void ApplyGlobalProgress(GlobalProgressSnapshot? snapshot)
-    {
-        if (snapshot == null)
-        {
-            GlobalProgressPanel.Visibility = Visibility.Collapsed;
-            GlobalProgressBar.IsIndeterminate = false;
-            return;
-        }
-
-        GlobalProgressPanel.Visibility = Visibility.Visible;
-        GlobalProgressBar.IsIndeterminate = snapshot.Indeterminate;
-        if (!snapshot.Indeterminate)
-        {
-            GlobalProgressBar.Value = snapshot.Fraction * 100;
-        }
-
-        GlobalProgressLabel.Text = snapshot.Indeterminate
-            ? snapshot.Label
-            : $"{snapshot.Label} — {(int)(snapshot.Fraction * 100)}%";
-    }
 
     // ─── Settings drawer ──────────────────────────────────────────────────
 

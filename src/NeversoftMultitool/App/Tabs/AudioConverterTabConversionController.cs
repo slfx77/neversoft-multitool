@@ -349,7 +349,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             ApplyPresentation(actionTask, () => conversionProgress.Maximum = 100);
             ApplyPresentation(actionTask, () => conversionProgress.Value = 0);
             ApplyPresentation(actionTask, () => _exportStatus!.Visibility = Visibility.Visible);
-            using var scope = GlobalProgress.Begin("Converting audio files");
+            using var scope = status.BeginProgress("Converting audio files");
             var outputStems = AudioOutputStemPlanner.Plan(entries
                 .Select(static entry => new AudioOutputStemInput(entry.FileName, entry.RelativePath)).ToArray());
 

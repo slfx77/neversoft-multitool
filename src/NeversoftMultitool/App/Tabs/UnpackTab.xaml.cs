@@ -37,7 +37,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private LocalizationController? _localization;
     private NativeExportJobStatus? _exportPresentation;
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
-    private IGlobalProgressScope? _activeProgress;
+    private WindowProgressScope? _activeProgress;
     private Task _unpackTask = Task.CompletedTask;
     private Task? _disposal;
     private long _inputRevision;
@@ -528,7 +528,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         // the operation, then reject every queued callback rather than depending on dispatcher order.
         List<RecursiveUnpacker.ArchiveInfo> discovered = [];
         List<RecursiveUnpacker.ArchiveInfo> completed = [];
-        IGlobalProgressScope? scope = null;
+        WindowProgressScope? scope = null;
         var presentation = _exportPresentation;
         long? displayRevision = null;
         var lastPercentage = 0.0;
@@ -569,7 +569,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         {
             try
             {
-                var progress = GlobalProgress.Begin(_catalog.GetString("UnpackBrowser.Progress"));
+                var progress = status.BeginProgress(_catalog.GetString("UnpackBrowser.Progress"));
                 scope = progress;
                 _activeProgress = progress;
                 if (presentation is not null && IsCurrentGeneration(generation))
@@ -881,7 +881,7 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Reports the unchanged current archive totals globally, then delegates only native percentage presentation.</summary>
     /// <param name="scope">The original independent global-progress owner.</param>
     /// <param name="publishProgress">The current job's source-fenced presentation callback; no worker or output ownership transfers.</param>
-    private void UpdateProgress(IGlobalProgressScope scope, Action<int, int, double> publishProgress)
+    private void UpdateProgress(WindowProgressScope scope, Action<int, int, double> publishProgress)
     {
         var total = _archives.Count(a => a.Status != ExtractionStatus.Skipped);
         var done = _archives.Count(a =>
