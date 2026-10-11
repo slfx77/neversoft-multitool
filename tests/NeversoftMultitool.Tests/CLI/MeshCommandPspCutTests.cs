@@ -4,12 +4,16 @@ using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using NeversoftMultitool.Core.Formats.Mesh.Psp;
+using NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
 using QbChecksum = NeversoftMultitool.Core.QbKey.QbKey;
 
 namespace NeversoftMultitool.Tests.CLI;
 
-public sealed class MeshCommandPspCutTests
+/// <summary>Exercises authored PSP Cut ownership through the actual mesh command and retained output boundaries.</summary>
+/// <param name="testOutput">Records independent validation of the retained synthetic GLB.</param>
+[Collection(nameof(AudioBatchCommandTests))]
+public sealed class MeshCommandPspCutTests(ITestOutputHelper testOutput)
 {
     private const uint SkinKey = 0x10203040;
     private const uint RigKey = 0x50607080;
@@ -25,6 +29,60 @@ public sealed class MeshCommandPspCutTests
 
     private static readonly uint TypeInternalSkinnedModel =
         QbChecksum.HashLower("InternalSkinnedModel");
+
+    /// <summary>A normally returned authored skin GLB remains reported when the existing Blender writer rejects its explicit helper.</summary>
+    /// <param name="verbose">Whether original complete-export status lines are requested.</param>
+    /// <returns>Completion after checking actual CLI failure accounting, preserved source ownership and the independently validated weighted GLB.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Execute_BothWithMissingHelperReportsConfirmedAuthoredSkinWithoutCompletingPair(bool verbose)
+    {
+        var validator = GbaGlbExportValidator.Require();
+        using var temp = new TempDirectory();
+        var cut = WriteAuthoredCut(temp.Path, ".cut.psp");
+        var token = TestContext.Current.CancellationToken;
+        var original = await File.ReadAllBytesAsync(cut, token);
+        var output = Path.Combine(temp.Path, "output");
+        var helper = Path.Combine(temp.Path, "missing-helper[fixture].exe");
+        var arguments = new List<string>
+        {
+            cut, "--output", output, "--format", "both", "--blender-helper", helper
+        };
+        if (verbose)
+        {
+            arguments.Add("--verbose");
+        }
+        var result = -1;
+        var text = CliConsoleCapture.Run(() => result = MeshCommand.Create().Parse(arguments.ToArray()).Invoke());
+
+        Assert.Equal(1, result);
+        var glb = Assert.Single(Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories));
+        Assert.Equal("10203040.glb", Path.GetFileName(glb));
+        Assert.Empty(Directory.GetFiles(output, "*.blend", SearchOption.AllDirectories));
+        var relative = Path.GetRelativePath(output, glb);
+        Assert.Contains("error 10203040.skin.psp: Blender was not found at the specified path: " + helper,
+            text, StringComparison.Ordinal);
+        Assert.Contains("retained 10203040.skin.psp -> " + relative, text, StringComparison.Ordinal);
+        Assert.Contains("Converted 0/1 authored PSP pairs (0 triangles), 1 failed", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ok 10203040.skin.psp", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(glb, text, StringComparison.Ordinal);
+        Assert.False(File.Exists(helper));
+
+        using (var stream = new MemoryStream(await File.ReadAllBytesAsync(glb, token), writable: false))
+        {
+            var model = ModelRoot.ReadGLB(stream);
+            Assert.Equal(1, Assert.Single(model.LogicalSkins).JointsCount);
+            var primitive = Assert.Single(Assert.Single(model.LogicalMeshes).Primitives);
+            Assert.Single(primitive.GetTriangleIndices());
+            Assert.NotNull(primitive.GetVertexAccessor("JOINTS_0"));
+            Assert.NotNull(primitive.GetVertexAccessor("WEIGHTS_0"));
+        }
+        await GbaGlbExportValidator.ValidateAsync(validator, glb, testOutput);
+        Assert.Equal(original, await File.ReadAllBytesAsync(cut, token));
+        using var released = new FileStream(cut, FileMode.Open, FileAccess.Read, FileShare.None);
+        Assert.Equal(original.LongLength, released.Length);
+    }
 
     [Fact]
     public void Execute_ExactPspCutExportsAuthoredPairAndReleasesArchive()

@@ -235,6 +235,20 @@ public static class DdmCommand
             cancellationToken);
     }
 
+    /// <summary>Exports placed and standalone DDM inputs with their original companion policies and reports confirmed outputs retained after partial failure or cancellation.</summary>
+    /// <param name="standaloneDdmFiles">Unplaced primary inputs in the original processing order.</param>
+    /// <param name="placedLevels">Primary inputs and their selected PSX layout companions.</param>
+    /// <param name="output">Destination directory for this level or input batch.</param>
+    /// <param name="verbose">Whether to report original complete results and errors per input.</param>
+    /// <param name="texturePath">Optional independent texture directory.</param>
+    /// <param name="ddxPath">Optional DDX texture companion directory.</param>
+    /// <param name="psxDir">Optional explicit PSX layout file or directory.</param>
+    /// <param name="format">Selected output writers.</param>
+    /// <param name="blenderHelperPath">Optional explicitly selected Blender helper.</param>
+    /// <param name="cancellationToken">Original processing token, including checks after writer return.</param>
+    /// <returns>Zero when every input completes, or one when any input fails.</returns>
+    /// <remarks>Failed inputs retain confirmed writer outputs without contributing converted-file or triangle counts.</remarks>
+    /// <exception cref="OperationCanceledException">The original cancellation failure propagates after reporting the current input's confirmed outputs.</exception>
     private static int ExecuteCoreExport(
         string[] standaloneDdmFiles,
         Dictionary<string, string> placedLevels,
@@ -257,6 +271,7 @@ public static class DdmCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = Path.GetFileNameWithoutExtension(ddmFile);
+            var publishedPaths = new List<string>();
             try
             {
                 var result = MeshExportCliOptions.ExportFile(
@@ -270,7 +285,8 @@ public static class DdmCommand
                     hasPlacedPsxCompanion: true,
                     ddxPath: ddxPath,
                     psxPath: psxDir ?? levelPsx,
-                    ddmTexturePath: texturePath);
+                    ddmTexturePath: texturePath,
+                    onPublished: publication => publishedPaths.AddRange(publication.OutputPaths));
                 cancellationToken.ThrowIfCancellationRequested();
                 EnsureOutputWritten(result);
                 totalTriangles += result.Triangles;
@@ -281,6 +297,11 @@ public static class DdmCommand
                         $"  {Markup.Escape(name)}: [green]{result.Triangles:N0} triangles[/]");
                 }
             }
+            catch (OperationCanceledException)
+            {
+                MeshExportCliOptions.ReportRetainedOutputs(ddmFile, output, publishedPaths);
+                throw;
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
@@ -289,6 +310,7 @@ public static class DdmCommand
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(name)}: [red]error: {ex.Message.EscapeMarkup()}[/]");
                 }
+                MeshExportCliOptions.ReportRetainedOutputs(ddmFile, output, publishedPaths);
             }
         }
 
@@ -296,6 +318,7 @@ public static class DdmCommand
         {
             cancellationToken.ThrowIfCancellationRequested();
             var name = Path.GetFileNameWithoutExtension(file);
+            var publishedPaths = new List<string>();
             try
             {
                 var result = MeshExportCliOptions.ExportFile(
@@ -307,7 +330,8 @@ public static class DdmCommand
                     cancellationToken,
                     name,
                     ddxPath: ddxPath,
-                    ddmTexturePath: texturePath);
+                    ddmTexturePath: texturePath,
+                    onPublished: publication => publishedPaths.AddRange(publication.OutputPaths));
                 cancellationToken.ThrowIfCancellationRequested();
                 EnsureOutputWritten(result);
                 totalTriangles += result.Triangles;
@@ -318,6 +342,11 @@ public static class DdmCommand
                         $"  {Markup.Escape(name)}: [green]{result.Triangles:N0} triangles[/]");
                 }
             }
+            catch (OperationCanceledException)
+            {
+                MeshExportCliOptions.ReportRetainedOutputs(file, output, publishedPaths);
+                throw;
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
@@ -326,6 +355,7 @@ public static class DdmCommand
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(name)}: [red]error: {ex.Message.EscapeMarkup()}[/]");
                 }
+                MeshExportCliOptions.ReportRetainedOutputs(file, output, publishedPaths);
             }
         }
 

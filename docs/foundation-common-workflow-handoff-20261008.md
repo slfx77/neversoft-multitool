@@ -67,8 +67,17 @@ Production inputs are unchanged from the passing Full portable build; all18
 previously qualified references remain fixed. This is not clean recursive,
 Linux, GUI or publish acceptance.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-mesh-batch-retained-20261011.json).
-Specialized DDM, PSP archive and worldzone export loops still need this observer;
-those are the next related adapter slice. All broader acceptance remains open.
+Specialized DDM placed/standalone, authored PSP archive and PS2 worldzone exports
+now reuse the same observer and retained-output reporter. Original error visibility,
+completed-input counts, exits, companion policies and source retirement remain.
+All 77 affected checks pass, including eight new cases; the existing unconfigured
+Blender smoke remains skipped. Thirty-two actual GLBs pass Khronos with zero
+issues. Full portable928/0 and App-only Windows333/0 introduce no changed-file
+findings; the unchanged worldzone regression,18 references and exact Shared pin
+remain fixed. No test rerun was needed. Native and release acceptance stay open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-specialized-retained-20261011.json).
+Next common-control gap: retain DS source palettes and supply them to the existing
+Shared image palette inspector; this is identified but not implemented yet.
 
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.
