@@ -1517,6 +1517,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Captures the checked levels and workflow options before choosing the output directory.</summary>
     private async Task ExportCheckedLevelsAsync()
     {
+        var status = ExportStatus;
         var entries = _items.Where(i => i is { IsChecked: true, IsGbcLevel: false }).ToList();
         if (entries.Count == 0)
         {
@@ -1531,7 +1532,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (!TryGetWorldzoneScale(entries, out var worldzoneScale))
         {
-            ExportStatus.SetStatus("Worldzone scale must be a positive number.");
+            status.SetStatus("Worldzone scale must be a positive number.");
             return;
         }
 
@@ -1541,7 +1542,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             ? null : new Dictionary<string, bool>(_visibilityOverrides, StringComparer.Ordinal);
         var includeLevelObjects = ShouldIncludeLevelObjectsInExport();
         var includeCollisionOverlay = ShouldIncludeCollisionOverlayInExport();
-        var outputDir = await FolderPickerHelper.PickFolderAsync();
+        var outputDir = await status.PickFolderAsync();
         if (_disposed || outputDir == null)
         {
             return;
@@ -1565,6 +1566,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Captures the active layer or scene and render settings before destination selection.</summary>
     private async Task RenderPngAsync()
     {
+        var status = ExportStatus;
         if (ShowingTwoDimensional)
         {
             await ExportTwoDimensionalAsync();
@@ -1591,13 +1593,13 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
         if (!TryGetWorldzoneScale(scope, out var worldzoneScale))
         {
-            ExportStatus.SetStatus("Worldzone scale must be a positive number.");
+            status.SetStatus("Worldzone scale must be a positive number.");
             return;
         }
 
         if (checkedEntries.Count > 1)
         {
-            var outputDir = await FolderPickerHelper.PickFolderAsync();
+            var outputDir = await status.PickFolderAsync();
             if (_disposed || outputDir == null)
             {
                 return;
@@ -1628,7 +1630,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         var requiresEntryRebuild = MeshGuiRenderPolicy.RequiresEntryRebuild(
             entry.IsPakWorldzone, entry.HasSupportedLevelObjectCompanion,
             entry.SupportsExplicitXbxSkeleton, entry.HasSupportedCollisionOverlayCompanion);
-        var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
+        var target = await status.PickSaveFileAsync(
+            Path.GetFileName(stem), "PNG image", [".png"], CancellationToken.None);
         if (_disposed || target == null)
         {
             return;
@@ -1662,6 +1665,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// </remarks>
     private async Task ExportTwoDimensionalAsync()
     {
+        var status = ExportStatus;
         if (_level2D is not { } source)
         {
             return;
@@ -1675,7 +1679,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             var layer = selectedLayer;
             var gbcStem = gbc.EntryName[..^GbcLevel2DSource.EntrySuffix.Length]
                           + Level2DViewPolicy.LayerStemSuffix(layer);
-            var gbcTarget = await FilePickerHelper.PickSaveFileAsync(gbcStem, ("PNG image", [".png"]));
+            var gbcTarget = await status.PickSaveFileAsync(
+                Path.GetFileName(gbcStem), "PNG image", [".png"], CancellationToken.None);
             if (_disposed || gbcTarget == null)
             {
                 return;
@@ -1723,7 +1728,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
         if (render == null)
         {
-            ExportStatus.SetStatus("Nothing to export in this view.");
+            status.SetStatus("Nothing to export in this view.");
             return;
         }
 
@@ -1733,7 +1738,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                            : source.DisplayName)
                    + Level2DViewPolicy.LayerStemSuffix(selectedLayer);
 
-        var target = await FilePickerHelper.PickSaveFileAsync(stem, ("PNG image", [".png"]));
+        var target = await status.PickSaveFileAsync(
+            Path.GetFileName(stem), "PNG image", [".png"], CancellationToken.None);
         if (_disposed || target == null)
         {
             return;

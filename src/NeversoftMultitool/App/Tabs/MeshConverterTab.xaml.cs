@@ -2054,13 +2054,18 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             includeLevelObjects: true);
     }
 
+    /// <summary>Selects an export path through the admitted window without creating an output placeholder.</summary>
+    /// <param name="entries">The original checked rows retained by the accepted export action.</param>
+    /// <param name="outputFormat">The chosen output format and unchanged native extension filters.</param>
+    /// <returns>The selected directory and optional stem, or null on dismissal or pane retirement.</returns>
     private async Task<(string OutputDirectory, string? OutputStem)?> PickConvertDestinationAsync(
         List<MeshFileEntry> entries,
         MeshOutputFormat outputFormat)
     {
+        var status = ExportStatus;
         if (entries.Count > 1)
         {
-            var folder = await FolderPickerHelper.PickFolderAsync();
+            var folder = await status.PickFolderAsync();
             if (_disposed || folder == null)
             {
                 return null;
@@ -2072,15 +2077,12 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         var stem = MeshConverterTabFileScanner.StripCompoundExtension(entries[0].FileName);
         var path = outputFormat switch
         {
-            MeshOutputFormat.Blend => await FilePickerHelper.PickSaveFileAsync(
-                stem,
-                ("Blender model", [".blend"])),
-            MeshOutputFormat.Both => await FilePickerHelper.PickSaveFileAsync(
-                stem,
-                ("Model files", [".glb", ".blend"])),
-            _ => await FilePickerHelper.PickSaveFileAsync(
-                stem,
-                ("glTF model", [".glb"]))
+            MeshOutputFormat.Blend => await status.PickSaveFileAsync(
+                Path.GetFileName(stem), "Blender model", [".blend"], CancellationToken.None),
+            MeshOutputFormat.Both => await status.PickSaveFileAsync(
+                Path.GetFileName(stem), "Model files", [".glb", ".blend"], CancellationToken.None),
+            _ => await status.PickSaveFileAsync(
+                Path.GetFileName(stem), "glTF model", [".glb"], CancellationToken.None)
         };
         if (_disposed || path == null)
         {
@@ -2239,7 +2241,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (checkedEntries.Count > 1)
         {
-            var outputDir = await FolderPickerHelper.PickFolderAsync();
+            var outputDir = await status.PickFolderAsync();
             if (_disposed || outputDir == null)
             {
                 return;
@@ -2273,7 +2275,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // folder operation even though it starts from one input mesh.
         if (objectReview)
         {
-            var outputDir = await FolderPickerHelper.PickFolderAsync();
+            var outputDir = await status.PickFolderAsync();
             if (_disposed || outputDir == null)
             {
                 return;
@@ -2315,9 +2317,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             suggestedStem = MeshConverterTabFileScanner.StripCompoundExtension(checkedEntries[0].FileName);
         }
 
-        var outputPath = await FilePickerHelper.PickSaveFileAsync(
-            suggestedStem,
-            ("PNG image", [".png"]));
+        var outputPath = await status.PickSaveFileAsync(
+            Path.GetFileName(suggestedStem), "PNG image", [".png"], CancellationToken.None);
         if (_disposed || outputPath == null)
         {
             return;
@@ -2360,6 +2361,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Captures animated preview bytes or checked model rows before choosing the GIF destination.</summary>
     private async Task RenderGifAsync()
     {
+        var status = ExportStatus;
         var checkedEntries = _items.Where(i => i.IsChecked).ToList();
         var previewGlb = ModelViewer.LastGlbBytes;
         var hasAnimatedPreview = previewGlb != null && ModelViewer.HasAnimations;
@@ -2376,9 +2378,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         if (hasAnimatedPreview && checkedEntries.Count <= 1)
         {
-            var outputPath = await FilePickerHelper.PickSaveFileAsync(
-                GetSelectedStem(),
-                ("GIF image", [".gif"]));
+            var outputPath = await status.PickSaveFileAsync(
+                Path.GetFileName(GetSelectedStem()), "GIF image", [".gif"], CancellationToken.None);
             if (_disposed || outputPath == null)
             {
                 return;
@@ -2389,7 +2390,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         else
         {
-            var outputDir = await FolderPickerHelper.PickFolderAsync();
+            var outputDir = await status.PickFolderAsync();
             if (_disposed || outputDir == null)
             {
                 return;
