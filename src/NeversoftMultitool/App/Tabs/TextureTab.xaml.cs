@@ -4,6 +4,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core;
@@ -13,6 +14,8 @@ using NeversoftMultitool.Core.Formats.Texture;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Models;
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool;
@@ -45,6 +48,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private Task _countTask = Task.CompletedTask;
     private Task _previewTask = Task.CompletedTask;
     private IReadOnlyList<DecodedImage> _previewImages = [];
+    private ScenePalette? _previewPalette;
     private ExploreSourceLifetime? _previewImagesSource;
     private Task _expandTask = Task.CompletedTask;
     private Task? _resetTask;
@@ -1324,21 +1328,26 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
                     return;
                 }
             }
+            var paletteLocation = parent.Format == TextureFileFormat.NdsTextureBank
+                ? CreatePaletteLocation(source, parent, texture.Index)
+                : null;
             var result = await Task.Run(
-                () => TextureTabTextureOperations.GetPreviewImages(parent.Source, texture.Index, parent.Format, token),
-                token);
+                () => TextureTabTextureOperations.GetPreviewImages(
+                    parent.Source, texture.Index, parent.Format, paletteLocation, token), token);
 
             if (!IsCurrent(source) || token.IsCancellationRequested)
             {
                 return;
             }
 
-            if (result is { Count: > 0 })
+            if (result is { } preview && preview.Images.Count > 0)
             {
-                _previewImages = result;
+                _previewImages = preview.Images;
+                _previewPalette = preview.Palette;
                 _previewImagesSource = source;
-                TexturePreview.SetSource(result[0]);
-                TexturePreview.SetMipLevels(result.Select((image, level) =>
+                TexturePreview.SetSource(preview.Images[0]);
+                TexturePreview.SetPalette(_previewPalette);
+                TexturePreview.SetMipLevels(preview.Images.Select((image, level) =>
                     new ImageMipOption(level, image.Width, image.Height)));
                 LiveText.SetValue(PreviewInfoText, TextBlock.TextProperty,
                     $"{texture.PaletteType}\n{texture.NameDisplay}"
@@ -1372,6 +1381,34 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
+    /// <summary>Retains the actual bank occurrence and source generation without inventing a palette byte extent.</summary>
+    /// <param name="source">The still-current source owner used by the same preview continuation.</param>
+    /// <param name="parent">The original bank file, including its nested archive ancestry when applicable.</param>
+    /// <param name="textureIndex">The original zero-based bank record ordinal, independent of sorting or filtering.</param>
+    /// <returns>Immutable source provenance without retaining a parser, archive handle or additional lease.</returns>
+    /// <exception cref="InvalidOperationException">The bank does not belong to an implemented source kind.</exception>
+    private static SceneSourceLocation CreatePaletteLocation(ExploreSourceLifetime source, PsxFileEntry parent,
+        int textureIndex)
+    {
+        AssetReference reference;
+        if (parent.Source is ArchiveAssetSource archived)
+        {
+            reference = source.GetReference(archived);
+        }
+        else if (source.Snapshot.Source is FolderAssetSource folder && parent.Source is FileSystemAssetSource file)
+        {
+            var path = Path.GetRelativePath(new Uri(folder.Id).LocalPath, file.FileSystemPath);
+            reference = new AssetReference(folder.Id, AssetPath.Normalize(path));
+        }
+        else
+        {
+            throw new InvalidOperationException("The DS palette bank has no retained asset occurrence.");
+        }
+        return new SceneSourceLocation(
+            string.Create(CultureInfo.InvariantCulture, $"{source.Snapshot.Generation}:{reference.SourceId}"),
+            string.Create(CultureInfo.InvariantCulture, $"texture:{textureIndex}"), assetReference: reference);
+    }
+
     /// <summary>Shows an already decoded authored level while retaining channel, zoom, and pan preferences.</summary>
     /// <param name="sender">The retained shared image control.</param>
     /// <param name="level">The canonical zero-based level selected through the shared control.</param>
@@ -1384,13 +1421,16 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
 
         TexturePreview.SetSource(_previewImages[level], preserveViewport: true);
+        TexturePreview.SetPalette(_previewPalette);
     }
 
     /// <summary>Releases retained decoder arrays and removes obsolete authored-level choices without changing focus.</summary>
     private void ClearPreviewImages()
     {
         _previewImages = [];
+        _previewPalette = null;
         _previewImagesSource = null;
+        TexturePreview.SetPalette(null);
         TexturePreview.SetMipLevels([]);
     }
 

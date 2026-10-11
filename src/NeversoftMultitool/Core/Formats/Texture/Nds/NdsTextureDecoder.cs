@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using Slfx77.Multitool.Core.Models;
+
 namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 
 /// <summary>
@@ -14,6 +17,94 @@ namespace NeversoftMultitool.Core.Formats.Texture.Nds;
 /// </summary>
 public static class NdsTextureDecoder
 {
+    /// <summary>Describes the exact source palette and the existing decoder's separate color and transparency interpretations.</summary>
+    /// <param name="entry">The original bank record, including its ordered palette and authored GX parameters.</param>
+    /// <param name="location">The original palette occurrence; unknown byte extents remain unknown.</param>
+    /// <returns>An immutable palette for supported indexed formats, or null for a missing palette, direct color or an unsupported format.</returns>
+    /// <remarks>
+    /// Expanded entries remain opaque. Indexed holes are reported separately, distinguishing authored color zero
+    /// from the current decoder's inferred magenta duplicates. Alpha-indexed formats retain their per-texel alpha rule.
+    /// The GX auxiliary table preserves the same source occurrence without claiming a palette-specific byte extent.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The bank record or source location is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A supported source palette exceeds the bank's 256-entry limit or shared metadata bounds.</exception>
+    /// <exception cref="ArgumentException">A declared source byte extent conflicts with the retained palette bytes.</exception>
+    public static ScenePalette? DescribePalette(NdsTextureEntry entry, SceneSourceLocation location)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(location);
+        if (entry.Format is not (NdsTextureFormat.Palette4 or NdsTextureFormat.Palette16 or
+            NdsTextureFormat.Palette256 or NdsTextureFormat.A3I5 or NdsTextureFormat.A5I3) ||
+            entry.Palette.Length == 0)
+        {
+            return null;
+        }
+        if (entry.Palette.Length > 256)
+        {
+            throw new ArgumentOutOfRangeException(nameof(entry), "DS palettes cannot contain more than 256 entries.");
+        }
+
+        var original = new byte[entry.Palette.Length * 2];
+        var colors = new ScenePaletteEntry[entry.Palette.Length];
+        Span<byte> rgba = stackalloc byte[4];
+        rgba[3] = 255;
+        for (var index = 0; index < entry.Palette.Length; index++)
+        {
+            var value = entry.Palette[index];
+            BinaryPrimitives.WriteUInt16LittleEndian(original.AsSpan(index * 2, 2), value);
+            Bgr555(value, rgba);
+            colors[index] = new ScenePaletteEntry(rgba[0], rgba[1], rgba[2], rgba[3]);
+        }
+
+        var transparent = new List<int>();
+        ScenePaletteRule transparency;
+        if (entry.Format is NdsTextureFormat.A3I5 or NdsTextureFormat.A5I3)
+        {
+            var alphaBits = entry.Format == NdsTextureFormat.A3I5 ? 3 : 5;
+            transparency = new ScenePaletteRule(
+                entry.Format == NdsTextureFormat.A3I5 ? "nds.a3i5.per-texel-alpha" : "nds.a5i3.per-texel-alpha",
+                SceneValueProvenance.Authored,
+                $"The high {alphaBits} texel bits author alpha using value * 255 / ((1 << bits) - 1). " +
+                "Color0Transparent does not introduce palette-wide holes in this format.");
+        }
+        else
+        {
+            var mask = TransparentIndices(entry);
+            for (var index = 0; index < Math.Min(entry.Palette.Length, 32); index++)
+            {
+                if ((mask & (1u << index)) != 0)
+                {
+                    transparent.Add(index);
+                }
+            }
+            var inferred = (mask & ~1u) != 0;
+            transparency = new ScenePaletteRule(
+                inferred ? "nds.indexed.color0-and-inferred-magenta-duplicates" : "nds.indexed.color0",
+                inferred ? SceneValueProvenance.Assumed : SceneValueProvenance.Authored,
+                inferred
+                    ? "Color0Transparent authors index 0 through TEXIMAGE_PARAM bit 29. " +
+                      "Additional holes are assumed by the current decoder's near-magenta duplicate rule, " +
+                      "restricted to indices 1 through 31; they are not authored transparency declarations."
+                    : "TEXIMAGE_PARAM bit 29 authors Color0Transparent. Only index 0 is a hole when enabled; " +
+                      "otherwise no palette-wide holes are declared.");
+        }
+
+        Span<byte> parameters = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(parameters, entry.TexImageParam);
+        var parameterLocation = new SceneSourceLocation(location.SourceIdentity, location.ElementIdentity,
+            assetReference: location.AssetReference);
+        var parameterTable = new ScenePaletteTable("TEXIMAGE_PARAM", "u32-le", location.SourceIdentity,
+            parameters, parameterLocation,
+            new ScenePaletteRule("nds.teximage-param", SceneValueProvenance.Authored,
+                "The original GX parameter word declares the texture format, geometry and color-zero flag."));
+        return new ScenePalette(entry.PixelFileName, ScenePaletteEncoding.X555, location.SourceIdentity,
+            original, colors,
+            new ScenePaletteRule("nds.bgr555.expand5-to8", SceneValueProvenance.ReverseEngineered,
+                "The current decoder expands each five-bit RGB component using (value << 3) | (value >> 2). " +
+                "Bit 15 is unused for palette colors and remains preserved in the original bytes."),
+            location, transparent, transparency, [parameterTable]);
+    }
+
     /// <summary>Decodes to a tightly-packed RGBA byte array (width * height * 4).</summary>
     public static byte[] Decode(NdsTextureEntry entry, ReadOnlySpan<byte> texels)
     {
