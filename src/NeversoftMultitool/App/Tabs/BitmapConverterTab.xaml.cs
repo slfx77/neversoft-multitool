@@ -317,10 +317,16 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private bool IsCurrent(ExploreSourceLifetime source) => !_disposed && ReferenceEquals(_source, source)
         && !source.Snapshot.CancellationToken.IsCancellationRequested;
 
-    /// <summary>Allows the destination to change independently of an already captured conversion job.</summary>
+    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
+    /// <param name="sender">The output-folder picker button.</param>
+    /// <param name="args">The native activation notification.</param>
     private async void OutputBrowse_Click(object sender, RoutedEventArgs args)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
+        if (_disposed || _paneStatus is not { } status)
+        {
+            return;
+        }
+        var path = await status.PickFolderAsync();
         if (path is null || _disposed)
         {
             return;

@@ -620,9 +620,16 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
     }
 
+    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
+    /// <param name="sender">The output-folder picker button.</param>
+    /// <param name="e">The native activation notification.</param>
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
+        if (_disposed || _paneStatus is not { } status)
+        {
+            return;
+        }
+        var path = await status.PickFolderAsync();
         if (path == null || _disposed)
         {
             return;
