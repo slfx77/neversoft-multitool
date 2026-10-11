@@ -167,6 +167,14 @@ internal sealed class MeshBrowserThumbnailProducer : IAsyncDisposable
             }
             catch (Exception failure)
             {
+                if (DdxCompanionTextureCache.GetRetirement(failure) is { } prerequisites)
+                {
+                    // Replace the tracked root while holding this gate: failed preparation must retire before
+                    // the original source lease, after any native capture has drained.
+                    var retainedInputs = new MediaInputOwner(prerequisites, inputs);
+                    _pendingInputs[_pendingInputs.IndexOf(inputs)] = retainedInputs;
+                    inputs = retainedInputs;
+                }
                 if (nativePending)
                 {
                     // A single capture failure must not prevent later valid artwork when retirement can be proven.

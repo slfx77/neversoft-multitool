@@ -1,7 +1,5 @@
 using System.Runtime.ExceptionServices;
-using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
-using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -16,7 +14,12 @@ internal static class AudioSourceInput
     /// <summary>Identifies the cached owner of known failed input and snapshot retirement attempts.</summary>
     internal const string RetirementDataKey = "AudioSourceInput.Retirement";
 
-    private static readonly Lock _retirementGate = new();
+    private static readonly IReadOnlyList<IReadOnlyList<string>> RetirementOwnerStages =
+    [
+        ["AudioSourceInput.InputRetirement"],
+        ["AudioSourceInput.SnapshotRetirement", "SeekableInputSnapshot.InputRetirement"]
+    ];
+    private static readonly string[] PreparationKeys = ["AudioSourceInput.InputPreparationFailure"];
 
     /// <summary>Projects known retryable input prerequisites into one cached, ordered retirement owner.</summary>
     /// <param name="error">The original failure, including an optional original input-preparation failure.</param>
@@ -26,48 +29,10 @@ internal static class AudioSourceInput
     /// The original source cursors precede completed snapshots and failed capture temporary files. Repeated
     /// markers retain one resource by reference identity. Lookup never disposes a resource or changes the
     /// existing failure markers; callers retain this owner before their borrowed source lease. Only this
-    /// failure and its original InputPreparationFailure are examined, after marker publication is complete.
+    /// failure, known InputPreparationFailure links and aggregate children are examined after marker publication is complete.
     /// </remarks>
     internal static IAsyncDisposable? GetRetirement(Exception error)
-    {
-        ArgumentNullException.ThrowIfNull(error);
-        lock (_retirementGate)
-        {
-            if (error.Data[RetirementDataKey] is IAsyncDisposable cached)
-            {
-                return cached;
-            }
-
-            var failures = new List<Exception> { error };
-            if (error.Data["AudioSourceInput.InputPreparationFailure"] is Exception preparationFailure
-                && !ReferenceEquals(error, preparationFailure))
-            {
-                failures.Add(preparationFailure);
-            }
-
-            var resources = new HashSet<IDisposable>(ReferenceEqualityComparer.Instance);
-            var owners = new List<IAsyncDisposable>();
-            foreach (var failure in failures)
-            {
-                AddRetirementOwner(failure, "AudioSourceInput.InputRetirement", resources, owners);
-            }
-
-            foreach (var failure in failures)
-            {
-                AddRetirementOwner(failure, "AudioSourceInput.SnapshotRetirement", resources, owners);
-                AddRetirementOwner(failure, "SeekableInputSnapshot.InputRetirement", resources, owners);
-            }
-
-            if (owners.Count == 0)
-            {
-                return null;
-            }
-
-            var owner = new MediaInputOwner([.. owners]);
-            error.Data[RetirementDataKey] = owner;
-            return owner;
-        }
-    }
+        => AssetInputRetirement.GetRetirement(error, RetirementDataKey, RetirementOwnerStages, PreparationKeys);
 
     /// <summary>Opens one asset cursor, invokes the existing operation and retires every owned input component once.</summary>
     /// <typeparam name="TResult">The unchanged result type returned by the existing audio operation.</typeparam>
@@ -249,20 +214,6 @@ internal static class AudioSourceInput
             {
                 throw;
             }
-        }
-    }
-
-    /// <summary>Retains one known synchronous prerequisite without duplicating an already recorded resource.</summary>
-    /// <param name="error">The failure whose unchanged Data contains the known marker.</param>
-    /// <param name="key">The existing retirement marker identifying the original resource.</param>
-    /// <param name="resources">Reference identities already admitted to the ordered owner.</param>
-    /// <param name="owners">Adapters in their required retirement order.</param>
-    private static void AddRetirementOwner(Exception error, string key, HashSet<IDisposable> resources,
-        List<IAsyncDisposable> owners)
-    {
-        if (error.Data[key] is IDisposable resource && resources.Add(resource))
-        {
-            owners.Add(new ExploreArchiveOwner(resource));
         }
     }
 

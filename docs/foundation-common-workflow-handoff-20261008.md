@@ -1,5 +1,23 @@
 # Neversoft common-workflow handoff
 
+**Mesh failed-input retirement checkpoint (October 11):** Preview workers,
+thumbnails and Models/Levels batch, PNG and GIF exports retain marked preparation
+prerequisites before the original source lease. The common application projector
+reuses Shared's existing ordered owner; original audio cache/order and per-item
+conversion behavior remain. Cancellation and stale previews capture owners before
+normalization. Export receivers belong to one admitted action; shutdown drains
+workers and permits explicit source-last retry. A settled export-action error is
+reported first without permanently poisoning later successful input retirement.
+Full Release portable runtime314/0, final App-only Windows334/0 and
+Tests-only620/0 pass;30 focused checks pass, including twelve new cases.
+No changed-file finding remains; two deliberately failing test-fixture Dispose
+methods have narrow S3877 exceptions. Initial loop, thumbnail and fixture findings
+are retained. Exact clean `7f043f9a` and Shared runtime remain unchanged.
+Actual native failure/replacement/reentry, preview task faults, cancellation
+callback latches, wider buffering, quality/platform/release and M1-M6/TB1-TB6
+acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-mesh-input-retirement-20261011.json).
+
 **Ordinary DDM companion checkpoint (October 11):** Production parsing now reuses
 the existing scoped DDX snapshot, preserving complete catalog/range validation,
 first-wins lookup, source-close-before-LIT ordering and original geometry/material
@@ -11,8 +29,8 @@ Full Release portable runtime314/0, App-only Windows334/0 and final Tests-only62
 pass;73 focused checks pass without failures or skips, including eight new cases
 and actual textured GLB readback after loose/archive input closure. No changed-file
 finding remains; the initial test ambiguity and overload-order finding are retained.
-Mesh preview/thumbnail/export must still collect failed snapshot/cursor retry owners
-before cancellation or per-item normalization releases the original source lease.
+The successor checkpoint above integrates failed snapshot/cursor owner transfer
+through preview, thumbnail and export; native fault acceptance remains open.
 Primary DDM, requested DDS/decoded images and geometry remain allocated; this is
 bounded staging, not a total conversion-memory budget. Native/private-corpus/storage,
 platform, quality and full M1-M6/TB1-TB6 acceptance remain open.
@@ -907,7 +925,7 @@ limits; they are the references for the concise route map below.
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Static DFF preview normalization includes source-complete declared nearest/linear level-zero textures; thumbnail preparation observes original companion discovery and fallback with DFF recipev2. Unsupported materials/samplers, skin/morph/animation retain compatibility paths. | Earlier six routing/thumbnail/navigation/replacement checks and95 focused tests remain historical evidence. DFF samplers pass187 affected checks; companion identity/preparation passes111 checks and portable/Windows compilation. Native thumbnail pixels/replacement, wider visual parity and engine dictionary precedence remain open. Actual GUI conversion, richer materials/animation, actor artwork and compatibility retirement remain open. |
 | Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
-| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and remaining public eager DDX helpers and custom/thumbnail byte fallback (ordinary and placed DDM now use scoped snapshots; archive extraction is already bounded), failed-input owner transfer through mesh preview/thumbnail/export, earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
+| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and remaining public eager DDX helpers and custom/thumbnail byte fallback (ordinary and placed DDM now use scoped snapshots; archive extraction is already bounded), native failed-input retirement/replacement acceptance, earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
 
 ### Portable CLI boundary
 

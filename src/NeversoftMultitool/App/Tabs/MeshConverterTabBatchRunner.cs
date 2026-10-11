@@ -16,9 +16,13 @@ namespace NeversoftMultitool;
 ///     no animation clips). Uses the tab-wide operation coordinator for the
 ///     Convert↔Cancel swap and progress surface.
 /// </summary>
+/// <param name="operationCoordinator">The pane's existing operation and presentation owner.</param>
+/// <param name="dispatcher">The pane's dispatcher for existing row and progress updates.</param>
+/// <param name="captureInputFailure">Captures the admitted export action's stable failed-input receiver.</param>
 internal sealed class MeshConverterTabBatchRunner(
     MeshConverterTabOperationCoordinator operationCoordinator,
-    DispatcherQueue dispatcher)
+    DispatcherQueue dispatcher,
+    Func<Action<Exception>> captureInputFailure)
 {
     /// <summary>Converts the captured checked rows through Shared sequencing and reconciles confirmed output before retirement.</summary>
     /// <param name="entries">The original checked rows; later filtering or source replacement cannot change this input plan.</param>
@@ -44,6 +48,7 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false)
     {
+        var inputFailure = captureInputFailure();
         entries = entries.ToArray();
         var skeletons = CaptureSkeletonSelections(entries);
         var sources = entries.Select(static entry => entry.SourceLifetime).ToArray();
@@ -95,7 +100,7 @@ internal sealed class MeshConverterTabBatchRunner(
                     xbxSkeletonSelection: skeletons[entry],
                     includeCollisionOverlay: includeCollisionOverlay,
                     cancellationToken: cancellationToken);
-            });
+            }, inputFailure);
             var request = new SequentialOperationRequest<int, MeshConversionItemResult>(
                 Enumerable.Range(0, entries.Count),
                 starting: (_, index) => dispatcher.TryEnqueue(() => operation.TryApply(() =>
@@ -127,12 +132,14 @@ internal sealed class MeshConverterTabBatchRunner(
                 var batch = new SequentialOperation<int, MeshConversionItemResult>(handler);
                 await Task.Run(() => batch.ExecuteAsync(request, token), token);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            catch (OperationCanceledException error) when (token.IsCancellationRequested)
             {
+                inputFailure(error);
                 cancelled = true;
             }
             catch (Exception ex)
             {
+                inputFailure(ex);
                 executionFailure = ex;
             }
             finally
@@ -154,6 +161,7 @@ internal sealed class MeshConverterTabBatchRunner(
                     }
                     catch (Exception error)
                     {
+                        inputFailure(error);
                         executionFailure = executionFailure is null ? error : new AggregateException(executionFailure, error);
                     }
                 }
@@ -196,6 +204,7 @@ internal sealed class MeshConverterTabBatchRunner(
         }
         catch (Exception error)
         {
+            inputFailure(error);
             exportFailure = propagatedFailure = error;
         }
         finally
@@ -258,6 +267,7 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false)
     {
+        var inputFailure = captureInputFailure();
         var skeletons = CaptureSkeletonSelections(entries);
         var operation = operationCoordinator.Begin("Rendering PNGs");
         try
@@ -313,13 +323,15 @@ internal sealed class MeshConverterTabBatchRunner(
                                 rendered++;
                             }
                         }
-                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        catch (OperationCanceledException error) when (token.IsCancellationRequested)
                         {
+                            inputFailure(error);
                             cancelled = true;
                             break;
                         }
                         catch (Exception ex)
                         {
+                            inputFailure(ex);
                             firstError ??= $"{entry.FileName}: {ex.Message}";
                             skipped++;
                         }
@@ -331,12 +343,14 @@ internal sealed class MeshConverterTabBatchRunner(
                     }
                 }, token);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            catch (OperationCanceledException error) when (token.IsCancellationRequested)
             {
+                inputFailure(error);
                 cancelled = true;
             }
             catch (Exception ex)
             {
+                inputFailure(ex);
                 operation.SetStatus($"PNG render failed: {ex.Message}");
                 return;
             }
@@ -379,6 +393,7 @@ internal sealed class MeshConverterTabBatchRunner(
         float elevation,
         bool objectReview)
     {
+        var inputFailure = captureInputFailure();
         var operation = operationCoordinator.Begin("Rendering PNG", indeterminate: true);
         try
         {
@@ -394,12 +409,14 @@ internal sealed class MeshConverterTabBatchRunner(
                 operation.SetStatus("Render cancelled");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException error)
         {
+            inputFailure(error);
             operation.SetStatus("Render cancelled");
         }
         catch (Exception ex)
         {
+            inputFailure(ex);
             operation.SetStatus($"Render failed: {ex.Message}");
         }
         finally
@@ -427,6 +444,7 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false)
     {
+        var inputFailure = captureInputFailure();
         var skeletonSelection = entry.XbxSkeletonSelection;
         var operation = operationCoordinator.Begin("Rendering PNG", indeterminate: true);
         try
@@ -459,12 +477,14 @@ internal sealed class MeshConverterTabBatchRunner(
                 operation.SetStatus("Render cancelled");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException error)
         {
+            inputFailure(error);
             operation.SetStatus("Render cancelled");
         }
         catch (Exception ex)
         {
+            inputFailure(ex);
             operation.SetStatus($"Render failed: {ex.Message}");
         }
         finally
@@ -491,6 +511,7 @@ internal sealed class MeshConverterTabBatchRunner(
         bool includeLevelObjects = true,
         bool includeCollisionOverlay = false)
     {
+        var inputFailure = captureInputFailure();
         var skeletons = CaptureSkeletonSelections(entries);
         var operation = operationCoordinator.Begin("Rendering GIFs");
         try
@@ -546,13 +567,15 @@ internal sealed class MeshConverterTabBatchRunner(
                                 rendered++;
                             }
                         }
-                        catch (OperationCanceledException) when (token.IsCancellationRequested)
+                        catch (OperationCanceledException error) when (token.IsCancellationRequested)
                         {
+                            inputFailure(error);
                             cancelled = true;
                             break;
                         }
                         catch (Exception ex)
                         {
+                            inputFailure(ex);
                             firstError ??= $"{entry.FileName}: {ex.Message}";
                             skipped++;
                         }
@@ -564,12 +587,14 @@ internal sealed class MeshConverterTabBatchRunner(
                     }
                 }, token);
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            catch (OperationCanceledException error) when (token.IsCancellationRequested)
             {
+                inputFailure(error);
                 cancelled = true;
             }
             catch (Exception ex)
             {
+                inputFailure(ex);
                 operation.SetStatus($"GIF render failed: {ex.Message}");
                 return;
             }
@@ -611,6 +636,7 @@ internal sealed class MeshConverterTabBatchRunner(
         float azimuth,
         float elevation)
     {
+        var inputFailure = captureInputFailure();
         var operation = operationCoordinator.Begin("Rendering GIF", indeterminate: true);
         try
         {
@@ -624,12 +650,14 @@ internal sealed class MeshConverterTabBatchRunner(
                 operation.SetStatus("GIF render cancelled");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException error)
         {
+            inputFailure(error);
             operation.SetStatus("GIF render cancelled");
         }
         catch (Exception ex)
         {
+            inputFailure(ex);
             operation.SetStatus($"GIF render failed: {ex.Message}");
         }
         finally

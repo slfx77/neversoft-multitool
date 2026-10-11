@@ -32,6 +32,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     private readonly Action<MeshFileEntry>? _navigateSource;
     private readonly HashSet<Task> _retirements = [];
     private readonly HashSet<MediaInputLease> _sourceLeases = [];
+    private readonly HashSet<MediaInputOwner> _preparationInputs = [];
     private PreviewRequest? _current;
     private string? _previewSourcePath;
     private bool _disposed;
@@ -206,6 +207,11 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 try { await ReleaseWorldSourceAsync(worldSource); }
                 catch (Exception error) { failures.Add(error); }
             }
+            foreach (var inputs in failures.Count == 0 ? _preparationInputs.ToArray() : [])
+            {
+                try { await ReleasePreparationInputAsync(inputs); }
+                catch (Exception error) { failures.Add(error); }
+            }
             foreach (var lease in failures.Count == 0 ? _sourceLeases.ToArray() : [])
             {
                 try { await ReleaseSourceAsync(lease); }
@@ -336,7 +342,15 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                     _viewer.SetError(null);
                     _viewer.SetInfo(loadingMessage);
                     _viewer.SetLoading(true);
-                    var result = await Task.Run(() => prepare(token), token);
+                    MeshPreviewResult result;
+                    try
+                    {
+                        result = await Task.Run(() => PrepareRequest(request, prepare, token), token);
+                    }
+                    finally
+                    {
+                        RetainPreparationInput(request);
+                    }
                     RequireCurrent(request, token);
                     request.Result = result;
                     request.GlbBytes = result.GlbBytes;
@@ -801,7 +815,15 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             try { await ReleaseWorldSourceAsync(worldSource); }
             catch (Exception error) { System.Diagnostics.Trace.TraceError("World source retirement failed: {0}", error); }
         }
-        if (failures.Count == 0 && request?.SourceLease is { } lease)
+        if (failures.Count == 0 && request?.PreparationInput is { } inputs)
+        {
+            try { await ReleasePreparationInputAsync(inputs); }
+            catch (Exception error)
+            {
+                System.Diagnostics.Trace.TraceError("Preview preparation input retirement failed: {0}", error);
+            }
+        }
+        else if (failures.Count == 0 && request?.SourceLease is { } lease)
         {
             try { await ReleaseSourceAsync(lease); }
             catch (Exception error)
@@ -822,6 +844,53 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
     {
         await source.DisposeAsync();
         _worldSources.Remove(source);
+    }
+
+    /// <summary>Captures failed preparation owners on the worker before task cancellation can discard their markers.</summary>
+    /// <param name="request">The exact retained request; its caller drains the worker before reading this transfer.</param>
+    /// <param name="prepare">The original synchronous parser and material preparation.</param>
+    /// <param name="token">The unchanged admitted preparation token.</param>
+    /// <returns>The original complete preview result.</returns>
+    /// <remarks>The failure is rethrown unchanged, including canceled and obsolete requests. Projection performs no disposal.</remarks>
+    private static MeshPreviewResult PrepareRequest(PreviewRequest request,
+        Func<CancellationToken, MeshPreviewResult> prepare, CancellationToken token)
+    {
+        try { return prepare(token); }
+        catch (Exception error)
+        {
+            request.PreparationRetirement = DdxCompanionTextureCache.GetRetirement(error);
+            throw;
+        }
+    }
+
+    /// <summary>Transfers failed prerequisites and their existing source lease to one tracked owner after preparation drains.</summary>
+    /// <param name="request">The completed worker request, even if source or selection authority has changed.</param>
+    /// <remarks>Called on the presentation context before error filtering. The lease cannot be released independently
+    /// after transfer; a failed prerequisite keeps it reachable for explicit shutdown retry.</remarks>
+    private void RetainPreparationInput(PreviewRequest request)
+    {
+        if (request.PreparationRetirement is not { } prerequisite || request.PreparationInput is not null)
+        {
+            return;
+        }
+        var inputs = request.SourceLease is { } lease
+            ? new MediaInputOwner(prerequisite, lease)
+            : new MediaInputOwner(prerequisite);
+        _preparationInputs.Add(inputs);
+        request.PreparationInput = inputs;
+        if (request.SourceLease is { } transferred)
+        {
+            _sourceLeases.Remove(transferred);
+        }
+    }
+
+    /// <summary>Retries failed preparation prerequisites before their original source lease and removes only successful roots.</summary>
+    /// <param name="inputs">The tracked composite created after its request worker drained.</param>
+    /// <returns>Completion of the ordered retirement attempt; failures leave the same root tracked.</returns>
+    private async Task ReleasePreparationInputAsync(MediaInputOwner inputs)
+    {
+        await inputs.DisposeAsync();
+        _preparationInputs.Remove(inputs);
     }
 
     /// <summary>Releases a drained request's retained catalog and keeps failed final retirement reachable.</summary>
@@ -926,6 +995,10 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
         internal MeshFileEntry Entry { get; } = entry;
         internal BrowserSnapshot? Snapshot { get; } = snapshot;
         internal MediaInputLease? SourceLease { get; } = sourceLease;
+        /// <summary>Gets or sets failed preparation prerequisites transferred by the drained worker.</summary>
+        internal IAsyncDisposable? PreparationRetirement { get; set; }
+        /// <summary>Gets or sets the tracked composite owning prerequisites before the original source lease.</summary>
+        internal MediaInputOwner? PreparationInput { get; set; }
         internal CancellationTokenSource Lifetime { get; } = CancellationTokenSource.CreateLinkedTokenSource(
             entry.SourceLifetime?.Snapshot.CancellationToken ?? snapshot?.CancellationToken ?? CancellationToken.None);
         internal TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

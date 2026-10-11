@@ -116,7 +116,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             AcquireExportSourceLease,
             UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
             _operationCoordinator.Dispose);
-        _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
+        _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue,
+            _exportWorkflow.CaptureInputFailure);
 
 
         // Selected here rather than in XAML so SelectionChanged can't fire
