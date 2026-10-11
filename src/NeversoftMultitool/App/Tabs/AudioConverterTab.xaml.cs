@@ -32,6 +32,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private readonly HashSet<Task> _browserActions = [];
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
+    private IExploreSourceActions? _sourceActions;
     private readonly List<AudioFileEntry> _parentFiles = [];
     private readonly Dictionary<AudioPreviewCacheKey, string> _previewCache = [];
 
@@ -98,6 +99,22 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         ObjectDisposedException.ThrowIf(_disposed, this);
         _paneStatus ??= status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
         _status = status;
+    }
+
+    /// <summary>Borrows the owning workspace's source commands without adding a source owner.</summary>
+    /// <param name="sourceActions">The existing window workspace that admits complete source commands.</param>
+    /// <exception cref="ArgumentNullException">The source command owner is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">A different source command owner is already configured.</exception>
+    internal void ConfigureSourceActions(IExploreSourceActions sourceActions)
+    {
+        ArgumentNullException.ThrowIfNull(sourceActions);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_sourceActions is not null && !ReferenceEquals(_sourceActions, sourceActions))
+        {
+            throw new InvalidOperationException("The audio pane cannot change its window source owner.");
+        }
+        _sourceActions = sourceActions;
     }
 
     /// <summary>Gets the current borrowed scope solely for capturing a new synchronous request.</summary>
@@ -337,14 +354,22 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private bool IsCurrent(ExploreSourceLifetime source) =>
         !_disposed && ReferenceEquals(_source, source) && !source.Snapshot.CancellationToken.IsCancellationRequested;
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Admits source selection through the owning workspace before opening the picker.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, false);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+            var path = await status.PickFolderAsync();
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, false);
+        });
     }
 
     /// <summary>Requires the window-owned snapshot rather than reopening a path-only source.</summary>
@@ -358,14 +383,22 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion after publication or cancellation.</returns>
     internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadSourceAsync(path, snapshot, false);
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Admits source selection through the owning workspace before opening the picker.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, true);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+            var path = await status.PickFileAsync(ArchiveExtensions);
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+        });
     }
 
     /// <summary>Requires the window-owned snapshot rather than reopening a path-only source.</summary>

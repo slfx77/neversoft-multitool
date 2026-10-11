@@ -162,7 +162,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["Textures"] = new(TextureTabContent, TextureTabContent.LoadExploreFolderAsync,
                 TextureTabContent.LoadExploreArchiveAsync, TextureTabContent.ResetExploreAsync,
                 TextureTabContent.LoadExploreFolderAsync, TextureTabContent.LoadExploreArchiveAsync)
-                { BindStatus = TextureTabContent.ConfigureStatus },
+                { BindStatus = TextureTabContent.ConfigureStatus, BindSourceActions = TextureTabContent.ConfigureSourceActions },
             ["RleBitmaps"] = new(RleBitmapTabContent, RleBitmapTabContent.LoadExploreFolderAsync,
                 RleBitmapTabContent.LoadExploreArchiveAsync, RleBitmapTabContent.ResetExploreAsync,
                 RleBitmapTabContent.LoadExploreFolderAsync, RleBitmapTabContent.LoadExploreArchiveAsync)
@@ -170,22 +170,22 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             ["AudioConverter"] = new(AudioConverterTabContent, AudioConverterTabContent.LoadExploreFolderAsync,
                 AudioConverterTabContent.LoadExploreArchiveAsync, AudioConverterTabContent.ResetExploreAsync,
                 AudioConverterTabContent.LoadExploreFolderAsync, AudioConverterTabContent.LoadExploreArchiveAsync)
-                { BindStatus = AudioConverterTabContent.ConfigureStatus },
+                { BindStatus = AudioConverterTabContent.ConfigureStatus, BindSourceActions = AudioConverterTabContent.ConfigureSourceActions },
             ["VideoConverter"] = new(VideoConverterTabContent, VideoConverterTabContent.LoadExploreFolderAsync,
                 VideoConverterTabContent.LoadExploreArchiveAsync, VideoConverterTabContent.ResetExploreAsync,
                 VideoConverterTabContent.LoadExploreFolderAsync, VideoConverterTabContent.LoadExploreArchiveAsync)
-                { BindStatus = VideoConverterTabContent.ConfigureStatus },
+                { BindStatus = VideoConverterTabContent.ConfigureStatus, BindSourceActions = VideoConverterTabContent.ConfigureSourceActions },
             ["MeshConverter"] = new(MeshConverterTabContent, MeshConverterTabContent.LoadExploreFolderAsync,
                 MeshConverterTabContent.LoadExploreArchiveAsync, MeshConverterTabContent.ResetExploreAsync,
                 MeshConverterTabContent.LoadExploreFolderAsync, MeshConverterTabContent.LoadExploreArchiveAsync, BindSource: MeshConverterTabContent.BindPreviewSource)
-                { BindStatus = MeshConverterTabContent.ConfigureStatus },
+                { BindStatus = MeshConverterTabContent.ConfigureStatus, BindSourceActions = MeshConverterTabContent.ConfigureSourceActions },
             ["Levels"] = new(LevelsTabContent, LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, LevelsTabContent.ResetExploreAsync,
                 LevelsTabContent.LoadExploreFolderAsync, LevelsTabContent.LoadExploreArchiveAsync, BindSource: LevelsTabContent.BindPreviewSource)
-                { BindStatus = LevelsTabContent.ConfigureStatus },
+                { BindStatus = LevelsTabContent.ConfigureStatus, BindSourceActions = LevelsTabContent.ConfigureSourceActions, BindNavigation = LevelsTabContent.ConfigureNavigation },
             ["ScriptDecompiler"] = new(ScriptDecompilerTabContent, ScriptDecompilerTabContent.LoadExploreFolderAsync,
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
-                { BindStatus = ScriptDecompilerTabContent.ConfigureStatus }
+                { BindStatus = ScriptDecompilerTabContent.ConfigureStatus, BindSourceActions = ScriptDecompilerTabContent.ConfigureSourceActions }
         }, ShowExploreDependencyTools);
         ExploreWorkspaceHost.Content = _exploreWorkspace.Shell;
         foreach (var item in _exploreWorkspace.Shell.NavigationItems)
@@ -362,6 +362,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         UpdateMidiPathStatus();
         SettingsDrawer.Visibility = SettingsDrawer.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    /// <summary>Gets whether the existing window coordinator has closed workflow admission.</summary>
+    internal bool IsWindowClosing => _windowLifetime?.IsClosing == true;
 
     /// <summary>Publishes a browsing source for every Explore pane, leaving standalone tools independent.</summary>
     internal Task OpenExploreSourceAsync(string path, bool archive) =>

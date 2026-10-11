@@ -19,4 +19,10 @@ internal sealed record ExploreView(UserControl Content, Func<string, Task> LoadF
 {
     /// <summary>Gets the adapter that supplies immutable pane/source status before work uses the leased snapshot.</summary>
     public Action<ScopedWindowWorkflowServices>? BindStatus { get; init; }
+
+    /// <summary>Gets the adapter that borrows the existing workspace's complete source-action admission.</summary>
+    public Action<IExploreSourceActions>? BindSourceActions { get; init; }
+
+    /// <summary>Gets optional source-identified navigation through this workspace's existing window projection.</summary>
+    public Action<Action<string, BrowserSnapshot>>? BindNavigation { get; init; }
 }
