@@ -20,6 +20,13 @@ internal sealed class MeshConverterTabAnimationExporter(
     Func<bool> isDisposed,
     Func<ScopedWindowWorkflowServices> captureStatus)
 {
+    /// <summary>Exports the captured character and clips after selecting a path without creating an empty base file.</summary>
+    /// <param name="character">The character and resolved target rig retained by the export action.</param>
+    /// <param name="animations">The selected matching clips whose source leases remain held across the picker and writer.</param>
+    /// <param name="visibilityOverrides">The captured visibility choices, or null for source defaults.</param>
+    /// <param name="animationSourceRig">The captured source rig, when applicable.</param>
+    /// <param name="oneShot">Whether to preserve the existing one-shot playback conversion choice.</param>
+    /// <returns>Completion after dismissal or export; admitted failures retain the existing status and cleanup policy.</returns>
     public async Task ExportGlbAsync(
         MeshFileEntry character,
         IReadOnlyList<AnimationProbe> animations,
@@ -45,9 +52,8 @@ internal sealed class MeshConverterTabAnimationExporter(
 
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
-        var outputPath = await FilePickerHelper.PickSaveFileAsync(
-            characterStem,
-            ("glTF model", [".glb"]));
+        var outputPath = await status.PickSaveFileAsync(
+            Path.GetFileName(characterStem), "glTF model", [".glb"], CancellationToken.None);
         if (isDisposed() || outputPath == null)
         {
             return;
@@ -104,6 +110,13 @@ internal sealed class MeshConverterTabAnimationExporter(
         }
     }
 
+    /// <summary>Exports the captured character and clips after selecting a path without creating an empty base file.</summary>
+    /// <param name="character">The character and resolved target rig retained by the export action.</param>
+    /// <param name="animations">The selected matching clips whose source leases remain held across the picker and writer.</param>
+    /// <param name="visibilityOverrides">The captured visibility choices, or null for source defaults.</param>
+    /// <param name="animationSourceRig">The captured source rig, when applicable.</param>
+    /// <param name="oneShot">Whether to preserve the existing one-shot playback conversion choice.</param>
+    /// <returns>Completion after dismissal or export; admitted failures retain the existing status and cleanup policy.</returns>
     public async Task ExportBlendAsync(
         MeshFileEntry character,
         IReadOnlyList<AnimationProbe> animations,
@@ -126,9 +139,8 @@ internal sealed class MeshConverterTabAnimationExporter(
 
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
-        var outputPath = await FilePickerHelper.PickSaveFileAsync(
-            characterStem,
-            ("Blender model", [".blend"]));
+        var outputPath = await status.PickSaveFileAsync(
+            Path.GetFileName(characterStem), "Blender model", [".blend"], CancellationToken.None);
         if (isDisposed() || outputPath == null)
         {
             return;
