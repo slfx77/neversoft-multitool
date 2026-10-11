@@ -215,26 +215,28 @@ public sealed class MeshModelParser : IModelParser
             request.OutputStem,
             request.Source.FileSystemPath is { } physicalPath ? Path.GetDirectoryName(physicalPath) : null);
         var document = ModelDocument.CreateNative(request.OutputStem, ModelSourceKind.DdmPlacedLevel, source);
-        var ddxTextures = MeshCompanionResolver.LoadDdxCompanion(request.Source, request.OutputStem, request.DdxPath);
-        var textureDirs = MeshTextureHelper.BuildTextureSearchPaths(request.DdmTexturePath, request.OutputStem);
-        var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
-            request.Source, request.OutputStem);
-        var objectSky = DdmSkyClassifier.Classify(objectDdm, trigger);
-        if (PsxSkyDomeClassifier.FindSkyColor(trigger) is { } skyColor)
+        return MeshCompanionResolver.WithDdxCompanion(request.Source, request.OutputStem, ddxTextures =>
         {
-            document.NativeMetadata.Add(new PsxSkyBackdropMetadata(skyColor));
-        }
+            var textureDirs = MeshTextureHelper.BuildTextureSearchPaths(request.DdmTexturePath, request.OutputStem);
+            var trigger = PsxLevelObjectPlacementResolver.TryLoadTriggerCompanion(
+                request.Source, request.OutputStem);
+            var objectSky = DdmSkyClassifier.Classify(objectDdm, trigger);
+            if (PsxSkyDomeClassifier.FindSkyColor(trigger) is { } skyColor)
+            {
+                document.NativeMetadata.Add(new PsxSkyBackdropMetadata(skyColor));
+            }
 
-        DdmGeometryWriter.PopulateDdmPlacedLevel(
-            document,
-            levelDdm,
-            levelPsx,
-            objectDdm,
-            objectPsx,
-            ddxTextures,
-            textureDirs,
-            objectSky);
-        return document;
+            DdmGeometryWriter.PopulateDdmPlacedLevel(
+                document,
+                levelDdm,
+                levelPsx,
+                objectDdm,
+                objectPsx,
+                ddxTextures,
+                textureDirs,
+                objectSky);
+            return document;
+        }, request.DdxPath, request.CancellationToken);
     }
 
     /// <summary>Scopes a virtual companion descriptor to the exact primary asset without creating a physical path.</summary>
