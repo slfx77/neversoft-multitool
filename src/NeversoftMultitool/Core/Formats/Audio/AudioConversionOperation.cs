@@ -12,7 +12,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// <returns>The decoder result after conversion and any owned ordinary-audio cursor retirement have completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
-    /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID routes own
+    /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID/AT3 routes own
     /// only their conversion cursors. Archived FSB3 and THAW XMA banks reuse their strict stream parsers; DEE/SMO carriers use
     /// one bounded process input. Physical routes and prepared
     /// payloads retain their existing boundaries.</remarks>
@@ -32,6 +32,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return await StandardAudioFormatSupport.ConvertWindowsMediaToWavAsync(request.Source, request.OutputStem,
                 request.OutputDirectory, cancellationToken).ConfigureAwait(false);
         }
+        if (UsesAt3SourceRoute(request))
+        {
+            return await At3Decoder.ConvertSourceAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
         if (UsesVidSourceRoute(request))
         {
             return await Vid1AudioExtractor.ConvertToWavAsync(request.Source, request.OutputStem,
@@ -49,7 +54,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// <summary>Runs the same decoder implementation directly for existing synchronous GUI workers and CLI callers.</summary>
     /// <param name="request">The captured source, format, effective options and preflighted destination.</param>
     /// <param name="cancellationToken">The original job token.</param>
-    /// <returns>The decoder result after any selected source-based WAV/WMA/VID or archived DEE/SMO path has completed.</returns>
+    /// <returns>The decoder result after any selected source-based WAV/WMA/VID/AT3 or archived DEE/SMO path has completed.</returns>
     /// <exception cref="ArgumentNullException">The request or source is null.</exception>
     /// <exception cref="OperationCanceledException">The job is canceled before reading or during supported decoding.</exception>
     /// <remarks>This compatibility bridge is for existing CLI callers and background GUI workers, not the UI thread.
@@ -70,6 +75,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return StandardAudioFormatSupport.ConvertWindowsMediaToWavAsync(request.Source, request.OutputStem,
                 request.OutputDirectory, cancellationToken).GetAwaiter().GetResult();
         }
+        if (UsesAt3SourceRoute(request))
+        {
+            return At3Decoder.ConvertSourceAsync(request.Source, request.OutputStem,
+                request.OutputDirectory, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+        }
         if (UsesVidSourceRoute(request))
         {
             return Vid1AudioExtractor.ConvertToWavAsync(request.Source, request.OutputStem,
@@ -82,6 +92,16 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         }
 
         return Convert(request, cancellationToken);
+    }
+
+    /// <summary>Retains prepared bytes and same-stem physical AT3 while streaming the previous byte fallback.</summary>
+    /// <param name="request">The admitted original source, format and output plan.</param>
+    /// <returns>Whether an unprepared ATRAC source would otherwise require a complete encoded array.</returns>
+    private static bool UsesAt3SourceRoute(AudioConversionRequest request)
+    {
+        return request.Payload is null && request.AudioFormat == "AT3"
+            && (request.Source.FileSystemPath is not { } path
+                || !request.OutputStem.Equals(Path.GetFileNameWithoutExtension(path), StringComparison.Ordinal));
     }
 
     /// <summary>Selects only unprepared archived DEE/SMO carriers, preserving physical and prepared-byte routes.</summary>

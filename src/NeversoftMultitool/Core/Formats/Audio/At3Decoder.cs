@@ -143,6 +143,65 @@ public static class At3Decoder
         }
     }
 
+    /// <summary>Converts one unprepared archived or renamed source through the existing bounded process-input owner.</summary>
+    /// <param name="source">The borrowed original asset; its caller retains source and archive lifetime.</param>
+    /// <param name="stem">The original explicit output filename stem.</param>
+    /// <param name="outputDir">The existing alias-protected WAV destination directory.</param>
+    /// <param name="transcoder">Optional final PCM decoder; null retains the existing profile-specific FFmpeg policy.</param>
+    /// <param name="cancellationToken">The original preparation, metadata, decoder and publication token.</param>
+    /// <returns>The existing strict ATRAC conversion, skipped-container or ordinary failure result.</returns>
+    /// <exception cref="IOException">Original source reading, extent observation or cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The existing source or decoder cancellation propagates.</exception>
+    /// <remarks>
+    ///     The source cursor closes before decoding; Shared's private input remains retained through publication.
+    ///     The established ATRAC3+ profile uses its existing bounded metadata reader and exact fact/loop wrapper.
+    ///     Other RIFF codecs retain the complete-byte legacy layout fallback, including clamped lengths and metadata
+    ///     beyond the physical path probe's prefix. That fallback still allocates the encoded payload; no codec or
+    ///     RIFF admission is narrowed. Existing path and prepared-byte overloads remain unchanged. Process-input
+    ///     staging, alias protection and cleanup failures use StrictFfmpegAudioConverter's existing policy.
+    /// </remarks>
+    internal static Task<AudioConvertResult> ConvertSourceAsync(AssetSource source, string stem, string outputDir,
+        AudioPcmTranscoder? transcoder = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+        AudioPcmTranscoder selectedTranscoder = transcoder ?? StrictFfmpegAudioConverter.RunFfmpeg;
+        return StrictFfmpegAudioConverter.ConvertSourceAsync(source, stem, outputDir, "ATRAC",
+            "Not a RIFF/WAVE ATRAC3 container", (input, token) =>
+            {
+                var playback = At3RiffPlaybackWindow.Read(input, token);
+                if (playback is not null)
+                {
+                    selectedTranscoder = playback.WrapTranscoder(
+                        transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError);
+                    return (playback.SampleRate, playback.Channels);
+                }
+
+                // Preserve byte-route admission for other codecs; an 8 KiB prefix would narrow it.
+                token.ThrowIfCancellationRequested();
+                input.Position = 0;
+                var data = new byte[checked((int)input.Length)];
+                input.ReadExactly(data);
+                token.ThrowIfCancellationRequested();
+                if (!IsAt3(data))
+                {
+                    return null;
+                }
+                if (!TryReadLayout(data, out var wave))
+                {
+                    throw new InvalidDataException(
+                        "RIFF/WAVE ATRAC container has no valid authored sample rate, channel count, or audio data");
+                }
+                return (wave.SampleRate, wave.Channels);
+            }, (string input, string output, out string error, CancellationToken token) =>
+                selectedTranscoder(input, output, out error, token), cancellationToken);
+    }
+
     private static bool TryReadLayout(ReadOnlySpan<byte> data, out RiffWaveInfo wave)
     {
         // Use authored layout fields, not a codec/rate/channel allowlist.

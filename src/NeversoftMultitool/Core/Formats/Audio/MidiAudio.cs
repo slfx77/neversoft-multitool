@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -82,6 +83,22 @@ internal static class MidiAudio
         return prepared;
     }
 
+    /// <summary>Renders the unchanged score into a bounded private PCM snapshot before publishing WAV and JSON.</summary>
+    /// <param name="source">The borrowed original score; its caller retains source and archive ownership.</param>
+    /// <param name="stem">The original validated output filename stem.</param>
+    /// <param name="outputDirectory">The existing alias-protected destination directory.</param>
+    /// <param name="options">The existing library and SoundFont choices, or the current configured defaults.</param>
+    /// <param name="sequenceIndex">The original optional independent MIDI sequence selection.</param>
+    /// <param name="token">Cancels existing parsing/rendering/publication and the bounded snapshot writes.</param>
+    /// <returns>The existing conversion result after snapshot retirement; WAV publication still precedes JSON.</returns>
+    /// <remarks>
+    ///     The parser, synthesis, tails, PCM quantization, source protection and JSON schema are unchanged.
+    ///     Shared retains generated PCM in a delete-on-close file rather than a complete in-memory soundtrack.
+    ///     Encoded score, manifest and renderer allocations remain under their existing limits. Ordinary failures
+    ///     retain the existing result policy; a failure with a retryable snapshot owner propagates unchanged so
+    ///     the caller can retain AudioSourceInput.GetRetirement before releasing its source lease. Snapshot
+    ///     retirement preserves an active failure and records an already completed result in its existing Data keys.
+    /// </remarks>
     public static AudioConvertResult ConvertToWav(AssetSource source, string stem, string outputDirectory,
         MidiRenderOptions? options = null, int? sequenceIndex = null, CancellationToken token = default)
     {
@@ -136,44 +153,70 @@ internal static class MidiAudio
             var prepared = Preflight([source], [wavPath, jsonPath], options, token);
             var fontHash = HashFile(font);
             var libraryHash = HashFile(library);
-            using var pcm = new MemoryStream();
-            var rendered = FluidSynthMidiRenderer.Render(midi, pcm, library, font, sequenceIndex, token);
-            var manifest = new MidiAudioManifest(source.DisplayName, Hash(bytes), library, libraryHash, font, fontHash,
-                rendered, Hash(pcm.GetBuffer().AsSpan(0, checked((int)pcm.Length))), midi, Policy);
-            using var json = new ManifestStream();
-            JsonSerializer.Serialize(json, manifest, MidiAudioJsonContext.Default.MidiAudioManifest);
-            token.ThrowIfCancellationRequested();
-            // Validate the complete two-file output plan before the first write.
-            prepared.RejectAliases(wavPath);
-            prepared.RejectAliases(jsonPath);
-            TransactionalOutputFile.WriteTransactionally(wavPath, prepared, temporary =>
+            // The synchronous producer assigns metadata before Shared admits the completed snapshot.
+            FluidSynthMidiRenderer.Result rendered = null!;
+            var maximumPcmBytes = (long)FluidSynthMidiRenderer.SampleRate *
+                (FluidSynthMidiRenderer.MaximumSongSeconds + FluidSynthMidiRenderer.MaximumReleaseSeconds) *
+                2 * sizeof(short);
+            var pcm = SeekableInputSnapshot.CreateGenerated((output, cancellationToken) =>
             {
-                using var output = File.Create(temporary);
-                WavWriter.WritePcm16Header(output, rendered.Rate, 2, rendered.Frames);
-                pcm.Position = 0;
-                pcm.CopyTo(output);
-            }, token);
-            TransactionalOutputFile.WriteTransactionally(jsonPath, prepared, temporary =>
+                rendered = FluidSynthMidiRenderer.Render(midi, output, library, font, sequenceIndex,
+                    cancellationToken);
+            }, maximumPcmBytes, token);
+            Exception? failure = null;
+            AudioConvertResult? conversionResult = null;
+            try
             {
-                using var output = File.Create(temporary);
-                json.Position = 0;
-                json.CopyTo(output);
-            }, token);
-            var substitutions = rendered.PresetSelections.Count(preset => preset.Substituted);
-            return new AudioConvertResult
+                var manifest = new MidiAudioManifest(source.DisplayName, Hash(bytes), library, libraryHash, font, fontHash,
+                    rendered, pcm.Sha256, midi, Policy);
+                using var json = new ManifestStream();
+                JsonSerializer.Serialize(json, manifest, MidiAudioJsonContext.Default.MidiAudioManifest);
+                token.ThrowIfCancellationRequested();
+                // Validate the complete two-file output plan before the first write.
+                prepared.RejectAliases(wavPath);
+                prepared.RejectAliases(jsonPath);
+                TransactionalOutputFile.WriteTransactionally(wavPath, prepared, temporary =>
+                {
+                    using var output = File.Create(temporary);
+                    WavWriter.WritePcm16Header(output, rendered.Rate, 2, rendered.Frames);
+                    pcm.Stream.CopyTo(output, 64 * 1024);
+                }, token);
+                TransactionalOutputFile.WriteTransactionally(jsonPath, prepared, temporary =>
+                {
+                    using var output = File.Create(temporary);
+                    json.Position = 0;
+                    json.CopyTo(output);
+                }, token);
+                var substitutions = rendered.PresetSelections.Count(preset => preset.Substituted);
+                return conversionResult = new AudioConvertResult
+                {
+                    Success = true,
+                    SamplesWritten = 1,
+                    Notice = AuditionNotice + (substitutions == 0
+                        ? ""
+                        : $" {substitutions} preset substitution(s) recorded in the JSON manifest.")
+                };
+            }
+            catch (Exception error)
             {
-                Success = true,
-                SamplesWritten = 1,
-                Notice = AuditionNotice + (substitutions == 0
-                    ? ""
-                    : $" {substitutions} preset substitution(s) recorded in the JSON manifest.")
-            };
+                failure = error;
+                throw;
+            }
+            finally
+            {
+                AudioSourceInput.RetireSnapshot(pcm, failure, conversionResult);
+            }
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                                        or ArgumentException or NotSupportedException or OverflowException
                                        or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException
                                        or ExternalException)
         {
+            // Never discard a failed snapshot owner behind an ordinary result with only a message.
+            if (AudioSourceInput.GetRetirement(ex) is not null)
+            {
+                throw;
+            }
             return new AudioConvertResult { ErrorMessage = ex.Message };
         }
     }
