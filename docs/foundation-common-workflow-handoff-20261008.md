@@ -8,6 +8,18 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**Native browser format filters (October 10):** NMT `2d7e907f`, exact clean
+Shared `00a36cff` unchanged. Audio, Video, Textures, Bitmaps, Models and Levels use
+Shared's checkbox dropdown alongside search, retaining preview focus and export checks.
+Original root occurrences supply types/counts without lazy decoding; sixteen texture
+captions are localized. Explicit mesh source Reveal enables only its target format
+with revision guards. Final App-only Release Full Windows335/0; six unchanged references,
+six committed source identities,16 inherited scoped findings and zero introduced.
+Actual native flyout/keyboard/localization/source/focus/check/media interaction remains
+open. No portable tests repeated, GUI launch, Shared runtime or pin change.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-browser-format-filters-20261010.json).
+Next: connect Frame selected to placed-model inspection through its existing camera.
+
 **ADX GUI source delegation and audio retirement (October 10):** NMT `d49b535f`, exact clean
 Shared `00a36cff` unchanged. Nonphysical ADX export/audition use the already qualified source
 converter. Preview and export retain failed cursor/snapshot cleanup handles before their original
