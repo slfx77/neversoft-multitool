@@ -42,19 +42,23 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private long _inputRevision;
     private bool _inputChanging;
     private bool _disposed;
+    private bool _layoutDisposalAttempted;
+    private Exception? _layoutDisposalFailure;
     private Task? _disposal;
     private ScopedWindowWorkflowServices? _window;
 
+    /// <summary>Creates retained review controls and connects shared search and preview-panel notifications.</summary>
     public HashReviewerTab()
     {
         InitializeComponent();
         CandidateSearchToolbar.SearchChanged += CandidateSearchChanged;
+        ReviewCard.BrowserPanel.CollapsedChanged += PreviewPanelCollapsedChanged;
     }
 
     /// <summary>Notifies the window status controller after an existing input or request authority changes.</summary>
     internal Action? StatusAuthorityChanged { get; set; }
 
-    /// <summary>Borrows the existing window services without changing review data or preview ownership.</summary>
+    /// <summary>Borrows the window's services and live layout localization without changing review data or preview ownership.</summary>
     /// <param name="window">The same window owner used for picker and status presentation throughout this pane's lifetime.</param>
     /// <exception cref="ArgumentNullException">The window services are null.</exception>
     /// <exception cref="ObjectDisposedException">The pane has begun disposal.</exception>
@@ -73,6 +77,27 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         }
         _window = window;
         CandidateSearchToolbar.InitializeSearch(window.Localization);
+        ReviewCard.Initialize(window.Localization, "Explore.Textures", null, "HashReviewer");
+    }
+
+    /// <summary>Cancels hidden texture work or reloads the current hash without changing candidates, paging or review inputs.</summary>
+    /// <param name="sender">The retained shared preview panel.</param>
+    /// <param name="args">The panel's session-only collapse-state notification.</param>
+    private void PreviewPanelCollapsedChanged(object? sender, EventArgs args)
+    {
+        if (_disposed || _inputChanging)
+        {
+            return;
+        }
+        if (ReviewCard.BrowserPanel.IsCollapsed)
+        {
+            InvalidatePreview();
+            return;
+        }
+        if ((uint)_currentIndex < (uint)_reviewQueue.Count)
+        {
+            _ = LoadTexturePreviewAsync(_reviewQueue[_currentIndex]);
+        }
     }
 
     /// <summary>Gets the borrowed services required before the window presents this pane.</summary>
@@ -408,7 +433,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     /// <returns>Completion after lookup, publication and any accepted image-channel conversion have settled.</returns>
     private async Task LoadTexturePreviewAsync(HashReviewEntry entry)
     {
-        if (_disposed || _inputChanging)
+        if (_disposed || _inputChanging || ReviewCard.BrowserPanel.IsCollapsed)
         {
             return;
         }
@@ -505,6 +530,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     /// <param name="revision">The request's source-and-selection revision.</param>
     /// <returns>Whether the request may still update the retained image view.</returns>
     private bool IsCurrentPreview(HashReviewEntry entry, long revision) => !_disposed && !_inputChanging
+        && !ReviewCard.BrowserPanel.IsCollapsed
         && revision == _previewRevision && _currentIndex >= 0 && _currentIndex < _reviewQueue.Count
         && ReferenceEquals(_reviewQueue[_currentIndex], entry);
 
@@ -565,6 +591,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         _disposal = completion.Task;
         _disposed = true;
         CandidateSearchToolbar.SearchChanged -= CandidateSearchChanged;
+        ReviewCard.BrowserPanel.CollapsedChanged -= PreviewPanelCollapsedChanged;
         _inputRevision++;
         _previewRevision++;
         StatusAuthorityChanged?.Invoke();
@@ -635,6 +662,17 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         catch (Exception error)
         {
             failures.Add(error);
+        }
+        // Shared closes layout admission before fallible cleanup; keep its first failure on later attempts.
+        if (!_layoutDisposalAttempted)
+        {
+            _layoutDisposalAttempted = true;
+            try { ReviewCard.Dispose(); }
+            catch (Exception error) { _layoutDisposalFailure = error; }
+        }
+        if (_layoutDisposalFailure is { } layoutFailure)
+        {
+            failures.Add(layoutFailure);
         }
         if (failures.Count > 0)
         {
