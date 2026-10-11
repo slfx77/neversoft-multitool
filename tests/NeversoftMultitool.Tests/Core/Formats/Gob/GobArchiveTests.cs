@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Gob;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Gob;
 
@@ -34,6 +35,12 @@ public sealed class GobArchiveTests(TestPaths paths)
     private static readonly byte[] ChainPartA = "first-chunk-"u8.ToArray();
     private static readonly byte[] ChainPartB = Encoding.ASCII.GetBytes(new string('c', 300));
     private static readonly byte[] ChainPartC = "-last-chunk"u8.ToArray();
+
+    /// <summary>Bytes preceding the borrowed destination position in copy tests.</summary>
+    private static readonly byte[] _copyPrefix = [23, 47];
+
+    /// <summary>The existing destination preserved when a later extraction fails.</summary>
+    private static readonly byte[] _previousOutput = [25, 50, 75];
 
     [Fact]
     public void Parse_SyntheticPair_RebuildsBothCodecsAndAChain()
@@ -155,6 +162,234 @@ public sealed class GobArchiveTests(TestPaths paths)
         gob[(int)index.Chunks[0].Offset] ^= 0xFF;
         var ex = Assert.Throws<InvalidDataException>(() => GobArchive.ReadFile(index, 0, GobArchive.CreateReader(gob)));
         Assert.Contains("checksum", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Stored, compressed, mixed-chain and empty files preserve fixture bytes and a borrowed output position.</summary>
+    /// <param name="fileIndex">The existing synthetic file-table ordinal.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void CopyFilePreservesExactPayloadAndBorrowedDestination(int fileIndex)
+    {
+        var (gfc, gob) = BuildSyntheticPair();
+        var original = gob.ToArray();
+        var index = GobArchive.ReadIndex(gfc, gob.Length);
+        var expected = fileIndex switch
+        {
+            0 => StoredPayload,
+            1 => CompressiblePayload,
+            2 => ChainPartA.Concat(ChainPartB).Concat(ChainPartC).ToArray(),
+            _ => Array.Empty<byte>()
+        };
+        using var destination = new MemoryStream();
+        destination.Write(_copyPrefix);
+
+        GobArchive.CopyFile(index, fileIndex, GobArchive.CreateReader(gob), destination,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(destination.CanWrite);
+        Assert.Equal(_copyPrefix.Concat(expected), destination.ToArray());
+        Assert.Equal(_copyPrefix.Length + expected.Length, destination.Position);
+        Assert.Equal(expected, GobArchive.ReadFile(index, fileIndex, GobArchive.CreateReader(gob)));
+        Assert.Equal(original, gob);
+    }
+
+    /// <summary>Cancellation before opening or after the first chunk read prevents decoding, writing and later chunk reads.</summary>
+    /// <param name="preCanceled">Whether cancellation precedes all source access.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CopyFileCancellationPreservesTokenAndStopsLaterChunkReads(bool preCanceled)
+    {
+        var (gfc, gob) = BuildSyntheticPair();
+        var index = GobArchive.ReadIndex(gfc, gob.Length);
+        var originalRead = GobArchive.CreateReader(gob);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var destination = new MemoryStream();
+        destination.Write(_copyPrefix);
+        var reads = 0;
+
+        // Cancels only after the original first chunk read succeeds, before its decode or publication.
+        void Read(long offset, Span<byte> stored)
+        {
+            reads++;
+            Assert.Equal(index.Chunks[2].Offset, offset);
+            originalRead(offset, stored);
+            cancellation.Cancel();
+        }
+
+        if (preCanceled)
+        {
+            cancellation.Cancel();
+        }
+        var error = Assert.ThrowsAny<OperationCanceledException>(() =>
+            GobArchive.CopyFile(index, 2, Read, destination, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Equal(preCanceled ? 0 : 1, reads);
+        Assert.Equal(_copyPrefix, destination.ToArray());
+        Assert.True(destination.CanWrite);
+    }
+
+    /// <summary>The original 2 GB admission rejects both copy and array routes before reading or changing the output.</summary>
+    [Fact]
+    public void CopyFileRetainsOriginalSizeLimitBeforeSourceAccess()
+    {
+        var (gfc, gob) = BuildSyntheticPair();
+        var original = GobArchive.ReadIndex(gfc, gob.Length);
+        var fileBase = GobIndex.HeaderSize + original.Chunks.Count * 20;
+        BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(fileBase + 4), 0x80000000);
+        var index = GobArchive.ReadIndex(gfc, gob.Length);
+        using var destination = new MemoryStream();
+        destination.Write(_copyPrefix);
+        var reads = 0;
+
+        // Any read would prove size admission happened after source access.
+        void Read(long _, Span<byte> __)
+        {
+            reads++;
+        }
+
+        var copied = Assert.Throws<InvalidDataException>(() => GobArchive.CopyFile(index, 0, Read,
+            destination, TestContext.Current.CancellationToken));
+        var buffered = Assert.Throws<InvalidDataException>(() => GobArchive.ReadFile(index, 0, Read));
+
+        Assert.Equal("GOB file 0 (0x11111111): 2147483648 bytes exceeds the 2 GB entry limit.", copied.Message);
+        Assert.Equal(copied.Message, buffered.Message);
+        Assert.Equal(0, reads);
+        Assert.Equal(_copyPrefix, destination.ToArray());
+    }
+
+    /// <summary>Successful extraction publishes every original synthetic file and reports its original callback order.</summary>
+    /// <returns>Completion after exact file bytes and the unchanged source pair are checked.</returns>
+    [Fact]
+    public async Task ExtractFilesPublishesMixedChainsAndEmptyFilesInOriginalOrder()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var directory = new AudioConversionTestDirectory();
+        var (gfc, gob) = BuildSyntheticPair();
+        var gobPath = Path.Combine(directory.Path, "main.gob");
+        var indexPath = GobArchive.GetIndexPath(gobPath);
+        await File.WriteAllBytesAsync(gobPath, gob, token);
+        await File.WriteAllBytesAsync(indexPath, gfc, token);
+        var output = Path.Combine(directory.Path, "output");
+        var index = GobArchive.ReadIndex(gfc, gob.Length);
+        var entries = GobArchive.BuildFileList(index, GobArchive.CreateReader(gob));
+        var callbacks = new List<(int Current, int Total)>();
+
+        GobArchive.ExtractFiles(gobPath, output, (current, total) => callbacks.Add((current, total)), token);
+
+        Assert.Equal(Enumerable.Range(1, entries.Count), callbacks.Select(callback => callback.Current));
+        Assert.All(callbacks, callback => Assert.Equal(entries.Count, callback.Total));
+        foreach (var entry in entries)
+        {
+            var actual = await File.ReadAllBytesAsync(Path.Combine(output, entry.FullName), token);
+            Assert.Equal(GobArchive.ReadFile(index, (int)entry.Offset, GobArchive.CreateReader(gob)), actual);
+        }
+        Assert.Equal(entries.Count, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(gob, await File.ReadAllBytesAsync(gobPath, token));
+        Assert.Equal(gfc, await File.ReadAllBytesAsync(indexPath, token));
+    }
+
+    /// <summary>A later checksum, trailer or declared-size error preserves that destination and earlier successful outputs.</summary>
+    /// <param name="failure">The existing integrity or size gate made invalid in the second synthetic file.</param>
+    /// <returns>Completion after failed publication leaves no stage and both source files remain unchanged.</returns>
+    [Theory]
+    [InlineData("checksum")]
+    [InlineData("trailer")]
+    [InlineData("size")]
+    public async Task ExtractFilesPreservesPreviousDestinationAfterLaterValidationFailure(string failure)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var directory = new AudioConversionTestDirectory();
+        var (gfc, gob) = BuildSyntheticPair();
+        var originalIndex = GobArchive.ReadIndex(gfc, gob.Length);
+        var chunk = originalIndex.Chunks[1];
+        switch (failure)
+        {
+            case "checksum":
+                gob[(int)chunk.Offset + 2] ^= 0xff;
+                break;
+            case "trailer":
+                gob[(int)(chunk.Offset + chunk.StoredSize) - 1] ^= 1;
+                var checksumBase = GobIndex.HeaderSize + originalIndex.Chunks.Count * 16;
+                BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(checksumBase + 4),
+                    GobCodec.Adler0(gob.AsSpan((int)chunk.Offset, (int)chunk.StoredSize)));
+                break;
+            default:
+                var fileBase = GobIndex.HeaderSize + originalIndex.Chunks.Count * 20;
+                BinaryPrimitives.WriteUInt32BigEndian(gfc.AsSpan(fileBase + 12 + 4),
+                    (uint)CompressiblePayload.Length + 1);
+                break;
+        }
+        var index = GobArchive.ReadIndex(gfc, gob.Length);
+        var read = GobArchive.CreateReader(gob);
+        var entries = GobArchive.BuildFileList(index, read);
+        var expected = Assert.Throws<InvalidDataException>(() => GobArchive.ReadFile(index, 1, read));
+        var gobPath = Path.Combine(directory.Path, "main.gob");
+        var indexPath = GobArchive.GetIndexPath(gobPath);
+        await File.WriteAllBytesAsync(gobPath, gob, token);
+        await File.WriteAllBytesAsync(indexPath, gfc, token);
+        var output = Path.Combine(directory.Path, "output");
+        Directory.CreateDirectory(output);
+        var previous = Path.Combine(output, entries[1].FullName);
+        await File.WriteAllBytesAsync(previous, _previousOutput, token);
+        var callbacks = new List<(int Current, int Total)>();
+
+        var actual = Assert.Throws<InvalidDataException>(() => GobArchive.ExtractFiles(gobPath, output,
+            (current, total) => callbacks.Add((current, total)), token));
+
+        Assert.Equal(expected.Message, actual.Message);
+        Assert.Equal((1, entries.Count), Assert.Single(callbacks));
+        Assert.Equal(StoredPayload, await File.ReadAllBytesAsync(Path.Combine(output, entries[0].FullName), token));
+        Assert.Equal(_previousOutput, await File.ReadAllBytesAsync(previous, token));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(gob, await File.ReadAllBytesAsync(gobPath, token));
+        Assert.Equal(gfc, await File.ReadAllBytesAsync(indexPath, token));
+    }
+
+    /// <summary>Cancellation after the first publication keeps that output complete and preserves the next destination.</summary>
+    /// <returns>Completion after the original cancellation token, callback count and source bytes are verified.</returns>
+    [Fact]
+    public async Task ExtractFilesCancellationKeepsEarlierPublicationAndStopsBeforeNextFile()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var directory = new AudioConversionTestDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var (gfc, gob) = BuildSyntheticPair();
+        var index = GobArchive.ReadIndex(gfc, gob.Length);
+        var entries = GobArchive.BuildFileList(index, GobArchive.CreateReader(gob));
+        var gobPath = Path.Combine(directory.Path, "main.gob");
+        var indexPath = GobArchive.GetIndexPath(gobPath);
+        await File.WriteAllBytesAsync(gobPath, gob, token);
+        await File.WriteAllBytesAsync(indexPath, gfc, token);
+        var output = Path.Combine(directory.Path, "output");
+        Directory.CreateDirectory(output);
+        var previous = Path.Combine(output, entries[1].FullName);
+        await File.WriteAllBytesAsync(previous, _previousOutput, token);
+        var callbacks = 0;
+
+        // Cancels only after the first exact file has been published and counted.
+        void OnPublished(int current, int total)
+        {
+            callbacks++;
+            Assert.Equal(1, current);
+            Assert.Equal(entries.Count, total);
+            cancellation.Cancel();
+        }
+
+        var error = Assert.ThrowsAny<OperationCanceledException>(() =>
+            GobArchive.ExtractFiles(gobPath, output, OnPublished, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Equal(1, callbacks);
+        Assert.Equal(StoredPayload, await File.ReadAllBytesAsync(Path.Combine(output, entries[0].FullName), token));
+        Assert.Equal(_previousOutput, await File.ReadAllBytesAsync(previous, token));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(gob, await File.ReadAllBytesAsync(gobPath, token));
+        Assert.Equal(gfc, await File.ReadAllBytesAsync(indexPath, token));
     }
 
     [Fact]

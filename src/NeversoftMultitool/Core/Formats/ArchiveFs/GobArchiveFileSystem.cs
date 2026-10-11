@@ -1,6 +1,7 @@
 using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gob;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -71,7 +72,38 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
             GobArchive.CreateReader(gobData), null);
     }
 
+    /// <summary>Reconstructs the indexed logical file through the compatibility byte-array API.</summary>
+    /// <param name="entry">The original table occurrence; its offset identifies the file, not a byte range.</param>
+    /// <returns>The independently owned bytes after chunk and complete-file validation.</returns>
+    /// <exception cref="InvalidDataException">The index, chunk data or declared decoded size is invalid.</exception>
     public override byte[] ReadEntry(ArchiveEntry entry)
+        => GobArchive.ReadFile(_index, GetFileIndex(entry), _read);
+
+    /// <summary>Reconstructs an entry into Shared's independent seekable snapshot without concatenating a file array.</summary>
+    /// <param name="entry">The exact original occurrence, including its file-table index.</param>
+    /// <param name="cancellationToken">Cancels preparation before reads, decoding, writes and cursor admission.</param>
+    /// <returns>A read-only cursor owning only its completed private snapshot, independent of the archive handle.</returns>
+    /// <exception cref="InvalidDataException">The entry index, chunk integrity or declared decoded size is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Preparation is canceled with the caller's token.</exception>
+    /// <remarks>Existing codec arrays remain per chunk; index and nested-container memory remain application-owned.
+    /// The caller retains the source lease during preparation. Failed snapshot retirement propagates Shared's
+    /// existing ownership markers; this method acquires no archive owner.</remarks>
+    public override Stream OpenRead(ArchiveEntry entry, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var fileIndex = GetFileIndex(entry);
+        var length = GobArchive.GetFileLength(_index, fileIndex);
+        return SnapshotArchiveEntryStream.Capture(
+            () => SeekableInputSnapshot.CreateGenerated(
+                (destination, token) => GobArchive.CopyFile(_index, fileIndex, _read, destination, token),
+                length, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Validates the unchanged file-table identity used by both array and stream reads.</summary>
+    /// <param name="entry">The requested occurrence whose offset carries the file index.</param>
+    /// <returns>The admitted integer file index, without re-resolving its name or trusting its size.</returns>
+    /// <exception cref="InvalidDataException">The occurrence is outside this archive's file table.</exception>
+    private int GetFileIndex(ArchiveEntry entry)
     {
         if (entry.Offset < 0 || entry.Offset >= _index.Files.Count)
         {
@@ -79,7 +111,7 @@ public sealed class GobArchiveFileSystem : ArchiveFileSystemBase
                 $"{DisplayPath}::{entry.FullName}: entry index {entry.Offset} is outside the GOB file table.");
         }
 
-        return GobArchive.ReadFile(_index, (int)entry.Offset, _read);
+        return (int)entry.Offset;
     }
 
     protected override void Dispose(bool disposing)
