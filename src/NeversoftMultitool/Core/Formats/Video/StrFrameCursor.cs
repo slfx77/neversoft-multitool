@@ -24,6 +24,11 @@ internal sealed class StrFrameCursor
         _posterProfile = posterProfile;
     }
 
+    /// <summary>Whether any sector visited since construction or Reset has the original audio submode bit.</summary>
+    /// <remarks>This cumulative observation covers the complete source only after ReadNext reaches EOF;
+    /// it does not validate XA subheaders, decode audio or retain payloads.</remarks>
+    internal bool HasAudioSeen { get; private set; }
+
     /// <summary>Restarts frame grouping without reading input or replacing the source owner.</summary>
     internal void Reset()
     {
@@ -32,6 +37,7 @@ internal sealed class StrFrameCursor
         _width = _height = _expectedChunks = 0;
         _consistent = true;
         _ended = false;
+        HasAudioSeen = false;
         _chunks.Clear();
     }
 
@@ -49,8 +55,15 @@ internal sealed class StrFrameCursor
             var sector = _nextSector;
             _sectors.Read(sector, header, cancellationToken);
             _nextSector++;
-            if ((header[2] & 0x04) != 0 || !StrSectorReader.TryVideoDimensions(header, out var width, out var height))
+            if ((header[2] & 0x04) != 0)
+            {
+                HasAudioSeen = true;
                 continue;
+            }
+            if (!StrSectorReader.TryVideoDimensions(header, out var width, out var height))
+            {
+                continue;
+            }
             var index = BinaryPrimitives.ReadUInt16LittleEndian(header[12..]);
             var count = BinaryPrimitives.ReadUInt16LittleEndian(header[14..]);
             var number = unchecked((int)BinaryPrimitives.ReadUInt32LittleEndian(header[16..]));

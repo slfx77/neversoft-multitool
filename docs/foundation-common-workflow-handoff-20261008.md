@@ -36,8 +36,15 @@ All 156 affected checks pass, including 12 added cases for small-queue playback
 and seeking, immediate headers, replay bytes, backpressure and cancellation.
 Full portable and Windows builds pass with zero changed-file findings; inherited
 diagnostic debt remains. Native first-frame display/A/V timing and broader codec
-fidelity stay open. Next: remove the separate STR audio-presence pass by observing
-its existing sector census, keeping XA validation and predictor history unchanged.
+fidelity stay open. STR metadata now reuses audio presence from its completed
+frame-sector census instead of searching the sectors again. Standalone detection,
+timing, grouping, XA validation, predictor history and source owners remain.
+123 affected checks pass, including 20 new raw/CDXA cases and the existing
+4,035-candidate video manifest with 331 accepted STR inputs. Final Full portable
+928/0 and App-only Full Windows333/0 introduce no diagnostics; two initial findings
+were repaired, while inherited debt remains. Native first-frame/A/V acceptance
+stays open. Next: retain confirmed GBA CLI outputs when a later writer fails,
+preserving the original failure, counts, exit code and source ownership.
 
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.
