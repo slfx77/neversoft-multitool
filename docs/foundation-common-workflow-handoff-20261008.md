@@ -1,6 +1,21 @@
 # Neversoft common-workflow handoff
 
-**Output-folder picker checkpoint (October 10):** NMT `735f9b7d` uses the existing
+**Model/map/animation destination checkpoint (October 10):** NMT `b7a5021a`
+uses the existing captured window services for six folder and ten save calls.
+Input/animation leases, checked rows, options, capture inputs, names/extensions and
+confirmation branches remain. Deliberate GUI repair: selecting a save path creates
+no empty placeholder, including the unwritten base for GBA's suffixed clips.
+Final App-only Release Full Windows passes335/0, three fixed sources and six
+unchanged references; zero scoped/introduced warning signatures and no introduced
+review blocker. The initial343/0 result exposed eight optional-cancellation findings;
+all ten save calls now explicitly preserve the existing uncancelable picker policy.
+Exact clean Shared `8719c12c` stays. Native ownership/overwrite/cancel/shutdown/job
+and GBA output checks remain open. Next: admit complete input pickers, source adoption
+and selected-file continuations through the existing workspace gate. Shared runtime,
+catalogs and CLI are unchanged. Deferred AWE and full M1-M6/TB1-TB6 remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-model-map-destinations-20261010.json).
+
+**Earlier output-folder picker checkpoint (October 10):** NMT `735f9b7d` uses the existing
 window-scoped service in Bitmap, Audio, Video, Texture and Scripts callbacks. Original stock
 filters, dismissal/failure behavior, manual destinations and captured jobs remain. Missing
 configuration or disposal prevents opening; late results cannot update a disposed pane.
@@ -8,10 +23,7 @@ App-only Release Full Windows passes with 335 warnings/0 errors, five fixed sour
 unchanged references; six inherited scoped warning signatures and zero introduced signatures.
 Scoped WinUI review found no introduced blocker. Exact clean Shared `8719c12c` stays.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-window-output-pickers-20261010.json). Native picker/window ownership, dismissal, shutdown and active-job
-interaction remain open. Next: model/map destination and input/source-navigation adapters.
-Animation save pickers remain unchanged: the legacy picker creates an empty selected file,
-while Shared returns only a path; GBA clips write suffixed files rather than the chosen base.
-Preserve or explicitly repair that behavior before substitution. Deferred AWE and full
+interaction remain open. Model/map/animation destinations and their explicit path-only repair are recorded above. Deferred AWE and full
 M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
 
 **Earlier Scripts workspace checkpoint (October 10):** NMT `2bfc4082` adopts the existing
