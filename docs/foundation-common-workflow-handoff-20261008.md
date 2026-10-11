@@ -1,5 +1,15 @@
 # Neversoft common-workflow handoff
 
+**Texture shutdown retry checkpoint (October 11):** NMT `0105cfac` shares
+active/successful browser disposal and permits an explicit failed-resource retry.
+Shutdown clears skip scroll resets on the retiring gallery; normal source clears
+retain them. Existing source-loader-before-controls cleanup and errors remain.
+App-only Release Full Windows334/0 passes with one fixed committed source, six
+unchanged Shared references and zero scoped findings. Exact clean `7f043f9a`
+stays. Native repeated/reentrant disposal, loader-fault retry, outer-pane failure
+and broader lifecycle acceptance remain open; no portable or GUI execution claim.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-texture-browser-retirement-20261011.json).
+
 **Audio buffering and metadata-search checkpoint (October 11):** NMT
 `9e668a2c` reuses existing Shared generated snapshots, process input and filtering;
 exact clean `7f043f9a` stays. MIDI/SMAF remove whole-PCM MemoryStreams, keeping
@@ -16,7 +26,7 @@ injected cleanup faults, inherited best-effort process-input retirement, deferre
 AWE, fidelity, quality, platforms and release acceptance remain open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-audio-source-buffering-20261011.json).
 
-Next: texture-browser shutdown retry repair.
+Next: remaining consumer integration from the workflow reconciliation.
 
 **WAV and native pan checkpoint (October 11):** NMT `2a257502` adopts exact
 Shared pin `7f043f9a`. Shared PCM16 runtime `286def6e` removes the duplicate RIFF
@@ -838,7 +848,7 @@ revalidates every earlier component at the latest pin.
 
 ## Route disposition
 
-The [central workflow matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-10)
+The [central workflow matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
 is the component ledger. The [application component receipts](foundation-reconciliation-20261007.md)
 retain each component's source, integration evidence, failures, and acceptance
 limits; they are the references for the concise route map below.
@@ -847,13 +857,35 @@ limits; they are the references for the concise route map below.
 | --- | --- | --- |
 | Shell, Explore, settings | Shared shell/source controls and theme/language settings; one window source session, persistent panes, complete-action tracking and awaited shutdown. | Broader theme/DPI/localization checks and forced late-picker/shutdown races. Remaining domain strings are not covered by shell localization alone. |
 | Data / Scripts | Shared structured details, latest-only preparation, retained archive occurrences and sequential export; common QB/TRG processing used by GUI and CLI; forward-only TRG uses Shared bounded encoded snapshots with existing parser/export cancellation. | Wider archive/large-input interaction, pseudo-localization clipping, and remaining whole-payload QB parsing and TRG parsed-structure allocations. |
-| Assets / Textures | Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
+| Assets / Textures | Shared List/Thumbnail/search/checks/cache/image presentation, retained source/export ownership, portable processing and terminal-result reconciliation. PSX, NGC and DS caller paths reuse common processing with their original policies. `0105cfac` repairs explicit browser-shutdown retry without resetting a retired gallery. | Wider format/companion/cache coverage and decoder buffering. Four-worker processing remains intentional. Current table evidence is scoped to the exercised consumer paths. |
 | Assets / Bitmaps | Shared gallery/filter/cache/image presentation and sequential conversion over exact original rows and retained sources; common GUI/CLI conversion. | Broader GUI and archive acceptance, decoder latency and whole-image allocation limits. |
-| Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs; DEE/SMO metadata uses bounded header/index probing with existing source ownership. | Broader artwork/archive/codec coverage, large-batch cancellation and remaining other whole-payload/PCM paths; skipped packet interiors and unrun Bink corpus/GUI checks. |
+| Assets / Audio | Shared lazy hierarchical browsing, native playback, waveform, Windows-first admission, source retirement, portable decoder dispatch and sequential jobs; DEE/SMO metadata uses bounded header/index probing with existing source ownership. `9e668a2c` adopts bounded MIDI/SMAF PCM, source-based archived ATRAC3+ and known-metadata search; exact clean Shared `7f043f9a` stays. Initial and late provider fallback are connected. | Broader artwork/archive/codec coverage, large-batch cancellation and remaining other encoded-payload paths; MIDI/SMAF whole-PCM buffering is replaced, with native synthesis acceptance still open; skipped packet interiors and unrun Bink corpus/GUI checks. |
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
-| Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. | Six actual routing/thumbnail/navigation/replacement checks and95 focused tests pass. Actual GUI conversion, richer native admission, materials/animation, non-DDM/actor artwork and compatibility retirement remain open. |
+| Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Strict source-certified static DFF also uses the native presenter; unsupported materials/samplers, skin/morph/animation retain compatibility paths. | Six actual routing/thumbnail/navigation/replacement checks and95 focused tests pass. Actual GUI conversion, richer native admission, materials/animation, non-DDM/actor artwork and compatibility retirement remain open. |
 | Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
 | Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and ordinary DDM eager DDX texture-companion dictionaries (placed-DDM now uses scoped snapshots; archive extraction is already bounded), earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
+
+### Portable CLI boundary
+
+`Program.BuildRootCommand` adds its factory-produced commands directly to the root; the non-Windows project excludes App/XAML. Eight representative CLI files were inspected, not every command or nested option: Audio, Archive, Unpack, QB, TRG, SFD, STR and VID. Audio/video batches reuse Shared sequencing and Core conversion; Archive uses retained inputs and `ArchiveExtractionOperation`; Unpack uses `RecursiveUnpacker`; QB/TRG share `ScriptExportOperation` and `ScriptOutputPathPlanner`. Discovery, format admission, banners/statistics, options and exit policies remain legitimate CLI adapters. No second executable-operation framework was identified in this sample. Specialized inspection/animation commands do not imply missing GUI destinations.
+
+### Current continuation boundary
+
+A bounded registration/delegation reconciliation confirms ten panes: seven Explore
+routes plus independent Archive, Unpack and Hash Reviewer; Settings is separate.
+Animation controls remain part of Models. The connected common owners do not
+require another generic framework pass before unrelated adoption can advance.
+The table and remaining-work list retain concrete format, localization and native
+adapter work; this is not a declaration that NMT implementation or acceptance is complete.
+
+At `0105cfac`, `git status --short --untracked-files=all -- src` returns no entries:
+the current application source tree is Git-clean. Inherited modified/untracked
+tests and root build/document inputs still need reconciliation; preserve their
+staging, four intentional staged deletions and README. Scoped receipts freeze
+affected source and built payloads rather than proving the complete compiled-input
+closure or a clean locked recursive build/publish. Full M1-M6/TB1-TB6, quality,
+platforms and release qualification remain open.
+
 
 ## Work that remains after this handoff
 
