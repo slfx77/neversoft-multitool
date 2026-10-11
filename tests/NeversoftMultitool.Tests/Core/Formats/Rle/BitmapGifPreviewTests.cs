@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Rle;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using NeversoftMultitool.Tests.Core.Formats.Texture;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -261,6 +262,80 @@ public sealed class BitmapGifPreviewTests
         Assert.Throws<NotSupportedException>(() => BitmapGifPreview.DecodeFrame(gifName, 0, policy, token));
         Assert.Equal(2, wrongContent.OpenCount);
         Assert.Equal(2, wrongContent.DisposedStreams);
+    }
+
+    /// <summary>First-frame pixels and the optional complete census share one fully read source which the caller still owns.</summary>
+    /// <param name="seekable">Whether the original archive-style cursor exposes its extent.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadFirst_CompleteSnapshotPreservesCensusAndSourceOwnership(bool seekable)
+    {
+        var encoded = Animation();
+        var unchanged = encoded.ToArray();
+        var input = new BinkProbeTestStream(encoded, encoded.Length, maximumRead: 17, seekable: seekable);
+        using var source = new WavePassThroughTestSource("animation.GIF", () => input);
+
+        var actual = BitmapGifPreview.ReadFirst(source, new ImageFramePolicy(2, 2, 4, 48),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Result.Success, actual.Result.ErrorMessage);
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 255, 0, 0, 255 }, actual.Result.RgbaPixels);
+        var frames = Assert.IsType<ImageFrameInspection>(actual.Frames);
+        Assert.True(frames.IsComplete);
+        Assert.Equal((2, 1, 2), (frames.Width, frames.Height, frames.FrameCount));
+        Assert.Null(actual.Diagnostic);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Equal(encoded.Length, input.BytesRead);
+        Assert.InRange(input.MaximumRequested, 1, 64 * 1024);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.Equal(unchanged, encoded);
+        Array.Clear(encoded);
+        Assert.Equal(new byte[] { 255, 0, 0, 255, 255, 0, 0, 255 }, actual.Result.RgbaPixels);
+    }
+
+    /// <summary>An original GIF suffix-read error propagates before a decodable first frame or optional census can be published.</summary>
+    /// <param name="seekable">Whether the original source reports its extent.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadFirst_LateOriginalInputFaultRemainsOperational(bool seekable)
+    {
+        var expected = new IOException("Original GIF suffix failure.");
+        var input = new BinkProbeTestStream(Animation(), 8192, maximumRead: 128, seekable: seekable)
+        {
+            ReadFailure = expected,
+            FailAfterBytes = 6144
+        };
+        using var source = new WavePassThroughTestSource("animation.gif", () => input);
+
+        var actual = Assert.Throws<IOException>(() => BitmapGifPreview.ReadFirst(source,
+            new ImageFramePolicy(2, 2, 4, 48), TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.Equal(6144, input.BytesRead);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Source-close failure cannot be converted into a first-frame result or an optional GIF diagnostic.</summary>
+    [Fact]
+    public void ReadFirst_OriginalCloseFaultPrecedesCodecAndCensus()
+    {
+        var encoded = Animation();
+        var expected = new IOException("Original GIF source close failure.");
+        var input = new BinkProbeTestStream(encoded, encoded.Length) { CloseFailure = expected };
+        using var source = new WavePassThroughTestSource("animation.gif", () => input);
+
+        var actual = Assert.Throws<IOException>(() => BitmapGifPreview.ReadFirst(source,
+            new ImageFramePolicy(2, 2, 4, 48), TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.Equal(encoded.Length, input.BytesRead);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.False(source.Disposed);
     }
 
     /// <summary>Encodes two authored canvases: opaque red/red first, followed by opaque red/blue.</summary>

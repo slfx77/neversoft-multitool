@@ -425,7 +425,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                     }
                     else
                     {
-                        result = BitmapFile.Convert(BitmapConversion.ReadBytes(entry.Source, token), entry.FileName, width);
+                        result = BitmapConversion.Decode(entry.Source, entry.FileName, width, token);
                     }
                     token.ThrowIfCancellationRequested();
                     var image = result.Success ? NormalizePreview(result, token) : null;

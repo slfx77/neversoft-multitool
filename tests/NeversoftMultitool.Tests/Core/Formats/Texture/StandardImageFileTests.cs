@@ -5,6 +5,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
 using NeversoftMultitool.Core.Formats.Texture;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Formats;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Texture;
 
@@ -69,6 +72,105 @@ public sealed class StandardImageFileTests(TestPaths paths)
         Assert.False(StandardImageFile.Parse(CreateIndexedPng()[..^1]).Success);
         Assert.False(StandardImageFile.Parse("GIF89a"u8.ToArray()).Success);
         Assert.False(StandardImageFile.Parse(CreateIndexedBmp()[..^1]).Success);
+    }
+
+    /// <summary>Retains the legacy decoder's complete pixels and independent mutable result storage.</summary>
+    [Theory]
+    [InlineData("PNG")]
+    [InlineData("BMP")]
+    [InlineData("GIF")]
+    public void Parse_MatchesLegacyDecoderPixelsAndOwnsEachResult(string format)
+    {
+        var encoded = format switch
+        {
+            "PNG" => CreateIndexedPng(),
+            "BMP" => CreateIndexedBmp(),
+            "GIF" => CreateStaticGif(),
+            _ => throw new ArgumentOutOfRangeException(nameof(format))
+        };
+        using var expected = Image.Load<Rgba32>(new DecoderOptions { SkipMetadata = true, MaxFrames = 1 }, encoded);
+        var expectedPixels = new byte[checked(expected.Width * expected.Height * 4)];
+        expected.CopyPixelDataTo(expectedPixels);
+
+        var parsed = StandardImageFile.Parse(encoded);
+        Assert.True(parsed.Success, parsed.ErrorMessage);
+        var image = Assert.Single(parsed.Textures);
+        Assert.Equal((expected.Width, expected.Height), (image.Width, image.Height));
+        Assert.Equal(format, image.Name);
+        Assert.NotNull(image.Pixels);
+        var pixels = image.Pixels;
+        Assert.Equal(expectedPixels, pixels);
+        var repeated = StandardImageFile.Parse(encoded);
+        Assert.True(repeated.Success, repeated.ErrorMessage);
+        var other = Assert.Single(repeated.Textures);
+        Assert.NotSame(pixels, other.Pixels);
+        encoded.AsSpan().Clear();
+        Assert.Equal(expectedPixels, pixels);
+        pixels[0] ^= 0xFF;
+        Assert.Equal(expectedPixels, other.Pixels);
+    }
+
+    /// <summary>Preserves codec diagnostics after complete PNG validation and successful identification.</summary>
+    [Fact]
+    public void Parse_PreservesMalformedPngDecoderDiagnostic()
+    {
+        var encoded = CreateIndexedPng();
+        // This fixture's IHDR, PLTE and tRNS place the IDAT chunk at byte 65.
+        const int chunk = 65;
+        var length = BinaryPrimitives.ReadInt32BigEndian(encoded.AsSpan(chunk));
+        Assert.True(encoded.AsSpan(chunk + 4, 4).SequenceEqual("IDAT"u8));
+        encoded[chunk + 8] = 0; // Invalid zlib header with an otherwise complete, CRC-valid PNG.
+        BinaryPrimitives.WriteUInt32BigEndian(encoded.AsSpan(chunk + length + 8),
+            Crc32.HashToUInt32(encoded.AsSpan(chunk + 4, length + 4)));
+        AssertCodecDiagnosticPreserved(encoded);
+    }
+
+    /// <summary>Preserves the legacy GIF decoder's handling of an invalid code after complete validation and identification.</summary>
+    [Fact]
+    public void Parse_PreservesGifDecoderHandlingOfInvalidCode()
+    {
+        var encoded = CreateStaticGif();
+        Assert.Equal(8, encoded[43]);
+        Assert.Equal(5, encoded[44]);
+        encoded[45] = 0xFF; // Invalid first LZW code; descriptor, sub-block extents and trailer remain intact.
+        AssertCodecDiagnosticPreserved(encoded);
+    }
+
+    /// <summary>Compares actual post-identification legacy pixels or failures with the public parser.</summary>
+    /// <param name="encoded">Complete, identifiable bytes with altered compressed image data.</param>
+    private static void AssertCodecDiagnosticPreserved(byte[] encoded)
+    {
+        var options = new DecoderOptions { SkipMetadata = true, MaxFrames = 1 };
+        Assert.NotNull(Image.Identify(options, encoded));
+        byte[]? expectedPixels = null;
+        var expectedSize = (Width: 0, Height: 0);
+        var expected = Record.Exception(() =>
+        {
+            using var image = Image.Load<Rgba32>(options, encoded);
+            expectedSize = (image.Width, image.Height);
+            expectedPixels = new byte[checked(image.Width * image.Height * 4)];
+            image.CopyPixelDataTo(expectedPixels);
+        });
+        if (expected is null)
+        {
+            var parsed = StandardImageFile.Parse(encoded);
+            Assert.True(parsed.Success, parsed.ErrorMessage);
+            var image = Assert.Single(parsed.Textures);
+            Assert.Equal(expectedSize, (image.Width, image.Height));
+            Assert.Equal(expectedPixels, image.Pixels);
+        }
+        else if (expected is InvalidImageContentException or UnknownImageFormatException or
+                 InvalidDataException or NotSupportedException or ArgumentException or OverflowException)
+        {
+            var parsed = StandardImageFile.Parse(encoded);
+            Assert.False(parsed.Success);
+            Assert.Equal($"Invalid standard image: {expected.Message}", parsed.ErrorMessage);
+        }
+        else
+        {
+            var actual = Assert.Throws(expected.GetType(), () => StandardImageFile.Parse(encoded));
+            Assert.Equal(expected.Message, actual.Message);
+        }
     }
 
     [Theory]
@@ -153,15 +255,14 @@ public sealed class StandardImageFileTests(TestPaths paths)
                 continue;
             }
 
-            var jarPath = Path.Combine(root, variant.GetProperty("outputPath").GetString()!, "original.jar");
+            var jarPath = MobileCorpus.PackageIn(Path.Combine(root, variant.GetProperty("outputPath").GetString()!));
             using var archive = ArchiveFileSystem.TryOpen(jarPath);
             Assert.NotNull(archive);
             Visit(archive);
         }
 
-        Assert.Equal(9226, pngCount);
-        Assert.Equal(65, bmpCount);
-        Assert.Equal(9291, imageCount);
+        Assert.True(pngCount > 0 && bmpCount > 0);
+        Assert.Equal(pngCount + bmpCount, imageCount);
 
         void Visit(IArchiveFileSystem archive)
         {

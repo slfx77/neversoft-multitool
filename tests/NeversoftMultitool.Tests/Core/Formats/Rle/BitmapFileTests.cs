@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Rle;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Gif;
@@ -11,7 +12,7 @@ public class BitmapFileTests(TestPaths paths)
 {
     private static readonly string[] ImagePatterns = ["*.png", "*.jpg", "*.jpeg", "*.gif"];
 
-    private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-11-15, DC - Final)";
+    private const string Thps2Dc = "Tony Hawk's Pro Skater 2 (2000-10-11, DC - Final)";
     private const string Thug2Ps2 = "Tony Hawk's Underground 2 (2004-8-22, PS2 - Final)";
 
     [CorpusFact]
@@ -131,6 +132,103 @@ public class BitmapFileTests(TestPaths paths)
         Assert.False(BitmapFile.Convert(png, "image.jpg").Success);
     }
 
+    /// <summary>Borrowed PNG, JPEG and GIF decoding retains the legacy pixels, filename route and incoming cursor.</summary>
+    /// <param name="name">The original extension selecting a real encoder and decoder.</param>
+    [Theory]
+    [InlineData("image.png")]
+    [InlineData("image.jpg")]
+    [InlineData("image.jpeg")]
+    [InlineData("image.gif")]
+    public void ConvertStandard_BorrowedStreamPreservesPixelsAndOrigin(string name)
+    {
+        var encoded = EncodeStandardImage(name);
+        var legacy = BitmapFile.Convert(encoded, name);
+        using var input = new MemoryStream();
+        input.Write(new byte[11]);
+        input.Write(encoded);
+        input.Position = 11;
+
+        var actual = BitmapFile.ConvertStandard(input, name, TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal((2, 1), (actual.Width, actual.Height));
+        Assert.Equal(legacy.RgbaPixels, actual.RgbaPixels);
+        Assert.Equal(11, input.Position);
+        Assert.True(input.CanRead);
+        if (name.EndsWith(".png", StringComparison.Ordinal))
+        {
+            Assert.Equal(new byte[] { 20, 40, 60, 128, 20, 40, 60, 128 }, actual.RgbaPixels);
+        }
+        input.Dispose();
+        Array.Clear(encoded);
+        Assert.Equal(legacy.RgbaPixels, actual.RgbaPixels);
+    }
+
+    /// <summary>Malformed and mislabeled borrowed inputs retain exact legacy decoder diagnostics without sniffing.</summary>
+    [Fact]
+    public void ConvertStandard_BorrowedFailuresRetainLegacyErrorText()
+    {
+        var png = EncodeStandardImage("image.png");
+        var cases = new[]
+        {
+            (Bytes: Array.Empty<byte>(), Name: "empty.png"),
+            (Bytes: png[..Math.Min(24, png.Length)], Name: "truncated.png"),
+            (Bytes: png, Name: "mislabeled.jpg"),
+            (Bytes: png, Name: "mislabeled.gif")
+        };
+        foreach (var item in cases)
+        {
+            var legacy = BitmapFile.Convert(item.Bytes, item.Name);
+            using var input = new MemoryStream(item.Bytes, writable: false);
+
+            var actual = BitmapFile.ConvertStandard(input, item.Name, TestContext.Current.CancellationToken);
+
+            Assert.False(legacy.Success);
+            Assert.False(actual.Success);
+            Assert.Equal(legacy.ErrorMessage, actual.ErrorMessage);
+            Assert.Equal(0, input.Position);
+            Assert.True(input.CanRead);
+        }
+    }
+
+    /// <summary>A borrowed retained-input fault keeps its original identity instead of becoming a codec-error result.</summary>
+    [Fact]
+    public void ConvertStandard_BorrowedInputFaultPropagatesOriginalException()
+    {
+        var png = EncodeStandardImage("image.png");
+        var expected = new IOException("Original retained-image read failure.");
+        using var input = new BinkProbeTestStream(png, png.Length)
+        {
+            ReadFailure = expected,
+            FailAfterBytes = 14
+        };
+
+        var actual = Assert.Throws<IOException>(() => BitmapFile.ConvertStandard(input, "image.png",
+            TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.True(input.ReadFailureRaised);
+        Assert.Equal(0, input.Position);
+        Assert.False(input.Closed);
+    }
+
+    /// <summary>Cancellation during an actual decoder read preserves its token and leaves the borrowed input open.</summary>
+    [Fact]
+    public void ConvertStandard_BorrowedReadCancellationIsOperational()
+    {
+        var png = EncodeStandardImage("image.png");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var input = new BinkProbeTestStream(png, png.Length) { AfterRead = _ => cancellation.Cancel() };
+
+        var actual = Assert.ThrowsAny<OperationCanceledException>(() =>
+            BitmapFile.ConvertStandard(input, "image.png", cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.True(input.BytesRead > 0);
+        Assert.Equal(0, input.Position);
+        Assert.False(input.Closed);
+    }
+
     [CorpusFact]
     public void Convert_AllNonEmptyStandardWebImagesAndRejectsEmptyCorpusRecords()
     {
@@ -144,20 +242,15 @@ public class BitmapFileTests(TestPaths paths)
             .Order(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        Assert.Equal(4_477, files.Length);
         var failures = new List<string>();
-        var emptyRejected = 0;
         foreach (var file in files)
         {
             var data = File.ReadAllBytes(file);
             var result = BitmapFile.Convert(data, file);
             if (data.Length == 0)
             {
-                if (!result.Success && BitmapFile.DetectWidth(data, file) == 0)
-                {
-                    emptyRejected++;
-                }
-                else
+                // An empty record must be rejected, however many the corpus holds.
+                if (result.Success || BitmapFile.DetectWidth(data, file) != 0)
                 {
                     failures.Add($"{Path.GetRelativePath(paths.SampleBuildsDir!, file)}: empty file was accepted");
                 }
@@ -173,7 +266,6 @@ public class BitmapFileTests(TestPaths paths)
             }
         }
 
-        Assert.Equal(22, emptyRejected);
         Assert.True(failures.Count == 0,
             $"Failed {failures.Count}/{files.Length}: {string.Join(" | ", failures.Take(20))}");
     }

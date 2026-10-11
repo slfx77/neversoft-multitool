@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.Audio;
 using SixLabors.ImageSharp;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
@@ -8,21 +9,22 @@ namespace NeversoftMultitool.Core.Formats.Rle;
 /// <summary>Adapts existing GIF first-frame behavior to optional bounded Shared frame inspection.</summary>
 /// <remarks>
 /// The caller retains the original source owner and serializes these synchronous calls on its existing worker.
-/// Every request owns and closes its source cursor. First-frame preparation retains the existing complete encoded
-/// read and decoder; indexed decoding bounds the encoded extent before reading a seekable cursor directly,
+/// Every request owns and closes its source cursor. First-frame preparation snapshots and closes the complete
+/// original input before the exact existing GIF decoder and optional census borrow those stable bytes. Indexed
+/// decoding bounds the encoded extent before reading a seekable cursor directly,
 /// or buffers a nonseekable cursor within a separate encoded-byte limit. No source owner, playback clock,
 /// frame cache or export behavior is introduced.
 /// </remarks>
 internal static class BitmapGifPreview
 {
     /// <summary>Bounds optional frame prefixes to 256 choices and 256 MiB of decoded prefix, scratch and result pixels.</summary>
-    /// <remarks>Codec workspace and encoded buffers are additional; this does not limit the legacy first frame.</remarks>
+    /// <remarks>Codec workspace and optional indexed encoded buffers are additional; this does not limit the legacy first frame.</remarks>
     internal static ImageFramePolicy DefaultPolicy { get; } = new(Array.MaxLength / 4, int.MaxValue, 256, 256L * 1024 * 1024);
 
     /// <summary>Limits optional indexed requests to 64 MiB of encoded GIF input, independently of the decoded-pixel policy.</summary>
     internal const int DefaultMaximumEncodedBytes = 64 * 1024 * 1024;
 
-    /// <summary>Reads one captured GIF for the original decoder and discovers optional frames from those same bytes.</summary>
+    /// <summary>Snapshots one complete captured GIF for the original decoder and optional census over those same bytes.</summary>
     /// <param name="source">Original GIF occurrence whose external owner remains alive through the call.</param>
     /// <param name="policy">Limits optional frame discovery without changing ordinary first-frame admission.</param>
     /// <param name="token">Cancels the source read, optional census and publication of completed results.</param>
@@ -39,30 +41,50 @@ internal static class BitmapGifPreview
         ValidateRequest(source, policy, token);
         ArgumentOutOfRangeException.ThrowIfNegative(maximumEncodedBytes);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumEncodedBytes, Array.MaxLength);
-        var data = BitmapConversion.ReadBytes(source, token);
-        var result = BitmapFile.Convert(data, source.EntryName);
-        token.ThrowIfCancellationRequested();
-        if (!result.Success)
+        return BitmapConversion.ReadStandardInput(source, input =>
         {
-            return (result, null, null);
-        }
-        if (data.Length > maximumEncodedBytes)
-        {
-            return (result, null, "The encoded GIF exceeds the optional frame input byte budget.");
-        }
+            var result = BitmapFile.ConvertStandard(input, source.EntryName, token);
+            token.ThrowIfCancellationRequested();
+            if (!result.Success)
+            {
+                return (result, (ImageFrameInspection?)null, (string?)null);
+            }
+            if (input.Length > maximumEncodedBytes)
+            {
+                return (result, (ImageFrameInspection?)null,
+                    "The encoded GIF exceeds the optional frame input byte budget.");
+            }
 
-        try
-        {
-            using var input = new MemoryStream(data, writable: false);
-            var frames = ImageFrameDecoder.InspectFrames(input, policy, token);
-            token.ThrowIfCancellationRequested();
-            return (result, frames, frames.Diagnostic);
-        }
-        catch (Exception error) when (error is IOException or InvalidDataException or NotSupportedException or ImageFormatException)
-        {
-            token.ThrowIfCancellationRequested();
-            return (result, null, error.Message);
-        }
+            using var observed = new AudioSourceReadStream(input, allowSeek: true);
+            try
+            {
+                var frames = ImageFrameDecoder.InspectFrames(observed, policy, token);
+                observed.ThrowIfSourceFailed();
+                token.ThrowIfCancellationRequested();
+                return (result, (ImageFrameInspection?)frames, frames.Diagnostic);
+            }
+            catch (Exception error)
+            {
+                try
+                {
+                    observed.ThrowIfSourceFailed();
+                }
+                catch (Exception inputFailure)
+                {
+                    if (!ReferenceEquals(inputFailure, error))
+                    {
+                        inputFailure.Data["BitmapGifPreview.InspectionFailure"] = error;
+                    }
+                    throw;
+                }
+                token.ThrowIfCancellationRequested();
+                if (error is IOException or InvalidDataException or NotSupportedException or ImageFormatException)
+                {
+                    return (result, (ImageFrameInspection?)null, error.Message);
+                }
+                throw;
+            }
+        }, token);
     }
 
     /// <summary>Decodes an explicit GIF frame through Shared using one owned source cursor.</summary>
