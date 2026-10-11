@@ -19,7 +19,14 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
     private readonly NativeSceneInspectionControls _inspection = new();
     private readonly Action<NativeSceneInspectionSnapshot> _navigateSource;
     private object? _identity;
+    private long _revision;
     private bool _adopting;
+    private bool _adopted;
+    private CancellationToken _sourceCancellation;
+    private NativeSceneCameraInput? _inspectionCamera;
+    private long _inspectionRequest;
+    private long _inspectionCameraBinding;
+    private bool _refreshingInspection;
     private CameraNavigationState? _pendingCamera;
     private bool _disposed;
     private bool _retired;
@@ -69,23 +76,44 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
     internal CameraNavigationState? CaptureCamera() => _presenter.CaptureCamera();
 
     /// <summary>Loads the admitted source through Shared's world composer without GLB transcoding.</summary>
+    /// <param name="source">The caller-retained placed source.</param>
+    /// <param name="identity">The exact preview request identity.</param>
+    /// <param name="camera">An optional same-source camera to restore after readiness.</param>
+    /// <param name="cancellationToken">The admitted source lifetime.</param>
     /// <returns>True after geometry is prepared and bound; the first presented frame follows asynchronously.</returns>
     internal async Task<bool> TryShowAsync(DdmWorldDocumentSource source, object identity,
         CameraNavigationState? camera, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        var revision = ++_revision;
         _identity = identity;
         _pendingCamera = camera;
+        _sourceCancellation = cancellationToken;
         _adopting = true;
+        _adopted = false;
         try
         {
+            ClearInspectionBinding();
+            if (!IsCurrentRequest(revision, identity))
+            {
+                return false;
+            }
             var scene = await source.LoadSceneAsync(source.DefaultEntry, cancellationToken);
-            if (scene is null)
+            if (scene is null || !IsCurrentRequest(revision, identity))
             {
                 return false;
             }
             SetVisible(true);
-            if (!await _presenter.SetPresentationAsync(scene, cancellationToken))
+            if (!IsCurrentRequest(revision, identity))
+            {
+                return false;
+            }
+            var shown = await _presenter.SetPresentationAsync(scene, cancellationToken);
+            if (!IsCurrentRequest(revision, identity))
+            {
+                return false;
+            }
+            if (!shown)
             {
                 if (_presenter.Failure is { } failure)
                 {
@@ -94,24 +122,39 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
                 return false;
             }
             cancellationToken.ThrowIfCancellationRequested();
-            _inspection.Bind(View, _navigateSource, cancellationToken);
+            _adopted = true;
             ApplyPendingCamera();
-            return true;
+            RefreshInspectionBinding();
+            cancellationToken.ThrowIfCancellationRequested();
+            return IsCurrentRequest(revision, identity);
         }
-        finally { _adopting = false; }
+        finally
+        {
+            if (revision == _revision)
+            {
+                _adopting = false;
+            }
+        }
     }
 
     /// <summary>Revokes inspection before draining native work; the caller releases source ownership afterward.</summary>
     internal async Task ClearAsync()
     {
+        var revision = ++_revision;
         _identity = null;
         _pendingCamera = null;
-        if (!_disposed)
+        _adopted = false;
+        _sourceCancellation = default;
+        ClearInspectionBinding();
+        if (revision != _revision)
         {
-            _inspection.ClearBinding();
+            return;
         }
         SetVisible(false);
-        await _presenter.ClearAsync();
+        if (revision == _revision)
+        {
+            await _presenter.ClearAsync();
+        }
     }
 
     /// <summary>Stops hidden rendering while retaining the loaded source, camera and selection.</summary>
@@ -135,10 +178,15 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
         {
             return;
         }
+        ++_revision;
         _identity = null;
+        _pendingCamera = null;
+        _adopted = false;
+        _sourceCancellation = default;
         if (!_disposed)
         {
             _disposed = true;
+            ClearInspectionBinding();
             _presenter.StateChanged -= OnStateChanged;
             _inspection.Dispose();
             SetVisible(false);
@@ -152,7 +200,8 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
     /// <summary>Restores the same-source camera only after the existing camera controller accepts commands.</summary>
     private void ApplyPendingCamera()
     {
-        if (_disposed || !_presenter.IsReady || _pendingCamera is not { } camera)
+        if (_disposed || !_adopted || _sourceCancellation.IsCancellationRequested ||
+            !_presenter.IsReady || _pendingCamera is not { } camera)
         {
             return;
         }
@@ -160,11 +209,99 @@ internal sealed class NativeLevelPreview : IAsyncDisposable
         _presenter.TryApplyCamera(camera);
     }
 
+    /// <summary>Checks a reserved source operation after native callbacks or asynchronous scene preparation.</summary>
+    /// <param name="revision">The operation's replacement revision.</param>
+    /// <param name="identity">The original request identity.</param>
+    /// <returns>Whether the same request still owns this adapter.</returns>
+    private bool IsCurrentRequest(long revision, object identity) =>
+        !_disposed && revision == _revision && ReferenceEquals(_identity, identity);
+
+    /// <summary>Revokes borrowed inspection commands without changing camera, scene or selection ownership.</summary>
+    private void ClearInspectionBinding()
+    {
+        _inspectionCamera = null;
+        _inspectionRequest = 0;
+        _inspectionCameraBinding = 0;
+        if (!_disposed)
+        {
+            _inspection.ClearBinding();
+        }
+    }
+
+    /// <summary>Rebinds only a changed request or camera binding, rechecking after reentrant native notifications.</summary>
+    private void RefreshInspectionBinding()
+    {
+        if (_refreshingInspection)
+        {
+            return;
+        }
+        _refreshingInspection = true;
+        try
+        {
+            while (!_disposed)
+            {
+                var state = View.Snapshot;
+                var camera = _presenter.CameraInput;
+                if (!_adopted || _identity is not { } identity || _sourceCancellation.IsCancellationRequested ||
+                    !state.IsSourceCurrent || state.Document is null || camera is null)
+                {
+                    if (_inspectionCamera is not null)
+                    {
+                        ClearInspectionBinding();
+                        continue;
+                    }
+                    return;
+                }
+                var revision = _revision;
+                var binding = camera.BindingIdentity;
+                if (_inspectionRequest == state.RequestIdentity && ReferenceEquals(_inspectionCamera, camera) &&
+                    _inspectionCameraBinding == binding)
+                {
+                    return;
+                }
+                try
+                {
+                    _inspection.Bind(View, _navigateSource, camera, _sourceCancellation);
+                }
+                catch (Exception error) when ((error is OperationCanceledException or InvalidOperationException) &&
+                                             !IsInspectionCurrent(revision, identity, state.RequestIdentity, camera, binding))
+                {
+                    ClearInspectionBinding();
+                    continue;
+                }
+                if (!IsInspectionCurrent(revision, identity, state.RequestIdentity, camera, binding))
+                {
+                    ClearInspectionBinding();
+                    continue;
+                }
+                _inspectionRequest = state.RequestIdentity;
+                _inspectionCamera = camera;
+                _inspectionCameraBinding = binding;
+                return;
+            }
+        }
+        finally { _refreshingInspection = false; }
+    }
+
+    /// <summary>Rejects a binding displaced while inspection controls were publishing native state.</summary>
+    /// <param name="revision">The original source revision.</param>
+    /// <param name="identity">The original request identity.</param>
+    /// <param name="request">The native view's adopted request.</param>
+    /// <param name="camera">The borrowed camera owner.</param>
+    /// <param name="binding">The exact camera binding observed before publication.</param>
+    /// <returns>Whether scene and camera still belong to the same admitted source.</returns>
+    private bool IsInspectionCurrent(long revision, object identity, long request,
+        NativeSceneCameraInput camera, long binding) =>
+        IsCurrentRequest(revision, identity) && _adopted && !_sourceCancellation.IsCancellationRequested &&
+        View.Snapshot is { IsSourceCurrent: true } state && state.RequestIdentity == request &&
+        ReferenceEquals(_presenter.CameraInput, camera) && camera.BindingIdentity == binding;
+
     /// <summary>Reports a deferred native failure under the exact adopted request identity.</summary>
     private void OnStateChanged(object? sender, EventArgs args)
     {
         ApplyPendingCamera();
-        if (!_disposed && !_adopting && _identity is { } identity && _presenter.Failure is { } failure)
+        RefreshInspectionBinding();
+        if (!_disposed && !_adopting && _adopted && _identity is { } identity && _presenter.Failure is { } failure)
         {
             PresentationFailed?.Invoke(identity, failure);
         }
