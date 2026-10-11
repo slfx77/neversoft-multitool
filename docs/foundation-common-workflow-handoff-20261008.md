@@ -8,6 +8,15 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**KAT raw source conversion (October 10):** NMT `6c7c9155`, exact clean Shared `00a36cff` unchanged.
+Unprepared KAT conversion and raw nonphysical GUI banks without cue sheets reuse one Shared
+encoded snapshot, closing original input before existing parsing/output. Public/prepared/physical
+routes, cue-sheet exports and single-sample previews remain. Full portable929/0, App-only Windows335/0
+and37 focused passes (14 new); four committed/built files, six unchanged Shared references and zero
+scoped findings. Earlier WAVs survive later failure/cancel. Per-entry/PCM/table allocations, actual
+GUI/archive/oversized-entry, malformed-source/storage/corpus and wider acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-kat-source-conversion-20261010.json).
+
 **Unprepared ADX source conversion (October 10):** NMT `84942fb8`, unchanged exact Shared `00a36cff`. One bounded owning snapshot completes and closes original input before existing ADX decoding/WAV output. Public/prepared/same-stem physical routes and decoded PCM arrays remain; new cancellation reaches decoding. Full portable929/0, App-only Windows335/0 and all31 focused passes; four built/committed sources, six unchanged Shared references and zero scoped findings. Actual archive/oversized-entry, malformed-source compatibility, OS storage, native/corpus/benchmark and full-program acceptance remain open. [Evidence](../../Multitool.Shared/docs/validation/nmt-adx-source-conversion-20261010.json).
 
 **Placed-DDM companion textures (October 10):** NMT `637120b7`, unchanged exact Shared `00a36cff`. Existing Shared snapshots retain the encoded companion while only requested first-wins texture arrays materialize; original catalog/read order, source-close precedence, companion identity and material/geometry behavior remain. Full portable930/0, final App-only Windows335/0 and 66 focused passes; six unchanged Shared references and zero introduced final scoped findings. Ordinary DDM stays eager; native/private-corpus/storage/benchmark and full-program acceptance remain open. [Evidence](../../Multitool.Shared/docs/validation/nmt-placed-ddx-snapshot-20261010.json).
