@@ -629,6 +629,27 @@ public static class Vid1AudioExtractor
         return true;
     }
 
+    /// <summary>Validates every language and retains only its headers and exact packet count for later streaming.</summary>
+    /// <param name="input">Borrowed readable seekable source, protected against changes through playback and replay.</param>
+    /// <param name="tracks">Original AUDH order with empty audio-payload lists, or an empty result on malformed input.</param>
+    /// <param name="error">The existing container diagnostic on failure.</param>
+    /// <param name="cancellationToken">Cancels bounded header and packet-boundary scanning.</param>
+    /// <returns>Whether every original track has valid framing and at least one packet.</returns>
+    /// <remarks>The returned headers borrow their association with this exact immutable source. Keep both alive
+    /// until all Ogg producers retire; this method neither acquires ownership nor buffers compressed audio.</remarks>
+    internal static bool TryReadTrackMetadata(Stream input, out IReadOnlyList<Vid1AudioTrack> tracks,
+        out string error, CancellationToken cancellationToken = default)
+    {
+        tracks = [];
+        if (!TryScanVid1(input, out var parsed, out error, cancellationToken: cancellationToken))
+        {
+            return false;
+        }
+
+        tracks = parsed.AsReadOnly();
+        return true;
+    }
+
     private static Vid1AudioProbeResult CreateProbe(Vid1AudioTrack track, int trackCount)
     {
         return new Vid1AudioProbeResult(
@@ -1302,6 +1323,35 @@ public static class Vid1AudioExtractor
         }
     }
 
+    /// <summary>Publishes validated Ogg headers immediately, then streams the selected language's original packets.</summary>
+    /// <param name="input">The same protected seekable source used for the completed metadata scan.</param>
+    /// <param name="track">Headers and packet count returned by TryReadTrackMetadata, retained unchanged for replay.</param>
+    /// <param name="output">Borrowed destination; each complete page is written before the next payload is read.</param>
+    /// <param name="error">The existing parser or writer diagnostic on failure.</param>
+    /// <param name="cancellationToken">Cancels before output and between bounded packet reads.</param>
+    /// <returns>Whether the original track was completely written without repeating its metadata-only scan.</returns>
+    /// <remarks>The caller retains source ownership through producer completion. The packet pass still validates
+    /// every language's framing; initial admission must have validated the complete source before calling this overload.</remarks>
+    internal static bool TryWriteOggStream(Stream input, Vid1AudioTrack track, Stream output, out string error,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            ArgumentNullException.ThrowIfNull(track);
+            return TryWriteOggTrack(input, track, output, out error, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            error = "Cancelled";
+            return false;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
     /// <summary>Writes a previously validated track, rereading only the selected language's bounded audio payloads.</summary>
     /// <param name="input">The retained readable seekable source.</param>
     /// <param name="track">Metadata and count from the initial complete validation scan.</param>
@@ -1498,8 +1548,37 @@ public static class Vid1AudioExtractor
     /// <param name="inputOwner">Retains the protected input handle; a separate lease transfers to every process.</param>
     /// <param name="cancellationToken">The current decoder lifetime, retained until ordered retirement.</param>
     /// <returns>A borrowed output whose EOF includes successful process completion, and its retryable owner.</returns>
-    internal static async Task<(Stream Output, IAsyncDisposable Owner)> OpenPcm16StreamAsync(Stream input,
+    internal static Task<(Stream Output, IAsyncDisposable Owner)> OpenPcm16StreamAsync(Stream input,
         int trackIndex, string ffmpeg, MediaInputOwner inputOwner, CancellationToken cancellationToken)
+    {
+        return OpenPcm16StreamCoreAsync(input, trackIndex, null, ffmpeg, inputOwner, cancellationToken);
+    }
+
+    /// <summary>Starts bounded PCM from previously validated headers without rescanning the container before Ogg output.</summary>
+    /// <param name="input">The same retained seekable VID1 cursor, used exclusively until this process retires.</param>
+    /// <param name="track">Unchanged headers and packet count from complete validation of this protected source.</param>
+    /// <param name="ffmpeg">The resolved decoder executable.</param>
+    /// <param name="inputOwner">Protects the original handle; a separate lease transfers to each initial or replay process.</param>
+    /// <param name="cancellationToken">The current decoder lifetime, retained until ordered retirement.</param>
+    /// <returns>Borrowed PCM16 stdout whose verified EOF includes successful process completion, and its retryable owner.</returns>
+    internal static Task<(Stream Output, IAsyncDisposable Owner)> OpenPcm16StreamAsync(Stream input,
+        Vid1AudioTrack track, string ffmpeg, MediaInputOwner inputOwner, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        return OpenPcm16StreamCoreAsync(input, track.TrackIndex, track, ffmpeg, inputOwner, cancellationToken);
+    }
+
+    /// <summary>Retains the existing process, backpressure and cleanup policy for indexed or validated-metadata inputs.</summary>
+    /// <param name="input">Borrowed seekable cursor protected by inputOwner until the producer and process drain.</param>
+    /// <param name="trackIndex">Original language ordinal for the compatibility path.</param>
+    /// <param name="track">Validated headers for immediate output, or null to retain the original complete validation scan.</param>
+    /// <param name="ffmpeg">The resolved executable without changed decoder arguments.</param>
+    /// <param name="inputOwner">Provides the independent lease transferred to the existing Shared process owner.</param>
+    /// <param name="cancellationToken">Cancels producer, decoder output and ordered retirement.</param>
+    /// <returns>The unchanged borrowed PCM stream and retryable process owner.</returns>
+    private static async Task<(Stream Output, IAsyncDisposable Owner)> OpenPcm16StreamCoreAsync(Stream input,
+        int trackIndex, Vid1AudioTrack? track, string ffmpeg, MediaInputOwner inputOwner,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(inputOwner);
@@ -1524,7 +1603,10 @@ public static class Vid1AudioExtractor
         {
             var process = await StreamingMediaProcess.StartAsync(startInfo, (output, token) =>
             {
-                var written = TryWriteOggStream(input, trackIndex, output, out var error, token);
+                string error;
+                var written = track is null
+                    ? TryWriteOggStream(input, trackIndex, output, out error, token)
+                    : TryWriteOggStream(input, track, output, out error, token);
                 token.ThrowIfCancellationRequested();
                 if (!written)
                 {

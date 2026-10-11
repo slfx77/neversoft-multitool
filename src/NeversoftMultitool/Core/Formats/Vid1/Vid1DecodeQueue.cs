@@ -42,7 +42,7 @@ internal sealed class Vid1DecodeQueue : IAsyncDisposable
     /// <param name="frameRate">The existing decoder's positive frame rate.</param>
     /// <param name="decode">Writes one BGRA frame; false retains the legacy last-good-frame recovery policy.</param>
     /// <param name="seek">Resets interrupted codec state and returns the actual resumed presentation ordinal.</param>
-    /// <param name="timeProvider">Clock for the six-frame or 500 ms readiness gate.</param>
+    /// <param name="timeProvider">Clock for the six-frame, full reduced queue or 500 ms readiness gate.</param>
     /// <param name="maximumBufferBytes">Total output-pool and last-good pixel budget; codec reference planes are separate.</param>
     internal Vid1DecodeQueue(int width, int height, int frameCount, double frameRate,
         Func<Memory<byte>, CancellationToken, bool> decode, Func<int, CancellationToken, int> seek,
@@ -96,7 +96,7 @@ internal sealed class Vid1DecodeQueue : IAsyncDisposable
         return (int)bytes;
     }
 
-    /// <summary>Waits for six queued frames, codec EOF, or the existing 500 ms readiness timeout.</summary>
+    /// <summary>Waits for six frames or a full reduced queue, codec EOF, or the existing 500 ms readiness timeout.</summary>
     /// <param name="cancellationToken">Cancels and drains decode-ahead before returning cancellation.</param>
     internal async Task PrimeAsync(CancellationToken cancellationToken = default)
     {
@@ -158,7 +158,7 @@ internal sealed class Vid1DecodeQueue : IAsyncDisposable
         }
     }
 
-    /// <summary>Drains old work, discards old slots and waits for the actual seek plus its six-frame/500 ms gate.</summary>
+    /// <summary>Drains old work, discards old slots and waits for the actual seek plus its capacity-aware readiness gate.</summary>
     /// <param name="target">The clamped presentation ordinal to resume.</param>
     /// <param name="cancellationToken">Cancels replay and drains the worker before completion.</param>
     /// <returns>The provider's actual resumed ordinal.</returns>
@@ -400,7 +400,7 @@ internal sealed class Vid1DecodeQueue : IAsyncDisposable
                     cancellationToken.ThrowIfCancellationRequested();
                     ObjectDisposedException.ThrowIf(_disposed, this);
                     ThrowWorkerFailure();
-                    if (_frames.Count >= 6 || _ended || timeout.IsCompleted)
+                    if (_frames.Count >= Math.Min(6, QueueCapacity) || _ended || timeout.IsCompleted)
                     {
                         return;
                     }

@@ -59,7 +59,7 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
             if (prepared.Audio is { } audio)
             {
                 await audio.PrepareAsync(token => Vid1AudioExtractor.OpenPcm16StreamAsync(
-                    stream, 0, prepared.Ffmpeg!, sourceOwner, token), cancellationToken).ConfigureAwait(false);
+                    stream, prepared.AudioTrack!, prepared.Ffmpeg!, sourceOwner, token), cancellationToken).ConfigureAwait(false);
             }
             await decoder.PrimeAsync(cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
@@ -92,18 +92,20 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
     /// <param name="audioCursor">Original file cursor used for metadata and first-track streaming, independent of video reads.</param>
     /// <param name="sourceOwner">The protected read handle borrowed for metadata and transferred after construction succeeds.</param>
     /// <param name="cancellationToken">Cancels metadata scanning and executable discovery.</param>
-    /// <returns>The owning decoder and optional unprepared audio source with its resolved decoder executable.</returns>
-    private async Task<(Vid1DecodedMediaDecoder Decoder, Vid1PreparedAudio? Audio, string? Ffmpeg)> CreateAsync(
+    /// <returns>The owning decoder, optional unprepared audio source, executable and retained first-track metadata.
+    /// Complete audio validation precedes process creation; its unchanged headers are reused over the same protected cursor.</returns>
+    private async Task<(Vid1DecodedMediaDecoder Decoder, Vid1PreparedAudio? Audio, string? Ffmpeg,
+        Vid1AudioExtractor.Vid1AudioTrack? AudioTrack)> CreateAsync(
         MediaDecoderInput input, Stream videoCursor, FileStream audioCursor, IAsyncDisposable sourceOwner,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var video = Vid1VideoStream.Open(videoCursor, input.OriginalFileName, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        IReadOnlyList<Vid1AudioExtractor.Vid1AudioProbeResult> audioTracks = [];
+        IReadOnlyList<Vid1AudioExtractor.Vid1AudioTrack> audioTracks = [];
         var audioError = string.Empty;
         if (video.HasAudio &&
-            !Vid1AudioExtractor.TryProbeTracks(audioCursor, out audioTracks, out audioError, cancellationToken))
+            !Vid1AudioExtractor.TryReadTrackMetadata(audioCursor, out audioTracks, out audioError, cancellationToken))
         {
             throw new InvalidDataException(audioError);
         }
@@ -134,7 +136,8 @@ internal sealed class Vid1MediaDecoderProvider : IMediaDecoderProvider
         }
         try
         {
-            return (new Vid1DecodedMediaDecoder(video, audio, unavailable, sourceOwner, _options), audio, ffmpeg);
+            return (new Vid1DecodedMediaDecoder(video, audio, unavailable, sourceOwner, _options), audio, ffmpeg,
+                audio is null ? null : audioTracks[0]);
         }
         catch
         {

@@ -100,6 +100,65 @@ public sealed class Vid1DecodeQueueTests
         Assert.Equal(0, clock.GetTimestamp());
     }
 
+    /// <summary>A full reduced queue admits initial playback and seeking without waiting for an unreachable sixth frame.</summary>
+    /// <param name="capacity">The admitted one- or four-frame pool.</param>
+    /// <param name="seek">Whether readiness follows a fresh seek instead of initial playback.</param>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(4, false)]
+    [InlineData(1, true)]
+    [InlineData(4, true)]
+    public async Task FullReducedQueueAdmitsPlaybackAndSeekWithoutElapsedTime(int capacity, bool seek)
+    {
+        using var watchdog = CreateWatchdog();
+        var token = watchdog.Token;
+        using var releaseLast = new ManualResetEventSlim();
+        var lastEntered = NewSignal();
+        var clock = new Vid1QueueTestClock();
+        var target = seek ? 8 : 0;
+        var next = 0;
+        await using var queue = new Vid1DecodeQueue(2, 1, 20, 25,
+            (pixels, cancellationToken) =>
+            {
+                var ordinal = next++;
+                if (ordinal == target + capacity - 1)
+                {
+                    lastEntered.TrySetResult();
+                    releaseLast.Wait(cancellationToken);
+                }
+                FillBgra(pixels, ordinal);
+                return true;
+            }, (ordinal, _) => next = ordinal, clock, (capacity + 1L) * 8);
+
+        Task<int>? seeking = null;
+        Task readiness;
+        if (seek)
+        {
+            seeking = queue.SeekAsync(target, token);
+            readiness = seeking;
+        }
+        else
+        {
+            readiness = queue.PrimeAsync(token);
+        }
+        await lastEntered.Task.WaitAsync(token);
+        Assert.Equal(capacity - 1, queue.QueuedFrameCount);
+        Assert.False(readiness.IsCompleted);
+        releaseLast.Set();
+        await readiness.WaitAsync(token);
+        if (seeking is not null)
+        {
+            Assert.Equal(target, await seeking);
+        }
+        Assert.Equal(capacity, queue.QueuedFrameCount);
+        Assert.Equal(0, clock.GetTimestamp());
+        Assert.Equal((capacity + 1L) * 8, queue.AllocatedPixelBytes);
+        var frame = Assert.IsType<VideoFrame>(await queue.ReadAsync(token));
+        AssertPixels(frame, target);
+        Assert.Equal(TimeSpan.FromSeconds(target / 25d), frame.Timestamp);
+        Assert.Equal(TimeSpan.FromSeconds(1d / 25), frame.Duration);
+    }
+
     /// <summary>A blocked first decode cannot keep the startup deferral open beyond the manual 500 ms deadline.</summary>
     [Fact]
     public async Task PrimeTimesOutAtExactlyFiveHundredMilliseconds()
