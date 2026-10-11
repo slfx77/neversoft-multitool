@@ -1,6 +1,19 @@
 # Neversoft common-workflow handoff
 
-**Bitmap/Texture workspace checkpoint (October 10):** NMT `b0ee2a90` adopts the
+**Scripts workspace checkpoint (October 10):** NMT `2bfc4082` adopts the existing
+pinned Shared BrowserWorkspace. All 20 original named controls, file/node/property content,
+1*/1*/1.2* widths, minima and both splitter IDs remain. The node toolbar stays in the
+noncollapsible center; file and property panels use Shared collapse, cards and splitters.
+Source, focus, reference and export owners remain. Borrowed localization updates the layout;
+independent retirement retains its first terminal cleanup failure across retries.
+App-only Release Full Windows passes with 335 warnings/0 errors, two fixed sources,
+six unchanged references and zero scoped or introduced warning signatures. Scoped WinUI
+review found no introduced blocker. Exact clean Shared `8719c12c` stays.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-shared-script-layout-20261010.json). Native layout/keyboard/focus/source/reference/export/language
+interaction remains open. Next: finish window-scoped picker adoption; preserve independent
+recovery inputs. Deferred AWE and full M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
+
+**Earlier Bitmap/Texture workspace checkpoint (October 10):** NMT `b0ee2a90` adopts the
 existing pinned Shared BrowserWorkspace. All 40 original named controls/body content,
 Bitmap's 1*/2* and Texture's 1*/1* widths, minima and splitter identities remain.
 Image frame/mip/channel/zoom/filter controls, scanning overlays, manual-width options and
@@ -11,8 +24,7 @@ six unchanged references and zero scoped or introduced warning signatures. Scope
 review found no introduced blocker. Exact clean Shared `8719c12c` stays.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-shared-image-layout-20261010.json).
 Native collapse/resize/keyboard/focus/source/image/language checks remain open.
-Next: Scripts workspace; a checked, unapplied two-file patch is ready. It retains the
-central node-list toolbar and all 20 original named controls without editing application source. Deferred AWE and full M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
+Scripts adoption is recorded above; native acceptance and the full program remain open.
 
 **Earlier Audio/Video workspace checkpoint (October 10):** NMT `655adbbc` adopts the
 existing pinned Shared BrowserWorkspace in both media panes. All 45 existing named body
