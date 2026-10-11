@@ -52,8 +52,23 @@ Blender smoke skipped. Thirteen actual Khronos validations report zero issues.
 The unchanged 217-clip sweep was not repeated. The current receipt records final
 builds and exact source; this is not a native or animated-conversion parity claim.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-gba-retained-cli-20261011.json).
-Remaining common CLI routes that use ExportFiles retain their existing failure
-policy; their partial-output reporting is the next bounded adapter candidate.
+Seven sibling CLI commands now reuse the same reporter through the existing
+ExportFiles loop. Mixed and duplicate-stem batches retain confirmed relative
+outputs, continue after individual failures and preserve original counts, errors,
+options and exits. Cancellation retains prior outputs and propagates its token.
+Eight added cases and a repaired positive PSX fixture yield 58 affected passes,
+with one existing unconfigured Blender smoke skipped. Nineteen actual GLBs pass
+Khronos validation with zero issues. The positive fixture uses the existing valid
+layout instead of NOPE; original success assertions remain, and a separate
+malformed-layout rejection test passes. Production readers and the unchanged
+worldzone regression are preserved. Eight initial test I/O analyzer findings are
+fixed; final test-only620/0 and App-only Windows333/0 builds introduce none.
+Production inputs are unchanged from the passing Full portable build; all18
+previously qualified references remain fixed. This is not clean recursive,
+Linux, GUI or publish acceptance.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-mesh-batch-retained-20261011.json).
+Specialized DDM, PSP archive and worldzone export loops still need this observer;
+those are the next related adapter slice. All broader acceptance remains open.
 
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.

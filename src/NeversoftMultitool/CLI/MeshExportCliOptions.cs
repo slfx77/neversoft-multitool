@@ -51,6 +51,27 @@ internal static class MeshExportCliOptions
         }
     }
 
+    /// <summary>Exports each planned input, continuing after failures and reporting confirmed outputs retained by partial exports.</summary>
+    /// <param name="files">Original input files in processing order.</param>
+    /// <param name="output">Root destination directory.</param>
+    /// <param name="sourceKind">Game model family shared by the inputs.</param>
+    /// <param name="format">Selected output writers.</param>
+    /// <param name="blenderHelperPath">Optional explicitly selected Blender helper.</param>
+    /// <param name="verbose">Whether to report complete per-file export results.</param>
+    /// <param name="cancellationToken">Original processing token, propagated on cancellation.</param>
+    /// <param name="outputStem">Optional original import stem resolver for companion lookup and output planning.</param>
+    /// <param name="ps2SubFormat">Optional per-file PS2 scene layout resolver.</param>
+    /// <param name="hasPlacedPsxCompanion">Optional resolver for placed PSX object companions.</param>
+    /// <param name="texturePath">Optional independent texture input.</param>
+    /// <param name="skeletonPath">Optional independent skeleton input.</param>
+    /// <param name="ddxPath">Optional DDX texture companion.</param>
+    /// <param name="psxPath">Optional PSX model companion.</param>
+    /// <param name="ddmTexturePath">Optional DDM texture library.</param>
+    /// <param name="worldzoneScale">Existing world coordinate scale.</param>
+    /// <param name="inputRoot">Optional source root used to preserve relative folders for colliding names.</param>
+    /// <returns>Zero when every input completes, or one when any input fails.</returns>
+    /// <remarks>Retained writer outputs do not count a failed or canceled input as converted. Cancellation stops the batch after reporting those outputs.</remarks>
+    /// <exception cref="OperationCanceledException">The original cancellation failure propagates without processing later inputs.</exception>
     public static int ExportFiles(
         IReadOnlyList<string> files,
         string output,
@@ -96,6 +117,7 @@ internal static class MeshExportCliOptions
 
             var fileName = Path.GetFileName(file);
             var fileOutput = subdirectory.Length == 0 ? output : Path.Combine(output, subdirectory);
+            var publishedPaths = new List<string>();
             try
             {
                 var result = ExportFile(
@@ -114,7 +136,8 @@ internal static class MeshExportCliOptions
                     psxPath,
                     ddmTexturePath,
                     worldzoneScale: worldzoneScale,
-                    exportStem: stem);
+                    exportStem: stem,
+                    onPublished: publication => publishedPaths.AddRange(publication.OutputPaths));
 
                 if (result.OutputPaths.Count == 0)
                 {
@@ -133,11 +156,17 @@ internal static class MeshExportCliOptions
                         $"  {Markup.Escape(fileName)}: [green]{result.Triangles:N0} triangles[/] -> {Markup.Escape(paths)}");
                 }
             }
+            catch (OperationCanceledException)
+            {
+                ReportRetainedOutputs(file, output, publishedPaths);
+                throw;
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 failed++;
                 AnsiConsole.MarkupLine(
                     $"  {Markup.Escape(fileName)}: [red]{Markup.Escape(ex.Message)}[/]");
+                ReportRetainedOutputs(file, output, publishedPaths);
             }
         }
 
@@ -146,6 +175,22 @@ internal static class MeshExportCliOptions
             $"({totalTriangles:N0} triangles)" +
             (failed > 0 ? $", [red]{failed} failed[/]" : ""));
         return failed > 0 ? 1 : 0;
+    }
+
+    /// <summary>Reports only confirmed writer paths without counting a failed or canceled input as converted.</summary>
+    /// <param name="file">Original source name for the existing status line.</param>
+    /// <param name="output">Root destination used for relative paths.</param>
+    /// <param name="publishedPaths">Copied paths from normally returned writers, retained in publication order.</param>
+    internal static void ReportRetainedOutputs(string file, string output, List<string> publishedPaths)
+    {
+        if (publishedPaths.Count == 0)
+        {
+            return;
+        }
+        var paths = string.Join(", ", publishedPaths.Distinct(StringComparer.Ordinal)
+            .Select(path => Path.GetRelativePath(output, path)));
+        AnsiConsole.MarkupLine(
+            $"  [yellow]retained[/] {Markup.Escape(Path.GetFileName(file))} -> {Markup.Escape(paths)}");
     }
 
     /// <summary>Imports one original source and runs its selected writers, or the existing per-clip GBA operation.</summary>

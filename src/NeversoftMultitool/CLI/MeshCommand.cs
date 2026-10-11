@@ -417,7 +417,7 @@ public static class MeshCommand
             }
             catch (OperationCanceledException)
             {
-                ReportRetainedOutputs(candidate.File, output, publishedPaths);
+                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
                 throw;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -425,7 +425,7 @@ public static class MeshCommand
                 failed++;
                 AnsiConsole.MarkupLine(
                     $"  [red]error[/] {Markup.Escape(Path.GetFileName(candidate.File))}: {Markup.Escape(ex.Message)}");
-                ReportRetainedOutputs(candidate.File, output, publishedPaths);
+                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
             }
         }
 
@@ -435,22 +435,6 @@ public static class MeshCommand
             $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F1}s" +
             (failed > 0 ? $", [red]{failed} failed[/]" : ""));
         return failed > 0 ? 1 : 0;
-    }
-
-    /// <summary>Reports only confirmed writer paths without counting a failed or canceled input as converted.</summary>
-    /// <param name="file">Original source name for the existing status line.</param>
-    /// <param name="output">Root destination used for relative paths.</param>
-    /// <param name="publishedPaths">Copied paths from normally returned writers, retained in publication order.</param>
-    private static void ReportRetainedOutputs(string file, string output, List<string> publishedPaths)
-    {
-        if (publishedPaths.Count == 0)
-        {
-            return;
-        }
-        var paths = string.Join(", ", publishedPaths.Distinct(StringComparer.Ordinal)
-            .Select(path => Path.GetRelativePath(output, path)));
-        AnsiConsole.MarkupLine(
-            $"  [yellow]retained[/] {Markup.Escape(Path.GetFileName(file))} -> {Markup.Escape(paths)}");
     }
 
     /// <summary>
