@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using System.Text;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Qb;
 
@@ -68,6 +68,67 @@ public sealed class QbFile
         return FromTokens(tokens, fileName);
     }
 
+    /// <summary>Parses a borrowed seekable QB cursor without retaining the complete classic token payload.</summary>
+    /// <param name="stream">A readable, seekable cursor positioned at the first encoded byte; never disposed or rewound here.</param>
+    /// <param name="fileName">The unchanged script identity supplied to the returned document.</param>
+    /// <param name="cancellationToken">Cancels encoded reads and classic token parsing.</param>
+    /// <returns>The existing tokens, name mappings, and top-level index.</returns>
+    /// <remarks>
+    /// Classic QB uses a 64 KiB encoded-input window. Sectioned QB retains its existing byte-array parser
+    /// and materializes its complete encoded input through capped cancellable reads. Parsed token, string,
+    /// and item storage still scales with recognized content. Offsets are relative to the captured incoming
+    /// cursor position. The caller retains the cursor and its source owner through this synchronous parse.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException">The cursor is null.</exception>
+    /// <exception cref="ArgumentException">The cursor cannot read or seek, or its position is outside its extent.</exception>
+    /// <exception cref="NotSupportedException">The remaining encoded input exceeds the original int.MaxValue envelope.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before or during parsing.</exception>
+    /// <exception cref="EndOfStreamException">The cursor ends before its captured extent.</exception>
+    public static QbFile Parse(Stream stream, string fileName = "", CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        cancellationToken.ThrowIfCancellationRequested();
+        var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        if (reader.Length > int.MaxValue)
+        {
+            throw new NotSupportedException("QB input exceeds the supported encoded-input extent.");
+        }
+
+        if (reader.Length >= 28)
+        {
+            Span<byte> prefix = stackalloc byte[28];
+            reader.Read(0, prefix);
+            if (QbSectionParser.IsSectionedQb(prefix.ToArray()))
+            {
+                var data = new byte[(int)reader.Length];
+                for (var offset = 0; offset < data.Length;)
+                {
+                    var count = Math.Min(QbTokenInput.WindowSize, data.Length - offset);
+                    reader.Read(offset, data.AsSpan(offset, count));
+                    offset += count;
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                var parsed = Parse(data, fileName);
+                cancellationToken.ThrowIfCancellationRequested();
+                return parsed;
+            }
+        }
+
+        var input = new QbTokenInput(reader);
+        try
+        {
+            var tokens = TokenizeAll(ref input, false, null);
+            cancellationToken.ThrowIfCancellationRequested();
+            var parsed = FromTokens(tokens, fileName);
+            cancellationToken.ThrowIfCancellationRequested();
+            return parsed;
+        }
+        finally
+        {
+            input.Dispose();
+        }
+    }
+
     /// <summary>
     ///     Parses the late legacy bytecode variant whose scripts use the
     ///     three-byte fast-if/fast-else operands also used inside sectioned QB.
@@ -111,28 +172,52 @@ public sealed class QbFile
         return TokenizeAll(body, false, (structsBigEndian, newEncoding));
     }
 
-    private static uint ReadU32(byte[] data, int pos, bool bigEndian)
+    /// <summary>Reads an unsigned token scalar using its original byte order.</summary>
+    /// <param name="data">The borrowed tokenizer input.</param>
+    /// <param name="pos">The payload-relative scalar offset.</param>
+    /// <param name="bigEndian">Whether the scalar is encoded in big-endian order.</param>
+    /// <returns>The unchanged decoded scalar.</returns>
+    private static uint ReadU32(ref QbTokenInput data, int pos, bool bigEndian)
     {
+        Span<byte> bytes = stackalloc byte[sizeof(uint)];
+        data.Read(pos, bytes);
         return bigEndian
-            ? BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(pos))
-            : BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(pos));
+            ? BinaryPrimitives.ReadUInt32BigEndian(bytes)
+            : BinaryPrimitives.ReadUInt32LittleEndian(bytes);
     }
 
-    private static int ReadI32(byte[] data, int pos, bool bigEndian)
+    /// <summary>Preserves the signed interpretation of an encoded token scalar.</summary>
+    /// <param name="data">The borrowed tokenizer input.</param>
+    /// <param name="pos">The payload-relative scalar offset.</param>
+    /// <param name="bigEndian">Whether the scalar is encoded in big-endian order.</param>
+    /// <returns>The unchanged decoded scalar.</returns>
+    private static int ReadI32(ref QbTokenInput data, int pos, bool bigEndian)
     {
-        return (int)ReadU32(data, pos, bigEndian);
+        return (int)ReadU32(ref data, pos, bigEndian);
     }
 
-    private static float ReadF32(byte[] data, int pos, bool bigEndian)
+    /// <summary>Preserves the original IEEE 754 token value.</summary>
+    /// <param name="data">The borrowed tokenizer input.</param>
+    /// <param name="pos">The payload-relative scalar offset.</param>
+    /// <param name="bigEndian">Whether the scalar is encoded in big-endian order.</param>
+    /// <returns>The unchanged decoded scalar.</returns>
+    private static float ReadF32(ref QbTokenInput data, int pos, bool bigEndian)
     {
-        return BitConverter.Int32BitsToSingle(ReadI32(data, pos, bigEndian));
+        return BitConverter.Int32BitsToSingle(ReadI32(ref data, pos, bigEndian));
     }
 
-    private static ushort ReadU16(byte[] data, int pos, bool bigEndian)
+    /// <summary>Reads a random-choice weight using its original byte order.</summary>
+    /// <param name="data">The borrowed tokenizer input.</param>
+    /// <param name="pos">The payload-relative scalar offset.</param>
+    /// <param name="bigEndian">Whether the scalar is encoded in big-endian order.</param>
+    /// <returns>The unchanged decoded scalar.</returns>
+    private static ushort ReadU16(ref QbTokenInput data, int pos, bool bigEndian)
     {
+        Span<byte> bytes = stackalloc byte[sizeof(ushort)];
+        data.Read(pos, bytes);
         return bigEndian
-            ? BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(pos))
-            : BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(pos));
+            ? BinaryPrimitives.ReadUInt16BigEndian(bytes)
+            : BinaryPrimitives.ReadUInt16LittleEndian(bytes);
     }
 
     /// <summary>
@@ -144,13 +229,25 @@ public sealed class QbFile
     private static List<QbToken> TokenizeAll(
         byte[] data, bool bigEndian, (bool BigEndian, bool NewEncoding)? inlineStructs)
     {
+        var input = new QbTokenInput(data);
+        return TokenizeAll(ref input, bigEndian, inlineStructs);
+    }
+
+    /// <summary>Runs the existing token grammar over borrowed bytes or a bounded stream window.</summary>
+    /// <param name="data">The synchronous borrowed input; byte-backed callers retain their original inline-struct payload.</param>
+    /// <param name="bigEndian">The original scalar byte-order policy.</param>
+    /// <param name="inlineStructs">The existing optional sectioned-body dialect and encoding.</param>
+    /// <returns>The original token sequence, including its truncation and resynchronization behavior.</returns>
+    private static List<QbToken> TokenizeAll(
+        ref QbTokenInput data, bool bigEndian, (bool BigEndian, bool NewEncoding)? inlineStructs)
+    {
         var tokens = new List<QbToken>();
         var pos = 0;
         var length = data.Length;
 
         while (pos < length)
         {
-            var tokenByte = data[pos];
+            var tokenByte = data.ReadByte(pos);
             if (tokenByte == 0x4A && inlineStructs is { } structContext)
             {
                 // THAW-generation inline struct: u16 length, pad to 4, serialized struct.
@@ -160,7 +257,7 @@ public sealed class QbFile
                 }
 
                 pos = QbSectionParser.EmitInlineStruct(
-                    data, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens);
+                    data.OriginalBytes, pos + 1, structContext.BigEndian, structContext.NewEncoding, tokens);
                 continue;
             }
 
@@ -277,7 +374,7 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.NameChecksum = ReadU32(data, pos + 1, bigEndian);
+                    token.NameChecksum = ReadU32(ref data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
@@ -289,7 +386,7 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.IntValue = ReadI32(data, pos + 1, bigEndian);
+                    token.IntValue = ReadI32(ref data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
@@ -300,7 +397,7 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.HexValue = ReadU32(data, pos + 1, bigEndian);
+                    token.HexValue = ReadU32(ref data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
@@ -311,7 +408,7 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.FloatValue = ReadF32(data, pos + 1, bigEndian);
+                    token.FloatValue = ReadF32(ref data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
@@ -322,7 +419,7 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.JumpOffset = ReadI32(data, pos + 1, bigEndian);
+                    token.JumpOffset = ReadI32(ref data, pos + 1, bigEndian);
                     tokens.Add(token);
                     pos += 5;
                     break;
@@ -334,9 +431,9 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.FloatX = ReadF32(data, pos + 1, bigEndian);
-                    token.FloatY = ReadF32(data, pos + 5, bigEndian);
-                    token.FloatZ = ReadF32(data, pos + 9, bigEndian);
+                    token.FloatX = ReadF32(ref data, pos + 1, bigEndian);
+                    token.FloatY = ReadF32(ref data, pos + 5, bigEndian);
+                    token.FloatZ = ReadF32(ref data, pos + 9, bigEndian);
                     tokens.Add(token);
                     pos += 13;
                     break;
@@ -348,8 +445,8 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.FloatX = ReadF32(data, pos + 1, bigEndian);
-                    token.FloatY = ReadF32(data, pos + 5, bigEndian);
+                    token.FloatX = ReadF32(ref data, pos + 1, bigEndian);
+                    token.FloatY = ReadF32(ref data, pos + 5, bigEndian);
                     tokens.Add(token);
                     pos += 9;
                     break;
@@ -362,15 +459,14 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    var strLen = (int)ReadU32(data, pos + 1, bigEndian);
+                    var strLen = (int)ReadU32(ref data, pos + 1, bigEndian);
                     if (strLen <= 0 || strLen > 100000 || pos + 5 + strLen > length)
                     {
                         pos++;
                         continue; // Corrupted — resync
                     }
 
-                    token.StringValue = Encoding.ASCII.GetString(
-                        data, pos + 5, strLen).TrimEnd('\0');
+                    token.StringValue = data.ReadAscii(pos + 5, strLen).TrimEnd('\0');
                     tokens.Add(token);
                     pos += 5 + strLen;
                     break;
@@ -382,16 +478,15 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    token.NameChecksum = ReadU32(data, pos + 1, bigEndian);
-                    var nullPos = Array.IndexOf(data, (byte)0, pos + 5);
+                    token.NameChecksum = ReadU32(ref data, pos + 1, bigEndian);
+                    var nullPos = data.FindNull(pos + 5, Math.Min(513, length - (pos + 5)));
                     if (nullPos == -1 || nullPos - (pos + 5) > 512)
                     {
                         pos++;
                         continue; // Corrupted — resync
                     }
 
-                    token.StringValue = Encoding.ASCII.GetString(
-                        data, pos + 5, nullPos - (pos + 5));
+                    token.StringValue = data.ReadAscii(pos + 5, nullPos - (pos + 5));
                     tokens.Add(token);
                     pos = nullPos + 1;
                     break;
@@ -406,7 +501,7 @@ public sealed class QbFile
                         return tokens;
                     }
 
-                    var numItems = (int)ReadU32(data, pos + 1, bigEndian);
+                    var numItems = (int)ReadU32(ref data, pos + 1, bigEndian);
                     if (numItems <= 0 || numItems > 10000)
                     {
                         pos++;
@@ -426,8 +521,8 @@ public sealed class QbFile
                     for (var i = 0; i < numItems; i++)
                     {
                         items[i] = (
-                            ReadU16(data, weightBase + 2 * i, bigEndian),
-                            ReadI32(data, offsetBase + 4 * i, bigEndian)
+                            ReadU16(ref data, weightBase + 2 * i, bigEndian),
+                            ReadI32(ref data, offsetBase + 4 * i, bigEndian)
                         );
                     }
 

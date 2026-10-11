@@ -72,7 +72,7 @@ public sealed class ScriptArchiveCatalogTests
             Assert.NotEqual(duplicateSources[0].DisplayName, duplicateSources[1].DisplayName);
             Assert.All(duplicateSources, static source =>
                 Assert.Equal(QbTokenType.EndOfFile,
-                    Assert.Single(ScriptAssetParser.ParseQb(source).Tokens).Type));
+                    Assert.Single(ScriptAssetParser.ParseQb(source, TestContext.Current.CancellationToken).Tokens).Type));
 
             var trgCandidate = Assert.Single(catalog.Candidates,
                 static candidate => candidate.Kind == ScriptAssetKind.Trg);
@@ -158,7 +158,7 @@ public sealed class ScriptArchiveCatalogTests
         Assert.Equal([root.DisplayPath], disposalOrder);
         Assert.Equal(
             QbTokenType.EndOfFile,
-            Assert.Single(ScriptAssetParser.ParseQb(bufferedQb).Tokens).Type);
+            Assert.Single(ScriptAssetParser.ParseQb(bufferedQb, TestContext.Current.CancellationToken).Tokens).Type);
         Assert.Equal(
             255,
             Assert.Single(ScriptAssetParser.ParseTrg(bufferedTrg).Nodes).TypeId);

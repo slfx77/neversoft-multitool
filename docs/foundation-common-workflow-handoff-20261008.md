@@ -19,6 +19,14 @@ implementation from native acceptance and global quality/platform/licensing work
 Follow [WORKING-STATE](../../Multitool.Shared/WORKING-STATE.md) for active files.
 Bethesda's offered BSA tools are the next coordinated adapter candidate; its
 composition and pin remain peer-controlled until an exact handover is agreed.
+Classic QB sources now use a bounded 64 KiB token window, retaining one grammar
+and the original sectioned parser as a buffered exception. Metadata, uncached
+details and GUI/CLI export pass their existing cancellation token; acquired
+cursors and forward-input snapshots retire under the existing source leases.
+177 affected checks pass, including 29 new cases and the existing QB corpus;
+43 revised test-call cases pass again. Portable and Windows builds pass. Ten
+new cancellation-call analyzer findings were repaired; inherited diagnostics
+remain. Sectioned buffering, parsed-graph costs and native acceptance stay open.
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.
 

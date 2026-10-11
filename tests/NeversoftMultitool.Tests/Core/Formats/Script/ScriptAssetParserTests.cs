@@ -44,7 +44,7 @@ public sealed class ScriptAssetParserTests
             "start.trg.n64",
             BuildTerminatorTrg());
 
-        var qb = ScriptAssetParser.ParseQb(qbSource);
+        var qb = ScriptAssetParser.ParseQb(qbSource, TestContext.Current.CancellationToken);
         var trg = ScriptAssetParser.ParseTrg(trgSource);
 
         Assert.Equal("menu.qb.ps2", qb.FileName);
@@ -67,8 +67,8 @@ public sealed class ScriptAssetParserTests
             [0]);
 
         var buffered = ScriptAssetParser.Materialize(original);
-        var first = ScriptAssetParser.ParseQb(buffered);
-        var second = ScriptAssetParser.ParseQb(buffered);
+        var first = ScriptAssetParser.ParseQb(buffered, TestContext.Current.CancellationToken);
+        var second = ScriptAssetParser.ParseQb(buffered, TestContext.Current.CancellationToken);
 
         Assert.Equal(1, original.ReadCount);
         Assert.Equal(original.DisplayName, buffered.DisplayName);

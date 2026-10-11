@@ -89,7 +89,7 @@ public sealed class ScriptSourceScannerTests
 
         // Discovery retains a source, so metadata sees bytes read after discovery rather than a buffered copy.
         await File.WriteAllBytesAsync(qbPath, new byte[] { 0 }, token);
-        Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(qb.Source).Tokens).Type);
+        Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(qb.Source, TestContext.Current.CancellationToken).Tokens).Type);
         Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(trg.Source).Nodes).TypeId);
         lifetime.CompleteScan();
         await using var lease = lifetime.AcquireLease();
@@ -133,7 +133,7 @@ public sealed class ScriptSourceScannerTests
             Assert.Null(asset.Source.FileSystemPath);
             if (asset.Kind == ScriptAssetKind.Qb)
             {
-                Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(asset.Source).Tokens).Type);
+                Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(asset.Source, TestContext.Current.CancellationToken).Tokens).Type);
             }
             else
             {
@@ -259,7 +259,7 @@ public sealed class ScriptSourceScannerTests
         Assert.Equal(0, leaf.ReadCount);
         foreach (var asset in assets.Where(static asset => asset.Kind == ScriptAssetKind.Qb))
         {
-            Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(asset.Source).Tokens).Type);
+            Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(asset.Source, TestContext.Current.CancellationToken).Tokens).Type);
         }
         Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(
             Assert.Single(assets, static asset => asset.Kind == ScriptAssetKind.Trg).Source).Nodes).TypeId);
