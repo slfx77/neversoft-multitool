@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using Slfx77.Multitool.Core.Models;
 using SharedModelDocument = Slfx77.Multitool.Core.Models.ModelDocument;
 
@@ -49,13 +50,13 @@ internal static class DdmNeutralSceneAdapter
     /// <param name="scene">An independent neutral scene only when the complete document fits the admitted profile.</param>
     /// <param name="unsupportedReason">The exact capability requiring the existing compatibility preview.</param>
     /// <param name="cancellationToken">Cancels admission, normal preparation and copying without mutating the source.</param>
-    /// <returns>True for untextured static DFF with no active GS blend declaration or unrepresented extension.</returns>
+    /// <returns>True for static DFF with source-complete level-zero sampling and no active GS blend or unrepresented extension.</returns>
     /// <exception cref="ArgumentException">The source identity is empty or whitespace.</exception>
     /// <exception cref="ArgumentNullException">The document is null.</exception>
     /// <exception cref="OperationCanceledException">Preparation was canceled.</exception>
     /// <remarks>
-    /// The current source parser does not retain texture sampler declarations, so textured/prepared-image DFF remains
-    /// on compatibility until a complete lowering is certified. Only GS byte zero with coherent inactive flags is
+    /// Textured admission requires original material correspondence, complete UVs and an explicit non-mip sampler.
+    /// Authored/generated mip preparation remains unsupported. Only GS byte zero with coherent inactive flags is
     /// admitted; raw register/FIX/name values remain metadata. Active GS alpha domains and depth policy are not inferred
     /// from the generic GLB approximation. Skin, animation, morph and unsupported native extensions retain fallback.
     /// </remarks>
@@ -100,10 +101,11 @@ internal static class DdmNeutralSceneAdapter
         {
             return false;
         }
+        RwMaterial[]? dffTextureMaterials = null;
         if (forNativePreview)
         {
             unsupportedReason = forStaticDff
-                ? StaticDffUnsupportedReason(document, cancellationToken)
+                ? StaticDffUnsupportedReason(document, out dffTextureMaterials, cancellationToken)
                 : NativePreviewUnsupportedReason(document, forPlacedWorld, cancellationToken);
             if (unsupportedReason is not null)
             {
@@ -119,17 +121,31 @@ internal static class DdmNeutralSceneAdapter
             var extras = texture.NativeChecksum is { } checksum
                 ? SceneJson.Serialize(new JsonObject { ["neversoftNativeChecksum"] = checksum }) : null;
             images.Add(new SceneImage(texture.Name, texture.PngBytes, extras));
-            var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;
-            samplers.Add(new SceneSampler(Wrap(texture.WrapU), Wrap(texture.WrapV), filter, filter));
+            if (!forStaticDff)
+            {
+                var filter = texture.NearestFilter ? SceneTextureFilter.Nearest : SceneTextureFilter.Automatic;
+                samplers.Add(new SceneSampler(Wrap(texture.WrapU), Wrap(texture.WrapV), filter, filter));
+            }
         }
         var materials = new List<SceneMaterial>(document.Materials.Count);
-        foreach (var material in document.Materials)
+        for (var materialIndex = 0; materialIndex < document.Materials.Count; materialIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            SceneTextureBinding? binding = material.TextureIndex is { } image && (uint)image < (uint)images.Count
-                ? new SceneTextureBinding(image, image) : null;
+            var material = document.Materials[materialIndex];
+            SceneTextureBinding? binding = null;
+            if (material.TextureIndex is { } image && (uint)image < (uint)images.Count)
+            {
+                var samplerIndex = image;
+                if (forStaticDff)
+                {
+                    samplerIndex = samplers.Count;
+                    samplers.Add(DffSampler(dffTextureMaterials![materialIndex].TextureSampler!));
+                }
+                binding = new SceneTextureBinding(image, samplerIndex);
+            }
             materials.Add(new SceneMaterial(material.Name, material.BaseColor, binding, Alpha(material.AlphaMode),
-                material.AlphaCutoff, material.DoubleSided, material.Unlit, MaterialExtras(material, forStaticDff))
+                material.AlphaCutoff, material.DoubleSided, material.Unlit,
+                MaterialExtras(material, forStaticDff, dffTextureMaterials?[materialIndex]))
             {
                 // The generic DFF GLB writer explicitly uses dielectric roughness-one PBR for lit surfaces.
                 // Existing DDM preview lighting remains unchanged.
@@ -317,10 +333,13 @@ internal static class DdmNeutralSceneAdapter
 
     /// <summary>Admits only already prepared ordinary DFF surfaces and retains every unsupported effect on fallback.</summary>
     /// <param name="document">The static source after common geometry and extension validation.</param>
+    /// <param name="textureMaterials">Original material occurrences only when source-complete textured admission succeeds.</param>
     /// <param name="cancellationToken">Cancels material admission before any neutral output is published.</param>
     /// <returns>A capability reason, or null when each original material can retain its prepared portable meaning.</returns>
-    private static string? StaticDffUnsupportedReason(ModelDocument document, CancellationToken cancellationToken)
+    private static string? StaticDffUnsupportedReason(ModelDocument document, out RwMaterial[]? textureMaterials,
+        CancellationToken cancellationToken)
     {
+        textureMaterials = null;
         if (document.NativeSource is not RenderWareDffNativeSource source)
         {
             return "DFF static preview requires the original parsed source declarations.";
@@ -351,9 +370,16 @@ internal static class DdmNeutralSceneAdapter
                 return "Original DFF skin or unresolved atomic declarations retain the compatibility viewer.";
             }
         }
-        if (document.Textures.Count != 0 || document.Materials.Any(static material => material.TextureIndex.HasValue))
+        if (document.Textures.Count != 0 || document.Materials.Any(static material => material.TextureIndex.HasValue) ||
+            source.Clump.Geometries.Any(static geometry => geometry.Materials.Any(static material =>
+                material.TextureSampler is not null || !string.IsNullOrWhiteSpace(material.TextureName))))
         {
-            return "DFF texture sampling requires source-complete preparation before native preview.";
+            var textureReason = DffTextureUnsupportedReason(document, source.Clump, out textureMaterials,
+                cancellationToken);
+            if (textureReason is not null)
+            {
+                return textureReason;
+            }
         }
         foreach (var material in document.Materials)
         {
@@ -380,6 +406,118 @@ internal static class DdmNeutralSceneAdapter
         }
         return null;
     }
+
+    /// <summary>Matches normalized material occurrences to the original declarations without reopening their companion.</summary>
+    /// <param name="document">The existing prepared document; image bytes and material values remain borrowed and unchanged.</param>
+    /// <param name="clump">The parser-certified source whose geometry/material order the existing writer preserves.</param>
+    /// <param name="sourceMaterials">An occurrence-ordered source array on success, or null on rejection.</param>
+    /// <param name="cancellationToken">Cancels bounded material/image admission.</param>
+    /// <returns>A fallback reason, or null for complete explicit level-zero sampling.</returns>
+    private static string? DffTextureUnsupportedReason(ModelDocument document, RwDffClump clump,
+        out RwMaterial[]? sourceMaterials, CancellationToken cancellationToken)
+    {
+        const string incomplete = "DFF texture sampling requires source-complete preparation before native preview.";
+        sourceMaterials = null;
+        var originals = new List<RwMaterial>(document.Materials.Count);
+        foreach (var geometry in clump.Geometries)
+        {
+            var textured = false;
+            foreach (var original in geometry.Materials)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (original is null)
+                {
+                    return incomplete;
+                }
+                originals.Add(original);
+                textured |= !string.IsNullOrEmpty(original.TextureName);
+            }
+            if (textured && (geometry.UVs is null || geometry.UVs.Length != geometry.Vertices.Length))
+            {
+                return "Textured DFF requires complete original texture coordinates.";
+            }
+        }
+        if (originals.Count != document.Materials.Count)
+        {
+            return incomplete;
+        }
+        var referencedImages = new bool[document.Textures.Count];
+        for (var index = 0; index < originals.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var original = originals[index];
+            var material = document.Materials[index];
+            var expectedName = original.TextureName ?? $"mat_{original.R}_{original.G}_{original.B}_{original.A}";
+            var expectedColor = new Vector4(original.R / 255f, original.G / 255f,
+                original.B / 255f, original.A / 255f);
+            if (!string.Equals(material.Name, expectedName, StringComparison.Ordinal) ||
+                material.BaseColor != expectedColor || material.NativeMetadata.Count != 1 ||
+                material.NativeMetadata[0] is not RwGsAlphaRenderMetadata gs ||
+                gs.GsAlpha != original.GsAlpha || gs.GsAlphaFix != original.GsAlphaFix ||
+                gs.IsAdditive != original.IsAdditive || gs.IsSubtractive != original.IsSubtractive ||
+                gs.IsBlend != original.IsBlend ||
+                !string.Equals(gs.TextureName, original.TextureName, StringComparison.Ordinal))
+            {
+                return incomplete;
+            }
+            if (string.IsNullOrEmpty(original.TextureName))
+            {
+                if (material.TextureIndex.HasValue || original.TextureSampler is not null)
+                {
+                    return incomplete;
+                }
+                continue;
+            }
+            if (!string.IsNullOrEmpty(original.MaskName) || original.TextureSampler is not { } sampler ||
+                (sampler.RawWord & 0xFFFE0000u) != 0 || sampler.FilterMode is < 1 or > 6 ||
+                sampler.AddressU is < 1 or > 3 || sampler.AddressV is < 1 or > 3 ||
+                material.TextureIndex is not { } imageIndex ||
+                (uint)imageIndex >= (uint)document.Textures.Count ||
+                !string.Equals(document.Textures[imageIndex].Name, original.TextureName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return incomplete;
+            }
+            if (sampler.FilterMode is >= 3 and <= 6)
+            {
+                return "DFF mip filtering requires source-complete authored or generated mip preparation.";
+            }
+            referencedImages[imageIndex] = true;
+        }
+        if (referencedImages.Any(static referenced => !referenced))
+        {
+            return incomplete;
+        }
+        sourceMaterials = originals.ToArray();
+        return null;
+    }
+
+    /// <summary>Copies an already admitted explicit non-mip sampler independently from the deduplicated PNG image.</summary>
+    /// <param name="sampler">The exact parser-observed material sampler, restricted to modes one and two.</param>
+    /// <returns>The equivalent native level-zero sampler; no compatibility defaults are introduced.</returns>
+    /// <exception cref="InvalidDataException">The caller supplied a sampler outside the admitted profile.</exception>
+    private static SceneSampler DffSampler(RwTextureSampler sampler)
+    {
+        var filter = sampler.FilterMode switch
+        {
+            1 => SceneTextureFilter.Nearest,
+            2 => SceneTextureFilter.Linear,
+            _ => throw new InvalidDataException("Unsupported DFF non-mip texture filtering.")
+        };
+        return new SceneSampler(DffWrap(sampler.AddressU), DffWrap(sampler.AddressV), filter, filter);
+    }
+
+    /// <summary>Copies a source addressing declaration after the parser has applied vertical-axis inheritance.</summary>
+    /// <param name="address">One for repeat, two for mirrored repeat or three for clamp.</param>
+    /// <returns>The corresponding native addressing mode.</returns>
+    /// <exception cref="InvalidDataException">The declaration has no supported native representation.</exception>
+    private static SceneTextureWrap DffWrap(byte address) => address switch
+    {
+        1 => SceneTextureWrap.Repeat,
+        2 => SceneTextureWrap.MirroredRepeat,
+        3 => SceneTextureWrap.ClampToEdge,
+        _ => throw new InvalidDataException("Unsupported DFF texture addressing.")
+    };
 
     /// <summary>Preserves all unsupported native rendering and deformation families on their established path.</summary>
     private static string? UnsupportedReason(ModelDocument document, bool forPlacedWorld, CancellationToken cancellationToken,
@@ -562,8 +700,9 @@ internal static class DdmNeutralSceneAdapter
     /// <summary>Preserves admitted raw material records without replacing or inventing their prepared portable surface.</summary>
     /// <param name="material">A source material whose complete extension list passed the corresponding profile gate.</param>
     /// <param name="forStaticDff">Selects the explicitly inactive RenderWare GS declaration instead of DDM metadata.</param>
+    /// <param name="sourceMaterial">The matching original textured-profile occurrence, or null for existing untextured/DDM paths.</param>
     /// <returns>Scoped immutable source JSON, or null when the source declared no extension.</returns>
-    private static string? MaterialExtras(RenderMaterial material, bool forStaticDff)
+    private static string? MaterialExtras(RenderMaterial material, bool forStaticDff, RwMaterial? sourceMaterial = null)
     {
         if (material.NativeMetadata.Count == 0)
         {
@@ -585,7 +724,26 @@ internal static class DdmNeutralSceneAdapter
                     ["textureName"] = metadata.TextureName
                 });
             }
-            return SceneJson.Serialize(new JsonObject { ["neversoftRwGsAlpha"] = new JsonObject { ["version"] = 1, ["records"] = records } });
+            var extras = new JsonObject
+            {
+                ["neversoftRwGsAlpha"] = new JsonObject { ["version"] = 1, ["records"] = records }
+            };
+            if (sourceMaterial?.TextureSampler is { } sampler)
+            {
+                extras["neversoftRwTextureSampler"] = new JsonObject
+                {
+                    ["version"] = 1,
+                    ["policy"] = "dffDeclaration",
+                    ["rawWord"] = sampler.RawWord,
+                    ["filterMode"] = sampler.FilterMode,
+                    ["addressU"] = sampler.AddressU,
+                    ["addressV"] = sampler.AddressV,
+                    ["requestsGeneratedMipmaps"] = sampler.RequestsGeneratedMipmaps,
+                    ["textureName"] = sourceMaterial.TextureName,
+                    ["maskName"] = sourceMaterial.MaskName
+                };
+            }
+            return SceneJson.Serialize(extras);
         }
         foreach (var metadata in material.NativeMetadata.Cast<DdmBlendRenderMetadata>())
         {
