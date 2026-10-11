@@ -14,6 +14,17 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
+and GUI ADX/uncued KAT export and ADX preparation. Existing operations preserve
+output stems, PCM, errors/skips, source lifetime and cue-aware banks. Physical
+GUI AT3 keeps its original preparation because the path fallback can miss late
+RIFF metadata. All 62 affected checks pass, 12 new; the warmed ADX caller allocates
+144,688 bytes with an 8 MiB encoded tail. This is a caller-thread regression check,
+not a codec peak-memory benchmark. Portable and Windows builds pass without new
+final scoped findings. Mobile detection, ATRAC fallback buffers and native
+acceptance remain open. Exact Shared runtime and pin are unchanged.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-audio-callers-20261011.json).
+
 DS texture previews now supply exact source palettes to Shared's existing native
 inspector from the same cached bank read. Original ordered words, duplicates,
 unused bit 15, parameters and bank occurrence/generation remain distinct from

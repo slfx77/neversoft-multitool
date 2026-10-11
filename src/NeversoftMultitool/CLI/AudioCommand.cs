@@ -402,11 +402,26 @@ public static class AudioCommand
 
         try
         {
-            var data = File.ReadAllBytes(file);
             if (extension is ".vid" or ".ogg")
             {
-                return ConvertVid1Audio(file, data, outputStem, outputDirectory, cancellationToken);
+                // Keep read failures in this branch's failure boundary instead of the legacy magic probe's skip boundary.
+                bool isVid1;
+                using (var input = File.OpenRead(file))
+                {
+                    isVid1 = HasVid1Magic(input);
+                }
+                return isVid1
+                    ? ConvertResolved(file, "VID", outputStem, outputDirectory, 0,
+                        cancellationToken: cancellationToken)
+                    : NotVid1();
             }
+            if (extension is ".adx" or ".at3" or ".kat")
+            {
+                return ConvertResolved(file, LegacyConversionFormat(extension)!, outputStem, outputDirectory,
+                    sampleRate, midiOptions, cancellationToken: cancellationToken);
+            }
+
+            var data = File.ReadAllBytes(file);
             var format = LegacyConversionFormat(extension);
             return format is null
                 ? new AudioConvertResult { ErrorMessage = "Unsupported format" }
@@ -569,33 +584,15 @@ public static class AudioCommand
         return ConvertResolved(file, "VID", outputStem, outputDirectory, 0, cancellationToken: cancellationToken);
     }
 
-    /// <summary>Retains the CLI's VID1 magic gate after a disambiguated input has already been read.</summary>
-    /// <param name="file">The original input used for provenance, not reread by conversion.</param>
-    /// <param name="data">The exact classified input bytes.</param>
-    /// <param name="outputStem">The planned output stem.</param>
-    /// <param name="outputDirectory">The captured destination.</param>
-    /// <param name="cancellationToken">The existing command token.</param>
-    /// <returns>The unchanged skipped result or common conversion result.</returns>
-    private static AudioConvertResult ConvertVid1Audio(string file, byte[] data, string outputStem, string outputDirectory,
-        CancellationToken cancellationToken)
-    {
-        if (data.Length < 4 || data[0] != 'V' || data[1] != 'I' || data[2] != 'D' || data[3] != '1')
-        {
-            return NotVid1();
-        }
-
-        return ConvertResolved(file, "VID", outputStem, outputDirectory, 0, payload: data,
-            cancellationToken: cancellationToken);
-    }
-
+    /// <summary>Checks physical VID1 magic while retaining the legacy I/O-to-skip behavior.</summary>
+    /// <param name="file">The original physical movie path.</param>
+    /// <returns>Whether four leading bytes contain VID1 magic; read failures return false.</returns>
     private static bool IsVid1(string file)
     {
         try
         {
             using var stream = File.OpenRead(file);
-            Span<byte> magic = stackalloc byte[4];
-            return stream.Read(magic) == 4
-                   && magic[0] == 'V' && magic[1] == 'I' && magic[2] == 'D' && magic[3] == '1';
+            return HasVid1Magic(stream);
         }
         catch (IOException)
         {
@@ -603,6 +600,19 @@ public static class AudioCommand
         }
     }
 
+    /// <summary>Reads only the four magic bytes without materializing the encoded movie.</summary>
+    /// <param name="input">The borrowed cursor positioned at the movie's beginning.</param>
+    /// <returns>Whether all four bytes match VID1; short inputs return false.</returns>
+    /// <exception cref="IOException">The input cannot supply its leading bytes.</exception>
+    private static bool HasVid1Magic(Stream input)
+    {
+        Span<byte> magic = stackalloc byte[4];
+        return input.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false) == magic.Length
+               && magic.SequenceEqual("VID1"u8);
+    }
+
+    /// <summary>Builds the CLI's unchanged format-mismatch result for a non-VID1 candidate.</summary>
+    /// <returns>The skipped result with its existing machine-independent message.</returns>
     private static AudioConvertResult NotVid1()
     {
         return new AudioConvertResult
