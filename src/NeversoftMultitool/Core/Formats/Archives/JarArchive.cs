@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.IO.Compression;
 using System.IO.Hashing;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -13,6 +15,7 @@ public static class JarArchive
     private const int MaximumEntryBytes = 64 * 1024 * 1024;
     private const long MaximumExpandedBytes = 512L * 1024 * 1024;
     private const int MaximumEntries = 100_000;
+    private const int EntryBufferBytes = 64 * 1024;
 
     public static bool IsJar(string path)
     {
@@ -129,7 +132,45 @@ public static class JarArchive
         return result;
     }
 
+    /// <summary>Reads a validated central-directory member into the original independent byte-array result.</summary>
+    /// <param name="archive">The caller-owned package, with access serialized by its filesystem when shared.</param>
+    /// <param name="entry">The original member ordinal, path, size and CRC declaration.</param>
+    /// <param name="token">Cancels bounded delivery without disposing the archive.</param>
+    /// <returns>A fresh array containing the exact validated member bytes.</returns>
+    /// <exception cref="InvalidDataException">Member identity, size, complete extent or CRC is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Delivery is canceled with the caller's token.</exception>
     internal static byte[] ReadEntry(ZipArchive archive, ArchiveEntry entry, CancellationToken token = default)
+    {
+        var member = GetMember(archive, entry);
+        var bytes = new byte[(int)member.Length];
+        using var output = new MemoryStream(bytes, writable: true);
+        CopyMember(member, entry, output, token);
+        return bytes;
+    }
+
+    /// <summary>Captures validated decoded member bytes through Shared's bounded generated snapshot.</summary>
+    /// <param name="archive">The borrowed package, kept alive and serialized by its existing source owner.</param>
+    /// <param name="entry">The original central-directory occurrence and expected identity.</param>
+    /// <param name="token">Cancels bounded decoding, writes and completed-snapshot admission.</param>
+    /// <returns>The completed private snapshot whose ownership transfers to the caller.</returns>
+    /// <exception cref="InvalidDataException">The original member identity, size, length or CRC validation fails.</exception>
+    /// <exception cref="OperationCanceledException">Opening is canceled with the caller's token.</exception>
+    /// <remarks>The package remains borrowed; the member cursor closes before return. Working memory is one
+    /// rented 64 KiB buffer, fixed CRC/hash state and the ZIP decoder's external costs. Private temporary disk
+    /// is O(member bytes) and deletes with its owning cursor. Shared retains any failed private-file retirement.</remarks>
+    internal static SeekableInputSnapshot CaptureEntry(ZipArchive archive, ArchiveEntry entry, CancellationToken token)
+    {
+        var member = GetMember(archive, entry);
+        return SeekableInputSnapshot.CreateGenerated(
+            (output, copyToken) => CopyMember(member, entry, output, copyToken), member.Length, token);
+    }
+
+    /// <summary>Resolves the original ordinal and validates the unchanged central-directory identity and size limit.</summary>
+    /// <param name="archive">The borrowed central-directory package.</param>
+    /// <param name="entry">The original ordinal, path, size and CRC declaration.</param>
+    /// <returns>The borrowed member to read without acquiring another archive owner.</returns>
+    /// <exception cref="InvalidDataException">The original ordinal or identity validation fails.</exception>
+    private static ZipArchiveEntry GetMember(ZipArchive archive, ArchiveEntry entry)
     {
         if (entry.Offset < 0 || entry.Offset >= archive.Entries.Count)
         {
@@ -143,28 +184,54 @@ public static class JarArchive
             throw new InvalidDataException("JAR member does not match its central-directory entry.");
         }
 
-        var bytes = new byte[(int)member.Length];
+        return member;
+    }
+
+    /// <summary>Copies one complete member in bounded chunks and preserves the original final-byte and CRC checks.</summary>
+    /// <param name="member">The borrowed member after original central-directory admission.</param>
+    /// <param name="entry">The source label used by unchanged truncation and CRC diagnostics.</param>
+    /// <param name="output">The caller-owned array or generated-snapshot destination, never disposed here.</param>
+    /// <param name="token">Cancels around bounded source reads and writes and before final validation.</param>
+    /// <exception cref="InvalidDataException">A member is truncated, excessive or fails the original CRC check.</exception>
+    /// <exception cref="OperationCanceledException">Delivery is canceled with the caller's token.</exception>
+    /// <remarks>The source member cursor closes and the buffer returns on success or failure. The parent
+    /// package and output owner remain borrowed. CRC values retain the original ZIP unsigned interpretation.</remarks>
+    private static void CopyMember(ZipArchiveEntry member, ArchiveEntry entry, Stream output, CancellationToken token)
+    {
         using var input = member.Open();
-        var offset = 0;
-        while (offset < bytes.Length)
+        var buffer = ArrayPool<byte>.Shared.Rent(EntryBufferBytes);
+        try
         {
-            token.ThrowIfCancellationRequested();
-            var count = input.Read(bytes, offset, Math.Min(81920, bytes.Length - offset));
-            if (count == 0)
+            var crc = new Crc32();
+            long remaining = member.Length;
+            while (remaining > 0)
             {
-                throw new InvalidDataException($"Truncated JAR member: {entry.FullName}");
+                token.ThrowIfCancellationRequested();
+                var count = input.Read(buffer, 0, (int)Math.Min(EntryBufferBytes, remaining));
+                if (count == 0)
+                {
+                    throw new InvalidDataException($"Truncated JAR member: {entry.FullName}");
+                }
+
+                token.ThrowIfCancellationRequested();
+                var chunk = buffer.AsSpan(0, count);
+                crc.Append(chunk);
+                output.Write(chunk);
+                remaining -= count;
             }
 
-            offset += count;
-        }
+            token.ThrowIfCancellationRequested();
+            if (input.ReadByte() != -1 || crc.GetCurrentHashAsUInt32() != member.Crc32)
+            {
+                throw new InvalidDataException($"JAR member failed length/CRC validation: {entry.FullName}");
+            }
 
-        token.ThrowIfCancellationRequested();
-        if (input.ReadByte() != -1 || Crc32.HashToUInt32(bytes) != member.Crc32)
+            token.ThrowIfCancellationRequested();
+        }
+        finally
         {
-            throw new InvalidDataException($"JAR member failed length/CRC validation: {entry.FullName}");
+            ArrayPool<byte>.Shared.Return(buffer);
         }
-
-        return bytes;
     }
 
     public static void ExtractFiles(string path, string outputDir,
