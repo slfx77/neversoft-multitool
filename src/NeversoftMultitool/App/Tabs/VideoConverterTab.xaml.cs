@@ -34,6 +34,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private Task? _presentationDisposal;
     private bool _playerDisposed;
     private bool _roundedClipDisposed;
+    private bool _workspaceDisposalAttempted;
+    private Exception? _workspaceDisposalFailure;
     private bool _disposed;
     private bool _ffmpegAvailable;
     private string _inputDir = string.Empty;
@@ -189,8 +191,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Detaches observers once and retries unfinished preview, browser and native-control retirement.</summary>
-    /// <returns>Completion after independent owners settle; the player stays alive while preview retirement fails.</returns>
+    /// <summary>Detaches observers once and retires preview, browser, native player and retained layout independently.</summary>
+    /// <returns>Completion after owners settle; preview failures retain the player, and terminal layout failures remain observable.</returns>
     private async Task DisposePresentationAsync()
     {
         if (!_disposed)
@@ -226,6 +228,17 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         {
             try { VideoPlayer.Dispose(); _playerDisposed = true; }
             catch (Exception exception) { failures.Add(exception); }
+        }
+        if (!_workspaceDisposalAttempted)
+        {
+            // Layout retirement is terminal; a later no-op Dispose cannot prove recovery.
+            _workspaceDisposalAttempted = true;
+            try { VideoWorkspace.Dispose(); }
+            catch (Exception exception) { _workspaceDisposalFailure = exception; }
+        }
+        if (_workspaceDisposalFailure is { } workspaceFailure)
+        {
+            failures.Add(workspaceFailure);
         }
         if (failures.Count != 0)
         {
@@ -621,6 +634,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         {
             var localization = Slfx77.Multitool.WinUI.Localization.Localization.GetContext(this)
                 ?? throw new InvalidOperationException("The video browser has no mounted localization owner.");
+            VideoWorkspace.Initialize(localization, "Explore.Video", null, "Video");
             await _browser.InitializeAsync(localization);
         }
         catch (Exception exception) { ReportBrowserSettingsFailure(status, exception); }

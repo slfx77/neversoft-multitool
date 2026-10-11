@@ -8,7 +8,7 @@
   xmlns:local="using:NeversoftMultitool"
   xmlns:playback="using:Slfx77.Multitool.WinUI.Playback"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
   <UserControl.Resources>
     <DataTemplate x:Key="AudioRowTemplate" x:DataType="local:AudioBrowserTile">
@@ -116,131 +116,110 @@
       </StackPanel>
     </Grid>
 
-    <!-- Main content: file list + preview -->
-    <Grid Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1*" MinWidth="200" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition Width="1*" MinWidth="220" />
-      </Grid.ColumnDefinitions>
+    <!-- Shared retained browser and non-collapsible audio preview. -->
+    <layout:BrowserWorkspace x:Name="AudioWorkspace" Grid.Row="1" HasInspector="False"
+        InitialBrowserWidth="1*" BrowserMinimumWidth="200"
+        InitialPreviewWidth="1*" PreviewMinimumWidth="220"
+        BrowserSplitterAutomationId="AudioConverterTab.PaneSplitter1">
+      <layout:BrowserWorkspace.BrowserHeader>
+        <browsing:BrowserFilterToolbar x:Name="BrowserToolbar"
+                                      Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="Audio.BrowserToolbar">
+          <browsing:BrowserFilterToolbar.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Button Click="ExpandAll_Click" loc:LiveText.Keys="Content=UI.ExpandAll"
+                      AutomationProperties.AutomationId="Audio.ExpandAll" />
+              <Button Click="CollapseAll_Click" loc:LiveText.Keys="Content=UI.CollapseAll"
+                      AutomationProperties.AutomationId="Audio.CollapseAll" />
+              <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions"
+                                              AutomationProperties.AutomationId="Audio.ThumbnailCache.Clear" />
+            </StackPanel>
+          </browsing:BrowserFilterToolbar.Actions>
+        </browsing:BrowserFilterToolbar>
+      </layout:BrowserWorkspace.BrowserHeader>
+      <layout:BrowserWorkspace.BrowserContent>
+        <Grid>
+          <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
+            <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
+              <browsing:ThumbnailGallery x:Name="AudioGallery"
+                                        AutomationProperties.AutomationId="Audio.Files"
+                                        ListItemTemplate="{StaticResource AudioRowTemplate}">
+                <browsing:ThumbnailGallery.ListHeader>
+                  <Grid
+                        Style="{StaticResource ColumnHeaderGridStyle}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="32" MinWidth="32" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="0.6*" />
+                      <ColumnDefinition Width="60" />
+                      <ColumnDefinition Width="70" />
+                      <ColumnDefinition Width="70" />
+                      <ColumnDefinition Width="80" />
+                      <ColumnDefinition Width="90" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="1"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.FileName"
+                            local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
+                    <Button Grid.Column="2"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.FolderDisplay"
+                            local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
+                    <Button Grid.Column="3"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.AudioFormat"
+                            local:FileTableBehavior.SortProperty="AudioFormat"  loc:LiveText.Keys="Content=UI.Format" />
+                    <Button Grid.Column="4"
+                            HorizontalContentAlignment="Center"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.SampleCount"
+                            local:FileTableBehavior.SortProperty="SampleCount"  loc:LiveText.Keys="Content=UI.Samples" />
+                    <Button Grid.Column="5"
+                            HorizontalContentAlignment="Right"
+                            Margin="0,0,8,0"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.DurationSeconds"
+                            local:FileTableBehavior.SortProperty="DurationSeconds"  loc:LiveText.Keys="Content=UI.Duration" />
+                    <Button Grid.Column="6"
+                            HorizontalContentAlignment="Right"
+                            Margin="0,0,8,0"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.Size"
+                            local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
+                    <Button Grid.Column="7"
+                            Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Audio.Sort.Status"
+                            local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+                  </Grid>
 
-      <controls:GridSplitter
-        Grid.Column="1"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="AudioConverterTab.PaneSplitter1" />
+                </browsing:ThumbnailGallery.ListHeader>
+              </browsing:ThumbnailGallery>
+            </Grid>
+          </Grid>
 
-      <!-- File list card -->
-      <Border
-        x:Name="FileListCard"
-        Grid.Column="0"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}"
-        Visibility="Collapsed">
-        <Grid RowSpacing="8">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <browsing:BrowserFilterToolbar x:Name="BrowserToolbar" Margin="8,8,8,0"
-                                        AutomationProperties.AutomationId="Audio.BrowserToolbar">
-            <browsing:BrowserFilterToolbar.Actions>
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button Click="ExpandAll_Click" loc:LiveText.Keys="Content=UI.ExpandAll"
-                        AutomationProperties.AutomationId="Audio.ExpandAll" />
-                <Button Click="CollapseAll_Click" loc:LiveText.Keys="Content=UI.CollapseAll"
-                        AutomationProperties.AutomationId="Audio.CollapseAll" />
-                <browsing:ThumbnailCacheControl x:Name="ThumbnailCacheActions"
-                                                AutomationProperties.AutomationId="Audio.ThumbnailCache.Clear" />
-              </StackPanel>
-            </browsing:BrowserFilterToolbar.Actions>
-          </browsing:BrowserFilterToolbar>
-          <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
-            <browsing:ThumbnailGallery x:Name="AudioGallery"
-                                      AutomationProperties.AutomationId="Audio.Files"
-                                      ListItemTemplate="{StaticResource AudioRowTemplate}">
-              <browsing:ThumbnailGallery.ListHeader>
-                <Grid
-                      Style="{StaticResource ColumnHeaderGridStyle}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32" MinWidth="32" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="0.6*" />
-                    <ColumnDefinition Width="60" />
-                    <ColumnDefinition Width="70" />
-                    <ColumnDefinition Width="70" />
-                    <ColumnDefinition Width="80" />
-                    <ColumnDefinition Width="90" />
-                  </Grid.ColumnDefinitions>
-                  <Button Grid.Column="1"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.FileName"
-                          local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
-                  <Button Grid.Column="2"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.FolderDisplay"
-                          local:FileTableBehavior.SortProperty="FolderDisplay"  loc:LiveText.Keys="Content=UI.Folder" />
-                  <Button Grid.Column="3"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.AudioFormat"
-                          local:FileTableBehavior.SortProperty="AudioFormat"  loc:LiveText.Keys="Content=UI.Format" />
-                  <Button Grid.Column="4"
-                          HorizontalContentAlignment="Center"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.SampleCount"
-                          local:FileTableBehavior.SortProperty="SampleCount"  loc:LiveText.Keys="Content=UI.Samples" />
-                  <Button Grid.Column="5"
-                          HorizontalContentAlignment="Right"
-                          Margin="0,0,8,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.DurationSeconds"
-                          local:FileTableBehavior.SortProperty="DurationSeconds"  loc:LiveText.Keys="Content=UI.Duration" />
-                  <Button Grid.Column="6"
-                          HorizontalContentAlignment="Right"
-                          Margin="0,0,8,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.Size"
-                          local:FileTableBehavior.SortProperty="Size"  loc:LiveText.Keys="Content=UI.Size" />
-                  <Button Grid.Column="7"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Audio.Sort.Status"
-                          local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
-                </Grid>
-
-              </browsing:ThumbnailGallery.ListHeader>
-            </browsing:ThumbnailGallery>
+          <Grid
+            x:Name="EmptyStatePanel"
+            VerticalAlignment="Stretch">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="16">
+              <FontIcon FontSize="64"
+                        Glyph="&#xE8D6;"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock
+                FontSize="18"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextAlignment="Center"
+                TextWrapping="Wrap"
+                MaxWidth="440"  loc:LiveText.Keys="Text=UI.SelectAFolderOfAudioFilesAGameArchiveOrAnN64Z64ROMEffectsAndFixedCues" />
+            </StackPanel>
           </Grid>
         </Grid>
-      </Border>
-
-      <!-- Empty state -->
-      <Border
-        x:Name="EmptyStatePanel"
-        Grid.Column="0"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Spacing="16">
-          <FontIcon FontSize="64"
-                    Glyph="&#xE8D6;"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-          <TextBlock
-            FontSize="18"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
-          <TextBlock
-            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            TextAlignment="Center"
-            TextWrapping="Wrap"
-            MaxWidth="440"  loc:LiveText.Keys="Text=UI.SelectAFolderOfAudioFilesAGameArchiveOrAnN64Z64ROMEffectsAndFixedCues" />
-        </StackPanel>
-      </Border>
-
-      <!-- Audio preview panel -->
-      <Border
-        Grid.Column="2"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
         <StackPanel Spacing="12" Margin="4">
 
           <!-- Audio icon / loading indicator -->
@@ -300,8 +279,8 @@
                      MaxWidth="264"
                      Visibility="Collapsed" />
         </StackPanel>
-      </Border>
-    </Grid>
+      </layout:BrowserWorkspace.PreviewContent>
+    </layout:BrowserWorkspace>
 
     <!-- I/O Section -->
     <Grid Grid.Row="3"
