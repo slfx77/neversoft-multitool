@@ -7,6 +7,7 @@ using NeversoftMultitool.Core.Formats.Animation;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene.Skeleton;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace NeversoftMultitool;
 
@@ -51,8 +52,30 @@ internal sealed class MeshConverterTabAnimationPanel(
     private long _stateGeneration;
     private readonly HashSet<Task> _sourceReads = [];
     private readonly List<MediaInputLease> _failedSourceLeases = [];
+    private IWindowWorkflowServices? _windowServices;
     private bool _disposed;
     private Task? _disposeTask;
+
+    /// <summary>Borrows the owning window's native workflow services for admitted input selection.</summary>
+    /// <param name="windowServices">The initial window scope retained by the containing pane.</param>
+    /// <exception cref="ArgumentNullException">The borrowed window services are null.</exception>
+    /// <exception cref="ObjectDisposedException">The animation panel has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">A different window service owner is already configured.</exception>
+    internal void ConfigureWindowServices(IWindowWorkflowServices windowServices)
+    {
+        ArgumentNullException.ThrowIfNull(windowServices);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_windowServices is not null && !ReferenceEquals(_windowServices, windowServices))
+        {
+            throw new InvalidOperationException("The animation panel cannot change its window service owner.");
+        }
+        _windowServices = windowServices;
+    }
+
+    /// <summary>Gets the borrowed window services for capture inside an admitted source read.</summary>
+    /// <exception cref="InvalidOperationException">The containing pane has not configured its window services.</exception>
+    private IWindowWorkflowServices WindowServices => _windowServices
+        ?? throw new InvalidOperationException("The animation panel requires its owning window workflow services.");
 
     public ObservableCollection<AnimationListEntry> Animations { get; } = [];
 
@@ -273,6 +296,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <param name="character">The character retained before picker presentation.</param>
     private async Task AddFolderCoreAsync(MeshFileEntry character)
     {
+        var window = WindowServices;
         var expectedTargetRig = character.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation(character);
         var token = cts.Token;
@@ -281,7 +305,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         var characterSource = character.Source;
         try
         {
-            var path = await FolderPickerHelper.PickFolderAsync();
+            var path = await window.PickFolderAsync();
             if (path == null || !IsCurrentOperation(character, expectedTargetRig, cts, generation))
             {
                 return;
@@ -331,6 +355,7 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <param name="character">The retained character whose source may supply compatibility metadata.</param>
     private async Task AddArchiveCoreAsync(MeshFileEntry character)
     {
+        var window = WindowServices;
         var expectedTargetRig = character.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation(character);
         var token = cts.Token;
@@ -341,7 +366,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         ArchiveAnimationCatalog? catalog = null;
         try
         {
-            var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
+            var path = await window.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
             if (path == null || !IsCurrentOperation(character, expectedTargetRig, cts, generation))
             {
                 return;
@@ -420,7 +445,8 @@ internal sealed class MeshConverterTabAnimationPanel(
             Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
             CancellationToken,
             Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
-        Func<bool>? remainsSelected = null)
+        Func<bool>? remainsSelected = null,
+        Func<string?>? declinedStatus = null)
     {
         ArgumentNullException.ThrowIfNull(acquireValidatedRigAsync);
         var character = Character;
@@ -431,19 +457,21 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
 
         return RunSourceReadAsync(character, () => TryAcquireSourceRigCoreAsync(
-            character, acquireValidatedRigAsync, remainsSelected));
+            character, acquireValidatedRigAsync, remainsSelected, declinedStatus));
     }
 
     /// <summary>Validates a chosen rig without releasing the target character's source during picker or worker activity.</summary>
     /// <param name="character">The captured target character.</param>
     /// <param name="acquireValidatedRigAsync">Owns its external rig inputs until the supplied validator has completed.</param>
     /// <param name="remainsSelected">Optional application selection guard evaluated before publishing.</param>
+    /// <param name="declinedStatus">Optional selection hint published only while the exact acquisition is current.</param>
     /// <returns>True after installing a compatible rig for the still-current character.</returns>
     private async Task<bool> TryAcquireSourceRigCoreAsync(
         MeshFileEntry character,
         Func<Func<AssetSource, CancellationToken, Task<SkaAnimationSourceRig>>,
             CancellationToken, Task<SkaAnimationSourceRig?>> acquireValidatedRigAsync,
-        Func<bool>? remainsSelected)
+        Func<bool>? remainsSelected,
+        Func<string?>? declinedStatus)
     {
         var expectedTargetRig = character.XbxSkeletonSelection;
         var (cts, generation) = BeginStateOperation(character);
@@ -471,7 +499,14 @@ internal sealed class MeshConverterTabAnimationPanel(
             // durable rig/probe state and leave all selections untouched.
             if (rig == null)
             {
-                UpdateStatus(EffectiveAnimationBoneCount);
+                if (declinedStatus?.Invoke() is { } selectionHint)
+                {
+                    statusText.Text = selectionHint;
+                }
+                else
+                {
+                    UpdateStatus(EffectiveAnimationBoneCount);
+                }
                 return false;
             }
 
@@ -839,6 +874,22 @@ internal sealed class MeshConverterTabAnimationPanel(
         }
     }
 
+    /// <summary>Lets the containing pane reuse this input-retention owner without depending on panel character state.</summary>
+    /// <param name="entry">The exact model or character row whose source must survive the complete callback.</param>
+    /// <param name="operation">The existing pane operation, including its picker and preview continuation.</param>
+    /// <param name="remainsCurrent">The pane's request guard for cleanup-failure publication.</param>
+    /// <param name="reportFailure">Optional pane-specific failure presentation; throwing reporters are observed.</param>
+    /// <returns>Completion after callback work and input release, with failed leases retained for shutdown retry.</returns>
+    internal Task<bool> RunRetainedInputAsync(MeshFileEntry entry, Func<Task> operation,
+        Func<bool> remainsCurrent, Action<Exception>? reportFailure = null)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(remainsCurrent);
+        return RunSourceReadAsync(entry, async () => { await operation(); return true; },
+            remainsCurrent, reportFailure);
+    }
+
     /// <summary>Retains the character source before any asynchronous picker or worker can yield.</summary>
     /// <param name="character">The exact row whose source and companions the operation may read.</param>
     /// <param name="readAsync">The existing operation, invoked synchronously after ownership is acquired.</param>
@@ -849,8 +900,11 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <summary>Admits one character-dependent read and exposes its complete lifetime to shutdown.</summary>
     /// <param name="character">The exact source owner captured before any asynchronous work.</param>
     /// <param name="readAsync">An existing guarded operation returning whether its result was accepted.</param>
+    /// <param name="remainsCurrent">Optional pane request authority used when presenting cleanup failures.</param>
+    /// <param name="reportFailure">Optional pane-specific failure presentation, independent of panel character state.</param>
     /// <returns>False after retirement or a reported operation/cleanup failure; otherwise the accepted result.</returns>
-    private Task<bool> RunSourceReadAsync(MeshFileEntry character, Func<Task<bool>> readAsync)
+    private Task<bool> RunSourceReadAsync(MeshFileEntry character, Func<Task<bool>> readAsync,
+        Func<bool>? remainsCurrent = null, Action<Exception>? reportFailure = null)
     {
         if (_disposed)
         {
@@ -862,7 +916,7 @@ internal sealed class MeshConverterTabAnimationPanel(
         catch (ObjectDisposedException) { return Task.FromResult(false); }
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _sourceReads.Add(completion.Task);
-        _ = CompleteSourceReadAsync(character, readAsync, lease, completion);
+        _ = CompleteSourceReadAsync(character, readAsync, lease, completion, remainsCurrent, reportFailure);
         return completion.Task;
     }
 
@@ -871,8 +925,11 @@ internal sealed class MeshConverterTabAnimationPanel(
     /// <param name="readAsync">The admitted operation; its own state guards govern result publication.</param>
     /// <param name="lease">The exact retained character source, if this row came from Explore.</param>
     /// <param name="completion">The tracked marker completed after release or reporting a retained cleanup failure.</param>
+    /// <param name="remainsCurrent">Optional pane request authority checked before failure presentation.</param>
+    /// <param name="reportFailure">Optional pane-specific failure presentation, observed without losing marker settlement.</param>
     private async Task CompleteSourceReadAsync(MeshFileEntry character, Func<Task<bool>> readAsync,
-        MediaInputLease? lease, TaskCompletionSource<bool> completion)
+        MediaInputLease? lease, TaskCompletionSource<bool> completion,
+        Func<bool>? remainsCurrent, Action<Exception>? reportFailure)
     {
         var accepted = false;
         var generation = _stateGeneration;
@@ -897,14 +954,24 @@ internal sealed class MeshConverterTabAnimationPanel(
         {
             accepted = false;
             System.Diagnostics.Trace.TraceError("Animation source operation failed: {0}", failure);
-            if (!_disposed && _stateGeneration == generation && ReferenceEquals(Character, character)
-                && character.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested != true)
+            try
             {
-                try { statusText.Text = $"Animation source operation failed: {failure.Message}"; }
-                catch (Exception displayError)
+                if (!_disposed && character.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested != true
+                    && remainsCurrent?.Invoke() != false)
                 {
-                    System.Diagnostics.Trace.TraceError("Animation failure presentation failed: {0}", displayError);
+                    if (reportFailure is not null)
+                    {
+                        reportFailure(failure);
+                    }
+                    else if (_stateGeneration == generation && ReferenceEquals(Character, character))
+                    {
+                        statusText.Text = $"Animation source operation failed: {failure.Message}";
+                    }
                 }
+            }
+            catch (Exception displayError)
+            {
+                System.Diagnostics.Trace.TraceError("Animation failure presentation failed: {0}", displayError);
             }
         }
         _sourceReads.Remove(completion.Task);

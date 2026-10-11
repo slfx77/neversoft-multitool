@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly DecodedMediaProviderChain _mediaDecoders;
     private readonly ExclusiveWorkflowOperation _shellActions;
     private readonly WorkflowStatusController _workflowStatus;
-    private readonly IWindowWorkflowServices _windowServices;
+    private readonly WindowWorkflowServices _windowServices;
     private NavigationViewItem? _presentedNavigation;
     private bool _synchronizingNavigation;
 
@@ -582,7 +582,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private async Task SelectBlenderAsync()
     {
         if (_windowLifetime?.IsClosing == true) { return; }
-        var path = await FilePickerHelper.PickFileAsync([".exe"]);
+        var path = await _windowServices.PickFileAsync([".exe"]);
         if (path == null || _windowLifetime?.IsClosing == true)
         {
             return;
@@ -650,7 +650,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var label = soundFont ? "SoundFont" : "FluidSynth library";
         try
         {
-            var path = await FilePickerHelper.PickFileAsync([soundFont ? ".sf2" : ".dll"]);
+            var path = await _windowServices.PickFileAsync([soundFont ? ".sf2" : ".dll"]);
             if (path == null || _windowLifetime?.IsClosing == true)
             {
                 return;

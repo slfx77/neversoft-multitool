@@ -190,6 +190,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         ObjectDisposedException.ThrowIf(_disposed, this);
         _status = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
         _paneStatus ??= _status;
+        _animPanel.ConfigureWindowServices(_paneStatus);
         _preview?.ConfigureStatus(_status);
     }
 
@@ -732,17 +733,53 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             : Visibility.Collapsed;
     }
 
-    private async void ChooseXbxSkeleton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Admits independent extracted skeleton selection for the current model.</summary>
+    private void ChooseXbxSkeleton_Click(object sender, RoutedEventArgs e)
     {
         if (_browser.SelectedEntry is not MeshFileEntry
             {
                 SupportsExplicitXbxSkeleton: true
-            } entry)
+            } entry || !IsCurrentSelectedEntry(entry))
         {
             return;
         }
 
-        var (cts, generation) = BeginXbxSkeletonOperation();
+        StartXbxSkeletonInput(entry, fromArchive: false);
+    }
+
+    /// <summary>Retains the selected model through independent input selection and preview reconciliation.</summary>
+    /// <param name="entry">The exact model row captured at event admission.</param>
+    /// <param name="fromArchive">Whether the independent skeleton is selected from an archive.</param>
+    private void StartXbxSkeletonInput(MeshFileEntry entry, bool fromArchive)
+    {
+        var window = _paneStatus
+            ?? throw new InvalidOperationException("Workflow status has not been configured.");
+        long generation = -1;
+        bool IsCurrent() => IsCurrentSelectedEntry(entry) && _xbxSkeletonGeneration == generation;
+        StartBrowserTask(
+            () => _animPanel.RunRetainedInputAsync(entry, () =>
+            {
+                if (!IsCurrentSelectedEntry(entry))
+                {
+                    return Task.CompletedTask;
+                }
+                var (cts, admittedGeneration) = BeginXbxSkeletonOperation(entry);
+                generation = admittedGeneration;
+                return fromArchive
+                    ? ChooseXbxArchiveSkeletonAsync(entry, window, cts, generation)
+                    : ChooseXbxSkeletonAsync(entry, window, cts, generation);
+            }, IsCurrent, error => XbxSkeletonStatusText.Text = $"Skeleton rejected: {error.Message}"),
+            IsCurrent);
+    }
+
+    /// <summary>Chooses and validates an independent extracted rig while its model source remains retained.</summary>
+    /// <param name="entry">The admitted model row.</param>
+    /// <param name="window">The stable native workflow services borrowed from this pane's window.</param>
+    /// <param name="cts">The existing skeleton operation linked to the model's exact source generation.</param>
+    /// <param name="generation">The skeleton request generation used to reject superseded publication.</param>
+    private async Task ChooseXbxSkeletonAsync(MeshFileEntry entry, ScopedWindowWorkflowServices window,
+        CancellationTokenSource cts, long generation)
+    {
         XbxSkeletonSelection? installed = null;
         string? failure = null;
         bool completedAsOwner;
@@ -767,7 +804,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             {
                 pickerExtensions = [".ske", ".ps2", ".ngc", ".xbx"];
             }
-            var path = await FilePickerHelper.PickFileAsync(pickerExtensions);
+            var path = await window.PickFileAsync(pickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
             {
                 return;
@@ -872,17 +909,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         finally
         {
-            completedAsOwner = CompleteXbxSkeletonOperation(cts);
-            if (completedAsOwner && failure != null &&
-                ReferenceEquals(_browser.SelectedEntry, entry))
+            completedAsOwner = CompleteXbxSkeletonOperation(entry, cts);
+            if (completedAsOwner && failure != null && IsCurrentSelectedEntry(entry))
             {
                 XbxSkeletonStatusText.Text = failure;
             }
         }
 
         if (!completedAsOwner || installed == null ||
-            !ReferenceEquals(_browser.SelectedEntry, entry) ||
-            !ReferenceEquals(entry.XbxSkeletonSelection, installed))
+            !IsCurrentSelectedEntryState(entry, installed))
         {
             return;
         }
@@ -897,17 +932,28 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
     }
 
-    private async void ChooseXbxArchiveSkeleton_Click(object sender, RoutedEventArgs e)
+    /// <summary>Admits independent archive skeleton selection for the current model.</summary>
+    private void ChooseXbxArchiveSkeleton_Click(object sender, RoutedEventArgs e)
     {
         if (_browser.SelectedEntry is not MeshFileEntry
             {
                 SupportsExplicitXbxSkeleton: true
-            } entry)
+            } entry || !IsCurrentSelectedEntry(entry))
         {
             return;
         }
 
-        var (cts, generation) = BeginXbxSkeletonOperation();
+        StartXbxSkeletonInput(entry, fromArchive: true);
+    }
+
+    /// <summary>Keeps an independent archive rig alive through choice, validation, and model reconciliation.</summary>
+    /// <param name="entry">The admitted model row.</param>
+    /// <param name="window">The stable native workflow services borrowed from this pane's window.</param>
+    /// <param name="cts">The existing skeleton operation linked to the model's exact source generation.</param>
+    /// <param name="generation">The skeleton request generation used to reject superseded publication.</param>
+    private async Task ChooseXbxArchiveSkeletonAsync(MeshFileEntry entry, ScopedWindowWorkflowServices window,
+        CancellationTokenSource cts, long generation)
+    {
         XbxSkeletonSelection? installed = null;
         string? failure = null;
         bool completedAsOwner;
@@ -915,7 +961,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             var isNativeXenSkin = entry.IsThawXenSkin || entry.IsLaterXenSkin;
             var isPspSkin = entry.Format.StartsWith("PSP (", StringComparison.Ordinal);
-            var path = await FilePickerHelper.PickFileAsync(
+            var path = await window.PickFileAsync(
                 ArchiveSourceRigCatalog.PickerExtensions);
             if (path == null || !IsCurrentXbxSkeletonOperation(entry, cts, generation))
             {
@@ -1032,17 +1078,15 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         }
         finally
         {
-            completedAsOwner = CompleteXbxSkeletonOperation(cts);
-            if (completedAsOwner && failure != null &&
-                ReferenceEquals(_browser.SelectedEntry, entry))
+            completedAsOwner = CompleteXbxSkeletonOperation(entry, cts);
+            if (completedAsOwner && failure != null && IsCurrentSelectedEntry(entry))
             {
                 XbxSkeletonStatusText.Text = failure;
             }
         }
 
         if (!completedAsOwner || installed == null ||
-            !ReferenceEquals(_browser.SelectedEntry, entry) ||
-            !ReferenceEquals(entry.XbxSkeletonSelection, installed))
+            !IsCurrentSelectedEntryState(entry, installed))
         {
             return;
         }
@@ -1154,19 +1198,27 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
         _xbxSkeletonPreviewEntry = null;
         _xbxSkeletonPreviewSelection = null;
+        if (_disposed || _resettingBrowser
+            || entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested == true)
+        {
+            return;
+        }
         ApplyXbxSkeletonControlState();
-        if (ReferenceEquals(_browser.SelectedEntry, entry)
-            && ReferenceEquals(entry.XbxSkeletonSelection, selection))
+        if (IsCurrentSelectedEntryState(entry, selection))
         {
             UpdateRenderButtons();
         }
     }
 
-    private (CancellationTokenSource Cts, long Generation) BeginXbxSkeletonOperation()
+    /// <summary>Supersedes the existing skeleton request and links it to its exact retained model source.</summary>
+    /// <param name="entry">The model row admitted before native input selection.</param>
+    /// <returns>The existing cancellation owner and skeleton publication generation.</returns>
+    private (CancellationTokenSource Cts, long Generation) BeginXbxSkeletonOperation(MeshFileEntry entry)
     {
         _xbxSkeletonGeneration++;
         CancelPendingXbxSkeletonLoad();
-        var cts = new CancellationTokenSource();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            entry.SourceLifetime?.Snapshot.CancellationToken ?? CancellationToken.None);
         _xbxSkeletonLoadCts = cts;
         ApplyXbxSkeletonControlState();
         XbxSkeletonStatusText.Text = "Validating skeleton…";
@@ -1178,25 +1230,30 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         CancellationTokenSource cts,
         long generation) =>
         !cts.IsCancellationRequested
-        && ReferenceEquals(_browser.SelectedEntry, entry)
+        && IsCurrentSelectedEntry(entry)
         && ReferenceEquals(_xbxSkeletonLoadCts, cts)
         && _xbxSkeletonGeneration == generation;
 
-    private bool CompleteXbxSkeletonOperation(CancellationTokenSource cts)
+    /// <summary>Releases the request cancellation owner and publishes controls only for a live selected model.</summary>
+    /// <param name="entry">The originally admitted model row.</param>
+    /// <param name="cts">The exact cancellation owner completed by this operation.</param>
+    /// <returns>True while this request still owns the current, live selection.</returns>
+    private bool CompleteXbxSkeletonOperation(MeshFileEntry entry, CancellationTokenSource cts)
     {
         var wasCurrent = ReferenceEquals(_xbxSkeletonLoadCts, cts);
+        var wasLive = wasCurrent && !cts.IsCancellationRequested && IsCurrentSelectedEntry(entry);
         if (wasCurrent)
         {
             _xbxSkeletonLoadCts = null;
         }
 
         cts.Dispose();
-        if (wasCurrent)
+        if (wasLive)
         {
             ApplyXbxSkeletonControlState();
         }
 
-        return wasCurrent;
+        return wasLive;
     }
 
     private void InvalidateXbxSkeletonOperation()
@@ -1508,10 +1565,17 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         UpdateRenderButtons();
     }
 
+    /// <summary>Rejects independent input publication after pane reset, retirement, or source cancellation.</summary>
+    /// <param name="entry">The exact model or character row captured before input selection.</param>
+    private bool IsCurrentSelectedEntry(MeshFileEntry entry) =>
+        !_disposed && !_resettingBrowser
+        && entry.SourceLifetime?.Snapshot.CancellationToken.IsCancellationRequested != true
+        && ReferenceEquals(_browser.SelectedEntry, entry);
+
     private bool IsCurrentSelectedEntryState(
         MeshFileEntry entry,
         XbxSkeletonSelection? expectedTargetRig) =>
-        !_disposed && ReferenceEquals(_browser.SelectedEntry, entry)
+        IsCurrentSelectedEntry(entry)
         && ReferenceEquals(entry.XbxSkeletonSelection, expectedTargetRig);
 
     private async Task<bool> LoadAnimationPaneAndPreviewAsync(
@@ -1788,77 +1852,84 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         await _animPanel.AddArchiveAsync();
     }
 
-    private async void ChooseAnimSourceRig_Click(object sender, RoutedEventArgs e)
+    /// <summary>Admits independent extracted animation-rig selection for the current character.</summary>
+    private void ChooseAnimSourceRig_Click(object sender, RoutedEventArgs e)
     {
-        var character = _animPanel.Character;
-        if (character == null || !character.SupportsAnimationSourceRig ||
-            !ReferenceEquals(_browser.SelectedEntry, character))
-        {
-            return;
-        }
-
-        var expectedTargetRig = character.XbxSkeletonSelection;
-
-        bool CharacterRemainsSelected() =>
-            IsCurrentSelectedEntryState(character, expectedTargetRig)
-            && ReferenceEquals(_animPanel.Character, character);
-
-        // FileOpenPicker filters on the final suffix, so compound skeleton
-        // names require broad platform filters followed by a strict name gate.
-        var path = await FilePickerHelper.PickFileAsync([".ske", ".ps2", ".ngc", ".xen", ".ps3"]);
-        if (path == null || !CharacterRemainsSelected())
-        {
-            return;
-        }
-
-        if (!ArchiveSourceRigCatalog.IsCandidateEntryName(Path.GetFileName(path)))
-        {
-            AnimDiscoveryStatusText.Text =
-                "Choose an extracted .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 skeleton file.";
-            return;
-        }
-
-        if (!await _animPanel.TrySetSourceRigAsync(
-                new FileSystemAssetSource(path), CharacterRemainsSelected))
-        {
-            return;
-        }
-
-        if (!CharacterRemainsSelected())
-        {
-            return;
-        }
-
-        await ReconcileAfterSourceRigChangeAsync(character);
+        StartAnimationSourceRigInput(fromArchive: false);
     }
 
-    private async void ChooseAnimArchiveSourceRig_Click(object sender, RoutedEventArgs e)
+    /// <summary>Admits independent archive animation-rig selection for the current character.</summary>
+    private void ChooseAnimArchiveSourceRig_Click(object sender, RoutedEventArgs e)
+    {
+        StartAnimationSourceRigInput(fromArchive: true);
+    }
+
+    /// <summary>Tracks independent animation-rig selection and its preview continuation with existing pane owners.</summary>
+    /// <param name="fromArchive">Whether the independent animation rig is selected from an archive.</param>
+    private void StartAnimationSourceRigInput(bool fromArchive)
     {
         var character = _animPanel.Character;
-        if (character == null || !character.SupportsAnimationSourceRig ||
-            !ReferenceEquals(_browser.SelectedEntry, character))
+        if (character == null || !character.SupportsAnimationSourceRig || !IsCurrentSelectedEntry(character))
         {
             return;
         }
 
+        var window = _paneStatus
+            ?? throw new InvalidOperationException("Workflow status has not been configured.");
         var expectedTargetRig = character.XbxSkeletonSelection;
-
         bool CharacterRemainsSelected() =>
             IsCurrentSelectedEntryState(character, expectedTargetRig)
             && ReferenceEquals(_animPanel.Character, character);
+        StartBrowserTask(
+            () => _animPanel.RunRetainedInputAsync(character,
+                () => ChooseAnimationSourceRigAsync(character, window, fromArchive, CharacterRemainsSelected),
+                CharacterRemainsSelected),
+            CharacterRemainsSelected);
+    }
 
-        var path = await FilePickerHelper.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions);
-        if (path == null || !CharacterRemainsSelected())
+    /// <summary>Runs the native picker inside the existing rig acquisition, retaining inputs through reconciliation.</summary>
+    /// <param name="character">The admitted character whose exact rig identity must remain selected.</param>
+    /// <param name="window">The stable native workflow services borrowed from this pane's window.</param>
+    /// <param name="fromArchive">Whether the independent rig requires archive choice and catalog ownership.</param>
+    /// <param name="remainsSelected">The complete pane, source, character, and target-rig publication guard.</param>
+    private async Task ChooseAnimationSourceRigAsync(MeshFileEntry character, ScopedWindowWorkflowServices window,
+        bool fromArchive, Func<bool> remainsSelected)
+    {
+        if (!remainsSelected())
         {
             return;
         }
 
+        string? declinedStatus = null;
+        SkaAnimationSourceRig? acquiredRig = null;
         var installed = await _animPanel.TryAcquireSourceRigAsync(
             async (validateSourceAsync, token) =>
             {
+                // FileOpenPicker filters on the final suffix, so compound skeleton
+                // names require broad platform filters followed by a strict name gate.
+                var path = fromArchive
+                    ? await window.PickFileAsync(ArchiveSourceRigCatalog.PickerExtensions)
+                    : await window.PickFileAsync([".ske", ".ps2", ".ngc", ".xen", ".ps3"]);
+                if (path == null || token.IsCancellationRequested || !remainsSelected())
+                {
+                    return null;
+                }
+
+                if (!fromArchive)
+                {
+                    if (!ArchiveSourceRigCatalog.IsCandidateEntryName(Path.GetFileName(path)))
+                    {
+                        declinedStatus =
+                            "Choose an extracted .ske, .ske.ps2, .ske.ngc, .ske.xen, or later .ske.ps3 skeleton file.";
+                        return null;
+                    }
+                    acquiredRig = await validateSourceAsync(new FileSystemAssetSource(path), token);
+                    return acquiredRig;
+                }
+
                 using var catalog = await Task.Run(
                     () => ArchiveSourceRigCatalog.Open(path, token), token);
-                if (!CharacterRemainsSelected())
+                if (token.IsCancellationRequested || !remainsSelected())
                 {
                     return null;
                 }
@@ -1871,17 +1942,19 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
                 var candidate = await ArchiveSourceRigDialog.ShowAsync(
                     XamlRoot, catalog.Candidates, token);
-                if (candidate == null || !CharacterRemainsSelected())
+                if (candidate == null || token.IsCancellationRequested || !remainsSelected())
                 {
                     return null;
                 }
 
                 // The catalog (and its root/nested handles) remains alive until
                 // parsing and exact target-map validation have both completed.
-                return await validateSourceAsync(candidate.Source, token);
+                acquiredRig = await validateSourceAsync(candidate.Source, token);
+                return acquiredRig;
             },
-            CharacterRemainsSelected);
-        if (!installed || !CharacterRemainsSelected())
+            remainsSelected,
+            () => declinedStatus);
+        if (!installed || !remainsSelected() || !ReferenceEquals(_animPanel.SourceRig, acquiredRig))
         {
             return;
         }
