@@ -1486,6 +1486,10 @@ internal static class MeshCompanionResolver
         string? explicitPath = null,
         bool searchBuildTree = false)
     {
+        if (source is MeshThumbnailIdentitySource observed)
+        {
+            observed.ValidateTextureSearch(explicitPath, searchBuildTree);
+        }
         var path = ResolveExplicitPath(explicitPath, stem, extensions, subdirs);
         if (path != null)
         {
@@ -1496,6 +1500,10 @@ internal static class MeshCompanionResolver
         if (bytes == null && source is ArchiveAssetSource archiveSource)
         {
             bytes = TryReadNearestPrecedingArchiveCompanion(archiveSource, extensions);
+        }
+        else if (bytes == null && source is MeshThumbnailIdentitySource thumbnailSource)
+        {
+            bytes = thumbnailSource.TryReadNearestPrecedingTexture(extensions);
         }
 
         if (bytes == null && searchBuildTree)
@@ -1513,7 +1521,10 @@ internal static class MeshCompanionResolver
     ///     those generated offset names, so fall back to the closest preceding
     ///     texture in the selected entry's package directory.
     /// </summary>
-    private static byte[]? TryReadNearestPrecedingArchiveCompanion(
+    /// <param name="source">Original archive entry whose directory and offset retain lookup precedence.</param>
+    /// <param name="extensions">Eligible texture suffixes.</param>
+    /// <returns>The exact selected array, or null when no original fallback is eligible.</returns>
+    internal static byte[]? TryReadNearestPrecedingArchiveCompanion(
         ArchiveAssetSource source,
         IReadOnlyList<string> extensions)
     {

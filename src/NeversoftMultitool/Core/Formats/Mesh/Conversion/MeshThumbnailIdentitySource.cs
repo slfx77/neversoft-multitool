@@ -5,17 +5,18 @@ using Slfx77.Multitool.Core.Caching;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Fingerprints the exact primary and named companion bytes returned to static DDM preparation.</summary>
+/// <summary>Fingerprints the exact primary and companion bytes returned to static DDM and DFF preparation.</summary>
 /// <remarks>
 ///     This observer owns no source or payload cache. Call only under the original source lease on one bounded worker.
 ///     Existing readers allocate their payloads before the byte-budget check; hashing itself uses bounded scratch space.
-///     File paths and alternate companion lookup APIs are deliberately unavailable: expanding the thumbnail parser's
-///     read contract requires an explicit identity update instead of silently admitting unobserved file reads.
+///     Ordered companion searches and the existing archive texture fallback are observed without changing precedence.
+///     Explicit paths, build-tree searches and existence-only decisions remain outside this read contract.
 /// </remarks>
 internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
 {
     internal const int MaximumPayloadBytes = 128 * 1024 * 1024;
     private const long MaximumTotalBytes = 192L * 1024 * 1024;
+    private const int MaximumSearchFields = 256;
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly AssetSource _source;
     private readonly CancellationToken _token;
@@ -79,16 +80,68 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
     }
 
-    /// <summary>Rejects alternate companion searches outside the exact-name DDM preparation contract.</summary>
-    /// <param name="stem">The unsupported requested stem.</param>
-    /// <param name="extensions">Candidate suffixes.</param>
-    /// <param name="subdirs">Candidate directories.</param>
-    /// <returns>No bytes; this route requires an explicit thumbnail identity extension.</returns>
+    /// <summary>Observes one original ordered companion search and the exact array returned to preparation.</summary>
+    /// <param name="stem">Original requested basename without its candidate suffix.</param>
+    /// <param name="extensions">Ordered suffixes, copied before source discovery.</param>
+    /// <param name="subdirs">Ordered directories, or null to retain the source's default search policy.</param>
+    /// <returns>The original result array, or null for a missing or ambiguous companion.</returns>
+    /// <exception cref="NotSupportedException">Search metadata or returned bytes exceed their preparation bounds.</exception>
     public override byte[]? TryReadCompanion(string stem, IReadOnlyList<string> extensions,
         IReadOnlyList<string>? subdirs = null)
     {
-        _readFailed = true;
-        throw new NotSupportedException("Model thumbnails do not yet fingerprint alternate companion searches.");
+        EnsureReading();
+        try
+        {
+            var suffixes = SnapshotSearchFields(extensions);
+            var directories = subdirs is null ? null : SnapshotSearchFields(subdirs);
+            RecordSearchRequest("companion-search", stem, suffixes, directories);
+            var bytes = _source.TryReadCompanion(stem, suffixes, directories);
+            Record("companion-search-result", stem, bytes);
+            return bytes;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
+    }
+
+    /// <summary>Rejects texture routes that could read files outside the observed source and companion contract.</summary>
+    /// <param name="explicitPath">Unsupported explicit texture override; null or whitespace retains ordinary discovery.</param>
+    /// <param name="searchBuildTree">Whether the unsupported cross-build search was requested.</param>
+    /// <exception cref="NotSupportedException">An explicit path or build-tree search was requested.</exception>
+    internal void ValidateTextureSearch(string? explicitPath, bool searchBuildTree)
+    {
+        EnsureReading();
+        if (!string.IsNullOrWhiteSpace(explicitPath) || searchBuildTree)
+        {
+            _readFailed = true;
+            throw new NotSupportedException("Model thumbnails do not fingerprint explicit texture paths or build-tree searches.");
+        }
+    }
+
+    /// <summary>Observes the original archive's nearest-preceding texture fallback without hiding its source type.</summary>
+    /// <param name="extensions">The same ordered texture suffixes used by ordinary companion discovery.</param>
+    /// <returns>The selected original array, or null when this source has no eligible archive fallback.</returns>
+    /// <exception cref="NotSupportedException">Request metadata or returned bytes exceed their preparation bounds.</exception>
+    internal byte[]? TryReadNearestPrecedingTexture(IReadOnlyList<string> extensions)
+    {
+        EnsureReading();
+        try
+        {
+            var suffixes = SnapshotSearchFields(extensions);
+            RecordSearchRequest("texture-nearest-preceding", EntryName, suffixes, null);
+            var bytes = _source is ArchiveAssetSource archive
+                ? MeshCompanionResolver.TryReadNearestPrecedingArchiveCompanion(archive, suffixes)
+                : null;
+            Record("texture-nearest-preceding-result", EntryName, bytes);
+            return bytes;
+        }
+        catch
+        {
+            _readFailed = true;
+            throw;
+        }
     }
 
     /// <summary>Rejects unobserved existence-only decisions outside the current DDM preparation contract.</summary>
@@ -156,6 +209,85 @@ internal sealed class MeshThumbnailIdentitySource : AssetSource, IDisposable
         }
         _hash.Dispose();
         _disposed = true;
+    }
+
+    /// <summary>Copies a bounded search list so later caller changes cannot alter the recorded request.</summary>
+    /// <param name="fields">Original ordered suffixes or directories.</param>
+    /// <returns>A private ordered copy; strings remain immutable.</returns>
+    /// <exception cref="NotSupportedException">The list exceeds the field-count bound.</exception>
+    private string[] SnapshotSearchFields(IReadOnlyList<string> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        _token.ThrowIfCancellationRequested();
+        if (fields.Count > MaximumSearchFields)
+        {
+            throw new NotSupportedException("Model thumbnail companion search exceeds its field-count budget.");
+        }
+        return fields.ToArray();
+    }
+
+    /// <summary>Hashes independently framed ordered search arguments before discovery, using bounded private scratch space.</summary>
+    /// <param name="kind">The ordinary or nearest-preceding discovery route.</param>
+    /// <param name="stem">Original requested stem or archive entry basename.</param>
+    /// <param name="extensions">Private ordered suffix copy.</param>
+    /// <param name="subdirs">Private ordered directory copy; null remains distinct from an empty list.</param>
+    /// <exception cref="NotSupportedException">The request exceeds the metadata byte budget.</exception>
+    private void RecordSearchRequest(string kind, string stem, string[] extensions, string[]? subdirs)
+    {
+        long length = 64;
+        AddSearchFieldLength(kind, ref length);
+        AddSearchFieldLength(stem, ref length);
+        foreach (var field in extensions)
+        {
+            AddSearchFieldLength(field, ref length);
+        }
+        if (subdirs is not null)
+        {
+            foreach (var field in subdirs)
+            {
+                AddSearchFieldLength(field, ref length);
+            }
+        }
+        using var header = new MemoryStream(checked((int)length));
+        using (var writer = new BinaryWriter(header, IdentityEncoding, leaveOpen: true))
+        {
+            writer.Write(kind);
+            writer.Write(stem);
+            writer.Write(extensions.Length);
+            foreach (var field in extensions)
+            {
+                writer.Write(field);
+            }
+            writer.Write(subdirs?.Length ?? -1);
+            if (subdirs is not null)
+            {
+                foreach (var field in subdirs)
+                {
+                    writer.Write(field);
+                }
+            }
+        }
+        _token.ThrowIfCancellationRequested();
+        _hash.AppendData(header.GetBuffer().AsSpan(0, checked((int)header.Length)));
+    }
+
+    /// <summary>Checks one immutable request field before allocating or discovering companion inputs.</summary>
+    /// <param name="field">An ordered request field with strict UTF-8 identity.</param>
+    /// <param name="length">Accumulated scratch-space bound, including length prefixes.</param>
+    /// <exception cref="NotSupportedException">The field or accumulated request exceeds its identity budget.</exception>
+    private void AddSearchFieldLength(string field, ref long length)
+    {
+        ArgumentNullException.ThrowIfNull(field);
+        _token.ThrowIfCancellationRequested();
+        if (field.Length > ThumbnailCacheKey.MaximumIdentityBytes)
+        {
+            throw new NotSupportedException("Model thumbnail companion search exceeds its identity byte budget.");
+        }
+        length += 5L + IdentityEncoding.GetByteCount(field);
+        if (length > ThumbnailCacheKey.MaximumIdentityBytes)
+        {
+            throw new NotSupportedException("Model thumbnail companion search exceeds its identity byte budget.");
+        }
     }
 
     /// <summary>Hashes length-prefixed request fields and content, preserving missing versus present-empty companions.</summary>
