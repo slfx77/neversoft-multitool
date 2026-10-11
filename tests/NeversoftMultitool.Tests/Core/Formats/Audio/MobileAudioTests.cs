@@ -77,14 +77,12 @@ public sealed class MobileAudioTests
     [Fact]
     public void Mp3_RecoversOnlyBoundedLeadingFragmentAndZeroTrailer()
     {
-        var frame = Enumerable.Repeat((byte)0x45, 144).ToArray();
-        new byte[] { 0xff, 0xf3, 0x48, 0x64 }.CopyTo(frame, 0);
-        var stream = frame.Concat(frame).Concat(frame).ToArray();
+        var frame = MobileAudioTestFixtures.MpegFrame();
+        var stream = MobileAudioTestFixtures.RawMp3();
         var raw = Assert.IsType<MobileAudioFormatSupport.Info>(MobileAudioFormatSupport.Probe(stream));
         Assert.Null(raw.RecoveryNote);
-        var prefix = frame[..93];
-        prefix[3] = 0xaa;
-        var carrier = prefix.Concat(stream).Concat(new byte[3974]).ToArray();
+        var prefix = MobileAudioTestFixtures.Mp3LeadingFragment();
+        var carrier = MobileAudioTestFixtures.RecoveredMp3();
         var recovered = Assert.IsType<MobileAudioFormatSupport.Info>(MobileAudioFormatSupport.Probe(carrier));
         Assert.Equal(93, recovered.PayloadOffset);
         Assert.Equal(stream.Length, recovered.PayloadLength);
@@ -105,7 +103,7 @@ public sealed class MobileAudioTests
     [Fact]
     public void Amr_ProbesCompleteFramesAndRejectsTruncationReservedTypesAndPadding()
     {
-        var data = "#!AMR\n"u8.ToArray().Concat(new byte[] { 4 }).Concat(new byte[12]).ToArray();
+        var data = MobileAudioTestFixtures.Amr();
         var info = Assert.IsType<MobileAudioFormatSupport.Info>(MobileAudioFormatSupport.Probe(data));
         Assert.Equal("AMR", info.Format);
         Assert.Equal(8000, info.SampleRate);
@@ -120,17 +118,7 @@ public sealed class MobileAudioTests
     [Fact]
     public void Ogg_RequiresVorbisHeadersCompletePagesChecksumsAndEndOfStream()
     {
-        var id = new byte[30];
-        id[0] = 1;
-        "vorbis"u8.CopyTo(id.AsSpan(1));
-        id[11] = 1;
-        BinaryPrimitives.WriteInt32LittleEndian(id.AsSpan(12), 8000);
-        id[28] = 0x86;
-        id[29] = 1;
-        var data = OggPage(id, 0, 2, 0)
-            .Concat(OggPage("\u0003vorbis"u8.ToArray(), 1, 0, 0))
-            .Concat(OggPage("\u0005vorbis"u8.ToArray(), 2, 0, 0))
-            .Concat(OggPage([0], 3, 4, 8000)).ToArray();
+        var data = MobileAudioTestFixtures.Vorbis();
         var info = Assert.IsType<MobileAudioFormatSupport.Info>(MobileAudioFormatSupport.Probe(data));
         Assert.Equal("OGG", info.Format);
         Assert.Equal(1, info.DurationSeconds);
@@ -139,22 +127,7 @@ public sealed class MobileAudioTests
         data[^1] ^= 0x20;
         Assert.Null(MobileAudioFormatSupport.Probe(data));
         // An unrelated Ogg codec is not supported just because its container is Ogg.
-        Assert.Null(MobileAudioFormatSupport.Probe(OggPage("OpusHead"u8.ToArray(), 0, 6, 100)));
-    }
-
-    private static byte[] OggPage(byte[] packet, uint sequence, byte flags, long granule)
-    {
-        var page = new byte[28 + packet.Length];
-        "OggS"u8.CopyTo(page);
-        page[5] = flags;
-        BinaryPrimitives.WriteInt64LittleEndian(page.AsSpan(6), granule);
-        BinaryPrimitives.WriteUInt32LittleEndian(page.AsSpan(14), 123);
-        BinaryPrimitives.WriteUInt32LittleEndian(page.AsSpan(18), sequence);
-        page[26] = 1;
-        page[27] = checked((byte)packet.Length);
-        packet.CopyTo(page, 28);
-        BinaryPrimitives.WriteUInt32LittleEndian(page.AsSpan(22), MobileAudioFormatSupport.PageCrc(page));
-        return page;
+        Assert.Null(MobileAudioFormatSupport.Probe(MobileAudioTestFixtures.OggPage("OpusHead"u8.ToArray(), 0, 6, 100)));
     }
 
     [Fact]

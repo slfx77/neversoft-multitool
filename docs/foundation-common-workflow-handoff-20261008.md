@@ -14,7 +14,21 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
-Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
+Mobile OGG, AMR and MP3 conversion now reuses Shared prepared inputs, the existing
+strict PCM16 publisher and shared-backed process runner. It preserves admitted MP3
+ranges, recovery notices, diagnostics and the 120-second deadline while forwarding
+job cancellation and removing the complete output-WAV read. Failed output cleanup
+preserves the primary exception and retained path; normal decoder failures retain
+their original result. All 224 focused checks and two identified AMR/Vorbis golden
+PCM conversions pass. Full portable and Windows application builds pass; seven new
+test findings were repaired through a test-only rebuild, with no production rerun.
+Encoded probes, managed-codec cancellation, actual mobile MP3/native playback,
+injected prepared-input cleanup and stronger canceled-child shutdown guarantees
+remain open. The pinned runner's cleanup is bounded and best-effort, not a guaranteed
+child drain. Exact Shared runtime and pin are unchanged.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-mobile-conversion-20261011.json).
+
+Previous caller checkpoint: Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
 and GUI ADX/uncued KAT export and ADX preparation. Existing operations preserve
 output stems, PCM, errors/skips, source lifetime and cue-aware banks. Physical
 GUI AT3 keeps its original preparation because the path fallback can miss late
@@ -98,9 +112,10 @@ publication code through deterministic seams; they do not claim new real-codec
 or native playback acceptance. Exact Shared runtime/pin remain unchanged.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-jar-media-20261011.json).
 
-Next source candidate: audio callers that supply avoidable encoded arrays despite
-existing streaming operations, including disambiguated CLI output stems and
-physical ADX/AT3/uncued KAT inputs. No audio source claim is active.
+The earlier caller-buffering candidate and mobile compressed publication are now
+captured by their separate receipts above. Encoded probe/cursor work remains
+separate. BMT Archive Browser picker adoption is the next coordinated candidate,
+including its MainWindow constructor hunk and canonical checkout ownership.
 
 The [route disposition](#route-disposition) separates remaining parser/codec/world
 implementation from native acceptance and global quality/platform/licensing work.

@@ -200,7 +200,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return KvagAudio.ConvertToWav(data, stem, output, request.SampleRate);
         }
 
-        return MobileAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output)
+        return MobileAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output, cancellationToken)
             ?? HandheldAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output, cancellationToken)
             ?? StandardAudioFormatSupport.ConvertToWav(request.AudioFormat, data, stem, output)
             ?? ConvertPayload(request, data, cancellationToken);
