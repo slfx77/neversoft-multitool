@@ -41,6 +41,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private bool _suppressWidthEvents;
     private bool _sourceReady;
     private bool _disposed;
+    private bool _workspaceDisposalAttempted;
+    private Exception? _workspaceDisposalFailure;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
     private ScopedWindowWorkflowServices? _conversionStatus;
@@ -88,7 +90,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     /// <summary>Borrows the window's bounded persistent thumbnail cache.</summary>
     internal void ConfigureThumbnailCache(ApplicationThumbnailCache cache) => _browser.ConfigureThumbnailCache(cache);
 
-    /// <summary>Restores view preferences and localizes unopened menus without recreating the pane.</summary>
+    /// <summary>Initializes retained layout, restores view preferences and localizes menus through the borrowed window owner.</summary>
     private async void BitmapConverterTab_Loaded(object sender, RoutedEventArgs args)
     {
         var status = _paneStatus;
@@ -96,6 +98,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         {
             if (!_disposed && status is { } window)
             {
+                BitmapWorkspace.Initialize(window.Localization, "UI.Files", null, "Bitmaps");
                 foreach (var item in BitmapActionsMenu.Items)
                 {
                     Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, window.Localization);
@@ -899,6 +902,17 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         catch (Exception error) { failures.Add(error); }
         try { await _browser.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
+        // Shared closes layout admission before fallible cleanup; retain its first failure on retries.
+        if (!_workspaceDisposalAttempted)
+        {
+            _workspaceDisposalAttempted = true;
+            try { BitmapWorkspace.Dispose(); }
+            catch (Exception error) { _workspaceDisposalFailure = error; }
+        }
+        if (_workspaceDisposalFailure is { } workspaceFailure)
+        {
+            failures.Add(workspaceFailure);
+        }
         if (failures.Count == 0)
         {
             completion.TrySetResult();

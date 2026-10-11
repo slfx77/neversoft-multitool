@@ -49,6 +49,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private Task _expandTask = Task.CompletedTask;
     private Task? _resetTask;
     private Task? _disposeTask;
+    private bool _layoutDisposalAttempted;
+    private Exception? _layoutDisposalFailure;
     private bool _sourceReady;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
@@ -92,7 +94,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     internal void ConfigureThumbnailCache(Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache cache) =>
         _browser.ConfigureThumbnailCache(cache);
 
-    /// <summary>Restores browser preferences after the window localization owner is available.</summary>
+    /// <summary>Initializes shared layout and browser preferences with the existing window localization owner.</summary>
     private async void TextureTab_Loaded(object sender, RoutedEventArgs args)
     {
         var status = _paneStatus;
@@ -100,6 +102,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             if (!_disposed && status is { } window)
             {
+                TextureWorkspace.Initialize(window.Localization, "Explore.Textures", null, "Textures");
                 foreach (var item in TextureActionsMenu.Items)
                 {
                     Slfx77.Multitool.WinUI.Localization.Localization.SetContext(item, window.Localization);
@@ -280,7 +283,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
-    /// <summary>Attempts source and job retirement while retaining every observed failure.</summary>
+    /// <summary>Attempts source, job and layout retirement while retaining every observed failure.</summary>
     /// <returns>Completion after all cleanup owners are visited.</returns>
     private async Task DisposeCoreAsync()
     {
@@ -331,6 +334,17 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         catch (Exception error) { failures.Add(error); }
         try { await _browser.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
+        // Shared closes layout admission before fallible cleanup; preserve its first failure on retries.
+        if (!_layoutDisposalAttempted)
+        {
+            _layoutDisposalAttempted = true;
+            try { TextureWorkspace.Dispose(); }
+            catch (Exception error) { _layoutDisposalFailure = error; }
+        }
+        if (_layoutDisposalFailure is { } layoutFailure)
+        {
+            failures.Add(layoutFailure);
+        }
         if (failures.Count > 0)
         {
             throw new AggregateException("Texture browser shutdown failed.", failures);
