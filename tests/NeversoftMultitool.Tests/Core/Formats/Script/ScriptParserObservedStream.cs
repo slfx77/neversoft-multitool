@@ -1,9 +1,14 @@
 namespace NeversoftMultitool.Tests.Core.Formats.Script;
 
 /// <summary>Observes parser reads and ownership while optionally denying all seek and length access.</summary>
-internal sealed class ScriptParserObservedStream(byte[] bytes, bool seekable) : Stream
+/// <param name="bytes">Original encoded input retained by the fixture's private cursor.</param>
+/// <param name="seekable">Whether length and position are available to the parser.</param>
+/// <param name="maximumRead">Largest permitted successful read, allowing deterministic short-read coverage.</param>
+internal sealed class ScriptParserObservedStream(byte[] bytes, bool seekable, int maximumRead = int.MaxValue) : Stream
 {
     private readonly MemoryStream _contents = new(bytes, writable: false);
+    private readonly int _maximumRead = maximumRead > 0 ? maximumRead
+        : throw new ArgumentOutOfRangeException(nameof(maximumRead));
 
     /// <summary>Gets whether the parser released its owned original cursor.</summary>
     internal bool IsDisposed { get; private set; }
@@ -65,7 +70,7 @@ internal sealed class ScriptParserObservedStream(byte[] bytes, bool seekable) : 
         ReadCalls++;
         MaximumRequested = Math.Max(MaximumRequested, buffer.Length);
         BeforeRead?.Invoke();
-        var read = _contents.Read(buffer);
+        var read = _contents.Read(buffer[..Math.Min(buffer.Length, _maximumRead)]);
         Consumed += read;
         AfterRead?.Invoke();
         return read;

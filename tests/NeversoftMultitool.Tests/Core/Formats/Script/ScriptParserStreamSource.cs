@@ -3,13 +3,15 @@ using NeversoftMultitool.Core.Formats;
 namespace NeversoftMultitool.Tests.Core.Formats.Script;
 
 /// <summary>Provides a stream-only script input that rejects accidental eager byte-array access.</summary>
-internal sealed class ScriptParserStreamSource(Stream stream) : AssetSource
+/// <param name="stream">Original cursor owned by the parser after opening.</param>
+/// <param name="entryName">Original script basename retained in the parsed document.</param>
+internal sealed class ScriptParserStreamSource(Stream stream, string entryName = "level.trg.n64") : AssetSource
 {
     /// <summary>The preserved virtual source location.</summary>
-    public override string DisplayName => "archive.pre::level.trg.n64";
+    public override string DisplayName => "archive.pre::" + entryName;
 
     /// <summary>The original script basename passed through to parser output.</summary>
-    public override string EntryName => "level.trg.n64";
+    public override string EntryName => entryName;
 
     /// <summary>The number of original stream requests.</summary>
     internal int OpenCount { get; private set; }

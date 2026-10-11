@@ -50,10 +50,32 @@ internal static class ScriptAssetParser
         return HasScriptSuffix(name, ".trg") ? ScriptAssetKind.Trg : null;
     }
 
-    public static QbFile ParseQb(AssetSource source)
+    /// <summary>Retains the QB entry point for callers without a cancellable operation.</summary>
+    /// <param name="source">The borrowed script input and original entry identity.</param>
+    /// <returns>The parsed script after its input cursor and any forward-input snapshot retire.</returns>
+    public static QbFile ParseQb(AssetSource source) => ParseQb(source, CancellationToken.None);
+
+    /// <summary>Parses classic QB through bounded reads, retaining the sectioned parser's buffered fallback.</summary>
+    /// <param name="source">The input whose surrounding asset lease remains borrowed through parsing.</param>
+    /// <param name="cancellationToken">Cancels opening, forward-input staging and classic token reads.</param>
+    /// <returns>The original token graph, items, local names and script entry identity.</returns>
+    /// <remarks>
+    /// Forward-only input uses Shared's delete-on-close seekable snapshot with a 64 KiB copy buffer.
+    /// Classic token reads use a bounded window; recognized token graphs and sectioned QB still allocate
+    /// according to their content. Byte-only sources retain their existing OpenRead fallback.
+    /// The opened cursor is owned here; the source and its lease are never disposed.
+    /// </remarks>
+    /// <exception cref="OperationCanceledException">The original processing token is canceled.</exception>
+    /// <exception cref="NotSupportedException">Input exceeds the legacy int.MaxValue encoded-input envelope.</exception>
+    public static QbFile ParseQb(AssetSource source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return QbFile.Parse(source.ReadBytes(), source.EntryName);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = source.OpenRead(cancellationToken);
+        using var snapshot = stream.CanSeek ? null
+            : SeekableInputSnapshot.Create(stream, int.MaxValue, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return QbFile.Parse(snapshot?.Stream ?? stream, source.EntryName, cancellationToken);
     }
 
     /// <summary>Retains the original trigger-parser entry point for callers without a cancellable operation.</summary>

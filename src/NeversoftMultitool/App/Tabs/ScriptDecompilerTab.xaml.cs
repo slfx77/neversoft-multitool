@@ -643,7 +643,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     /// <summary>Populates cached parser metadata on the existing worker, retaining each format's decoding rules.</summary>
     /// <param name="entry">The original script row whose cached parse is updated after successful parsing.</param>
-    /// <param name="cancellationToken">Cancels TRG input admission or bounded forward staging.</param>
+    /// <param name="cancellationToken">Cancels script input admission, bounded forward staging and classic QB token reads.</param>
     private static void PopulateMetadata(IListEntry entry, CancellationToken cancellationToken)
     {
         switch (entry)
@@ -655,7 +655,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 trgEntry.VersionDisplay = $"{trg.VersionMajor}.{trg.VersionMinor}";
                 break;
             case QbFileEntry qbEntry:
-                var qb = ScriptAssetParser.ParseQb(qbEntry.Source);
+                var qb = ScriptAssetParser.ParseQb(qbEntry.Source, cancellationToken);
                 qbEntry.CachedParsedFile = qb;
                 qbEntry.NodeCount = qb.Items.Count;
                 qbEntry.VersionDisplay = "QB";
@@ -873,7 +873,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                     trg.CachedParsedFile!, cancellationToken);
                 break;
             case QbFileEntry qb:
-                children = GetQbChildren(qb);
+                children = GetQbChildren(qb, cancellationToken);
                 adapter = new ScriptDocumentAdapter(snapshot, snapshot.Generation, file.Reference,
                     qb.CachedParsedFile!, cancellationToken);
                 break;
@@ -972,14 +972,15 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
 
     /// <summary>Retains parsed QB rows in original occurrence order; parser failures remain visible to the caller.</summary>
     /// <param name="parent">The retained original QB file.</param>
+    /// <param name="cancellationToken">The existing detail job token, used when its parse is not cached.</param>
     /// <returns>Rows borrowing the parsed item objects.</returns>
-    private static List<IListEntry> GetQbChildren(QbFileEntry parent)
+    private static List<IListEntry> GetQbChildren(QbFileEntry parent, CancellationToken cancellationToken)
     {
         if (parent.CachedChildren == null)
         {
             if (parent.CachedParsedFile == null)
             {
-                parent.CachedParsedFile = ScriptAssetParser.ParseQb(parent.Source);
+                parent.CachedParsedFile = ScriptAssetParser.ParseQb(parent.Source, cancellationToken);
             }
 
             parent.CachedChildren = parent.CachedParsedFile.Items

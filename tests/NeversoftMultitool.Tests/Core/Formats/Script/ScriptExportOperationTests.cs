@@ -100,7 +100,7 @@ public sealed class ScriptExportOperationTests
         Assert.Equal("TERMINATOR:1", results[4].Result.NodeTypeSummary);
         Assert.Equal(2, qbSource.ReadCount);
         Assert.Equal(1, trgSource.ReadCount);
-        Assert.Equal(Encoding.UTF8.GetBytes(QbDecompiler.Decompile(ScriptAssetParser.ParseQb(qbSource))),
+        Assert.Equal(Encoding.UTF8.GetBytes(QbDecompiler.Decompile(ScriptAssetParser.ParseQb(qbSource, TestContext.Current.CancellationToken))),
             await File.ReadAllBytesAsync(plans[3].OutputPath, TestContext.Current.CancellationToken));
         var originalJson = Path.Combine(scratch.Path, "original.json");
         ScriptAssetParser.ParseTrg(trgSource, TestContext.Current.CancellationToken).WriteJson(originalJson);
@@ -119,7 +119,7 @@ public sealed class ScriptExportOperationTests
         var request = new ScriptExportRequest(source, qb ? ScriptAssetKind.Qb : ScriptAssetKind.Trg,
             Path.Combine(scratch.Path, qb ? "cached.q" : "cached.json"))
         {
-            ParsedQb = qb ? ScriptAssetParser.ParseQb(source) : null,
+            ParsedQb = qb ? ScriptAssetParser.ParseQb(source, TestContext.Current.CancellationToken) : null,
             ParsedTrg = qb ? null : ScriptAssetParser.ParseTrg(source, TestContext.Current.CancellationToken)
         };
         source.OnRead = () => throw new ObjectDisposedException("original catalog");

@@ -108,13 +108,13 @@ internal sealed class ScriptExportOperation : IExecutableOperation<ScriptExportR
 
     /// <summary>Decompiles a borrowed or freshly parsed QB and reduces its graph to optional name counts.</summary>
     /// <param name="request">The captured QB source, parse, and empty-token/reporting policies.</param>
-    /// <param name="cancellationToken">Checked after parsing and decompilation before any output is written.</param>
+    /// <param name="cancellationToken">Cancels source preparation and token reads, and is checked before publication.</param>
     /// <returns>The unchanged decompiler text and compact successful-export statistics.</returns>
     /// <exception cref="InvalidDataException">Empty tokens are rejected when the caller requests CLI compatibility.</exception>
     private static (string Text, ScriptExportOutcome Outcome) DecompileQb(ScriptExportRequest request,
         CancellationToken cancellationToken)
     {
-        var qb = request.ParsedQb ?? ScriptAssetParser.ParseQb(request.Source);
+        var qb = request.ParsedQb ?? ScriptAssetParser.ParseQb(request.Source, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (request.RejectEmptyQbTokens && qb.Tokens.Count == 0)
         {
