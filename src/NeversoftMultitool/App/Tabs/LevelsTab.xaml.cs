@@ -48,6 +48,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private readonly MeshExportWorkflow _exportWorkflow;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
+    private IExploreSourceActions? _sourceActions;
+    private Action<string, BrowserSnapshot>? _navigateSource;
     private bool _previewArchive;
     private ScopedWindowWorkflowServices? _exportStatus;
     private readonly List<Exception> _nonRetryableDisposalFailures = [];
@@ -146,6 +148,37 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _status = status.WithStatusAuthority(() => !_disposed, CancellationToken.None);
         _paneStatus ??= _status;
         _preview?.ConfigureStatus(_status);
+    }
+
+    /// <summary>Borrows source-identified navigation from this pane's owning Explore workspace.</summary>
+    /// <param name="navigate">The existing window projection; it owns no source or row selection.</param>
+    /// <exception cref="ArgumentNullException">The callback is null.</exception>
+    /// <exception cref="InvalidOperationException">Another workspace attempts to replace the captured navigation.</exception>
+    internal void ConfigureNavigation(Action<string, BrowserSnapshot> navigate)
+    {
+        ArgumentNullException.ThrowIfNull(navigate);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_navigateSource is not null && _navigateSource != navigate)
+        {
+            throw new InvalidOperationException("The level pane cannot change its window navigation owner.");
+        }
+        _navigateSource = navigate;
+    }
+
+    /// <summary>Borrows the owning workspace's source commands without adding a source owner.</summary>
+    /// <param name="sourceActions">The existing window workspace that admits complete source commands.</param>
+    /// <exception cref="ArgumentNullException">The source command owner is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">A different source command owner is already configured.</exception>
+    internal void ConfigureSourceActions(IExploreSourceActions sourceActions)
+    {
+        ArgumentNullException.ThrowIfNull(sourceActions);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_sourceActions is not null && !ReferenceEquals(_sourceActions, sourceActions))
+        {
+            throw new InvalidOperationException("The levels pane cannot change its window source owner.");
+        }
+        _sourceActions = sourceActions;
     }
 
     /// <summary>Captures status at export admission before retaining input or opening a destination picker.</summary>
@@ -478,14 +511,22 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
 
     // ---- Scanning ----
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Admits source selection through the owning workspace before opening the picker.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, false);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+            var path = await status.PickFolderAsync();
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, false);
+        });
     }
 
     /// <summary>Requires the exact Explore generation rather than reopening a path-only source.</summary>
@@ -494,18 +535,26 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     /// <summary>Loads the shared window catalog from its retained folder generation.</summary>
     internal Task LoadExploreFolderAsync(string path, BrowserSnapshot? snapshot) => LoadScanAsync(path, false, snapshot);
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Admits source selection through the owning workspace before opening the picker.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FilePickerHelper.PickFileAsync(
-        [
-            ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz",
-            ".jar"
-        ]);
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, true);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+            var path = await status.PickFileAsync(
+            [
+                ".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".gbc", ".nds", ".gob", ".dz",
+                ".jar"
+            ]);
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+        });
     }
 
     /// <summary>Requires the exact Explore generation rather than reopening a path-only source.</summary>
@@ -679,9 +728,15 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         }
     }
 
+    /// <summary>Opens the retained model route for the exact source whose scan contains models but no levels.</summary>
     private void GoToModels_Click(object sender, RoutedEventArgs e)
     {
-        MainWindow.Instance?.SelectTab("MeshConverter");
+        if (_disposed || _previewSnapshot is not { } snapshot
+            || !ReferenceEquals(_scan?.SourceSnapshot, snapshot) || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        _navigateSource?.Invoke("MeshConverter", snapshot);
     }
 
     // ---- List state ----

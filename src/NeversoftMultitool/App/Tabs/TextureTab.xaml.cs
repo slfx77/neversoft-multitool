@@ -54,6 +54,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private bool _sourceReady;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
+    private IExploreSourceActions? _sourceActions;
     private ScopedWindowWorkflowServices? _extractionStatus;
     private long _extractionStatusRevision;
     private NativeExportJobStatus? _exportStatus;
@@ -88,6 +89,22 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _paneStatus ??= _status;
         _exportStatus ??= new NativeExportJobStatus(ExtractionProgress, ExtractionStatusText, _paneStatus.Localization);
         _browser.ConfigureStatus(_paneStatus);
+    }
+
+    /// <summary>Borrows the owning workspace's source commands without adding a source owner.</summary>
+    /// <param name="sourceActions">The existing window workspace that admits complete source commands.</param>
+    /// <exception cref="ArgumentNullException">The source command owner is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">A different source command owner is already configured.</exception>
+    internal void ConfigureSourceActions(IExploreSourceActions sourceActions)
+    {
+        ArgumentNullException.ThrowIfNull(sourceActions);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_sourceActions is not null && !ReferenceEquals(_sourceActions, sourceActions))
+        {
+            throw new InvalidOperationException("The texture pane cannot change its window source owner.");
+        }
+        _sourceActions = sourceActions;
     }
 
     /// <summary>Shares the window's existing bounded cache with lazy texture thumbnails.</summary>
@@ -351,14 +368,22 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Admits source selection through the owning workspace before opening the picker.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, false);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+            var path = await status.PickFolderAsync();
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, false);
+        });
     }
 
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>
@@ -391,14 +416,22 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         await _scanTask;
     }
 
-    /// <summary>Opens a source through the window's shared Explore session.</summary>
+    /// <summary>Admits source selection through the owning workspace before opening the picker.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, true);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+            var path = await status.PickFileAsync(ArchiveExtensions);
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+        });
     }
 
     /// <summary>Loads the shared Explore source using the existing native scan and preview pipeline.</summary>

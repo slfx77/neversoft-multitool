@@ -29,6 +29,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private BrowserSnapshot? _conversionSnapshot;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
+    private IExploreSourceActions? _sourceActions;
     private bool _sourceReady;
     private Task? _disposeTask;
     private Task? _presentationDisposal;
@@ -79,6 +80,22 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         _previewController.MediaOpened = ApplyVideoZoom;
         _roundedClip = RoundedClipHelper.Apply(VideoPlayer, 8);
         CheckFfmpeg();
+    }
+
+    /// <summary>Borrows the existing window source commands without acquiring another source owner.</summary>
+    /// <param name="sourceActions">The source command admission supplied by the owning Explore workspace.</param>
+    /// <exception cref="ArgumentNullException">The borrowed source commands are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">Another window attempts to replace the source command owner.</exception>
+    internal void ConfigureSourceActions(IExploreSourceActions sourceActions)
+    {
+        ArgumentNullException.ThrowIfNull(sourceActions);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_sourceActions is not null && !ReferenceEquals(_sourceActions, sourceActions))
+        {
+            throw new InvalidOperationException("The video pane cannot change its window source owner.");
+        }
+        _sourceActions = sourceActions;
     }
 
     /// <summary>Retains initial pane authority and borrows each later scope for the current browsing source.</summary>
@@ -283,11 +300,16 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, false);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            var path = await status.PickFolderAsync();
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, false);
+        });
     }
 
     /// <summary>Preserves the legacy folder entry point without admitting posters that lack a retained Explore snapshot.</summary>
@@ -346,11 +368,16 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FilePickerHelper.PickFileAsync(ArchiveExtensions);
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, true);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            var path = await status.PickFileAsync(ArchiveExtensions);
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+        });
     }
 
     /// <summary>Routes the legacy archive entry point through the window's source owner.</summary>
@@ -358,8 +385,13 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Completion of the window's source change and selected-view discovery.</returns>
     /// <exception cref="InvalidOperationException">The view is not attached to a window source owner.</exception>
     internal Task LoadExploreArchiveAsync(string path)
-        => MainWindow.Instance?.OpenExploreSourceAsync(path, true)
+    {
+        if (_disposed) { return Task.CompletedTask; }
+        var commands = _sourceActions
             ?? throw new InvalidOperationException("Archive video browsing requires a window-owned Explore source.");
+        var request = new ExploreSourceRequest(path, true);
+        return commands.RunAsync(() => Task.FromResult<ExploreSourceRequest?>(_disposed ? null : request));
+    }
 
     /// <summary>Scans the archive already owned by Explore, retaining original entry occurrences and source lifetime.</summary>
     /// <param name="path">The archive selected through Explore.</param>

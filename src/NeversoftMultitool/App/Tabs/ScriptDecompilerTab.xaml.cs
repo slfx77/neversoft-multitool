@@ -57,6 +57,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private Task? _disposeTask;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
+    private IExploreSourceActions? _sourceActions;
     private ScopedWindowWorkflowServices? _exportStatus;
     private long _exportStatusRevision;
     private long _openFileStatusRevision;
@@ -81,6 +82,22 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _presentationActivity = new PresentationActivity(this,
             () => DetailsPane.SetPresentationActive(false),
             () => DetailsPane.SetPresentationActive(true));
+    }
+
+    /// <summary>Borrows the existing window source commands without acquiring another source owner.</summary>
+    /// <param name="sourceActions">The source command admission supplied by the owning Explore workspace.</param>
+    /// <exception cref="ArgumentNullException">The borrowed source commands are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">Another window attempts to replace the source command owner.</exception>
+    internal void ConfigureSourceActions(IExploreSourceActions sourceActions)
+    {
+        ArgumentNullException.ThrowIfNull(sourceActions);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_sourceActions is not null && !ReferenceEquals(_sourceActions, sourceActions))
+        {
+            throw new InvalidOperationException("The script pane cannot change its window source owner.");
+        }
+        _sourceActions = sourceActions;
     }
 
     /// <summary>Captures the supplied pane or source status without changing accepted export callbacks.</summary>
@@ -377,35 +394,49 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
     }
 
+    /// <summary>Fences one admitted file action against retirement and subsequent accepted requests.</summary>
+    /// <param name="revision">The request revision captured inside source admission.</param>
+    /// <returns>True while this pane and that request remain current.</returns>
+    private bool IsCurrentOpenFileAction(long revision) => !_disposed && revision == _openFileStatusRevision;
+
     /// <summary>Opens a loose script through the shared folder owner, preserving the existing single-file action.</summary>
     private async void OpenFile_Click(object sender, RoutedEventArgs e)
     {
-        var revision = ++_openFileStatusRevision;
-        var status = _paneStatus?.WithStatusAuthority(() => !_disposed && revision == _openFileStatusRevision, token: CancellationToken.None);
-        try
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } paneStatus)
         {
-            var path = await FilePickerHelper.PickFileAsync(ScriptPickerExtensions);
-            if (path is null || _disposed || MainWindow.Instance is not { } window)
+            return;
+        }
+        long revision = 0;
+        string? pickedPath = null;
+        ScopedWindowWorkflowServices? status = null;
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            revision = ++_openFileStatusRevision;
+            status = paneStatus.WithStatusAuthority(() => IsCurrentOpenFileAction(revision), token: CancellationToken.None);
+            var path = await paneStatus.PickFileAsync(ScriptPickerExtensions);
+            if (path is null || !IsCurrentOpenFileAction(revision))
             {
-                return;
+                return null;
             }
             if (ScriptAssetParser.ClassifyEntryName(Path.GetFileName(path)) is null)
             {
-                status?.SetStatusResource("Status.ScriptUnsupportedSuffix", Path.GetFileName(path));
-                return;
+                status.SetStatusResource("Status.ScriptUnsupportedSuffix", Path.GetFileName(path));
+                return null;
             }
-            var directory = Path.GetDirectoryName(path)!;
-            await window.OpenExploreSourceAsync(directory, false);
-            if (_source is not { } source || !IsCurrent(source))
+            pickedPath = path;
+            return new ExploreSourceRequest(Path.GetDirectoryName(path)!, false);
+        }, async snapshot =>
+        {
+            if (!IsCurrentOpenFileAction(revision) || pickedPath is not { } path || snapshot.CancellationToken.IsCancellationRequested)
             {
                 return;
             }
-            var snapshot = source.Snapshot;
-            status = status?.WithStatusAuthority(() => !_disposed &&
+            status = status?.WithStatusAuthority(() => IsCurrentOpenFileAction(revision) &&
                 ReferenceEquals(_source?.Snapshot, snapshot) && !snapshot.CancellationToken.IsCancellationRequested, token: CancellationToken.None);
-            await LoadSourceAsync(directory, snapshot, true, path);
-            if (_source is not { } selectedSource || !IsCurrent(selectedSource) || !_sourceReady
-                || !ReferenceEquals(selectedSource.Snapshot, source.Snapshot))
+            await LoadSourceAsync(Path.GetDirectoryName(path)!, snapshot, true, path);
+            if (!IsCurrentOpenFileAction(revision) || _source is not { } selectedSource || !IsCurrent(selectedSource) || !_sourceReady
+                || !ReferenceEquals(selectedSource.Snapshot, snapshot))
             {
                 return;
             }
@@ -417,35 +448,47 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
                 return;
             }
             await SelectScriptFileAsync(entry);
-            status?.SetStatusResource("Status.ScriptFileLoaded", Path.GetFileName(path));
-        }
-        catch (Exception error)
+            if (IsCurrentOpenFileAction(revision) && IsCurrent(selectedSource) && _sourceReady)
+            {
+                status?.SetStatusResource("Status.ScriptFileLoaded", Path.GetFileName(path));
+            }
+        }, error =>
         {
-            if (!_disposed)
+            if (IsCurrentOpenFileAction(revision))
             {
                 status?.SetStatusResource("Status.ScriptScanFailed", error.Message);
             }
-        }
+        });
     }
 
     /// <summary>Opens a folder through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (!_disposed && path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, false);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            var path = await status.PickFolderAsync();
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, false);
+        });
     }
 
     /// <summary>Opens every archive family already supported by the script catalog.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FilePickerHelper.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
-        if (!_disposed && path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, true);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            var path = await status.PickFileAsync(ScriptArchiveCatalog.PickerExtensions);
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+        });
     }
 
     /// <summary>Rejects path-only dispatch that cannot retain the window's source.</summary>

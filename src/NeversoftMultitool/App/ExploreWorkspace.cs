@@ -16,7 +16,7 @@ using Slfx77.Multitool.WinUI.Controls;
 namespace NeversoftMultitool;
 
 /// <summary>Hosts native browsing views under one persistent source and shared Explore shell.</summary>
-internal sealed class ExploreWorkspace : IAsyncDisposable
+internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
 {
     private readonly MainWindow _window;
     private readonly BrowserSession _session = new();
@@ -46,6 +46,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
         Shell.SetHostActive(false);
         foreach (var (tag, view) in views)
         {
+            view.BindSourceActions?.Invoke(this);
+            view.BindNavigation?.Invoke(NavigateSource);
             var content = view.Content;
             originalParent.Children.Remove(content);
             if (content.Content is Grid layout)
@@ -121,54 +123,116 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     /// <param name="path">The captured folder or archive path.</param>
     /// <param name="archive">Whether the existing archive factory should open the path.</param>
     /// <returns>Completion after adoption, scanning and reporting; competing or retired actions are rejected.</returns>
-    public Task OpenAsync(string path, bool archive) => _disposed
-        ? Task.CompletedTask
-        : _sourceActions.RunAsync(() => OpenCoreAsync(path, archive));
+    public Task OpenAsync(string path, bool archive) =>
+        RunAsync(() => Task.FromResult<ExploreSourceRequest?>(new ExploreSourceRequest(path, archive)));
+
+    /// <summary>Runs a borrowed tab source command inside the workspace's existing admission and shutdown drain.</summary>
+    /// <param name="choose">The original native picker and application source classification.</param>
+    /// <param name="afterOpen">Optional selected-file continuation using the newly adopted, leased snapshot.</param>
+    /// <param name="reportFailure">The originating workflow's error callback, or null for source-toolbar reporting.</param>
+    /// <returns>Completion after picker, adoption, continuation and reporting, or immediately when unavailable.</returns>
+    /// <exception cref="ArgumentNullException">The chooser is null.</exception>
+    /// <exception cref="InvalidOperationException">The caller is outside the owning window thread.</exception>
+    public Task RunAsync(Func<Task<ExploreSourceRequest?>> choose,
+        Func<BrowserSnapshot, Task>? afterOpen = null, Action<Exception>? reportFailure = null)
+    {
+        ArgumentNullException.ThrowIfNull(choose);
+        if (!_window.DispatcherQueue.HasThreadAccess)
+        {
+            throw new InvalidOperationException("Explore source commands require their owning window thread.");
+        }
+        if (_disposed || _window.IsWindowClosing)
+        {
+            return Task.CompletedTask;
+        }
+        return _sourceActions.RunAsync(async () =>
+        {
+            try
+            {
+                if (_disposed || _window.IsWindowClosing)
+                {
+                    return;
+                }
+                var request = await choose();
+                if (_disposed || _window.IsWindowClosing || request is not { } selected)
+                {
+                    return;
+                }
+                var snapshot = await OpenCoreAsync(selected.Path, selected.Archive);
+                if (_disposed || _window.IsWindowClosing || snapshot is null
+                    || !ReferenceEquals(_session.Current, snapshot) || snapshot.CancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                if (afterOpen is not null)
+                {
+                    await using var lease = _session.AcquireCurrent();
+                    if (lease is null || !ReferenceEquals(lease.Snapshot, snapshot)
+                        || snapshot.CancellationToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    await afterOpen(snapshot);
+                }
+            }
+            catch (Exception error) when (!_disposed && !_window.IsWindowClosing && reportFailure is not null)
+            {
+                try { reportFailure(error); }
+                catch (Exception reportingError) { throw new AggregateException(error, reportingError); }
+            }
+        });
+    }
 
     /// <summary>Runs an already admitted source action without nesting admission inside its picker.</summary>
     /// <param name="path">The path captured by the caller or accepted picker.</param>
     /// <param name="archive">Whether to use the existing archive source factory.</param>
-    /// <returns>Completion after source ownership, native scans and temporary-source cleanup settle.</returns>
-    private async Task OpenCoreAsync(string path, bool archive)
+    /// <returns>The exact newly adopted snapshot after successful scanning, or null after retirement or a caught failure.</returns>
+    private async Task<BrowserSnapshot?> OpenCoreAsync(string path, bool archive)
     {
-        if (_disposed)
+        if (_disposed || _window.IsWindowClosing)
         {
-            return;
+            return null;
         }
         _window.ClearWindowStatus();
         await _loadGate.WaitAsync();
         IAssetSource? source = null;
         try
         {
-            if (_disposed)
+            if (_disposed || _window.IsWindowClosing)
             {
-                return;
+                return null;
             }
 
             SetBusy(true);
             source = archive ? await Task.Run<IAssetSource>(() => new ExploreArchiveSource(path)) : new FolderAssetSource(path);
-            if (_disposed)
+            if (_disposed || _window.IsWindowClosing)
             {
-                return;
+                return null;
             }
+            var openedSource = source;
             try
             {
-                await _session.ReplaceAsync(source);
+                await _session.ReplaceAsync(openedSource);
             }
-            catch (Exception exception) when (ReferenceEquals(_session.Current?.Source, source))
+            catch (Exception exception) when (ReferenceEquals(_session.Current?.Source, openedSource))
             {
                 // Publication transfers ownership before retiring the previous source.
                 // Keep the new source usable even if an old cancellation callback fails.
-                if (!_disposed)
+                if (!_disposed && !_window.IsWindowClosing)
                 {
                     _window.SetLocalizedStatus("Status.SourceCleanup", exception.Message);
                 }
             }
             source = null;
-            _window.RefreshWorkflowStatus();
-            if (_disposed)
+            var adoptedSnapshot = _session.Current;
+            if (adoptedSnapshot is null || !ReferenceEquals(adoptedSnapshot.Source, openedSource))
             {
-                return;
+                return null;
+            }
+            _window.RefreshWorkflowStatus();
+            if (_disposed || _window.IsWindowClosing)
+            {
+                return null;
             }
             _path = Path.GetFullPath(path);
             _archive = archive;
@@ -177,9 +241,9 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             foreach (var view in _views.Values)
             {
                 await view.ResetAsync();
-                if (_disposed)
+                if (_disposed || _window.IsWindowClosing)
                 {
-                    return;
+                    return null;
                 }
                 if (view.Content.FindName("InputPathText") is TextBox input)
                 {
@@ -188,14 +252,17 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             }
 
             await LoadSelectedAsync();
+            return !_disposed && !_window.IsWindowClosing && ReferenceEquals(_session.Current, adoptedSnapshot)
+                && !adoptedSnapshot.CancellationToken.IsCancellationRequested ? adoptedSnapshot : null;
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException
                                              or UnauthorizedAccessException or OperationCanceledException)
         {
-            if (!_disposed)
+            if (!_disposed && !_window.IsWindowClosing)
             {
                 _window.SetLocalizedStatus("Status.SourceOpen", exception.Message);
             }
+            return null;
         }
         finally
         {
@@ -210,7 +277,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
             {
                 try
                 {
-                    if (!_disposed)
+                    if (!_disposed && !_window.IsWindowClosing)
                     {
                         SetBusy(false);
                     }
@@ -218,6 +285,20 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
                 finally { _loadGate.Release(); }
             }
         }
+    }
+
+    /// <summary>Preserves the owning window's route projection for a still-current source without reopening it.</summary>
+    /// <param name="tag">The existing registered Explore destination.</param>
+    /// <param name="snapshot">The originating pane's exact source generation.</param>
+    private void NavigateSource(string tag, BrowserSnapshot snapshot)
+    {
+        if (!_window.DispatcherQueue.HasThreadAccess || _disposed || _window.IsWindowClosing || _sourceActions.IsBusy
+            || !_views.ContainsKey(tag) || !ReferenceEquals(_session.Current, snapshot)
+            || snapshot.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        _window.SelectTab(tag);
     }
 
     /// <summary>Selects the shared view corresponding to an existing cross-tab navigation identifier.</summary>
@@ -320,28 +401,26 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
 
     /// <summary>Owns the complete folder-picker continuation through source adoption or cancellation.</summary>
     private void OnOpenFolder(object sender, RoutedEventArgs args) =>
-        _ = _sourceActions.RunAsync(() => PickAndOpenAsync(archive: false));
+        _ = RunAsync(() => PickSourceAsync(archive: false));
 
     /// <summary>Opens an archive or ROM without constraining native format detection to one pane's suffix list.</summary>
     private void OnOpenArchive(object sender, RoutedEventArgs args) =>
-        _ = _sourceActions.RunAsync(() => PickAndOpenAsync(archive: true));
+        _ = RunAsync(() => PickSourceAsync(archive: true));
 
-    /// <summary>Preserves the accepted source on picker cancellation and rejects late results after retirement.</summary>
-    /// <param name="archive">Whether to show the archive picker instead of the folder picker.</param>
-    /// <returns>Completion of the picker and any accepted source-open action.</returns>
-    private async Task PickAndOpenAsync(bool archive)
+    /// <summary>Chooses the toolbar source inside complete source admission without replacing it on dismissal.</summary>
+    /// <param name="archive">Whether to show the original wildcard archive picker instead of the folder picker.</param>
+    /// <returns>The captured application source request, or null on dismissal or window retirement.</returns>
+    private async Task<ExploreSourceRequest?> PickSourceAsync(bool archive)
     {
-        if (_disposed)
+        if (_disposed || _window.IsWindowClosing)
         {
-            return;
+            return null;
         }
         var path = archive
             ? await _window.WindowServices.PickFileAsync(["*"])
             : await _window.WindowServices.PickFolderAsync();
-        if (!_disposed && path is not null)
-        {
-            await OpenCoreAsync(path, archive);
-        }
+        return !_disposed && !_window.IsWindowClosing && path is not null
+            ? new ExploreSourceRequest(path, archive) : null;
     }
 
     /// <summary>Refreshes the current source and clears cached per-view discovery.</summary>
@@ -476,6 +555,6 @@ internal sealed class ExploreWorkspace : IAsyncDisposable
     /// <param name="exception">The original picker, source-open or presentation failure.</param>
     private void ReportSourceFailure(Exception exception)
     {
-        if (!_disposed) { _window.SetLocalizedStatus("Status.SourceOpen", exception.Message); }
+        if (!_disposed && !_window.IsWindowClosing) { _window.SetLocalizedStatus("Status.SourceOpen", exception.Message); }
     }
 }

@@ -47,6 +47,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private readonly MeshExportWorkflow _exportWorkflow;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
+    private IExploreSourceActions? _sourceActions;
     private bool _previewArchive;
     private ScopedWindowWorkflowServices? _exportStatus;
     private readonly List<Exception> _nonRetryableDisposalFailures = [];
@@ -162,6 +163,22 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
 
     /// <summary>Gets the scope retained when the existing export owner admitted its current action.</summary>
     private ScopedWindowWorkflowServices ExportStatus => _exportStatus ?? Status;
+
+    /// <summary>Borrows the existing window source commands without acquiring another source owner.</summary>
+    /// <param name="sourceActions">The source command admission supplied by the owning Explore workspace.</param>
+    /// <exception cref="ArgumentNullException">The borrowed source commands are null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">Another window attempts to replace the source command owner.</exception>
+    internal void ConfigureSourceActions(IExploreSourceActions sourceActions)
+    {
+        ArgumentNullException.ThrowIfNull(sourceActions);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_sourceActions is not null && !ReferenceEquals(_sourceActions, sourceActions))
+        {
+            throw new InvalidOperationException("The mesh pane cannot change its window source owner.");
+        }
+        _sourceActions = sourceActions;
+    }
 
     /// <summary>Supplies status authority for future requests without replacing native or localization owners.</summary>
     /// <param name="status">The immutable pane or source scope provided by the owning workspace.</param>
@@ -444,11 +461,16 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void InputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, false);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            var path = await status.PickFolderAsync();
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, false);
+        });
     }
 
     /// <summary>Requires the exact Explore generation rather than reopening a path-only source.</summary>
@@ -460,12 +482,17 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Opens a source through the window's shared Explore session.</summary>
     private async void SelectArchive_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FilePickerHelper.PickFileAsync(
-            [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob", ".dz"]);
-        if (path is not null && MainWindow.Instance is { } window)
+        if (_disposed || _sourceActions is not { } commands || _paneStatus is not { } status)
         {
-            await window.OpenExploreSourceAsync(path, true);
+            return;
         }
+        await commands.RunAsync(async () =>
+        {
+            if (_disposed) { return null; }
+            var path = await status.PickFileAsync(
+                [".ps2", ".psp", ".pak", ".wad", ".pre", ".prx", ".pkr", ".z64", ".gba", ".nds", ".gob", ".dz"]);
+            return _disposed || path is null ? null : new ExploreSourceRequest(path, true);
+        });
     }
 
     /// <summary>Requires the exact Explore generation rather than reopening a path-only source.</summary>
