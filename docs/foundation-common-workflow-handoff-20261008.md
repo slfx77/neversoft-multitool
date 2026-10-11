@@ -1,6 +1,20 @@
 # Neversoft common-workflow handoff
 
-**Audio/Video workspace checkpoint (October 10):** NMT `655adbbc` adopts the
+**Bitmap/Texture workspace checkpoint (October 10):** NMT `b0ee2a90` adopts the
+existing pinned Shared BrowserWorkspace. All 40 original named controls/body content,
+Bitmap's 1*/2* and Texture's 1*/1* widths, minima and splitter identities remain.
+Image frame/mip/channel/zoom/filter controls, scanning overlays, manual-width options and
+source/check/focus/export owners are preserved. Only file lists collapse. Independent
+layout retirement retains its first terminal failure across pane retries.
+App-only Release Full Windows passes with 335 warnings/0 errors, four fixed sources,
+six unchanged references and zero scoped or introduced warning signatures. Scoped WinUI
+review found no introduced blocker. Exact clean Shared `8719c12c` stays.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-shared-image-layout-20261010.json).
+Native collapse/resize/keyboard/focus/source/image/language checks remain open.
+Next: Scripts workspace; a checked, unapplied two-file patch is ready. It retains the
+central node-list toolbar and all 20 original named controls without editing application source. Deferred AWE and full M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
+
+**Earlier Audio/Video workspace checkpoint (October 10):** NMT `655adbbc` adopts the
 existing pinned Shared BrowserWorkspace in both media panes. All 45 existing named body
 controls, proportional widths/minima, splitter IDs, native playback/waveform, source/check/focus
 and conversion policy remain. Only the file list can collapse; central preview stays active.
@@ -10,7 +24,7 @@ six inherited scoped warning signatures and zero introduced warning signatures; 
 found no introduced blocker. Exact clean Shared `8719c12c` stays. Native collapse/resize/keyboard/
 focus/source/language/playback acceptance remains open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-shared-media-layout-20261010.json).
-Next common extraction: Bitmap and Texture workspace composition. Deferred AWE acceptance
+Bitmap/Texture adoption is now recorded above. Deferred AWE acceptance
 and full M1-M6/TB1-TB6/fidelity/quality/platform/release remain open.
 
 **Earlier common presentation checkpoint (October 10):** `894a94a2` adopts
