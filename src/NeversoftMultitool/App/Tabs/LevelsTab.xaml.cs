@@ -1742,7 +1742,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
                 return;
             }
 
-            var operation = _operationCoordinator.Begin("Exporting PNG", indeterminate: true);
+            var operation = _operationCoordinator.BeginResource("Progress.LevelExportingPng", indeterminate: true);
             try
             {
                 await Task.Run(() =>
@@ -1801,7 +1801,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
             return;
         }
 
-        var imageOperation = _operationCoordinator.Begin("Exporting PNG", indeterminate: true);
+        var imageOperation = _operationCoordinator.BeginResource("Progress.LevelExportingPng", indeterminate: true);
         try
         {
             var image = render.Value;

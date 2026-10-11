@@ -1041,6 +1041,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         {
             return;
         }
+        var progressLabel = DocumentText.Resource("Script.Exporting");
         var revision = ++_exportStatusRevision;
         // The exporter retains this admitted source independently of later Explore navigation.
         var status = _paneStatus?.WithStatusAuthority(() => !_disposed && revision == _exportStatusRevision, token: CancellationToken.None);
@@ -1051,7 +1052,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             DispatcherQueue,
             source,
             () => IsCurrent(source),
-            status?.Localization.Language.Catalog.GetString("Script.Exporting") ?? "Exporting scripts",
+            progressLabel,
             _exportPresentation, status);
     }
 

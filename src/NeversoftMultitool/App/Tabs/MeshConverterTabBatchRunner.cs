@@ -53,7 +53,7 @@ internal sealed class MeshConverterTabBatchRunner(
         var skeletons = CaptureSkeletonSelections(entries);
         var sources = entries.Select(static entry => entry.SourceLifetime).ToArray();
         var sourceTokens = sources.Select(static source => source?.Snapshot.CancellationToken ?? CancellationToken.None).ToArray();
-        var operation = operationCoordinator.Begin("Converting meshes", plannedExportCount: entries.Count);
+        var operation = operationCoordinator.BeginResource("Progress.MeshConverting", plannedExportCount: entries.Count);
         MeshConversionBatchOperation? handler = null;
         var exportOutcome = OperationJobOutcome.Faulted;
         Exception? exportFailure = null;
@@ -267,7 +267,7 @@ internal sealed class MeshConverterTabBatchRunner(
     {
         var inputFailure = captureInputFailure();
         var skeletons = CaptureSkeletonSelections(entries);
-        var operation = operationCoordinator.Begin("Rendering PNGs");
+        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingPngs");
         try
         {
             var token = operation.Token;
@@ -389,7 +389,7 @@ internal sealed class MeshConverterTabBatchRunner(
         bool objectReview)
     {
         var inputFailure = captureInputFailure();
-        var operation = operationCoordinator.Begin("Rendering PNG", indeterminate: true);
+        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingPng", indeterminate: true);
         try
         {
             var outputs = await Task.Run(
@@ -441,7 +441,7 @@ internal sealed class MeshConverterTabBatchRunner(
     {
         var inputFailure = captureInputFailure();
         var skeletonSelection = entry.XbxSkeletonSelection;
-        var operation = operationCoordinator.Begin("Rendering PNG", indeterminate: true);
+        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingPng", indeterminate: true);
         try
         {
             var outputs = await Task.Run(() =>
@@ -508,7 +508,7 @@ internal sealed class MeshConverterTabBatchRunner(
     {
         var inputFailure = captureInputFailure();
         var skeletons = CaptureSkeletonSelections(entries);
-        var operation = operationCoordinator.Begin("Rendering GIFs");
+        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingGifs");
         try
         {
             var token = operation.Token;
@@ -629,7 +629,7 @@ internal sealed class MeshConverterTabBatchRunner(
         float elevation)
     {
         var inputFailure = captureInputFailure();
-        var operation = operationCoordinator.Begin("Rendering GIF", indeterminate: true);
+        var operation = operationCoordinator.BeginResource("Progress.MeshRenderingGif", indeterminate: true);
         try
         {
             var (frames, duration) = await Task.Run(

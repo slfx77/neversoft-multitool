@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Workflows;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Operations;
@@ -35,7 +36,29 @@ internal sealed class MeshConverterTabOperationCoordinator(
     /// <param name="indeterminate">Whether processing has not yet supplied a measurable total.</param>
     /// <param name="plannedExportCount">Captured input occurrences for Shared count presentation, or null for the existing render surface.</param>
     /// <returns>The existing cancellation/progress lease with immutable status authority.</returns>
-    public Operation Begin(string label, bool indeterminate = false, int? plannedExportCount = null)
+    public Operation Begin(string label, bool indeterminate = false, int? plannedExportCount = null) =>
+        BeginCore(DocumentText.Raw(label), indeterminate, plannedExportCount);
+
+    /// <summary>Captures an immutable resource label before status capture or native callbacks, then uses the existing operation admission.</summary>
+    /// <param name="key">The invariant catalog key for the original progress label.</param>
+    /// <param name="indeterminate">Whether processing has not yet supplied a measurable total.</param>
+    /// <param name="plannedExportCount">Captured input occurrences for Shared count presentation, or null for the existing render surface.</param>
+    /// <param name="arguments">Immutable display values copied before any reentrant callback.</param>
+    /// <returns>The existing cancellation/progress lease with immutable status authority and a live localized label.</returns>
+    /// <exception cref="ArgumentException">The key or retained arguments cannot form an immutable resource expression.</exception>
+    public Operation BeginResource(string key, bool indeterminate = false, int? plannedExportCount = null,
+        params object?[] arguments) =>
+        BeginCore(DocumentText.Resource(key, arguments), indeterminate, plannedExportCount);
+
+    /// <summary>Admits raw and resource progress through the same captured status, display scope and operation lease.</summary>
+    /// <param name="label">The already captured immutable label, resolved by the borrowed window progress owner.</param>
+    /// <param name="indeterminate">Whether processing has not yet supplied a measurable total.</param>
+    /// <param name="plannedExportCount">Captured input occurrences, or null for the existing render surface.</param>
+    /// <returns>The original operation lease and its borrowed presentation authority.</returns>
+    /// <exception cref="ObjectDisposedException">The coordinator has retired.</exception>
+    /// <exception cref="ArgumentException">A counted export is indeterminate or has a negative count.</exception>
+    /// <exception cref="NotSupportedException">The captured window does not supply operation progress.</exception>
+    private Operation BeginCore(DocumentText label, bool indeterminate, int? plannedExportCount)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var status = captureStatus();

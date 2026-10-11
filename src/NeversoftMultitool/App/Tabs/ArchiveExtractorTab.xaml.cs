@@ -48,8 +48,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
     private ScopedWindowWorkflowServices? _extractionStatus;
     private long _openStatusRevision;
     private long _extractionStatusRevision;
-    private WindowProgressScope? _activeProgress;
-    private string _activeArchiveType = "";
     private RetainedArchiveInput? _selectedInput;
     private string _archivePath = "";
     private string _archiveType = "";
@@ -177,7 +175,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         RefreshLanguage();
     }
 
-    /// <summary>Updates only row captions and the active captured operation label, preserving the current listing and job.</summary>
+    /// <summary>Updates only row captions, preserving the current listing and independently localized job progress.</summary>
     private void RefreshLanguage()
     {
         if (_disposed || _localization is not { } localization)
@@ -189,7 +187,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         {
             row.RefreshLanguage(_catalog);
         }
-        _activeProgress?.SetLabel(_catalog.Format("ArchiveBrowser.ExtractionProgress", _activeArchiveType));
     }
 
     /// <summary>Tracks the archive picker and its complete listing continuation.</summary>
@@ -593,6 +590,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
         var output = _outputDir;
         var format = _format!.Value;
         var archiveType = _archiveType;
+        var progressLabel = DocumentText.Resource("ArchiveBrowser.ExtractionProgress", archiveType);
         var dispatcher = DispatcherQueue;
         var progress = new ArchiveExtractionProgress(rows.Length);
         var succeeded = false;
@@ -652,9 +650,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 }
                 UpdateUiState();
                 var stopwatch = Stopwatch.StartNew();
-                using var scope = status.BeginProgress(_catalog.Format("ArchiveBrowser.ExtractionProgress", archiveType));
-                _activeArchiveType = archiveType;
-                _activeProgress = scope;
+                using var scope = status.BeginProgress(progressLabel);
                 var request = new ArchiveExtractionRequest(path, output, format, rows.Length, (current, total) =>
                 {
                     progress.RecordProcessed(current, total);
@@ -716,8 +712,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             }
             finally
             {
-                _activeProgress = null;
-                _activeArchiveType = "";
                 try
                 {
                     progress.Complete(succeeded, (index, state) =>
