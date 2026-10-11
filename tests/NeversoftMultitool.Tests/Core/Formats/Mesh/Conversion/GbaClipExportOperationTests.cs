@@ -4,6 +4,7 @@ using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Models;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
@@ -150,6 +151,175 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
                 .Sum(static primitive => primitive.GetTriangleIndices().Count()));
             Assert.All(model.LogicalMeshes.SelectMany(static mesh => mesh.Primitives),
                 static primitive => Assert.Equal(0, primitive.MorphTargetsCount));
+            Assert.False(source.Disposed);
+            await AssertKhronosCleanAsync(validator, output);
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory, output);
+        }
+    }
+
+    /// <summary>A failed partial staged write preserves the prior destination and propagates the original writer failure.</summary>
+    /// <returns>Completion after the actual shared stage retires without taking ownership of the character source.</returns>
+    [CorpusFact]
+    public async Task PartialStagedWriteFailurePreservesPriorOutputAndOriginalError()
+    {
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        var directory = CreateOutputDirectory();
+        var output = Path.Combine(directory, "picked_model__Kickflip__20.glb");
+        var previous = "original destination before failed publication"u8.ToArray();
+        var expected = new IOException("The staged Viewer writer failed after its first bytes.");
+        var token = TestContext.Current.CancellationToken;
+        try
+        {
+            await File.WriteAllBytesAsync(output, previous, token);
+            var operation = new GbaClipExportOperation(async (destination, bytes, cancellationToken) =>
+            {
+                Assert.Equal(output, destination);
+                Assert.Equal(token, cancellationToken);
+                Assert.True(bytes.Length > 128);
+                await StagedStreamExport.WriteGeneratedAsync(destination, async (stage, writeToken) =>
+                {
+                    await stage.WriteAsync(bytes[..128], writeToken);
+                    throw expected;
+                }, overwrite: true, cancellationToken: cancellationToken);
+            });
+
+            var failure = await Assert.ThrowsAsync<IOException>(() => operation.ExecuteAsync(
+                new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
+                    "picked_model", MeshOutputFormat.Glb, GltfExportIntent.Viewer), token));
+
+            Assert.Same(expected, failure);
+            Assert.Equal(previous, await File.ReadAllBytesAsync(output, token));
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            Assert.False(source.Disposed);
+            Assert.True(source.PrimaryReads > 0);
+            Assert.True(source.CompanionReads > 0);
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory, output);
+        }
+    }
+
+    /// <summary>Cancellation between staged writes drains the producer and retains the prior file and caller-owned source.</summary>
+    /// <returns>Completion after observing cancellation with the exact job token and removal of the unfinished stage.</returns>
+    [CorpusFact]
+    public async Task CancellationDuringStagedWritePreservesPriorOutputAndDrainsProducer()
+    {
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var directory = CreateOutputDirectory();
+        var output = Path.Combine(directory, "picked_model__Kickflip__20.glb");
+        var previous = "original destination before canceled publication"u8.ToArray();
+        Task<GbaClipExportResult>? action = null;
+        try
+        {
+            await File.WriteAllBytesAsync(output, previous, TestContext.Current.CancellationToken);
+            var operation = new GbaClipExportOperation(async (destination, bytes, cancellationToken) =>
+            {
+                Assert.Equal(output, destination);
+                Assert.Equal(cancellation.Token, cancellationToken);
+                Assert.True(bytes.Length > 128);
+                await StagedStreamExport.WriteGeneratedAsync(destination, async (stage, writeToken) =>
+                {
+                    await stage.WriteAsync(bytes[..128], writeToken);
+                    entered.SetResult();
+                    // The test releases this barrier even on failure; the canceled job must still drain its producer.
+                    await resume.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+                    writeToken.ThrowIfCancellationRequested();
+                    await stage.WriteAsync(bytes[128..], writeToken);
+                }, overwrite: true, cancellationToken: cancellationToken);
+            });
+            action = operation.ExecuteAsync(new GbaClipExportRequest(source, source.EntryName, OriginalStem,
+                20, directory, "picked_model", MeshOutputFormat.Glb, GltfExportIntent.Viewer), cancellation.Token);
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+            Assert.False(action.IsCompleted);
+            Assert.Equal(previous, await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken));
+            await cancellation.CancelAsync();
+            resume.SetResult();
+
+            var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                action.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken));
+
+            Assert.Equal(cancellation.Token, failure.CancellationToken);
+            Assert.True(action.IsCompleted);
+            Assert.Equal(previous, await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken));
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            Assert.False(source.Disposed);
+        }
+        finally
+        {
+            await cancellation.CancelAsync();
+            resume.TrySetResult();
+            try
+            {
+                if (action is not null)
+                {
+                    try
+                    {
+                        // Cleanup must observe the admitted producer even if the test's own token was canceled.
+                        await action.WaitAsync(TimeSpan.FromSeconds(60), CancellationToken.None);
+                    }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                    {
+                        // Cancellation is asserted above; its settled task is also the proof that the stage drained.
+                    }
+                }
+            }
+            finally
+            {
+                RemoveOwnedOutputs(directory, output);
+            }
+        }
+    }
+
+    /// <summary>Cancellation after actual publication retains the confirmed Viewer result and byte-identical valid GLB.</summary>
+    /// <returns>Completion after independent geometry and Khronos checks on the committed output.</returns>
+    [CorpusFact]
+    public async Task CancellationAfterPublicationRetainsConfirmedViewerResult()
+    {
+        var validator = RequireValidator();
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var directory = CreateOutputDirectory();
+        var output = Path.Combine(directory, "picked_model__Kickflip__20.glb");
+        try
+        {
+            var (expectedBytes, expectedTriangles) = ModelExportService.BuildGlbBytes(ParseOriginal(source, 20));
+            Assert.NotNull(expectedBytes);
+            Assert.Equal(234, expectedTriangles);
+            await File.WriteAllBytesAsync(output, "previous output must be replaced"u8.ToArray(),
+                TestContext.Current.CancellationToken);
+            var operation = new GbaClipExportOperation(async (destination, bytes, cancellationToken) =>
+            {
+                Assert.Equal(output, destination);
+                Assert.Equal(cancellation.Token, cancellationToken);
+                var publication = await StagedStreamExport.WriteGeneratedAsync(destination,
+                    async (stage, writeToken) => await stage.WriteAsync(bytes, writeToken),
+                    overwrite: true, cancellationToken: cancellationToken);
+                Assert.Equal((long)expectedBytes.Length, publication.BytesWritten);
+                await cancellation.CancelAsync();
+            });
+
+            var result = await operation.ExecuteAsync(new GbaClipExportRequest(source, source.EntryName,
+                OriginalStem, 20, directory, "picked_model", MeshOutputFormat.Glb, GltfExportIntent.Viewer),
+                cancellation.Token);
+
+            Assert.True(cancellation.IsCancellationRequested);
+            Assert.Null(result.SkipReason);
+            Assert.Equal(output, Assert.Single(result.Export.OutputPaths));
+            Assert.Equal(234, result.Export.Triangles);
+            var actualBytes = await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken);
+            Assert.Equal(expectedBytes, actualBytes);
+            AssertAnimatedGeometry(ReadGlb(actualBytes));
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
             Assert.False(source.Disposed);
             await AssertKhronosCleanAsync(validator, output);
         }
