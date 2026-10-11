@@ -943,7 +943,7 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         ExtractButton.Visibility = Visibility.Collapsed;
         CancelButton.Visibility = Visibility.Visible;
 
-        using var scope = progressStatus.BeginProgress("Extracting textures");
+        using var scope = progressStatus.BeginProgressResource("Progress.TextureExtracting");
 
         var stopwatch = Stopwatch.StartNew();
         var filesProcessed = 0;

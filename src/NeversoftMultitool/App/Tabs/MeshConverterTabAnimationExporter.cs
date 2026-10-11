@@ -41,7 +41,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         var status = captureStatus();
         if (animations.Count == 0)
         {
-            status.SetStatus("Check at least one matching animation to export.");
+            status.SetStatusResource("Status.MeshAnimationNoChecked");
             return;
         }
 
@@ -59,7 +59,7 @@ internal sealed class MeshConverterTabAnimationExporter(
             return;
         }
 
-        var operation = operationCoordinator.Begin("Exporting animated GLB", indeterminate: true);
+        var operation = operationCoordinator.BeginResource("Progress.MeshAnimationGlb", indeterminate: true);
         try
         {
             // GBA clips animate by morphing, and a glTF weights track addresses
@@ -70,9 +70,18 @@ internal sealed class MeshConverterTabAnimationExporter(
                     () => ExportGbaClipFiles(
                         character, animations, outputPath, MeshOutputFormat.Glb, operation.Token),
                     operation.Token);
-                operation.SetStatus(written > 0
-                    ? $"Exported {written} clip(s) beside {Path.GetFileName(outputPath)}"
-                    : "No GBA clips could be exported.");
+                if (written > 0)
+                {
+                    if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationGbaClipsExported",
+                            written, Path.GetFileName(outputPath)))
+                    {
+                        operation.SetStatusResource("Status.MeshAnimationExportCanceled");
+                    }
+                }
+                else
+                {
+                    operation.SetStatusResource("Status.MeshAnimationGbaNoClips");
+                }
                 return;
             }
 
@@ -88,21 +97,31 @@ internal sealed class MeshConverterTabAnimationExporter(
 
             if (result.GlbBytes == null)
             {
-                operation.SetStatus(result.Error ?? "Convert failed.");
+                if (result.Error is { } error)
+                {
+                    operation.SetStatusResource("Status.MeshAnimationDiagnostic", error);
+                }
+                else
+                {
+                    operation.SetStatusResource("Status.MeshAnimationConversionFailed");
+                }
                 return;
             }
 
             await File.WriteAllBytesAsync(outputPath, result.GlbBytes, operation.Token);
-            operation.SetStatus(
-                $"Exported {animations.Count} animation(s) → {Path.GetFileName(outputPath)}");
+            if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
+                    animations.Count, Path.GetFileName(outputPath)))
+            {
+                operation.SetStatusResource("Status.MeshAnimationExportCanceled");
+            }
         }
         catch (OperationCanceledException)
         {
-            operation.SetStatus("Export cancelled");
+            operation.SetStatusResource("Status.MeshAnimationExportCanceled");
         }
         catch (Exception ex)
         {
-            operation.SetStatus($"Export failed: {ex.Message}");
+            operation.SetStatusResource("Status.MeshAnimationExportFailed", ex.Message);
         }
         finally
         {
@@ -131,7 +150,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         var status = captureStatus();
         if (animations.Count == 0)
         {
-            status.SetStatus("Check at least one matching animation to export.");
+            status.SetStatusResource("Status.MeshAnimationNoChecked");
             return;
         }
 
@@ -154,7 +173,7 @@ internal sealed class MeshConverterTabAnimationExporter(
 
         var outputStem = Path.GetFileNameWithoutExtension(outputPath);
 
-        var operation = operationCoordinator.Begin("Exporting .blend", indeterminate: true);
+        var operation = operationCoordinator.BeginResource("Progress.MeshAnimationBlend", indeterminate: true);
         try
         {
             // Same reason as the GLB path: a GBA rider animates by morphing and a
@@ -167,9 +186,18 @@ internal sealed class MeshConverterTabAnimationExporter(
                     () => ExportGbaClipFiles(
                         character, animations, outputPath, MeshOutputFormat.Blend, operation.Token),
                     operation.Token);
-                operation.SetStatus(writtenClips > 0
-                    ? $"Exported {writtenClips} clip(s) beside {Path.GetFileName(outputPath)}"
-                    : "No GBA clips could be exported.");
+                if (writtenClips > 0)
+                {
+                    if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationGbaClipsExported",
+                            writtenClips, Path.GetFileName(outputPath)))
+                    {
+                        operation.SetStatusResource("Status.MeshAnimationExportCanceled");
+                    }
+                }
+                else
+                {
+                    operation.SetStatusResource("Status.MeshAnimationGbaNoClips");
+                }
                 return;
             }
 
@@ -196,17 +224,26 @@ internal sealed class MeshConverterTabAnimationExporter(
                 });
             }, operation.Token);
 
-            operation.SetStatus(result.OutputPaths.Count > 0
-                ? $"Exported {animations.Count} animation(s) → {Path.GetFileName(result.OutputPaths[0])}"
-                : "Blend export produced no output.");
+            if (result.OutputPaths.Count > 0)
+            {
+                if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
+                        animations.Count, Path.GetFileName(result.OutputPaths[0])))
+                {
+                    operation.SetStatusResource("Status.MeshAnimationExportCanceled");
+                }
+            }
+            else
+            {
+                operation.SetStatusResource("Status.MeshAnimationBlendNoOutput");
+            }
         }
         catch (OperationCanceledException)
         {
-            operation.SetStatus("Export cancelled");
+            operation.SetStatusResource("Status.MeshAnimationExportCanceled");
         }
         catch (Exception ex)
         {
-            operation.SetStatus($"Blend export failed: {ex.Message}");
+            operation.SetStatusResource("Status.MeshAnimationBlendFailed", ex.Message);
         }
         finally
         {
@@ -282,6 +319,9 @@ internal sealed class MeshConverterTabAnimationExporter(
         return written;
     }
 
+    /// <summary>Preserves ASCII letters and digits while replacing other clip-name characters with underscores.</summary>
+    /// <param name="name">The original animation name used in the existing per-clip output filename.</param>
+    /// <returns>The original naming policy's sanitized value with leading and trailing underscores removed.</returns>
     private static string SanitizeClipName(string name)
     {
         return new string(name.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray()).Trim('_');

@@ -668,7 +668,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 entry.ConversionError = "";
             }
             ApplyExportPresentation(source, generation, () => ConversionStatus.Visibility = Visibility.Visible);
-            using var scope = progressStatus.BeginProgress(progressStatus.Localization.Language.Catalog.GetString("BitmapBrowser.Converting"));
+            using var scope = progressStatus.BeginProgressResource("BitmapBrowser.Converting");
             var request = new SequentialOperationRequest<BitmapConversionRequest, BitmapConversionOutcome>(requests,
                 starting: (index, _) => DispatcherQueue.TryEnqueue(() =>
                 {

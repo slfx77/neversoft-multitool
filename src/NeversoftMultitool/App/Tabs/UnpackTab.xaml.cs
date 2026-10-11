@@ -37,7 +37,6 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
     private LocalizationController? _localization;
     private NativeExportJobStatus? _exportPresentation;
     private IStringCatalog _catalog = ExploreStrings.Create(CultureInfo.GetCultureInfo("en-US"));
-    private WindowProgressScope? _activeProgress;
     private Task _unpackTask = Task.CompletedTask;
     private Task? _disposal;
     private long _inputRevision;
@@ -199,7 +198,6 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             row.RefreshLanguage(_catalog);
         }
         UpdateStats();
-        _activeProgress?.SetLabel(_catalog.GetString("UnpackBrowser.Progress"));
     }
 
     /// <summary>Starts shutdown without blocking the UI context needed by pending picker and worker continuations.</summary>
@@ -224,7 +222,6 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
             localization.Language.Changed -= OnLanguageChanged;
             _localization = null;
         }
-        _activeProgress = null;
         _inputRevision++;
         _generation++;
         List<Exception> failures = [];
@@ -569,9 +566,8 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
         {
             try
             {
-                var progress = status.BeginProgress(_catalog.GetString("UnpackBrowser.Progress"));
+                var progress = status.BeginProgressResource("UnpackBrowser.Progress");
                 scope = progress;
-                _activeProgress = progress;
                 if (presentation is not null && IsCurrentGeneration(generation))
                 {
                     try
@@ -748,7 +744,6 @@ public sealed partial class UnpackTab : UserControl, IDisposable, IAsyncDisposab
                     }
                     finally
                     {
-                        _activeProgress = null;
                         scope?.Dispose();
                     }
                 }

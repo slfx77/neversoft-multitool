@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.WinUI.Workflows;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
@@ -73,12 +74,12 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
     /// <param name="dispatcher">The owning UI queue.</param>
     /// <param name="source">The completed scan owner retained independently by the accepted export.</param>
     /// <param name="isCurrentSource">Rejects presentation after source replacement.</param>
-    /// <param name="progressTitle">Localized independent job title.</param>
+    /// <param name="progressTitle">Immutable independent job label captured before admission.</param>
     /// <param name="presentation">The borrowed native display; it does not own admission, cancellation or inputs.</param>
     /// <param name="status">The admitted window services, retained independently of later source navigation.</param>
     /// <returns>The complete operation, or immediate completion if busy or retired.</returns>
     public Task ExportAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
-        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle,
+        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, DocumentText progressTitle,
         NativeExportJobStatus? presentation, ScopedWindowWorkflowServices? status) =>
         _operation.RunAsync(() => ExportCapturedAsync(parentFiles, outputDir, dispatcher, source, isCurrentSource,
             progressTitle, presentation, status));
@@ -89,12 +90,12 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
     /// <param name="dispatcher">Queue for guarded row presentation updates.</param>
     /// <param name="source">The original completed scan, never replaced by later navigation.</param>
     /// <param name="isCurrentSource">Tests the caller's source generation.</param>
-    /// <param name="progressTitle">The localized independent progress title.</param>
+    /// <param name="progressTitle">The immutable independent progress expression resolved by the retained window.</param>
     /// <param name="presentation">The caller's independently invalidatable native display.</param>
     /// <param name="status">The admitted window services, retained independently of later source navigation.</param>
     /// <returns>Completion after processing and cleanup; successful files and original job outcomes are preserved.</returns>
     private async Task ExportCapturedAsync(IReadOnlyList<IListEntry> parentFiles, string outputDir,
-        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, string progressTitle,
+        DispatcherQueue dispatcher, ExploreSourceLifetime source, Func<bool> isCurrentSource, DocumentText progressTitle,
         NativeExportJobStatus? presentation, ScopedWindowWorkflowServices? status)
     {
         if (_disposed || parentFiles.Count == 0 || string.IsNullOrEmpty(outputDir))
