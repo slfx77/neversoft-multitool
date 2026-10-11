@@ -148,6 +148,32 @@ internal static class MeshExportCliOptions
         return failed > 0 ? 1 : 0;
     }
 
+    /// <summary>Imports one original source and runs its selected writers, or the existing per-clip GBA operation.</summary>
+    /// <param name="file">Original input file and companion root.</param>
+    /// <param name="output">Destination directory.</param>
+    /// <param name="sourceKind">Detected game model family.</param>
+    /// <param name="format">Selected GLB, Blender or combined writers.</param>
+    /// <param name="blenderHelperPath">Optional explicitly selected Blender helper.</param>
+    /// <param name="cancellationToken">Original processing token.</param>
+    /// <param name="outputStem">Original import stem used for companion resolution.</param>
+    /// <param name="ps2SubFormat">Detected PS2 scene layout.</param>
+    /// <param name="hasPlacedPsxCompanion">Whether the source has placed PSX objects.</param>
+    /// <param name="texturePath">Optional independent texture input.</param>
+    /// <param name="skeletonPath">Optional independent skeleton input.</param>
+    /// <param name="ddxPath">Optional DDX texture companion.</param>
+    /// <param name="psxPath">Optional PSX model companion.</param>
+    /// <param name="ddmTexturePath">Optional DDM texture library.</param>
+    /// <param name="worldzoneTimeOfDay">Selected world lighting variant.</param>
+    /// <param name="worldzoneScale">Existing world coordinate scale.</param>
+    /// <param name="psxLightPreset">Optional source-specific lighting preset.</param>
+    /// <param name="exportStem">Independent written stem without changing companion resolution.</param>
+    /// <param name="animationOptions">Original animation and clip selection.</param>
+    /// <param name="worldzoneDebugDirectory">Optional world diagnostics destination.</param>
+    /// <param name="includeCollisionOverlay">Whether to include the existing collision presentation.</param>
+    /// <param name="onPublished">Borrowed observer of each normally returned writer result, before later writers or clips run.</param>
+    /// <returns>The original complete export result, retaining existing metadata and counts.</returns>
+    /// <remarks>The observer must copy any paths it needs after failure; no input, writer or source ownership transfers.</remarks>
+    /// <exception cref="Exception">Original parser, writer, observer or cancellation failures propagate unchanged.</exception>
     public static MeshExportResult ExportFile(
         string file,
         string output,
@@ -169,7 +195,8 @@ internal static class MeshExportCliOptions
         string? exportStem = null,
         MeshAnimationExportOptions? animationOptions = null,
         string? worldzoneDebugDirectory = null,
-        bool includeCollisionOverlay = false)
+        bool includeCollisionOverlay = false,
+        Action<MeshExportResult>? onPublished = null)
     {
         animationOptions ??= MeshAnimationExportOptions.None;
         var stem = outputStem ?? Path.GetFileNameWithoutExtension(file);
@@ -180,7 +207,8 @@ internal static class MeshExportCliOptions
         if (sourceKind == ModelSourceKind.GbaModel && GbaClipSelection(animationOptions, file) is { Count: > 0 } clips)
         {
             return ExportGbaClips(
-                file, output, format, blenderHelperPath, cancellationToken: cancellationToken, stem: stem, exportStem: exportStem, clips: clips);
+                file, output, format, blenderHelperPath, stem, exportStem, clips,
+                onPublished, cancellationToken);
         }
 
         var request = new MeshImportRequest
@@ -215,7 +243,8 @@ internal static class MeshExportCliOptions
             format,
             blenderHelperPath,
             cancellationToken,
-            exportStem);
+            exportStem,
+            onPublished);
     }
 
     /// <summary>
@@ -224,13 +253,23 @@ internal static class MeshExportCliOptions
     ///     and any exact prepared rig instead of being forced through a temporary
     ///     loose file.
     /// </summary>
+    /// <param name="request">Borrowed original source and prepared game-specific import options.</param>
+    /// <param name="output">Destination directory.</param>
+    /// <param name="format">Selected output writers.</param>
+    /// <param name="blenderHelperPath">Optional explicitly selected Blender helper.</param>
+    /// <param name="cancellationToken">Original processing token.</param>
+    /// <param name="exportStem">Optional written stem, independent of companion resolution.</param>
+    /// <param name="onPublished">Borrowed observer invoked after each writer returns normally.</param>
+    /// <returns>The unchanged complete writer result.</returns>
+    /// <exception cref="Exception">Original parser, writer, observer or cancellation failures propagate unchanged.</exception>
     public static MeshExportResult ExportRequest(
         MeshImportRequest request,
         string output,
         MeshOutputFormat format,
         string? blenderHelperPath,
         CancellationToken cancellationToken,
-        string? exportStem = null)
+        string? exportStem = null,
+        Action<MeshExportResult>? onPublished = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
@@ -251,7 +290,7 @@ internal static class MeshExportCliOptions
                 WorldzoneTimeOfDay = request.WorldzoneTimeOfDay,
                 WorldzoneScale = request.WorldzoneScale,
                 CancellationToken = cancellationToken
-            });
+            }, onPublished);
     }
 
     /// <summary>
@@ -298,6 +337,7 @@ internal static class MeshExportCliOptions
     /// <param name="exportStem">Optional independent output stem; null retains each document name.</param>
     /// <param name="clips">Selected playable native indices in existing CLI order.</param>
     /// <param name="cancellationToken">Existing processing token.</param>
+    /// <param name="onPublished">Borrowed observer of each successful writer, including before later failure or cancellation.</param>
     /// <returns>All confirmed paths with metadata from the last attempted clip, preserving CLI accounting.</returns>
     /// <exception cref="Exception">The original parser, writer or cancellation failure stops the run; earlier files remain.</exception>
     private static MeshExportResult ExportGbaClips(
@@ -308,6 +348,7 @@ internal static class MeshExportCliOptions
         string stem,
         string? exportStem,
         IReadOnlyList<int> clips,
+        Action<MeshExportResult>? onPublished,
         CancellationToken cancellationToken)
     {
         var paths = new List<string>();
@@ -320,7 +361,7 @@ internal static class MeshExportCliOptions
             var result = GbaClipExportOperation.Execute(new GbaClipExportRequest(
                 new FileSystemAssetSource(file), Path.GetFileName(file), stem, clip,
                 output, exportStem, format, GltfExportIntent.Interchange, blenderHelperPath),
-                cancellationToken).Export;
+                onPublished, cancellationToken).Export;
             paths.AddRange(result.OutputPaths);
             triangles = result.Triangles;
             materials = result.MaterialCount;

@@ -1,7 +1,10 @@
 using System.Security.Cryptography;
+using System.Globalization;
 using NeversoftMultitool.CLI;
 using NeversoftMultitool.Core.Formats.Gba;
+using NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
+using Spectre.Console;
 
 namespace NeversoftMultitool.Tests.CLI;
 
@@ -11,10 +14,80 @@ namespace NeversoftMultitool.Tests.CLI;
 ///     byte-identical whether or not the options exist and whether or not a
 ///     requested selection turns out to be exportable.
 /// </summary>
-public sealed class MeshCommandGbaAnimationTests(TestPaths paths)
+/// <param name="paths">Existing bounded corpus fixture locations.</param>
+/// <param name="testOutput">Records independent validation of the new retained CLI outputs.</param>
+[Collection(nameof(AudioBatchCommandTests))]
+public sealed class MeshCommandGbaAnimationTests(TestPaths paths, ITestOutputHelper testOutput)
 {
     private const string GbaBuild = "Tony Hawk's Pro Skater 2 (2001-6-11, GBA - Final)";
     private const string GbaRomName = "Tony Hawk's Pro Skater 2 (USA, Europe).gba";
+
+    /// <summary>A normally returned first writer remains visible when the real second writer rejects its explicit missing helper.</summary>
+    /// <param name="animate">Whether the actual CLI exports selected clips rather than its unchanged static path.</param>
+    /// <returns>Completion after the command preserves the confirmed output and original failure accounting.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MeshCommand_PartialBothExport_ReportsConfirmedGlbWithoutCompletingInput(bool animate)
+    {
+        var validator = GbaGlbExportValidator.Require();
+        using var temp = new TempDirectory();
+        var characterPath = StageCharacter(temp);
+        var output = Path.Combine(temp.Path, "partial");
+        var helper = Path.Combine(temp.Path, "missing-helper[fixture].exe");
+        var arguments = new List<string>
+        {
+            characterPath, "--output", output, "--format", "both", "--blender-helper", helper, "--verbose"
+        };
+        if (animate)
+        {
+            arguments.AddRange(["--gba-animation", "20", "3"]);
+        }
+        using var captured = new StringWriter(CultureInfo.InvariantCulture);
+        var console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Out = new AnsiConsoleOutput(captured), Ansi = AnsiSupport.No, Interactive = InteractionSupport.No
+        });
+        console.Profile.Width = 4096;
+        var previous = AnsiConsole.Console;
+        int result;
+        try
+        {
+            AnsiConsole.Console = console;
+            result = await MeshCommand.Create().Parse(arguments.ToArray()).InvokeAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+        }
+        finally
+        {
+            AnsiConsole.Console = previous;
+        }
+
+        Assert.Equal(1, result);
+        var expectedName = animate ? "13_character__Kickflip__20.glb" : "13_character.glb";
+        var glb = Assert.Single(Directory.GetFiles(output, "*.glb", SearchOption.AllDirectories));
+        Assert.Equal(expectedName, Path.GetFileName(glb));
+        Assert.Empty(Directory.GetFiles(output, "*.blend", SearchOption.AllDirectories));
+        var model = ReadOnlyGlb(output);
+        Assert.NotEmpty(model.LogicalMeshes);
+        if (animate)
+        {
+            Assert.Single(model.LogicalAnimations);
+        }
+        else
+        {
+            Assert.Empty(model.LogicalAnimations);
+        }
+        await GbaGlbExportValidator.ValidateAsync(validator, glb, testOutput);
+        var text = captured.ToString();
+        Assert.Contains("error 13_character.chr.gba:", text, StringComparison.Ordinal);
+        Assert.Contains("retained 13_character.chr.gba -> " + expectedName, text, StringComparison.Ordinal);
+        Assert.Contains("Converted 0/1 files (0 triangles)", text, StringComparison.Ordinal);
+        Assert.Contains("1 failed", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ok 13_character.chr.gba", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.Combine(output, expectedName), text, StringComparison.Ordinal);
+        Assert.True(File.Exists(characterPath));
+        Assert.False(File.Exists(helper));
+    }
 
     /// <summary>
     ///     Morph weights address every target of the mesh, so bundling all 217

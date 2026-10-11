@@ -9,6 +9,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExportRequest, GbaClipExportResult>
 {
     private readonly Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> _publish;
+    private readonly Func<ModelDocument, MeshExportRequest, Action<MeshExportResult>?, MeshExportResult> _export;
 
     /// <summary>Uses Shared's generated-stream publisher for complete Viewer GLBs with the existing overwrite policy.</summary>
     public GbaClipExportOperation() : this(PublishAsync)
@@ -20,9 +21,22 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     /// <exception cref="ArgumentNullException">The publication delegate is null.</exception>
     /// <remarks>The delegate must finish all writes before returning and must not retain the payload. Ordinary callers use Shared through the parameterless constructor.</remarks>
     internal GbaClipExportOperation(Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> publish)
+        : this(publish, ModelExportService.Export)
+    {
+    }
+
+    /// <summary>Borrows the existing publication and export boundaries without acquiring the source or writer lifetimes.</summary>
+    /// <param name="publish">Publishes the complete Viewer payload before returning.</param>
+    /// <param name="export">Executes the existing writer dispatch with the unchanged publication observer.</param>
+    /// <exception cref="ArgumentNullException">A borrowed delegate is null.</exception>
+    /// <remarks>Neither delegate may retain the borrowed document or payload after completion. Production uses ModelExportService directly.</remarks>
+    internal GbaClipExportOperation(Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> publish,
+        Func<ModelDocument, MeshExportRequest, Action<MeshExportResult>?, MeshExportResult> export)
     {
         ArgumentNullException.ThrowIfNull(publish);
+        ArgumentNullException.ThrowIfNull(export);
         _publish = publish;
+        _export = export;
     }
 
     /// <summary>Parses one clip on the caller's processing thread and awaits staged Viewer publication with the original output policy.</summary>
@@ -32,8 +46,19 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     /// <exception cref="ArgumentNullException">The request is null.</exception>
     /// <exception cref="Exception">Original parser, output or cancellation failures propagate; successful earlier files remain.</exception>
     /// <remarks>The caller retains source leases until completion. No cancellation check suppresses a confirmed Viewer publication after the publisher returns.</remarks>
-    public async Task<GbaClipExportResult> ExecuteAsync(GbaClipExportRequest request,
-        CancellationToken cancellationToken = default)
+    public Task<GbaClipExportResult> ExecuteAsync(GbaClipExportRequest request,
+        CancellationToken cancellationToken = default) => ExecuteAsync(request, null, cancellationToken);
+
+    /// <summary>Reports each confirmed writer result before a later writer can fail or cancel the clip export.</summary>
+    /// <param name="request">Borrowed source and captured output options, including independent import and export stems.</param>
+    /// <param name="onPublished">Borrowed observer invoked only after normal writer or Viewer publisher return.</param>
+    /// <param name="cancellationToken">The original processing token, forwarded unchanged to parsing and writing.</param>
+    /// <returns>The original complete export result or explicit Viewer skip diagnostic.</returns>
+    /// <exception cref="ArgumentNullException">The request is null.</exception>
+    /// <exception cref="Exception">Original parser, writer, observer and cancellation failures propagate unchanged.</exception>
+    /// <remarks>The caller retains source leases throughout execution. Observers may retain result metadata; no publication is undone by later cancellation.</remarks>
+    internal async Task<GbaClipExportResult> ExecuteAsync(GbaClipExportRequest request,
+        Action<MeshExportResult>? onPublished, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
@@ -59,18 +84,20 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
             cancellationToken.ThrowIfCancellationRequested();
             var outputPath = Path.Combine(request.OutputDirectory, stem + ".glb");
             await _publish(outputPath, glb, cancellationToken).ConfigureAwait(false);
-            return new(new MeshExportResult { OutputPaths = [outputPath], Triangles = triangles }, null);
+            var published = new MeshExportResult { OutputPaths = [outputPath], Triangles = triangles };
+            onPublished?.Invoke(published);
+            return new(published, null);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var exported = ModelExportService.Export(document, new MeshExportRequest
+        var exported = _export(document, new MeshExportRequest
         {
             OutputDirectory = request.OutputDirectory,
             OutputStem = stem,
             Format = request.Format,
             BlenderHelperPath = request.BlenderHelperPath,
             CancellationToken = cancellationToken
-        });
+        }, onPublished);
         return new(exported, exported.OutputPaths.Count == 0
             ? "The selected GBA animation clip produced no output." : null);
     }
@@ -84,6 +111,16 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     internal static GbaClipExportResult Execute(GbaClipExportRequest request,
         CancellationToken cancellationToken = default) =>
         new GbaClipExportOperation().ExecuteAsync(request, cancellationToken).GetAwaiter().GetResult();
+
+    /// <summary>Runs existing CLI processing while exposing successful files even when a later selected writer fails.</summary>
+    /// <param name="request">Original clip, borrowed source and interchange output options.</param>
+    /// <param name="onPublished">Borrowed observer receiving the existing writer's result after normal return.</param>
+    /// <param name="cancellationToken">The unchanged CLI processing token.</param>
+    /// <returns>The same complete export result or skip diagnostic as asynchronous execution.</returns>
+    /// <exception cref="Exception">Original parsing, publication, observer and cancellation failures propagate unchanged.</exception>
+    internal static GbaClipExportResult Execute(GbaClipExportRequest request,
+        Action<MeshExportResult>? onPublished, CancellationToken cancellationToken = default) =>
+        new GbaClipExportOperation().ExecuteAsync(request, onPublished, cancellationToken).GetAwaiter().GetResult();
 
     /// <summary>Stages the original generated memory through Shared's borrowed stream and publishes only its complete payload.</summary>
     /// <param name="path">The original per-clip Viewer destination.</param>

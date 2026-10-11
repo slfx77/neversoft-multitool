@@ -43,8 +43,17 @@ timing, grouping, XA validation, predictor history and source owners remain.
 4,035-candidate video manifest with 331 accepted STR inputs. Final Full portable
 928/0 and App-only Full Windows333/0 introduce no diagnostics; two initial findings
 were repaired, while inherited debt remains. Native first-frame/A/V acceptance
-stays open. Next: retain confirmed GBA CLI outputs when a later writer fails,
-preserving the original failure, counts, exit code and source ownership.
+stays open. GBA CLI exports now report confirmed writer outputs before a later
+writer fails or cancels. The same observer reaches ordinary/static models;
+normal success output, original errors, file/triangle counts, exits, clip order
+and source ownership remain. Five new cases cover real GBA GLBs and the actual
+static/animated CLI; 47 affected checks pass, with one original unconfigured-
+Blender smoke skipped. Thirteen actual Khronos validations report zero issues.
+The unchanged 217-clip sweep was not repeated. The current receipt records final
+builds and exact source; this is not a native or animated-conversion parity claim.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-gba-retained-cli-20261011.json).
+Remaining common CLI routes that use ExportFiles retain their existing failure
+policy; their partial-output reporting is the next bounded adapter candidate.
 
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.
