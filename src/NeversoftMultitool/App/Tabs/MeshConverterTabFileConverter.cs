@@ -162,6 +162,22 @@ internal static class MeshConverterTabFileConverter
         return entry.Source.FileSystemPath is { } path ? Path.GetFullPath(path) : null;
     }
 
+    /// <summary>Parses the retained selected source and invokes the original portable writers with captured GUI options.</summary>
+    /// <param name="entry">Exact selected row; its caller retains source and companion leases until this method finishes.</param>
+    /// <param name="outputDir">The independently selected destination or planned relative subdirectory.</param>
+    /// <param name="worldzoneTimeOfDay">Original world variant selection.</param>
+    /// <param name="worldzoneScale">Original world coordinate scale, resolved by the existing GUI policy.</param>
+    /// <param name="outputFormat">GLB, Blender, or the original ordered combination.</param>
+    /// <param name="outputStem">Optional captured output stem; a blank value uses the document name.</param>
+    /// <param name="visibilityOverrides">Captured visibility choices for the applicable source.</param>
+    /// <param name="blenderHelperPath">Optional original Blender helper path.</param>
+    /// <param name="includeLevelObjects">Whether supported companion placements are included.</param>
+    /// <param name="xbxSkeletonSelection">The exact selected skeleton and its source interpretation.</param>
+    /// <param name="includeCollisionOverlay">Whether the applicable collision overlay is included.</param>
+    /// <param name="onPublished">Optional borrowed observer of each normally returned writer result, before a later writer runs.</param>
+    /// <param name="cancellationToken">Original owning operation token forwarded to parsing and writers.</param>
+    /// <returns>The unchanged merged writer result after all selected writers return normally.</returns>
+    /// <exception cref="Exception">Original parser, writer, observer, or cancellation failure; already published files remain.</exception>
     public static MeshExportResult ConvertFile(
         MeshFileEntry entry,
         string outputDir,
@@ -174,6 +190,7 @@ internal static class MeshConverterTabFileConverter
         bool includeLevelObjects = true,
         XbxSkeletonSelection? xbxSkeletonSelection = null,
         bool includeCollisionOverlay = false,
+        Action<MeshExportResult>? onPublished = null,
         CancellationToken cancellationToken = default)
     {
         var effectiveWorldzoneScale = MeshGuiCoordinateScalePolicy.Resolve(
@@ -199,7 +216,7 @@ internal static class MeshConverterTabFileConverter
                 WorldzoneTimeOfDay = worldzoneTimeOfDay,
                 WorldzoneScale = effectiveWorldzoneScale,
                 CancellationToken = cancellationToken
-            });
+            }, onPublished);
     }
 
     /// <summary>Snapshots existing GUI choices while optionally observing the exact source reads used for thumbnails.</summary>

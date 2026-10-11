@@ -1,5 +1,29 @@
 # Neversoft common-workflow handoff
 
+**Current source and next work (October 11):** The central
+[current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
+identifies exact application commits, Shared pins and qualified inputs. The latest
+common pass includes GBA GUI/CLI clip processing, staged Viewer publication,
+Hash Reviewer layout and live window progress. Models/Levels retain confirmed
+per-writer output paths after later failure/cancellation while preserving CLI
+behavior and complete-item counts. Thirty-seven focused checks pass, including
+ten new cases and nine zero-issue Khronos validations; one original configured-
+Blender smoke is unrun. Affected portable and Windows builds pass without new
+changed-file findings. See the central receipt for exact sources and initial repairs.
+This is implementation and consumer integration, not full native acceptance or
+release readiness. Seven Explore panes, three independent tools and Settings
+retain their existing owners; there is no missing generic Files destination.
+
+The [route disposition](#route-disposition) separates remaining parser/codec/world
+implementation from native acceptance and global quality/platform/licensing work.
+Follow [WORKING-STATE](../../Multitool.Shared/WORKING-STATE.md) for active files.
+Bethesda's offered BSA tools are the next coordinated adapter candidate; its
+composition and pin remain peer-controlled until an exact handover is agreed.
+AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
+remain in scope. Historical receipts below validate only their recorded source.
+
+## Historical implementation checkpoints
+
 **Raw nested archive cursor checkpoint (October 11):** `OpenRead` now uses
 Shared's existing owning disk snapshot for raw buffered entries, preserving
 mutation isolation, occurrences, stored extents and companion precedence.
@@ -941,7 +965,7 @@ limits; they are the references for the concise route map below.
 | Assets / Video | Shared gallery/posters, native media ownership, custom STR/VID1 adapters and owned sequential conversion. STR conversion/probing streams sector/frame access; conversion audio uses bounded STR/XA sectors and VID1 packets. | Broader real-game timing/A/V/seek/track and loaded replacement/cancellation evidence; decode-before-play latency; VID1 video reads indexed packets and PCM uses a retained bounded stream. Malformed XA retains compatibility buffering. |
 | Assets / Models | Shared scanner/gallery/cache/leases/jobs and native scene/world presentation. `d3ac1fbd` makes placed DDMs available as meshes, retaining original placement/checks, Orbit and native thumbnails. Static DFF preview normalization includes source-complete declared nearest/linear level-zero textures; thumbnail preparation observes original companion discovery and fallback with DFF recipev2. Unsupported materials/samplers, skin/morph/animation retain compatibility paths. | Earlier six routing/thumbnail/navigation/replacement checks and95 focused tests remain historical evidence. DFF samplers pass187 affected checks; companion identity/preparation passes111 checks and portable/Windows compilation. Native thumbnail pixels/replacement, wider visual parity and engine dictionary precedence remain open. Actual GUI conversion, richer materials/animation, actor artwork and compatibility retirement remain open. |
 | Maps / Levels | Reuses the same scanner/rows/checks/leases and Shared native world composition; ranked opaque DDMs retain original placements and Fly. Richer unsupported rendering keeps compatibility. | Existing map eligibility remains deliberately available: PSX placement alone does not establish semantic world role. Actual pointer picking/source reveal and broader fidelity remain open. |
-| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; shared image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and remaining public eager DDX helpers and custom/thumbnail byte fallback (ordinary and placed DDM now use scoped snapshots; archive extraction is already bounded), native failed-input retirement/replacement acceptance, earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
+| Independent Archive / Unpack / Hash Reviewer | Shared action/latest-only ownership and shutdown drain; common archive dispatcher and existing unpack processing; ZIP/DDX/plain and compressed PRE/PKR/BON/WAD/PAK retained caller inputs, bounded raw extraction and exact-size LZSS; Shared BrowserWorkspace layout, image preview and candidate search/paging projection for Hash Reviewer; shared visibility-only Archive/Unpack search. File-backed compressed PKR OpenRead uses a Shared bounded decoded snapshot with eager length admission and preserved cursor behavior. Nested/in-memory compressed PKR OpenRead now borrows the retained stored slice into the same snapshot; required parent-container/index memory and weak-cache reloads remain. Independent inputs remain separate from Explore. | Retained DDX delivered atc0793ecf with69 focused passes/nine actual GUI checks; Archive terminal progress atd72a462b with failed-second-entry GUI and delayed/canceled/rejected callback tests pass. Compressed PRE delivered at1a564a47; PAK/PAB atdc909ca5 retains companion handles after first nonempty extraction. Other formats' buffered/compressed archive read fallbacks, BON1 decoded surfaces/encoder workspace and remaining public eager DDX helpers and custom/thumbnail byte fallback (ordinary and placed DDM now use scoped snapshots; archive extraction is already bounded), native failed-input retirement/replacement acceptance, earlier companion replacement, other loaded cancellation/picker shutdown races, dynamic localization and wider fidelity/quality/release checks remain. Exact-owned separate PickerHost automation works for Archive; loaded Hash Reviewer language/preview retention passes. Archive live-language acceptance remains open after repeated Settings lookup failure. |
 
 ### Portable CLI boundary
 
@@ -956,13 +980,14 @@ require another generic framework pass before unrelated adoption can advance.
 The table and remaining-work list retain concrete format, localization and native
 adapter work; this is not a declaration that NMT implementation or acceptance is complete.
 
-At `0105cfac`, `git status --short --untracked-files=all -- src` returns no entries:
-the current application source tree is Git-clean. Inherited modified/untracked
-tests and root build/document inputs still need reconciliation; preserve their
-staging, four intentional staged deletions and README. Scoped receipts freeze
-affected source and built payloads rather than proving the complete compiled-input
-closure or a clean locked recursive build/publish. Full M1-M6/TB1-TB6, quality,
-platforms and release qualification remain open.
+Exact current application commits and the clean recorded/working Shared pin are
+maintained in the central component matrix. Active source edits are listed in
+WORKING-STATE; historical clean-source checks do not validate later edits. Inherited
+modified/untracked tests and root build/document inputs still need reconciliation;
+preserve their staging, four intentional staged deletions and README. Scoped
+receipts freeze affected source and built payloads rather than proving the complete
+compiled-input closure or a clean locked recursive build/publish. Full M1-M6/TB1-TB6,
+quality, platforms and release qualification remain open.
 
 
 ## Work that remains after this handoff
