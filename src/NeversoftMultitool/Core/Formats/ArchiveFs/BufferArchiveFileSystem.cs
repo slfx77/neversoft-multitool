@@ -64,7 +64,7 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
             var (rawSource, rawPosition, rawSize) = ResolveStoredRange(entry);
             cancellationToken.ThrowIfCancellationRequested();
             using var rawStored = new BorrowedMemoryReadStream(rawSource.AsMemory(rawPosition, rawSize));
-            return OpenRawSnapshot(rawStored, rawSize, cancellationToken);
+            return SnapshotArchiveEntryStream.CaptureRaw(rawStored, rawSize, cancellationToken);
         }
 
         var (source, position, storedSize) = ResolveStoredRange(entry);
@@ -78,41 +78,6 @@ public sealed class BufferArchiveFileSystem : ArchiveFileSystemBase
         return Type == ArchiveAssetType.Pkr
             ? PkrEntrySnapshot.Open(stored, entry.Size, cancellationToken)
             : DeflateEntrySnapshot.Open(stored, entry.Size, cancellationToken);
-    }
-
-    /// <summary>Captures one complete raw range into the existing independent snapshot cursor.</summary>
-    /// <param name="stored">The borrowed memory range, valid and unchanged until capture completes.</param>
-    /// <param name="storedSize">The already admitted integer-sized raw extent.</param>
-    /// <param name="cancellationToken">Cancels bounded capture and final cursor admission.</param>
-    /// <returns>A cursor over independently owned bytes, retaining the prior logical MemoryStream seek policy.</returns>
-    /// <exception cref="OperationCanceledException">Opening was canceled with the original caller token.</exception>
-    /// <exception cref="IOException">Private snapshot storage or retirement fails.</exception>
-    /// <remarks>
-    /// Failed completed-snapshot retirement preserves the original opening exception and uses Shared's known
-    /// InputCleanupFailure/InputRetirement markers. The caller retains marked prerequisites before its source lease.
-    /// </remarks>
-    private static SnapshotArchiveEntryStream OpenRawSnapshot(Stream stored, int storedSize, CancellationToken cancellationToken)
-    {
-        SeekableInputSnapshot? snapshot = null;
-        try
-        {
-            snapshot = SeekableInputSnapshot.Create(stored, storedSize, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            return new SnapshotArchiveEntryStream(snapshot);
-        }
-        catch (Exception failure)
-        {
-            try
-            {
-                snapshot?.Dispose();
-            }
-            catch (Exception cleanupFailure)
-            {
-                failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanupFailure;
-                failure.Data["SeekableInputSnapshot.InputRetirement"] = snapshot;
-            }
-            throw;
-        }
     }
 
     /// <summary>Resolves the original integer-sized range without copying its bytes or changing companion precedence.</summary>
