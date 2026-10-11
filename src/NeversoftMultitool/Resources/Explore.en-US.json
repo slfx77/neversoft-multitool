@@ -412,5 +412,21 @@
   "HashReviewer.HashMismatch": "Hash mismatch: '{0}' hashes to 0x{1:X8}, expected {2}",
   "HashReviewer.Confirmed": "Confirmed: {0} = \"{1}\"",
   "HashReviewer.NoConfirmedNames": "No confirmed names to export",
-  "HashReviewer.CopiedNames": "Copied {0} dictionary entries to clipboard"
+  "HashReviewer.CopiedNames": "Copied {0} dictionary entries to clipboard",
+  "TextureFilter.Format.Psx": "PlayStation textures",
+  "TextureFilter.Format.Ps2Tex": "PlayStation 2 TEX",
+  "TextureFilter.Format.NgcTex": "GameCube/Wii TEX",
+  "TextureFilter.Format.Pvr": "Dreamcast PVR",
+  "TextureFilter.Format.XbxTex": "Xbox TEX",
+  "TextureFilter.Format.XbxImg": "Xbox IMG",
+  "TextureFilter.Format.Thps4PcDatImg": "THPS4 PC DAT images",
+  "TextureFilter.Format.NextGenTex": "Xbox 360/PlayStation 3 TEX",
+  "TextureFilter.Format.Ps3Img": "PlayStation 3 IMG",
+  "TextureFilter.Format.N64Tex": "Nintendo 64 TEX",
+  "TextureFilter.Format.Fnt": "Bitmap fonts",
+  "TextureFilter.Format.GbaImage": "Game Boy Advance images",
+  "TextureFilter.Format.GbcImages": "Game Boy Color images",
+  "TextureFilter.Format.NdsTextureBank": "Nintendo DS texture banks",
+  "TextureFilter.Format.StandardImage": "Standard images",
+  "TextureFilter.Format.InfospaceImages": "Infospace images"
 }
