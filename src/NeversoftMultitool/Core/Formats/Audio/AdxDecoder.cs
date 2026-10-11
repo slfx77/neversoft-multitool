@@ -82,11 +82,86 @@ public static class AdxDecoder
         }
     }
 
-    private static AudioConvertResult ConvertStreamToWav(Stream stream, string stem, string outputDir)
+    /// <summary>Converts an unprepared source after its complete encoded input has been captured and closed.</summary>
+    /// <param name="source">The borrowed asset and its caller-retained source lease.</param>
+    /// <param name="stem">The already planned output basename.</param>
+    /// <param name="outputDir">The existing destination directory.</param>
+    /// <param name="cancellationToken">Cancels complete input preparation and ADX decoding.</param>
+    /// <returns>The existing ADX result, with one written WAV counted as one sample.</returns>
+    /// <exception cref="OperationCanceledException">Preparation or decoding is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-input retirement fails.</exception>
+    /// <remarks>Source errors propagate outside codec normalization. The decoded PCM array is unchanged.
+    /// Asset sources using the base OpenRead fallback still materialize their existing ReadBytes payload.</remarks>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDir,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var snapshot = AudioSourceInput.PrepareSnapshot(source, cancellationToken);
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        try
+        {
+            result = ConvertPreparedToWav(snapshot.Stream, stem, outputDir, cancellationToken);
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            AudioSourceInput.RetireSnapshot(snapshot, failure, result);
+        }
+    }
+
+    /// <summary>Runs the existing ADX parser over a borrowed prepared cursor without changing codec error results.</summary>
+    /// <param name="stream">A completed seekable encoded input, retained by its caller.</param>
+    /// <param name="stem">The already planned output basename.</param>
+    /// <param name="outputDir">The existing destination directory.</param>
+    /// <param name="cancellationToken">Cancels header, frame and interleaving work before output begins.</param>
+    /// <returns>The unchanged codec or output result.</returns>
+    /// <exception cref="OperationCanceledException">The original job token cancels decoding.</exception>
+    internal static AudioConvertResult ConvertPreparedToWav(Stream stream, string stem, string outputDir,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return ConvertStreamToWav(stream, stem, outputDir, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            return new AudioConvertResult { ErrorMessage = error.Message };
+        }
+    }
+
+    /// <summary>Validates ADX encoding, decodes declared frames and writes the existing PCM16 WAV result.</summary>
+    /// <param name="stream">The caller-owned seekable encoded input.</param>
+    /// <param name="stem">The preplanned output basename.</param>
+    /// <param name="outputDir">The existing output destination.</param>
+    /// <param name="cancellationToken">Cancels supported decoding boundaries before WAV writing begins.</param>
+    /// <returns>The unchanged validation error or successful one-sample output result.</returns>
+    /// <exception cref="OperationCanceledException">The source job is canceled.</exception>
+    /// <exception cref="IOException">Encoded input access or WAV publication fails.</exception>
+    private static AudioConvertResult ConvertStreamToWav(Stream stream, string stem, string outputDir,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         var header = ReadHeader(reader);
+        cancellationToken.ThrowIfCancellationRequested();
         if (header == null)
         {
             return new AudioConvertResult { ErrorMessage = "Invalid ADX header" };
@@ -149,7 +224,8 @@ public static class AdxDecoder
 
         stream.Position = header.DataOffset;
 
-        var samples = DecodeFrames(reader, header, framesPerChannel, coef1, coef2);
+        var samples = DecodeFrames(reader, header, framesPerChannel, coef1, coef2, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var outputPath = Path.Combine(outputDir, stem + ".wav");
         WavWriter.WritePcm16(outputPath, header.SampleRate, header.ChannelCount, samples);
@@ -202,9 +278,19 @@ public static class AdxDecoder
         return (coef1, coef2);
     }
 
+    /// <summary>Decodes original interleaved ADX blocks using independent channel histories.</summary>
+    /// <param name="reader">The borrowed reader positioned at the first frame.</param>
+    /// <param name="header">The validated stream and sample layout.</param>
+    /// <param name="framesPerChannel">The declared number of blocks for each channel.</param>
+    /// <param name="coef1">The original first prediction coefficient.</param>
+    /// <param name="coef2">The original second prediction coefficient.</param>
+    /// <param name="cancellationToken">Cancels between frame blocks and before interleaving.</param>
+    /// <returns>The original interleaved PCM16 sample array.</returns>
+    /// <exception cref="OperationCanceledException">The job is canceled before decoding completes.</exception>
     private static short[] DecodeFrames(BinaryReader reader, AdxHeader header, long framesPerChannel,
-        int coef1, int coef2)
+        int coef1, int coef2, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var totalInterleavedFrames = framesPerChannel * header.ChannelCount;
 
         // Per-channel history
@@ -222,6 +308,7 @@ public static class AdxDecoder
         while (framesDecoded < totalInterleavedFrames &&
                reader.BaseStream.Position + header.BlockSize <= reader.BaseStream.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var ch = (int)(framesDecoded % header.ChannelCount);
 
             var scale = ReadBigEndianInt16(reader) + 1;
@@ -241,7 +328,7 @@ public static class AdxDecoder
         }
 
         // Interleave channels into output
-        return InterleaveChannels(channelBuffers, header.TotalSamples, header.ChannelCount);
+        return InterleaveChannels(channelBuffers, header.TotalSamples, header.ChannelCount, cancellationToken);
     }
 
     private static void DecodeNibble(int nibble, int scale, int coef1, int coef2,
@@ -262,14 +349,24 @@ public static class AdxDecoder
         output.Add((short)sample);
     }
 
-    private static short[] InterleaveChannels(List<short>[] channelBuffers, int totalSamples, int channelCount)
+    /// <summary>Interleaves complete channel samples up to the original declared per-channel count.</summary>
+    /// <param name="channelBuffers">Decoded original channel lists.</param>
+    /// <param name="totalSamples">The declared per-channel sample count.</param>
+    /// <param name="channelCount">The original channel count.</param>
+    /// <param name="cancellationToken">Cancels before allocation and between sample groups.</param>
+    /// <returns>The unchanged PCM16 channel ordering without zero-filling incomplete groups.</returns>
+    /// <exception cref="OperationCanceledException">The job is canceled before interleaving completes.</exception>
+    private static short[] InterleaveChannels(List<short>[] channelBuffers, int totalSamples, int channelCount,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var samplesPerChannel = Math.Min(totalSamples,
             channelBuffers.Min(b => b.Count));
 
         var output = new short[samplesPerChannel * channelCount];
         for (var i = 0; i < samplesPerChannel; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (var ch = 0; ch < channelCount; ch++)
             {
                 output[i * channelCount + ch] = channelBuffers[ch][i];

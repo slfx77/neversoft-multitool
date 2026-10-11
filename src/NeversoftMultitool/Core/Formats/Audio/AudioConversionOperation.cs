@@ -154,6 +154,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return ThawXmaBank.ConvertSourceToWav(source, request.FileName, stem, output, cancellationToken);
         }
 
+        if (request.Payload is null && request.AudioFormat == "ADX")
+        {
+            return AdxDecoder.ConvertSourceToWav(source, stem, output, cancellationToken);
+        }
+
         var data = request.Payload ?? source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         if (request.AudioFormat == "THAW XMA")
