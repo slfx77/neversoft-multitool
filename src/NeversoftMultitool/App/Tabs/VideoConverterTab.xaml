@@ -137,22 +137,22 @@
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
                         TextTrimming="CharacterEllipsis"
-                        Text="{x:Bind DurationDisplay, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind DurationDisplay, Mode=OneWay}" />
+                        Text="{x:Bind Caption, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind Caption, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="4"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
                         TextTrimming="CharacterEllipsis"
-                        Text="{x:Bind ResolutionDisplay, Mode=OneWay}"
-                        ToolTipService.ToolTip="{x:Bind ResolutionDisplay, Mode=OneWay}" />
+                        Text="{x:Bind ResolutionCaption, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind ResolutionCaption, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="5"
                         VerticalAlignment="Center"
                         HorizontalAlignment="Center"
                         TextTrimming="CharacterEllipsis"
-                        Text="{x:Bind SizeDisplay}"
-                        ToolTipService.ToolTip="{x:Bind SizeDisplay}" />
+                        Text="{x:Bind SizeCaption, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind SizeCaption, Mode=OneWay}" />
                       <TextBlock
                         Grid.Column="6"
                         VerticalAlignment="Center"
