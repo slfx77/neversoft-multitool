@@ -7,6 +7,41 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 /// <remarks>No archive handle or lease is acquired. Operations on this cursor must not overlap with disposal.</remarks>
 internal sealed class SnapshotArchiveEntryStream(SeekableInputSnapshot snapshot) : Stream
 {
+    /// <summary>Captures one complete raw range into the existing independent snapshot cursor.</summary>
+    /// <param name="stored">The borrowed memory range, valid and unchanged until capture completes.</param>
+    /// <param name="storedSize">The already admitted integer-sized raw extent.</param>
+    /// <param name="cancellationToken">Cancels bounded capture and final cursor admission.</param>
+    /// <returns>A cursor over independently owned bytes, retaining the prior logical MemoryStream seek policy.</returns>
+    /// <exception cref="OperationCanceledException">Opening was canceled with the original caller token.</exception>
+    /// <exception cref="IOException">Private snapshot storage or retirement fails.</exception>
+    /// <remarks>
+    /// Failed completed-snapshot retirement preserves the original opening exception and uses Shared's known
+    /// InputCleanupFailure/InputRetirement markers. The caller retains marked prerequisites before its source lease.
+    /// </remarks>
+    internal static SnapshotArchiveEntryStream CaptureRaw(Stream stored, int storedSize, CancellationToken cancellationToken)
+    {
+        SeekableInputSnapshot? snapshot = null;
+        try
+        {
+            snapshot = SeekableInputSnapshot.Create(stored, storedSize, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new SnapshotArchiveEntryStream(snapshot);
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                snapshot?.Dispose();
+            }
+            catch (Exception cleanupFailure)
+            {
+                failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanupFailure;
+                failure.Data["SeekableInputSnapshot.InputRetirement"] = snapshot;
+            }
+            throw;
+        }
+    }
+
     private readonly SeekableInputSnapshot _snapshot = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
     private long _position;
 

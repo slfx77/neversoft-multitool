@@ -25,6 +25,23 @@ were intentionally not repeated. Native swatch interaction, source replacement,
 language/theme/DPI and broader fidelity remain acceptance work; this does not
 complete the application. Shared runtime and the exact pin remain unchanged.
 
+Carved N64/GBA entry streams now reuse the existing bounded raw snapshot factory,
+shared with buffered archive entries. `ReadEntry` still returns an independent
+array; asset ordinals, actual payload lengths, duplicate occurrences, cancellation
+and logical seek behavior remain. One Explore source owner and its existing lease
+serve both entry adapters; the cursor owns only its private delete-on-close file.
+Initial ROM loading/carving and explicit array APIs remain materialized.
+All 58 affected checks pass, including 27 added cases and the unchanged buffered
+snapshot and file-stream regressions. A warmed 8 MiB opening allocated 1,240 bytes
+versus 8,388,696 for the original clone, taking 11.942 ms versus 2.085 ms. This is
+one allocation/time observation, not a peak-memory or throughput guarantee;
+copying/hash time and per-cursor temporary disk remain O(payload size).
+Full portable928/0 and App-only Windows333/0 builds pass with no changed-file
+findings; no rerun was needed. Native browsing, storage faults, broader
+corpus/platform and release acceptance remain open. Exact Shared runtime and pin
+are unchanged.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-carved-stream-20261011.json).
+
 The [route disposition](#route-disposition) separates remaining parser/codec/world
 implementation from native acceptance and global quality/platform/licensing work.
 Follow [WORKING-STATE](../../Multitool.Shared/WORKING-STATE.md) for active files.
@@ -87,8 +104,10 @@ issues. Full portable928/0 and App-only Windows333/0 introduce no changed-file
 findings; the unchanged worldzone regression,18 references and exact Shared pin
 remain fixed. No test rerun was needed. Native and release acceptance stay open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-specialized-retained-20261011.json).
-Next common-control gap: retain DS source palettes and supply them to the existing
-Shared image palette inspector; this is identified but not implemented yet.
+The DS palette and carved-entry common integrations above supersede their earlier
+next-work entries. JAR validated entry streaming is the next identified buffering
+gap; its member limits, central-directory identity, length and CRC checks must
+remain. This candidate has not been claimed or implemented.
 
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.
