@@ -1,5 +1,23 @@
 # Neversoft common-workflow handoff
 
+**Audio buffering and metadata-search checkpoint (October 11):** NMT
+`9e668a2c` reuses existing Shared generated snapshots, process input and filtering;
+exact clean `7f043f9a` stays. MIDI/SMAF remove whole-PCM MemoryStreams, keeping
+synthesis, limits, hashes, preflight, WAV/JSON order and publication failures.
+Archived/renamed ATRAC3+ retains exact fact/delay/loops without an encoded array;
+prepared/physical routes and other-codec fallback remain. Search includes already-known
+metadata and refreshes on its arrival without decoding hidden assets or changing selection.
+Full portable929/0 and App-only Windows334/0 pass with fixed committed source,
+six unchanged Shared references and zero changed-file findings. The nine new
+checks plus115 unchanged anchors pass (124 total); six SMAF original-fixture checks
+required explicit opt-in after an initial six-skipped/exit9 receipt, retained.
+One MIDI and12 broader ATRAC explicit cases remain unrun. Native playback/search,
+injected cleanup faults, inherited best-effort process-input retirement, deferred
+AWE, fidelity, quality, platforms and release acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-audio-source-buffering-20261011.json).
+
+Next: texture-browser shutdown retry repair.
+
 **WAV and native pan checkpoint (October 11):** NMT `2a257502` adopts exact
 Shared pin `7f043f9a`. Shared PCM16 runtime `286def6e` removes the duplicate RIFF
 encoder and second whole-PCM byte array; integer samples, loops, preflight and
@@ -17,7 +35,7 @@ release acceptance remain open.
 [WAV evidence](../../Multitool.Shared/docs/validation/nmt-pcm-wave-export-20261010.json),
 [pan evidence](../../Multitool.Shared/docs/validation/nmt-scroll-pan-20261010.json).
 
-Next: bounded MIDI/SMAF generated PCM through existing Shared snapshots.
+Audio buffering/search adoption is recorded above.
 
 **Window progress checkpoint (October 10):** NMT `2d7da1b3` adopts Shared's
 window-owned controller through exact pin `a5e160b0`. Shared runtime `66eb51c8`
