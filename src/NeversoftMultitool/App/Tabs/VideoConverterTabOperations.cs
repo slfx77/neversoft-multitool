@@ -21,32 +21,14 @@ internal static class VideoConverterTabOperations
 
     /// <summary>
     ///     Archive-backed counterpart to <see cref="IsVideoFile(string)" />.
-    ///     TGR is overloaded, so its bytes must identify Bink before the entry
-    ///     is shown. Other formats preserve their established name-only gate.
+    ///     Uses bounded TGR/SMO content gates and preserves other formats' name-only admission.
     /// </summary>
-    public static bool IsVideoFile(AssetSource source)
-    {
-        var isTgr = OrdinalFileName.HasExtension(source.EntryName, ".tgr");
-        var isSmo = OrdinalFileName.HasExtension(source.EntryName, ".smo");
-        if (!isTgr && !isSmo)
-        {
-            return FfmpegVideoFormats.HasVideoSuffix(source.EntryName)
-                   || OrdinalFileName.HasExtension(source.EntryName, ".vid")
-                   || OrdinalFileName.HasExtension(source.EntryName, ".str");
-        }
-
-        try
-        {
-            var data = source.ReadBytes();
-            return isSmo
-                ? FfmpegVideoFormats.IsThps4PcSmo(data)
-                : FfmpegVideoFormats.IsBink(data);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    /// <param name="source">The original occurrence protected by the caller's source lease.</param>
+    /// <param name="cancellationToken">Cancels discovery and is forwarded unchanged.</param>
+    /// <returns>Whether the source satisfies the established archive-video gate.</returns>
+    /// <remarks>Cleanup failures propagate with the owning gate's retryable retirement marker.</remarks>
+    public static ValueTask<bool> IsVideoFileAsync(AssetSource source, CancellationToken cancellationToken = default)
+        => ArchiveVideoAdmission.IsVideoAsync(source, cancellationToken);
 
     public static IEnumerable<string> FindVideoFiles(string inputDir)
     {

@@ -12,6 +12,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
 
@@ -23,6 +24,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
 
     private readonly VideoConverterTabConversionController _conversionController = new();
     private readonly ObservableCollection<SfdFileEntry> _items = [];
+    private readonly HashSet<Task> _archiveScans = [];
     private readonly DebouncedAction? _persistVolume;
     private readonly VideoConverterTabPreviewController _previewController;
     private readonly VideoBrowserPresentation _browser;
@@ -205,7 +207,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         }
     }
 
-    /// <summary>Detaches observers once and retires preview, browser, native player and retained layout independently.</summary>
+    /// <summary>Detaches observers, drains admitted archive scans, then retires preview, browser, player and layout.</summary>
     /// <returns>Completion after owners settle; preview failures retain the player, and terminal layout failures remain observable.</returns>
     private async Task DisposePresentationAsync()
     {
@@ -218,6 +220,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
             VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
         }
+        await Task.WhenAll(_archiveScans.ToArray());
         var failures = new List<Exception>();
         try { _panGesture.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -398,85 +401,119 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="path">The archive selected through Explore.</param>
     /// <param name="snapshot">The window's actual archive source; the scan borrows its filesystem.</param>
     /// <returns>Completion of prior preview retirement, archive discovery and metadata publication.</returns>
+    /// <exception cref="ObjectDisposedException">Pane shutdown has begun, preventing new scan admission.</exception>
+    /// <remarks>Admitted scans drain before controller shutdown. Failed input cleanup retains its source lease for retry.</remarks>
     internal async Task LoadExploreArchiveAsync(string path, BrowserSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-        var status = StatusServices;
-        await using var loadingLease = snapshot.AcquireLease();
-        var source = snapshot.Source as ExploreArchiveSource
-            ?? throw new ArgumentException("The video archive loader requires an archive snapshot.", nameof(snapshot));
-        var expectedSourceId = new Uri(Path.GetFullPath(path)).AbsoluteUri;
-        if (!StringComparer.Ordinal.Equals(source.Id, expectedSourceId))
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var scanCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _archiveScans.Add(scanCompletion.Task);
+        try
         {
-            throw new ArgumentException("The archive path does not match the retained Explore source.", nameof(path));
-        }
-        var token = snapshot.CancellationToken;
-        token.ThrowIfCancellationRequested();
-        _conversionSnapshot = null;
-        _sourceReady = false;
-        UpdateUiState();
-        _inputDir = Path.GetDirectoryName(path) ?? "";
-        InputPathText.Text = path;
-        if (_inputDir.Length > 0)
-        {
-            DefaultOutputToInput(_inputDir);
-        }
-
-        await ClearPresentationAsync();
-        if (_disposed)
-        {
-            return;
-        }
-        token.ThrowIfCancellationRequested();
-        _items.Clear();
-
-        var entries = await Task.Run(() =>
-        {
-            var backend = source.BorrowLegacyBackend();
-            if (backend == null)
+            var status = StatusServices;
+            var loadingLease = snapshot.AcquireLease();
+            var leaseTransferred = false;
+            try
             {
-                return null;
-            }
-
-            var found = new List<SfdFileEntry>();
-            foreach (var archiveEntry in backend.Entries)
-            {
-                token.ThrowIfCancellationRequested();
-                var entrySource = new ArchiveAssetSource(backend, archiveEntry);
-                if (!VideoConverterTabOperations.IsVideoFile(entrySource))
+                var source = snapshot.Source as ExploreArchiveSource
+                    ?? throw new ArgumentException("The video archive loader requires an archive snapshot.", nameof(snapshot));
+                var expectedSourceId = new Uri(Path.GetFullPath(path)).AbsoluteUri;
+                if (!StringComparer.Ordinal.Equals(source.Id, expectedSourceId))
                 {
-                    continue;
+                    throw new ArgumentException("The archive path does not match the retained Explore source.", nameof(path));
+                }
+                var token = snapshot.CancellationToken;
+                token.ThrowIfCancellationRequested();
+                _conversionSnapshot = null;
+                _sourceReady = false;
+                UpdateUiState();
+                _inputDir = Path.GetDirectoryName(path) ?? "";
+                InputPathText.Text = path;
+                if (_inputDir.Length > 0)
+                {
+                    DefaultOutputToInput(_inputDir);
                 }
 
-                found.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(backend, archiveEntry));
+                await ClearPresentationAsync();
+                if (_disposed)
+                {
+                    return;
+                }
+                token.ThrowIfCancellationRequested();
+                _items.Clear();
+
+                var entries = await Task.Run<List<SfdFileEntry>?>(async () =>
+                {
+                    var backend = source.BorrowLegacyBackend();
+                    if (backend == null)
+                    {
+                        return null;
+                    }
+
+                    var found = new List<SfdFileEntry>();
+                    foreach (var archiveEntry in backend.Entries)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        var entrySource = new ArchiveAssetSource(backend, archiveEntry);
+                        if (!await VideoConverterTabOperations.IsVideoFileAsync(entrySource, token))
+                        {
+                            continue;
+                        }
+
+                        found.Add(VideoConverterTabOperations.CreateEntryForArchiveEntry(backend, archiveEntry));
+                    }
+
+                    return found;
+                }, token);
+
+                if (_disposed)
+                {
+                    return;
+                }
+                token.ThrowIfCancellationRequested();
+                if (entries is null)
+                {
+                    status.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
+                    UpdateUiState();
+                    return;
+                }
+                _conversionSnapshot = snapshot;
+                foreach (var entry in entries.OrderBy(en => en.RelativePath, StringComparer.OrdinalIgnoreCase))
+                {
+                    _items.Add(entry);
+                }
+                _sourceReady = true;
+                await _browser.ReplaceItemsAsync(_items, snapshot);
+                var archiveName = Path.GetFileName(path);
+                status.SetStatus(entries.Count == 0
+                    ? $"{archiveName}: no video entries."
+                    : $"Found {entries.Count} video entrie(s) in {archiveName}.");
+                UpdateUiState();
             }
-
-            return found;
-        }, token);
-
-        if (_disposed)
-        {
-            return;
+            catch (Exception failure)
+            {
+                var retirement = ArchiveVideoAdmission.GetRetirement(failure);
+                if (retirement is not null)
+                {
+                    _previewController.RetainSourceRetirement(new MediaInputOwner(retirement, loadingLease));
+                    leaseTransferred = true;
+                }
+                throw;
+            }
+            finally
+            {
+                if (!leaseTransferred)
+                {
+                    await loadingLease.DisposeAsync();
+                }
+            }
         }
-        token.ThrowIfCancellationRequested();
-        if (entries is null)
+        finally
         {
-            status.SetStatus($"{Path.GetFileName(path)}: unsupported archive.");
-            UpdateUiState();
-            return;
+            _archiveScans.Remove(scanCompletion.Task);
+            scanCompletion.TrySetResult();
         }
-        _conversionSnapshot = snapshot;
-        foreach (var entry in entries.OrderBy(en => en.RelativePath, StringComparer.OrdinalIgnoreCase))
-        {
-            _items.Add(entry);
-        }
-        _sourceReady = true;
-        await _browser.ReplaceItemsAsync(_items, snapshot);
-        var archiveName = Path.GetFileName(path);
-        status.SetStatus(entries.Count == 0
-            ? $"{archiveName}: no video entries."
-            : $"Found {entries.Count} video entrie(s) in {archiveName}.");
-        UpdateUiState();
     }
 
     /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
