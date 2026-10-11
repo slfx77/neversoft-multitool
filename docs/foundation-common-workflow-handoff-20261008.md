@@ -1,5 +1,24 @@
 # Neversoft common-workflow handoff
 
+**WAV and native pan checkpoint (October 11):** NMT `2a257502` adopts exact
+Shared pin `7f043f9a`. Shared PCM16 runtime `286def6e` removes the duplicate RIFF
+encoder and second whole-PCM byte array; integer samples, loops, preflight and
+output policy remain. Shared pan runtime `39cd8ef1` replaces image/video gesture
+copies, keeping caller admission and existing preview/player/source owners.
+Clear/unload/disposal ends captured dragging; failed native release remains retryable.
+Combined Release dependency/app Windows build passes (978 warnings, 0 errors),
+with fixed committed source/payload hashes and no introduced scoped diagnostics.
+Portable NMT build passes (1,362 warnings, 0 errors), with 10 WAV and 27 Wii DSP
+checks passing. Shared has 10 WAV passes and its final WinUI-only build passes
+(104 warnings, 0 errors). Initial findings and wrapper failure are retained;
+CA1001 has one documented remountable-control exception. Native pointer/player
+interaction, deferred AWE, full M1-M6/TB1-TB6, fidelity, quality, platform and
+release acceptance remain open.
+[WAV evidence](../../Multitool.Shared/docs/validation/nmt-pcm-wave-export-20261010.json),
+[pan evidence](../../Multitool.Shared/docs/validation/nmt-scroll-pan-20261010.json).
+
+Next: bounded MIDI/SMAF generated PCM through existing Shared snapshots.
+
 **Window progress checkpoint (October 10):** NMT `2d7da1b3` adopts Shared's
 window-owned controller through exact pin `a5e160b0`. Shared runtime `66eb51c8`
 and tests/link repair `75fb08d9` are committed. All eight workflows retain their
@@ -14,8 +33,7 @@ type and test-encoding failures remain in the receipt, alongside one narrow S387
 exception for observable cleanup errors. Actual native interaction remains open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-window-progress-20261010.json).
 
-Next: exact PCM16 WAV output through Shared's existing exporter, eliminating NMT's
-duplicate header encoder and full PCM byte copy. Deferred AWE, full M1-M6/TB1-TB6,
+WAV and pan adoption is recorded above. Deferred AWE, full M1-M6/TB1-TB6,
 fidelity, quality, platforms and release acceptance remain open.
 
 **Independent input/settings checkpoint (October 10):** NMT `7967c71d`
