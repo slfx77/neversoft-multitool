@@ -2,7 +2,7 @@
 
 **Current source and next work (October 11):** The central
 [current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
-identifies exact application commits, Shared pins and qualified inputs. The latest
+identifies exact application commits, Shared pins and qualified inputs. The earlier
 common pass includes GBA GUI/CLI clip processing, staged Viewer publication,
 Hash Reviewer layout and live window progress. Models/Levels retain confirmed
 per-writer output paths after later failure/cancellation while preserving CLI
@@ -13,6 +13,17 @@ changed-file findings. See the central receipt for exact sources and initial rep
 This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
+
+DS texture previews now supply exact source palettes to Shared's existing native
+inspector from the same cached bank read. Original ordered words, duplicates,
+unused bit 15, parameters and bank occurrence/generation remain distinct from
+expanded colors and authored or inferred transparency. Preview cancellation,
+clearing and authored-level changes use the existing source lifetime and image
+control; other formats retain their decoded images. All 86 affected checks pass,
+including 43 new palette/preview cases. Fourteen unchanged explicit corpus sweeps
+were intentionally not repeated. Native swatch interaction, source replacement,
+language/theme/DPI and broader fidelity remain acceptance work; this does not
+complete the application. Shared runtime and the exact pin remain unchanged.
 
 The [route disposition](#route-disposition) separates remaining parser/codec/world
 implementation from native acceptance and global quality/platform/licensing work.

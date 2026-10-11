@@ -26,10 +26,20 @@ public static class NdsTextureCompanions
     /// </summary>
     public static Func<uint, byte[]?> BuildReader(AssetSource source)
     {
+        return BuildReader(source, CancellationToken.None);
+    }
+
+    /// <summary>Checks cancellation around borrowed companion reads while caching their original results.</summary>
+    /// <param name="source">The borrowed source whose owner remains responsible for its lifetime.</param>
+    /// <param name="token">Cancels further reads and rejects a result canceled during a synchronous read.</param>
+    /// <returns>A reader that materializes each distinct companion at most once.</returns>
+    private static Func<uint, byte[]?> BuildReader(AssetSource source, CancellationToken token)
+    {
         ArgumentNullException.ThrowIfNull(source);
         var cache = new Dictionary<uint, byte[]?>();
         return id =>
         {
+            token.ThrowIfCancellationRequested();
             if (cache.TryGetValue(id, out var cached))
             {
                 return cached;
@@ -46,6 +56,7 @@ public static class NdsTextureCompanions
                 bytes = null;
             }
 
+            token.ThrowIfCancellationRequested();
             cache[id] = bytes;
             return bytes;
         };
@@ -67,7 +78,22 @@ public static class NdsTextureCompanions
         AssetSource source, byte[] data,
         out IReadOnlyList<NdsTextureEntry> textures, out Func<uint, byte[]?> texels)
     {
-        texels = BuildReader(source);
+        return TryParseBank(source, data, out textures, out texels, CancellationToken.None);
+    }
+
+    /// <summary>Uses the existing bank admission and cached-companion checks with cancellable reads.</summary>
+    /// <param name="source">The borrowed source used only to resolve companion bytes.</param>
+    /// <param name="data">The already-read bank bytes, which are neither replaced nor modified.</param>
+    /// <param name="token">Cancels validation before any companion read or after a read completes.</param>
+    /// <param name="textures">The validated records, or an empty list when admission fails.</param>
+    /// <param name="texels">The same cached reader used to validate all declared lengths.</param>
+    /// <returns>Whether the original bank and companion-length requirements pass.</returns>
+    private static bool TryParseBank(
+        AssetSource source, byte[] data,
+        out IReadOnlyList<NdsTextureEntry> textures, out Func<uint, byte[]?> texels, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        texels = BuildReader(source, token);
         var reader = texels;
         // Cheap shape check first: the tab probes thousands of container entries and
         // most are nothing like a bank.
@@ -78,5 +104,35 @@ public static class NdsTextureCompanions
         }
 
         return true;
+    }
+
+    /// <summary>Validates one bank and decodes the selected record using its cached companion bytes.</summary>
+    /// <param name="source">The borrowed companion source; the caller retains its source owner or lease.</param>
+    /// <param name="data">The already-read primary bank bytes. This method never reopens the primary asset.</param>
+    /// <param name="textureIndex">The zero-based record to preview after the entire bank passes validation.</param>
+    /// <param name="token">Cancels companion validation and prevents publishing canceled decoded pixels.</param>
+    /// <returns>The original record and RGBA pixels, or null for an invalid bank, selection, or companion.</returns>
+    /// <exception cref="OperationCanceledException">The supplied token is canceled.</exception>
+    /// <exception cref="InvalidDataException">The selected record uses an unsupported or malformed decoder input.</exception>
+    internal static (byte[] Rgba, NdsTextureEntry Entry)? ReadPreview(
+        AssetSource source, byte[] data, int textureIndex, CancellationToken token)
+    {
+        if (!TryParseBank(source, data, out var textures, out var texels, token)
+            || (uint)textureIndex >= (uint)textures.Count)
+        {
+            return null;
+        }
+
+        var entry = textures[textureIndex];
+        var pixels = texels(entry.PixelId);
+        if (pixels is null)
+        {
+            return null;
+        }
+
+        token.ThrowIfCancellationRequested();
+        var rgba = NdsTextureDecoder.Decode(entry, pixels);
+        token.ThrowIfCancellationRequested();
+        return (rgba, entry);
     }
 }
