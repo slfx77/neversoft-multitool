@@ -6,6 +6,7 @@ using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using Spectre.Console;
+using Slfx77.Multitool.Media.Models;
 
 namespace NeversoftMultitool.CLI;
 
@@ -288,11 +289,17 @@ internal static class MeshExportCliOptions
         return [.. options.GbaAnimationIndices!.Distinct().Where(playable.Contains)];
     }
 
-    /// <summary>
-    ///     Exports one file per clip, named <c>&lt;stem&gt;__&lt;clip&gt;</c>. A clip that
-    ///     does not export is skipped rather than failing the run or emitting a
-    ///     static copy under an animated name.
-    /// </summary>
+    /// <summary>Exports selected GBA clips through the portable operation with the original CLI interchange policy.</summary>
+    /// <param name="file">Original model filename and filesystem companion root.</param>
+    /// <param name="output">Selected destination directory.</param>
+    /// <param name="format">Original GLB, Blender or combined output choice.</param>
+    /// <param name="blenderHelperPath">Optional explicitly selected Blender helper.</param>
+    /// <param name="stem">Original import stem.</param>
+    /// <param name="exportStem">Optional independent output stem; null retains each document name.</param>
+    /// <param name="clips">Selected playable native indices in existing CLI order.</param>
+    /// <param name="cancellationToken">Existing processing token.</param>
+    /// <returns>All confirmed paths with metadata from the last attempted clip, preserving CLI accounting.</returns>
+    /// <exception cref="Exception">The original parser, writer or cancellation failure stops the run; earlier files remain.</exception>
     private static MeshExportResult ExportGbaClips(
         string file,
         string output,
@@ -310,28 +317,10 @@ internal static class MeshExportCliOptions
         foreach (var clip in clips)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var document = Parser.Parse(new MeshImportRequest
-            {
-                Source = new FileSystemAssetSource(file),
-                FileName = Path.GetFileName(file),
-                OutputStem = stem,
-                SourceKind = ModelSourceKind.GbaModel,
-                GbaAnimationIndices = [clip]
-            });
-            // A clip that never leaves the base pose has no animation to carry;
-            // it still exports, as the static model in that pose.
-            var clipName = document.Animations.Count > 0
-                ? document.Animations[0].Name
-                : GbaClipName(file, clip);
-
-            var result = ModelExportService.Export(document, new MeshExportRequest
-            {
-                OutputDirectory = output,
-                OutputStem = $"{exportStem ?? document.Name}__{SafeClipName(clipName)}",
-                Format = format,
-                BlenderHelperPath = blenderHelperPath,
-                CancellationToken = cancellationToken
-            });
+            var result = GbaClipExportOperation.Execute(new GbaClipExportRequest(
+                new FileSystemAssetSource(file), Path.GetFileName(file), stem, clip,
+                output, exportStem, format, GltfExportIntent.Interchange, blenderHelperPath),
+                cancellationToken).Export;
             paths.AddRange(result.OutputPaths);
             triangles = result.Triangles;
             materials = result.MaterialCount;
@@ -345,19 +334,6 @@ internal static class MeshExportCliOptions
             MaterialCount = materials,
             TextureCount = textures
         };
-    }
-
-    private static string GbaClipName(string file, int clip)
-    {
-        var source = new FileSystemAssetSource(file);
-        var rom = source.TryReadCompanion(GbaLevelCarver.RomEntryName);
-        return rom == null ? $"anim_{clip}" : GbaRiderClips.ExportName(rom, clip, source.ReadBytes());
-    }
-
-    private static string SafeClipName(string name)
-    {
-        var safe = name.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_').ToArray();
-        return new string(safe).Trim('_');
     }
 
     public static Ps2SceneSubFormat DetectPs2SceneSubFormat(string file)
