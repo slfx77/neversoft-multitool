@@ -571,6 +571,11 @@
                   Checked="ExportFormatCheckbox_Changed"
                   Unchecked="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.ExportBlend" />
               </Grid>
+              <ContentPresenter x:Name="WorkflowDependenciesHost"
+                                MinWidth="0"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Stretch"
+                                AutomationProperties.AutomationId="Models.Export.Dependencies" />
               <Button
                 x:Name="ConvertButton"
                 HorizontalAlignment="Stretch"

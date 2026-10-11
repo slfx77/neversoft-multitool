@@ -165,6 +165,22 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     /// <summary>Gets the scope retained when the existing export owner admitted its current action.</summary>
     private ScopedWindowWorkflowServices ExportStatus => _exportStatus ?? Status;
 
+    /// <summary>Hosts the window's retained dependency options beside model export without replacing pane state.</summary>
+    /// <param name="content">The native workflow options, supplied once and retained across navigation and language changes.</param>
+    /// <exception cref="ArgumentNullException">The options content is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">Different options are already configured for this pane.</exception>
+    internal void ConfigureDependencyOptions(FrameworkElement content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (WorkflowDependenciesHost.Content is not null && !ReferenceEquals(WorkflowDependenciesHost.Content, content))
+        {
+            throw new InvalidOperationException("The model pane cannot replace its retained dependency options.");
+        }
+        WorkflowDependenciesHost.Content ??= content;
+    }
+
     /// <summary>Borrows the existing window source commands without acquiring another source owner.</summary>
     /// <param name="sourceActions">The source command admission supplied by the owning Explore workspace.</param>
     /// <exception cref="ArgumentNullException">The borrowed source commands are null.</exception>

@@ -101,6 +101,22 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         _status = status;
     }
 
+    /// <summary>Hosts the window's retained dependency options beside audio conversion without replacing playback or jobs.</summary>
+    /// <param name="content">The native workflow options, supplied once and retained across navigation and language changes.</param>
+    /// <exception cref="ArgumentNullException">The options content is null.</exception>
+    /// <exception cref="ObjectDisposedException">The pane has begun retirement.</exception>
+    /// <exception cref="InvalidOperationException">Different options are already configured for this pane.</exception>
+    internal void ConfigureDependencyOptions(FrameworkElement content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (WorkflowDependenciesHost.Content is not null && !ReferenceEquals(WorkflowDependenciesHost.Content, content))
+        {
+            throw new InvalidOperationException("The audio pane cannot replace its retained dependency options.");
+        }
+        WorkflowDependenciesHost.Content ??= content;
+    }
+
     /// <summary>Borrows the owning workspace's source commands without adding a source owner.</summary>
     /// <param name="sourceActions">The existing window workspace that admits complete source commands.</param>
     /// <exception cref="ArgumentNullException">The source command owner is null.</exception>

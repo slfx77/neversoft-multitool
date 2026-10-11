@@ -34,8 +34,7 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     private Task? _disposeTask;
 
     /// <summary>Reparents native views before the window loads so preview controls retain their lifetime.</summary>
-    public ExploreWorkspace(MainWindow window, Grid originalParent, Dictionary<string, ExploreView> views,
-        Action showDependencyTools)
+    public ExploreWorkspace(MainWindow window, Grid originalParent, Dictionary<string, ExploreView> views)
     {
         _window = window;
         _strings = window.DisplayLanguage;
@@ -81,9 +80,8 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
 
         Shell.SelectRoute("Textures");
         Shell.NavigationSelectionChanged += OnNavigationChanged;
-        Shell.SourceHeader = BuildSourceHeader(showDependencyTools);
+        Shell.SourceHeader = BuildSourceHeader();
         _settings = new ThemeLanguageSettings(window.Localization, "NeversoftMultitool", (FrameworkElement)window.Content);
-        _settings.AdditionalContent = CreateLabel("Settings.ToolsHint");
         PreferencesContent = _settings;
         _strings.Changed += OnLanguageChanged;
     }
@@ -368,29 +366,15 @@ internal sealed class ExploreWorkspace : IAsyncDisposable, IExploreSourceActions
     }
 
     /// <summary>Registers existing source operations in the common native command bar.</summary>
-    /// <param name="showDependencyTools">The existing contextual dependency settings action.</param>
     /// <returns>The retained common source toolbar.</returns>
-    private SourceToolbar BuildSourceHeader(Action showDependencyTools)
+    private SourceToolbar BuildSourceHeader()
     {
         _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
         _sourceToolbar.SetLocalization(_window.Localization, "Explore.NoSource");
         _sourceToolbar.AddCommand("Explore.OpenFolder", "Explore.OpenFolder", new FontIcon { Glyph = "\uE8B7" }, OnOpenFolder);
         _sourceToolbar.AddCommand("Explore.OpenArchive", "Explore.OpenArchive", new FontIcon { Glyph = "\uE8E5" }, OnOpenArchive);
         _sourceToolbar.AddCommand("Explore.Refresh", "Explore.Refresh", new FontIcon { Glyph = "\uE72C" }, OnRefresh);
-        _sourceToolbar.AddCommand("Explore.DependencyTools", "Explore.DependencyTools", new FontIcon { Glyph = "\uE90F" },
-            (_, _) => { if (!_disposed) { showDependencyTools(); } });
         return _sourceToolbar;
-    }
-
-    /// <summary>Builds a wrapped label whose text refreshes without replacing its control.</summary>
-    /// <param name="key">The invariant display resource.</param>
-    /// <param name="fontSize">The label's font size.</param>
-    /// <returns>The persistent text control.</returns>
-    private static TextBlock CreateLabel(string key, double fontSize = 14)
-    {
-        var label = new TextBlock { FontSize = fontSize, TextWrapping = TextWrapping.Wrap };
-        LiveText.Bind(label, TextBlock.TextProperty, key);
-        return label;
     }
 
     /// <summary>Updates shared navigation labels while retaining source leases and all native view instances.</summary>
