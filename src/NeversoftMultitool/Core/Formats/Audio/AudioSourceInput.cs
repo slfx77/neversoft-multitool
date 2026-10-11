@@ -1,13 +1,17 @@
 using System.Runtime.ExceptionServices;
+using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>Runs an existing seekable audio operation over an owned cursor without owning its asset or archive lease.</summary>
 /// <remarks>
 /// Seekable sources expose their remaining range without a payload copy. Forward-only sources use Shared's
-/// delete-on-close seekable snapshot with one bounded copy buffer. All cursor access and retirement are synchronous
-/// and serialized; callers retain the source and its lease until this operation returns or throws.
+/// delete-on-close seekable snapshot with one bounded copy buffer. Cursor access is synchronous and serialized.
+/// Marked process failures retain prerequisites for ordered asynchronous retirement; callers retain the source
+/// and its lease until the operation and any marked retirement complete.
 /// </remarks>
 internal static class AudioSourceInput
 {
@@ -16,6 +20,7 @@ internal static class AudioSourceInput
 
     private static readonly IReadOnlyList<IReadOnlyList<string>> RetirementOwnerStages =
     [
+        [StreamingMediaProcess.RetirementDataKey],
         ["AudioSourceInput.InputRetirement"],
         ["AudioSourceInput.SnapshotRetirement", "SeekableInputSnapshot.InputRetirement"]
     ];
@@ -26,7 +31,8 @@ internal static class AudioSourceInput
     /// <returns>The same cached owner on subsequent lookup, or null when no known disposable marker exists.</returns>
     /// <exception cref="ArgumentNullException">The failure is null.</exception>
     /// <remarks>
-    /// The original source cursors precede completed snapshots and failed capture temporary files. Repeated
+    /// Marked process retirement precedes every input prerequisite. Without that marker, the original source
+    /// cursors precede completed snapshots and failed capture temporary files. Repeated
     /// markers retain one resource by reference identity. Lookup never disposes a resource or changes the
     /// existing failure markers; callers retain this owner before their borrowed source lease. Only this
     /// failure, known InputPreparationFailure links and aggregate children are examined after marker publication is complete.
@@ -49,6 +55,8 @@ internal static class AudioSourceInput
     /// failure after an ordinary result is propagated; any already published outputs remain under the operation's policy.
     /// If the operation returned a nonnull result before failure, Data["AudioSourceInput.OperationResult"] retains that
     /// result for diagnostics without interpreting its contents or changing the operation's result contract.
+    /// A marked process failure retains its borrowed range or snapshot, observer and source cursor behind the
+    /// upstream process owner. Obtain the completed failure's retirement owner before releasing the source lease.
     /// </remarks>
     internal static TResult Execute<TResult>(AssetSource source, Func<Stream, TResult> operation,
         CancellationToken cancellationToken = default)
@@ -57,7 +65,7 @@ internal static class AudioSourceInput
         ArgumentNullException.ThrowIfNull(operation);
         cancellationToken.ThrowIfCancellationRequested();
         var input = source.OpenRead(cancellationToken);
-        using var observed = new AudioSourceReadStream(input, allowSeek: true);
+        var observed = new AudioSourceReadStream(input, allowSeek: true);
         BorrowedReadOnlyRangeStream? range = null;
         SeekableInputSnapshot? snapshot = null;
         TResult result = default!;
@@ -96,9 +104,28 @@ internal static class AudioSourceInput
         }
         finally
         {
-            failure = RetireComponent(range, failure);
-            failure = RetireComponent(snapshot, failure);
-            failure = RetireComponent(input, failure);
+            if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
+            {
+                var prerequisites = new List<IAsyncDisposable>(4);
+                if (range is not null)
+                {
+                    prerequisites.Add(new ExploreArchiveOwner(range));
+                }
+                if (snapshot is not null)
+                {
+                    prerequisites.Add(new ExploreArchiveOwner(snapshot));
+                }
+                prerequisites.Add(new ExploreArchiveOwner(observed));
+                prerequisites.Add(new ExploreArchiveOwner(input));
+                AudioProcessRetirement.RetainPrerequisite(failure, new MediaInputOwner([.. prerequisites]));
+            }
+            else
+            {
+                failure = RetireComponent(range, failure);
+                failure = RetireComponent(snapshot, failure);
+                failure = RetireComponent(observed, failure);
+                failure = RetireComponent(input, failure);
+            }
         }
 
         if (failure is not null)
@@ -185,11 +212,17 @@ internal static class AudioSourceInput
     /// <param name="snapshot">The owning completed capture whose original source has already closed.</param>
     /// <param name="failure">The active failure, if any, to retain as primary.</param>
     /// <param name="result">An already returned operation result, retained only if retirement itself fails.</param>
-    /// <remarks>A failed snapshot remains available under Data["AudioSourceInput.SnapshotRetirement"].
+    /// <remarks>A marked process retains this snapshot behind its upstream owner without attempting disposal.
+    /// Otherwise a failed snapshot remains available under Data["AudioSourceInput.SnapshotRetirement"].
     /// Successful outputs and operation counts are not interpreted or changed.</remarks>
     internal static void RetireSnapshot(SeekableInputSnapshot snapshot, Exception? failure,
         object? result = null)
     {
+        if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
+        {
+            AudioProcessRetirement.RetainPrerequisite(failure, new ExploreArchiveOwner(snapshot));
+            return;
+        }
         try
         {
             snapshot.Dispose();
@@ -220,7 +253,7 @@ internal static class AudioSourceInput
     /// <summary>Restores the first observed source exception while retaining independent range-restoration failures.</summary>
     /// <param name="observed">The nonowning observer retaining original source error identity.</param>
     /// <param name="operationFailure">The exception thrown by preparation or the existing audio operation.</param>
-    /// <returns>The observed original exception with distinct diagnostics, or the unchanged operation exception.</returns>
+    /// <returns>The observed original exception with distinct diagnostics and upstream ownership, or the unchanged operation exception.</returns>
     private static Exception RestoreSourceFailure(AudioSourceReadStream observed, Exception operationFailure)
     {
         Exception sourceFailure;
@@ -237,6 +270,18 @@ internal static class AudioSourceInput
         if (ReferenceEquals(sourceFailure, operationFailure))
         {
             return sourceFailure;
+        }
+
+        if (operationFailure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
+        {
+            if (!AudioProcessRetirement.HasRetirement(sourceFailure))
+            {
+                sourceFailure.Data[StreamingMediaProcess.RetirementDataKey] = upstream;
+            }
+            else if (!ReferenceEquals(sourceFailure.Data[StreamingMediaProcess.RetirementDataKey], upstream))
+            {
+                AudioProcessRetirement.RetainPrerequisite(sourceFailure, upstream);
+            }
         }
 
         const string followupKey = "AudioSourceReadStream.FollowupFailure";

@@ -302,7 +302,7 @@ public sealed class MobileAudioConversionTests(TestPaths paths)
 
     /// <summary>A locked Windows PCM stage preserves the primary decoder, validation or caller cancellation failure.</summary>
     /// <param name="outcome">The original failure raised before the independent stage-deletion failure.</param>
-    /// <remarks>The test releases its deliberately retained handle and removes only its exact stage in finally.</remarks>
+    /// <remarks>Failed stage retirement retains the prepared input. The test releases its handle and drains the ordered owner in finally.</remarks>
     [Theory]
     [InlineData("false")]
     [InlineData("invalid")]
@@ -320,6 +320,7 @@ public sealed class MobileAudioConversionTests(TestPaths paths)
         FileStream? retainedStage = null;
         string? preparedInput = null;
         string? stagedOutput = null;
+        IAsyncDisposable? retirement = null;
 
         // Pins only the output stage after writing; the original failure must outlive the independent delete failure.
         bool Decode(string input, string output, out string error, CancellationToken token)
@@ -342,6 +343,8 @@ public sealed class MobileAudioConversionTests(TestPaths paths)
         {
             var error = Record.Exception(() => MobileAudioFormatSupport.ConvertToWav(
                 "AMR", encoded, "converted", directory.Path, Decode, cancellation.Token));
+            retirement = error?.Data[Slfx77.Multitool.Media.Processes.StreamingMediaProcess.RetirementDataKey]
+                as IAsyncDisposable;
 
             Assert.NotNull(error);
             if (outcome == "cancel")
@@ -362,12 +365,37 @@ public sealed class MobileAudioConversionTests(TestPaths paths)
             Assert.Equal(stagedOutput, error.Data[StrictFfmpegAudioConverter.StagedOutputPathDataKey]);
             Assert.NotNull(preparedInput);
             Assert.NotNull(stagedOutput);
-            Assert.False(File.Exists(preparedInput));
-            Assert.False(Directory.Exists(Path.GetDirectoryName(preparedInput)));
+            var preparedDirectory = Path.GetDirectoryName(preparedInput);
+            Assert.NotNull(preparedDirectory);
+            Assert.True(File.Exists(preparedInput));
+            Assert.True(Directory.Exists(preparedDirectory));
             Assert.True(File.Exists(stagedOutput));
+            Assert.Equal(preparedInput, error.Data["MobileAudioFormatSupport.PreparedInputPath"]);
             Assert.Equal(original, encoded);
             Assert.Equal(_previousOutput, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
             Assert.Equal(2, Directory.GetFiles(directory.Path).Length);
+            Assert.NotNull(retirement);
+            var retryFailure = await Record.ExceptionAsync(async () =>
+            {
+                await retirement.DisposeAsync();
+            });
+            Assert.True(retryFailure is IOException or UnauthorizedAccessException);
+            Assert.Same(cleanup, error.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey]);
+            Assert.True(File.Exists(stagedOutput));
+            Assert.True(File.Exists(preparedInput));
+            Assert.True(Directory.Exists(preparedDirectory));
+            Assert.Equal(original, encoded);
+            Assert.Equal(_previousOutput, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
+
+            Assert.NotNull(retainedStage);
+            await retainedStage.DisposeAsync();
+            retainedStage = null;
+            await retirement.DisposeAsync();
+            Assert.False(File.Exists(stagedOutput));
+            Assert.False(File.Exists(preparedInput));
+            Assert.False(Directory.Exists(preparedDirectory));
+            Assert.Equal(original, encoded);
+            Assert.Equal(_previousOutput, await File.ReadAllBytesAsync(destination, TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -375,7 +403,11 @@ public sealed class MobileAudioConversionTests(TestPaths paths)
             {
                 await retainedStage.DisposeAsync();
             }
-            if (stagedOutput is not null)
+            if (retirement is not null)
+            {
+                await retirement.DisposeAsync();
+            }
+            else if (stagedOutput is not null)
             {
                 DeleteOwnedStage(stagedOutput, directory.Path);
             }

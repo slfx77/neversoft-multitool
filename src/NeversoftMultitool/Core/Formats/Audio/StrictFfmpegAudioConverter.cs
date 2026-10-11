@@ -23,6 +23,17 @@ internal static class StrictFfmpegAudioConverter
     /// <summary>Identifies the exact owned output stage retained when transactional cleanup fails.</summary>
     internal const string StagedOutputPathDataKey = "StrictFfmpegAudioConverter.StagedOutputPath";
 
+    /// <summary>Decodes a protected physical input and publishes only matching complete PCM16 WAV output.</summary>
+    /// <param name="inputPath">Caller-owned original encoded file retained through process retirement.</param>
+    /// <param name="outputStem">The planned file-name stem.</param>
+    /// <param name="outputDirectory">The existing destination directory.</param>
+    /// <param name="sampleRate">Required authored sample rate.</param>
+    /// <param name="channels">Required authored channel count.</param>
+    /// <param name="formatName">The existing format label for validation diagnostics.</param>
+    /// <param name="transcoder">An optional existing PCM decoder; null uses the owning FFmpeg runner.</param>
+    /// <param name="cancellationToken">The caller's original conversion token.</param>
+    /// <returns>The original success or ordinary failure result after publication.</returns>
+    /// <remarks>A failed process or output-stage retirement propagates with its retained owner instead of a result.</remarks>
     internal static AudioConvertResult ConvertPath(
         string inputPath,
         string outputStem,
@@ -44,6 +55,20 @@ internal static class StrictFfmpegAudioConverter
             transcoder ?? RunFfmpeg, cancellationToken);
     }
 
+    /// <summary>Stages borrowed encoded bytes and retains the exact private file until conversion retirement.</summary>
+    /// <param name="data">Borrowed encoded input, unchanged by conversion.</param>
+    /// <param name="stagedExtension">A safe existing decoder-specific extension.</param>
+    /// <param name="outputStem">The planned output file-name stem.</param>
+    /// <param name="outputDirectory">The destination containing the private input and output stage.</param>
+    /// <param name="sampleRate">Required authored PCM sample rate.</param>
+    /// <param name="channels">Required authored channel count.</param>
+    /// <param name="formatName">The existing validation diagnostic label.</param>
+    /// <param name="transcoder">The optional PCM decoder, or the owning FFmpeg runner.</param>
+    /// <param name="cancellationToken">The original preparation, conversion and publication token.</param>
+    /// <returns>The original success or ordinary failure result after private-input cleanup.</returns>
+    /// <exception cref="ArgumentException">The staged extension is unsafe.</exception>
+    /// <exception cref="OperationCanceledException">Caller cancellation propagates after ordered cleanup.</exception>
+    /// <remarks>Marked failed retirement retains output stage then input; callers must retire that owner before their source lease.</remarks>
     internal static AudioConvertResult ConvertBytes(
         byte[] data,
         string stagedExtension,
@@ -90,10 +115,21 @@ internal static class StrictFfmpegAudioConverter
                 formatName,
                 transcoder ?? RunFfmpeg, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException && ex.Data[PublicationCleanupDataKey] is null)
+        catch (Exception ex) when (ex is not OperationCanceledException && ex.Data[PublicationCleanupDataKey] is null
+                                   && !AudioProcessRetirement.HasRetirement(ex))
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
+        }
+        catch (Exception failure)
+        {
+            if (stagedInputPath is not null && AudioProcessRetirement.RetainPrerequisite(failure,
+                    new TransactionalTemporaryFile(stagedInputPath)))
+            {
+                failure.Data["StrictFfmpegAudioConverter.PreparedInputPath"] = stagedInputPath;
+                stagedInputPath = null;
+            }
+            throw;
         }
         finally
         {
@@ -108,19 +144,20 @@ internal static class StrictFfmpegAudioConverter
     /// <param name="formatName">The original diagnostic format label.</param>
     /// <param name="unsupportedMessage">The original skipped-format message.</param>
     /// <param name="probe">The existing strict metadata gate over the protected staged input.</param>
-    /// <param name="transcoder">The existing optional final PCM decoder seam; null uses the unchanged FFmpeg runner.</param>
+    /// <param name="transcoder">The existing optional final PCM decoder seam; null uses the owning FFmpeg runner.</param>
     /// <param name="cancellationToken">The caller's original preparation and decoder token.</param>
     /// <returns>The existing skipped, successful or ordinary staging/decoder/output failure result.</returns>
     /// <exception cref="IOException">An original source read, extent query or cursor retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The original cancellation propagates, including its token.</exception>
     /// <remarks>One Shared private process input replaces the encoded array. Its original cursor closes before decoding;
     /// the private input remains retained through decoding, bounded alias checks and output publication. Existing
-    /// prepared byte APIs remain unchanged. This synchronous decoder seam is for existing background workers/CLI;
+    /// prepared byte APIs retain their decoding and publication policy. This synchronous decoder seam is for background workers/CLI;
     /// async input/retirement continuations never capture a UI context. Cleanup is attempted once, with independent
     /// failures retained in Data["StrictFfmpegAudioConverter.InputCleanupFailure"] for thrown source/cancellation errors.
     /// After an ordinary result, independent retirement failure is traced without changing an already published result,
     /// retaining the existing byte converter's best-effort input-cleanup boundary. A publication callback failure
-    /// carrying <see cref="PublicationCleanupDataKey"/> remains an exception after input retirement.</remarks>
+    /// carrying <see cref="PublicationCleanupDataKey"/> remains an exception after input retirement. A marked process or
+    /// output-stage failure retains the prepared file behind that owner until explicit retirement succeeds.</remarks>
     internal static async Task<AudioConvertResult> ConvertSourceAsync(AssetSource source, string outputStem,
         string outputDirectory, string formatName, string unsupportedMessage,
         Func<Stream, CancellationToken, (int SampleRate, int Channels)?> probe,
@@ -215,12 +252,18 @@ internal static class StrictFfmpegAudioConverter
                 if (error is not OperationCanceledException && error.Data[PublicationCleanupDataKey] is null
                     && cancellationToken.IsCancellationRequested)
                 {
-                    failure = new OperationCanceledException("Compressed audio conversion was canceled.", error,
-                        cancellationToken);
+                    failure = AudioProcessRetirement.TranslateCancellation(error, cancellationToken,
+                        "Compressed audio conversion was canceled.");
                 }
-                propagateFailure = failure is OperationCanceledException || failure.Data[PublicationCleanupDataKey] is not null;
+                propagateFailure = failure is OperationCanceledException || failure.Data[PublicationCleanupDataKey] is not null
+                                   || AudioProcessRetirement.HasRetirement(failure);
                 result = new AudioConvertResult { ErrorMessage = error.Message };
             }
+        }
+        if (prepared != null && failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, prepared))
+        {
+            failure.Data["StrictFfmpegAudioConverter.PreparedInputPath"] = prepared.Path;
+            prepared = null;
         }
         if (prepared != null)
         {
@@ -324,7 +367,7 @@ internal static class StrictFfmpegAudioConverter
     /// <param name="outputDirectory">The existing destination directory.</param>
     /// <param name="sampleRate">The required decoded sample rate.</param>
     /// <param name="channels">The required decoded channel count.</param>
-    /// <param name="transcoder">The synchronous decoder whose task completion includes bounded process and pipe cleanup attempts.</param>
+    /// <param name="transcoder">The synchronous decoder whose owning process completion precedes publication.</param>
     /// <param name="invalidOutputMessage">The original route's message for absent or mismatched PCM output.</param>
     /// <param name="cancellationToken">Cancels decoding, bounded validation and transactional publication.</param>
     /// <returns>One successful WAV or an ordinary failure preserving the previous final output.</returns>
@@ -333,7 +376,8 @@ internal static class StrictFfmpegAudioConverter
     /// the original callback exception propagates with the independent cleanup and exact output stage under
     /// <see cref="PublicationCleanupDataKey"/> and <see cref="StagedOutputPathDataKey"/>. Callers must preserve
     /// these diagnostics rather than normalizing the failure into a result. Existing caller-cancellation precedence
-    /// is retained; a concurrent ordinary callback error becomes the inner exception of cancellation.</remarks>
+    /// is retained; a concurrent ordinary callback error becomes the inner exception of cancellation. Marked process
+    /// failure retains the exact stage and original exception until its upstream owner drains.</remarks>
     internal static AudioConvertResult ConvertValidatedInput(
         string inputPath,
         string outputStem,
@@ -352,7 +396,7 @@ internal static class StrictFfmpegAudioConverter
             string? retainedOutputPath = null;
             try
             {
-                TransactionalOutputFile.WriteTransactionally(outputPath, [inputPath], stagedOutputPath =>
+                TransactionalOutputFile.WriteTransactionallyOwned(outputPath, [inputPath], stagedOutputPath =>
                 {
                     retainedOutputPath = stagedOutputPath;
                     try
@@ -375,9 +419,13 @@ internal static class StrictFfmpegAudioConverter
                     }
                     catch (Exception primary)
                     {
+                        if (AudioProcessRetirement.HasRetirement(primary))
+                        {
+                            primary.Data[StagedOutputPathDataKey] = stagedOutputPath;
+                        }
                         if (primary is not OperationCanceledException && cancellationToken.IsCancellationRequested)
                         {
-                            var canceled = new OperationCanceledException(null, primary, cancellationToken);
+                            var canceled = AudioProcessRetirement.TranslateCancellation(primary, cancellationToken);
                             callbackFailure = canceled;
                             throw canceled;
                         }
@@ -393,11 +441,16 @@ internal static class StrictFfmpegAudioConverter
                     ? cleanup
                     : new AggregateException(previous, cleanup);
                 callbackFailure.Data[StagedOutputPathDataKey] = retainedOutputPath;
+                if (cleanup.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable retirement)
+                {
+                    callbackFailure.Data[StreamingMediaProcess.RetirementDataKey] = retirement;
+                }
                 ExceptionDispatchInfo.Capture(callbackFailure).Throw();
             }
             return new AudioConvertResult { Success = true, SamplesWritten = 1 };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException && ex.Data[PublicationCleanupDataKey] is null)
+        catch (Exception ex) when (ex is not OperationCanceledException && ex.Data[PublicationCleanupDataKey] is null
+                                   && !AudioProcessRetirement.HasRetirement(ex))
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
@@ -426,14 +479,15 @@ internal static class StrictFfmpegAudioConverter
     /// <param name="formatName">The original OGG, AMR or MP3 label used in timeout diagnostics.</param>
     /// <param name="error">The unchanged mobile decoder or timeout diagnostic when execution fails.</param>
     /// <param name="findFfmpeg">Optional discovery seam; callers may retain their already resolved executable.</param>
-    /// <param name="runProcess">Optional process seam whose task includes bounded child and diagnostic-pipe cleanup attempts.</param>
+    /// <param name="runProcess">Optional owning process seam whose task includes child and diagnostic-pipe retirement.</param>
     /// <param name="createDeadline">Optional factory transferring one deadline source to this runner; null uses 120 seconds.</param>
     /// <param name="cancellationToken">The caller's token, preserved after linked cancellation and process-task completion.</param>
     /// <returns>True for exit zero; the existing publication gate separately rejects absent or invalid output.</returns>
     /// <exception cref="OperationCanceledException">Caller cancellation propagates with its original token.</exception>
     /// <remarks>The deadline starts immediately before process execution and is separate from completion grace.
-    /// The shared runner uses bounded best-effort kill and pipe cleanup; task completion does not guarantee that
-    /// every descendant has stopped. No codec, source ownership or playback policy is selected here.</remarks>
+    /// Shared confirms retirement of assigned Windows job processes; launch-to-assignment children and non-Windows
+    /// exited-parent orphans remain unsupported. Failed cleanup retains the owner and caller input/output prerequisites.
+    /// No codec interpretation or playback policy is selected here.</remarks>
     internal static bool RunMobileFfmpeg(
         string inputPath,
         string outputPath,
@@ -469,14 +523,14 @@ internal static class StrictFfmpegAudioConverter
             SfdConverter.FindFfmpeg, RunAudioProcess, null, cancellationToken);
     }
 
-    /// <summary>Shares process execution while retaining mobile diagnostics and the existing ordinary-runner policy.</summary>
+    /// <summary>Shares owning process execution while retaining mobile diagnostics and ordinary conversion results.</summary>
     /// <param name="inputPath">The exact retained encoded input path.</param>
     /// <param name="outputPath">The staged output path.</param>
     /// <param name="failOnDecodeError">The existing FFmpeg decoder-error policy.</param>
     /// <param name="error">The applicable route's original diagnostic.</param>
-    /// <param name="mobileFormatName">The mobile diagnostic label, or null for the original ordinary runner.</param>
+    /// <param name="mobileFormatName">The mobile diagnostic label, or null for ordinary conversion.</param>
     /// <param name="findFfmpeg">The existing or injected executable resolver.</param>
-    /// <param name="runProcess">The existing or injected process task, including bounded child and pipe cleanup attempts.</param>
+    /// <param name="runProcess">The owning process task, including child and pipe retirement.</param>
     /// <param name="createDeadline">The owning mobile deadline factory, or null for ordinary conversion.</param>
     /// <param name="cancellationToken">Caller cancellation, kept separate from the mobile deadline.</param>
     /// <returns>The applicable exit-code/output result after the process task completes.</returns>
@@ -535,17 +589,29 @@ internal static class StrictFfmpegAudioConverter
             }
             return false;
         }
-        catch (OperationCanceledException) when (deadline is not null && cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException failure) when (deadline is not null && cancellationToken.IsCancellationRequested)
         {
-            throw new OperationCanceledException(cancellationToken);
+            throw AudioProcessRetirement.TranslateCancellation(failure, cancellationToken);
         }
-        catch (OperationCanceledException) when (deadline?.IsCancellationRequested == true)
+        catch (OperationCanceledException failure) when (deadline?.IsCancellationRequested == true)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw AudioProcessRetirement.TranslateCancellation(failure, cancellationToken);
+            }
+            if (AudioProcessRetirement.HasRetirement(failure))
+            {
+                var retained = new TimeoutException($"ffmpeg timed out decoding {mobileFormatName}", failure);
+                foreach (var key in failure.Data.Keys)
+                {
+                    retained.Data[key] = failure.Data[key];
+                }
+                throw retained;
+            }
             error = $"ffmpeg timed out decoding {mobileFormatName}";
             return false;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException && !AudioProcessRetirement.HasRetirement(ex))
         {
             cancellationToken.ThrowIfCancellationRequested();
             error = ex.Message;
@@ -553,14 +619,14 @@ internal static class StrictFfmpegAudioConverter
         }
     }
 
-    /// <summary>Adapts the existing optional-grace audio runner without changing its bounded cleanup contract.</summary>
+    /// <summary>Adapts the shared owning audio runner without changing exit-code interpretation.</summary>
     /// <param name="startInfo">The existing literal FFmpeg process configuration.</param>
     /// <param name="cancellationToken">The original or linked mobile execution token.</param>
-    /// <returns>The shared process result after any required bounded child and pipe cleanup attempts.</returns>
+    /// <returns>The original audio result after ordered process retirement, or a failure with retained ownership.</returns>
     private static Task<AudioProcessResult> RunAudioProcess(ProcessStartInfo startInfo,
         CancellationToken cancellationToken)
     {
-        return AudioProcessRunner.RunAsync(startInfo, cancellationToken);
+        return AudioProcessRunner.RunOwnedAsync(startInfo, cancellationToken);
     }
 
     /// <summary>Creates one owned deadline source with the existing mobile decoder's two-minute limit.</summary>

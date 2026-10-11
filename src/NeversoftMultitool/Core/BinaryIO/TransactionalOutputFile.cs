@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using JetBrains.Annotations;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.BinaryIO;
 
@@ -69,6 +71,26 @@ internal static class TransactionalOutputFile
         WriteTransactionallyCore(outputPath, sources.RejectAliases, writeTemporaryFile, cancellationToken);
     }
 
+    /// <summary>Publishes one output while retaining its sibling stage behind any unfinished writer owner.</summary>
+    /// <param name="outputPath">The destination entry, checked against protected input paths before publication.</param>
+    /// <param name="sourcePaths">Protected input paths with the same alias and content checks as ordinary transactions.</param>
+    /// <param name="writeTemporaryFile">Synchronous writer receiving the exact generated sibling-stage path.</param>
+    /// <param name="cancellationToken">Cancels before writing or replacing the destination.</param>
+    /// <exception cref="Exception">
+    /// The writer, publication, or cleanup fails. Failed retirement carries the exact retained owner in exception data.
+    /// </exception>
+    internal static void WriteTransactionallyOwned(
+        string outputPath,
+        IReadOnlyList<string?> sourcePaths,
+        [InstantHandle] Action<string> writeTemporaryFile,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePaths);
+        WriteTransactionallyCore(outputPath,
+            path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile,
+            cancellationToken, true);
+    }
+
     /// <summary>
     ///     Captures the paths and contents of a fixed input batch once, avoiding
     ///     repeated directory-link resolution and pairwise file comparisons.
@@ -80,8 +102,16 @@ internal static class TransactionalOutputFile
         return new PreparedSources(sourcePaths, cancellationToken);
     }
 
+    /// <summary>Applies the existing alias/publication gates and cleans up or transfers the exact sibling stage.</summary>
+    /// <param name="outputPath">The requested destination entry.</param>
+    /// <param name="rejectAliases">Existing source-path policy checked before writing and before replacement.</param>
+    /// <param name="writeTemporaryFile">Writer receiving the generated stage path.</param>
+    /// <param name="cancellationToken">Cancels admitted work before destination replacement.</param>
+    /// <param name="owningProfile">Whether unfinished writer retirement must retain the stage instead of deleting it.</param>
+    /// <exception cref="Exception">An admission, writer, publication, or cleanup operation fails.</exception>
     private static void WriteTransactionallyCore(string outputPath, [InstantHandle] Action<string> rejectAliases,
-        [InstantHandle] Action<string> writeTemporaryFile, CancellationToken cancellationToken)
+        [InstantHandle] Action<string> writeTemporaryFile, CancellationToken cancellationToken,
+        bool owningProfile = false)
     {
         ArgumentNullException.ThrowIfNull(writeTemporaryFile);
         cancellationToken.ThrowIfCancellationRequested();
@@ -102,9 +132,21 @@ internal static class TransactionalOutputFile
         var temporaryPath = Path.Combine(
             directory,
             $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
+        var retainTemporary = false;
         try
         {
-            writeTemporaryFile(temporaryPath);
+            try
+            {
+                writeTemporaryFile(temporaryPath);
+            }
+            catch (Exception failure) when (owningProfile &&
+                                           failure.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable pending)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] =
+                    new MediaInputOwner(pending, new TransactionalTemporaryFile(temporaryPath));
+                retainTemporary = true;
+                throw;
+            }
             cancellationToken.ThrowIfCancellationRequested();
 
             // This second ordinary-use check narrows the window in which a
@@ -115,10 +157,38 @@ internal static class TransactionalOutputFile
         }
         finally
         {
+            if (!retainTemporary)
+            {
+                CleanupTemporaryFile(temporaryPath, owningProfile);
+            }
+        }
+    }
+
+    /// <summary>Deletes an unretained stage, preserving legacy cleanup or attaching the owning cleanup prerequisite.</summary>
+    /// <param name="temporaryPath">The exact generated sibling-stage path.</param>
+    /// <param name="owningProfile">Whether a failed delete must retain a retryable owner in exception data.</param>
+    /// <exception cref="Exception">Deletion fails; owning cleanup records the owner before preserving the same error.</exception>
+    private static void CleanupTemporaryFile(string temporaryPath, bool owningProfile)
+    {
+        if (!owningProfile)
+        {
             if (File.Exists(temporaryPath))
             {
                 File.Delete(temporaryPath);
             }
+            return;
+        }
+
+        var owner = new TransactionalTemporaryFile(temporaryPath);
+        try
+        {
+            // This exact-file owner performs synchronous deletion and returns a completed ValueTask.
+            owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception failure)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            throw;
         }
     }
 

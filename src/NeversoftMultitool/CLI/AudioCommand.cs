@@ -9,6 +9,12 @@ namespace NeversoftMultitool.CLI;
 
 public static class AudioCommand
 {
+    /// <summary>Retains the projected process and input owner when the CLI's explicit retirement retry fails.</summary>
+    internal const string PendingRetirementDataKey = "AudioCommand.PendingRetirement";
+
+    /// <summary>Retains the independent retirement failure without replacing the original conversion exception.</summary>
+    internal const string RetirementCleanupDataKey = "AudioCommand.RetirementCleanupFailure";
+
     private static readonly string[] SupportedExtensions =
     [
         ".adx", ".xa", ".vab", ".kat", ".sfx", ".seq", ".vag", ".pcm", ".snd", ".dee", ".smo", ".pss", ".pmf", ".vid",
@@ -325,7 +331,8 @@ public static class AudioCommand
                         data, cancellationToken);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                       && ex.Data[PendingRetirementDataKey] is null)
             {
                 return new AudioConvertResult { ErrorMessage = ex.Message };
             }
@@ -365,7 +372,8 @@ public static class AudioCommand
                 return ConvertResolved(file, standardFormat, outputStem, outputDirectory, sampleRate, midiOptions,
                     cancellationToken: cancellationToken);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                       && ex.Data[PendingRetirementDataKey] is null)
             {
                 return new AudioConvertResult { ErrorMessage = ex.Message };
             }
@@ -428,7 +436,8 @@ public static class AudioCommand
                 : ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
                     data, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException
+                                   && ex.Data[PendingRetirementDataKey] is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
@@ -455,7 +464,7 @@ public static class AudioCommand
     /// <param name="midiOptions">Captured MIDI options, unused for other formats.</param>
     /// <param name="payload">Previously classified bytes, or null to preserve physical streaming.</param>
     /// <param name="cancellationToken">The original command token.</param>
-    /// <returns>The existing synchronous operation's result without wrapping its exceptions.</returns>
+    /// <returns>The existing synchronous operation's result after any marked failed-input retirement has been retried.</returns>
     private static AudioConvertResult ConvertResolved(string file, string format, string outputStem,
         string outputDirectory, int sampleRate, MidiRenderOptions? midiOptions = null, byte[]? payload = null,
         CancellationToken cancellationToken = default)
@@ -463,7 +472,50 @@ public static class AudioCommand
         var effectiveRate = format == "VAB" && sampleRate <= 0 ? VabExtractor.DefaultSampleRate : sampleRate;
         var request = new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,
             outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload };
-        return AudioConversionOperation.Execute(request, cancellationToken);
+        return ExecuteWithInputRetirement(() => AudioConversionOperation.Execute(request, cancellationToken));
+    }
+
+    /// <summary>Retries a failed conversion's marked process and input retirement before returning control to CLI reporting.</summary>
+    /// <typeparam name="TResult">The unchanged result returned by the conversion operation.</typeparam>
+    /// <param name="operation">The existing synchronous conversion, including its original cancellation token.</param>
+    /// <returns>The operation's original result when conversion succeeds.</returns>
+    /// <exception cref="ArgumentNullException">The conversion callback is null.</exception>
+    /// <remarks>
+    /// Conversion failures retain their original identity and token. A successful retirement retry allows existing
+    /// reporting catches to handle that same failure. A failed retry retains its owner and cleanup diagnostics;
+    /// enclosing catches must propagate it before the sequential batch can admit another input. Protected original
+    /// files are not owned here; only prerequisites already retained by the conversion failure are retired.
+    /// </remarks>
+    internal static TResult ExecuteWithInputRetirement<TResult>(Func<TResult> operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        try
+        {
+            return operation();
+        }
+        catch (Exception failure)
+        {
+            var retirement = AudioSourceInput.GetRetirement(failure);
+            if (retirement is not null)
+            {
+                try
+                {
+                    retirement.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data[PendingRetirementDataKey] = retirement;
+                    if (!ReferenceEquals(failure, cleanupFailure))
+                    {
+                        var previous = failure.Data[RetirementCleanupDataKey] as Exception;
+                        failure.Data[RetirementCleanupDataKey] = previous is null
+                            ? cleanupFailure
+                            : new AggregateException(previous, cleanupFailure);
+                    }
+                }
+            }
+            throw;
+        }
     }
 
     internal static string[] SelectNamedCandidatePaths(
@@ -552,7 +604,8 @@ public static class AudioCommand
             return ConvertResolved(filePath, "VAG", outputStem, outputDirectory, sampleRate,
                 payload: data, cancellationToken: cancellationToken);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                   && ex.Data[PendingRetirementDataKey] is null)
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
