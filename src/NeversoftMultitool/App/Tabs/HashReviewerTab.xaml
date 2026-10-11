@@ -7,6 +7,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
   xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
   <Grid Padding="16"
@@ -43,20 +44,19 @@
     </Grid>
 
     <!-- Main content: texture preview + candidate panel -->
-    <Border
+    <layout:BrowserWorkspace
       x:Name="ReviewCard"
       Grid.Row="1"
       VerticalAlignment="Stretch"
-      Style="{StaticResource CardBorderStyle}"
+      HasInspector="False"
+      HasCollapsiblePreview="False"
+      InitialBrowserWidth="300"
+      BrowserPanelAutomationId="HashReviewer.PreviewPanel"
+      BrowserSplitterAutomationId="HashReviewer.PreviewSplitter"
       Visibility="Collapsed">
-      <Grid VerticalAlignment="Stretch">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
+      <layout:BrowserWorkspace.BrowserContent>
         <!-- Left: Texture preview -->
-        <Grid Grid.Column="0" Width="300" Margin="8" RowSpacing="8">
+        <Grid Margin="8" RowSpacing="8">
           <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -70,10 +70,10 @@
                      TextWrapping="Wrap" IsTextSelectionEnabled="True"
                      AutomationProperties.AutomationId="HashReviewer.PreviewDetails" />
         </Grid>
-
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
         <!-- Right: Hash info + candidates -->
-        <Grid Grid.Column="1"
-              Margin="8"
+        <Grid Margin="8"
               VerticalAlignment="Stretch">
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -205,8 +205,8 @@
                     Click="ManualAccept_Click"  loc:LiveText.Keys="Content=UI.Accept" />
           </Grid>
         </Grid>
-      </Grid>
-    </Border>
+      </layout:BrowserWorkspace.PreviewContent>
+    </layout:BrowserWorkspace>
 
     <!-- Empty state -->
     <Border
