@@ -127,33 +127,42 @@ public sealed class MeshModelParser : IModelParser
         return document;
     }
 
+    /// <summary>Prepares ordinary DDM geometry using a scoped, bounded snapshot of its original DDX companion.</summary>
+    /// <param name="request">The retained model source, original companion overrides and preparation lifetime.</param>
+    /// <returns>A document owning its decoded textures and complete first-wins texture-name catalog, without a DDX storage owner.</returns>
+    /// <exception cref="InvalidDataException">The DDM, DDX catalog or an original payload range is malformed.</exception>
+    /// <exception cref="OperationCanceledException">The retained source lifetime is canceled.</exception>
+    /// <remarks>The original DDX cursor closes before LIT lookup and material preparation. Used texture bytes
+    /// are decoded within the snapshot scope; unused encoded payload arrays are no longer retained as native metadata.</remarks>
     private static ModelDocument ParseDdm(MeshImportRequest request)
     {
         var ddm = DdmFile.Parse(request.Source.ReadBytes());
-        var ddxTextures = MeshCompanionResolver.LoadDdxCompanion(request.Source, request.OutputStem, request.DdxPath);
-        var lights = MeshCompanionResolver.LoadLitCompanion(request.Source, request.OutputStem);
-        var textureDirs = MeshTextureHelper.BuildTextureSearchPaths(request.DdmTexturePath, request.OutputStem);
-        var document = ModelDocument.CreateNative(
-            request.OutputStem,
-            ModelSourceKind.Ddm,
-            new DdmNativeSource(ddm, request.OutputStem, ddxTextures, lights));
-
-        foreach (var material in ddm.Objects.SelectMany(static obj => obj.Materials))
+        return MeshCompanionResolver.WithDdxCompanion(request.Source, request.OutputStem, ddxTextures =>
         {
-            var renderMaterial = new RenderMaterial { Name = material.Name };
-            renderMaterial.NativeMetadata.Add(new DdmBlendRenderMetadata(
-                material.BlendMode,
-                material.DrawOrder,
-                material.TextureName,
-                material.DiffuseR,
-                material.DiffuseG,
-                material.DiffuseB,
-                material.DiffuseA));
-            document.Materials.Add(renderMaterial);
-        }
+            var lights = MeshCompanionResolver.LoadLitCompanion(request.Source, request.OutputStem);
+            var textureDirs = MeshTextureHelper.BuildTextureSearchPaths(request.DdmTexturePath, request.OutputStem);
+            var document = ModelDocument.CreateNative(
+                request.OutputStem,
+                ModelSourceKind.Ddm,
+                new DdmNativeSource(ddm, request.OutputStem, ddxTextures?.Keys.ToArray(), lights));
 
-        DdmGeometryWriter.PopulateDdm(document, ddm, ddxTextures, textureDirs);
-        return document;
+            foreach (var material in ddm.Objects.SelectMany(static obj => obj.Materials))
+            {
+                var renderMaterial = new RenderMaterial { Name = material.Name };
+                renderMaterial.NativeMetadata.Add(new DdmBlendRenderMetadata(
+                    material.BlendMode,
+                    material.DrawOrder,
+                    material.TextureName,
+                    material.DiffuseR,
+                    material.DiffuseG,
+                    material.DiffuseB,
+                    material.DiffuseA));
+                document.Materials.Add(renderMaterial);
+            }
+
+            DdmGeometryWriter.PopulateDdm(document, ddm, ddxTextures, textureDirs);
+            return document;
+        }, request.DdxPath, request.CancellationToken);
     }
 
     /// <summary>Preserves authored DDM placement through observed loose or archive companion reads.</summary>

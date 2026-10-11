@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// <summary>Owns captured DDX texture ranges and materializes only requested, first-wins entries.</summary>
 /// <remarks>
 /// The existing caller retains the asset/archive lease through preparation. Source capture, texture reads and
-/// retirement are synchronous and serialized. This owner must not escape placed-DDM material preparation;
+/// retirement are synchronous and serialized. This owner must not escape DDM material preparation;
 /// returned documents retain only independently owned decoded texture bytes. Enumerating values deliberately
 /// requests every retained texture. Header fields, names and entry ranges use the existing DDX parser.
 /// </remarks>
