@@ -199,8 +199,83 @@ public static class KatExtractor
         }
     }
 
-    private static AudioConvertResult ExtractToWavFromStream(Stream stream, string stem, string outputDir)
+    /// <summary>Extracts an unprepared bank after complete capture and original-cursor retirement.</summary>
+    /// <param name="source">The borrowed original asset; its source or archive lease remains caller-owned.</param>
+    /// <param name="stem">The caller's planned bank output-directory name.</param>
+    /// <param name="outputDir">The existing destination directory.</param>
+    /// <param name="cancellationToken">Cancels encoded capture and KAT parsing before sample publication.</param>
+    /// <returns>The existing bank result and written-sample count.</returns>
+    /// <exception cref="OperationCanceledException">The original job token cancels capture or extraction.</exception>
+    /// <exception cref="IOException">Original input access or owned-input retirement fails.</exception>
+    /// <remarks>Source errors propagate outside codec normalization. The original cursor closes before
+    /// any WAV is created. Existing per-entry encoded and decoded arrays remain; base OpenRead fallbacks
+    /// may still materialize ReadBytes. Completed sample files survive later failure or cancellation.</remarks>
+    internal static AudioConvertResult ExtractSourceToWav(AssetSource source, string stem, string outputDir,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (source is ArchiveAssetSource { Entry.Size: > int.MaxValue } archived)
+        {
+            throw new InvalidDataException(
+                $"{archived.Backend.DisplayPath}::{archived.Entry.FullName}: entry size {archived.Entry.Size} exceeds the 2 GB per-entry limit.");
+        }
+
+        var snapshot = AudioSourceInput.PrepareSnapshot(source, cancellationToken);
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        try
+        {
+            result = ExtractPreparedToWav(snapshot.Stream, stem, outputDir, cancellationToken);
+            return result;
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            AudioSourceInput.RetireSnapshot(snapshot, failure, result);
+        }
+    }
+
+    /// <summary>Runs the existing bank extractor over borrowed prepared input with cancellable decoder work.</summary>
+    /// <param name="stream">The completed seekable encoded bank, retained and serialized by its caller.</param>
+    /// <param name="stem">The caller's planned bank output-directory name.</param>
+    /// <param name="outputDir">The existing destination directory.</param>
+    /// <param name="cancellationToken">Cancels parsing or decoding before the next WAV publication.</param>
+    /// <returns>The unchanged parser or output result, retaining successful files after a later error.</returns>
+    /// <exception cref="OperationCanceledException">The original job token cancels extraction.</exception>
+    internal static AudioConvertResult ExtractPreparedToWav(Stream stream, string stem, string outputDir,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return ExtractToWavFromStream(stream, stem, outputDir, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            return new AudioConvertResult { ErrorMessage = error.Message };
+        }
+    }
+
+    /// <summary>Validates every bank entry before decoding and publishing supported nonempty samples.</summary>
+    /// <param name="stream">The borrowed seekable bank positioned at its header.</param>
+    /// <param name="stem">The unchanged bank subdirectory name.</param>
+    /// <param name="outputDir">The destination containing the bank subdirectory.</param>
+    /// <param name="cancellationToken">Cancels header, table, entry and decoder work before publication.</param>
+    /// <returns>The existing validation failure or success with the number of WAV files written.</returns>
+    /// <exception cref="OperationCanceledException">Extraction is canceled; earlier sample files remain.</exception>
+    /// <exception cref="IOException">Prepared input or WAV output access fails.</exception>
+    private static AudioConvertResult ExtractToWavFromStream(Stream stream, string stem, string outputDir,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         using var reader = new BinaryReader(stream, Encoding.ASCII, true);
 
         if (stream.Length < 4)
@@ -209,7 +284,8 @@ public static class KatExtractor
         }
 
         var entryCount = reader.ReadUInt32();
-        if (!TryReadEntries(stream, reader, entryCount, out var entries, out var error))
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!TryReadEntries(stream, reader, entryCount, out var entries, out var error, cancellationToken))
         {
             return new AudioConvertResult { ErrorMessage = error };
         }
@@ -219,6 +295,7 @@ public static class KatExtractor
 
         for (var i = 0; i < entries.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var entry = entries[i];
             if (entry.Size == 0 || entry.SampleRate == 0)
             {
@@ -227,6 +304,7 @@ public static class KatExtractor
 
             stream.Position = entry.Offset;
             var rawData = reader.ReadBytes((int)entry.Size);
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (IsAllZeros(rawData))
             {
@@ -237,14 +315,14 @@ public static class KatExtractor
             switch (entry.Bits)
             {
                 case 4:
-                    pcm = DecodeAicaAdpcm(rawData);
+                    pcm = DecodeAicaAdpcm(rawData, cancellationToken);
                     break;
                 case 8:
-                    pcm = DecodePcm8(rawData);
+                    pcm = DecodePcm8(rawData, cancellationToken);
                     break;
                 case 0:
                 case 16:
-                    pcm = DecodePcm16(rawData);
+                    pcm = DecodePcm16(rawData, cancellationToken);
                     break;
                 default:
                     continue;
@@ -253,6 +331,7 @@ public static class KatExtractor
             if (pcm.Length > 0)
             {
                 var wavPath = Path.Combine(outDir, $"{i:D3}.wav");
+                cancellationToken.ThrowIfCancellationRequested();
                 WavWriter.WritePcm16(wavPath, (int)entry.SampleRate, 1, pcm);
                 filesWritten++;
             }
@@ -261,13 +340,25 @@ public static class KatExtractor
         return new AudioConvertResult { Success = true, SamplesWritten = filesWritten };
     }
 
+    /// <summary>Reads the full authored table and validates every nonempty range before output admission.</summary>
+    /// <param name="stream">The borrowed seekable bank containing the table and payloads.</param>
+    /// <param name="reader">The borrowed reader positioned immediately after the entry count.</param>
+    /// <param name="entryCount">The authored number of fixed-size table entries.</param>
+    /// <param name="entries">The complete entries on success, otherwise an empty array.</param>
+    /// <param name="error">The unchanged validation message on failure, otherwise an empty string.</param>
+    /// <param name="cancellationToken">Cancels table reads and range checks.</param>
+    /// <returns>Whether the entire table and all nonempty payload ranges are valid.</returns>
+    /// <exception cref="OperationCanceledException">Table preparation is canceled.</exception>
+    /// <exception cref="IOException">Prepared input access fails.</exception>
     private static bool TryReadEntries(
         Stream stream,
         BinaryReader reader,
         uint entryCount,
         out KatEntry[] entries,
-        out string error)
+        out string error,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (entryCount > int.MaxValue || !HasCompleteTable(stream, entryCount))
         {
             entries = [];
@@ -278,11 +369,13 @@ public static class KatExtractor
         var parsed = new KatEntry[(int)entryCount];
         for (var i = 0; i < parsed.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             parsed[i] = ReadEntry(reader);
         }
 
         for (var i = 0; i < parsed.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var entry = parsed[i];
             if (entry.Size == 0)
             {
@@ -334,8 +427,13 @@ public static class KatExtractor
     ///     Decodes Yamaha AICA 4-bit ADPCM to 16-bit PCM.
     ///     Low nibble first, then high nibble (AICA ordering).
     /// </summary>
-    private static short[] DecodeAicaAdpcm(byte[] data)
+    /// <param name="data">The existing independently owned encoded sample bytes.</param>
+    /// <param name="cancellationToken">Cancels nibble decoding while preserving its history algorithm.</param>
+    /// <returns>The unchanged decoded PCM16 samples.</returns>
+    /// <exception cref="OperationCanceledException">Sample decoding is canceled.</exception>
+    private static short[] DecodeAicaAdpcm(byte[] data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var samples = new short[data.Length * 2];
         var stepSize = 127;
         var history = 0;
@@ -343,6 +441,7 @@ public static class KatExtractor
 
         foreach (var b in data)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Low nibble first (AICA ordering)
             DecodeAdpcmNibble(b & 0x0F, ref stepSize, ref history);
             samples[outIdx++] = (short)history;
@@ -378,11 +477,17 @@ public static class KatExtractor
     /// <summary>
     ///     Converts signed 8-bit PCM to 16-bit PCM by left-shifting.
     /// </summary>
-    private static short[] DecodePcm8(byte[] data)
+    /// <param name="data">The original signed PCM8 sample bytes.</param>
+    /// <param name="cancellationToken">Cancels sample expansion.</param>
+    /// <returns>The unchanged left-shifted PCM16 samples.</returns>
+    /// <exception cref="OperationCanceledException">Sample expansion is canceled.</exception>
+    private static short[] DecodePcm8(byte[] data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var samples = new short[data.Length];
         for (var i = 0; i < data.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Interpret as signed byte, scale to 16-bit range
             samples[i] = (short)((sbyte)data[i] << 8);
         }
@@ -393,11 +498,17 @@ public static class KatExtractor
     /// <summary>
     ///     Reads 16-bit little-endian signed PCM directly.
     /// </summary>
-    private static short[] DecodePcm16(byte[] data)
+    /// <param name="data">The original little-endian PCM16 bytes, retaining the existing odd-byte truncation.</param>
+    /// <param name="cancellationToken">Cancels before allocation and after the existing block copy.</param>
+    /// <returns>The unchanged complete PCM16 samples.</returns>
+    /// <exception cref="OperationCanceledException">Sample copying is canceled.</exception>
+    private static short[] DecodePcm16(byte[] data, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var sampleCount = data.Length / 2;
         var samples = new short[sampleCount];
         Buffer.BlockCopy(data, 0, samples, 0, sampleCount * 2);
+        cancellationToken.ThrowIfCancellationRequested();
         return samples;
     }
 
