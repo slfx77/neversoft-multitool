@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.ComponentModel;
-using System.Diagnostics;
-using NeversoftMultitool.Core.BinaryIO;
+using System.Runtime.ExceptionServices;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 using NeversoftMultitool.Core.Formats.Video;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -370,103 +372,160 @@ internal static class MobileAudioFormatSupport
         return crc;
     }
 
-    public static AudioConvertResult? ConvertToWav(string format, byte[] data, string stem, string outputDirectory)
+    /// <summary>Converts supported mobile audio through its existing probes and shared-backed staged processing.</summary>
+    /// <param name="format">The caller's original resolved format identifier.</param>
+    /// <param name="data">The retained encoded bytes; MP3 recovery keeps its exact admitted subrange.</param>
+    /// <param name="stem">The original planned output filename stem.</param>
+    /// <param name="outputDirectory">The original destination directory.</param>
+    /// <param name="cancellationToken">Cancels preparation, child decoding and publication.</param>
+    /// <returns>The original format result, or null when this mobile adapter does not handle the format.</returns>
+    /// <exception cref="OperationCanceledException">The caller cancels, retaining its original token.</exception>
+    public static AudioConvertResult? ConvertToWav(string format, byte[] data, string stem, string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
+        return ConvertToWav(format, data, stem, outputDirectory, null, cancellationToken);
+    }
+
+    /// <summary>Runs the production mobile conversion with the existing optional PCM decoder seam.</summary>
+    /// <param name="format">The original resolved mobile format.</param>
+    /// <param name="data">The borrowed encoded carrier, unchanged by conversion.</param>
+    /// <param name="stem">The original planned stem.</param>
+    /// <param name="outputDirectory">The original destination.</param>
+    /// <param name="transcoder">An existing prepared-path decoder; null selects strict FFmpeg with its 120-second deadline.</param>
+    /// <param name="cancellationToken">The original job token.</param>
+    /// <returns>The original mismatch, ordinary failure or successful result, or null for other formats.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation propagates after the runner finishes bounded shutdown and prepared-input retirement.</exception>
+    /// <exception cref="IOException">A private input cannot retire; its owner, path and completed result remain in exception data.</exception>
+    internal static AudioConvertResult? ConvertToWav(string format, byte[] data, string stem, string outputDirectory,
+        AudioPcmTranscoder? transcoder, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (format == "KVAG")
         {
             return KvagAudio.ConvertToWav(data, stem, outputDirectory);
         }
-
         if (format == "OTA")
         {
             return NokiaOtaAudio.ConvertToWav(data, stem, outputDirectory);
         }
-
         if (format is not ("OGG" or "AMR" or "MP3"))
         {
             return null;
         }
-
         var info = Probe(data);
-        if (info == null || info.Format != format)
+        if (info is null || info.Format != format)
         {
             return new AudioConvertResult { ErrorMessage = $"Invalid or truncated {format} audio" };
         }
+        return ConvertCompressedToWav(data, info, stem, outputDirectory, transcoder, cancellationToken);
+    }
 
-        string? input = null, staging = null;
+    /// <summary>Stages exactly the admitted carrier range and publishes matching PCM16 without buffering the output WAV.</summary>
+    /// <param name="data">The borrowed original carrier.</param>
+    /// <param name="info">The existing probe's exact range, layout and recovery notice.</param>
+    /// <param name="stem">The original output stem.</param>
+    /// <param name="outputDirectory">The destination used by existing transactional publication.</param>
+    /// <param name="transcoder">The optional prepared-path decoder, retaining the child input until it completes.</param>
+    /// <param name="cancellationToken">The original preparation/decoder/publication token.</param>
+    /// <returns>The original result after input retirement; successful output retains the exact recovery notice.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation escapes with its original token after cleanup.</exception>
+    /// <exception cref="IOException">Private input retirement fails with the retained owner and completed result.</exception>
+    private static AudioConvertResult ConvertCompressedToWav(byte[] data, Info info, string stem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken)
+    {
+        MediaProcessInputFile? prepared = null;
+        AudioConvertResult? result = null;
+        Exception? failure = null;
         try
         {
-            var ffmpeg = SfdConverter.FindFfmpeg();
-            if (ffmpeg == null)
+            // Preserve codec discovery before destination creation, and reuse the resolved executable.
+            var ffmpeg = transcoder is null ? SfdConverter.FindFfmpeg(cancellationToken) : null;
+            if (transcoder is null && ffmpeg is null)
             {
                 return new AudioConvertResult { ErrorMessage = "ffmpeg not found on PATH" };
             }
-
-            var output = PrepareOutputPath(stem, outputDirectory);
-            input = Path.Combine(Path.GetTempPath(), $"nmt-mobile-{Guid.NewGuid():N}.{format.ToLowerInvariant()}");
-            staging = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}.wav");
-            File.WriteAllBytes(input, data.AsSpan(info.PayloadOffset, info.PayloadLength ?? data.Length));
-            using var process = new Process();
-            process.StartInfo = new ProcessStartInfo(ffmpeg)
+            PrepareOutputPath(stem, outputDirectory);
+            using (var range = new BorrowedMemoryReadStream(data.AsMemory(info.PayloadOffset,
+                       info.PayloadLength ?? data.Length)))
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true
-            };
-            foreach (var arg in new[]
-                     {
-                         "-nostdin", "-v", "error", "-xerror", "-y", "-i", input,
-                         "-map", "0:a:0", "-vn", "-c:a", "pcm_s16le", staging
-                     })
-            {
-                process.StartInfo.ArgumentList.Add(arg);
+                prepared = MediaProcessInputFile.CreateAsync(range, Array.MaxLength, cancellationToken)
+                    .AsTask().GetAwaiter().GetResult();
             }
-
-            process.Start();
-            var errorTask = process.StandardError.ReadToEndAsync();
-            if (!process.WaitForExit(120000))
+            AudioPcmTranscoder decoder = transcoder ?? ((string input, string output, out string error,
+                CancellationToken token) => StrictFfmpegAudioConverter.RunMobileFfmpeg(input, output, info.Format,
+                    out error, findFfmpeg: _ => ffmpeg, cancellationToken: token));
+            result = StrictFfmpegAudioConverter.ConvertValidatedInput(prepared.Path, stem, outputDirectory,
+                info.SampleRate, info.Channels, decoder, "Decoder produced no matching PCM WAV audio",
+                cancellationToken);
+            if (result.Success)
             {
-                try
+                result = new AudioConvertResult
                 {
-                    process.Kill(true);
-                }
-                catch (InvalidOperationException)
-                {
-                    // The process already exited between the timeout and the kill.
-                }
-
-                return new AudioConvertResult { ErrorMessage = $"ffmpeg timed out decoding {format}" };
+                    Success = true, SamplesWritten = result.SamplesWritten, Notice = info.RecoveryNote
+                };
             }
-
-            var error = errorTask.GetAwaiter().GetResult();
-            if (process.ExitCode != 0)
-            {
-                return new AudioConvertResult
-                { ErrorMessage = string.IsNullOrWhiteSpace(error) ? "ffmpeg decoding failed" : error.Trim() };
-            }
-
-            var wav = File.Exists(staging) ? File.ReadAllBytes(staging) : [];
-            if (StandardAudioFormatSupport.ProbeWave(wav) == null || !RiffWaveReader.TryRead(wav, out var wave)
-                                                                  || wave.FormatTag != 1 ||
-                                                                  wave.SampleRate != info.SampleRate ||
-                                                                  wave.Channels != info.Channels)
-            {
-                return new AudioConvertResult { ErrorMessage = "Decoder produced no matching PCM WAV audio" };
-            }
-
-            File.Move(staging, output, true);
-            return new AudioConvertResult { Success = true, SamplesWritten = 1, Notice = info.RecoveryNote };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
-                                       or Win32Exception)
+        catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception)
+                                   && ex.Data["MediaProcessInputFile.CleanupFailure"] is null
+                                   && ex.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is null)
         {
-            return new AudioConvertResult { ErrorMessage = ex.Message };
+            if (cancellationToken.IsCancellationRequested)
+            {
+                failure = new OperationCanceledException(cancellationToken);
+            }
+            else
+            {
+                result = new AudioConvertResult { ErrorMessage = ex.Message };
+            }
         }
-        finally
+        catch (Exception ex)
         {
-            TryDelete(input);
-            TryDelete(staging);
+            failure = ex;
         }
+        failure = RetirePreparedInput(prepared, failure, result);
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result!;
+    }
+
+    /// <summary>Retires the prepared input once while preserving a primary failure and any completed output result.</summary>
+    /// <param name="prepared">The owned private child input, or null when preparation did not complete.</param>
+    /// <param name="failure">The primary exception that must retain priority.</param>
+    /// <param name="result">Any completed result retained when cleanup fails after publication.</param>
+    /// <returns>The primary or cleanup exception with its ordered owner, path and independent cleanup error.</returns>
+    private static Exception? RetirePreparedInput(MediaProcessInputFile? prepared, Exception? failure,
+        AudioConvertResult? result)
+    {
+        if (prepared is null)
+        {
+            return failure;
+        }
+        try
+        {
+            prepared.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception cleanup)
+        {
+            failure ??= cleanup;
+            if (!ReferenceEquals(failure, cleanup))
+            {
+                var earlier = failure.Data["MediaProcessInputFile.CleanupFailure"] as Exception;
+                failure.Data["MediaProcessInputFile.CleanupFailure"] = earlier is null
+                    ? cleanup : new AggregateException(earlier, cleanup);
+            }
+            var previous = failure.Data["SeekableInputSnapshot.InputRetirement"] as IAsyncDisposable;
+            var owner = new MediaInputOwner(prepared);
+            failure.Data["SeekableInputSnapshot.InputRetirement"] = previous is null
+                ? owner : new MediaInputOwner(previous, owner);
+            failure.Data["MobileAudioFormatSupport.PreparedInputPath"] = prepared.Path;
+            if (result is not null)
+            {
+                failure.Data["MobileAudioFormatSupport.Result"] = result;
+            }
+        }
+        return failure;
     }
 
     internal static string PrepareOutputPath(string stem, string directory)
