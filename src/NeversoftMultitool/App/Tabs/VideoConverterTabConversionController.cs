@@ -172,7 +172,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
         var items = entries.Where(static entry => entry.IsChecked).ToArray();
         if (items.Length == 0)
         {
-            presentation.Status.SetStatus("No files checked for conversion.");
+            presentation.Status.SetStatusResource("Status.VideoConversionNoCheckedFiles");
             return Task.CompletedTask;
         }
         _jobs ??= new ExportJobPresenter<VideoConversionRequest, SfdConvertResult>(
@@ -301,7 +301,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                 });
             if (_disposed || _cancellationRequested)
             {
-                ApplyTerminal(actionTask, () => status.SetStatus("Conversion cancelled"));
+                ApplyTerminal(actionTask, () => status.SetStatusResource("Status.VideoConversionCanceled"));
             }
             else
             {
@@ -340,7 +340,7 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                 displayed.ThrowIfUnreportedFailure();
                 if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
                 {
-                    ApplyTerminal(actionTask, () => status.SetStatus("Conversion cancelled"));
+                    ApplyTerminal(actionTask, () => status.SetStatusResource("Status.VideoConversionCanceled"));
                 }
                 else
                 {
@@ -348,8 +348,9 @@ internal sealed class VideoConverterTabConversionController : IDisposable, IAsyn
                     {
                         ApplyPresentation(actionTask, () => conversionProgress.Maximum = 100);
                         ApplyPresentation(actionTask, () => conversionProgress.Value = 100);
-                        status.SetStatus(
-                            $"Converted {result.Results.Count(static item => item.Result.Success)}/{items.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                        status.SetStatusResource("Status.VideoConversionCompleted",
+                            result.Results.Count(static item => item.Result.Success), items.Length,
+                            stopwatch.Elapsed.TotalSeconds);
                     });
                 }
             }

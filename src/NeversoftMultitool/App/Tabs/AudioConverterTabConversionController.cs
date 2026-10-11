@@ -355,8 +355,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
 
             if (_disposed || _cancellationRequested)
             {
-                ApplyTerminal(actionTask, () => status.SetStatus(
-                    "Conversion cancelled; completed outputs were retained."));
+                ApplyTerminal(actionTask, () => status.SetStatusResource("Status.AudioConversionCanceled"));
                 return;
             }
 
@@ -384,16 +383,15 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
             ThrowIfFailed(presentationResult);
             if (result.Outcome == OperationJobOutcome.Canceled || _cancellationRequested)
             {
-                ApplyTerminal(actionTask, () => status.SetStatus(
-                    "Conversion cancelled; completed outputs were retained."));
+                ApplyTerminal(actionTask, () => status.SetStatusResource("Status.AudioConversionCanceled"));
             }
             else
             {
                 completedNormally = true;
                 ApplyTerminal(actionTask, () =>
                 {
-                    status.SetStatus(
-                        $"Converted {result.Results.Count} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
+                    status.SetStatusResource("Status.AudioConversionCompleted",
+                        result.Results.Count, stopwatch.Elapsed.TotalSeconds);
                 });
             }
         }
@@ -409,7 +407,7 @@ internal sealed class AudioConverterTabConversionController : IAsyncDisposable
                         entry.Details = ex.Message;
                         entry.Status = ExtractionStatus.Error;
                     }
-                    status.SetStatus($"Audio conversion failed: {ex.Message}");
+                    status.SetStatusResource("Status.AudioConversionFailed", ex.Message);
                 });
             }
         }
