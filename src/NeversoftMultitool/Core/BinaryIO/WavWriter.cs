@@ -1,173 +1,48 @@
-using System.Text;
+using Slfx77.Multitool.Media.Audio;
 
 namespace NeversoftMultitool.Core.BinaryIO;
 
+/// <summary>Preserves NMT's PCM16 writer contract while delegating exact RIFF serialization to Shared.</summary>
 public static class WavWriter
 {
     /// <summary>Writes a PCM16 RIFF header for a caller streaming exactly this many frames.</summary>
+    /// <param name="destination">Borrowed writable stream, appended and flushed but left open.</param>
+    /// <param name="sampleRate">Positive samples per second.</param>
+    /// <param name="channels">Positive channel count whose PCM16 alignment fits the WAV field.</param>
+    /// <param name="sampleFrames">Nonnegative number of complete frames, bounded by RIFF length.</param>
+    /// <exception cref="ArgumentNullException">The destination is null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The format or frame extent cannot be represented.</exception>
+    /// <exception cref="ArgumentException">The destination is not writable.</exception>
+    /// <exception cref="IOException">The destination rejects a write or flush.</exception>
+    /// <remarks>Does not read or seek the borrowed destination, allocate sample storage, or add a cancellation boundary.</remarks>
     internal static void WritePcm16Header(Stream destination, int sampleRate, int channels, long sampleFrames)
     {
-        ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
-        ArgumentOutOfRangeException.ThrowIfNegative(sampleFrames);
-        var blockAlign = (long)channels * sizeof(short);
-        if (blockAlign > ushort.MaxValue)
-        {
-            throw new ArgumentOutOfRangeException(nameof(channels), "PCM format exceeds WAV header field limits.");
-        }
-
-        var byteRate = sampleRate * blockAlign;
-        if (byteRate > uint.MaxValue)
-        {
-            throw new ArgumentOutOfRangeException(nameof(channels), "PCM format exceeds WAV header field limits.");
-        }
-
-        if (sampleFrames > (uint.MaxValue - 36L) / blockAlign)
-        {
-            throw new ArgumentOutOfRangeException(nameof(sampleFrames), "PCM payload exceeds the WAV RIFF size limit.");
-        }
-
-        var dataBytes = sampleFrames * blockAlign;
-        using var writer = new BinaryWriter(destination, Encoding.UTF8, true);
-        writer.Write("RIFF"u8);
-        writer.Write((uint)(36 + dataBytes));
-        writer.Write("WAVEfmt "u8);
-        writer.Write(16u);
-        writer.Write((ushort)1);
-        writer.Write((ushort)channels);
-        writer.Write((uint)sampleRate);
-        writer.Write((uint)byteRate);
-        writer.Write((ushort)blockAlign);
-        writer.Write((ushort)16);
-        writer.Write("data"u8);
-        writer.Write((uint)dataBytes);
+        WaveExporter.WritePcm16Header(destination, sampleRate, channels, sampleFrames);
     }
 
-    /// <summary>
-    ///     Writes 16-bit PCM audio data to a WAV file.
-    /// </summary>
-    public static void WritePcm16(
-        string outputPath,
-        int sampleRate,
-        int channels,
-        short[] samples,
+    /// <summary>Writes exact interleaved PCM16 data and optional inclusive sampler-loop metadata to a WAV file.</summary>
+    /// <param name="outputPath">Destination overwritten after preflight; missing parent directories are created.</param>
+    /// <param name="sampleRate">Positive samples per second.</param>
+    /// <param name="channels">Positive number of channels in each complete frame.</param>
+    /// <param name="samples">Borrowed signed sample array, left unchanged.</param>
+    /// <param name="loop">Optional original forward-loop bounds and repeat count.</param>
+    /// <exception cref="ArgumentNullException">Samples or the output path are null.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Positive format values or WAV field widths are invalid.</exception>
+    /// <exception cref="ArgumentException">The path, complete-frame count, payload byte limit or loop bounds are invalid.</exception>
+    /// <exception cref="IOException">Opening, writing, flushing or closing the owned destination fails.</exception>
+    /// <exception cref="UnauthorizedAccessException">The destination cannot be accessed.</exception>
+    /// <remarks>
+    ///     Retains validation order, exact integer samples, loop fields, the existing byte-payload limit and direct
+    ///     overwrite/partial-output policy. Shared writes at most 64 KiB per sample block, eliminating the second
+    ///     whole-PCM byte array; the caller still owns its decoded samples. Existing staged callers retain publication
+    ///     ownership, and this synchronous method adds no cancellation or decoder behavior.
+    /// </remarks>
+    public static void WritePcm16(string outputPath, int sampleRate, int channels, short[] samples,
         Pcm16WavLoop? loop = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);
-        ArgumentNullException.ThrowIfNull(samples);
-        if (samples.Length % channels != 0)
-        {
-            throw new ArgumentException(
-                $"Sample count {samples.Length} does not contain whole {channels}-channel PCM frames.",
-                nameof(samples));
-        }
-
-        var sampleFrameCount = samples.LongLength / channels;
-        if (loop is { } sampleLoop)
-        {
-            if (sampleLoop.StartSampleFrame > sampleLoop.EndSampleFrameInclusive)
-            {
-                throw new ArgumentException(
-                    "WAV sample loop start exceeds its inclusive end.", nameof(loop));
-            }
-
-            if (sampleLoop.EndSampleFrameInclusive >= sampleFrameCount)
-            {
-                throw new ArgumentException(
-                    $"WAV sample loop end {sampleLoop.EndSampleFrameInclusive} is outside " +
-                    $"the {sampleFrameCount}-frame PCM payload.", nameof(loop));
-            }
-        }
-
-        const int bitsPerSample = 16;
-        var blockAlign = (long)channels * sizeof(short);
-        if (blockAlign > ushort.MaxValue)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(channels),
-                $"PCM16 channel count {channels} produces block alignment {blockAlign}, " +
-                $"which exceeds the WAV 16-bit field.");
-        }
-
-        var byteRate = sampleRate * blockAlign;
-        if (byteRate > uint.MaxValue)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(sampleRate),
-                $"Sample rate {sampleRate} with block alignment {blockAlign} produces byte rate {byteRate}, " +
-                $"which exceeds the WAV 32-bit field.");
-        }
-
-        var dataSize = samples.LongLength * sizeof(short);
-        if (dataSize > Array.MaxLength)
-        {
-            throw new ArgumentException(
-                $"PCM16 payload requires {dataSize} bytes, exceeding the runtime byte-array limit.",
-                nameof(samples));
-        }
-
-        const int singleLoopSamplerChunkSize = 60;
-        const int singleLoopSamplerChunkTotalSize = 8 + singleLoopSamplerChunkSize;
-        var riffSize = 36L + dataSize + (loop == null ? 0 : singleLoopSamplerChunkTotalSize);
-        var directory = Path.GetDirectoryName(outputPath);
-        if (!string.IsNullOrEmpty(directory))
-        {
-            Directory.CreateDirectory(directory);
-        }
-
-        using var stream = File.Create(outputPath);
-        using var writer = new BinaryWriter(stream);
-
-        // RIFF header
-        writer.Write("RIFF"u8);
-        writer.Write((uint)riffSize); // file size - 8
-        writer.Write("WAVE"u8);
-
-        // fmt sub-chunk
-        writer.Write("fmt "u8);
-        writer.Write(16u); // sub-chunk size
-        writer.Write((ushort)1); // PCM format
-        writer.Write((ushort)channels);
-        writer.Write((uint)sampleRate);
-        writer.Write((uint)byteRate);
-        writer.Write((ushort)blockAlign);
-        writer.Write((ushort)bitsPerSample);
-
-        // data sub-chunk
-        writer.Write("data"u8);
-        writer.Write((uint)dataSize);
-
-        var byteData = new byte[(int)dataSize];
-        Buffer.BlockCopy(samples, 0, byteData, 0, byteData.Length);
-        writer.Write(byteData);
-
-        if (loop is not { } wavLoop)
-        {
-            return;
-        }
-
-        // RIFF smpl uses an inclusive loop end. A play count of zero means
-        // infinite playback, which is also the only N64 ALADPCM loop form the
-        // audited corpus currently exports through this writer.
-        writer.Write("smpl"u8);
-        writer.Write((uint)singleLoopSamplerChunkSize);
-        writer.Write(0u); // manufacturer
-        writer.Write(0u); // product
-        writer.Write(checked((uint)Math.Floor(1_000_000_000d / sampleRate + 0.5d)));
-        writer.Write(60u); // MIDI unity note
-        writer.Write(0u); // MIDI pitch fraction
-        writer.Write(0u); // SMPTE format
-        writer.Write(0u); // SMPTE offset
-        writer.Write(1u); // sample-loop count
-        writer.Write(0u); // sampler-data byte count
-        writer.Write(0u); // cue-point ID
-        writer.Write(0u); // forward loop
-        writer.Write(wavLoop.StartSampleFrame);
-        writer.Write(wavLoop.EndSampleFrameInclusive);
-        writer.Write(0u); // fractional loop offset
-        writer.Write(wavLoop.PlayCount);
+        Pcm16WaveLoop? sharedLoop = loop is { } value
+            ? new Pcm16WaveLoop(value.StartSampleFrame, value.EndSampleFrameInclusive, value.PlayCount)
+            : null;
+        WaveExporter.WritePcm16(outputPath, sampleRate, channels, samples, sharedLoop);
     }
 }

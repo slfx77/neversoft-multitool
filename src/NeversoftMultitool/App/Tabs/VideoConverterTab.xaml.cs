@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -8,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Video;
 using NeversoftMultitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Controls;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Browsing;
@@ -43,10 +43,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private string _outputDir = string.Empty;
     private bool _outputManuallySet;
     private CancellationTokenSource? _probeCts;
-    private bool _videoDragging;
-    private Point _videoDragStart;
-    private double _videoDragStartH;
-    private double _videoDragStartV;
+    private readonly ScrollViewerPanGesture _panGesture = new();
     private readonly IDisposable _roundedClip;
 
     /// <summary>Creates the retained shared browser beside the existing native preview and conversion workflow.</summary>
@@ -221,9 +218,11 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
             VideoSearchToolbar.SettingsFailed -= OnBrowserSettingsFailed;
             VideoPlayer.VolumeChanged -= OnPlaybackVolumeChanged;
         }
+        var failures = new List<Exception>();
+        try { _panGesture.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
         var previewDisposal = DisposeOwnerAsync(_previewController);
         var browserDisposal = DisposeOwnerAsync(_browser);
-        var failures = new List<Exception>();
         try
         {
             if (!_roundedClipDisposed)
@@ -273,6 +272,8 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     private async Task ClearPresentationAsync()
     {
         var failures = new List<Exception>();
+        try { _panGesture.End(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { _conversionController.ClearPresentation(); }
         catch (Exception exception) { failures.Add(exception); }
         try
@@ -750,17 +751,12 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="e">The pointer press and capture identity.</param>
     private void VideoHost_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!IsVideoActualSize || IsTransportPointer(e.OriginalSource as DependencyObject))
+        if (_disposed || !IsVideoActualSize || IsTransportPointer(e.OriginalSource as DependencyObject))
         {
             return;
         }
 
-        _videoDragging = true;
-        _videoDragStart = e.GetCurrentPoint(VideoScroller).Position;
-        _videoDragStartH = VideoScroller.HorizontalOffset;
-        _videoDragStartV = VideoScroller.VerticalOffset;
-        VideoHost.CapturePointer(e.Pointer);
-        e.Handled = true;
+        _panGesture.Begin(VideoHost, VideoScroller, e);
     }
 
     /// <summary>Leaves native transport gestures to WinUI while retaining drag-to-pan on the video surface.</summary>
@@ -782,18 +778,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="e">The current pointer position.</param>
     private void VideoHost_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_videoDragging)
-        {
-            return;
-        }
-
-        var pos = e.GetCurrentPoint(VideoScroller).Position;
-        VideoScroller.ChangeView(
-            _videoDragStartH - (pos.X - _videoDragStart.X),
-            _videoDragStartV - (pos.Y - _videoDragStart.Y),
-            null,
-            true);
-        e.Handled = true;
+        _panGesture.Move(e);
     }
 
     /// <summary>Ends captured panning on release, cancellation or capture loss.</summary>
@@ -801,13 +786,7 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
     /// <param name="e">The native gesture termination notification.</param>
     private void VideoHost_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        if (!_videoDragging)
-        {
-            return;
-        }
-
-        _videoDragging = false;
-        VideoHost.ReleasePointerCaptures();
+        _panGesture.End();
     }
 
     /// <summary>Initiates final cleanup on actual unloading; navigation retains this pane and stops playback through Shared.</summary>
