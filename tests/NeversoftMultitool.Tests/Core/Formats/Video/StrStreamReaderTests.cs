@@ -71,6 +71,141 @@ public sealed class StrStreamReaderTests
         Assert.Equal(10, reader.ReadNextFrame()!.FrameNumber);
     }
 
+    /// <summary>Audio presence comes from the complete frame census without a second sector search or payload reads.</summary>
+    /// <param name="riff">Whether sectors use the RIFF/CDXA layout.</param>
+    /// <param name="audioPosition">Zero is silent; one, two and three place audio early, late or after the terminal group.</param>
+    /// <param name="incompleteFinal">Whether the final video group lacks its second declared chunk.</param>
+    [Theory]
+    [InlineData(false, 0, false)]
+    [InlineData(false, 0, true)]
+    [InlineData(false, 1, false)]
+    [InlineData(false, 1, true)]
+    [InlineData(false, 2, false)]
+    [InlineData(false, 2, true)]
+    [InlineData(false, 3, false)]
+    [InlineData(false, 3, true)]
+    [InlineData(true, 0, false)]
+    [InlineData(true, 0, true)]
+    [InlineData(true, 1, false)]
+    [InlineData(true, 1, true)]
+    [InlineData(true, 2, false)]
+    [InlineData(true, 2, true)]
+    [InlineData(true, 3, false)]
+    [InlineData(true, 3, true)]
+    public void CensusReusesAudioPresenceAcrossLayoutsAndTerminalGroups(bool riff, int audioPosition,
+        bool incompleteFinal)
+    {
+        var sectors = new List<byte[]>();
+        for (uint number = 0; number < 4; number++)
+        {
+            sectors.Add(StrStreamTestFixture.Video(number,
+                count: number == 3 && incompleteFinal ? (ushort)2 : (ushort)1, width: 32, height: 16));
+        }
+        if (audioPosition > 0)
+        {
+            var index = audioPosition switch { 1 => 1, 2 => 3, _ => 4 };
+            sectors.Insert(index, StrStreamTestFixture.Audio(0xA5));
+        }
+        var normalized = StrStreamTestFixture.Join(sectors.ToArray());
+        using var input = new StrObservedStream(riff ? StrStreamTestFixture.Riff(normalized) : normalized);
+        var reader = new StrStreamReader(input);
+        Assert.True(reader.SkipNextFrame(TestContext.Current.CancellationToken));
+        var reads = new int[sectors.Count];
+        var bytesBeforeScan = input.BytesRead;
+        var previousBytes = bytesBeforeScan;
+        var origin = riff ? 60 : 0;
+        var stride = riff ? 2352 : 2336;
+        input.AfterRead = () =>
+        {
+            var length = input.BytesRead - previousBytes;
+            previousBytes = input.BytesRead;
+            Assert.Equal(40, length);
+            var offset = input.Position - length - origin;
+            Assert.InRange(offset, 0, (sectors.Count - 1L) * stride);
+            Assert.Equal(0, offset % stride);
+            reads[checked((int)(offset / stride))]++;
+        };
+
+        var metadata = reader.Scan(TestContext.Current.CancellationToken);
+
+        input.AfterRead = null;
+        Assert.Equal(new StrStreamMetadata(incompleteFinal ? 3 : 4, 32, 16,
+            audioPosition == 1 ? 2 : 1, audioPosition > 0), metadata);
+        var timingReads = audioPosition == 1 ? 3 : 2;
+        var expectedReads = Enumerable.Repeat(1, sectors.Count).ToArray();
+        for (var index = 0; index < timingReads; index++)
+        {
+            expectedReads[index]++;
+        }
+        Assert.Equal(expectedReads, reads);
+        Assert.Equal(40L * (sectors.Count + timingReads), input.BytesRead - bytesBeforeScan);
+        Assert.InRange(input.MaximumRequest, 1, 40);
+        Assert.Equal(audioPosition > 0, reader.HasAudio(TestContext.Current.CancellationToken));
+        Assert.Equal(1, reader.ReadNextFrame(TestContext.Current.CancellationToken)!.FrameNumber);
+        reader.Reset();
+        Assert.Equal(0, reader.ReadNextFrame(TestContext.Current.CancellationToken)!.FrameNumber);
+        Assert.False(input.WasDisposed);
+    }
+
+    /// <summary>The cursor's audio observation accumulates through EOF and clears when its existing frame state resets.</summary>
+    /// <param name="riff">Whether sectors use RIFF/CDXA offsets.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CursorAudioObservationResetsAndReplaysWithoutChangingFrameGrouping(bool riff)
+    {
+        var normalized = StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), StrStreamTestFixture.Video(1),
+            StrStreamTestFixture.Audio(0xA5), StrStreamTestFixture.Video(2), StrStreamTestFixture.Video(3));
+        using var input = new StrObservedStream(riff ? StrStreamTestFixture.Riff(normalized) : normalized);
+        var cursor = new StrFrameCursor(new StrSectorReader(input, TestContext.Current.CancellationToken), true);
+        for (var replay = 0; replay < 2; replay++)
+        {
+            Assert.False(cursor.HasAudioSeen);
+            Assert.Equal(0, cursor.ReadNext(TestContext.Current.CancellationToken)!.FrameNumber);
+            Assert.False(cursor.HasAudioSeen);
+            Assert.Equal(1, cursor.ReadNext(TestContext.Current.CancellationToken)!.FrameNumber);
+            Assert.True(cursor.HasAudioSeen);
+            Assert.Equal(2, cursor.ReadNext(TestContext.Current.CancellationToken)!.FrameNumber);
+            Assert.Equal(3, cursor.ReadNext(TestContext.Current.CancellationToken)!.FrameNumber);
+            Assert.Null(cursor.ReadNext(TestContext.Current.CancellationToken));
+            Assert.True(cursor.HasAudioSeen);
+            cursor.Reset();
+        }
+        Assert.False(cursor.HasAudioSeen);
+        Assert.False(input.WasDisposed);
+        Assert.InRange(input.MaximumRequest, 1, 40);
+    }
+
+    /// <summary>Cancellation while reading late audio prevents census publication and preserves independent scan recovery.</summary>
+    /// <param name="riff">Whether sectors use RIFF/CDXA offsets.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CanceledAudioHeaderCensusPreservesBorrowedInputAndSequentialCursor(bool riff)
+    {
+        var normalized = StrStreamTestFixture.Join(StrStreamTestFixture.Video(0), StrStreamTestFixture.Video(1),
+            StrStreamTestFixture.Audio(0xA5), StrStreamTestFixture.Video(2));
+        using var input = new StrObservedStream(riff ? StrStreamTestFixture.Riff(normalized) : normalized);
+        var reader = new StrStreamReader(input);
+        using var cancellation = new CancellationTokenSource();
+        var audioEnd = (riff ? 60 : 0) + 2 * (riff ? 2352 : 2336) + 40;
+        input.AfterRead = () =>
+        {
+            if (input.Position == audioEnd)
+            {
+                cancellation.Cancel();
+            }
+        };
+
+        var failure = Assert.Throws<OperationCanceledException>(() => reader.Scan(cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.False(input.WasDisposed);
+        input.AfterRead = null;
+        Assert.Equal(new StrStreamMetadata(3, 16, 16, 1, true), reader.Scan(TestContext.Current.CancellationToken));
+        Assert.Equal(0, reader.ReadNextFrame(TestContext.Current.CancellationToken)!.FrameNumber);
+    }
+
     /// <summary>Checks repeated chunk indices use their last payload while dimensions remain those of the first recognized sector.</summary>
     [Fact]
     public void DuplicateLastWinsAndFirstDimensionsArePreserved()

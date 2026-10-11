@@ -50,6 +50,8 @@ internal sealed class StrStreamReader
 
     /// <summary>Counts complete frames and reads first dimensions, audio presence and exact sector-derived rate without payload reads.</summary>
     /// <param name="cancellationToken">Cancels metadata scans.</param><returns>Metadata independent of the current sequential frame position.</returns>
+    /// <remarks>The independent frame census observes every audio flag, including sectors after an incomplete final
+    /// frame. Timing retains its separate first-region calculation; XA validation remains the audio cursor's responsibility.</remarks>
     internal StrStreamMetadata Scan(CancellationToken cancellationToken = default)
     {
         var cursor = new StrFrameCursor(_sectors, _posterProfile);
@@ -61,7 +63,7 @@ internal sealed class StrStreamReader
             if (count == 0) { width = frame.Width; height = frame.Height; }
             count++;
         }
-        return new StrStreamMetadata(count, width, height, GetSectorsPerFrame(cancellationToken), HasAudio(cancellationToken));
+        return new StrStreamMetadata(count, width, height, GetSectorsPerFrame(cancellationToken), cursor.HasAudioSeen);
     }
 
     /// <summary>Counts complete frames through a separate metadata cursor without materializing compressed bytes.</summary>
