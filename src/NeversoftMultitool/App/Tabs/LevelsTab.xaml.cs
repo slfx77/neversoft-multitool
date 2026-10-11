@@ -3,7 +3,6 @@ using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Maps;
@@ -86,7 +85,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
     private Exception? _previewDisposalFailure;
     private Exception? _browserDisposalFailure;
     private MeshConverterTabPreview? _preview;
-    private readonly PanelCollapseController _filePanel;
     private readonly long _previewVisibilityToken;
     private BrowserSnapshot? _previewSnapshot;
 
@@ -126,19 +124,6 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         ViewModeSelector.SelectedItem = View3DItem;
         _applyingViewMode = false;
         InitialiseProjectionPickers();
-
-        // Kept alive by their Click subscriptions on the panel buttons.
-        _filePanel = new PanelCollapseController(
-            FileListColumn, LeftSplitter, LeftPanelContent, LeftCollapsedStrip,
-            CollapseLeftPanelButton, ExpandLeftPanelButton);
-        _ = new PanelCollapseController(
-            SidePanelColumn, RightSplitter, RightPanelContent, RightCollapsedStrip,
-            CollapseRightPanelButton, ExpandRightPanelButton);
-
-        // Kept alive by its SizeChanged/width-callback subscriptions.
-        _ = new PanelWidthClamp(
-            ContentColumnsGrid, FileListColumn, ViewerColumn, SidePanelColumn);
-
     }
 
     private MeshConverterTabPreview Preview => _preview!;
@@ -209,7 +194,7 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         {
             return;
         }
-        _filePanel.SetCollapsed(false);
+        LevelsWorkspace.BrowserPanel.SetCollapsed(false);
         _browser.Reveal(entry);
     }
 
@@ -246,10 +231,14 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         _browser.ConfigureThumbnailCache(cache);
     }
 
-    /// <summary>Restores level-browser preferences and borrows the window's live localization.</summary>
+    /// <summary>Initializes retained shared panels and restores browser preferences with the window's live localization.</summary>
     /// <param name="localization">The containing window's retained localization owner.</param>
     /// <returns>Completion after the saved browser mode has been restored.</returns>
-    internal Task InitializeBrowserAsync(LocalizationController localization) => _browser.InitializeAsync(localization);
+    internal Task InitializeBrowserAsync(LocalizationController localization)
+    {
+        LevelsWorkspace.Initialize(localization, "UI.Levels", "UI.Options", "Levels");
+        return _browser.InitializeAsync(localization);
+    }
 
     /// <summary>Refreshes export availability without replacing the selected preview.</summary>
     /// <param name="sender">The retained browser adapter.</param>
@@ -452,6 +441,8 @@ public sealed partial class LevelsTab : UserControl, IDisposable, IAsyncDisposab
         catch (Exception error) { exportFailure = error; }
         try { await previewDrain; }
         catch (Exception error) { _previewDisposalFailure = error; }
+        try { LevelsWorkspace.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         _nonRetryableDisposalFailures.AddRange(failures);
