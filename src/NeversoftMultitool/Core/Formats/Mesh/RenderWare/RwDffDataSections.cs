@@ -214,6 +214,7 @@ internal static class RwDffDataSections
 
         string? textureName = null;
         string? maskName = null;
+        RwTextureSampler? textureSampler = null;
         if (isTextured)
         {
             while (offset < endOffset && offset + 12 <= data.Length)
@@ -230,7 +231,7 @@ internal static class RwDffDataSections
                 }
                 if (childType == RW_TEXTURE)
                 {
-                    (textureName, maskName) = ParseTexture(data, ref offset, childEnd, ref nativePreviewUnsupportedReason);
+                    (textureName, maskName, textureSampler) = ParseTexture(data, ref offset, childEnd, ref nativePreviewUnsupportedReason);
                     offset = childEnd;
                     break;
                 }
@@ -259,40 +260,80 @@ internal static class RwDffDataSections
             A = alpha,
             TextureName = textureName,
             MaskName = maskName,
+            TextureSampler = textureSampler,
             Ambient = ambient,
             Specular = specular,
             Diffuse = diffuse
         };
     }
 
-    /// <summary>Parses the original texture names while observing any additional source declarations for preview admission.</summary>
-    private static (string? name, string? mask) ParseTexture(byte[] data, ref int offset, int endOffset,
+    /// <summary>Retains bounded texture names and the complete original sampler without inventing missing values.</summary>
+    /// <param name="data">The borrowed DFF bytes.</param>
+    /// <param name="offset">The texture payload position, advanced through observed children.</param>
+    /// <param name="endOffset">The original texture chunk boundary.</param>
+    /// <param name="nativePreviewUnsupportedReason">Retains the first unsupported or malformed source declaration.</param>
+    /// <returns>The compatibility names and a sampler only when its complete four-byte declaration was observed.</returns>
+    private static (string? name, string? mask, RwTextureSampler? sampler) ParseTexture(byte[] data, ref int offset, int endOffset,
         ref string? nativePreviewUnsupportedReason)
     {
         if (!TryReadStruct(data, ref offset, endOffset, out _, out var structSize))
         {
             nativePreviewUnsupportedReason ??= "An unobserved DFF texture retains the compatibility viewer.";
-            return (null, null);
+            return (null, null, null);
         }
-        // Compatibility retains its existing name-only preparation; no source sampler lowering is certified here.
-        nativePreviewUnsupportedReason ??= "DFF texture sampler declarations retain the compatibility viewer.";
-
         if (structSize > endOffset - (long)offset || structSize > data.Length - (long)offset)
         {
             nativePreviewUnsupportedReason ??= "An out-of-range DFF texture header retains the compatibility viewer.";
+            return (null, null, null);
+        }
+        RwTextureSampler? sampler = null;
+        if (structSize == sizeof(uint))
+        {
+            sampler = new RwTextureSampler(BitConverter.ToUInt32(data, offset));
+            if ((sampler.RawWord & 0xFFFE0000) != 0 || sampler.FilterMode is < 1 or > 6 ||
+                sampler.AddressU is < 1 or > 3 || sampler.AddressV is < 1 or > 3)
+            {
+                nativePreviewUnsupportedReason ??= "DFF texture sampler values require the compatibility viewer.";
+            }
+        }
+        else
+        {
+            nativePreviewUnsupportedReason ??= "The DFF texture sampler struct is not a complete four-byte declaration.";
         }
         offset += (int)structSize;
 
         string? name = null;
         if (TryReadChunk(data, ref offset, endOffset, RW_STRING, out var nameSize))
         {
+            if (nameSize > endOffset - (long)offset || nameSize > data.Length - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF texture name retains the compatibility viewer.";
+                return (null, null, sampler);
+            }
+            if (Array.IndexOf(data, (byte)0, offset, (int)nameSize) < 0)
+            {
+                nativePreviewUnsupportedReason ??= "An unterminated DFF texture name retains the compatibility viewer.";
+            }
             name = ReadNullTerminatedString(data, offset, (int)nameSize);
             offset += (int)nameSize;
+        }
+        else
+        {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF texture name retains the compatibility viewer.";
         }
 
         string? mask = null;
         if (TryReadChunk(data, ref offset, endOffset, RW_STRING, out var maskSize))
         {
+            if (maskSize > endOffset - (long)offset || maskSize > data.Length - (long)offset)
+            {
+                nativePreviewUnsupportedReason ??= "An out-of-range DFF texture mask retains the compatibility viewer.";
+                return (name, null, sampler);
+            }
+            if (Array.IndexOf(data, (byte)0, offset, (int)maskSize) < 0)
+            {
+                nativePreviewUnsupportedReason ??= "An unterminated DFF texture mask retains the compatibility viewer.";
+            }
             mask = ReadNullTerminatedString(data, offset, (int)maskSize);
             if (string.IsNullOrEmpty(mask))
             {
@@ -301,9 +342,13 @@ internal static class RwDffDataSections
 
             offset += (int)maskSize;
         }
+        else
+        {
+            nativePreviewUnsupportedReason ??= "An unobserved DFF texture mask retains the compatibility viewer.";
+        }
 
         nativePreviewUnsupportedReason ??= RwDffFile.StaticPreviewRemainingChildrenReason(data, offset, endOffset, RW_TEXTURE);
-        return (name, mask);
+        return (name, mask, sampler);
     }
 
     private static RwMaterial DefaultMaterial()

@@ -8,6 +8,8 @@ public sealed class RwMaterial
     public required byte A { get; init; }
     public required string? TextureName { get; init; }
     public required string? MaskName { get; init; }
+    /// <summary>Gets the original DFF texture sampler, or null when no complete declaration was observed.</summary>
+    public RwTextureSampler? TextureSampler { get; init; }
     public float Ambient { get; init; }
     public float Specular { get; init; }
     public float Diffuse { get; init; }

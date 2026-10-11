@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
+using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Formats.Mesh.RenderWare;
 using SharpGLTF.Schema2;
@@ -13,6 +14,13 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>Checks the static DFF boundary with synthetic sources and the independent generic GLB writer.</summary>
 public sealed class StaticDffNativePreviewTests
 {
+    private static readonly Vector2[] ExpectedTexturedUvs = [new(-0.25f, 1.5f), new(1.25f, -0.5f), new(0.5f, 0.75f)];
+    private static readonly Vector4[] ExpectedTexturedColors =
+    [
+        new(32 / 255f, 64 / 255f, 128 / 255f, 1),
+        new(128 / 255f, 96 / 255f, 64 / 255f, 128 / 255f),
+        new(3 / 255f, 2 / 255f, 1 / 255f, 0)
+    ];
     /// <summary>Preserves material-local corner normals, portable surfaces and the writer's accumulated placement.</summary>
     [Theory]
     [InlineData(false)]
@@ -440,11 +448,11 @@ public sealed class StaticDffNativePreviewTests
         AssertRejected(Document(clump: parsed));
     }
 
-    /// <summary>Every raw sampler word retains compatibility parsing until its source meaning can be represented.</summary>
+    /// <summary>Raw material fields remain intact; a valid sampler alone cannot resolve the missing companion image.</summary>
     [Theory]
     [InlineData(0u)]
     [InlineData(0x00003301u)]
-    public void TextureSamplerDeclarationsPreserveParsedMaterialButRejectNativePreview(uint samplerWord)
+    public void TextureSamplerDeclarationsWithoutCompanionStillRejectNativePreview(uint samplerWord)
     {
         var parsed = RwDffFile.Parse(Dff(textureSamplerWord: samplerWord));
         var material = Assert.Single(Assert.Single(parsed.Geometries).Materials);
@@ -454,8 +462,169 @@ public sealed class StaticDffNativePreviewTests
         Assert.Equal((byte)255, material.G);
         Assert.Equal((byte)255, material.B);
         Assert.Equal((byte)255, material.A);
-        Assert.Equal("DFF texture sampler declarations retain the compatibility viewer.", parsed.NativePreviewUnsupportedReason);
-        AssertRejected(Document(clump: parsed));
+        if (samplerWord == 0)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(parsed.NativePreviewUnsupportedReason));
+        }
+        else
+        {
+            Assert.Null(parsed.NativePreviewUnsupportedReason);
+            Assert.Equal(samplerWord, Assert.IsType<RwTextureSampler>(material.TextureSampler).RawWord);
+        }
+        AssertRejected(PrepareDffDocument(parsed, null));
+    }
+
+    /// <summary>Real DFF parsing and the production geometry writer retain explicit sampling, original channels and owned PNG bytes.</summary>
+    [Theory]
+    [InlineData(0x00010301u, Shared.SceneTextureFilter.Nearest, Shared.SceneTextureWrap.ClampToEdge, Shared.SceneTextureWrap.ClampToEdge)]
+    [InlineData(0x00001202u, Shared.SceneTextureFilter.Linear, Shared.SceneTextureWrap.MirroredRepeat, Shared.SceneTextureWrap.Repeat)]
+    public void ParsedTexturedPreparationRetainsExplicitSamplerAndChannels(uint samplerWord,
+        Shared.SceneTextureFilter filter, Shared.SceneTextureWrap wrapU, Shared.SceneTextureWrap wrapV)
+    {
+        var parsed = RwDffFile.Parse(Dff(textureSamplerWord: samplerWord, textureCoordinates: true));
+        Assert.Null(parsed.NativePreviewUnsupportedReason);
+        var png = Png();
+        var originalPng = png.ToArray();
+        var requests = new List<string>();
+        var source = PrepareDffDocument(parsed, name =>
+        {
+            requests.Add(name);
+            return png;
+        });
+        Assert.Equal("retained-texture", Assert.Single(requests));
+        var vertices = source.Meshes[0].Primitives[0].Vertices.ToArray();
+        var originalMaterial = Assert.Single(source.Materials);
+        var originalGeneric = GenericGlb(source);
+        const string identity = "archive-source::occurrence-7::models/static.dff";
+        var scene = Adapt(source, identity);
+        Assert.Equal(identity, scene.SourceIdentity);
+        Assert.Single(requests); // Native copying must not perform another source/companion lookup.
+        Assert.Equal(originalPng, Assert.Single(scene.Images).CopyContent());
+        Assert.Equal(new Shared.SceneSampler(wrapU, wrapV, filter, filter), Assert.Single(scene.Samplers));
+        var material = Assert.Single(scene.Materials);
+        Assert.Equal(new Shared.SceneTextureBinding(0, 0), material.Texture);
+        Assert.Equal(originalMaterial.BaseColor, material.BaseColor);
+        Assert.Equal(Shared.SceneAlphaMode.Blend, material.AlphaMode); // The original PNG contains partial alpha.
+        Assert.True(material.Unlit);
+        Assert.True(material.DoubleSided);
+        var primitive = Assert.Single(Assert.Single(scene.Meshes).Primitives);
+        Assert.Equal(ExpectedTexturedUvs, primitive.Vertices.Select(static vertex => vertex.TexCoord));
+        Assert.Equal(ExpectedTexturedColors, primitive.Vertices.Select(static vertex => vertex.Color));
+        using var extras = JsonDocument.Parse(Assert.IsType<string>(material.ExtrasJson));
+        var sampler = extras.RootElement.GetProperty("neversoftRwTextureSampler");
+        Assert.Equal("dffDeclaration", sampler.GetProperty("policy").GetString());
+        Assert.Equal(samplerWord, sampler.GetProperty("rawWord").GetUInt32());
+        Assert.False(sampler.GetProperty("requestsGeneratedMipmaps").GetBoolean());
+        Assert.Equal("retained-texture", sampler.GetProperty("textureName").GetString());
+        Assert.Equal(originalGeneric, GenericGlb(source));
+        Assert.Equal(vertices, source.Meshes[0].Primitives[0].Vertices);
+        Assert.Equal(originalPng, png);
+        png[0] ^= 0xFF;
+        Assert.Equal(originalPng, Assert.Single(scene.Images).CopyContent());
+    }
+
+    /// <summary>One PNG can serve two original material occurrences without collapsing their different sampler declarations.</summary>
+    [Fact]
+    public void SharedImageRetainsIndependentMaterialSamplers()
+    {
+        var parsed = RwDffFile.Parse(Dff(textureSamplerWord: 0x00001101u,
+            textureCoordinates: true, secondTextureSamplerWord: 0x00003202u));
+        Assert.Null(parsed.NativePreviewUnsupportedReason);
+        var png = Png();
+        var reads = 0;
+        var source = PrepareDffDocument(parsed, name =>
+        {
+            Assert.Equal("retained-texture", name);
+            reads++;
+            return png;
+        });
+        Assert.Equal(2, reads);
+        Assert.Single(source.Textures);
+        var scene = Adapt(source, "archive-source::occurrence-8::models/static.dff");
+        Assert.Equal(2, reads);
+        Assert.Single(scene.Images);
+        Assert.Equal(2, scene.Samplers.Count);
+        Assert.Equal(new Shared.SceneTextureBinding(0, 0), scene.Materials[0].Texture);
+        Assert.Equal(new Shared.SceneTextureBinding(0, 1), scene.Materials[1].Texture);
+        Assert.Equal(new Shared.SceneSampler(Shared.SceneTextureWrap.Repeat, Shared.SceneTextureWrap.Repeat,
+            Shared.SceneTextureFilter.Nearest, Shared.SceneTextureFilter.Nearest), scene.Samplers[0]);
+        Assert.Equal(new Shared.SceneSampler(Shared.SceneTextureWrap.MirroredRepeat, Shared.SceneTextureWrap.ClampToEdge,
+            Shared.SceneTextureFilter.Linear, Shared.SceneTextureFilter.Linear), scene.Samplers[1]);
+        Assert.Equal(new Vector4(0x44 / 255f, 0x33 / 255f, 0x22 / 255f, 0x11 / 255f), scene.Materials[1].BaseColor);
+        Assert.Equal(2, Assert.Single(scene.Meshes).Primitives.Count);
+    }
+
+    /// <summary>Prepared values cannot be rebound to a different original material or image merely because a PNG exists.</summary>
+    [Theory]
+    [InlineData("color")]
+    [InlineData("texture-name")]
+    [InlineData("gs-record")]
+    [InlineData("missing-binding")]
+    [InlineData("omitted-texture-presentation")]
+    public void TexturedPreparationMismatchRetainsCompatibility(string mismatch)
+    {
+        var parsed = RwDffFile.Parse(Dff(textureSamplerWord: 0x00001101u, textureCoordinates: true));
+        var png = Png();
+        var source = PrepareDffDocument(parsed, _ => png);
+        switch (mismatch)
+        {
+            case "color":
+                source.Materials[0].BaseColor = Vector4.Zero;
+                break;
+            case "texture-name":
+                source.Textures[0] = new ModelTexture { Name = "other-occurrence", PngBytes = png };
+                break;
+            case "gs-record":
+                source.Materials[0].NativeMetadata.Clear();
+                source.Materials[0].NativeMetadata.Add(new RwGsAlphaRenderMetadata(0, 1, false, false, false, "retained-texture"));
+                break;
+            case "missing-binding":
+                source.Materials[0].TextureIndex = null;
+                break;
+            case "omitted-texture-presentation":
+                source.Textures.Clear();
+                source.Materials[0].TextureIndex = null;
+                source.Materials[0].NativeMetadata.Clear();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(mismatch));
+        }
+        AssertRejected(source);
+    }
+
+    /// <summary>The compatibility writer's zero-UV substitute cannot certify original textured coordinate data.</summary>
+    [Fact]
+    public void MissingOriginalUvsRetainsCompatibility()
+    {
+        var parsed = RwDffFile.Parse(Dff(textureSamplerWord: 0x00001101u));
+        Assert.Null(parsed.NativePreviewUnsupportedReason);
+        Assert.Null(Assert.Single(parsed.Geometries).UVs);
+        var png = Png();
+        var source = PrepareDffDocument(parsed, _ => png);
+        Assert.All(source.Meshes[0].Primitives[0].Vertices, static vertex => Assert.Equal(Vector2.Zero, vertex.TexCoord));
+        Assert.False(DdmNeutralSceneAdapter.TryAdaptStaticDffForNativePreview(source, "C:/synthetic/no-uv.dff",
+            out var scene, out var reason, TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.Equal("Textured DFF requires complete original texture coordinates.", reason);
+    }
+
+    /// <summary>Both authored and generated mip requests remain unsupported even when a valid level-zero PNG is available.</summary>
+    [Theory]
+    [InlineData(0x00003303u)]
+    [InlineData(0x00013304u)]
+    [InlineData(0x00003305u)]
+    [InlineData(0x00013306u)]
+    public void MipFilteringDoesNotInventImageLevels(uint samplerWord)
+    {
+        var parsed = RwDffFile.Parse(Dff(textureSamplerWord: samplerWord, textureCoordinates: true));
+        Assert.Null(parsed.NativePreviewUnsupportedReason);
+        var png = Png();
+        var source = PrepareDffDocument(parsed, _ => png);
+        Assert.False(DdmNeutralSceneAdapter.TryAdaptStaticDffForNativePreview(source, "C:/synthetic/mips.dff",
+            out var scene, out var reason, TestContext.Current.CancellationToken));
+        Assert.Null(scene);
+        Assert.Equal("DFF mip filtering requires source-complete authored or generated mip preparation.", reason);
+        Assert.Equal(png, Assert.Single(source.Textures).PngBytes);
     }
 
     /// <summary>Cancellation wins before preparation even when authored normals would skip smoothing.</summary>
@@ -545,6 +714,18 @@ public sealed class StaticDffNativePreviewTests
         .SelectMany(static mesh => mesh.Primitives)
         .SelectMany(static primitive => primitive.Indices.Select(index => primitive.Vertices[index].Normal)).ToArray();
 
+    /// <summary>Uses the production DFF normalization step with one caller-supplied exact companion resolver.</summary>
+    /// <param name="clump">The real parsed DFF, including its original sampler and geometry declarations.</param>
+    /// <param name="textureProvider">The already resolved companion PNG provider, or null for a missing companion.</param>
+    /// <returns>The same native-source and geometry/material preparation shape used by MeshModelParser.</returns>
+    private static ModelDocument PrepareDffDocument(RwDffClump clump, MeshNamedTextureResolver? textureProvider)
+    {
+        var document = ModelDocument.CreateNative("same-name", ModelSourceKind.RenderWareDff,
+            new RenderWareDffNativeSource(clump, textureProvider));
+        RwGeometryWriter.PopulateRwDff(document, clump, textureProvider);
+        return document;
+    }
+
     /// <summary>Creates a complete untextured triangle without extensions unless a test authors one.</summary>
     private static ModelDocument Document(bool preserveNormals = false, ModelSourceKind sourceKind = ModelSourceKind.RenderWareDff,
         RwDffClump? clump = null, bool includeNativeSource = true)
@@ -590,7 +771,8 @@ public sealed class StaticDffNativePreviewTests
 
     /// <summary>Writes a small DFF envelope with optional inconsistent declarations while retaining complete parsed records.</summary>
     private static byte[] Dff(int targets = 1, bool firstVertices = true, bool firstNormals = true,
-        string? extensionCase = null, string? declarationMismatch = null, uint? textureSamplerWord = null) =>
+        string? extensionCase = null, string? declarationMismatch = null, uint? textureSamplerWord = null,
+        bool textureCoordinates = false, uint? secondTextureSamplerWord = null) =>
         Chunk(RwChunkReader.RW_CLUMP, clump =>
         {
             clump.Write(Chunk(RwChunkReader.RW_STRUCT, writer =>
@@ -631,15 +813,31 @@ public sealed class StaticDffNativePreviewTests
                 {
                     geometry.Write(Chunk(RwChunkReader.RW_STRUCT, writer =>
                     {
-                        writer.Write((ushort)0); // flags
-                        writer.Write((ushort)0); // UV set count
-                        writer.Write(1); // triangle count
+                        writer.Write((ushort)(textureCoordinates ? 0x000C : 0)); // textured and prelit when requested
+                        writer.Write((ushort)(textureCoordinates ? 1 : 0)); // UV set count
+                        var triangleCount = secondTextureSamplerWord.HasValue ? 2 : 1;
+                        writer.Write(triangleCount);
                         writer.Write(3); // vertex count
                         writer.Write(targets);
-                        writer.Write((ushort)1); // v2
-                        writer.Write((ushort)0); // v1
-                        writer.Write((ushort)0); // material index
-                        writer.Write((ushort)2); // v3
+                        if (textureCoordinates)
+                        {
+                            writer.Write(0xFF804020u);
+                            writer.Write(0x80406080u);
+                            writer.Write(0x00010203u);
+                            writer.Write(-0.25f);
+                            writer.Write(1.5f);
+                            writer.Write(1.25f);
+                            writer.Write(-0.5f);
+                            writer.Write(0.5f);
+                            writer.Write(0.75f);
+                        }
+                        for (var triangle = 0; triangle < triangleCount; triangle++)
+                        {
+                            writer.Write((ushort)1); // v2
+                            writer.Write((ushort)0); // v1
+                            writer.Write((ushort)triangle); // independent material occurrence
+                            writer.Write((ushort)2); // v3
+                        }
                         for (var target = 0; target < targets; target++)
                         {
                             var hasVertices = target != 0 || firstVertices;
@@ -678,7 +876,7 @@ public sealed class StaticDffNativePreviewTests
                             writer.Write(0); // following children remain aligned after this unconsumed word
                         }
                     }, declarationMismatch == "geometry-short" ? -12 : 0));
-                    geometry.Write(DffMaterialList(uint.MaxValue, extensionCase, textureSamplerWord, declarationMismatch));
+                    geometry.Write(DffMaterialList(uint.MaxValue, extensionCase, textureSamplerWord, declarationMismatch, secondTextureSamplerWord));
                     if (declarationMismatch == "duplicate-material-list")
                     {
                         geometry.Write(DffMaterialList(0x11223344u, extensionCase, textureSamplerWord, declarationMismatch));
@@ -706,16 +904,16 @@ public sealed class StaticDffNativePreviewTests
 
     /// <summary>Encodes original colors, sampler declarations and optional material-list inconsistencies without parser mocks.</summary>
     private static byte[] DffMaterialList(uint rgba, string? extensionCase, uint? textureSamplerWord,
-        string? declarationMismatch) => Chunk(RwChunkReader.RW_MATERIAL_LIST, materials =>
+        string? declarationMismatch, uint? secondTextureSamplerWord = null) => Chunk(RwChunkReader.RW_MATERIAL_LIST, materials =>
     {
-        var count = declarationMismatch == "material-reference" ? 2 : 1;
+        var count = declarationMismatch == "material-reference" || secondTextureSamplerWord.HasValue ? 2 : 1;
         materials.Write(Chunk(RwChunkReader.RW_STRUCT, writer =>
         {
             writer.Write(count);
             writer.Write(-1);
             if (count == 2)
             {
-                writer.Write(0); // second slot refers to the first, although compatibility reads another full material
+                writer.Write(declarationMismatch == "material-reference" ? 0 : -1); // reference or independent source occurrence
             }
             if (declarationMismatch == "material-list-header")
             {
@@ -725,6 +923,7 @@ public sealed class StaticDffNativePreviewTests
         for (var index = 0; index < count; index++)
         {
             var color = index == 0 ? rgba : 0x11223344u;
+            var declaredSampler = index == 0 ? textureSamplerWord : secondTextureSamplerWord ?? textureSamplerWord;
             materials.Write(Chunk(RwChunkReader.RW_MATERIAL, material =>
             {
                 material.Write(Chunk(RwChunkReader.RW_STRUCT, writer =>
@@ -732,7 +931,7 @@ public sealed class StaticDffNativePreviewTests
                     writer.Write(0);
                     writer.Write(color);
                     writer.Write(0);
-                    writer.Write(textureSamplerWord.HasValue ? 1 : 0);
+                    writer.Write(declaredSampler.HasValue ? 1 : 0);
                     writer.Write(1f);
                     writer.Write(0f);
                     writer.Write(1f);
@@ -741,7 +940,7 @@ public sealed class StaticDffNativePreviewTests
                         writer.Write(0);
                     }
                 }));
-                if (textureSamplerWord is { } samplerWord)
+                if (declaredSampler is { } samplerWord)
                 {
                     material.Write(Chunk(RwChunkReader.RW_TEXTURE, texture =>
                     {
