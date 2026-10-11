@@ -1,8 +1,10 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -13,6 +15,142 @@ public sealed class AudioSourceRetirementTests
     private static readonly string[] SuccessfulCloseOrder = ["input", "input", "input", "lease"];
     private static readonly string[] CaptureRetirementOrder = ["input", "input", "input", "temporary"];
     private static readonly string[] PreparationRetirementOrder = ["root-input", "nested-input", "snapshot", "temporary"];
+
+    /// <summary>The process retry and pending drain precede the actual cursor and borrowed lease.</summary>
+    private static readonly string[] _markedSourceRetirementOrder = ["process", "process", "drain", "input", "lease"];
+
+    /// <summary>The original source failure retains process retries before its cursor can close.</summary>
+    private static readonly string[] _restoredSourceRetirementOrder = ["process", "process", "input"];
+
+    /// <summary>A marked operation retains its actual borrowed range or captured snapshot through failed and pending process retirement.</summary>
+    /// <param name="forwardOnly">Whether the operation borrows a real completed snapshot instead of a source range.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MarkedOperationRetainsCursorUntilProcessRetryAndDrainComplete(bool forwardOnly)
+    {
+        var order = new List<string>();
+        var drainCompletion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var process = new AssetInputRetirementFixture("process", order, failures: 1);
+        var drain = new AssetInputAsyncRetirementFixture("drain", order, drainCompletion.Task);
+        var lease = new AssetInputRetirementFixture("lease", order);
+        using Stream cursor = forwardOnly
+            ? new AudioPlaybackTestStream(3) { BeforeDispose = () => order.Add("input") }
+            : new AudioRetirementTestStream([1, 2, 3]) { BeforeClose = () => order.Add("input") };
+        using var source = new WavePassThroughTestSource("retained.adx", () => cursor);
+        var expected = new IOException("Decoder retirement remains pending.");
+        expected.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(new ExploreArchiveOwner(process), drain);
+        Stream? operationInput = null;
+
+        var actual = Assert.Throws<IOException>(() => AudioSourceInput.Execute<int>(source, input =>
+        {
+            operationInput = input;
+            Assert.True(input.CanSeek);
+            throw expected;
+        }, TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.NotNull(operationInput);
+        Assert.True(cursor.CanRead);
+        Assert.Empty(order);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(lease));
+        Assert.Same(process.Failure, await Assert.ThrowsAsync<IOException>(async () => await owner.DisposeAsync()));
+        Assert.True(cursor.CanRead);
+        Assert.Equal(0, lease.Attempts);
+
+        var pending = owner.DisposeAsync().AsTask();
+        try
+        {
+            await drain.Started.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.False(pending.IsCompleted);
+            Assert.True(cursor.CanRead);
+            Assert.True(operationInput.ReadByte() >= 0);
+            Assert.Equal(0, lease.Attempts);
+        }
+        finally
+        {
+            drainCompletion.TrySetResult();
+            await pending.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+
+        Assert.False(cursor.CanRead);
+        Assert.Throws<ObjectDisposedException>(() => operationInput.ReadByte());
+        Assert.Equal(_markedSourceRetirementOrder, order);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(actual));
+    }
+
+    /// <summary>Restoring a swallowed original read error also retains the marked decoder's upstream owner.</summary>
+    [Fact]
+    public async Task OriginalSourceFailurePreservesMarkedOperationOwner()
+    {
+        var order = new List<string>();
+        var process = new AssetInputRetirementFixture("process", order, failures: 1);
+        var sourceFailure = new IOException("Original source read failed.");
+        var operationFailure = new InvalidDataException("Decoder could not retire after its source failed.");
+        operationFailure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(new ExploreArchiveOwner(process));
+        using var cursor = new AudioRetirementTestStream([1, 2, 3])
+        {
+            ReadFailure = sourceFailure,
+            BeforeClose = () => order.Add("input")
+        };
+        using var source = new WavePassThroughTestSource("failed.adx", () => cursor);
+
+        var actual = Assert.Throws<IOException>(() => AudioSourceInput.Execute<int>(source, input =>
+        {
+            Assert.Same(sourceFailure, Assert.Throws<IOException>(() => input.ReadByte()));
+            throw operationFailure;
+        }, TestContext.Current.CancellationToken));
+
+        Assert.Same(sourceFailure, actual);
+        Assert.Same(operationFailure, actual.Data["AudioSourceReadStream.FollowupFailure"]);
+        Assert.False(cursor.Closed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await using var owner = retirement;
+        Assert.Same(process.Failure, await Assert.ThrowsAsync<IOException>(async () => await owner.DisposeAsync()));
+        Assert.False(cursor.Closed);
+        await owner.DisposeAsync();
+
+        Assert.True(cursor.Closed);
+        Assert.Equal(_restoredSourceRetirementOrder, order);
+        Assert.Same(operationFailure, actual.Data["AudioSourceReadStream.FollowupFailure"]);
+    }
+
+    /// <summary>A completed snapshot remains readable behind marked cancellation until its upstream owner retires successfully.</summary>
+    [Fact]
+    public async Task MarkedCancellationRetainsActualSnapshotAndOriginalToken()
+    {
+        var order = new List<string>();
+        var process = new AssetInputRetirementFixture("process", order, failures: 1);
+        using var cancellation = new CancellationTokenSource();
+        using var input = new MemoryStream([7, 8, 9], writable: false);
+        using var snapshot = SeekableInputSnapshot.Create(input, 3, TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+        var failure = new OperationCanceledException(cancellation.Token);
+        failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(new ExploreArchiveOwner(process));
+
+        AudioSourceInput.RetireSnapshot(snapshot, failure);
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(7, snapshot.Stream.ReadByte());
+        Assert.Empty(order);
+        var retirement = AudioSourceInput.GetRetirement(failure);
+        Assert.NotNull(retirement);
+        await using var owner = retirement;
+        Assert.Same(process.Failure, await Assert.ThrowsAsync<IOException>(async () => await owner.DisposeAsync()));
+        Assert.Equal(8, snapshot.Stream.ReadByte());
+        await owner.DisposeAsync();
+
+        Assert.Throws<ObjectDisposedException>(() => snapshot.Stream.ReadByte());
+        Assert.True(input.CanRead);
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(2, process.Attempts);
+    }
 
     /// <summary>An actual source-close failure retries its original cursor before the independent retained archive lease.</summary>
     [Fact]

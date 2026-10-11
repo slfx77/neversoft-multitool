@@ -467,7 +467,8 @@ internal static class MobileAudioFormatSupport
         }
         catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception)
                                    && ex.Data["MediaProcessInputFile.CleanupFailure"] is null
-                                   && ex.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is null)
+                                   && ex.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is null
+                                   && !AudioProcessRetirement.HasRetirement(ex))
         {
             if (cancellationToken.IsCancellationRequested)
             {
@@ -500,6 +501,15 @@ internal static class MobileAudioFormatSupport
     {
         if (prepared is null)
         {
+            return failure;
+        }
+        if (failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, prepared))
+        {
+            failure.Data["MobileAudioFormatSupport.PreparedInputPath"] = prepared.Path;
+            if (result is not null)
+            {
+                failure.Data["MobileAudioFormatSupport.Result"] = result;
+            }
             return failure;
         }
         try

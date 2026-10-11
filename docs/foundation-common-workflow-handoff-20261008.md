@@ -14,6 +14,28 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+**Current owning conversion integration (October 11):** NMT now adopts exact
+Shared `9a15962e`. Strict and mobile audio conversion use its owning process entry;
+failed retirement retains the process, output stage, prepared input and source
+in that order. Original failures and caller cancellation tokens survive translation.
+The actual CLI conversion boundary retries retained cleanup before reporting an
+ordinary failure; a failed retry preserves its owner and stops further admission.
+GUI batches retain their existing owner projection. Legacy runner and transaction
+contracts, the worldzone regression and orphan regression remain unchanged.
+
+All 148 selected checks qualify, including 28 new ownership cases and two existing
+explicit real AMR/Vorbis golden-PCM conversions. Three older stage-cleanup cases
+were strengthened for the accepted retention order: input stays while stage cleanup
+is blocked, then both retire after the handle is released. Their original failure,
+token, source and prior-output assertions remain. Initial failures are retained.
+Corrected Full portable, tests-only and Windows builds pass (927/0, 620/0 and
+976/0), with no scoped findings; these warning totals do not clear repository debt.
+The receipt binds the frozen compiled bytes to committed source and the recorded
+pin. Actual GUI replacement/fault interaction, unmarked prepared-input cleanup,
+clean recursive builds, platform publishes and full program acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-owned-conversion-20261011.json).
+
+Earlier streaming checkpoint (`27a3742f`):
 Shared `d6a3dd00` now owns the Windows jobs used by streaming decoders. Input
 release follows confirmed retirement of assigned processes, the root and pending
 callbacks; failed cleanup retains the same owner for retry. A naturally exited
@@ -23,13 +45,14 @@ checks pass a targeted retry under unchanged policy. Actual NMT Full portable
 and Windows builds pass (1361/0 and 977/0), with no scoped findings. All 29
 selected VID1 checks pass without skips, including real audio EOF/seek parity
 and native video conversion. This does not establish GUI A/V timing or quality.
-Ordinary conversion runners and caller-owned stages still need retained shutdown
-ownership. Children created before job assignment and non-Windows exited-parent
+Ordinary conversion runner/stage ownership was still open at this earlier
+checkpoint; the current integration above addresses its marked failures. Children created before job assignment and non-Windows exited-parent
 orphans remain outside this guarantee. Existing warnings, clean recursive
 restores, platform publishes and release acceptance remain open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-streaming-job-retirement-20261011.json).
 
-Mobile OGG, AMR and MP3 conversion now reuses Shared prepared inputs, the existing
+Earlier mobile checkpoint (`9911e037`): OGG, AMR and MP3 conversion reuses Shared
+prepared inputs, the existing
 strict PCM16 publisher and shared-backed process runner. It preserves admitted MP3
 ranges, recovery notices, diagnostics and the 120-second deadline while forwarding
 job cancellation and removing the complete output-WAV read. Failed output cleanup
@@ -39,8 +62,8 @@ PCM conversions pass. Full portable and Windows application builds pass; seven n
 test findings were repaired through a test-only rebuild, with no production rerun.
 Encoded probes, managed-codec cancellation, actual mobile MP3/native playback,
 injected prepared-input cleanup and stronger canceled-child shutdown guarantees
-remain open. The pinned runner's cleanup is bounded and best-effort, not a guaranteed
-child drain. Exact Shared runtime and pin are unchanged.
+remain open. This receipt precedes the owning runner and input/stage integration above;
+its original pin and bounded best-effort cleanup evidence remain historical.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-mobile-conversion-20261011.json).
 
 Failed-input projection now retains async-only owners, including Mobile's actual
