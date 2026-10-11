@@ -14,6 +14,21 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+Shared `d6a3dd00` now owns the Windows jobs used by streaming decoders. Input
+release follows confirmed retirement of assigned processes, the root and pending
+callbacks; failed cleanup retains the same owner for retry. A naturally exited
+root remains distinct from a live process-assignment failure. Seven new tests
+pass; all 167 selected Shared checks qualify after two memory-watchdog-sensitive
+checks pass a targeted retry under unchanged policy. Actual NMT Full portable
+and Windows builds pass (1361/0 and 977/0), with no scoped findings. All 29
+selected VID1 checks pass without skips, including real audio EOF/seek parity
+and native video conversion. This does not establish GUI A/V timing or quality.
+Ordinary conversion runners and caller-owned stages still need retained shutdown
+ownership. Children created before job assignment and non-Windows exited-parent
+orphans remain outside this guarantee. Existing warnings, clean recursive
+restores, platform publishes and release acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-streaming-job-retirement-20261011.json).
+
 Mobile OGG, AMR and MP3 conversion now reuses Shared prepared inputs, the existing
 strict PCM16 publisher and shared-backed process runner. It preserves admitted MP3
 ranges, recovery notices, diagnostics and the 120-second deadline while forwarding
