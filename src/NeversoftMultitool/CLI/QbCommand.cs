@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Diagnostics;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Script;
 using Spectre.Console;
@@ -39,6 +40,15 @@ public static class QbCommand
         return command;
     }
 
+    /// <summary>Decompiles the existing planned QB inputs through the registered script exporter.</summary>
+    /// <param name="input">The original file or directory selection.</param>
+    /// <param name="output">The original destination root used by the collision-aware planner.</param>
+    /// <param name="verbose">Whether to report the existing per-file counts and name resolution.</param>
+    /// <param name="cancellationToken">The unchanged command token forwarded to each item.</param>
+    /// <returns>The existing zero/single-failure exit convention and per-file accounting.</returns>
+    /// <exception cref="OperationCanceledException">The command is canceled; already published outputs remain.</exception>
+    /// <remarks>The registry does not acquire or retire sources. Existing enumeration, output planning,
+    /// synchronous CLI execution and recoverable item reporting remain with this command.</remarks>
     internal static int Execute(
         string input,
         string output,
@@ -70,7 +80,7 @@ public static class QbCommand
         var totalResolved = 0;
         var totalNames = 0;
         var errors = 0;
-        var operation = new ScriptExportOperation();
+        var operations = ApplicationOperations.Create();
 
         for (var fileIndex = 0; fileIndex < files.Length; fileIndex++)
         {
@@ -78,7 +88,8 @@ public static class QbCommand
             var file = files[fileIndex];
             var filename = Path.GetFileName(file);
 
-            var result = operation.ExecuteAsync(new ScriptExportRequest(
+            var result = operations.ExecuteAsync<ScriptExportRequest, ScriptExportOutcome>(
+                    ScriptExportOperations.ExportId, new ScriptExportRequest(
                     new FileSystemAssetSource(file), ScriptAssetKind.Qb, outputPaths[fileIndex],
                     RejectEmptyQbTokens: true, IncludeVerboseStatistics: verbose), cancellationToken)
                 .GetAwaiter().GetResult();

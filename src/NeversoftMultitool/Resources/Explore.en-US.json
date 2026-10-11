@@ -500,5 +500,7 @@
   "Dependency.SoundFontMissing": "No SoundFont selected.",
   "Dependency.FluidSynthMissing": "No FluidSynth library selected.",
   "Dependency.PathSelected": "Selected: {0}",
-  "Dependency.PathMissing": "Selected file is missing: {0}"
+  "Dependency.PathMissing": "Selected file is missing: {0}",
+  "Script.Export": "Export script",
+  "Script.ExportBatch": "Export scripts"
 }

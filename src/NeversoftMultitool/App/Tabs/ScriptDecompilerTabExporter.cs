@@ -3,6 +3,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using Microsoft.UI.Dispatching;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Script;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -150,7 +151,7 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
             await RetireFailedJobLeasesAsync();
             cancellation.Token.ThrowIfCancellationRequested();
             using var scope = progressStatus.BeginProgress(progressTitle);
-            var operation = new SequentialOperation<ScriptExportRequest, ScriptExportOutcome>(new ScriptExportOperation());
+            var operations = ApplicationOperations.Create();
             var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(requests,
                 starting: (index, _) => dispatcher.TryEnqueue(() =>
                 {
@@ -184,7 +185,9 @@ internal sealed class ScriptDecompilerTabExporter : IAsyncDisposable
                         }
                     });
                 });
-            await Task.Run(() => operation.ExecuteAsync(request, cancellation.Token), cancellation.Token);
+            await Task.Run(() => operations.ExecuteAsync<SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>,
+                IReadOnlyList<SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>>>(
+                ScriptExportOperations.BatchId, request, cancellation.Token), cancellation.Token);
             // The captured status callback retains job authority independently of the displayed source.
             if (!_disposed)
             {
