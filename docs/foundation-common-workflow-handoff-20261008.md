@@ -14,7 +14,28 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
-**Current owning conversion integration (October 11):** NMT now adopts exact
+**GOB browsing and extraction (October 11):** A single validated chunk copier now
+feeds Shared's independent seekable snapshots and the existing transactional
+publisher. Actual archive-source browsing and GUI/CLI extraction no longer create
+a complete concatenated file array. Stored/decoded chunk buffers, compressed
+inflate scratch, parsed indexes and nested parent-container arrays remain explicit.
+The compatibility byte API, chunk order, seed-zero checksums, trailers, names,
+2 GB admission and callback counts remain. Failed later extraction preserves its
+prior destination and already published files. The existing publisher's conservative
+protected-source alias/content guard now applies to both GOB and companion paths.
+
+All 50 executed checks pass, including 18 new cases and streamed configuration
+bytes from all three identified DS carts; four unchanged corpus sweeps remain unrun.
+Portable production/test compilation passes. Four test-token findings were repaired
+with a tests-only rebuild (620/0); the Windows application-only build passes (332/0),
+both with no scoped findings. Shared's exact pin and qualified dependency bytes are
+unchanged. Three local test functions retain descriptive comments because XML
+API documentation applies to type/member declarations; their parent methods have
+XML documentation. Native archive/source replacement, storage-fault interaction,
+per-chunk buffering and wider platform/quality/release acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-gob-cursors-20261011.json).
+
+**Owning conversion integration (October 11):** NMT now adopts exact
 Shared `9a15962e`. Strict and mobile audio conversion use its owning process entry;
 failed retirement retains the process, output stage, prepared input and source
 in that order. Original failures and caller cancellation tokens survive translation.

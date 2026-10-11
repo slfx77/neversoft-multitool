@@ -1,4 +1,5 @@
 using Microsoft.Win32.SafeHandles;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Archives;
 
 namespace NeversoftMultitool.Core.Formats.Gob;
@@ -177,42 +178,95 @@ public static class GobArchive
         }
     }
 
-    /// <summary>
-    ///     Rebuilds one logical file: walk its chunk chain, decode each chunk, and
-    ///     concatenate. The result must be exactly the declared size — the index, the
-    ///     per-chunk checksums, and the compressed trailers all have to agree, so a
-    ///     misparse cannot pass silently.
-    /// </summary>
+    /// <summary>Rebuilds one logical file into a fresh array using the same validated chunk copier as streamed reads.</summary>
+    /// <param name="index">The parsed index containing the original file and chunk chains.</param>
+    /// <param name="fileIndex">The original file-table ordinal.</param>
+    /// <param name="read">The borrowed reader for this index's exact data source.</param>
+    /// <returns>The complete reconstructed bytes, including an empty array for a zero-length file.</returns>
+    /// <exception cref="InvalidDataException">The file exceeds the original 2 GB limit or its chunks fail integrity or size validation.</exception>
     public static byte[] ReadFile(GobIndex index, int fileIndex, GobDataReader read)
     {
-        var file = index.Files[fileIndex];
-        var what = $"GOB file {fileIndex} (0x{file.NameCrc:x8})";
-        if (file.UncompressedSize > int.MaxValue)
-        {
-            throw new InvalidDataException($"{what}: {file.UncompressedSize} bytes exceeds the 2 GB entry limit.");
-        }
-
-        var result = new byte[file.UncompressedSize];
-        var written = 0;
-        foreach (var chunkIndex in index.ChunksOf(fileIndex))
-        {
-            var chunk = index.Chunks[chunkIndex];
-            var stored = new byte[chunk.StoredSize];
-            read(chunk.Offset, stored);
-            var payload = GobCodec.Decode(chunk, stored, result.Length - written, $"{what} chunk {chunkIndex}");
-            Buffer.BlockCopy(payload, 0, result, written, payload.Length);
-            written += payload.Length;
-        }
-
-        if (written != result.Length)
-        {
-            throw new InvalidDataException(
-                $"{what}: chain produced {written} bytes but the index declares {result.Length}.");
-        }
-
+        var result = new byte[GetFileLength(index, fileIndex)];
+        using var destination = new MemoryStream(result, writable: true);
+        CopyFile(index, fileIndex, read, destination);
         return result;
     }
 
+    /// <summary>Copies one validated logical file in chunk order without allocating its complete reconstructed payload.</summary>
+    /// <param name="index">The parsed index belonging to the borrowed reader.</param>
+    /// <param name="fileIndex">The original file-table ordinal, not a byte offset.</param>
+    /// <param name="read">Reads exact stored chunks from the retained source.</param>
+    /// <param name="destination">A borrowed writable stream positioned where reconstructed bytes should begin.</param>
+    /// <param name="cancellationToken">Cancels before reading, decoding and writing each chunk, and before completion.</param>
+    /// <exception cref="ArgumentNullException">The index, reader or destination is null.</exception>
+    /// <exception cref="ArgumentException">The destination cannot write.</exception>
+    /// <exception cref="InvalidDataException">The original file-size limit, chunk integrity or final declared length fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
+    /// <remarks>The caller retains and disposes both source and destination. Failures may leave a partial borrowed
+    /// destination; extraction uses transactional publication. The existing codec still allocates one stored chunk
+    /// and its decoded payload, including compressed-chunk inflate scratch.</remarks>
+    public static void CopyFile(GobIndex index, int fileIndex, GobDataReader read, Stream destination,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(index);
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!destination.CanWrite)
+        {
+            throw new ArgumentException("GOB copy destination must be writable.", nameof(destination));
+        }
+        var length = GetFileLength(index, fileIndex);
+        var file = index.Files[fileIndex];
+        var what = $"GOB file {fileIndex} (0x{file.NameCrc:x8})";
+        var written = 0;
+        foreach (var chunkIndex in index.ChunksOf(fileIndex))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunk = index.Chunks[chunkIndex];
+            var stored = new byte[chunk.StoredSize];
+            cancellationToken.ThrowIfCancellationRequested();
+            read(chunk.Offset, stored);
+            cancellationToken.ThrowIfCancellationRequested();
+            var payload = GobCodec.Decode(chunk, stored, length - written, $"{what} chunk {chunkIndex}");
+            cancellationToken.ThrowIfCancellationRequested();
+            destination.Write(payload, 0, payload.Length);
+            written += payload.Length;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (written != length)
+        {
+            throw new InvalidDataException(
+                $"{what}: chain produced {written} bytes but the index declares {length}.");
+        }
+    }
+
+    /// <summary>Admits the original declared file length before any complete array or snapshot allocation.</summary>
+    /// <param name="index">The original parsed file table.</param>
+    /// <param name="fileIndex">The original file-table ordinal.</param>
+    /// <returns>The nonnegative declared length within the original int.MaxValue envelope.</returns>
+    /// <exception cref="InvalidDataException">The file exceeds the original 2 GB entry limit.</exception>
+    internal static int GetFileLength(GobIndex index, int fileIndex)
+    {
+        var file = index.Files[fileIndex];
+        if (file.UncompressedSize > int.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"GOB file {fileIndex} (0x{file.NameCrc:x8}): {file.UncompressedSize} bytes exceeds the 2 GB entry limit.");
+        }
+        return (int)file.UncompressedSize;
+    }
+
+    /// <summary>Publishes each validated logical file from its chunk chain without constructing a complete payload array.</summary>
+    /// <param name="gobPath">The original data file with its required companion index.</param>
+    /// <param name="outputDir">The original output root for resolved or checksum-based names.</param>
+    /// <param name="onFileExtracted">Receives the original completed count and total after each successful publication.</param>
+    /// <param name="token">Cancels between files and each stored-chunk read, decode and write.</param>
+    /// <exception cref="InvalidDataException">The source index, chunk integrity, declared size or protected-path validation fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
+    /// <remarks>Each output is staged beside its destination, protecting both input paths. Failure preserves an existing
+    /// destination and prior successful outputs. Output stages close before publication callbacks run; the data-file
+    /// handle remains owned throughout the extraction loop and closes when extraction returns or fails.</remarks>
     public static void ExtractFiles(
         string gobPath,
         string outputDir,
@@ -226,6 +280,7 @@ public static class GobArchive
             gobPath, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.RandomAccess);
         var read = CreateReader(handle, RandomAccess.GetLength(handle));
         var entries = BuildFileList(index, read);
+        string?[] protectedSources = [gobPath, GetIndexPath(gobPath)];
         Directory.CreateDirectory(outputDir);
 
         var done = 0;
@@ -233,8 +288,11 @@ public static class GobArchive
         {
             token.ThrowIfCancellationRequested();
             var target = ArchiveExtractionPath.GetContainedPath(outputDir, entry.FullName, "GOB entry");
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllBytes(target, ReadFile(index, (int)entry.Offset, read));
+            TransactionalOutputFile.WriteTransactionally(target, protectedSources, stagePath =>
+            {
+                using var destination = new FileStream(stagePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                CopyFile(index, (int)entry.Offset, read, destination, token);
+            }, token);
             onFileExtracted?.Invoke(++done, entries.Count);
         }
     }
