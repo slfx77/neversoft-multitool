@@ -52,12 +52,44 @@ by the generalized capture factory. Cursors survive source retirement; malformed
 members cannot publish a partial snapshot. A warmed8 MiB member opening allocates
 1,808bytes versus8,389,096 through the retained array API, taking15.500ms versus
 9.443ms. These compare the current two paths, not a frozen pre-change reader;
-temporary disk, complete validation and decoder costs remain. Original extraction,
-public arrays and nested ZIP container buffering remain explicit. Full portable
+temporary disk, complete validation and decoder costs remain. At that checkpoint,
+public extraction still allocated arrays; the successor below replaces that path.
+The explicit array API and nested ZIP container buffering remain. Full portable
 928/0 and App-only Windows333/0 introduce no changed-file finding; no gate rerun
 was needed. Native, storage-fault, broader corpus/platform and release acceptance
 stay open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-jar-stream-20261011.json).
+
+Public JAR extraction now preflights through the same bounded copy/CRC routine
+without allocating member-sized arrays. Each member is validated into a private
+snapshot before destination creation, then Shared staged publication writes the
+complete final file. Original paths, limits, overwrite policy and callback order
+remain. Cancellable staged replacement deliberately preserves existing final
+files on prepublication failure, while earlier published files survive a later
+failure or cancellation. Working buffers are bounded; the snapshot and staged
+output require O(largest member) temporary disk.
+
+Archived SFD/Bink conversion now opens the source stream and uses Shared's
+`MediaProcessInputFile`, retaining the original array ceiling and filename-derived
+or planned output stem. The existing path converter preserves progress, audio
+mapping, cancellation and staged outputs. The source cursor closes before
+conversion, and the prepared input remains owned until process drainage completes.
+Retirement failures preserve the primary exception, ordered owners and any
+completed conversion result; they are surfaced rather than silently discarded.
+Game codecs, loose conversion and native playback retain their existing paths.
+
+All 61 affected checks pass, including 28 new extraction/media cases, all 11
+original JAR regressions and the existing stream/operation checks. Final Full
+portable 928/0 and App-only Windows 333/0 introduce no changed-file findings.
+Thirteen initial analyzer findings were repaired, and the synthetic helper types
+now live in matching files. Converter tests exercise actual probe/runner and
+publication code through deterministic seams; they do not claim new real-codec
+or native playback acceptance. Exact Shared runtime/pin remain unchanged.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-jar-media-20261011.json).
+
+Next source candidate: audio callers that supply avoidable encoded arrays despite
+existing streaming operations, including disambiguated CLI output stems and
+physical ADX/AT3/uncued KAT inputs. No audio source claim is active.
 
 The [route disposition](#route-disposition) separates remaining parser/codec/world
 implementation from native acceptance and global quality/platform/licensing work.
