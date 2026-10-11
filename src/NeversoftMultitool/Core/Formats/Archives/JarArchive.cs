@@ -1,7 +1,9 @@
 using System.Buffers;
 using System.IO.Compression;
 using System.IO.Hashing;
+using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -234,6 +236,21 @@ public static class JarArchive
         }
     }
 
+    /// <summary>Validates every member before creating output, then publishes complete files through bounded Shared staging.</summary>
+    /// <param name="path">The source package owned by this call until extraction finishes.</param>
+    /// <param name="outputDir">The destination containing the original package-stem directory.</param>
+    /// <param name="onFileExtracted">Receives the original one-based count after each complete file is published and its input retired.</param>
+    /// <param name="token">Cancels validation, capture and publication without removing earlier completed files.</param>
+    /// <exception cref="InvalidDataException">Package limits, member identity, length, CRC or destination validation fails.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before an item's publication, using the caller's token.</exception>
+    /// <exception cref="IOException">Input, private storage or output publication fails.</exception>
+    /// <remarks>
+    /// No member-sized managed array is created. Preflight discards decoded chunks; each member is then validated into
+    /// an owned private snapshot before creating its destination parent. Shared publishes by staged replacement, preserving
+    /// existing final files on prepublication failure. Temporary disk is O(largest member), including its snapshot and staged
+    /// output; ZIP decoding, two validation passes and copying remain external costs. Failed snapshot retirement retains its
+    /// owner under SeekableInputSnapshot.InputRetirement and never replaces an earlier publication exception.
+    /// </remarks>
     public static void ExtractFiles(string path, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
@@ -248,16 +265,40 @@ public static class JarArchive
         for (var index = 0; index < entries.Count; index++)
         {
             RejectReparseTraversal(destinations[index]);
-            _ = ReadEntry(archive, entries[index], token);
+            CopyMember(GetMember(archive, entries[index]), entries[index], Stream.Null, token);
         }
 
         for (var index = 0; index < entries.Count; index++)
         {
             token.ThrowIfCancellationRequested();
             RejectReparseTraversal(destinations[index]);
-            var bytes = ReadEntry(archive, entries[index], token);
-            Directory.CreateDirectory(Path.GetDirectoryName(destinations[index])!);
-            File.WriteAllBytes(destinations[index], bytes);
+            var captured = CaptureEntry(archive, entries[index], token);
+            Exception? failure = null;
+            try
+            {
+                var destination = destinations[index];
+                StagedStreamExport.WriteAsync(captured.Stream, destination, captured.Length, overwrite: true,
+                    validateBeforePublish: () => RejectReparseTraversal(destination), cancellationToken: token)
+                    .GetAwaiter().GetResult();
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
+            try
+            {
+                captured.Dispose();
+            }
+            catch (Exception cleanupFailure)
+            {
+                failure ??= cleanupFailure;
+                failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanupFailure;
+                failure.Data["SeekableInputSnapshot.InputRetirement"] = captured;
+            }
+            if (failure is not null)
+            {
+                ExceptionDispatchInfo.Capture(failure).Throw();
+            }
             onFileExtracted?.Invoke(index + 1, entries.Count);
         }
     }
