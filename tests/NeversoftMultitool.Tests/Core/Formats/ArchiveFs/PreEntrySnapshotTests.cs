@@ -268,11 +268,11 @@ public sealed class PreEntrySnapshotTests
         Assert.Equal(first, archive.ReadEntry(one));
         Assert.Equal(second, selected.ReadBytes());
         await using var rawCursor = archive.OpenRead(plain, token);
-        Assert.False(rawCursor is SnapshotArchiveEntryStream);
+        Assert.Equal(buffered, rawCursor is SnapshotArchiveEntryStream);
         Assert.False(rawCursor.CanWrite);
         if (buffered)
         {
-            Assert.IsType<MemoryStream>(rawCursor);
+            Assert.IsType<SnapshotArchiveEntryStream>(rawCursor);
             data.AsSpan((int)plain.Offset, raw.Length).Clear();
         }
         var actualRaw = new byte[raw.Length];
