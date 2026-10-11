@@ -1,8 +1,12 @@
 using System.Buffers.Binary;
 using System.IO.Hashing;
+using System.Runtime.InteropServices;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Formats.Bmp;
+using SixLabors.ImageSharp.Formats.Gif;
+using SixLabors.ImageSharp.Formats.Png;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Texture;
 
@@ -31,10 +35,12 @@ public static class StandardImageFile
             }
 
             string format;
+            IImageDecoder decoder;
             if (data.Length >= 8 && data[0] == 0x89 && data.AsSpan(1, 7).SequenceEqual("PNG\r\n\u001a\n"u8))
             {
                 ValidatePng(data);
                 format = "PNG";
+                decoder = PngDecoder.Instance;
             }
             else if (data.Length >= 26 && data.AsSpan(0, 2).SequenceEqual("BM"u8))
             {
@@ -46,12 +52,14 @@ public static class StandardImageFile
                 }
 
                 format = "BMP";
+                decoder = BmpDecoder.Instance;
             }
             else if (data.Length >= 13 && (data.AsSpan(0, 6).SequenceEqual("GIF87a"u8) ||
                                            data.AsSpan(0, 6).SequenceEqual("GIF89a"u8)))
             {
                 ValidateStaticGif(data);
                 format = "GIF";
+                decoder = GifDecoder.Instance;
             }
             else
             {
@@ -64,9 +72,12 @@ public static class StandardImageFile
                 return Ps2TexResult.Fail("Image dimensions exceed the 16 megapixel limit.");
             }
 
-            using var image = Image.Load<Rgba32>(Options, data);
-            var pixels = new byte[checked(image.Width * image.Height * 4)];
-            image.CopyPixelDataTo(pixels);
+            using var input = new MemoryStream(data, false);
+            var image = ImageFrameDecoder.DecodeFirstFrame(input, decoder, Options);
+            var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)
+                         && buffer.Offset == 0 && buffer.Array is { } owned && buffer.Count == owned.Length
+                ? owned
+                : image.Pixels.ToArray();
             return new Ps2TexResult([new Ps2Texture(0, image.Width, image.Height, 0, 0, pixels, format)]);
         }
         catch (Exception ex) when (ex is InvalidImageContentException or UnknownImageFormatException or

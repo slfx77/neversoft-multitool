@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Texture.N64;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
@@ -9,6 +11,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Formats.Tga;
 using SixLabors.ImageSharp.Formats.Tiff;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace NeversoftMultitool.Core.Formats.Rle;
 
@@ -42,6 +45,96 @@ public static class BitmapFile
                || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
                || path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
                || IsTiffExtension(path);
+    }
+
+    /// <summary>Identifies ordinary web-image routes whose existing decoders can borrow one retained input.</summary>
+    /// <param name="path">The original source name, including its decoder-selecting extension.</param>
+    /// <returns>True only for PNG, JPEG and GIF; BMP repair, TGA and authored TIFF levels retain their original paths.</returns>
+    internal static bool IsStreamedStandardExtension(string path) =>
+        path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(".gif", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Decodes the existing PNG, JPEG or GIF route from stable borrowed bytes without an encoded array.</summary>
+    /// <param name="input">Readable seekable input positioned at its first byte; ownership remains with the caller.</param>
+    /// <param name="name">The original name selecting the exact existing decoder.</param>
+    /// <param name="cancellationToken">Cancels source reads, pixel copies and result publication.</param>
+    /// <returns>The same first-image RGBA result or codec-error formatter as the byte-array route.</returns>
+    /// <exception cref="NotSupportedException">The name does not select PNG, JPEG or GIF.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    /// <exception cref="IOException">The retained input fails; this is not normalized into a codec result.</exception>
+    /// <remarks>
+    /// PNG and JPEG retain default decoder options, including frame traversal and metadata; GIF retains MaxFrames=1.
+    /// The existing audio-named observer is reused only to distinguish input failures from codec errors. It owns
+    /// no source or lease and closes no borrowed cursor; generic helper extraction is not claimed by this adapter.
+    /// </remarks>
+    internal static RleConversionResult ConvertStandard(Stream input, string name,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (!IsStreamedStandardExtension(name))
+        {
+            throw new NotSupportedException("Borrowed bitmap decoding supports only PNG, JPEG and GIF inputs.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        using var observed = new AudioSourceReadStream(input, allowSeek: true);
+        try
+        {
+            IImageDecoder decoder;
+            if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                decoder = PngDecoder.Instance;
+            }
+            else if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+            {
+                decoder = GifDecoder.Instance;
+            }
+            else
+            {
+                decoder = JpegDecoder.Instance;
+            }
+            var options = name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase)
+                ? new DecoderOptions { MaxFrames = 1 }
+                : new DecoderOptions();
+            var image = ImageFrameDecoder.DecodeFirstFrame(observed, decoder, options, cancellationToken);
+            observed.ThrowIfSourceFailed();
+            cancellationToken.ThrowIfCancellationRequested();
+            var pixels = MemoryMarshal.TryGetArray(image.Pixels, out var buffer)
+                         && buffer.Offset == 0 && buffer.Array is { } owned && buffer.Count == owned.Length
+                ? owned
+                : image.Pixels.ToArray();
+            return new RleConversionResult
+            {
+                Width = image.Width,
+                Height = image.Height,
+                RgbaPixels = pixels
+            };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception error)
+        {
+            try
+            {
+                observed.ThrowIfSourceFailed();
+            }
+            catch (Exception inputFailure)
+            {
+                if (!ReferenceEquals(inputFailure, error))
+                {
+                    inputFailure.Data["BitmapFile.DecodeFailure"] = error;
+                }
+                throw;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return new RleConversionResult
+            {
+                ErrorMessage = $"Failed to decode {Path.GetExtension(name)}: {error.Message}"
+            };
+        }
     }
 
     /// <summary>

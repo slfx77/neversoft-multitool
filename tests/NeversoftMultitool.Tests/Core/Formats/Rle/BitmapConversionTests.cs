@@ -1,8 +1,11 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Rle;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.IO;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Rle;
 
@@ -176,6 +179,353 @@ public sealed class BitmapConversionTests
         Assert.False(Directory.Exists(directory));
     }
 
+    /// <summary>Ordinary conversion uses one bounded original cursor and returns the same real pixels for both source capabilities.</summary>
+    /// <param name="name">The original filename selecting PNG, JPEG or GIF.</param>
+    /// <param name="seekable">Whether the synthetic archive-style source reports its extent.</param>
+    [Theory]
+    [InlineData("colors.png", false)]
+    [InlineData("colors.png", true)]
+    [InlineData("colors.jpg", false)]
+    [InlineData("colors.jpg", true)]
+    [InlineData("colors.jpeg", false)]
+    [InlineData("colors.jpeg", true)]
+    [InlineData("colors.gif", false)]
+    [InlineData("colors.gif", true)]
+    public void Execute_StandardImagesPreservePixelsAndOwnOnlyTheirCursor(string name, bool seekable)
+    {
+        using var scratch = new ScratchDirectory();
+        var encoded = EncodeStandardImage(name);
+        var unchanged = encoded.ToArray();
+        var legacy = BitmapFile.Convert(encoded, name);
+        var input = new BinkProbeTestStream(encoded, encoded.Length, maximumRead: 17, seekable: seekable);
+        using var source = new WavePassThroughTestSource(name, () => input);
+        var output = Path.Combine(scratch.Path, "converted", name + ".png");
+
+        var actual = BitmapConversion.Execute(source, 99, output, TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Decoded.Success, actual.Decoded.ErrorMessage);
+        Assert.Equal((2, 1), (actual.Decoded.Width, actual.Decoded.Height));
+        Assert.Equal(legacy.RgbaPixels, actual.Decoded.RgbaPixels);
+        Assert.Equal(1, actual.LevelsWritten);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.True(input.Closed);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.Equal(encoded.Length, input.BytesRead);
+        Assert.InRange(input.MaximumRequested, 1, 64 * 1024);
+        Assert.Equal(unchanged, encoded);
+        using var png = Image.Load<Rgba32>(output);
+        var pixels = new byte[8];
+        png.CopyPixelDataTo(pixels);
+        Assert.Equal(actual.Decoded.RgbaPixels, pixels);
+        if (name.EndsWith(".png", StringComparison.Ordinal))
+        {
+            Assert.Equal(new byte[] { 17, 34, 51, 32, 68, 85, 102, 160 }, pixels);
+        }
+    }
+
+    /// <summary>Image work starts only after source close and borrows a stable snapshot which retires before return.</summary>
+    [Fact]
+    public void ReadStandardInput_ClosesOriginalBeforeCodecAndRetiresSnapshot()
+    {
+        var encoded = EncodeStandardImage("colors.png");
+        var input = new ObservedReadStream(encoded, afterClose: () => Array.Clear(encoded));
+        var source = new ObservedSource("colors.png", () => input);
+        Stream? borrowed = null;
+
+        var actual = BitmapConversion.ReadStandardInput(source, snapshot =>
+        {
+            Assert.True(input.Disposed);
+            Assert.True(snapshot.CanRead);
+            Assert.Equal(encoded.Length, snapshot.Length);
+            borrowed = snapshot;
+            return BitmapFile.ConvertStandard(snapshot, "colors.png", TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken);
+
+        Assert.True(actual.Success, actual.ErrorMessage);
+        Assert.Equal(new byte[] { 17, 34, 51, 32, 68, 85, 102, 160 }, actual.RgbaPixels);
+        Assert.Equal(1, source.OpenCount);
+        Assert.NotNull(borrowed);
+        Assert.False(borrowed.CanRead);
+        Assert.All(encoded, value => Assert.Equal((byte)0, value));
+    }
+
+    /// <summary>Late original-input faults precede valid or malformed codec classification for seekable and forward-only sources.</summary>
+    /// <param name="validPrefix">Whether the beginning contains a valid PNG which a prefix-only decode could accept.</param>
+    /// <param name="seekable">Whether the source reports its extent.</param>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Execute_CompleteSourceFaultPrecedesCodecResult(bool validPrefix, bool seekable)
+    {
+        using var scratch = new ScratchDirectory();
+        var expected = new IOException("Original suffix read failure.");
+        var prefix = validPrefix ? EncodeStandardImage("colors.png") : "NOPE"u8.ToArray();
+        var input = new BinkProbeTestStream(prefix, 8192, maximumRead: 128, seekable: seekable)
+        {
+            ReadFailure = expected,
+            FailAfterBytes = 6144
+        };
+        using var source = new WavePassThroughTestSource("colors.png", () => input);
+        var directory = Path.Combine(scratch.Path, "not-created");
+
+        var actual = Assert.Throws<IOException>(() => BitmapConversion.Execute(source, null,
+            Path.Combine(directory, "colors.png"), TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.True(input.ReadFailureRaised);
+        Assert.Equal(6144, input.BytesRead);
+        Assert.True(input.Closed);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(directory));
+    }
+
+    /// <summary>An original source-close fault wins before malformed-image classification and before destination creation.</summary>
+    /// <param name="readAlsoFails">Whether a source read also failed, preserving the original using-close precedence.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Execute_OriginalCloseFaultPrecedesCodecAndKeepsPreparationDiagnostic(bool readAlsoFails)
+    {
+        using var scratch = new ScratchDirectory();
+        var expected = new IOException("Original source close failure.");
+        var readFailure = new IOException("Original source read failure.");
+        var input = new BinkProbeTestStream("NOPE"u8.ToArray(), 4)
+        {
+            CloseFailure = expected,
+            ReadFailure = readAlsoFails ? readFailure : null,
+            FailAfterBytes = readAlsoFails ? 0 : long.MaxValue
+        };
+        using var source = new WavePassThroughTestSource("broken.png", () => input);
+        var directory = Path.Combine(scratch.Path, "not-created");
+
+        var actual = Assert.Throws<IOException>(() => BitmapConversion.Execute(source, null,
+            Path.Combine(directory, "broken.png"), TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(directory));
+        if (readAlsoFails)
+        {
+            Assert.Same(readFailure, actual.Data["BitmapConversion.InputPreparationFailure"]);
+        }
+    }
+
+    /// <summary>A source-close primary retains an existing preparation retirement receipt and its actual Shared owner.</summary>
+    /// <remarks>This checks receipt propagation, not a physical temporary-file disposal fault.</remarks>
+    [Fact]
+    public void Execute_CloseFailureRetainsExistingSnapshotRetirementReceipt()
+    {
+        using var scratch = new ScratchDirectory();
+        using var retainedBytes = new MemoryStream(new byte[] { 23 }, writable: false);
+        using var retainedOwner = SeekableInputSnapshot.Create(retainedBytes, 1, TestContext.Current.CancellationToken);
+        var cleanup = new IOException("Existing preparation cleanup receipt.");
+        var preparation = new IOException("Original preparation failure carrying retirement ownership.");
+        preparation.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanup;
+        preparation.Data["SeekableInputSnapshot.InputRetirement"] = retainedOwner;
+        var expected = new IOException("Original source close failure.");
+        var input = new BinkProbeTestStream("NOPE"u8.ToArray(), 4)
+        {
+            ReadFailure = preparation,
+            FailAfterBytes = 0,
+            CloseFailure = expected
+        };
+        using var source = new WavePassThroughTestSource("broken.png", () => input);
+
+        var actual = Assert.Throws<IOException>(() => BitmapConversion.Execute(source, null,
+            Path.Combine(scratch.Path, "not-created", "broken.png"), TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.Same(preparation, actual.Data["BitmapConversion.InputPreparationFailure"]);
+        Assert.Same(cleanup, actual.Data["SeekableInputSnapshot.InputCleanupFailure"]);
+        Assert.Same(retainedOwner, actual.Data["SeekableInputSnapshot.InputRetirement"]);
+        Assert.True(retainedOwner.Stream.CanRead);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.False(Directory.Exists(Path.Combine(scratch.Path, "not-created")));
+    }
+
+    /// <summary>An unreadable source retains the original argument diagnostic before codec or snapshot preparation.</summary>
+    [Fact]
+    public void Decode_UnreadableSourceRetainsOriginalReadabilityGuard()
+    {
+        var input = new BinkProbeTestStream([], 0);
+        input.Dispose();
+        using var source = new WavePassThroughTestSource("empty.png", () => input);
+
+        var actual = Assert.Throws<ArgumentException>(() => BitmapConversion.Decode(source, "empty.png", null,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal("input", actual.ParamName);
+        var expected = Assert.Throws<ArgumentException>(() => SourceFileRead.ReadToEndBytes(input, Array.MaxLength,
+            TestContext.Current.CancellationToken));
+        Assert.Equal(expected.Message, actual.Message);
+        Assert.Equal(0, input.MaximumRequested);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.Equal(1, source.Opens);
+    }
+
+    /// <summary>Seekable truncation and excess bytes are rejected against the captured extent before malformed-image classification.</summary>
+    /// <param name="actualLength">The bytes really supplied independently of the declared thirty-two byte extent.</param>
+    [Theory]
+    [InlineData(16)]
+    [InlineData(33)]
+    public void Decode_SeekableExtentMismatchRetainsOriginalErrorPolicy(int actualLength)
+    {
+        var input = new BinkProbeTestStream("NOPE"u8.ToArray(), 32, actualLength, maximumRead: 7);
+        using var source = new WavePassThroughTestSource("broken.png", () => input);
+
+        var actual = Assert.ThrowsAny<IOException>(() => BitmapConversion.Decode(source, "broken.png", null,
+            TestContext.Current.CancellationToken));
+
+        if (actualLength < 32)
+        {
+            Assert.IsType<EndOfStreamException>(actual);
+            Assert.Equal("The encoded source was truncated while reading.", actual.Message);
+        }
+        else
+        {
+            Assert.Equal("The encoded source changed length while reading.", actual.Message);
+        }
+        Assert.Equal(actualLength, input.BytesRead);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>A changed reported extent at actual EOF still fails before decoder work.</summary>
+    [Fact]
+    public void Decode_ChangedReportedLengthRetainsOriginalErrorPolicy()
+    {
+        var input = new BinkProbeTestStream("NOPE"u8.ToArray(), 32);
+        input.AfterRead = read =>
+        {
+            if (read > 0)
+            {
+                input.ReportedLength = 33;
+            }
+        };
+        using var source = new WavePassThroughTestSource("broken.png", () => input);
+
+        var actual = Assert.Throws<IOException>(() => BitmapConversion.Decode(source, "broken.png", null,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal("The encoded source changed length while reading.", actual.Message);
+        Assert.Equal(32, input.BytesRead);
+        Assert.Equal(1, input.DisposeCount);
+    }
+
+    /// <summary>An over-array-limit declared input is rejected without reading or materializing its sparse payload.</summary>
+    [Fact]
+    public void Decode_ArrayLimitRejectsSparseExtentBeforeReads()
+    {
+        var input = new BinkProbeTestStream([], (long)Array.MaxLength + 1, actualLength: 0);
+        using var source = new WavePassThroughTestSource("large.png", () => input);
+
+        var actual = Assert.Throws<NotSupportedException>(() => BitmapConversion.Decode(source, "large.png", null,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal("The encoded source exceeds the input byte budget.", actual.Message);
+        Assert.Equal(0, input.BytesRead);
+        Assert.Equal(0, input.MaximumRequested);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.Equal(0, source.Reads);
+    }
+
+    /// <summary>Cancellation during snapshot copying preserves the job token and closes only the owned original cursor.</summary>
+    /// <param name="seekable">Whether the source exposes its extent.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Decode_CopyCancellationClosesOriginalCursor(bool seekable)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var encoded = EncodeStandardImage("colors.png");
+        var input = new BinkProbeTestStream(encoded, encoded.Length, seekable: seekable)
+        {
+            AfterRead = _ => cancellation.Cancel()
+        };
+        using var source = new WavePassThroughTestSource("colors.png", () => input);
+
+        var actual = Assert.ThrowsAny<OperationCanceledException>(() =>
+            BitmapConversion.Decode(source, "colors.png", null, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.True(input.BytesRead > 0);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.False(source.Disposed);
+        Assert.Equal(0, source.Reads);
+    }
+
+    /// <summary>A pre-canceled ordinary request creates neither source cursor nor image work.</summary>
+    [Fact]
+    public void Decode_PreCanceledStandardRequestDoesNotOpenSource()
+    {
+        using var source = new WavePassThroughTestSource("colors.png", () =>
+            throw new InvalidOperationException("A canceled image request opened its original source."));
+        var token = new CancellationToken(canceled: true);
+
+        var actual = Assert.Throws<OperationCanceledException>(() =>
+            BitmapConversion.Decode(source, "colors.png", null, token));
+
+        Assert.Equal(token, actual.CancellationToken);
+        Assert.Equal(0, source.Opens);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Callback failure retains its identity after the completed snapshot and original cursor have retired.</summary>
+    [Fact]
+    public void ReadStandardInput_CallbackFailureRetiresOwnedInputs()
+    {
+        var encoded = EncodeStandardImage("colors.png");
+        var input = new BinkProbeTestStream(encoded, encoded.Length);
+        using var source = new WavePassThroughTestSource("colors.png", () => input);
+        var expected = new InvalidDataException("Original image callback failure.");
+        Stream? borrowed = null;
+
+        var actual = Assert.Throws<InvalidDataException>(() => BitmapConversion.ReadStandardInput<RleConversionResult>(source,
+            snapshot =>
+            {
+                Assert.True(input.Closed);
+                borrowed = snapshot;
+                throw expected;
+            }, TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.Equal(1, input.DisposeCount);
+        Assert.NotNull(borrowed);
+        Assert.False(borrowed.CanRead);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Encodes two independently specified partially transparent pixels for actual PNG, JPEG and GIF behavior tests.</summary>
+    /// <param name="name">The extension choosing the fixture's existing ImageSharp encoder.</param>
+    /// <returns>Owned encoded bytes; PNG carries authored resolution metadata as well as exact RGBA pixels.</returns>
+    private static byte[] EncodeStandardImage(string name)
+    {
+        using var image = Image.LoadPixelData<Rgba32>(new byte[] { 17, 34, 51, 32, 68, 85, 102, 160 }, 2, 1);
+        image.Metadata.HorizontalResolution = 137;
+        image.Metadata.VerticalResolution = 151;
+        using var output = new MemoryStream();
+        if (name.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+        {
+            image.SaveAsPng(output);
+        }
+        else if (name.EndsWith(".gif", StringComparison.OrdinalIgnoreCase))
+        {
+            image.SaveAsGif(output);
+        }
+        else
+        {
+            image.SaveAsJpeg(output);
+        }
+        return output.ToArray();
+    }
+
     /// <summary>Builds red, green, blue, and white RGBA5551 pixels with the BMR format's required trailing padding.</summary>
     private static byte[] BuildBmr()
     {
@@ -231,7 +581,11 @@ public sealed class BitmapConversionTests
     }
 
     /// <summary>Tracks cursor reads and disposal, optionally invoking a cancellation callback after a successful read.</summary>
-    private sealed class ObservedReadStream(byte[] data, Action? afterRead = null) : MemoryStream(data, writable: false)
+    /// <param name="data">Original source bytes retained and optionally mutated only when the cursor closes.</param>
+    /// <param name="afterRead">Optional deterministic callback after actual source reads.</param>
+    /// <param name="afterClose">Optional deterministic callback at original source retirement.</param>
+    private sealed class ObservedReadStream(byte[] data, Action? afterRead = null, Action? afterClose = null)
+        : MemoryStream(data, writable: false)
     {
         public int ReadCount { get; private set; }
         public bool Disposed { get; private set; }
@@ -257,7 +611,11 @@ public sealed class BitmapConversionTests
         /// <summary>Records disposal before delegating to the underlying memory stream.</summary>
         protected override void Dispose(bool disposing)
         {
-            Disposed = true;
+            if (disposing && !Disposed)
+            {
+                Disposed = true;
+                afterClose?.Invoke();
+            }
             base.Dispose(disposing);
         }
     }
