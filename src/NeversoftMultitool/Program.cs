@@ -106,7 +106,8 @@ public static class Program
         GbaDhjModelCommand.Create,
         GbaLevelEntitiesCommand.Create,
         NdsTextureCommand.Create,
-        NdsMeshCommand.Create
+        NdsMeshCommand.Create,
+        CapabilitiesCommand.Create
     ];
 
     private static readonly Lazy<HashSet<string>> CliCommandNames = new(static () => CliCommandFactories
@@ -128,19 +129,24 @@ public static class Program
         return RunCli(args);
     }
 
+    /// <summary>Runs one parsed CLI request, keeping executable capability JSON free of the legacy display banner.</summary>
+    /// <param name="args">The original command arguments, including root options and help requests.</param>
+    /// <returns>The selected command or parser exit code, with existing commands retaining their banner.</returns>
     private static int RunCli(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        var parseResult = BuildRootCommand().Parse(args);
 
-        AnsiConsole.Write(
-            new FigletText("Neversoft Multitool")
-                .Color(Color.Green));
-        AnsiConsole.MarkupLine("[grey]Neversoft Game Data Extraction Utilities - CLI Mode[/]");
-        AnsiConsole.WriteLine();
+        if (parseResult.CommandResult.Command.Name != CapabilitiesCommand.CommandName)
+        {
+            AnsiConsole.Write(
+                new FigletText("Neversoft Multitool")
+                    .Color(Color.Green));
+            AnsiConsole.MarkupLine("[grey]Neversoft Game Data Extraction Utilities - CLI Mode[/]");
+            AnsiConsole.WriteLine();
+        }
 
-        var rootCommand = BuildRootCommand();
-
-        return rootCommand.Parse(args).Invoke();
+        return parseResult.Invoke();
     }
 
     internal static RootCommand BuildRootCommand()

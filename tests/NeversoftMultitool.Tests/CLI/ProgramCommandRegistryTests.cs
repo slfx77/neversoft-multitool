@@ -1,5 +1,6 @@
 namespace NeversoftMultitool.Tests.CLI;
 
+/// <summary>Checks the ordered public CLI catalog and Windows dispatch without opening a GUI.</summary>
 public sealed class ProgramCommandRegistryTests
 {
     private static readonly string[] ExpectedCommandNames =
@@ -22,12 +23,17 @@ public sealed class ProgramCommandRegistryTests
         "zodiac-fonts",
         "gbc-bitmaps",
         "gbc-sprites",
+        "gbc-generic-sprites",
         "gbc-sprite-animation",
+        "gbc-sprite-oam",
         "gbc-text",
         "gbc-levels",
+        "gbc-map-copies",
         "gbc-audio-events",
+        "gbc-audio-program",
         "gbc-audio-streams",
         "gbc-collision",
+        "gbc-terrain",
         "thug-sprites",
         "thug-scene",
         "thps4-j2me-sprites",
@@ -80,6 +86,7 @@ public sealed class ProgramCommandRegistryTests
         "ngccol",
         "xbxtex",
         "unpack",
+        "chk-rename",
         "qb",
         "glb-render",
         "glb-gif",
@@ -96,8 +103,10 @@ public sealed class ProgramCommandRegistryTests
         "gba-level-entities",
         "nds-texture",
         "nds-mesh",
+        "capabilities",
     ];
 
+    /// <summary>The existing commands keep their order and names while the capabilities route remains unique and described.</summary>
     [Fact]
     public void BuildRootCommand_RegistersThePinnedPublicCatalogInOrder()
     {
@@ -106,7 +115,7 @@ public sealed class ProgramCommandRegistryTests
             .Select(static command => command.Name)
             .ToArray();
 
-        Assert.Equal(92, actualNames.Length);
+        Assert.Equal(99, actualNames.Length);
         Assert.Equal(ExpectedCommandNames, actualNames);
         Assert.Equal(
             actualNames.Length,
@@ -121,6 +130,7 @@ public sealed class ProgramCommandRegistryTests
         Assert.DoesNotContain("xbxscene", actualNames, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Every catalog name selects CLI mode, retaining root flags and excluding superseded or unknown commands.</summary>
     [Fact]
     public void IsCliMode_RecognizesTheWholeCatalogWithoutWinUi()
     {

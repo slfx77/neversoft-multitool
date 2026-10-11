@@ -38,6 +38,19 @@ builds pass without changed-file findings. This does not qualify stronger native
 or child-process shutdown. Exact Shared pin remains unchanged.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-async-retirement-20261011.json).
 
+The new `capabilities` CLI writes Shared's invariant JSON for NMT's actual
+registered executable video operation and its declared platforms/dependencies.
+It does not probe installed codecs or claim a complete codec catalog. Existing
+routes retain their display banner; capability JSON has none. Borrowed output,
+cancellation and culture invariance pass six focused checks. Portable and Windows
+builds and actual CLI smoke checks pass; the one introduced test finding was
+corrected through a test-only rebuild. Windows root help uses the existing
+`--no-gui --help` route. The registry test retains inherited corrections for six
+already implemented commands, with the new route bringing the count to 99.
+Exact Shared pin remains unchanged; native interaction, clean builds, published
+binaries and the wider program remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-capabilities-20261011.json).
+
 Previous caller checkpoint: Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
 and GUI ADX/uncued KAT export and ADX preparation. Existing operations preserve
 output stems, PCM, errors/skips, source lifetime and cue-aware banks. Physical
