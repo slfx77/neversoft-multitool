@@ -202,6 +202,7 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
                 try { await _world.DisposeAsync(); }
                 catch (Exception error) { failures.Add(error); }
             }
+            RemoveResolvedSourceFailures(failures);
             foreach (var worldSource in failures.Count == 0 ? _worldSources.ToArray() : [])
             {
                 try { await ReleaseWorldSourceAsync(worldSource); }
@@ -224,6 +225,29 @@ internal sealed class MeshConverterTabPreview : IDisposable, IAsyncDisposable
             completion.TrySetResult();
         }
         catch (Exception error) { completion.TrySetException(error); }
+    }
+
+    /// <summary>Removes only resolved typed source failures after every native owner proves complete retirement.</summary>
+    /// <param name="failures">The current attempt's collected failures; unrelated errors remain cleanup blockers.</param>
+    /// <remarks>
+    ///     Shared diagnoses success through the exact claimed input's completed release, without invoking its owner.
+    ///     Removing a settled retirement from tracking never changes the faulted task seen by its original callers.
+    /// </remarks>
+    private void RemoveResolvedSourceFailures(List<Exception> failures)
+    {
+        if (!NativeResourcesRetired)
+        {
+            return;
+        }
+        failures.RemoveAll(NativeSceneView.IsResolvedSourceCleanupFailure);
+        foreach (var retirement in _retirements.ToArray())
+        {
+            if (retirement.IsFaulted && retirement.Exception is { } failure &&
+                NativeSceneView.IsResolvedSourceCleanupFailure(failure))
+            {
+                _retirements.Remove(retirement);
+            }
+        }
     }
 
     /// <summary>Copies the existing compatibility camera with the selected source path.</summary>
