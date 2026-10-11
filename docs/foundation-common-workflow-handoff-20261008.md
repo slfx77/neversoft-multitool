@@ -42,6 +42,23 @@ corpus/platform and release acceptance remain open. Exact Shared runtime and pin
 are unchanged.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-carved-stream-20261011.json).
 
+JAR OpenRead now captures a fully validated member through Shared's bounded
+generated snapshot and the existing owning cursor. One bounded copy/CRC routine
+serves both the retained array API and streaming path, preserving original
+central-directory identity, size limits, extent/CRC errors, filesystem membership,
+serialization and source ownership. All82 affected checks pass,13 new, including
+all11 original JAR regressions and58 buffered/carved/file-stream checks affected
+by the generalized capture factory. Cursors survive source retirement; malformed
+members cannot publish a partial snapshot. A warmed8 MiB member opening allocates
+1,808bytes versus8,389,096 through the retained array API, taking15.500ms versus
+9.443ms. These compare the current two paths, not a frozen pre-change reader;
+temporary disk, complete validation and decoder costs remain. Original extraction,
+public arrays and nested ZIP container buffering remain explicit. Full portable
+928/0 and App-only Windows333/0 introduce no changed-file finding; no gate rerun
+was needed. Native, storage-fault, broader corpus/platform and release acceptance
+stay open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-jar-stream-20261011.json).
+
 The [route disposition](#route-disposition) separates remaining parser/codec/world
 implementation from native acceptance and global quality/platform/licensing work.
 Follow [WORKING-STATE](../../Multitool.Shared/WORKING-STATE.md) for active files.
@@ -104,10 +121,9 @@ issues. Full portable928/0 and App-only Windows333/0 introduce no changed-file
 findings; the unchanged worldzone regression,18 references and exact Shared pin
 remain fixed. No test rerun was needed. Native and release acceptance stay open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-specialized-retained-20261011.json).
-The DS palette and carved-entry common integrations above supersede their earlier
-next-work entries. JAR validated entry streaming is the next identified buffering
-gap; its member limits, central-directory identity, length and CRC checks must
-remain. This candidate has not been claimed or implemented.
+The DS palette, carved-entry and JAR integrations above supersede their earlier
+next-work entries. Public extraction and other legacy eager paths remain explicit
+buffering exceptions; follow the central current matrix for the next claimed work.
 
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.

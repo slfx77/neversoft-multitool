@@ -19,11 +19,25 @@ internal sealed class SnapshotArchiveEntryStream(SeekableInputSnapshot snapshot)
     /// InputCleanupFailure/InputRetirement markers. The caller retains marked prerequisites before its source lease.
     /// </remarks>
     internal static SnapshotArchiveEntryStream CaptureRaw(Stream stored, int storedSize, CancellationToken cancellationToken)
+        => Capture(() => SeekableInputSnapshot.Create(stored, storedSize, cancellationToken), cancellationToken);
+
+    /// <summary>Admits one completed snapshot and preserves failed retirement before transferring its cursor ownership.</summary>
+    /// <param name="capture">The bounded producer that transfers its completed snapshot after successful validation.</param>
+    /// <param name="cancellationToken">The original caller token, checked before production and final admission.</param>
+    /// <returns>The existing independent read-only cursor, owning only the captured snapshot.</returns>
+    /// <exception cref="ArgumentNullException">The producer is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening is canceled with the caller's token.</exception>
+    /// <remarks>Producer failures propagate unchanged, including their existing retirement markers. Failed
+    /// completed-snapshot retirement uses Shared's known markers without replacing the original exception.</remarks>
+    internal static SnapshotArchiveEntryStream Capture(Func<SeekableInputSnapshot> capture,
+        CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(capture);
+        cancellationToken.ThrowIfCancellationRequested();
         SeekableInputSnapshot? snapshot = null;
         try
         {
-            snapshot = SeekableInputSnapshot.Create(stored, storedSize, cancellationToken);
+            snapshot = capture();
             cancellationToken.ThrowIfCancellationRequested();
             return new SnapshotArchiveEntryStream(snapshot);
         }
