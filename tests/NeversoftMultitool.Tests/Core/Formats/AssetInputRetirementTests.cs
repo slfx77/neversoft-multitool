@@ -16,6 +16,22 @@ public sealed class AssetInputRetirementTests
     private static readonly string[] AudioRetirementOrder =
         ["root-input", "nested-input", "root-snapshot", "root-temporary", "nested-snapshot", "nested-temporary"];
 
+    /// <summary>The already failed prepared owner is retried before any source prerequisite is released.</summary>
+    private static readonly string[] _failedPreparedRetryOrder = ["prepared", "prepared"];
+
+    /// <summary>A successful retry finishes the prepared owner before releasing its original source lease.</summary>
+    private static readonly string[] _completedPreparedRetryOrder =
+        ["prepared", "prepared", "prepared", "snapshot", "source"];
+
+    /// <summary>An incomplete asynchronous owner has started without releasing its later snapshot.</summary>
+    private static readonly string[] _pendingAsyncRetirementOrder = ["async-input"];
+
+    /// <summary>The later snapshot and source lease are released only after asynchronous retirement completes.</summary>
+    private static readonly string[] _completedAsyncRetirementOrder = ["async-input", "snapshot", "source"];
+
+    /// <summary>Mixed marker graphs preserve stage order while admitting each synchronous or asynchronous reference once.</summary>
+    private static readonly string[] _mixedRetirementOrder = ["sync-input", "async-input", "async-temporary"];
+
     /// <summary>A failed mesh cursor blocks snapshot and borrowed source retirement until an explicit retry succeeds.</summary>
     [Fact]
     public async Task MeshPrerequisitesRetireBeforeBorrowedSourceLeaseAndResumeAtFailure()
@@ -166,5 +182,137 @@ public sealed class AssetInputRetirementTests
         Assert.Throws<ObjectDisposedException>(() => snapshot.Stream.ReadByte());
         Assert.True(input.CanRead);
         Assert.Same(snapshot, failure.Data["SeekableInputSnapshot.InputRetirement"]);
+    }
+
+    /// <summary>An actual mobile prepared-input owner remains discoverable and blocks its source lease through a failed retry.</summary>
+    [Fact]
+    public async Task AudioProjectionRetainsFailedMediaInputOwnerBeforeBorrowedSourceLease()
+    {
+        var order = new List<string>();
+        var prepared = new AssetInputRetirementFixture("prepared", order, failures: 2);
+        var snapshot = new AssetInputRetirementFixture("snapshot", order);
+        var source = new AssetInputRetirementFixture("source", order);
+        await using var sourceOwner = new MediaInputOwner(new ExploreArchiveOwner(source));
+        var sourceLease = sourceOwner.AcquireLease();
+        await sourceOwner.DisposeAsync();
+        await using var preparedOwner = new MediaInputOwner(
+            new ExploreArchiveOwner(prepared), new ExploreArchiveOwner(snapshot));
+        var failure = await Assert.ThrowsAsync<IOException>(async () => await preparedOwner.DisposeAsync());
+        failure.Data["SeekableInputSnapshot.InputRetirement"] = preparedOwner;
+
+        var retirement = AudioSourceInput.GetRetirement(failure);
+
+        Assert.NotNull(retirement);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(failure));
+        Assert.Same(retirement, failure.Data[AudioSourceInput.RetirementDataKey]);
+        Assert.Same(preparedOwner, failure.Data["SeekableInputSnapshot.InputRetirement"]);
+        Assert.Equal(1, prepared.Attempts);
+        Assert.Equal(0, snapshot.Attempts);
+        Assert.Equal(0, source.Attempts);
+        await using var owner = new MediaInputOwner(retirement, sourceLease);
+
+        var retriedFailure = await Assert.ThrowsAsync<IOException>(async () => await owner.DisposeAsync());
+
+        Assert.Same(failure, retriedFailure);
+        Assert.Equal(_failedPreparedRetryOrder, order);
+        Assert.Equal(0, snapshot.Attempts);
+        Assert.Equal(0, source.Attempts);
+        await owner.DisposeAsync();
+        await owner.DisposeAsync();
+
+        Assert.Equal(_completedPreparedRetryOrder, order);
+        Assert.Equal(3, prepared.Attempts);
+        Assert.Equal(1, prepared.SuccessfulDisposals);
+        Assert.Equal(1, snapshot.Attempts);
+        Assert.Equal(1, source.Attempts);
+    }
+
+    /// <summary>A pending asynchronous marker prevents its later snapshot and source lease from retiring until it completes.</summary>
+    [Fact]
+    public async Task AudioProjectionAwaitsAsyncMarkerBeforeLaterSnapshot()
+    {
+        var order = new List<string>();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var input = new AssetInputAsyncRetirementFixture("async-input", order, completion: release.Task);
+        var snapshot = new AssetInputRetirementFixture("snapshot", order);
+        var source = new AssetInputRetirementFixture("source", order);
+        await using var sourceOwner = new MediaInputOwner(new ExploreArchiveOwner(source));
+        var sourceLease = sourceOwner.AcquireLease();
+        await sourceOwner.DisposeAsync();
+        var failure = new IOException("The asynchronous input is still draining.");
+        failure.Data["AudioSourceInput.InputRetirement"] = input;
+        failure.Data["AudioSourceInput.SnapshotRetirement"] = snapshot;
+        var retirement = AudioSourceInput.GetRetirement(failure);
+        Assert.NotNull(retirement);
+        Assert.Empty(order);
+        await using var owner = new MediaInputOwner(retirement, sourceLease);
+        var attempt = owner.DisposeAsync().AsTask();
+
+        try
+        {
+            await input.Started.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            Assert.False(attempt.IsCompleted);
+            Assert.Equal(_pendingAsyncRetirementOrder, order);
+            Assert.Equal(0, input.SuccessfulDisposals);
+            Assert.Equal(0, snapshot.Attempts);
+            Assert.Equal(0, source.Attempts);
+            release.TrySetResult();
+            await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+            Assert.Equal(_completedAsyncRetirementOrder, order);
+            Assert.Equal(1, input.Attempts);
+            Assert.Equal(1, input.SuccessfulDisposals);
+            Assert.Equal(1, snapshot.Attempts);
+            Assert.Equal(1, source.Attempts);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+    }
+
+    /// <summary>Async singles and lists coexist with sync markers, cached lookups and cyclic failure graphs without double release.</summary>
+    [Fact]
+    public async Task AudioProjectionCachesMixedMarkersAndDeduplicatesAcrossStages()
+    {
+        var order = new List<string>();
+        var input = new AssetInputRetirementFixture("sync-input", order);
+        var asyncInput = new AssetInputAsyncRetirementFixture("async-input", order);
+        var temporary = new AssetInputAsyncRetirementFixture("async-temporary", order);
+        var child = new IOException("Nested input retirement failed.");
+        var preparation = new AggregateException(child, child);
+        var failure = new IOException("Original input retirement failed.");
+        var synchronous = new List<IDisposable> { input };
+        var asynchronous = new List<IAsyncDisposable> { asyncInput };
+        failure.Data["AudioSourceInput.InputRetirement"] = synchronous;
+        failure.Data["AudioSourceInput.InputPreparationFailure"] = preparation;
+        preparation.Data["AudioSourceInput.InputRetirement"] = asynchronous;
+        child.Data["AudioSourceInput.InputRetirement"] = asyncInput;
+        child.Data["AudioSourceInput.InputPreparationFailure"] = failure;
+        failure.Data["AudioSourceInput.SnapshotRetirement"] = input;
+        failure.Data["SeekableInputSnapshot.InputRetirement"] = temporary;
+        preparation.Data["AudioSourceInput.SnapshotRetirement"] = asyncInput;
+        preparation.Data["SeekableInputSnapshot.InputRetirement"] =
+            new List<IAsyncDisposable> { temporary, asyncInput };
+        child.Data["AudioSourceInput.SnapshotRetirement"] = synchronous;
+        child.Data["SeekableInputSnapshot.InputRetirement"] = temporary;
+
+        var retirement = AudioSourceInput.GetRetirement(failure);
+
+        Assert.NotNull(retirement);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(failure));
+        Assert.Same(retirement, failure.Data[AudioSourceInput.RetirementDataKey]);
+        Assert.Empty(order);
+        await retirement.DisposeAsync();
+        await retirement.DisposeAsync();
+
+        Assert.Equal(_mixedRetirementOrder, order);
+        Assert.Equal(1, input.Attempts);
+        Assert.Equal(1, asyncInput.Attempts);
+        Assert.Equal(1, temporary.Attempts);
+        Assert.Same(synchronous, failure.Data["AudioSourceInput.InputRetirement"]);
+        Assert.Same(asynchronous, preparation.Data["AudioSourceInput.InputRetirement"]);
+        Assert.Same(failure, child.Data["AudioSourceInput.InputPreparationFailure"]);
     }
 }
