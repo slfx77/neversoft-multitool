@@ -446,13 +446,17 @@ public sealed partial class VideoConverterTab : UserControl, IDisposable, IAsync
         UpdateUiState();
     }
 
-    /// <summary>Records an explicitly selected output folder independently of later source changes.</summary>
-    /// <param name="sender">The workflow's output picker button.</param>
+    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
+    /// <param name="sender">The output-folder picker button.</param>
     /// <param name="e">The native activation notification.</param>
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (_disposed || _paneStatus is not { } status)
+        {
+            return;
+        }
+        var path = await status.PickFolderAsync();
+        if (path == null || _disposed)
         {
             return;
         }

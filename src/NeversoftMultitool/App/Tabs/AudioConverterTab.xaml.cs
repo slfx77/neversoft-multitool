@@ -952,10 +952,17 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         return separator < 0 ? normalized : normalized[(separator + 1)..];
     }
 
+    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
+    /// <param name="sender">The output-folder picker button.</param>
+    /// <param name="e">The native activation notification.</param>
     private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (path == null)
+        if (_disposed || _paneStatus is not { } status)
+        {
+            return;
+        }
+        var path = await status.PickFolderAsync();
+        if (path == null || _disposed)
         {
             return;
         }
