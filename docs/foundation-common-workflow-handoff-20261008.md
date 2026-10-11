@@ -1,5 +1,21 @@
 # Neversoft common-workflow handoff
 
+**Raw nested archive cursor checkpoint (October 11):** `OpenRead` now uses
+Shared's existing owning disk snapshot for raw buffered entries, preserving
+mutation isolation, occurrences, stored extents and companion precedence.
+The explicit array API and compressed adapters remain. An 8 MiB synthetic entry
+allocated 8,568 managed bytes when opened, versus 8,388,696 for the old clone;
+opening took 13.914 ms versus 3.510 ms. This trades private temporary disk and
+copy/hash latency for bounded managed staging; parent containers remain buffered.
+Full Release portable runtime314/0, App-only Windows334/0 and Tests-only620/0
+pass with zero changed-file findings. All145 affected checks pass, including
+18 new cases and three existing corpus compatibility cases. These are fixed
+Windows-host builds against unchanged qualified project references, not clean
+recursive or Linux acceptance. Exact clean `7f043f9a` and Shared runtime stay.
+Native, storage-fault, global-memory, platform, quality and release acceptance
+remain open. [Contract](formats/buffered-archive-streams.md),
+[evidence](../../Multitool.Shared/docs/validation/nmt-buffer-raw-snapshot-20261011.json).
+
 **Mesh failed-input retirement checkpoint (October 11):** Preview workers,
 thumbnails and Models/Levels batch, PNG and GIF exports retain marked preparation
 prerequisites before the original source lease. The common application projector

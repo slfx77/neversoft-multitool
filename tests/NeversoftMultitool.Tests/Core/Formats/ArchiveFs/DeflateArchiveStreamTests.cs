@@ -195,7 +195,7 @@ public sealed class DeflateArchiveStreamTests
 
     /// <summary>STORE entries preserve stored-size rules and buffered copy ownership rather than being routed through DEFLATE.</summary>
     /// <param name="type">The archive type with an unchanged STORE route.</param>
-    /// <param name="buffered">Whether to exercise the existing copied memory fallback.</param>
+    /// <param name="buffered">Whether to exercise the independently captured raw snapshot instead of a file range.</param>
     [Theory]
     [InlineData(ArchiveAssetType.Zip, false)]
     [InlineData(ArchiveAssetType.Dtrz, false)]
@@ -214,12 +214,12 @@ public sealed class DeflateArchiveStreamTests
         independent[0] = 0;
         await using (var cursor = archive.OpenRead(entry, token))
         {
-            Assert.False(cursor is SnapshotArchiveEntryStream);
+            Assert.Equal(buffered, cursor is SnapshotArchiveEntryStream);
             Assert.False(cursor.CanWrite);
             Assert.Equal((long)expected.Length, cursor.Length);
             if (buffered)
             {
-                Assert.IsType<MemoryStream>(cursor);
+                Assert.IsType<SnapshotArchiveEntryStream>(cursor);
                 carrier[2] = 0;
             }
             var actual = new byte[expected.Length];
