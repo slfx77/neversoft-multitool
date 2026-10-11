@@ -574,7 +574,7 @@ internal static partial class AudioConverterTabOperations
         }).ToList();
     }
 
-    /// <summary>Preserves GUI-specific bank/catalog interpretation and delegates common audio execution.</summary>
+    /// <summary>Preserves GUI bank/catalog interpretation and delegates ADX, archived AT3 and uncued KAT sources.</summary>
     /// <param name="entry">The exact parent row whose source is retained by the conversion controller.</param>
     /// <param name="outputDir">The preflighted batch destination.</param>
     /// <param name="vabSampleRate">The VAB-only rate; zero keeps automatic tone-table interpretation.</param>
@@ -597,8 +597,9 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
-        if ((entry.AudioFormat is "ADX" or "AT3" || entry.AudioFormat == "KAT" && entry.CueSheets.Count == 0)
-            && source.FileSystemPath is null)
+        // Physical AT3 retains complete preparation: its path decoder's short fallback probe can miss later RIFF chunks.
+        if (entry.AudioFormat == "ADX" || entry.AudioFormat == "AT3" && source.FileSystemPath is null
+            || entry.AudioFormat == "KAT" && entry.CueSheets.Count == 0)
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -636,7 +637,7 @@ internal static partial class AudioConverterTabOperations
     /// <param name="outputStem">The caller's explicit stem.</param>
     /// <param name="sampleRate">An effective rate supplied only by the VAB workflow; other routes keep zero.</param>
     /// <param name="midiOptions">The captured MIDI options.</param>
-    /// <param name="payload">Already-read bytes, preserving the GUI's existing byte/companion route.</param>
+    /// <param name="payload">Required prepared bytes for existing byte/companion routes; null delegates source preparation.</param>
     /// <param name="cancellationToken">The existing conversion or preview token.</param>
     /// <returns>The common synchronous execution result, with its exceptions left to the existing caller.</returns>
     private static AudioConvertResult ConvertResolved(AudioFileEntry entry, string outputDirectory, string outputStem,
@@ -830,11 +831,12 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // WAVE, WMA, VID and archived ADX/AT3/DEE/SMO preparation use the same source operations as export.
+        // WAVE, WMA, VID and ADX use source operations; AT3/DEE/SMO keep their archived preparation routes.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
-            || parent.Source.FileSystemPath is null && parent.AudioFormat is "ADX" or "AT3" or "DEE" or "SMO"
+            || parent.AudioFormat == "ADX"
+            || parent.Source.FileSystemPath is null && parent.AudioFormat is "AT3" or "DEE" or "SMO"
             ? null
             : parent.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
