@@ -6,7 +6,7 @@
   xmlns:loc="using:NeversoftMultitool"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:local="using:NeversoftMultitool"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls"
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
@@ -30,141 +30,121 @@
       </StackPanel>
     </Grid>
 
-    <!-- Main content: file list | node list | detail panel -->
-    <Grid Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1*" MinWidth="200" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition Width="1*" MinWidth="200" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition Width="1.2*" MinWidth="260" />
-      </Grid.ColumnDefinitions>
+    <!-- Shared retained file browser, non-collapsible node list and structured details. -->
+    <layout:BrowserWorkspace x:Name="ScriptsWorkspace" Grid.Row="1" HasCollapsiblePreview="False"
+        InitialBrowserWidth="1*" BrowserMinimumWidth="200"
+        InitialPreviewWidth="1*" PreviewMinimumWidth="200"
+        InitialInspectorWidth="1.2*" InspectorMinimumWidth="260"
+        BrowserSplitterAutomationId="ScriptDecompilerTab.PaneSplitter1"
+        InspectorSplitterAutomationId="ScriptDecompilerTab.PaneSplitter2">
+      <layout:BrowserWorkspace.BrowserHeader>
+        <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar"
+            Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
+            AutomationProperties.AutomationId="Scripts.FileSearchToolbar" />
+      </layout:BrowserWorkspace.BrowserHeader>
+      <layout:BrowserWorkspace.BrowserContent>
+        <Grid>
+          <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
+            <Grid x:Name="FileTableHost" VerticalAlignment="Stretch"
+                  local:FileTableBehavior.IsEnabled="True">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
 
-      <controls:GridSplitter
-        Grid.Column="1"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="ScriptDecompilerTab.PaneSplitter1" />
-      <controls:GridSplitter
-        Grid.Column="3"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="ScriptDecompilerTab.PaneSplitter2" />
+              <!-- Column headers -->
+              <Grid x:Name="FileColumnHeader" Grid.Row="0"
+                    Style="{StaticResource ColumnHeaderGridStyle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="60" />
+                  <ColumnDefinition Width="60" />
+                  <ColumnDefinition Width="90" />
+                </Grid.ColumnDefinitions>
+                <Button Grid.Column="0"
+                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
+                <Button Grid.Column="1"
+                        HorizontalContentAlignment="Center"
+                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        local:FileTableBehavior.SortProperty="VersionDisplay"  loc:LiveText.Keys="Content=UI.Format" />
+                <Button Grid.Column="2"
+                        HorizontalContentAlignment="Center"
+                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        local:FileTableBehavior.SortProperty="NodeCount"  loc:LiveText.Keys="Content=UI.Items" />
+                <Button Grid.Column="3"
+                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                        local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+              </Grid>
 
-      <!-- File list card -->
-      <Border
-        x:Name="FileListCard"
-        Grid.Column="0"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}"
-        Visibility="Collapsed">
-        <Grid x:Name="FileTableHost" VerticalAlignment="Stretch"
-              local:FileTableBehavior.IsEnabled="True">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar" Grid.Row="0" Margin="8,8,8,0"
-              AutomationProperties.AutomationId="Scripts.FileSearchToolbar" />
-
-          <!-- Column headers -->
-          <Grid x:Name="FileColumnHeader" Grid.Row="1"
-                Style="{StaticResource ColumnHeaderGridStyle}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="60" />
-              <ColumnDefinition Width="60" />
-              <ColumnDefinition Width="90" />
-            </Grid.ColumnDefinitions>
-            <Button Grid.Column="0"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="FileName"  loc:LiveText.Keys="Content=UI.FileName" />
-            <Button Grid.Column="1"
-                    HorizontalContentAlignment="Center"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="VersionDisplay"  loc:LiveText.Keys="Content=UI.Format" />
-            <Button Grid.Column="2"
-                    HorizontalContentAlignment="Center"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="NodeCount"  loc:LiveText.Keys="Content=UI.Items" />
-            <Button Grid.Column="3"
-                    Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                    local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
+              <!-- Files ListView (TrgFileEntry / QbFileEntry share the row shape) -->
+              <ListView
+                x:Name="FilesListView" AutomationProperties.AutomationId="Scripts.Files"
+                Grid.Row="1"
+                SelectionMode="Single"
+                Style="{StaticResource FileListViewStyle}"
+                SelectionChanged="FilesListView_SelectionChanged">
+                <ListView.ItemTemplate>
+                  <DataTemplate>
+                    <Grid Style="{StaticResource ListItemRowGridStyle}"
+                          local:FileTableBehavior.IsRow="True">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="60" />
+                        <ColumnDefinition Width="60" />
+                        <ColumnDefinition Width="90" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock
+                        Grid.Column="0"
+                        VerticalAlignment="Center"
+                        Text="{Binding FileName}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{Binding FilePath}" />
+                      <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Text="{Binding VersionDisplay}" />
+                      <TextBlock
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Text="{Binding NodeCountDisplay}" />
+                      <TextBlock
+                        Grid.Column="3"
+                        VerticalAlignment="Center"
+                        Foreground="{Binding StatusColor}"
+                        Text="{Binding StatusDisplay}"
+                        ToolTipService.ToolTip="{Binding ExportError, Mode=OneWay}"
+                        AutomationProperties.HelpText="{Binding ExportError, Mode=OneWay}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListView.ItemTemplate>
+              </ListView>
+            </Grid>
           </Grid>
 
-          <!-- Files ListView (TrgFileEntry / QbFileEntry share the row shape) -->
-          <ListView
-            x:Name="FilesListView" AutomationProperties.AutomationId="Scripts.Files"
-            Grid.Row="2"
-            SelectionMode="Single"
-            Style="{StaticResource FileListViewStyle}"
-            SelectionChanged="FilesListView_SelectionChanged">
-            <ListView.ItemTemplate>
-              <DataTemplate>
-                <Grid Style="{StaticResource ListItemRowGridStyle}"
-                      local:FileTableBehavior.IsRow="True">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="60" />
-                    <ColumnDefinition Width="60" />
-                    <ColumnDefinition Width="90" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock
-                    Grid.Column="0"
-                    VerticalAlignment="Center"
-                    Text="{Binding FileName}"
-                    TextTrimming="CharacterEllipsis"
-                    ToolTipService.ToolTip="{Binding FilePath}" />
-                  <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    HorizontalAlignment="Center"
-                    Text="{Binding VersionDisplay}" />
-                  <TextBlock
-                    Grid.Column="2"
-                    VerticalAlignment="Center"
-                    HorizontalAlignment="Center"
-                    Text="{Binding NodeCountDisplay}" />
-                  <TextBlock
-                    Grid.Column="3"
-                    VerticalAlignment="Center"
-                    Foreground="{Binding StatusColor}"
-                    Text="{Binding StatusDisplay}"
-                    ToolTipService.ToolTip="{Binding ExportError, Mode=OneWay}"
-                    AutomationProperties.HelpText="{Binding ExportError, Mode=OneWay}" />
-                </Grid>
-              </DataTemplate>
-            </ListView.ItemTemplate>
-          </ListView>
+          <Grid
+            x:Name="EmptyStatePanel"
+            VerticalAlignment="Stretch">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="16">
+              <FontIcon FontSize="64"
+                        Glyph="&#xE943;"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock
+                FontSize="18"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextAlignment="Center"  loc:LiveText.Keys="Text=UI.OpenATrgOrQbFileAnArchiveOrBrowseADirectory" />
+            </StackPanel>
+          </Grid>
         </Grid>
-      </Border>
-
-      <!-- Empty state -->
-      <Border
-        x:Name="EmptyStatePanel"
-        Grid.Column="0"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Spacing="16">
-          <FontIcon FontSize="64"
-                    Glyph="&#xE943;"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-          <TextBlock
-            FontSize="18"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
-          <TextBlock
-            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            TextAlignment="Center"  loc:LiveText.Keys="Text=UI.OpenATrgOrQbFileAnArchiveOrBrowseADirectory" />
-        </StackPanel>
-      </Border>
-
-      <!-- Node list card -->
-      <Border
-        Grid.Column="2"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
         <Grid x:Name="NodeTableHost" VerticalAlignment="Stretch"
               local:FileTableBehavior.IsEnabled="True">
           <Grid.RowDefinitions>
@@ -242,13 +222,8 @@
             TextAlignment="Center"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.SelectAFileToListItsNodes" />
         </Grid>
-      </Border>
-
-      <!-- Detail panel -->
-      <Border
-        Grid.Column="4"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
+      </layout:BrowserWorkspace.PreviewContent>
+      <layout:BrowserWorkspace.InspectorContent>
         <Grid>
           <TextBlock
             x:Name="DetailPlaceholderText" AutomationProperties.AutomationId="Scripts.DetailStatus"
@@ -261,8 +236,8 @@
           <documents:StructuredDetailsView x:Name="DetailsPane"
               Visibility="Collapsed" AutomationProperties.AutomationId="Scripts.Details" />
         </Grid>
-      </Border>
-    </Grid>
+      </layout:BrowserWorkspace.InspectorContent>
+    </layout:BrowserWorkspace>
 
     <!-- The existing exporter owns processing; Shared presents confirmed occurrence counts. -->
     <StackPanel Grid.Row="2" Spacing="4">

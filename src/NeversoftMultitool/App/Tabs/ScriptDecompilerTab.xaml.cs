@@ -48,6 +48,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private long _navigationRevision;
     private readonly List<IListEntry> _parentFiles = [];
     private bool _disposed;
+    private bool _workspaceDisposalAttempted;
+    private Exception? _workspaceDisposalFailure;
     private CancellationTokenSource? _loadCts;
     private int _nodeListRequestId;
     private string _outputDir = string.Empty;
@@ -95,7 +97,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _exportPresentation ??= new NativeExportJobStatus(ExportProgress, ExportStatusText, _paneStatus.Localization);
     }
 
-    /// <summary>Initializes retained shared search controls once using the existing window language owner.</summary>
+    /// <summary>Initializes retained shared layout and search controls using the existing window language owner.</summary>
     /// <param name="localization">The borrowed controller already supplied with the pane's status scope.</param>
     /// <exception cref="InvalidOperationException">Another window attempts to rebind the search controls.</exception>
     private void ConfigureSearch(LocalizationController localization)
@@ -108,6 +110,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             }
             return;
         }
+        ScriptsWorkspace.Initialize(localization, "UI.Files", "UI.Properties", "Scripts");
         FilesSearchToolbar.InitializeSearch(localization);
         NodesSearchToolbar.InitializeSearch(localization);
         _searchLocalization = localization;
@@ -325,6 +328,17 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         catch (Exception error) { failures.Add(error); }
         try { await NodesSearchToolbar.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
+        // Shared closes layout admission before fallible cleanup; retain its first failure on retries.
+        if (!_workspaceDisposalAttempted)
+        {
+            _workspaceDisposalAttempted = true;
+            try { ScriptsWorkspace.Dispose(); }
+            catch (Exception error) { _workspaceDisposalFailure = error; }
+        }
+        if (_workspaceDisposalFailure is { } workspaceFailure)
+        {
+            failures.Add(workspaceFailure);
+        }
         try
         {
             if (!_fileFilterDisposed)
