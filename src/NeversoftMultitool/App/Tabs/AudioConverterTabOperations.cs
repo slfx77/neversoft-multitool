@@ -597,6 +597,12 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
+        if (entry.AudioFormat == "KAT" && entry.CueSheets.Count == 0 && source.FileSystemPath is null)
+        {
+            return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
+                cancellationToken: cancellationToken);
+        }
+
         if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO"
             || source.FileSystemPath is not null
             && entry.AudioFormat is "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
