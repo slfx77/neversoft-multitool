@@ -288,9 +288,9 @@ public sealed class DdxPlacedCompanionTests
         Assert.Equal(["primary", "sample.psx", "sample_o.ddm", "sample.ddx"], source.Reads);
     }
 
-    /// <summary>Ordinary DDM still exposes its original eager, independently owned public native-source dictionary.</summary>
+    /// <summary>Ordinary DDM keeps an independent complete catalog after scoped storage retires, without retaining unused payloads.</summary>
     [Fact]
-    public void OrdinaryDdmKeepsEagerNativeMetadata()
+    public void OrdinaryDdmKeepsIndependentCompleteCatalogMetadata()
     {
         var source = new DdmObservedParserFixtureSource();
         var bytes = DdxRetainedFixture.Build(("first.dds", new byte[] { 5 }), ("unused.dds", new byte[] { 6 }));
@@ -303,10 +303,10 @@ public sealed class DdxPlacedCompanionTests
         });
 
         var native = Assert.IsType<DdmNativeSource>(document.NativeSource);
-        var eager = Assert.IsType<Dictionary<string, byte[]>>(native.DdxTextures);
+        var names = Assert.IsType<string[]>(native.DdxTextureNames);
         Array.Clear(bytes);
-        Assert.Equal(new byte[] { 5 }, eager["first"]);
-        Assert.Equal(new byte[] { 6 }, eager["unused"]);
+        Assert.Equal(["first", "unused"], names);
+        Assert.Empty(document.Textures);
     }
 
     /// <summary>Archive streaming preserves exact local occurrence selection and never takes ownership of the backend.</summary>
