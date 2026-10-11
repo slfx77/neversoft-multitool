@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Qb;
 using NeversoftMultitool.Core.Formats.Script;
@@ -14,6 +15,122 @@ namespace NeversoftMultitool.Tests.Core.Formats.Script;
 /// <summary>Exercises script exports through the same portable operation used by GUI and CLI callers.</summary>
 public sealed class ScriptExportOperationTests
 {
+    /// <summary>The registered item handler exports borrowed parsed sources without reopening their retired originals.</summary>
+    /// <param name="qb">Whether the fixture is QB source rather than TRG JSON.</param>
+    /// <returns>Completion after the exact existing serializer bytes and unchanged source-read count are verified.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Registry_ItemExportsBorrowedParsedSourceWithoutReopening(bool qb)
+    {
+        using var scratch = new ScratchDirectory();
+        var source = new ObservedSource(qb ? "registered.qb" : "registered.trg", qb ? BuildQb() : BuildTrg());
+        var request = new ScriptExportRequest(source, qb ? ScriptAssetKind.Qb : ScriptAssetKind.Trg,
+            Path.Combine(scratch.Path, qb ? "registered.q" : "registered.json"))
+        {
+            ParsedQb = qb ? ScriptAssetParser.ParseQb(source, TestContext.Current.CancellationToken) : null,
+            ParsedTrg = qb ? null : ScriptAssetParser.ParseTrg(source, TestContext.Current.CancellationToken)
+        };
+        var expected = qb ? QbDecompiler.Decompile(request.ParsedQb!) : request.ParsedTrg!.ToJson();
+        source.OnRead = () => throw new ObjectDisposedException("retired original source");
+        var registry = ApplicationOperations.Create();
+
+        var outcome = await registry.ExecuteAsync<ScriptExportRequest, ScriptExportOutcome>(
+            ScriptExportOperations.ExportId, request, TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Success, outcome.ErrorMessage);
+        Assert.Equal(1, source.ReadCount);
+        Assert.Equal(Encoding.UTF8.GetBytes(expected),
+            await File.ReadAllBytesAsync(request.OutputPath, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>The registered batch preserves failure continuation, observer order and unchanged QB/TRG serialization.</summary>
+    /// <returns>Completion after failed prior output and both successful exports have been checked.</returns>
+    [Fact]
+    public async Task Registry_BatchContinuesAfterFailureAndPublishesBeforeOrderedCallbacks()
+    {
+        using var scratch = new ScratchDirectory();
+        var previous = Path.Combine(scratch.Path, "broken.json");
+        await File.WriteAllTextAsync(previous, "preserve prior output", TestContext.Current.CancellationToken);
+        var qb = new ObservedSource("valid.qb", BuildQb());
+        var trg = new ObservedSource("valid.trg", BuildTrg());
+        ScriptExportRequest[] plans =
+        [
+            new(new ObservedSource("broken.trg", "NOPE"u8.ToArray()), ScriptAssetKind.Trg, previous),
+            new(qb, ScriptAssetKind.Qb, Path.Combine(scratch.Path, "valid.q")),
+            new(trg, ScriptAssetKind.Trg, Path.Combine(scratch.Path, "valid.json"))
+        ];
+        var observed = new List<SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>>();
+        var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(plans, completed: item =>
+        {
+            observed.Add(item);
+            if (item.Result.Success)
+            {
+                Assert.True(File.Exists(item.Input.OutputPath));
+            }
+        });
+        var registry = ApplicationOperations.Create();
+
+        var outcomes = await registry.ExecuteAsync<SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>,
+            IReadOnlyList<SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>>>(
+            ScriptExportOperations.BatchId, request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(outcomes, observed);
+        Assert.Equal([0, 1, 2], observed.Select(static item => item.Index).ToArray());
+        Assert.Equal([false, true, true], outcomes.Select(static item => item.Result.Success).ToArray());
+        Assert.Equal("preserve prior output", await File.ReadAllTextAsync(previous, TestContext.Current.CancellationToken));
+        Assert.Equal(1, qb.ReadCount);
+        Assert.Equal(1, trg.ReadCount);
+        var expectedQb = QbDecompiler.Decompile(ScriptAssetParser.ParseQb(
+            new ObservedSource("valid.qb", BuildQb()), TestContext.Current.CancellationToken));
+        var expectedTrg = ScriptAssetParser.ParseTrg(new ObservedSource("valid.trg", BuildTrg()),
+            TestContext.Current.CancellationToken).ToJson();
+        Assert.Equal(Encoding.UTF8.GetBytes(expectedQb),
+            await File.ReadAllBytesAsync(plans[1].OutputPath, TestContext.Current.CancellationToken));
+        Assert.Equal(Encoding.UTF8.GetBytes(expectedTrg),
+            await File.ReadAllBytesAsync(plans[2].OutputPath, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Registered batch cancellation retains the original token and completed output without reading later inputs.</summary>
+    /// <returns>Completion after cancellation, completed bytes and later-source exclusion are verified.</returns>
+    [Fact]
+    public async Task Registry_BatchCancellationPreservesTokenAndCompletedPublication()
+    {
+        using var scratch = new ScratchDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var first = new ObservedSource("first.qb", BuildQb());
+        var later = new ObservedSource("later.trg", BuildTrg());
+        ScriptExportRequest[] plans =
+        [
+            new(first, ScriptAssetKind.Qb, Path.Combine(scratch.Path, "first.q")),
+            new(later, ScriptAssetKind.Trg, Path.Combine(scratch.Path, "later", "later.json"))
+        ];
+        byte[]? published = null;
+        var callbacks = 0;
+        var request = new SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>(plans, completed: item =>
+        {
+            Assert.True(item.Result.Success, item.Result.ErrorMessage);
+            published = File.ReadAllBytes(item.Input.OutputPath);
+            callbacks++;
+            cancellation.Cancel();
+        });
+        var registry = ApplicationOperations.Create();
+
+        var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            registry.ExecuteAsync<SequentialOperationRequest<ScriptExportRequest, ScriptExportOutcome>,
+                IReadOnlyList<SequentialOperationItemResult<ScriptExportRequest, ScriptExportOutcome>>>(
+                ScriptExportOperations.BatchId, request, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(1, callbacks);
+        Assert.NotNull(published);
+        Assert.NotEmpty(published);
+        Assert.Equal(published, await File.ReadAllBytesAsync(plans[0].OutputPath, TestContext.Current.CancellationToken));
+        Assert.Equal(1, first.ReadCount);
+        Assert.Equal(0, later.ReadCount);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(plans[1].OutputPath)));
+    }
+
     /// <summary>Filesystem requests retain basename metadata and produce the original path-based parsers' exact bytes.</summary>
     [Fact]
     public async Task Execute_FilesystemSourcesMatchPathBasedParsersAndWriters()

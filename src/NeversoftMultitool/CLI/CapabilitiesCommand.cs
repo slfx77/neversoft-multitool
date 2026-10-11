@@ -1,5 +1,5 @@
 using System.CommandLine;
-using NeversoftMultitool.Core.Formats.Video;
+using NeversoftMultitool.Core;
 using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.CLI;
@@ -38,7 +38,7 @@ public static class CapabilitiesCommand
     {
         cancellationToken.ThrowIfCancellationRequested();
         var destination = output ?? Console.OpenStandardOutput();
-        await CapabilityReportWriter.WriteAsync(VideoConversionOperations.Create(), destination, cancellationToken)
+        await CapabilityReportWriter.WriteAsync(ApplicationOperations.Create(), destination, cancellationToken)
             .ConfigureAwait(false);
         return 0;
     }

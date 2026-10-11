@@ -14,6 +14,24 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+**Executable script registration (October 11):** `ApplicationOperations` now
+composes the unchanged video registration with `script.export` and
+`script.export.batch`. Existing QB/TRG CLI commands and the retained GUI exporter
+invoke these typed registrations. One existing script handler backs item and
+Shared sequential batch; sources, captured parses, leases, original tokens,
+publication receipts, callbacks and output conventions retain their owners.
+Capability schema/video fields remain unchanged, with two additive managed script
+entries. This is an executable subset, not a complete codec or operation catalog.
+
+All 27 selected checks pass without skips, including four new registered-script
+cases and unchanged QB/TRG compatibility tests. Actual portable runtime/test
+compilation (927/0) and Windows application-only compilation (332/0) have no scoped
+findings. Both CLI payloads preserve root/capability help and the video descriptor
+while reporting the actual script operations. Post-build WinUI review found no
+blocker. Exact Shared `d9f9aec5` stays unchanged; native script export/source
+replacement interaction, conditional audio registration and wider acceptance remain
+open. [Evidence](../../Multitool.Shared/docs/validation/nmt-script-registry-20261011.json).
+
 **Contextual dependency controls (October 11):** NMT adopts exact Shared
 `d9f9aec5`. Its reusable native `WorkflowPathSelector` supplies wrapping path
 status and localized browse/reset controls. Retained native expanders place
@@ -115,7 +133,7 @@ builds pass without changed-file findings. This does not qualify stronger native
 or child-process shutdown. Exact Shared pin remains unchanged.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-async-retirement-20261011.json).
 
-The new `capabilities` CLI writes Shared's invariant JSON for NMT's actual
+Earlier capability checkpoint: the `capabilities` CLI wrote Shared's invariant JSON for NMT's actual
 registered executable video operation and its declared platforms/dependencies.
 It does not probe installed codecs or claim a complete codec catalog. Existing
 routes retain their display banner; capability JSON has none. Borrowed output,
