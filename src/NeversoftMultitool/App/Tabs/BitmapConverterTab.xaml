@@ -9,7 +9,7 @@
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:images="using:Slfx77.Multitool.WinUI.Images"
   xmlns:local="using:NeversoftMultitool"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -31,78 +31,40 @@
       </StackPanel>
     </Grid>
 
-    <!-- Main content: file list + preview -->
-    <Grid Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="1*" MinWidth="200" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition Width="2*" MinWidth="220" />
-      </Grid.ColumnDefinitions>
-
-      <controls:GridSplitter
-        Grid.Column="1"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="BitmapConverterTab.PaneSplitter1" />
-
-      <!-- File list card -->
-      <Border
-        x:Name="FileListCard"
-        Grid.Column="0"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}"
-        Visibility="Collapsed">
-        <Grid RowSpacing="8">
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <browsing:BrowserFilterToolbar x:Name="BitmapSearchToolbar" AutomationProperties.AutomationId="Bitmaps.BrowserToolbar">
-            <browsing:BrowserFilterToolbar.Actions>
-              <StackPanel Orientation="Horizontal" Spacing="4">
-                <Button AutomationProperties.AutomationId="Bitmaps.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
-                  <Button.Flyout>
-                    <MenuFlyout x:Name="BitmapActionsMenu">
-                      <MenuFlyoutItem Click="CheckVisible_Click" AutomationProperties.AutomationId="Bitmaps.CheckVisible"
-                                      loc:LiveText.Keys="Text=BitmapBrowser.CheckVisible" />
-                      <MenuFlyoutItem Click="ClearChecks_Click" AutomationProperties.AutomationId="Bitmaps.ClearChecks"
-                                      loc:LiveText.Keys="Text=TextureBrowser.ClearChecks" />
-                    </MenuFlyout>
-                  </Button.Flyout>
-                </Button>
-                <browsing:ThumbnailCacheControl x:Name="BitmapCacheActions" />
-              </StackPanel>
-            </browsing:BrowserFilterToolbar.Actions>
-          </browsing:BrowserFilterToolbar>
-          <Grid x:Name="BitmapTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
-            <browsing:ThumbnailGallery x:Name="BitmapGallery" AutomationProperties.AutomationId="Bitmaps.Browser">
-              <browsing:ThumbnailGallery.ListHeader>
-                <Grid Style="{StaticResource ColumnHeaderGridStyle}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="0.7*" />
-                    <ColumnDefinition Width="70" />
-                    <ColumnDefinition Width="90" />
-                  </Grid.ColumnDefinitions>
-                  <Button Grid.Column="1" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Bitmaps.SortName"
-                          local:FileTableBehavior.SortProperty="FileName" loc:LiveText.Keys="Content=UI.FileName" />
-                  <Button Grid.Column="2" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Bitmaps.SortFolder"
-                          local:FileTableBehavior.SortProperty="FolderDisplay" loc:LiveText.Keys="Content=UI.Folder" />
-                  <Button Grid.Column="3" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Bitmaps.SortWidth"
-                          local:FileTableBehavior.SortProperty="EffectiveWidth" loc:LiveText.Keys="Content=UI.Width" />
-                  <Button Grid.Column="4" Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          AutomationProperties.AutomationId="Bitmaps.SortStatus"
-                          local:FileTableBehavior.SortProperty="StatusDisplay" loc:LiveText.Keys="Content=UI.Status" />
-                </Grid>
-              </browsing:ThumbnailGallery.ListHeader>
-              <browsing:ThumbnailGallery.ListItemTemplate>
-                <DataTemplate x:DataType="local:BitmapBrowserTile">
-                  <Grid Style="{StaticResource ListItemRowGridStyle}" local:FileTableBehavior.IsRow="True"
-                        ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
-                        AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
+    <!-- Shared retained browser and non-collapsible image preview. -->
+    <layout:BrowserWorkspace x:Name="BitmapWorkspace" Grid.Row="1"
+        HasInspector="False" HasCollapsiblePreview="False"
+        InitialBrowserWidth="1*" BrowserMinimumWidth="200"
+        InitialPreviewWidth="2*" PreviewMinimumWidth="220"
+        BrowserSplitterAutomationId="BitmapConverterTab.PaneSplitter1">
+      <layout:BrowserWorkspace.BrowserHeader>
+        <browsing:BrowserFilterToolbar x:Name="BitmapSearchToolbar"
+                                      Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
+                                      AutomationProperties.AutomationId="Bitmaps.BrowserToolbar">
+          <browsing:BrowserFilterToolbar.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Button AutomationProperties.AutomationId="Bitmaps.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
+                <Button.Flyout>
+                  <MenuFlyout x:Name="BitmapActionsMenu">
+                    <MenuFlyoutItem Click="CheckVisible_Click" AutomationProperties.AutomationId="Bitmaps.CheckVisible"
+                                    loc:LiveText.Keys="Text=BitmapBrowser.CheckVisible" />
+                    <MenuFlyoutItem Click="ClearChecks_Click" AutomationProperties.AutomationId="Bitmaps.ClearChecks"
+                                    loc:LiveText.Keys="Text=TextureBrowser.ClearChecks" />
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+              <browsing:ThumbnailCacheControl x:Name="BitmapCacheActions" />
+            </StackPanel>
+          </browsing:BrowserFilterToolbar.Actions>
+        </browsing:BrowserFilterToolbar>
+      </layout:BrowserWorkspace.BrowserHeader>
+      <layout:BrowserWorkspace.BrowserContent>
+        <Grid>
+          <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
+            <Grid x:Name="BitmapTableHost" local:FileTableBehavior.IsEnabled="True">
+              <browsing:ThumbnailGallery x:Name="BitmapGallery" AutomationProperties.AutomationId="Bitmaps.Browser">
+                <browsing:ThumbnailGallery.ListHeader>
+                  <Grid Style="{StaticResource ColumnHeaderGridStyle}">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="32" />
                       <ColumnDefinition Width="*" />
@@ -110,55 +72,74 @@
                       <ColumnDefinition Width="70" />
                       <ColumnDefinition Width="90" />
                     </Grid.ColumnDefinitions>
-                    <CheckBox Grid.Column="0" MinWidth="0"
-                              sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
-                              Loaded="BitmapCheck_Loaded" Click="BitmapCheck_Click"
-                              AutomationProperties.AutomationId="Bitmaps.ExportCheck"
-                              AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
-                    <TextBlock Grid.Column="1" Text="{x:Bind FileName, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="2" Text="{x:Bind FolderDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="3" Text="{x:Bind WidthDisplay, Mode=OneWay}" />
-                    <TextBlock Grid.Column="4" Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+                    <Button Grid.Column="1" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Bitmaps.SortName"
+                            local:FileTableBehavior.SortProperty="FileName" loc:LiveText.Keys="Content=UI.FileName" />
+                    <Button Grid.Column="2" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Bitmaps.SortFolder"
+                            local:FileTableBehavior.SortProperty="FolderDisplay" loc:LiveText.Keys="Content=UI.Folder" />
+                    <Button Grid.Column="3" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Bitmaps.SortWidth"
+                            local:FileTableBehavior.SortProperty="EffectiveWidth" loc:LiveText.Keys="Content=UI.Width" />
+                    <Button Grid.Column="4" Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                            AutomationProperties.AutomationId="Bitmaps.SortStatus"
+                            local:FileTableBehavior.SortProperty="StatusDisplay" loc:LiveText.Keys="Content=UI.Status" />
                   </Grid>
-                </DataTemplate>
-              </browsing:ThumbnailGallery.ListItemTemplate>
-            </browsing:ThumbnailGallery>
+                </browsing:ThumbnailGallery.ListHeader>
+                <browsing:ThumbnailGallery.ListItemTemplate>
+                  <DataTemplate x:DataType="local:BitmapBrowserTile">
+                    <Grid Style="{StaticResource ListItemRowGridStyle}" local:FileTableBehavior.IsRow="True"
+                          ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="0.7*" />
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="90" />
+                      </Grid.ColumnDefinitions>
+                      <CheckBox Grid.Column="0" MinWidth="0"
+                                sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                                Loaded="BitmapCheck_Loaded" Click="BitmapCheck_Click"
+                                AutomationProperties.AutomationId="Bitmaps.ExportCheck"
+                                AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
+                      <TextBlock Grid.Column="1" Text="{x:Bind FileName, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{x:Bind FolderDisplay, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="3" Text="{x:Bind WidthDisplay, Mode=OneWay}" />
+                      <TextBlock Grid.Column="4" Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+                    </Grid>
+                  </DataTemplate>
+                </browsing:ThumbnailGallery.ListItemTemplate>
+              </browsing:ThumbnailGallery>
+            </Grid>
+          </Grid>
+          <ProgressRing x:Name="ScanProgressRing" Width="48" Height="48"
+                        IsActive="False" Visibility="Collapsed" Canvas.ZIndex="10"
+                        AutomationProperties.AutomationId="Bitmaps.Scanning" />
+
+          <Grid
+            x:Name="EmptyStatePanel"
+            VerticalAlignment="Stretch">
+            <StackPanel HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Spacing="16">
+              <FontIcon FontSize="64"
+                        Glyph="&#xE8B9;"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+              <TextBlock
+                FontSize="18"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                TextAlignment="Center"
+                TextWrapping="Wrap"
+                MaxWidth="420"  loc:LiveText.Keys="Text=UI.SelectAFolderOfRleBmrZlbBmpTgaImgN64FilesOrAGameArchiveWADPREPKRZ64" />
+            </StackPanel>
           </Grid>
         </Grid>
-      </Border>
-      <ProgressRing x:Name="ScanProgressRing" Grid.Column="0" Width="48" Height="48"
-                    IsActive="False" Visibility="Collapsed" Canvas.ZIndex="10"
-                    AutomationProperties.AutomationId="Bitmaps.Scanning" />
-
-      <!-- Empty state -->
-      <Border
-        x:Name="EmptyStatePanel"
-        Grid.Column="0"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
-        <StackPanel HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Spacing="16">
-          <FontIcon FontSize="64"
-                    Glyph="&#xE8B9;"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-          <TextBlock
-            FontSize="18"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextAlignment="Center"  loc:LiveText.Keys="Text=UI.NoFilesLoaded" />
-          <TextBlock
-            Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-            TextAlignment="Center"
-            TextWrapping="Wrap"
-            MaxWidth="420"  loc:LiveText.Keys="Text=UI.SelectAFolderOfRleBmrZlbBmpTgaImgN64FilesOrAGameArchiveWADPREPKRZ64" />
-        </StackPanel>
-      </Border>
-
-      <!-- Preview panel -->
-      <Border
-        Grid.Column="2"
-        VerticalAlignment="Stretch"
-        Style="{StaticResource CardBorderStyle}">
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
         <Grid Margin="4" RowSpacing="8">
           <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -174,8 +155,8 @@
                      TextWrapping="Wrap"
                      TextAlignment="Center" />
         </Grid>
-      </Border>
-    </Grid>
+      </layout:BrowserWorkspace.PreviewContent>
+    </layout:BrowserWorkspace>
 
     <!-- I/O Section -->
     <Grid Grid.Row="3"
