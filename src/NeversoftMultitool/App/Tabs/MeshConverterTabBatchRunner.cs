@@ -81,7 +81,7 @@ internal sealed class MeshConverterTabBatchRunner(
             var outputPlan = entries.Count > 1
                 ? PlanBatchOutputs(entries, MeshBatchOutputNaming.ConversionStem)
                 : null;
-            handler = new MeshConversionBatchOperation(entries.Count, (entryIndex, cancellationToken) =>
+            handler = new MeshConversionBatchOperation(entries.Count, (entryIndex, cancellationToken, onPublished) =>
             {
                 var entry = entries[entryIndex];
                 var planned = outputPlan?[entryIndex];
@@ -99,7 +99,7 @@ internal sealed class MeshConverterTabBatchRunner(
                     includeLevelObjects: includeLevelObjects,
                     xbxSkeletonSelection: skeletons[entry],
                     includeCollisionOverlay: includeCollisionOverlay,
-                    cancellationToken: cancellationToken);
+                    cancellationToken: cancellationToken, onPublished: onPublished);
             }, inputFailure);
             var request = new SequentialOperationRequest<int, MeshConversionItemResult>(
                 Enumerable.Range(0, entries.Count),
@@ -167,15 +167,29 @@ internal sealed class MeshConverterTabBatchRunner(
                 }
             }
 
+            // A later writer failure does not revoke earlier normally returned publications.
+            var retainedOutputs = handler.Results
+                .OfType<SequentialOperationItemResult<int, MeshConversionItemResult>>()
+                .Where(static item => item.Result.Error is not null)
+                .SelectMany(static item => item.Result.OutputPaths)
+                .Select(path => Path.GetRelativePath(outputDir, path)).ToArray();
             if (executionFailure is not null)
             {
                 exportFailure = executionFailure;
-                operation.SetStatusResource("Status.MeshConversionFailed", executionFailure.Message);
+                if (retainedOutputs.Length == 0)
+                {
+                    operation.SetStatusResource("Status.MeshConversionFailed", executionFailure.Message);
+                }
+                else
+                {
+                    operation.SetStatusResource("Status.MeshConversionFailedWithOutputs",
+                        executionFailure.Message, retainedOutputs.Length, string.Join(Environment.NewLine, retainedOutputs));
+                }
             }
             else if (cancelled || token.IsCancellationRequested)
             {
                 exportOutcome = OperationJobOutcome.Canceled;
-                operation.SetStatusResource("Status.MeshConversionCanceled");
+                SetConversionCanceledStatus(operation, retainedOutputs);
             }
             else
             {
@@ -187,16 +201,20 @@ internal sealed class MeshConverterTabBatchRunner(
                 var totalTriangles = successful.Aggregate(0, static (sum, item) => unchecked(sum + item.Result.Triangles));
                 var firstError = completed.FirstOrDefault(static item => item.Result.Error is not null)?.Result.Error?.Message;
 
-                var statusKey = firstError is null
-                    ? "Status.MeshConversionCompleted"
-                    : "Status.MeshConversionCompletedWithError";
+                var statusKey = "Status.MeshConversionCompleted";
+                if (firstError is not null)
+                {
+                    statusKey = retainedOutputs.Length == 0 ? "Status.MeshConversionCompletedWithError"
+                        : "Status.MeshConversionCompletedWithErrorAndOutputs";
+                }
 
                 exportOutcome = OperationJobOutcome.Completed;
                 if (!operation.TrySetSuccessStatusResource(statusKey, successful.Length, totalFiles,
-                        totalTriangles, stopwatch.Elapsed.TotalSeconds, firstError))
+                        totalTriangles, stopwatch.Elapsed.TotalSeconds, firstError,
+                        retainedOutputs.Length, string.Join(Environment.NewLine, retainedOutputs)))
                 {
                     exportOutcome = OperationJobOutcome.Canceled;
-                    operation.SetStatusResource("Status.MeshConversionCanceled");
+                    SetConversionCanceledStatus(operation, retainedOutputs);
                 }
             }
         }
@@ -230,6 +248,23 @@ internal sealed class MeshConverterTabBatchRunner(
         {
             // Cleanup has finished; preserve the original failure type and stack without throwing from finally.
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(propagatedFailure);
+        }
+    }
+
+    /// <summary>Reports cancellation while retaining the exact relative paths confirmed before a later writer stopped.</summary>
+    /// <param name="operation">The original window operation and its live localized status authority.</param>
+    /// <param name="outputs">Confirmed paths from incomplete items; no model or source payload is retained.</param>
+    private static void SetConversionCanceledStatus(MeshConverterTabOperationCoordinator.Operation operation,
+        string[] outputs)
+    {
+        if (outputs.Length == 0)
+        {
+            operation.SetStatusResource("Status.MeshConversionCanceled");
+        }
+        else
+        {
+            operation.SetStatusResource("Status.MeshConversionCanceledWithOutputs",
+                outputs.Length, string.Join(Environment.NewLine, outputs));
         }
     }
 

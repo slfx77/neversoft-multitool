@@ -257,6 +257,169 @@ public sealed class MeshConversionBatchOperationTests
         Assert.Null(Assert.Single(adapter.Results));
     }
 
+    /// <summary>A later writer failure keeps the first confirmed path and original error while subsequent items still run.</summary>
+    /// <returns>Completion after shared sequencing drains and the mutable writer result has been changed.</returns>
+    [Fact]
+    public async Task PartialWriterFailureRetainsIndependentPathsAndContinues()
+    {
+        var failure = new IOException("The second writer failed after GLB publication.");
+        var paths = new List<string> { "first.glb" };
+        var calls = new List<int>();
+        var captured = new List<Exception>();
+        var adapter = new MeshConversionBatchOperation(TwoIndices.Length, (index, token, published) =>
+        {
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            calls.Add(index);
+            if (index == 0)
+            {
+                published(new MeshExportResult { OutputPaths = paths, Triangles = 42 });
+                paths[0] = "never-published.blend";
+                throw failure;
+            }
+            return Export(9);
+        }, captured.Add);
+
+        var results = await new SequentialOperation<int, MeshConversionItemResult>(adapter).ExecuteAsync(
+            new SequentialOperationRequest<int, MeshConversionItemResult>(TwoIndices),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(TwoIndices, calls);
+        Assert.Same(failure, Assert.Single(captured));
+        AssertRetainedResult(adapter, 0, 0, failure);
+        Assert.Equal("first.glb", Assert.Single(results[0].Result.OutputPaths));
+        AssertRetainedResult(adapter, 1, 9);
+        Assert.Equal("mesh.glb", Assert.Single(results[1].Result.OutputPaths));
+        Assert.Same(results[0].Result, adapter.Results[0]!.Result);
+        var snapshot = Assert.IsAssignableFrom<IList<string>>(results[0].Result.OutputPaths);
+        Assert.True(snapshot.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => snapshot[0] = "caller-mutation.glb");
+    }
+
+    /// <summary>Active cancellation preserves only confirmed current-item paths and leaves later occurrences unstarted.</summary>
+    /// <returns>Completion after the original cancellation propagates through shared sequencing.</returns>
+    [Fact]
+    public async Task PartialWriterCancellationRetainsCurrentSlotAndOriginalException()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var failure = new OperationCanceledException("Canceled after first writer publication.", cancellation.Token);
+        var calls = new List<int>();
+        var captured = new List<Exception>();
+        var completed = new List<SequentialOperationItemResult<int, MeshConversionItemResult>>();
+        var adapter = new MeshConversionBatchOperation(ThreeIndices.Length, (index, token, published) =>
+        {
+            Assert.Equal(cancellation.Token, token);
+            calls.Add(index);
+            if (index == 1)
+            {
+                published(new MeshExportResult { OutputPaths = ["partial.glb"], Triangles = 70 });
+                cancellation.Cancel(); // The exporter boundary is synchronous and cancels on this same stack.
+                throw failure;
+            }
+            return Export(3);
+        }, captured.Add);
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new SequentialOperation<int, MeshConversionItemResult>(adapter).ExecuteAsync(
+                new SequentialOperationRequest<int, MeshConversionItemResult>(ThreeIndices, completed: completed.Add),
+                cancellationToken: cancellation.Token));
+
+        Assert.Same(failure, error);
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Equal(TwoIndices, calls);
+        Assert.Same(failure, Assert.Single(captured));
+        Assert.Equal(0, Assert.Single(completed).Index);
+        AssertRetainedResult(adapter, 0, 3);
+        AssertRetainedResult(adapter, 1, 0, failure);
+        Assert.Equal("partial.glb", Assert.Single(adapter.Results[1]!.Result.OutputPaths));
+        Assert.Null(adapter.Results[2]);
+    }
+
+    /// <summary>A failed input-retirement observer cannot discard an already published path or replace its retained writer error.</summary>
+    /// <returns>Completion after the original capture error propagates while the current receipt remains available.</returns>
+    [Fact]
+    public async Task InputFailureObserverErrorPreservesPartialReceiptBeforePropagation()
+    {
+        var writerFailure = new IOException("Second writer failed after publication.");
+        var captureFailure = new InvalidOperationException("Input-retirement capture failed.");
+        var calls = new List<int>();
+        var adapter = new MeshConversionBatchOperation(TwoIndices.Length, (index, _, published) =>
+        {
+            calls.Add(index);
+            published(new MeshExportResult { OutputPaths = ["confirmed.glb"], Triangles = 19 });
+            throw writerFailure;
+        }, error =>
+        {
+            Assert.Same(writerFailure, error);
+            throw captureFailure;
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new SequentialOperation<int, MeshConversionItemResult>(adapter).ExecuteAsync(
+                new SequentialOperationRequest<int, MeshConversionItemResult>(TwoIndices),
+                cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Same(captureFailure, error);
+        Assert.Equal(0, Assert.Single(calls));
+        AssertRetainedResult(adapter, 0, 0, writerFailure);
+        Assert.Equal("confirmed.glb", Assert.Single(adapter.Results[0]!.Result.OutputPaths));
+        Assert.Null(adapter.Results[1]);
+    }
+
+    /// <summary>Normal writer returns retain immutable paths, including a return immediately after the job is canceled.</summary>
+    /// <param name="cancelAfterWrite">Cancels the job before returning the already confirmed combined writer result.</param>
+    /// <returns>Completion after normal execution or shared post-handler cancellation, with independent result snapshots.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReturnedPublicationsRemainIndependentAfterWriterMutation(bool cancelAfterWrite)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var observedPaths = new List<string> { "first.glb" };
+        var returnedPaths = new List<string> { "first.glb", "second.blend" };
+        var calls = new List<int>();
+        var adapter = new MeshConversionBatchOperation(TwoIndices.Length, (index, _, published) =>
+        {
+            calls.Add(index);
+            if (index != 0)
+            {
+                return Export(4);
+            }
+            published(new MeshExportResult { OutputPaths = observedPaths, Triangles = 11 });
+            observedPaths[0] = "changed-observer.glb";
+            if (cancelAfterWrite)
+            {
+                cancellation.Cancel(); // The synchronous writer has already confirmed its outputs.
+            }
+            return new MeshExportResult { OutputPaths = returnedPaths, Triangles = 12 };
+        });
+        var action = new SequentialOperation<int, MeshConversionItemResult>(adapter).ExecuteAsync(
+            new SequentialOperationRequest<int, MeshConversionItemResult>(TwoIndices),
+            cancellationToken: cancellation.Token);
+        if (cancelAfterWrite)
+        {
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => action);
+            Assert.Equal(cancellation.Token, error.CancellationToken);
+            Assert.Equal(0, Assert.Single(calls));
+            Assert.Null(adapter.Results[1]);
+        }
+        else
+        {
+            Assert.Equal(2, (await action).Count);
+            Assert.Equal(TwoIndices, calls);
+        }
+        returnedPaths.Clear();
+        observedPaths.Clear();
+
+        AssertRetainedResult(adapter, 0, 12);
+        var retained = adapter.Results[0]!.Result.OutputPaths;
+        Assert.Equal(2, retained.Count);
+        Assert.Equal("first.glb", retained[0]);
+        Assert.Equal("second.blend", retained[1]);
+        var snapshot = Assert.IsAssignableFrom<IList<string>>(retained);
+        Assert.True(snapshot.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => snapshot.Add("caller-mutation.glb"));
+    }
+
     /// <summary>Creates synthetic successful output with the same name for every input occurrence.</summary>
     private static MeshExportResult Export(int triangles)
     {

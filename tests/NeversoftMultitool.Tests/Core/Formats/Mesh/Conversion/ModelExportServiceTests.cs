@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using SixLabors.ImageSharp;
@@ -7,8 +9,14 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
-public sealed class ModelExportServiceTests
+/// <summary>Checks actual model outputs and confirmed writer boundaries without changing the production writer policy.</summary>
+/// <param name="paths">The existing repository test-output locations.</param>
+/// <param name="testOutput">Receives compact actual Khronos validation results.</param>
+public sealed class ModelExportServiceTests(TestPaths paths, ITestOutputHelper testOutput)
 {
+    private const string PublicationDirectoryPrefix = "model-export-publication-";
+    private static readonly string[] PublicationOrder = ["glb-returned", "glb-observed", "blend-started", "blend-observed"];
+
     [Fact]
     public void Export_Glb_WritesSyntheticTriangle()
     {
@@ -395,6 +403,315 @@ public sealed class ModelExportServiceTests
         Assert.Equal(9f, reader.ReadSingle());
         Assert.Equal(64f, reader.ReadSingle());
         Assert.Equal(128f, reader.ReadSingle());
+    }
+
+    /// <summary>A real completed GLB is observed before a second writer fails with its original I/O or cancellation error.</summary>
+    /// <param name="cancelSecondWriter">Whether the second writer cancels the active token instead of failing with I/O.</param>
+    /// <returns>Completion after independently reading and validating the retained first publication.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExportBothObservesRealGlbBeforeOriginalSecondWriterFailure(bool cancelSecondWriter)
+    {
+        var validator = RequireValidator();
+        var directory = CreatePublicationDirectory();
+        var output = Path.Combine(directory, "triangle.glb");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Exception expected = cancelSecondWriter
+            ? new OperationCanceledException("Second writer canceled after GLB publication.", cancellation.Token)
+            : new IOException("Second writer failed after GLB publication.");
+        var publications = new List<MeshExportResult>();
+        var document = CreateTriangleDocument();
+        var request = new MeshExportRequest
+        {
+            OutputDirectory = directory,
+            Format = MeshOutputFormat.Both,
+            CancellationToken = cancellation.Token
+        };
+        var blend = new ModelExportTestExporter((actualDocument, actualRequest) =>
+        {
+            Assert.Same(document, actualDocument);
+            Assert.Same(request, actualRequest);
+            Assert.Equal(output, Assert.Single(Assert.Single(publications).OutputPaths));
+            Assert.True(File.Exists(output));
+            if (cancelSecondWriter)
+            {
+                cancellation.Cancel(); // The borrowed writer is synchronous and cancels on its own stack.
+            }
+            throw expected;
+        });
+        try
+        {
+            var failure = Record.Exception(() => ModelExportService.Export(document, request,
+                publications.Add, new GltfModelExporter(), blend));
+
+            Assert.Same(expected, failure);
+            if (cancelSecondWriter)
+            {
+                Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(failure).CancellationToken);
+            }
+            var publication = Assert.Single(publications);
+            Assert.Equal(output, Assert.Single(publication.OutputPaths));
+            Assert.Equal(1, publication.Triangles);
+            Assert.Equal(1, publication.MaterialCount);
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            AssertPublishedTriangle(output);
+            await AssertKhronosCleanAsync(validator, output);
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, output);
+        }
+    }
+
+    /// <summary>Successful writers are observed in original order and retain the existing Both merge and maximum-count policy.</summary>
+    /// <returns>Completion after validating the real first GLB; the second writer is a borrowed result fixture, not Blender.</returns>
+    [Fact]
+    public async Task ExportBothObservesEachNormalReturnAndPreservesMergedResult()
+    {
+        var validator = RequireValidator();
+        var directory = CreatePublicationDirectory();
+        var output = Path.Combine(directory, "triangle.glb");
+        var blendPath = Path.Combine(directory, "triangle.blend");
+        var trace = new List<string>();
+        var publications = new List<MeshExportResult>();
+        var blendResult = new MeshExportResult
+        {
+            OutputPaths = [blendPath], Triangles = 7, MaterialCount = 3, TextureCount = 2,
+            Warnings = ["Second writer warning remains unchanged."]
+        };
+        var glb = new ModelExportTestExporter((document, request) =>
+        {
+            var result = new GltfModelExporter().Export(document, request);
+            trace.Add("glb-returned");
+            return result;
+        });
+        var blend = new ModelExportTestExporter((_, _) =>
+        {
+            trace.Add("blend-started");
+            Assert.Equal(output, Assert.Single(Assert.Single(publications).OutputPaths));
+            return blendResult;
+        });
+        try
+        {
+            var result = ModelExportService.Export(CreateTriangleDocument(), new MeshExportRequest
+            {
+                OutputDirectory = directory, Format = MeshOutputFormat.Both,
+                CancellationToken = TestContext.Current.CancellationToken
+            }, publication =>
+            {
+                publications.Add(publication);
+                trace.Add(publications.Count == 1 ? "glb-observed" : "blend-observed");
+            }, glb, blend);
+
+            Assert.Equal(PublicationOrder, trace);
+            Assert.Equal(2, publications.Count);
+            Assert.Same(blendResult, publications[1]);
+            Assert.Equal(2, result.OutputPaths.Count);
+            Assert.Equal(output, result.OutputPaths[0]);
+            Assert.Equal(blendPath, result.OutputPaths[1]);
+            Assert.Equal(7, result.Triangles);
+            Assert.Equal(3, result.MaterialCount);
+            Assert.Equal(2, result.TextureCount);
+            Assert.Equal(publications[0].Warnings.Concat(blendResult.Warnings), result.Warnings);
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            AssertPublishedTriangle(output);
+            await AssertKhronosCleanAsync(validator, output);
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, output);
+        }
+    }
+
+    /// <summary>Invalid output names and a failing first writer produce no publication receipt or second-writer call.</summary>
+    /// <param name="invalidStem">Rejects the path before invoking either exporter.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExportRejectsBeforeAnyPublicationWhenFirstWriterCannotComplete(bool invalidStem)
+    {
+        var directory = CreatePublicationDirectory();
+        var expected = new IOException("First writer did not publish anything.");
+        var firstCalls = 0;
+        var secondCalls = 0;
+        var publications = new List<MeshExportResult>();
+        var glb = new ModelExportTestExporter((_, _) =>
+        {
+            firstCalls++;
+            throw expected;
+        });
+        var blend = new ModelExportTestExporter((_, _) =>
+        {
+            secondCalls++;
+            return MeshExportResult.Empty;
+        });
+        try
+        {
+            var failure = Record.Exception(() => ModelExportService.Export(CreateTriangleDocument(),
+                new MeshExportRequest
+                {
+                    OutputDirectory = directory, OutputStem = invalidStem ? "../escape" : "triangle",
+                    Format = MeshOutputFormat.Both, CancellationToken = TestContext.Current.CancellationToken
+                }, publications.Add, glb, blend));
+
+            if (invalidStem)
+            {
+                Assert.Equal("request", Assert.IsType<ArgumentException>(failure).ParamName);
+            }
+            else
+            {
+                Assert.Same(expected, failure);
+            }
+            Assert.Equal(invalidStem ? 0 : 1, firstCalls);
+            Assert.Equal(0, secondCalls);
+            Assert.Empty(publications);
+            Assert.Empty(Directory.GetFiles(directory));
+        }
+        finally
+        {
+            RemovePublicationOutput(directory);
+        }
+    }
+
+    /// <summary>Reads actual GLB accessors using the existing chunk helper to verify retained geometry independently.</summary>
+    /// <param name="output">The completed first-writer publication.</param>
+    private static void AssertPublishedTriangle(string output)
+    {
+        var (json, bin) = ReadGlbChunks(output);
+        using var gltf = JsonDocument.Parse(json);
+        var root = gltf.RootElement;
+        var primitive = root.GetProperty("meshes")[0].GetProperty("primitives")[0];
+        var positions = primitive.GetProperty("attributes").GetProperty("POSITION").GetInt32();
+        var indices = primitive.GetProperty("indices").GetInt32();
+        Assert.Equal(3, root.GetProperty("accessors")[positions].GetProperty("count").GetInt32());
+        Assert.Equal(3, root.GetProperty("accessors")[indices].GetProperty("count").GetInt32());
+        Assert.NotEmpty(bin);
+    }
+
+    /// <summary>Creates only one unique output directory under the existing repository TestOutput root.</summary>
+    /// <returns>The exact directory owned by the new publication test.</returns>
+    private string CreatePublicationDirectory()
+    {
+        Assert.NotNull(paths.TestOutputDir);
+        var directory = Path.Combine(paths.TestOutputDir, PublicationDirectoryPrefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    /// <summary>Removes only explicitly named test-created outputs and the exact empty owned directory.</summary>
+    /// <param name="directory">The unique TestOutput child created by this test.</param>
+    /// <param name="outputs">Exact publication paths owned by this test, never an original fixture.</param>
+    private void RemovePublicationOutput(string directory, params string[] outputs)
+    {
+        Assert.NotNull(paths.TestOutputDir);
+        var absolute = Path.GetFullPath(directory);
+        Assert.Equal(Path.GetFullPath(paths.TestOutputDir), Path.GetDirectoryName(absolute));
+        Assert.StartsWith(PublicationDirectoryPrefix, Path.GetFileName(absolute));
+        foreach (var output in outputs)
+        {
+            Assert.Equal(absolute, Path.GetDirectoryName(Path.GetFullPath(output)));
+            File.Delete(output);
+        }
+        Directory.Delete(absolute, recursive: false);
+    }
+
+    /// <summary>Requires the existing Windows Khronos tool before admitting a generated-publication validation case.</summary>
+    /// <returns>The exact repository vendor executable, without searching PATH or launching a shell.</returns>
+    private static string RequireValidator()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsWindows(), "The repository Khronos glTF Validator requires Windows.");
+        // TestOutput may resolve to a suite-wide directory; locate the tool from this consumer's built assembly instead.
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            var validator = Path.Combine(directory.FullName, "tools", "vendor", "gltf-validator", "gltf_validator.exe");
+            if (File.Exists(validator))
+            {
+                return validator;
+            }
+        }
+        Assert.Skip("Repository Khronos glTF Validator is not available.");
+        throw new InvalidOperationException("The test should have been skipped before validator admission.");
+    }
+
+    /// <summary>Validates the actual GLB with a bounded hidden child and records its zero-issue result.</summary>
+    /// <param name="validator">The existing repository Khronos executable.</param>
+    /// <param name="path">The actual writer output, retained until validation and stream drainage finish.</param>
+    /// <returns>Completion after exit zero with zero errors and zero warnings.</returns>
+    private async Task AssertKhronosCleanAsync(string validator, string path)
+    {
+        var start = new ProcessStartInfo
+        {
+            FileName = validator,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.ArgumentList.Add("-o");
+        start.ArgumentList.Add("--no-write-timestamp");
+        start.ArgumentList.Add(path);
+        using var process = Process.Start(start);
+        Assert.NotNull(process);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        var stdout = ReadBoundedAsync(process.StandardOutput, 256 * 1024, deadline.Token);
+        var stderr = ReadBoundedAsync(process.StandardError, 16 * 1024, deadline.Token);
+        try
+        {
+            await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token));
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                try { process.Kill(); }
+                catch (InvalidOperationException) when (process.HasExited)
+                {
+                    // The owned validator completed between the exit check and the kill request.
+                }
+                using var retirementDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await process.WaitForExitAsync(retirementDeadline.Token);
+            }
+        }
+        var standardOutput = await stdout;
+        var standardError = await stderr;
+        Assert.True(process.ExitCode == 0,
+            $"Khronos glTF Validator exit {process.ExitCode}: {standardError}{standardOutput}");
+        using var report = JsonDocument.Parse(standardOutput);
+        var issues = report.RootElement.GetProperty("issues");
+        var errors = issues.GetProperty("numErrors").GetInt32();
+        var warnings = issues.GetProperty("numWarnings").GetInt32();
+        var version = report.RootElement.GetProperty("validatorVersion").GetString();
+        Assert.NotNull(version);
+        testOutput.WriteLine("Khronos {0}: {1}; exit={2}; errors={3}; warnings={4}",
+            version, Path.GetFileName(path),
+            process.ExitCode, errors, warnings);
+        Assert.True(errors == 0 && warnings == 0,
+            $"Khronos glTF Validator reported {errors} errors and {warnings} warnings: {standardOutput}");
+    }
+
+    /// <summary>Drains one redirected pipe with bounded diagnostic memory and the child's cancellation deadline.</summary>
+    /// <param name="reader">The original child-process output stream.</param>
+    /// <param name="maximumCharacters">The maximum retained diagnostic size.</param>
+    /// <param name="token">The bounded deadline linked to the original test cancellation.</param>
+    /// <returns>The complete bounded stream text.</returns>
+    /// <exception cref="InvalidDataException">The tool exceeds its diagnostic limit.</exception>
+    private static async Task<string> ReadBoundedAsync(StreamReader reader, int maximumCharacters,
+        CancellationToken token)
+    {
+        var text = new StringBuilder();
+        var buffer = new char[4096];
+        int count;
+        while ((count = await reader.ReadAsync(buffer.AsMemory(), token)) != 0)
+        {
+            if (count > maximumCharacters - text.Length)
+            {
+                throw new InvalidDataException("Khronos validator diagnostic limit exceeded.");
+            }
+            text.Append(buffer, 0, count);
+        }
+        return text.ToString();
     }
 
     private static ModelDocument CreateTriangleDocument(string name = "triangle")
