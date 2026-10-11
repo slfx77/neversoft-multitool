@@ -1,6 +1,5 @@
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.WinUI.Localization;
-using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.WinUI.Direct3D12;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -51,7 +50,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private bool _previewArchive;
     private ScopedWindowWorkflowServices? _exportStatus;
     private readonly List<Exception> _nonRetryableDisposalFailures = [];
-    private readonly PanelCollapseController _filePanel;
 
     // One scan serves both 3D tabs; this one renders its own slice of it.
     // Levels live in the Levels tab, and the two slices are exact complements,
@@ -131,18 +129,6 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         // Selected here rather than in XAML so SelectionChanged can't fire
         // mid-InitializeComponent against not-yet-created elements.
         PanelSelector.SelectedItem = ExportPanelItem;
-
-        // Retain the file-panel owner so inspection can reveal its exact existing row.
-        _filePanel = new PanelCollapseController(
-            FileListColumn, LeftSplitter, LeftPanelContent, LeftCollapsedStrip,
-            CollapseLeftPanelButton, ExpandLeftPanelButton);
-        _ = new PanelCollapseController(
-            SidePanelColumn, RightSplitter, RightPanelContent, RightCollapsedStrip,
-            CollapseRightPanelButton, ExpandRightPanelButton);
-
-        // Kept alive by its SizeChanged/width-callback subscriptions.
-        _ = new PanelWidthClamp(
-            ContentColumnsGrid, FileListColumn, ViewerColumn, SidePanelColumn);
     }
 
     /// <summary>Borrows the window's bounded thumbnail cache for model artwork.</summary>
@@ -151,8 +137,14 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _browser.ConfigureThumbnailCache(cache);
     }
 
-    /// <summary>Restores browser preferences and borrows the window's live localization.</summary>
-    internal Task InitializeBrowserAsync(LocalizationController localization) => _browser.InitializeAsync(localization);
+    /// <summary>Initializes retained layout and browser preferences with the same borrowed window localization.</summary>
+    /// <param name="localization">The window display owner, retained until this pane is disposed.</param>
+    /// <returns>Completion of the existing browser preference initialization.</returns>
+    internal Task InitializeBrowserAsync(LocalizationController localization)
+    {
+        ModelsWorkspace.Initialize(localization, "UI.Files", "UI.Options", "Models");
+        return _browser.InitializeAsync(localization);
+    }
 
     /// <summary>Updates export availability while retaining the selected preview.</summary>
     private void Browser_ChecksChanged(object? sender, EventArgs args) => UpdateUiState();
@@ -224,7 +216,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         {
             return;
         }
-        _filePanel.SetCollapsed(false);
+        ModelsWorkspace.BrowserPanel.SetCollapsed(false);
         _browser.Reveal(entry);
     }
 
@@ -412,7 +404,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         catch (Exception error) { _previewDisposalFailure = error; }
         try { await _animPanel.DisposeAsync(); }
         catch (Exception error) { _animationDisposalFailure = error; }
-        try { _filePanel.Dispose(); }
+        try { ModelsWorkspace.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }
         catch (Exception error) { failures.Add(error); }

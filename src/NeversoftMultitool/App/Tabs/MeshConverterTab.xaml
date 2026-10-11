@@ -9,7 +9,7 @@
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -31,182 +31,150 @@
       </StackPanel>
     </Grid>
 
-    <!-- Main content: file list | 3D viewer | tabbed panel -->
-    <Grid x:Name="ContentColumnsGrid"
-          Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <!--  Fixed side panels; every extra pixel goes to the 3D preview.
-              PanelWidthClamp shrinks them (file list first) when the window
-              is too narrow to fit everything, so nothing clips offscreen.  -->
-        <ColumnDefinition x:Name="FileListColumn" Width="728" MinWidth="360" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition x:Name="ViewerColumn" Width="*" MinWidth="300" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition x:Name="SidePanelColumn" Width="400" MinWidth="280" />
-      </Grid.ColumnDefinitions>
-
-      <controls:GridSplitter
-        x:Name="LeftSplitter"
-        Grid.Column="1"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="MeshConverterTab.PaneSplitter1" />
-      <controls:GridSplitter
-        x:Name="RightSplitter"
-        Grid.Column="3"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="MeshConverterTab.PaneSplitter2" />
-
-      <!-- Left: file list -->
-      <Grid Grid.Column="0">
-        <Grid x:Name="LeftPanelContent">
-
-          <!-- File list card -->
-          <Border
-            x:Name="FileListCard"
-            VerticalAlignment="Stretch"
-            Style="{StaticResource CardBorderStyle}"
-            Visibility="Collapsed">
-            <Grid RowSpacing="8">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-              </Grid.RowDefinitions>
-              <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar" Margin="0,0,28,0"
-                                               AutomationProperties.AutomationId="Models.BrowserToolbar">
-                <browsing:BrowserFilterToolbar.Actions>
-                  <StackPanel Orientation="Horizontal" Spacing="4">
-                    <Button AutomationProperties.AutomationId="Models.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
-                      <Button.Flyout>
-                        <MenuFlyout>
-                          <MenuFlyoutItem Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Models.CheckVisible"
-                                          loc:LiveText.Keys="Text=UI.SelectAll" />
-                          <MenuFlyoutItem Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Models.ClearVisibleChecks"
-                                          loc:LiveText.Keys="Text=UI.SelectNone" />
-                        </MenuFlyout>
-                      </Button.Flyout>
-                    </Button>
-                    <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" />
-                  </StackPanel>
-                </browsing:BrowserFilterToolbar.Actions>
-              </browsing:BrowserFilterToolbar>
-              <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
-                <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser">
-                  <browsing:ThumbnailGallery.ListHeader>
-              <!-- Column headers -->
-              <Grid Style="{StaticResource ColumnHeaderGridStyle}">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="32" />
-                  <ColumnDefinition Width="*" MinWidth="220" />
-                  <ColumnDefinition Width="100" />
-                  <ColumnDefinition Width="70" />
-                  <ColumnDefinition Width="70" />
-                  <ColumnDefinition Width="80" />
-                  <ColumnDefinition Width="100" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="" />
-                <Button Grid.Column="1"
-                        Margin="8,0,0,0"
-                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        AutomationProperties.AutomationId="Models.SortRelativePath"
-                        local:FileTableBehavior.SortProperty="RelativePath"  loc:LiveText.Keys="Content=UI.FileName" />
-                <Button Grid.Column="2"
-                        HorizontalContentAlignment="Center"
-                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        AutomationProperties.AutomationId="Models.SortFormat"
-                        local:FileTableBehavior.SortProperty="Format"  loc:LiveText.Keys="Content=UI.Format" />
-                <Button Grid.Column="3"
-                        HorizontalContentAlignment="Center"
-                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        AutomationProperties.AutomationId="Models.SortObjectCount"
-                        local:FileTableBehavior.SortProperty="ObjectCount"  loc:LiveText.Keys="Content=UI.Objects" />
-                <Button Grid.Column="4"
-                        HorizontalContentAlignment="Center"
-                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        AutomationProperties.AutomationId="Models.SortMeshCount"
-                        local:FileTableBehavior.SortProperty="MeshCount"  loc:LiveText.Keys="Content=Explore.Meshes" />
-                <Button Grid.Column="5"
-                        HorizontalContentAlignment="Center"
-                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        AutomationProperties.AutomationId="Models.SortTriangleCount"
-                        local:FileTableBehavior.SortProperty="TriangleCount"  loc:LiveText.Keys="Content=UI.Triangles" />
-                <Button Grid.Column="6"
-                        Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                        AutomationProperties.AutomationId="Models.SortStatus"
-                        local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
-              </Grid>
-
-                  </browsing:ThumbnailGallery.ListHeader>
-                  <browsing:ThumbnailGallery.ListItemTemplate>
-                  <DataTemplate x:DataType="local:MeshBrowserTile">
-                    <Grid Style="{StaticResource ListItemRowGridStyle}"
-                          local:FileTableBehavior.IsRow="True"
-                          ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
-                          AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="32" />
-                        <ColumnDefinition Width="*" MinWidth="220" />
-                        <ColumnDefinition Width="100" />
-                        <ColumnDefinition Width="70" />
-                        <ColumnDefinition Width="70" />
-                        <ColumnDefinition Width="80" />
-                        <ColumnDefinition Width="100" />
-                      </Grid.ColumnDefinitions>
-                      <CheckBox
-                        Grid.Column="0"
-                        VerticalAlignment="Center"
-                        Margin="6,0,0,0"
-                        MinWidth="24"
-                        sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
-                        Loaded="FileCheckbox_Loaded" Click="FileCheckbox_Click"
-                        AutomationProperties.AutomationId="Models.ExportCheck"
-                        AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
-                      <TextBlock
-                        Grid.Column="1"
-                        VerticalAlignment="Center"
-                        Margin="8,0,0,0"
-                        Text="{x:Bind RelativePath, Mode=OneWay}"
-                        TextTrimming="CharacterEllipsis"
-                        ToolTipService.ToolTip="{x:Bind FilePath, Mode=OneWay}" />
-                      <TextBlock
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        TextTrimming="CharacterEllipsis"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        Text="{x:Bind FormatDisplay, Mode=OneWay}" />
-                      <TextBlock
-                        Grid.Column="3"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        Text="{x:Bind ObjectsDisplay, Mode=OneWay}" />
-                      <TextBlock
-                        Grid.Column="4"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        Text="{x:Bind MeshesDisplay, Mode=OneWay}" />
-                      <TextBlock
-                        Grid.Column="5"
-                        VerticalAlignment="Center"
-                        HorizontalAlignment="Center"
-                        Text="{x:Bind TrianglesDisplay, Mode=OneWay}" />
-                      <TextBlock
-                        Grid.Column="6"
-                        VerticalAlignment="Center"
-                        Foreground="{x:Bind StatusColor, Mode=OneWay}"
-                        Text="{x:Bind StatusDisplay, Mode=OneWay}" />
-                    </Grid>
-                  </DataTemplate>
-                  </browsing:ThumbnailGallery.ListItemTemplate>
-                </browsing:ThumbnailGallery>
-              </Grid>
+    <!-- Shared retained file browser, native/compatibility preview and contextual inspector. -->
+    <layout:BrowserWorkspace x:Name="ModelsWorkspace" Grid.Row="1"
+        InitialBrowserWidth="728" BrowserMinimumWidth="360" PreviewMinimumWidth="300"
+        InitialInspectorWidth="400" InspectorMinimumWidth="280"
+        BrowserSplitterAutomationId="MeshConverterTab.PaneSplitter1"
+        InspectorSplitterAutomationId="MeshConverterTab.PaneSplitter2">
+      <layout:BrowserWorkspace.BrowserHeader>
+        <browsing:BrowserFilterToolbar x:Name="FilesSearchToolbar"
+                                         Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="Models.BrowserToolbar">
+          <browsing:BrowserFilterToolbar.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Button AutomationProperties.AutomationId="Models.SelectionActions" loc:LiveText.Keys="Content=UI.Options">
+                <Button.Flyout>
+                  <MenuFlyout>
+                    <MenuFlyoutItem Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Models.CheckVisible"
+                                    loc:LiveText.Keys="Text=UI.SelectAll" />
+                    <MenuFlyoutItem Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Models.ClearVisibleChecks"
+                                    loc:LiveText.Keys="Text=UI.SelectNone" />
+                  </MenuFlyout>
+                </Button.Flyout>
+              </Button>
+              <browsing:ThumbnailCacheControl x:Name="FilesCacheActions" />
+            </StackPanel>
+          </browsing:BrowserFilterToolbar.Actions>
+        </browsing:BrowserFilterToolbar>
+      </layout:BrowserWorkspace.BrowserHeader>
+      <layout:BrowserWorkspace.BrowserContent>
+        <Grid>
+          <Grid x:Name="FileListCard" VerticalAlignment="Stretch" Visibility="Collapsed">
+            <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
+              <browsing:ThumbnailGallery x:Name="FilesGallery" AutomationProperties.AutomationId="Models.Browser">
+                <browsing:ThumbnailGallery.ListHeader>
+            <!-- Column headers -->
+            <Grid Style="{StaticResource ColumnHeaderGridStyle}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="*" MinWidth="220" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="70" />
+                <ColumnDefinition Width="80" />
+                <ColumnDefinition Width="100" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="" />
+              <Button Grid.Column="1"
+                      Margin="8,0,0,0"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      AutomationProperties.AutomationId="Models.SortRelativePath"
+                      local:FileTableBehavior.SortProperty="RelativePath"  loc:LiveText.Keys="Content=UI.FileName" />
+              <Button Grid.Column="2"
+                      HorizontalContentAlignment="Center"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      AutomationProperties.AutomationId="Models.SortFormat"
+                      local:FileTableBehavior.SortProperty="Format"  loc:LiveText.Keys="Content=UI.Format" />
+              <Button Grid.Column="3"
+                      HorizontalContentAlignment="Center"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      AutomationProperties.AutomationId="Models.SortObjectCount"
+                      local:FileTableBehavior.SortProperty="ObjectCount"  loc:LiveText.Keys="Content=UI.Objects" />
+              <Button Grid.Column="4"
+                      HorizontalContentAlignment="Center"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      AutomationProperties.AutomationId="Models.SortMeshCount"
+                      local:FileTableBehavior.SortProperty="MeshCount"  loc:LiveText.Keys="Content=Explore.Meshes" />
+              <Button Grid.Column="5"
+                      HorizontalContentAlignment="Center"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      AutomationProperties.AutomationId="Models.SortTriangleCount"
+                      local:FileTableBehavior.SortProperty="TriangleCount"  loc:LiveText.Keys="Content=UI.Triangles" />
+              <Button Grid.Column="6"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      AutomationProperties.AutomationId="Models.SortStatus"
+                      local:FileTableBehavior.SortProperty="Status"  loc:LiveText.Keys="Content=UI.Status" />
             </Grid>
-          </Border>
 
-          <!-- Empty state when no directory selected -->
-          <Border
+                </browsing:ThumbnailGallery.ListHeader>
+                <browsing:ThumbnailGallery.ListItemTemplate>
+                <DataTemplate x:DataType="local:MeshBrowserTile">
+                  <Grid Style="{StaticResource ListItemRowGridStyle}"
+                        local:FileTableBehavior.IsRow="True"
+                        ToolTipService.ToolTip="{x:Bind PresentationMetadata, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind PresentationMetadata, Mode=OneWay}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="32" />
+                      <ColumnDefinition Width="*" MinWidth="220" />
+                      <ColumnDefinition Width="100" />
+                      <ColumnDefinition Width="70" />
+                      <ColumnDefinition Width="70" />
+                      <ColumnDefinition Width="80" />
+                      <ColumnDefinition Width="100" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Margin="6,0,0,0"
+                      MinWidth="24"
+                      sharedControls:CheckBoxState.Value="{x:Bind ExportCheckState, Mode=OneWay}"
+                      Loaded="FileCheckbox_Loaded" Click="FileCheckbox_Click"
+                      AutomationProperties.AutomationId="Models.ExportCheck"
+                      AutomationProperties.Name="{x:Bind FileName, Mode=OneWay}" />
+                    <TextBlock
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      Margin="8,0,0,0"
+                      Text="{x:Bind RelativePath, Mode=OneWay}"
+                      TextTrimming="CharacterEllipsis"
+                      ToolTipService.ToolTip="{x:Bind FilePath, Mode=OneWay}" />
+                    <TextBlock
+                      Grid.Column="2"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"
+                      TextTrimming="CharacterEllipsis"
+                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                      Text="{x:Bind FormatDisplay, Mode=OneWay}" />
+                    <TextBlock
+                      Grid.Column="3"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"
+                      Text="{x:Bind ObjectsDisplay, Mode=OneWay}" />
+                    <TextBlock
+                      Grid.Column="4"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"
+                      Text="{x:Bind MeshesDisplay, Mode=OneWay}" />
+                    <TextBlock
+                      Grid.Column="5"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Center"
+                      Text="{x:Bind TrianglesDisplay, Mode=OneWay}" />
+                    <TextBlock
+                      Grid.Column="6"
+                      VerticalAlignment="Center"
+                      Foreground="{x:Bind StatusColor, Mode=OneWay}"
+                      Text="{x:Bind StatusDisplay, Mode=OneWay}" />
+                  </Grid>
+                </DataTemplate>
+                </browsing:ThumbnailGallery.ListItemTemplate>
+              </browsing:ThumbnailGallery>
+            </Grid>
+          </Grid>
+          <Grid
             x:Name="EmptyStatePanel"
-            VerticalAlignment="Stretch"
-            Style="{StaticResource CardBorderStyle}">
+            VerticalAlignment="Stretch">
             <StackPanel HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Spacing="16">
@@ -223,568 +191,476 @@
                 TextWrapping="Wrap"
                 MaxWidth="480"  loc:LiveText.Keys="Text=UI.SelectAFolderScannedRecursivelyOrAGameArchiveCompanionFilesDDXPSXTEXSKEA" />
             </StackPanel>
-          </Border>
-
-          <!-- Collapse chevron (overlays the card's top-right corner) -->
-          <Button
-            x:Name="CollapseLeftPanelButton"
-            HorizontalAlignment="Right"
-            VerticalAlignment="Top"
-            Margin="0,10,10,0"
-            Padding="5"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0"
-            Canvas.ZIndex="10" loc:LiveText.Keys="ToolTipService.ToolTip=UI.CollapseTheFileListPanel;AutomationProperties.Name=UI.CollapseFileListPanel" >
-            <FontIcon Glyph="&#xE76B;" FontSize="12" />
-          </Button>
-        </Grid>
-
-        <!-- Collapsed strip: slim card with an expand chevron -->
-        <Border
-          x:Name="LeftCollapsedStrip"
-          Style="{StaticResource CardBorderStyle}"
-          Padding="2"
-          Visibility="Collapsed">
-          <Button
-            x:Name="ExpandLeftPanelButton"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch"
-            VerticalContentAlignment="Top"
-            Padding="4,10"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.ExpandTheFileListPanel;AutomationProperties.Name=UI.ExpandFileListPanel" >
-            <FontIcon Glyph="&#xE76C;" FontSize="12" />
-          </Button>
-        </Border>
-      </Grid>
-
-      <!-- Middle: 3D viewer -->
-      <Grid Grid.Column="2">
-        <Border Style="{StaticResource CardBorderStyle}">
-          <Grid>
-            <local:ModelViewerControl x:Name="ModelViewer" />
-            <native:NativeScenePreview x:Name="NativeModelHost"
-                                      Visibility="Collapsed"
-                                      AutomationProperties.AutomationId="Models.NativePreview" />
-            <ContentControl x:Name="NativePlacedModelHost"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch"
-                            Visibility="Collapsed"
-                            AutomationProperties.AutomationId="Models.NativePlacedPreview" />
           </Grid>
-        </Border>
-      </Grid>
+        </Grid>
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
+        <Grid>
+          <local:ModelViewerControl x:Name="ModelViewer" />
+          <native:NativeScenePreview x:Name="NativeModelHost"
+                                    Visibility="Collapsed"
+                                    AutomationProperties.AutomationId="Models.NativePreview" />
+          <ContentControl x:Name="NativePlacedModelHost"
+                          HorizontalContentAlignment="Stretch"
+                          VerticalContentAlignment="Stretch"
+                          Visibility="Collapsed"
+                          AutomationProperties.AutomationId="Models.NativePlacedPreview" />
+        </Grid>
+      </layout:BrowserWorkspace.PreviewContent>
+      <layout:BrowserWorkspace.InspectorHeader>
+        <SelectorBar x:Name="PanelSelector"
+                     Margin="4,0,4,4"
+                     AutomationProperties.AutomationId="Models.Panels"
+                     loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
+                     SelectionChanged="PanelSelector_SelectionChanged">
+          <SelectorBarItem x:Name="AnimationsPanelItem" Text="Animations" />
+          <SelectorBarItem x:Name="SettingsPanelItem" Text="Display Settings" />
+          <SelectorBarItem x:Name="ExportPanelItem" Text="Batch Export" />
+        </SelectorBar>
+      </layout:BrowserWorkspace.InspectorHeader>
+      <layout:BrowserWorkspace.InspectorContent>
+        <Grid>
 
-      <!-- Right: Animations / Display Settings / Export panes.
-           The SelectorBar's initial selection is set in the constructor —
-           a XAML default would fire SelectionChanged mid-InitializeComponent. -->
-      <Grid Grid.Column="4">
-        <Border x:Name="RightPanelContent"
-                Style="{StaticResource CardBorderStyle}">
-          <Grid>
+          <!-- Animations pane -->
+          <Grid x:Name="AnimationsPane"
+                local:FileTableBehavior.IsEnabled="True"
+                Visibility="Collapsed">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
+              <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Grid.Row="0">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-
-              <SelectorBar x:Name="PanelSelector"
+            <!-- Panel header (left-aligned with the column header below) -->
+            <StackPanel Grid.Row="0"
+                        Padding="8,4,8,8"
+                        Spacing="6">
+              <TextBlock
+                         FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.SurfaceAnimations" />
+              <Grid ColumnSpacing="8"
+                    RowSpacing="4">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Row="0"
                            Grid.Column="0"
-                           Margin="4,0,4,4"
-                           SelectionChanged="PanelSelector_SelectionChanged">
-                <SelectorBarItem x:Name="AnimationsPanelItem" Text="Animations" />
-                <SelectorBarItem x:Name="SettingsPanelItem" Text="Display Settings" />
-                <SelectorBarItem x:Name="ExportPanelItem" Text="Batch Export" />
-              </SelectorBar>
-
-              <!-- Collapse chevron -->
-              <Button
-                x:Name="CollapseRightPanelButton"
-                Grid.Column="1"
-                VerticalAlignment="Top"
-                Margin="4,2,2,0"
-                Padding="5"
-                MinWidth="0"
-                MinHeight="0"
-                Background="Transparent"
-                BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.CollapseTheSidePanel;AutomationProperties.Name=UI.CollapseSidePanel" >
-                <FontIcon Glyph="&#xE76C;" FontSize="12" />
-              </Button>
-            </Grid>
-
-            <Grid Grid.Row="1">
-
-              <!-- Animations pane -->
-              <Grid x:Name="AnimationsPane"
-                    local:FileTableBehavior.IsEnabled="True"
+                           VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.ColorPulses" />
+                <!--  Transparent hosts so the "this model has none" tooltip
+                      still shows while a toggle is disabled (disabled
+                      controls don't hit-test). Disabled until a loaded
+                      model reports the matching surface animation.  -->
+                <Grid x:Name="ColourPulsesToggleHost"
+                      Grid.Row="0"
+                      Grid.Column="1"
+                      Background="Transparent">
+                  <ToggleSwitch x:Name="ColourPulsesToggle"
+                                OffContent="Off"
+                                OnContent="On"
+                                IsOn="True"
+                                IsEnabled="False"
+                                Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.ColorPulses" />
+                </Grid>
+                <TextBlock Grid.Row="1"
+                           Grid.Column="0"
+                           VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.TextureWibbles" />
+                <Grid x:Name="TextureWibblesToggleHost"
+                      Grid.Row="1"
+                      Grid.Column="1"
+                      Background="Transparent">
+                  <ToggleSwitch x:Name="TextureWibblesToggle"
+                                OffContent="Off"
+                                OnContent="On"
+                                IsOn="True"
+                                IsEnabled="False"
+                                Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.TextureWibbles" />
+                </Grid>
+              </Grid>
+              <TextBlock
+                x:Name="AnimDiscoveryStatusText"
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                FontSize="12"
+                TextWrapping="Wrap"  loc:LiveText.Keys="Text=UI.SelectASkinnedCharacterToScanForAnimations" />
+              <Grid x:Name="AnimSourceRigControls"
+                    RowSpacing="4"
+                    ColumnSpacing="4"
                     Visibility="Collapsed">
                 <Grid.RowDefinitions>
                   <RowDefinition Height="Auto" />
                   <RowDefinition Height="Auto" />
-                  <RowDefinition Height="*" />
                   <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-
-                <!-- Panel header (left-aligned with the column header below) -->
-                <StackPanel Grid.Row="0"
-                            Padding="8,4,8,8"
-                            Spacing="6">
-                  <TextBlock
-                             FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.SurfaceAnimations" />
-                  <Grid ColumnSpacing="8"
-                        RowSpacing="4">
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Row="0"
-                               Grid.Column="0"
-                               VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.ColorPulses" />
-                    <!--  Transparent hosts so the "this model has none" tooltip
-                          still shows while a toggle is disabled (disabled
-                          controls don't hit-test). Disabled until a loaded
-                          model reports the matching surface animation.  -->
-                    <Grid x:Name="ColourPulsesToggleHost"
-                          Grid.Row="0"
-                          Grid.Column="1"
-                          Background="Transparent">
-                      <ToggleSwitch x:Name="ColourPulsesToggle"
-                                    OffContent="Off"
-                                    OnContent="On"
-                                    IsOn="True"
-                                    IsEnabled="False"
-                                    Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.ColorPulses" />
-                    </Grid>
-                    <TextBlock Grid.Row="1"
-                               Grid.Column="0"
-                               VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.TextureWibbles" />
-                    <Grid x:Name="TextureWibblesToggleHost"
-                          Grid.Row="1"
-                          Grid.Column="1"
-                          Background="Transparent">
-                      <ToggleSwitch x:Name="TextureWibblesToggle"
-                                    OffContent="Off"
-                                    OnContent="On"
-                                    IsOn="True"
-                                    IsEnabled="False"
-                                    Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.TextureWibbles" />
-                    </Grid>
-                  </Grid>
-                  <TextBlock
-                    x:Name="AnimDiscoveryStatusText"
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                    FontSize="12"
-                    TextWrapping="Wrap"  loc:LiveText.Keys="Text=UI.SelectASkinnedCharacterToScanForAnimations" />
-                  <Grid x:Name="AnimSourceRigControls"
-                        RowSpacing="4"
-                        ColumnSpacing="4"
-                        Visibility="Collapsed">
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="AnimSourceRigText"
-                               Grid.Row="0"
-                               Grid.ColumnSpan="2"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               FontSize="12"
-                               TextTrimming="CharacterEllipsis"  loc:LiveText.Keys="Text=UI.AnimationRigCharacterSkeleton" />
-                    <Button x:Name="ChooseAnimSourceRigButton"
-                            Grid.Row="1"
-                            Grid.Column="0"
-                            Click="ChooseAnimSourceRig_Click"
-                            HorizontalAlignment="Stretch"
-                            IsEnabled="False"  loc:LiveText.Keys="Content=UI.ChooseRigFile;ToolTipService.ToolTip=UI.ChooseAnExtractedSkeSkePs2SkeNgcSkeXenOrLaterSkePs3FileThatAuthoredTheSe" />
-                    <Button x:Name="ChooseAnimArchiveSourceRigButton"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Click="ChooseAnimArchiveSourceRig_Click"
-                            HorizontalAlignment="Stretch"
-                            IsEnabled="False"  loc:LiveText.Keys="Content=UI.ChooseFromArchive;ToolTipService.ToolTip=UI.ChooseASkeSkePs2SkeNgcSkeXenOrLaterSkePs3EntryDirectlyFromAnArchive" />
-                    <Button x:Name="ClearAnimSourceRigButton"
-                            Grid.Row="2"
-                            Grid.ColumnSpan="2"
-                            Click="ClearAnimSourceRig_Click"
-                            HorizontalAlignment="Stretch"
-                            IsEnabled="False"  loc:LiveText.Keys="Content=UI.UseCharacterRig" />
-                  </Grid>
-                  <Grid ColumnSpacing="4"
-                        RowSpacing="4">
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Button
-                      x:Name="AddAnimFolderButton"
-                      Grid.Row="0"
-                      Grid.Column="0"
-                      Click="AddAnimFolder_Click"
-                      HorizontalAlignment="Stretch"
-                      IsEnabled="False"  loc:LiveText.Keys="Content=UI.AddFolder" />
-                    <Button
-                      x:Name="AddAnimArchiveButton"
-                      Grid.Row="0"
-                      Grid.Column="1"
-                      Click="AddAnimArchive_Click"
-                      HorizontalAlignment="Stretch"
-                      IsEnabled="False"  loc:LiveText.Keys="Content=UI.AddArchive" />
-                    <Button Grid.Row="1"
-                            Grid.Column="0"
-                            HorizontalAlignment="Stretch"
-                            Click="AnimsSelectAll_Click"  loc:LiveText.Keys="Content=UI.SelectAll" />
-                    <Button Grid.Row="1"
-                            Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            Click="AnimsSelectNone_Click"  loc:LiveText.Keys="Content=UI.SelectNone" />
-                    <ComboBox
-                      x:Name="AnimFilterCombo"
-                      Grid.Row="2"
-                      Grid.Column="0"
-                      Grid.ColumnSpan="2"
-                      HorizontalAlignment="Stretch"
-                      SelectionChanged="AnimFilter_SelectionChanged" loc:LiveText.Keys="ToolTipService.ToolTip=UI.SingleFrameAnimationsAreStaticPoseSlotsHidingThemAlsoExcludesThemFromSel" >
-                      <ComboBoxItem  loc:LiveText.Keys="Content=UI.AllAnimations" />
-                      <ComboBoxItem  loc:LiveText.Keys="Content=UI.HideSingleFramePoses" />
-                    </ComboBox>
-                  </Grid>
-                  <CheckBox
-                    x:Name="ShowAllAnimsCheckBox"
-                    MinWidth="0"
-                    IsChecked="False"
-                    Click="ShowAllAnims_Click"  loc:LiveText.Keys="Content=UI.ShowAll;ToolTipService.ToolTip=UI.AlsoListAnimationsWhoseBoneCountDoesnTMatchTheActiveAnimationRig" />
-                  <CheckBox
-                    x:Name="OneShotCheckBox"
-                    MinWidth="0"
-                    IsChecked="False"
-                    Click="OneShot_Click"  loc:LiveText.Keys="Content=UI.OneShot;ToolTipService.ToolTip=UI.EndTweenCompressedClipsOnTheRunAnimClampHoldTheLastKeyframeInsteadOfTheD" />
-                </StackPanel>
-
-                <!-- List header -->
-                <Grid Grid.Row="1"
-                      Style="{StaticResource ColumnHeaderGridStyle}">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="80" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Column="0" Text="" />
-                  <Button Grid.Column="1"
-                          Margin="8,0,0,0"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          local:FileTableBehavior.SortProperty="DisplayName"  loc:LiveText.Keys="Content=UI.Animation" />
-                  <Button Grid.Column="2"
-                          Margin="0,0,8,0"
-                          HorizontalContentAlignment="Right"
-                          Style="{StaticResource SortableColumnHeaderButtonStyle}"
-                          local:FileTableBehavior.SortProperty="Probe.DurationSec"  loc:LiveText.Keys="Content=UI.Length" />
-                </Grid>
-
-                <!-- Animation list -->
-                <ListView
-                  x:Name="AnimationListView"
-                  Grid.Row="2"
-                  SelectionMode="Single"
-                  SelectionChanged="AnimationListView_SelectionChanged"
-                  Style="{StaticResource FileListViewStyle}">
-                  <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="local:AnimationListEntry">
-                      <Grid Style="{StaticResource ListItemRowGridStyle}"
-                            local:FileTableBehavior.IsRow="True"
-                            ToolTipService.ToolTip="{x:Bind MismatchTooltip}">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="32" />
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="80" />
-                        </Grid.ColumnDefinitions>
-                        <CheckBox
-                          Grid.Column="0"
-                          VerticalAlignment="Center"
-                          Margin="6,0,0,0"
-                          MinWidth="24"
-                          IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
-                          IsEnabled="{x:Bind MatchesSkeleton}" />
-                        <TextBlock
-                          Grid.Column="1"
-                          VerticalAlignment="Center"
-                          Margin="8,0,0,0"
-                          Text="{x:Bind DisplayName}"
-                          Foreground="{x:Bind RowForeground}"
-                          TextTrimming="CharacterEllipsis" />
-                        <TextBlock
-                          Grid.Column="2"
-                          VerticalAlignment="Center"
-                          HorizontalAlignment="Right"
-                          Margin="0,0,8,0"
-                          Text="{x:Bind DurationDisplay}"
-                          Foreground="{x:Bind RowForeground}" />
-                      </Grid>
-                    </DataTemplate>
-                  </ListView.ItemTemplate>
-                </ListView>
-
-                <!-- Animated export actions -->
-                <StackPanel Grid.Row="3"
-                            Padding="8,8"
-                            Spacing="4">
-                  <!--  Transparent host so the tooltip still shows while the
-                        button is disabled (disabled controls don't hit-test)  -->
-                  <Grid x:Name="ConvertBlendButtonHost"
-                        Background="Transparent">
-                    <Button
-                      x:Name="ConvertBlendButton"
-                      HorizontalAlignment="Stretch"
-                      IsEnabled="False"
-                      Click="ConvertBlend_Click"  loc:LiveText.Keys="Content=UI.ExportAnimatedBlend" />
-                  </Grid>
-                  <Button
-                    x:Name="ConvertGlbButton"
-                    HorizontalAlignment="Stretch"
-                    IsEnabled="False"
-                    Click="ConvertGlb_Click"
-                    Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.ExportAnimatedGLB" />
-                </StackPanel>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="AnimSourceRigText"
+                           Grid.Row="0"
+                           Grid.ColumnSpan="2"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis"  loc:LiveText.Keys="Text=UI.AnimationRigCharacterSkeleton" />
+                <Button x:Name="ChooseAnimSourceRigButton"
+                        Grid.Row="1"
+                        Grid.Column="0"
+                        Click="ChooseAnimSourceRig_Click"
+                        HorizontalAlignment="Stretch"
+                        IsEnabled="False"  loc:LiveText.Keys="Content=UI.ChooseRigFile;ToolTipService.ToolTip=UI.ChooseAnExtractedSkeSkePs2SkeNgcSkeXenOrLaterSkePs3FileThatAuthoredTheSe" />
+                <Button x:Name="ChooseAnimArchiveSourceRigButton"
+                        Grid.Row="1"
+                        Grid.Column="1"
+                        Click="ChooseAnimArchiveSourceRig_Click"
+                        HorizontalAlignment="Stretch"
+                        IsEnabled="False"  loc:LiveText.Keys="Content=UI.ChooseFromArchive;ToolTipService.ToolTip=UI.ChooseASkeSkePs2SkeNgcSkeXenOrLaterSkePs3EntryDirectlyFromAnArchive" />
+                <Button x:Name="ClearAnimSourceRigButton"
+                        Grid.Row="2"
+                        Grid.ColumnSpan="2"
+                        Click="ClearAnimSourceRig_Click"
+                        HorizontalAlignment="Stretch"
+                        IsEnabled="False"  loc:LiveText.Keys="Content=UI.UseCharacterRig" />
               </Grid>
+              <Grid ColumnSpacing="4"
+                    RowSpacing="4">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button
+                  x:Name="AddAnimFolderButton"
+                  Grid.Row="0"
+                  Grid.Column="0"
+                  Click="AddAnimFolder_Click"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"  loc:LiveText.Keys="Content=UI.AddFolder" />
+                <Button
+                  x:Name="AddAnimArchiveButton"
+                  Grid.Row="0"
+                  Grid.Column="1"
+                  Click="AddAnimArchive_Click"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"  loc:LiveText.Keys="Content=UI.AddArchive" />
+                <Button Grid.Row="1"
+                        Grid.Column="0"
+                        HorizontalAlignment="Stretch"
+                        Click="AnimsSelectAll_Click"  loc:LiveText.Keys="Content=UI.SelectAll" />
+                <Button Grid.Row="1"
+                        Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        Click="AnimsSelectNone_Click"  loc:LiveText.Keys="Content=UI.SelectNone" />
+                <ComboBox
+                  x:Name="AnimFilterCombo"
+                  Grid.Row="2"
+                  Grid.Column="0"
+                  Grid.ColumnSpan="2"
+                  HorizontalAlignment="Stretch"
+                  SelectionChanged="AnimFilter_SelectionChanged" loc:LiveText.Keys="ToolTipService.ToolTip=UI.SingleFrameAnimationsAreStaticPoseSlotsHidingThemAlsoExcludesThemFromSel" >
+                  <ComboBoxItem  loc:LiveText.Keys="Content=UI.AllAnimations" />
+                  <ComboBoxItem  loc:LiveText.Keys="Content=UI.HideSingleFramePoses" />
+                </ComboBox>
+              </Grid>
+              <CheckBox
+                x:Name="ShowAllAnimsCheckBox"
+                MinWidth="0"
+                IsChecked="False"
+                Click="ShowAllAnims_Click"  loc:LiveText.Keys="Content=UI.ShowAll;ToolTipService.ToolTip=UI.AlsoListAnimationsWhoseBoneCountDoesnTMatchTheActiveAnimationRig" />
+              <CheckBox
+                x:Name="OneShotCheckBox"
+                MinWidth="0"
+                IsChecked="False"
+                Click="OneShot_Click"  loc:LiveText.Keys="Content=UI.OneShot;ToolTipService.ToolTip=UI.EndTweenCompressedClipsOnTheRunAnimClampHoldTheLastKeyframeInsteadOfTheD" />
+            </StackPanel>
 
-              <!-- Settings pane -->
-              <ScrollViewer x:Name="SettingsPane"
-                            Visibility="Collapsed"
-                            VerticalScrollBarVisibility="Auto">
-                <StackPanel Padding="8,4,8,8"
-                            Spacing="8">
-                  <ContentControl x:Name="NativePlacedModelSettings"
-                                  HorizontalContentAlignment="Stretch"
-                                  Visibility="Collapsed"
-                                  AutomationProperties.AutomationId="Models.NativePlacedSettings" />
-                  <TextBlock
-                             FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Viewport" />
-                  <!--  Always-applicable, so it sits BEFORE the per-selection
-                        visibility-gated sections and cannot jump around as
-                        they appear.  -->
-                  <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock
-                               VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.Wireframe" />
-                    <ToggleSwitch x:Name="WireframeToggle"
-                                  Grid.Column="1"
-                                  OffContent="Off"
-                                  OnContent="On"
-                                  IsOn="False"
-                                  Toggled="WireframeToggle_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.Wireframe" />
-                  </Grid>
-                  <StackPanel x:Name="XbxSkeletonSettingsSection"
-                              Spacing="6"
-                              Margin="0,8,0,0"
-                              Visibility="Collapsed">
-                    <TextBlock
-                               FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.MeshSkeleton" />
-                    <TextBlock x:Name="XbxSkeletonStatusText"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               TextTrimming="CharacterEllipsis"
-                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"  loc:LiveText.Keys="Text=UI.NoneRigidOutput" />
-                    <Grid ColumnSpacing="6" RowSpacing="6">
-                      <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                      </Grid.RowDefinitions>
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                      </Grid.ColumnDefinitions>
-                      <Button x:Name="ChooseXbxSkeletonButton"
-                              Grid.Column="0"
-                              HorizontalAlignment="Stretch"
-                              IsEnabled="False"
-                              Click="ChooseXbxSkeleton_Click"  loc:LiveText.Keys="Content=UI.ChooseFile;ToolTipService.ToolTip=UI.ChooseTheExactSkeletonThatAuthoredThisXboxPCGameCubeMeshSJointIndices" />
-                      <Button x:Name="ChooseXbxArchiveSkeletonButton"
-                              Grid.Column="1"
-                              HorizontalAlignment="Stretch"
-                              IsEnabled="False"
-                              Click="ChooseXbxArchiveSkeleton_Click"  loc:LiveText.Keys="Content=UI.ChooseFromArchive;ToolTipService.ToolTip=UI.ChooseAnExactSkeSkePs2SkeNgcOrSkeXbxEntryDirectlyFromAnArchive" />
-                      <Button x:Name="ClearXbxSkeletonButton"
-                              Grid.Row="1"
-                              Grid.ColumnSpan="2"
-                              HorizontalAlignment="Stretch"
-                              IsEnabled="False"
-                              Click="ClearXbxSkeleton_Click"  loc:LiveText.Keys="Content=UI.Clear;ToolTipService.ToolTip=UI.ReturnThisMeshToHistoricalRigidOutput" />
-                    </Grid>
-                  </StackPanel>
-
-                  <TextBlock
-                             FontWeight="SemiBold"
-                             Margin="0,8,0,0"  loc:LiveText.Keys="Text=UI.VisibilityGroups" />
-                  <TextBlock x:Name="VisibilityGroupsStatusText"
-                             FontSize="12"
-                             TextWrapping="Wrap"
-                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"  loc:LiveText.Keys="Text=UI.SelectAMeshToInspectItsVisibilityGroups" />
-                  <StackPanel x:Name="VisibilityGroupsList"
-                              Spacing="4" />
-
-                </StackPanel>
-              </ScrollViewer>
-
-              <!-- Export pane -->
-              <ScrollViewer x:Name="ExportPane"
-                            VerticalScrollBarVisibility="Auto">
-                <StackPanel Padding="8,4,8,8"
-                            Spacing="8">
-                  <TextBlock
-                             FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Convert" />
-                  <CheckBox
-                    x:Name="ExportGlbCheckbox"
-                    MinWidth="0"
-                    IsChecked="True"
-                    Checked="ExportFormatCheckbox_Changed"
-                    Unchecked="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.ExportGLB" />
-                  <!--  Transparent host so the tooltip still shows while the
-                        checkbox is disabled (disabled controls don't hit-test)  -->
-                  <Grid x:Name="ExportBlendCheckboxHost"
-                        Background="Transparent">
-                    <CheckBox
-                      x:Name="ExportBlendCheckbox"
-                      MinWidth="0"
-                      IsChecked="False"
-                      Checked="ExportFormatCheckbox_Changed"
-                      Unchecked="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.ExportBlend" />
-                  </Grid>
-                  <Button
-                    x:Name="ConvertButton"
-                    HorizontalAlignment="Stretch"
-                    Click="ConvertButton_Click"
-                    IsEnabled="False"
-                    Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.ConvertFiles" />
-                  <Button
-                    x:Name="CancelButton"
-                    HorizontalAlignment="Stretch"
-                    Click="CancelButton_Click"
-                    Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
-
-                  <TextBlock
-                             FontWeight="SemiBold"
-                             Margin="0,8,0,0"  loc:LiveText.Keys="Text=UI.Render" />
-                  <TextBlock
-                    Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                    FontSize="12"
-                    TextWrapping="Wrap"  loc:LiveText.Keys="Text=UI.HeadlessRasterizerNotTheInteractiveViewportCameraOneCheckedFileRendersTh" />
-                  <Grid ColumnSpacing="8" RowSpacing="8">
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="70" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Row="0" Grid.Column="0"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Size" />
-                    <NumberBox x:Name="RenderSizeBox"
-                               Grid.Row="0" Grid.Column="1"
-                               Minimum="16"
-                               Maximum="4096"
-                               Value="512"
-                               SpinButtonPlacementMode="Compact"
-                               SmallChange="64" />
-                    <TextBlock Grid.Row="1" Grid.Column="0"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Azimuth" />
-                    <NumberBox x:Name="RenderAzimuthBox"
-                               Grid.Row="1" Grid.Column="1"
-                               Minimum="-360"
-                               Maximum="360"
-                               Value="-90"
-                               SpinButtonPlacementMode="Compact"
-                               SmallChange="15" />
-                    <TextBlock Grid.Row="2" Grid.Column="0"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Elevation" />
-                    <NumberBox x:Name="RenderElevationBox"
-                               Grid.Row="2" Grid.Column="1"
-                               Minimum="-90"
-                               Maximum="90"
-                               Value="10"
-                               SpinButtonPlacementMode="Compact"
-                               SmallChange="5" />
-                    <TextBlock Grid.Row="3" Grid.Column="0"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.GIFFPS" />
-                    <NumberBox x:Name="RenderFpsBox"
-                               Grid.Row="3" Grid.Column="1"
-                               Minimum="1"
-                               Maximum="60"
-                               Value="15"
-                               SpinButtonPlacementMode="Compact"
-                               SmallChange="5" />
-                  </Grid>
-                  <CheckBox
-                    x:Name="ObjectReviewCheckbox"
-                    MinWidth="0"
-                    IsChecked="False"  loc:LiveText.Keys="Content=UI.ObjectReviewPreset5Views" />
-                  <Button
-                    x:Name="RenderPngButton"
-                    HorizontalAlignment="Stretch"
-                    IsEnabled="False"
-                    Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.RenderPNG" />
-                  <Button
-                    x:Name="RenderGifButton"
-                    HorizontalAlignment="Stretch"
-                    IsEnabled="False"
-                    Click="RenderGif_Click"  loc:LiveText.Keys="Content=UI.RenderGIF" />
-                </StackPanel>
-              </ScrollViewer>
+            <!-- List header -->
+            <Grid Grid.Row="1"
+                  Style="{StaticResource ColumnHeaderGridStyle}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="32" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="80" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="" />
+              <Button Grid.Column="1"
+                      Margin="8,0,0,0"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      local:FileTableBehavior.SortProperty="DisplayName"  loc:LiveText.Keys="Content=UI.Animation" />
+              <Button Grid.Column="2"
+                      Margin="0,0,8,0"
+                      HorizontalContentAlignment="Right"
+                      Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                      local:FileTableBehavior.SortProperty="Probe.DurationSec"  loc:LiveText.Keys="Content=UI.Length" />
             </Grid>
-          </Grid>
-        </Border>
 
-        <!-- Collapsed strip: slim card with an expand chevron -->
-        <Border
-          x:Name="RightCollapsedStrip"
-          Style="{StaticResource CardBorderStyle}"
-          Padding="2"
-          Visibility="Collapsed">
-          <Button
-            x:Name="ExpandRightPanelButton"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch"
-            VerticalContentAlignment="Top"
-            Padding="4,10"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.ExpandTheSidePanel;AutomationProperties.Name=UI.ExpandSidePanel" >
-            <FontIcon Glyph="&#xE76B;" FontSize="12" />
-          </Button>
-        </Border>
-      </Grid>
-    </Grid>
+            <!-- Animation list -->
+            <ListView
+              x:Name="AnimationListView"
+              Grid.Row="2"
+              SelectionMode="Single"
+              SelectionChanged="AnimationListView_SelectionChanged"
+              Style="{StaticResource FileListViewStyle}">
+              <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:AnimationListEntry">
+                  <Grid Style="{StaticResource ListItemRowGridStyle}"
+                        local:FileTableBehavior.IsRow="True"
+                        ToolTipService.ToolTip="{x:Bind MismatchTooltip}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="32" />
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="80" />
+                    </Grid.ColumnDefinitions>
+                    <CheckBox
+                      Grid.Column="0"
+                      VerticalAlignment="Center"
+                      Margin="6,0,0,0"
+                      MinWidth="24"
+                      IsChecked="{x:Bind IsChecked, Mode=TwoWay}"
+                      IsEnabled="{x:Bind MatchesSkeleton}" />
+                    <TextBlock
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      Margin="8,0,0,0"
+                      Text="{x:Bind DisplayName}"
+                      Foreground="{x:Bind RowForeground}"
+                      TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                      Grid.Column="2"
+                      VerticalAlignment="Center"
+                      HorizontalAlignment="Right"
+                      Margin="0,0,8,0"
+                      Text="{x:Bind DurationDisplay}"
+                      Foreground="{x:Bind RowForeground}" />
+                  </Grid>
+                </DataTemplate>
+              </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- Animated export actions -->
+            <StackPanel Grid.Row="3"
+                        Padding="8,8"
+                        Spacing="4">
+              <!--  Transparent host so the tooltip still shows while the
+                    button is disabled (disabled controls don't hit-test)  -->
+              <Grid x:Name="ConvertBlendButtonHost"
+                    Background="Transparent">
+                <Button
+                  x:Name="ConvertBlendButton"
+                  HorizontalAlignment="Stretch"
+                  IsEnabled="False"
+                  Click="ConvertBlend_Click"  loc:LiveText.Keys="Content=UI.ExportAnimatedBlend" />
+              </Grid>
+              <Button
+                x:Name="ConvertGlbButton"
+                HorizontalAlignment="Stretch"
+                IsEnabled="False"
+                Click="ConvertGlb_Click"
+                Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.ExportAnimatedGLB" />
+            </StackPanel>
+          </Grid>
+
+          <!-- Settings pane -->
+          <ScrollViewer x:Name="SettingsPane"
+                        Visibility="Collapsed"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="8,4,8,8"
+                        Spacing="8">
+              <ContentControl x:Name="NativePlacedModelSettings"
+                              HorizontalContentAlignment="Stretch"
+                              Visibility="Collapsed"
+                              AutomationProperties.AutomationId="Models.NativePlacedSettings" />
+              <TextBlock
+                         FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Viewport" />
+              <!--  Always-applicable, so it sits BEFORE the per-selection
+                    visibility-gated sections and cannot jump around as
+                    they appear.  -->
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock
+                           VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.Wireframe" />
+                <ToggleSwitch x:Name="WireframeToggle"
+                              Grid.Column="1"
+                              OffContent="Off"
+                              OnContent="On"
+                              IsOn="False"
+                              Toggled="WireframeToggle_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.Wireframe" />
+              </Grid>
+              <StackPanel x:Name="XbxSkeletonSettingsSection"
+                          Spacing="6"
+                          Margin="0,8,0,0"
+                          Visibility="Collapsed">
+                <TextBlock
+                           FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.MeshSkeleton" />
+                <TextBlock x:Name="XbxSkeletonStatusText"
+                           FontSize="12"
+                           TextWrapping="Wrap"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"  loc:LiveText.Keys="Text=UI.NoneRigidOutput" />
+                <Grid ColumnSpacing="6" RowSpacing="6">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Button x:Name="ChooseXbxSkeletonButton"
+                          Grid.Column="0"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="False"
+                          Click="ChooseXbxSkeleton_Click"  loc:LiveText.Keys="Content=UI.ChooseFile;ToolTipService.ToolTip=UI.ChooseTheExactSkeletonThatAuthoredThisXboxPCGameCubeMeshSJointIndices" />
+                  <Button x:Name="ChooseXbxArchiveSkeletonButton"
+                          Grid.Column="1"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="False"
+                          Click="ChooseXbxArchiveSkeleton_Click"  loc:LiveText.Keys="Content=UI.ChooseFromArchive;ToolTipService.ToolTip=UI.ChooseAnExactSkeSkePs2SkeNgcOrSkeXbxEntryDirectlyFromAnArchive" />
+                  <Button x:Name="ClearXbxSkeletonButton"
+                          Grid.Row="1"
+                          Grid.ColumnSpan="2"
+                          HorizontalAlignment="Stretch"
+                          IsEnabled="False"
+                          Click="ClearXbxSkeleton_Click"  loc:LiveText.Keys="Content=UI.Clear;ToolTipService.ToolTip=UI.ReturnThisMeshToHistoricalRigidOutput" />
+                </Grid>
+              </StackPanel>
+
+              <TextBlock
+                         FontWeight="SemiBold"
+                         Margin="0,8,0,0"  loc:LiveText.Keys="Text=UI.VisibilityGroups" />
+              <TextBlock x:Name="VisibilityGroupsStatusText"
+                         FontSize="12"
+                         TextWrapping="Wrap"
+                         Foreground="{ThemeResource TextFillColorTertiaryBrush}"  loc:LiveText.Keys="Text=UI.SelectAMeshToInspectItsVisibilityGroups" />
+              <StackPanel x:Name="VisibilityGroupsList"
+                          Spacing="4" />
+
+            </StackPanel>
+          </ScrollViewer>
+
+          <!-- Export pane -->
+          <ScrollViewer x:Name="ExportPane"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="8,4,8,8"
+                        Spacing="8">
+              <TextBlock
+                         FontWeight="SemiBold"  loc:LiveText.Keys="Text=UI.Convert" />
+              <CheckBox
+                x:Name="ExportGlbCheckbox"
+                MinWidth="0"
+                IsChecked="True"
+                Checked="ExportFormatCheckbox_Changed"
+                Unchecked="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.ExportGLB" />
+              <!--  Transparent host so the tooltip still shows while the
+                    checkbox is disabled (disabled controls don't hit-test)  -->
+              <Grid x:Name="ExportBlendCheckboxHost"
+                    Background="Transparent">
+                <CheckBox
+                  x:Name="ExportBlendCheckbox"
+                  MinWidth="0"
+                  IsChecked="False"
+                  Checked="ExportFormatCheckbox_Changed"
+                  Unchecked="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.ExportBlend" />
+              </Grid>
+              <Button
+                x:Name="ConvertButton"
+                HorizontalAlignment="Stretch"
+                Click="ConvertButton_Click"
+                IsEnabled="False"
+                Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.ConvertFiles" />
+              <Button
+                x:Name="CancelButton"
+                HorizontalAlignment="Stretch"
+                Click="CancelButton_Click"
+                Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.Cancel" />
+
+              <TextBlock
+                         FontWeight="SemiBold"
+                         Margin="0,8,0,0"  loc:LiveText.Keys="Text=UI.Render" />
+              <TextBlock
+                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                FontSize="12"
+                TextWrapping="Wrap"  loc:LiveText.Keys="Text=UI.HeadlessRasterizerNotTheInteractiveViewportCameraOneCheckedFileRendersTh" />
+              <Grid ColumnSpacing="8" RowSpacing="8">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="70" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Size" />
+                <NumberBox x:Name="RenderSizeBox"
+                           Grid.Row="0" Grid.Column="1"
+                           Minimum="16"
+                           Maximum="4096"
+                           Value="512"
+                           SpinButtonPlacementMode="Compact"
+                           SmallChange="64" />
+                <TextBlock Grid.Row="1" Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Azimuth" />
+                <NumberBox x:Name="RenderAzimuthBox"
+                           Grid.Row="1" Grid.Column="1"
+                           Minimum="-360"
+                           Maximum="360"
+                           Value="-90"
+                           SpinButtonPlacementMode="Compact"
+                           SmallChange="15" />
+                <TextBlock Grid.Row="2" Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Elevation" />
+                <NumberBox x:Name="RenderElevationBox"
+                           Grid.Row="2" Grid.Column="1"
+                           Minimum="-90"
+                           Maximum="90"
+                           Value="10"
+                           SpinButtonPlacementMode="Compact"
+                           SmallChange="5" />
+                <TextBlock Grid.Row="3" Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.GIFFPS" />
+                <NumberBox x:Name="RenderFpsBox"
+                           Grid.Row="3" Grid.Column="1"
+                           Minimum="1"
+                           Maximum="60"
+                           Value="15"
+                           SpinButtonPlacementMode="Compact"
+                           SmallChange="5" />
+              </Grid>
+              <CheckBox
+                x:Name="ObjectReviewCheckbox"
+                MinWidth="0"
+                IsChecked="False"  loc:LiveText.Keys="Content=UI.ObjectReviewPreset5Views" />
+              <Button
+                x:Name="RenderPngButton"
+                HorizontalAlignment="Stretch"
+                IsEnabled="False"
+                Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.RenderPNG" />
+              <Button
+                x:Name="RenderGifButton"
+                HorizontalAlignment="Stretch"
+                IsEnabled="False"
+                Click="RenderGif_Click"  loc:LiveText.Keys="Content=UI.RenderGIF" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </layout:BrowserWorkspace.InspectorContent>
+    </layout:BrowserWorkspace>
 
     <!-- Progress Bar -->
     <StackPanel Grid.Row="2" Spacing="4">

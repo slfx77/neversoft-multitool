@@ -9,7 +9,7 @@
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:maps="using:Slfx77.Multitool.WinUI.Maps"
   xmlns:local="using:NeversoftMultitool"
-  xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -32,56 +32,37 @@
     </Grid>
 
     <!-- Main content: level list | view surface | tabbed panel -->
-    <Grid x:Name="ContentColumnsGrid"
-          Grid.Row="1">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition x:Name="FileListColumn" Width="560" MinWidth="320" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition x:Name="ViewerColumn" Width="*" MinWidth="300" />
-        <ColumnDefinition Width="8" />
-        <ColumnDefinition x:Name="SidePanelColumn" Width="380" MinWidth="280" />
-      </Grid.ColumnDefinitions>
-
-      <controls:GridSplitter
-        x:Name="LeftSplitter"
-        Grid.Column="1"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="LevelsTab.PaneSplitter1" />
-      <controls:GridSplitter
-        x:Name="RightSplitter"
-        Grid.Column="3"
-        Style="{StaticResource MultitoolColumnSplitterStyle}"
-        AutomationProperties.AutomationId="LevelsTab.PaneSplitter2" />
-
-      <!-- Left: level list -->
-      <Grid Grid.Column="0">
+    <layout:BrowserWorkspace x:Name="LevelsWorkspace" Grid.Row="1"
+                             InitialBrowserWidth="560" BrowserMinimumWidth="320"
+                             PreviewMinimumWidth="300"
+                             InitialInspectorWidth="380" InspectorMinimumWidth="280"
+                             BrowserSplitterAutomationId="LevelsTab.PaneSplitter1"
+                             InspectorSplitterAutomationId="LevelsTab.PaneSplitter2">
+      <layout:BrowserWorkspace.BrowserHeader>
+        <Grid Visibility="{x:Bind FileListCard.Visibility, Mode=OneWay}">
+          <browsing:BrowserFilterToolbar x:Name="LevelsSearchToolbar"
+                                         AutomationProperties.AutomationId="Levels.BrowserToolbar">
+            <browsing:BrowserFilterToolbar.Actions>
+              <StackPanel Spacing="4">
+                <Button Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Levels.CheckVisible"
+                        loc:LiveText.Keys="Content=UI.SelectAll" />
+                <Button Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Levels.ClearVisibleChecks"
+                        loc:LiveText.Keys="Content=UI.SelectNone" />
+                <browsing:ThumbnailCacheControl x:Name="LevelsCacheActions" />
+              </StackPanel>
+            </browsing:BrowserFilterToolbar.Actions>
+          </browsing:BrowserFilterToolbar>
+        </Grid>
+      </layout:BrowserWorkspace.BrowserHeader>
+      <layout:BrowserWorkspace.BrowserContent>
         <Grid x:Name="LeftPanelContent">
 
-          <Border
+          <Grid
             x:Name="FileListCard"
             VerticalAlignment="Stretch"
-            Style="{StaticResource CardBorderStyle}"
             Visibility="Collapsed">
             <Grid VerticalAlignment="Stretch" RowSpacing="8">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-              </Grid.RowDefinitions>
-
-              <browsing:BrowserFilterToolbar x:Name="LevelsSearchToolbar"
-                                             AutomationProperties.AutomationId="Levels.BrowserToolbar">
-                <browsing:BrowserFilterToolbar.Actions>
-                  <StackPanel Spacing="4">
-                    <Button Click="FilesSelectAll_Click" AutomationProperties.AutomationId="Levels.CheckVisible"
-                            loc:LiveText.Keys="Content=UI.SelectAll" />
-                    <Button Click="FilesSelectNone_Click" AutomationProperties.AutomationId="Levels.ClearVisibleChecks"
-                            loc:LiveText.Keys="Content=UI.SelectNone" />
-                    <browsing:ThumbnailCacheControl x:Name="LevelsCacheActions" />
-                  </StackPanel>
-                </browsing:BrowserFilterToolbar.Actions>
-              </browsing:BrowserFilterToolbar>
-
-              <Grid x:Name="FilesTableHost" Grid.Row="1" local:FileTableBehavior.IsEnabled="True">
+              <Grid x:Name="FilesTableHost" local:FileTableBehavior.IsEnabled="True">
                 <browsing:ThumbnailGallery x:Name="LevelsGallery" AutomationProperties.AutomationId="Levels.Browser">
                   <browsing:ThumbnailGallery.ListHeader>
                     <Grid Style="{StaticResource ColumnHeaderGridStyle}">
@@ -177,13 +158,10 @@
                 </browsing:ThumbnailGallery>
               </Grid>
             </Grid>
-          </Border>
+          </Grid>
 
           <!-- Empty state -->
-          <Border
-            x:Name="EmptyStatePanel"
-            VerticalAlignment="Stretch"
-            Style="{StaticResource CardBorderStyle}">
+          <Grid x:Name="EmptyStatePanel" VerticalAlignment="Stretch">
             <StackPanel HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Spacing="16">
@@ -210,142 +188,130 @@
                   Click="GoToModels_Click"  loc:LiveText.Keys="Content=UI.OpenMeshesCharacters" />
               </StackPanel>
             </StackPanel>
-          </Border>
+          </Grid>
         </Grid>
+      </layout:BrowserWorkspace.BrowserContent>
+      <layout:BrowserWorkspace.PreviewContent>
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <Grid Grid.Row="0" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+              <SelectorBar x:Name="ViewModeSelector"
+                           SelectionChanged="ViewModeSelector_SelectionChanged">
+                <SelectorBarItem x:Name="View2DItem" Text="2D" />
+                <SelectorBarItem x:Name="View3DItem" Text="3D" />
+              </SelectorBar>
+            </StackPanel>
 
-        <!-- Collapsed strip -->
-        <Border
-          x:Name="LeftCollapsedStrip"
-          Style="{StaticResource CardBorderStyle}"
-          Padding="2"
-          Visibility="Collapsed">
-          <Button
-            x:Name="ExpandLeftPanelButton"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch"
-            VerticalContentAlignment="Top"
-            Padding="4,10"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.ExpandTheLevelList;AutomationProperties.Name=UI.ExpandLevelList" >
-            <FontIcon Glyph="&#xE76C;" FontSize="12" />
-          </Button>
-        </Border>
-      </Grid>
+          </Grid>
 
-      <!-- Retained 2D, native world and compatibility surfaces share the current source. -->
-      <Grid Grid.Column="2">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!--  The collapse chevrons anchor to the corners of this toolbar row, not
-              to the surface below it: the 3D viewer draws its own control strip
-              across the top of its area, and they would sit on top of it.  -->
-        <Grid Grid.Row="0"
-              Margin="0,0,0,8">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-
-          <Button
-            x:Name="CollapseLeftPanelButton"
-            Grid.Column="0"
-            VerticalAlignment="Center"
-            Margin="0,0,8,0"
-            Padding="4,10"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.CollapseTheLevelList;AutomationProperties.Name=UI.CollapseLevelList" >
-            <FontIcon Glyph="&#xE76B;" FontSize="12" />
-          </Button>
-
-          <StackPanel Grid.Column="1"
-                      Orientation="Horizontal"
-                      Spacing="8"
-                      VerticalAlignment="Center">
-            <SelectorBar x:Name="ViewModeSelector"
-                         SelectionChanged="ViewModeSelector_SelectionChanged">
-              <SelectorBarItem x:Name="View2DItem" Text="2D" />
-              <SelectorBarItem x:Name="View3DItem" Text="3D" />
-            </SelectorBar>
-          </StackPanel>
-
-          <Button
-            x:Name="CollapseRightPanelButton"
-            Grid.Column="2"
-            VerticalAlignment="Center"
-            Margin="8,0,0,0"
-            Padding="4,10"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.CollapseTheSidePanel;AutomationProperties.Name=UI.CollapseSidePanel" >
-            <FontIcon Glyph="&#xE76C;" FontSize="12" />
-          </Button>
+          <Grid Grid.Row="1">
+            <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
+                                    AutomationProperties.AutomationId="Levels.Map.View"
+                                    loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
+            <local:ModelViewerControl x:Name="ModelViewer" />
+            <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                            AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
+          </Grid>
         </Grid>
+      </layout:BrowserWorkspace.PreviewContent>
+      <layout:BrowserWorkspace.InspectorHeader>
+        <SelectorBar x:Name="PanelSelector"
+                     AutomationProperties.AutomationId="Levels.Panels"
+                     loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
+                     SelectionChanged="PanelSelector_SelectionChanged">
+          <SelectorBarItem x:Name="DisplayPanelItem" Text="Display" />
+          <SelectorBarItem x:Name="ExportPanelItem" Text="Export" />
+        </SelectorBar>
+      </layout:BrowserWorkspace.InspectorHeader>
+      <layout:BrowserWorkspace.InspectorContent>
+        <Grid>
 
-        <Grid Grid.Row="1">
-          <maps:MapPreviewControl x:Name="MapViewer" Visibility="Collapsed"
-                                  AutomationProperties.AutomationId="Levels.Map.View"
-                                  loc:LiveText.Keys="AutomationProperties.Name=UI.LevelImageLayer" />
-          <local:ModelViewerControl x:Name="ModelViewer" />
-          <ContentControl x:Name="NativeLevelHost" Visibility="Collapsed"
-                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
-                          AutomationProperties.AutomationId="Levels.Native.View" IsTabStop="False" />
-        </Grid>
-      </Grid>
+          <!-- Display pane -->
+          <ScrollViewer x:Name="DisplayPane"
+                        VerticalScrollBarVisibility="Auto"
+                        Visibility="Collapsed">
+            <StackPanel Spacing="12" Padding="0,0,8,8">
+              <ContentControl x:Name="NativeLevelSettings" Visibility="Collapsed"
+                              HorizontalContentAlignment="Stretch"
+                              AutomationProperties.AutomationId="Levels.Native.Settings" IsTabStop="False" />
+              <CheckBox
+                x:Name="DisplayIncludeLevelObjectsCheckbox"
+                MinWidth="0"
+                IsChecked="True"
+                Visibility="Collapsed"
+                Click="DisplayIncludeLevelObjectsCheckbox_Click"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromTheLevelSCompanionObjectFile" />
+              <CheckBox
+                x:Name="DisplayIncludeCollisionOverlayCheckbox"
+                MinWidth="0"
+                IsChecked="False"
+                Visibility="Collapsed"
+                Click="DisplayIncludeCollisionOverlayCheckbox_Click"  loc:LiveText.Keys="Content=UI.ShowCollisionOverlay;ToolTipService.ToolTip=UI.OverlayAProvenInlineOrExactOwnerCollisionSurface" />
+              <Grid x:Name="WorldzoneViewportSettingsSection"
+                    ColumnSpacing="8"
+                    RowSpacing="8"
+                    Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="70" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
+                <ComboBox x:Name="WorldzoneTimeCombo"
+                          Grid.Row="0" Grid.Column="1"
+                          HorizontalAlignment="Stretch"
+                          SelectedIndex="0"
+                          SelectionChanged="WorldzoneTimeCombo_SelectionChanged">
+                  <ComboBoxItem Tag="day"  loc:LiveText.Keys="Content=UI.Day" />
+                  <ComboBoxItem Tag="night"  loc:LiveText.Keys="Content=UI.Night" />
+                </ComboBox>
+              </Grid>
 
-      <!-- Right: Display / Export -->
-      <Grid Grid.Column="4">
-        <Border x:Name="RightPanelContent"
-                VerticalAlignment="Stretch"
-                Style="{StaticResource CardBorderStyle}">
-          <Grid>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+              <TextBlock
+                         Margin="0,8,0,0"
+                         Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Visibility" />
+              <TextBlock x:Name="DisplayEmptyText"
+                         TextWrapping="Wrap"
+                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.SelectALevelToSeeItsDisplayOptions" />
+              <ItemsControl x:Name="VisibilityGroupsList" />
+            </StackPanel>
+          </ScrollViewer>
 
-            <SelectorBar x:Name="PanelSelector"
-                         Grid.Row="0"
-                         Margin="0,0,0,8"
-                         SelectionChanged="PanelSelector_SelectionChanged">
-              <SelectorBarItem x:Name="DisplayPanelItem" Text="Display" />
-              <SelectorBarItem x:Name="ExportPanelItem" Text="Export" />
-            </SelectorBar>
-
-            <!-- Display pane -->
-            <ScrollViewer x:Name="DisplayPane"
-                          Grid.Row="1"
-                          VerticalScrollBarVisibility="Auto"
+          <!-- Export pane -->
+          <ScrollViewer x:Name="ExportPane"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" Padding="0,0,8,8">
+              <TextBlock
+                         Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Convert" />
+              <CheckBox
+                x:Name="ExportIncludeLevelObjectsCheckbox"
+                MinWidth="0"
+                IsChecked="True"
+                Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromCompanionObjectFilesInExportedOutput" />
+              <CheckBox
+                x:Name="ExportIncludeCollisionOverlayCheckbox"
+                MinWidth="0"
+                IsChecked="False"
+                Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeCollisionOverlay;ToolTipService.ToolTip=UI.IncludeATranslucentProvenInlineOrExactOwnerCollisionSurfaceInConvertedAn" />
+              <StackPanel x:Name="WorldzoneExportSettingsSection"
+                          Spacing="8"
                           Visibility="Collapsed">
-              <StackPanel Spacing="12" Padding="0,0,8,8">
-                <ContentControl x:Name="NativeLevelSettings" Visibility="Collapsed"
-                                HorizontalContentAlignment="Stretch"
-                                AutomationProperties.AutomationId="Levels.Native.Settings" IsTabStop="False" />
-                <CheckBox
-                  x:Name="DisplayIncludeLevelObjectsCheckbox"
-                  MinWidth="0"
-                  IsChecked="True"
-                  Visibility="Collapsed"
-                  Click="DisplayIncludeLevelObjectsCheckbox_Click"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromTheLevelSCompanionObjectFile" />
-                <CheckBox
-                  x:Name="DisplayIncludeCollisionOverlayCheckbox"
-                  MinWidth="0"
-                  IsChecked="False"
-                  Visibility="Collapsed"
-                  Click="DisplayIncludeCollisionOverlayCheckbox_Click"  loc:LiveText.Keys="Content=UI.ShowCollisionOverlay;ToolTipService.ToolTip=UI.OverlayAProvenInlineOrExactOwnerCollisionSurface" />
-                <Grid x:Name="WorldzoneViewportSettingsSection"
-                      ColumnSpacing="8"
-                      RowSpacing="8"
-                      Visibility="Collapsed">
+                <TextBlock
+                           FontWeight="SemiBold"
+                           Margin="0,4,0,0"  loc:LiveText.Keys="Text=UI.Worldzone" />
+                <Grid ColumnSpacing="8" RowSpacing="8">
                   <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                   </Grid.RowDefinitions>
                   <Grid.ColumnDefinitions>
@@ -355,146 +321,71 @@
                   <TextBlock Grid.Row="0" Grid.Column="0"
                              VerticalAlignment="Center"
                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
-                  <ComboBox x:Name="WorldzoneTimeCombo"
-                            Grid.Row="0" Grid.Column="1"
-                            HorizontalAlignment="Stretch"
-                            SelectedIndex="0"
-                            SelectionChanged="WorldzoneTimeCombo_SelectionChanged">
-                    <ComboBoxItem Tag="day"  loc:LiveText.Keys="Content=UI.Day" />
-                    <ComboBoxItem Tag="night"  loc:LiveText.Keys="Content=UI.Night" />
-                  </ComboBox>
+                  <ToggleSwitch x:Name="ExportWorldzoneNightToggle"
+                                Grid.Row="0" Grid.Column="1"
+                                OffContent="Day"
+                                OnContent="Night"
+                                IsOn="False" />
+                  <TextBlock Grid.Row="1" Grid.Column="0"
+                             VerticalAlignment="Center"
+                             Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Scale" />
+                  <TextBox x:Name="WorldzoneScaleText"
+                           Grid.Row="1" Grid.Column="1"
+                           Text="1" />
                 </Grid>
+              </StackPanel>
+              <CheckBox x:Name="ExportGlbCheckbox"
+                        IsChecked="True"
+                        Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.GlTFGlb" />
+              <Grid>
+                <CheckBox x:Name="ExportBlendCheckbox"
+                          Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.BlenderBlend" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="ConvertButton"
+                        IsEnabled="False"
+                        Click="Convert_Click"
+                        Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
+                <Button x:Name="CancelButton"
+                        IsEnabled="False"
+                        Click="Cancel_Click"  loc:LiveText.Keys="Content=UI.Cancel" />
+              </StackPanel>
 
+              <StackPanel x:Name="RenderSettingsPanel" Spacing="12">
                 <TextBlock
                            Margin="0,8,0,0"
-                           Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Visibility" />
-                <TextBlock x:Name="DisplayEmptyText"
-                           TextWrapping="Wrap"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.SelectALevelToSeeItsDisplayOptions" />
-                <ItemsControl x:Name="VisibilityGroupsList" />
-              </StackPanel>
-            </ScrollViewer>
-
-            <!-- Export pane -->
-            <ScrollViewer x:Name="ExportPane"
-                          Grid.Row="1"
-                          VerticalScrollBarVisibility="Auto">
-              <StackPanel Spacing="12" Padding="0,0,8,8">
+                           Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Render" />
                 <TextBlock
-                           Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Convert" />
-                <CheckBox
-                  x:Name="ExportIncludeLevelObjectsCheckbox"
-                  MinWidth="0"
-                  IsChecked="True"
-                  Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeLevelObjects;ToolTipService.ToolTip=UI.IncludeAuthoredObjectsFromCompanionObjectFilesInExportedOutput" />
-                <CheckBox
-                  x:Name="ExportIncludeCollisionOverlayCheckbox"
-                  MinWidth="0"
-                  IsChecked="False"
-                  Visibility="Collapsed"  loc:LiveText.Keys="Content=UI.IncludeCollisionOverlay;ToolTipService.ToolTip=UI.IncludeATranslucentProvenInlineOrExactOwnerCollisionSurfaceInConvertedAn" />
-                <StackPanel x:Name="WorldzoneExportSettingsSection"
-                            Spacing="8"
-                            Visibility="Collapsed">
-                  <TextBlock
-                             FontWeight="SemiBold"
-                             Margin="0,4,0,0"  loc:LiveText.Keys="Text=UI.Worldzone" />
-                  <Grid ColumnSpacing="8" RowSpacing="8">
-                    <Grid.RowDefinitions>
-                      <RowDefinition Height="Auto" />
-                      <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="70" />
-                      <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Row="0" Grid.Column="0"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
-                    <ToggleSwitch x:Name="ExportWorldzoneNightToggle"
-                                  Grid.Row="0" Grid.Column="1"
-                                  OffContent="Day"
-                                  OnContent="Night"
-                                  IsOn="False" />
-                    <TextBlock Grid.Row="1" Grid.Column="0"
-                               VerticalAlignment="Center"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Scale" />
-                    <TextBox x:Name="WorldzoneScaleText"
-                             Grid.Row="1" Grid.Column="1"
-                             Text="1" />
-                  </Grid>
-                </StackPanel>
-                <CheckBox x:Name="ExportGlbCheckbox"
-                          IsChecked="True"
-                          Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.GlTFGlb" />
-                <Grid>
-                  <CheckBox x:Name="ExportBlendCheckbox"
-                            Click="ExportFormatCheckbox_Changed"  loc:LiveText.Keys="Content=UI.BlenderBlend" />
-                </Grid>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button x:Name="ConvertButton"
-                          IsEnabled="False"
-                          Click="Convert_Click"
-                          Style="{StaticResource AccentButtonStyle}"  loc:LiveText.Keys="Content=UI.Convert" />
-                  <Button x:Name="CancelButton"
-                          IsEnabled="False"
-                          Click="Cancel_Click"  loc:LiveText.Keys="Content=UI.Cancel" />
-                </StackPanel>
-
-                <StackPanel x:Name="RenderSettingsPanel" Spacing="12">
-                  <TextBlock
-                             Margin="0,8,0,0"
-                             Style="{StaticResource BodyStrongTextBlockStyle}"  loc:LiveText.Keys="Text=UI.Render" />
-                  <TextBlock
-                    FontSize="11"
-                    TextWrapping="Wrap"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ALevelHasNoNaturalFrontSoTheShotIsNamedByCompassDirectionStraightDownFla" />
-                  <ComboBox x:Name="ProjectionCombo"
-                            HorizontalAlignment="Stretch"
-                            SelectionChanged="ProjectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Projection;AutomationProperties.Name=UI.Projection" />
-                  <ComboBox x:Name="DirectionCombo"
-                            HorizontalAlignment="Stretch"
-                            SelectionChanged="DirectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Direction;AutomationProperties.Name=UI.Direction" />
-                  <NumberBox x:Name="RenderSizeBox"
-                             Minimum="64"
-                             Maximum="4096"
-                             Value="1536"
-                             SmallChange="64"
-                             LargeChange="512"
-                             SpinButtonPlacementMode="Inline"
-                             ValueChanged="RenderSizeBox_ValueChanged"  loc:LiveText.Keys="Header=UI.LongEdgePx" />
-                  <TextBlock x:Name="OutputSizeText"
-                             FontSize="11"
-                             TextWrapping="Wrap"
-                             Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-                <Button x:Name="RenderPngButton"
-                        IsEnabled="False"
-                        Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.ExportRenderAsPNG" />
+                  FontSize="11"
+                  TextWrapping="Wrap"
+                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ALevelHasNoNaturalFrontSoTheShotIsNamedByCompassDirectionStraightDownFla" />
+                <ComboBox x:Name="ProjectionCombo"
+                          HorizontalAlignment="Stretch"
+                          SelectionChanged="ProjectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Projection;AutomationProperties.Name=UI.Projection" />
+                <ComboBox x:Name="DirectionCombo"
+                          HorizontalAlignment="Stretch"
+                          SelectionChanged="DirectionCombo_SelectionChanged"  loc:LiveText.Keys="Header=UI.Direction;AutomationProperties.Name=UI.Direction" />
+                <NumberBox x:Name="RenderSizeBox"
+                           Minimum="64"
+                           Maximum="4096"
+                           Value="1536"
+                           SmallChange="64"
+                           LargeChange="512"
+                           SpinButtonPlacementMode="Inline"
+                           ValueChanged="RenderSizeBox_ValueChanged"  loc:LiveText.Keys="Header=UI.LongEdgePx" />
+                <TextBlock x:Name="OutputSizeText"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
               </StackPanel>
-            </ScrollViewer>
-          </Grid>
-        </Border>
-
-        <Border
-          x:Name="RightCollapsedStrip"
-          Style="{StaticResource CardBorderStyle}"
-          Padding="2"
-          Visibility="Collapsed">
-          <Button
-            x:Name="ExpandRightPanelButton"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch"
-            VerticalContentAlignment="Top"
-            Padding="4,10"
-            MinWidth="0"
-            MinHeight="0"
-            Background="Transparent"
-            BorderThickness="0" loc:LiveText.Keys="ToolTipService.ToolTip=UI.ExpandTheSidePanel;AutomationProperties.Name=UI.ExpandSidePanel" >
-            <FontIcon Glyph="&#xE76B;" FontSize="12" />
-          </Button>
-        </Border>
-      </Grid>
-    </Grid>
+              <Button x:Name="RenderPngButton"
+                      IsEnabled="False"
+                      Click="RenderPng_Click"  loc:LiveText.Keys="Content=UI.ExportRenderAsPNG" />
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </layout:BrowserWorkspace.InspectorContent>
+    </layout:BrowserWorkspace>
 
     <StackPanel Grid.Row="2" Spacing="4">
       <ProgressBar
