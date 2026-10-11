@@ -12,6 +12,7 @@ internal sealed class AudioConverterTabConversionOperation :
     /// <param name="request">The original parent, complete options and output ordinal.</param>
     /// <param name="cancellationToken">The token owned by Shared for this exact admitted job.</param>
     /// <returns>A normal decoder result or an ordinary failed item; own-job cancellation propagates.</returns>
+    /// <remarks>Failed input owners transfer to the captured batch before errors or cancellation are normalized.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConverterTabConversionInput request,
         CancellationToken cancellationToken = default)
     {
@@ -31,12 +32,17 @@ internal sealed class AudioConverterTabConversionOperation :
                         request.Batch.VabSampleRate, request.Batch.OutputStems[request.Index],
                         request.Batch.MidiOptions, cancellationToken);
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    throw;
-                }
                 catch (Exception error)
                 {
+                    var retirement = AudioSourceInput.GetRetirement(error);
+                    if (retirement is not null)
+                    {
+                        request.Batch.RetainRetirement(retirement);
+                    }
+                    if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
                     // A foreign-token cancellation was historically an ordinary failed row.
                     return new AudioConvertResult { ErrorMessage = error.Message };
                 }

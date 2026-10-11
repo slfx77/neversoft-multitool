@@ -597,7 +597,8 @@ internal static partial class AudioConverterTabOperations
         }
 
         var source = entry.Source;
-        if (entry.AudioFormat == "KAT" && entry.CueSheets.Count == 0 && source.FileSystemPath is null)
+        if ((entry.AudioFormat == "ADX" || entry.AudioFormat == "KAT" && entry.CueSheets.Count == 0)
+            && source.FileSystemPath is null)
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -829,11 +830,11 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // WAVE, WMA, VID and archived DEE/SMO preparation use the same source operations as export.
+        // WAVE, WMA, VID and archived ADX/DEE/SMO preparation use the same source operations as export.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
-            || parent.Source.FileSystemPath is null && parent.AudioFormat is "DEE" or "SMO"
+            || parent.Source.FileSystemPath is null && parent.AudioFormat is "ADX" or "DEE" or "SMO"
             ? null
             : parent.Source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
