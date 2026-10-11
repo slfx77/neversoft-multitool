@@ -15,7 +15,7 @@ internal static class DdmGeometryWriter
     public static void PopulateDdm(
         ModelDocument document,
         DdmFile ddm,
-        Dictionary<string, byte[]>? ddxTextures,
+        IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string>? textureDirs = null)
     {
         textureDirs ??= [];
@@ -84,7 +84,7 @@ internal static class DdmGeometryWriter
         PsxLayoutFile? levelPsx,
         DdmFile? objectsDdm,
         PsxLayoutFile? objectsPsx,
-        Dictionary<string, byte[]>? ddxTextures,
+        IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string>? textureDirs = null,
         DdmSkyClassifier.Result? objectSky = null)
     {
@@ -103,7 +103,7 @@ internal static class DdmGeometryWriter
         ModelDocument document,
         RenderMaterial renderMaterial,
         DdmMaterial material,
-        Dictionary<string, byte[]>? ddxTextures,
+        IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string> textureDirs)
     {
         renderMaterial.BaseColor = new Vector4(
@@ -173,7 +173,7 @@ internal static class DdmGeometryWriter
         ModelDocument document,
         DdmFile ddm,
         PsxLayoutFile? psx,
-        Dictionary<string, byte[]>? ddxTextures,
+        IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string> textureDirs,
         string nodePrefix,
         DdmSkyClassifier.Result? sky = null)
@@ -307,7 +307,7 @@ internal static class DdmGeometryWriter
         ModelDocument document,
         DdmObject obj,
         int objectIndex,
-        Dictionary<string, byte[]>? ddxTextures,
+        IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string> textureDirs,
         DdmSkyClassifier.Result? sky = null)
     {
@@ -398,7 +398,7 @@ internal static class DdmGeometryWriter
     private static int[] AddDdmObjectMaterials(
         ModelDocument document,
         DdmObject obj,
-        Dictionary<string, byte[]>? ddxTextures,
+        IReadOnlyDictionary<string, byte[]>? ddxTextures,
         List<string> textureDirs)
     {
         var materialIndices = new int[obj.Materials.Count];

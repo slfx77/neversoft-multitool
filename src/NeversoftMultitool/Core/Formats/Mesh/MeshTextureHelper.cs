@@ -84,7 +84,7 @@ internal static class MeshTextureHelper
     /// </summary>
     internal static (byte[] Bytes, bool HasAlpha)? LoadTexture(
         List<string> textureDirs, string textureName,
-        Dictionary<string, byte[]>? ddxTextures)
+        IReadOnlyDictionary<string, byte[]>? ddxTextures)
     {
         // Check DDX in-memory cache first
         if (ddxTextures != null && ddxTextures.TryGetValue(textureName, out var ddsBytes))

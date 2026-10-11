@@ -67,6 +67,28 @@ public sealed class ArchiveAssetSource(ArchiveAssetBackend backend, ArchiveEntry
         return null;
     }
 
+    /// <summary>Opens the exact companion occurrence selected by the existing unique-basename rules.</summary>
+    /// <param name="nameWithExtension">The original requested companion basename.</param>
+    /// <param name="cancellationToken">Cancels opening the caller-owned cursor.</param>
+    /// <returns>A caller-disposed stream, or null for an absent or ambiguous companion.</returns>
+    /// <remarks>The caller retains the existing archive lease through reads and stream disposal; the backend is never owned here.</remarks>
+    internal Stream? TryOpenCompanion(string nameWithExtension, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var companionEntry = FindCompanionEntry(nameWithExtension);
+        if (companionEntry is null)
+        {
+            return null;
+        }
+        // Preserve the existing byte-companion admission before choosing its streaming cursor.
+        if (companionEntry.Size > int.MaxValue)
+        {
+            throw new InvalidDataException(
+                $"{Backend.DisplayPath}::{companionEntry.FullName}: entry size {companionEntry.Size} exceeds the 2 GB per-entry limit.");
+        }
+        return Backend.FileSystem.OpenRead(companionEntry, cancellationToken);
+    }
+
     /// <summary>
     ///     Reads a companion only when exactly one matching basename belongs to
     ///     this entry's archive directory. Unlike <see cref="TryReadCompanion(string)" />,

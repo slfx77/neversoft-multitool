@@ -810,6 +810,53 @@ internal static class MeshCompanionResolver
         return ddxBytes != null ? DdxArchive.ReadAllEntries(ddxBytes) : null;
     }
 
+    /// <summary>Prepares one scoped lazy DDX dictionary without transferring storage ownership to the result document.</summary>
+    /// <typeparam name="TResult">The existing independently owned material-preparation result.</typeparam>
+    /// <param name="source">The original model source whose archive or browser lease remains retained by the caller.</param>
+    /// <param name="stem">The exact companion stem, preserving current single-DDX lookup.</param>
+    /// <param name="operation">Synchronous preparation; the dictionary must not escape this callback.</param>
+    /// <param name="explicitPath">An optional file/directory override with unchanged precedence.</param>
+    /// <param name="cancellationToken">The retained source-generation lifetime.</param>
+    /// <returns>The existing prepared result after the owned snapshot has retired.</returns>
+    /// <remarks>
+    /// Loose cursors capture original TOC-order payloads; archive cursors capture complete input. Custom
+    /// and thumbnail-observed sources keep their byte-only API so companion identity is not bypassed.
+    /// This path does not merge an _o archive; existing eager base/_o helpers remain unchanged.
+    /// </remarks>
+    internal static TResult WithDdxCompanion<TResult>(AssetSource source, string stem,
+        Func<IReadOnlyDictionary<string, byte[]>?, TResult> operation, string? explicitPath = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(operation);
+        cancellationToken.ThrowIfCancellationRequested();
+        var ddxPath = ResolveExplicitPath(explicitPath, stem, [".ddx"], [])
+                      ?? source.TryResolveCompanionPath(stem + ".ddx");
+        Stream? ownedInput;
+        if (ddxPath is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ownedInput = File.OpenRead(ddxPath);
+        }
+        else if (source is ArchiveAssetSource archiveSource)
+        {
+            ownedInput = archiveSource.TryOpenCompanion(stem + ".ddx", cancellationToken);
+        }
+        else
+        {
+            var bytes = source.TryReadCompanion(stem + ".ddx");
+            ownedInput = bytes is not null ? new MemoryStream(bytes, writable: false) : null;
+        }
+        if (ownedInput is not null)
+        {
+            return DdxCompanionTextureCache.Create(ownedInput, ddxPath is not null, cancellationToken).Execute(operation);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = operation(null);
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
+    }
+
     internal static List<LitLight>? LoadLitCompanion(AssetSource source, string stem)
     {
         var litBytes = source.TryReadCompanion(stem + ".lit");
