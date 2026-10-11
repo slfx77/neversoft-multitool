@@ -8,6 +8,18 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**Placed-scene inspection framing (October 10):** NMT `384995b7`, exact clean
+Shared `23ea8347`; only the borrowed camera API from canonical `048a1a58`
+is added over `00a36cff`. Existing Shared Frame selected controls observe the sole camera
+with exact request/input/binding identity after adoption, restoration and recomposition.
+Source replacement and retirement clear borrowed controls, preserving selection/history
+and camera mode. A final original-token check preserves cancellation during binding.
+Windows Full with references:979/0; final App-only:335/0,
+six unchanged references, three committed source identities and zero scoped findings.
+Actual native framing/source/restoration/recomposition/localization/hidden-preview/shutdown
+acceptance and the existing permanently cached failed-disposal attempt remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-placed-inspection-camera-20261010.json).
+
 **Native browser format filters (October 10):** NMT `2d7e907f`, exact clean
 Shared `00a36cff` unchanged. Audio, Video, Textures, Bitmaps, Models and Levels use
 Shared's checkbox dropdown alongside search, retaining preview focus and export checks.
@@ -18,7 +30,7 @@ six committed source identities,16 inherited scoped findings and zero introduced
 Actual native flyout/keyboard/localization/source/focus/check/media interaction remains
 open. No portable tests repeated, GUI launch, Shared runtime or pin change.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-browser-format-filters-20261010.json).
-Next: connect Frame selected to placed-model inspection through its existing camera.
+Inspection camera composition is integrated in the newer checkpoint above; actual native acceptance remains open.
 
 **ADX GUI source delegation and audio retirement (October 10):** NMT `d49b535f`, exact clean
 Shared `00a36cff` unchanged. Nonphysical ADX export/audition use the already qualified source
