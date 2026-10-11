@@ -12,12 +12,15 @@ internal sealed class Vid1AudioStreamingInput(byte[] data, IReadOnlyList<int> pa
     internal bool IsDisposed { get; private set; }
     /// <summary>The largest requested read, independent of short-read delivery.</summary>
     internal int MaximumRequested { get; private set; }
+    /// <summary>The number of source read attempts, including short reads and failures.</summary>
+    internal int ReadCalls { get; private set; }
     /// <summary>Distinct original payloads touched, in first-read order.</summary>
     internal List<int> TouchedPayloads { get; } = [];
 
     /// <inheritdoc />
     public override int Read(Span<byte> buffer)
     {
+        ReadCalls++;
         MaximumRequested = Math.Max(MaximumRequested, buffer.Length);
         var count = Math.Min(maximumRead, buffer.Length);
         foreach (var offset in payloadOffsets)

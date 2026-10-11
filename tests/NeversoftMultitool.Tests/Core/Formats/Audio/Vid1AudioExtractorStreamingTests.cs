@@ -28,6 +28,82 @@ public sealed class Vid1AudioExtractorStreamingTests
         Assert.False(input.IsDisposed);
     }
 
+    /// <summary>Complete admission retains all language headers and counts without reading or retaining compressed packets.</summary>
+    [Fact]
+    public void ValidatedMetadataRetainsHeadersAndCountsWithoutAudioPayloads()
+    {
+        var data = Fixture();
+        Assert.True(Vid1AudioExtractor.TryParseVid1(data, out var eager, out var error), error);
+        using var input = new Vid1AudioStreamingInput(data, PayloadOffsets(data), 1) { RejectPayloads = true };
+        Assert.True(Vid1AudioExtractor.TryReadTrackMetadata(input, out var tracks, out error,
+            TestContext.Current.CancellationToken), error);
+        Assert.Equal(3, tracks.Count);
+        for (var index = 0; index < tracks.Count; index++)
+        {
+            var track = tracks[index];
+            var original = eager[index];
+            Assert.Equal(original.TrackIndex, track.TrackIndex);
+            Assert.Equal(original.SampleRate, track.SampleRate);
+            Assert.Equal(original.Channels, track.Channels);
+            Assert.Equal(original.TotalSamples, track.TotalSamples);
+            Assert.Equal(original.IdPacket, track.IdPacket);
+            Assert.Equal(original.SetupPacket, track.SetupPacket);
+            Assert.Equal(3, track.AudioPacketCount);
+            Assert.Empty(track.AudioPackets);
+        }
+
+        Assert.Empty(input.TouchedPayloads);
+        Assert.InRange(input.MaximumRequested, 1, 4096);
+        Assert.False(input.IsDisposed);
+    }
+
+    /// <summary>Validated headers appear without another source read, and every replay preserves the original language's bytes.</summary>
+    /// <param name="trackIndex">The selected original AUDH ordinal.</param>
+    /// <param name="samples">The declared sample count, including the existing unknown-count granule policy.</param>
+    [Theory]
+    [InlineData(0, 4096)]
+    [InlineData(1, 4096)]
+    [InlineData(2, 4096)]
+    [InlineData(2, 0)]
+    public void ValidatedOggAndReplayMatchIndexedOutputWithoutPreOutputScanning(int trackIndex, int samples)
+    {
+        var data = Fixture(samples);
+        using var originalInput = new MemoryStream(data, writable: false);
+        using var originalOutput = new MemoryStream();
+        Assert.True(Vid1AudioExtractor.TryWriteOggStream(originalInput, trackIndex, originalOutput, out var error,
+            TestContext.Current.CancellationToken), error);
+        var originalBytes = originalOutput.ToArray();
+        using var input = new Vid1AudioStreamingInput(data, PayloadOffsets(data));
+        Assert.True(Vid1AudioExtractor.TryReadTrackMetadata(input, out var tracks, out error,
+            TestContext.Current.CancellationToken), error);
+        var selected = tracks[trackIndex];
+
+        for (var replay = 0; replay < 2; replay++)
+        {
+            var readsBeforeOutput = input.ReadCalls;
+            input.TouchedPayloads.Clear();
+            var headers = 0;
+            using var output = new Vid1AudioStreamingOutput(bytes =>
+            {
+                if (bytes.Length >= 27 && bytes.AsSpan(0, 4).SequenceEqual("OggS"u8) &&
+                    BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(18)) < 3)
+                {
+                    Assert.Equal(readsBeforeOutput, input.ReadCalls);
+                    Assert.Empty(input.TouchedPayloads);
+                    headers++;
+                }
+            });
+            Assert.True(Vid1AudioExtractor.TryWriteOggStream(input, selected, output, out error,
+                TestContext.Current.CancellationToken), error);
+            Assert.Equal(3, headers);
+            Assert.Equal(originalBytes, output.ToArray());
+            Assert.Equal(3, input.TouchedPayloads.Count);
+            Assert.Empty(selected.AudioPackets);
+            Assert.False(input.IsDisposed);
+            Assert.False(output.IsDisposed);
+        }
+    }
+
     /// <summary>Every original language keeps its packet bytes, page sequence, final granule and output name.</summary>
     /// <param name="trackIndex">The selected original language ordinal.</param>
     /// <param name="samples">The declared sample count, or zero for the original ordinal-granule fallback.</param>
@@ -99,12 +175,22 @@ public sealed class Vid1AudioExtractorStreamingTests
     }
 
     /// <summary>A blocked first audio page prevents future payload reads; cancellation then stops the next packet.</summary>
-    [Fact]
-    public async Task BlockedPageDoesNotReadAheadAndCancellationStopsTheNextPayload()
+    /// <param name="useValidatedMetadata">Whether playback reuses a completed admission scan.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task BlockedPageDoesNotReadAheadAndCancellationStopsTheNextPayload(bool useValidatedMetadata)
     {
         var data = Fixture();
         var offsets = PayloadOffsets(data);
         using var input = new Vid1AudioStreamingInput(data, offsets);
+        Vid1AudioExtractor.Vid1AudioTrack? selected = null;
+        if (useValidatedMetadata)
+        {
+            Assert.True(Vid1AudioExtractor.TryReadTrackMetadata(input, out var tracks, out var metadataError,
+                TestContext.Current.CancellationToken), metadataError);
+            selected = tracks[1];
+        }
         using var cancellation = new CancellationTokenSource();
         using var release = new ManualResetEventSlim();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -122,7 +208,10 @@ public sealed class Vid1AudioExtractorStreamingTests
         });
         var work = Task.Run(() =>
         {
-            var success = Vid1AudioExtractor.TryWriteOggStream(input, 1, output, out var error, cancellation.Token);
+            string error;
+            var success = selected is null
+                ? Vid1AudioExtractor.TryWriteOggStream(input, 1, output, out error, cancellation.Token)
+                : Vid1AudioExtractor.TryWriteOggStream(input, selected, output, out error, cancellation.Token);
             return (success, error);
         });
         try
@@ -147,14 +236,28 @@ public sealed class Vid1AudioExtractorStreamingTests
     }
 
     /// <summary>Source failure is reported while preserving stream ownership and avoiding later payload reads.</summary>
-    [Fact]
-    public void PayloadReadFailureDoesNotBecomeSuccessfulOgg()
+    /// <param name="useValidatedMetadata">Whether the writer reuses complete immutable-source metadata.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PayloadReadFailureDoesNotBecomeSuccessfulOgg(bool useValidatedMetadata)
     {
         var data = Fixture();
         using var input = new Vid1AudioStreamingInput(data, PayloadOffsets(data)) { FailOnPayload = true };
         using var output = new MemoryStream();
-        Assert.False(Vid1AudioExtractor.TryWriteOggStream(input, 0, output, out var error,
-            TestContext.Current.CancellationToken));
+        Vid1AudioExtractor.Vid1AudioTrack? selected = null;
+        if (useValidatedMetadata)
+        {
+            Assert.True(Vid1AudioExtractor.TryReadTrackMetadata(input, out var tracks, out var metadataError,
+                TestContext.Current.CancellationToken), metadataError);
+            selected = tracks[0];
+        }
+
+        string error;
+        var success = selected is null
+            ? Vid1AudioExtractor.TryWriteOggStream(input, 0, output, out error, TestContext.Current.CancellationToken)
+            : Vid1AudioExtractor.TryWriteOggStream(input, selected, output, out error, TestContext.Current.CancellationToken);
+        Assert.False(success);
         Assert.Equal("Observed source failure.", error);
         Assert.Single(input.TouchedPayloads);
         Assert.True(output.Length > 0);
@@ -174,11 +277,38 @@ public sealed class Vid1AudioExtractorStreamingTests
             TestContext.Current.CancellationToken));
         Assert.Empty(probes);
         Assert.Equal("VID1 audio packet header is invalid", error);
+        Assert.False(Vid1AudioExtractor.TryReadTrackMetadata(input, out var tracks, out error,
+            TestContext.Current.CancellationToken));
+        Assert.Empty(tracks);
+        Assert.Equal("VID1 audio packet header is invalid", error);
         using var output = new MemoryStream();
         Assert.False(Vid1AudioExtractor.TryWriteOggStream(input, 0, output, out error,
             TestContext.Current.CancellationToken));
         Assert.Equal("VID1 audio packet header is invalid", error);
         Assert.Equal(0, output.Length);
+    }
+
+    /// <summary>Pre-cancellation stops metadata validation and validated output before any further source read or page write.</summary>
+    [Fact]
+    public void ValidatedMetadataAndOutputPrecancelWithoutSourceOrDestinationAccess()
+    {
+        var data = Fixture();
+        using var input = new Vid1AudioStreamingInput(data, PayloadOffsets(data));
+        Assert.True(Vid1AudioExtractor.TryReadTrackMetadata(input, out var tracks, out var error,
+            TestContext.Current.CancellationToken), error);
+        var reads = input.ReadCalls;
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            Vid1AudioExtractor.TryReadTrackMetadata(input, out _, out _, cancellation.Token));
+        using var output = new MemoryStream();
+        Assert.False(Vid1AudioExtractor.TryWriteOggStream(input, tracks[0], output, out error, cancellation.Token));
+        Assert.Equal("Cancelled", error);
+        Assert.Equal(reads, input.ReadCalls);
+        Assert.Empty(input.TouchedPayloads);
+        Assert.Equal(0, output.Length);
+        Assert.False(input.IsDisposed);
+        Assert.True(output.CanWrite);
     }
 
     /// <summary>Both public cancellation overloads stop before source access, ffmpeg discovery or destination creation.</summary>

@@ -27,6 +27,18 @@ cursors and forward-input snapshots retire under the existing source leases.
 43 revised test-call cases pass again. Portable and Windows builds pass. Ten
 new cancellation-call analyzer findings were repaired; inherited diagnostics
 remain. Sectioned buffering, parsed-graph costs and native acceptance stay open.
+VID1 readiness now respects the admitted queue capacity while preserving normal
+six-frame preroll, the 500 ms deadline, exact timestamps and recovery behavior.
+Audio retains the complete validation scan's headers and counts over its protected
+input; initial playback and replay avoid a redundant pre-output scan while
+streaming through the existing Ogg/PCM process and native player owners.
+All 156 affected checks pass, including 12 added cases for small-queue playback
+and seeking, immediate headers, replay bytes, backpressure and cancellation.
+Full portable and Windows builds pass with zero changed-file findings; inherited
+diagnostic debt remains. Native first-frame display/A/V timing and broader codec
+fidelity stay open. Next: remove the separate STR audio-presence pass by observing
+its existing sector census, keeping XA validation and predictor history unchanged.
+
 AWE acceptance/fidelity, M1-M6, TB1-TB6 and the two original brainstorming sources
 remain in scope. Historical receipts below validate only their recorded source.
 
