@@ -14,6 +14,24 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+**Contextual dependency controls (October 11):** NMT adopts exact Shared
+`d9f9aec5`. Its reusable native `WorkflowPathSelector` supplies wrapping path
+status and localized browse/reset controls. Retained native expanders place
+Blender choices beside Models/Levels export and SoundFont/FluidSynth choices
+beside Audio output. The mixed global dependency drawer and source-toolbar
+command are removed; global settings contain theme and language. Existing
+window picker/admission/settings ownership, source, jobs and previews remain.
+Expansion lasts for the session; MIDI options have a capped scrolling body.
+
+Shared and actual Windows/portable application builds pass. The initial Windows
+nullable finding was repaired; final Windows application-only (332/0) and
+portable (745/0) builds have no scoped findings. Both payloads pass no-GUI CLI
+smokes with unchanged root help and capability schema/operations. Scoped WinUI
+review found no blocker. Native resizing, long strings/High Contrast, keyboard
+focus, picker cancellation/reentry/close and retained language/preview checks
+remain open, along with existing diagnostic and release obligations.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-workflow-dependencies-20261011.json).
+
 **GOB browsing and extraction (October 11):** A single validated chunk copier now
 feeds Shared's independent seekable snapshots and the existing transactional
 publisher. Actual archive-source browsing and GUI/CLI extraction no longer create

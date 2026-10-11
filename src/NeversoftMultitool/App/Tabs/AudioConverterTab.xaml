@@ -288,6 +288,7 @@
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
@@ -351,6 +352,12 @@
         <ComboBoxItem  loc:LiveText.Keys="Content=UI.22050Hz" />
         <ComboBoxItem  loc:LiveText.Keys="Content=UI.44100Hz" />
       </ComboBox>
+      <ContentPresenter x:Name="WorkflowDependenciesHost"
+                        Grid.Row="2" Grid.ColumnSpan="3"
+                        MinWidth="0"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        AutomationProperties.AutomationId="Audio.Export.Dependencies" />
     </Grid>
 
     <!-- Retained shared export presentation; Audio keeps its terminal percentage visible. -->

@@ -24,37 +24,6 @@
     </shell:ApplicationShell.ToolItems>
     <shell:ApplicationShell.Workspace>
       <Grid x:Name="NativeContentGrid" VerticalAlignment="Stretch">
-        <!--  Export and audio dependencies opened from the workflow toolbar  -->
-        <Border x:Name="SettingsDrawer" Style="{StaticResource SettingsDrawerBorderStyle}">
-          <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="16">
-              <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" loc:LiveText.Keys="Text=Explore.DependencyTools"/>
-              <StackPanel Spacing="4">
-                <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:LiveText.Keys="Text=UI.Blender"/>
-                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorTertiaryBrush}" loc:LiveText.Keys="Text=UI.BlendExportRunsBlenderInTheBackgroundThePathIsAutoDetectedFromPATHAndSta"/>
-                <TextBlock x:Name="BlenderPathStatusText" Margin="0,4,0,4" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-                <Button HorizontalAlignment="Stretch" Click="LocateBlender_Click" loc:LiveText.Keys="Content=UI.LocateBlender;ToolTipService.ToolTip=UI.PickBlenderExeOrABlenderInstallFolder"/>
-                <Button x:Name="BlenderAutoDetectButton" HorizontalAlignment="Stretch" IsEnabled="False" Click="BlenderAutoDetect_Click" loc:LiveText.Keys="Content=UI.UseAutoDetect;ToolTipService.ToolTip=UI.ForgetThePinnedBlenderPathAndSearchPATHAndStandardInstallationFolders"/>
-              </StackPanel>
-              <StackPanel Spacing="4">
-                <TextBlock FontWeight="SemiBold" FontSize="13" Foreground="{ThemeResource TextFillColorSecondaryBrush}" loc:LiveText.Keys="Text=UI.MIDIAudio"/>
-                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorTertiaryBrush}" loc:LiveText.Keys="Text=UI.MIDIPreviewAndWAVExportUsePortableSoundFontAuditionChooseABankAndAFluidS"/>
-                <TextBlock Margin="0,8,0,0" FontSize="12" FontWeight="SemiBold" loc:LiveText.Keys="Text=UI.SoundFontBank"/>
-                <TextBlock x:Name="MidiSoundFontPathStatusText" Margin="0,0,0,4" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Click="LocateMidiSoundFont_Click" loc:LiveText.Keys="Content=UI.ChooseSoundFont;ToolTipService.ToolTip=UI.ChooseAnSf2InstrumentBank"/>
-                  <Button x:Name="ClearMidiSoundFontButton" IsEnabled="False" Click="ClearMidiSoundFont_Click" loc:LiveText.Keys="Content=UI.Clear;ToolTipService.ToolTip=UI.ForgetTheSelectedSoundFontPath"/>
-                </StackPanel>
-                <TextBlock Margin="0,8,0,0" FontSize="12" FontWeight="SemiBold" loc:LiveText.Keys="Text=UI.FluidSynthLibrary"/>
-                <TextBlock x:Name="FluidSynthLibraryPathStatusText" Margin="0,0,0,4" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Click="LocateFluidSynthLibrary_Click" loc:LiveText.Keys="Content=UI.ChooseFluidSynth;ToolTipService.ToolTip=UI.ChooseTheNativeFluidSynthDllLibrary"/>
-                  <Button x:Name="ClearFluidSynthLibraryButton" IsEnabled="False" Click="ClearFluidSynthLibrary_Click" loc:LiveText.Keys="Content=UI.Clear;ToolTipService.ToolTip=UI.ForgetTheSelectedFluidSynthLibraryPath"/>
-                </StackPanel>
-              </StackPanel>
-            </StackPanel>
-          </ScrollViewer>
-        </Border>
         <ContentPresenter x:Name="ExploreWorkspaceHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         <ContentPresenter x:Name="GlobalPreferencesHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         <tabs:TextureTab x:Name="TextureTabContent" VerticalAlignment="Stretch" Visibility="Visible"/>

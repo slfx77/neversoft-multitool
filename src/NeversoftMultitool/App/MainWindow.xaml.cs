@@ -8,6 +8,7 @@ using Slfx77.Multitool.WinUI.Workflows;
 using Windows.Graphics;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using NeversoftMultitool.Core.Settings;
@@ -37,6 +38,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly WindowProgressController _windowProgress;
     private NavigationViewItem? _presentedNavigation;
     private bool _synchronizingNavigation;
+    private readonly List<WorkflowPathSelector> _blenderPathSelectors = [];
+    private WorkflowPathSelector? _midiSoundFontSelector;
+    private WorkflowPathSelector? _fluidSynthSelector;
+
 
     /// <summary>The display language owned by this window.</summary>
     public DisplayLanguage DisplayLanguage { get; } = new(ExploreStrings.Create);
@@ -93,6 +98,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         LevelsTabContent.ConfigureStatus(levelServices);
         MeshConverterTabContent.ConfigureNativePreview(_nativeGraphics, modelServices);
         LevelsTabContent.ConfigureNativePreview(_nativeGraphics, levelServices);
+        InitializeDependencyControls();
         InitializeExploreWorkspace();
         NavView.SelectionChanged += NavView_SelectionChanged;
         NavView.SelectedItem = _exploreWorkspace!.SelectedNavigationItem;
@@ -183,7 +189,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 ScriptDecompilerTabContent.LoadExploreArchiveAsync, ScriptDecompilerTabContent.ResetExploreAsync,
                 ScriptDecompilerTabContent.LoadExploreFolderAsync, ScriptDecompilerTabContent.LoadExploreArchiveAsync)
                 { BindStatus = ScriptDecompilerTabContent.ConfigureStatus, BindSourceActions = ScriptDecompilerTabContent.ConfigureSourceActions }
-        }, ShowExploreDependencyTools);
+        });
         ExploreWorkspaceHost.Content = _exploreWorkspace.Shell;
         foreach (var item in _exploreWorkspace.Shell.NavigationItems)
         {
@@ -193,7 +199,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _exploreWorkspace.Shell.NavigationSelectionChanged += OnExploreNavigationChanged;
         GlobalPreferencesHost.Content = _exploreWorkspace.PreferencesContent;
         Canvas.SetZIndex(GlobalPreferencesHost, 20);
-        Canvas.SetZIndex(SettingsDrawer, 30);
         NativeContentGrid.Loaded += OnExploreLoaded;
     }
 
@@ -217,6 +222,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             await LevelsTabContent.InitializeBrowserAsync(Localization);
             if (_windowLifetime?.IsClosing == true) { return; }
             await AudioConverterTabContent.InitializeBrowserAsync(Localization);
+            if (_windowLifetime?.IsClosing == true) { return; }
+            await UpdateBlenderPathStatusAsync();
+            await UpdateMidiPathStatusAsync();
             if (_windowLifetime?.IsClosing == true) { return; }
             // The picker distinguishes the two source kinds the same way: a directory browses loose files,
             // anything else is handed to the archive families.
@@ -349,17 +357,73 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Console.Error.WriteLine(exception);
     }
 
-    /// <summary>Opens Blender and audio dependency options from the Explore workflow.</summary>
-    private void ShowExploreDependencyTools()
+    /// <summary>Places persistent dependency controls beside their existing model/level export and audio workflows.</summary>
+    /// <remarks>The window retains picker admission, localization and settings ownership. Navigation and language
+    /// changes neither recreate these controls nor change source, jobs or preview state.</remarks>
+    private void InitializeDependencyControls()
     {
-        if (_windowLifetime?.IsClosing == true)
+        MeshConverterTabContent.ConfigureDependencyOptions(CreateBlenderOptions("Models.Export.Blender"));
+        LevelsTabContent.ConfigureDependencyOptions(CreateBlenderOptions("Levels.Export.Blender"));
+        var midi = new StackPanel { Spacing = 8, MinWidth = 0 };
+        _midiSoundFontSelector = new WorkflowPathSelector();
+        _midiSoundFontSelector.Initialize(Localization, "Audio.Midi.SoundFont", "UI.SoundFontBank",
+            "UI.ChooseSoundFont", "UI.Clear");
+        _midiSoundFontSelector.BrowseRequested += LocateMidiSoundFont_Click;
+        _midiSoundFontSelector.ResetRequested += ClearMidiSoundFont_Click;
+        Localization.Bind(_midiSoundFontSelector, ToolTipService.ToolTipProperty, "UI.ChooseAnSf2InstrumentBank");
+        midi.Children.Add(_midiSoundFontSelector);
+        _fluidSynthSelector = new WorkflowPathSelector();
+        _fluidSynthSelector.Initialize(Localization, "Audio.Midi.FluidSynth", "UI.FluidSynthLibrary",
+            "UI.ChooseFluidSynth", "UI.Clear");
+        _fluidSynthSelector.BrowseRequested += LocateFluidSynthLibrary_Click;
+        _fluidSynthSelector.ResetRequested += ClearFluidSynthLibrary_Click;
+        Localization.Bind(_fluidSynthSelector, ToolTipService.ToolTipProperty, "UI.ChooseTheNativeFluidSynthDllLibrary");
+        midi.Children.Add(_fluidSynthSelector);
+        var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        description.Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"];
+        Localization.Bind(description, TextBlock.TextProperty,
+            "UI.MIDIPreviewAndWAVExportUsePortableSoundFontAuditionChooseABankAndAFluidS");
+        midi.Children.Insert(0, description);
+        var midiScroll = new ScrollViewer
         {
-            return;
-        }
-        GlobalPreferencesHost.Visibility = Visibility.Collapsed;
-        UpdateBlenderPathStatus();
-        UpdateMidiPathStatus();
-        SettingsDrawer.Visibility = SettingsDrawer.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            Content = midi, MaxHeight = 200, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        AudioConverterTabContent.ConfigureDependencyOptions(CreateDependencyExpander(midiScroll, "Audio.Midi.Options", "UI.MIDIAudio"));
+    }
+
+    /// <summary>Creates another instance of the same shared Blender path control for a retained export pane.</summary>
+    /// <param name="automationPrefix">The stable identity of this model or level export instance.</param>
+    /// <returns>A native collapsed expander whose picker callbacks use the existing window admission owner.</returns>
+    private Expander CreateBlenderOptions(string automationPrefix)
+    {
+        var selector = new WorkflowPathSelector { ShowLabel = false };
+        selector.Initialize(Localization, automationPrefix, "UI.Blender", "UI.LocateBlender", "UI.UseAutoDetect",
+            "UI.BlendExportRunsBlenderInTheBackgroundThePathIsAutoDetectedFromPATHAndSta");
+        selector.BrowseRequested += LocateBlender_Click;
+        selector.ResetRequested += BlenderAutoDetect_Click;
+        _blenderPathSelectors.Add(selector);
+        return CreateDependencyExpander(selector, automationPrefix + ".Options", "UI.Blender");
+    }
+
+    /// <summary>Wraps relevant workflow content in the platform expander without introducing another settings drawer.</summary>
+    /// <param name="content">The retained native options which stay mounted through navigation.</param>
+    /// <param name="automationId">The stable automation identity for this workflow.</param>
+    /// <param name="headerKey">The application label refreshed by the current localization owner.</param>
+    /// <returns>A standard themed expander with session-only expansion and a stretchable content area.</returns>
+    private Expander CreateDependencyExpander(FrameworkElement content, string automationId, string headerKey)
+    {
+        var expander = new Expander
+        {
+            Content = content, IsExpanded = false, MinWidth = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+        Localization.Bind(expander, Expander.HeaderProperty, headerKey);
+        Localization.Bind(expander, AutomationProperties.NameProperty, headerKey);
+        AutomationProperties.SetAutomationId(expander, automationId);
+        return expander;
     }
 
     /// <summary>Gets whether the existing window coordinator has closed workflow admission.</summary>
@@ -390,8 +454,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 SynchronizeNavigation(_presentedNavigation);
                 return;
             }
-            SettingsDrawer.Visibility = Visibility.Collapsed;
-            _workflowStatus.SetWindowMessage(null);
+                _workflowStatus.SetWindowMessage(null);
             ApplyWorkspacePresentation(item, explore);
             _presentedNavigation = explore ? _exploreWorkspace.SelectedNavigationItem : item;
             SynchronizeNavigation(_presentedNavigation);
@@ -565,53 +628,62 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try
         {
             UserSettings.BlenderPath = path;
-            SetStatus($"Blender path saved: {path}");
+            SetLocalizedStatus("Dependency.BlenderSaved", path);
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not save Blender path: {ex.Message}");
+            SetLocalizedStatus("Dependency.BlenderSaveFailed", ex.Message);
         }
 
-        UpdateBlenderPathStatus();
+        await UpdateBlenderPathStatusAsync();
     }
 
-    private void BlenderAutoDetect_Click(object sender, RoutedEventArgs e)
+    /// <summary>Restores Blender auto-detection through the existing window action owner.</summary>
+    private async void BlenderAutoDetect_Click(object sender, RoutedEventArgs e)
+        => await _shellActions.RunAsync(ResetBlenderPathAsync);
+
+    /// <summary>Clears the configured executable and refreshes presentation after admitted background discovery.</summary>
+    /// <returns>Completion after settings and both retained export controls have been updated.</returns>
+    private async Task ResetBlenderPathAsync()
     {
-        if (_windowLifetime?.IsClosing == true || _shellActions.IsBusy) { return; }
-        try
-        {
-            UserSettings.BlenderPath = null;
-        }
-        catch (Exception ex)
-        {
-            SetStatus($"Could not update settings: {ex.Message}");
-        }
-
-        UpdateBlenderPathStatus();
+        if (_windowLifetime?.IsClosing == true) { return; }
+        try { UserSettings.BlenderPath = null; }
+        catch (Exception ex) { SetLocalizedStatus("Dependency.SettingsUpdateFailed", ex.Message); }
+        await UpdateBlenderPathStatusAsync();
     }
 
-    private void UpdateBlenderPathStatus()
+    /// <summary>Refreshes only Blender path presentation and reset admission in both retained export controls.</summary>
+    /// <returns>Completion after executable discovery finishes off-thread and admitted controls are refreshed.</returns>
+    private async Task UpdateBlenderPathStatusAsync()
     {
         var saved = UserSettings.BlenderPath;
-        BlenderAutoDetectButton.IsEnabled = !string.IsNullOrWhiteSpace(saved);
-
-        if (!string.IsNullOrWhiteSpace(saved))
+        var pinned = !string.IsNullOrWhiteSpace(saved);
+        var resolved = await Task.Run(() => !string.IsNullOrWhiteSpace(saved)
+            ? BlenderLocator.NormalizeExecutable(saved) : BlenderLocator.Resolve(null));
+        if (_windowLifetime?.IsClosing == true) { return; }
+        var path = pinned ? saved : resolved;
+        string key;
+        if (pinned)
         {
-            BlenderPathStatusText.Text = BlenderLocator.NormalizeExecutable(saved) != null
-                ? $"Pinned: {saved}"
-                : $"Pinned path no longer exists: {saved}";
-            return;
+            key = resolved is not null ? "Dependency.BlenderPinned" : "Dependency.BlenderPinnedMissing";
         }
-
-        var detected = BlenderLocator.Resolve(null);
-        BlenderPathStatusText.Text = detected != null
-            ? $"Auto-detected: {detected}"
-            : "Blender not found — install Blender 3.2+ or click Locate Blender.";
+        else
+        {
+            key = path is not null ? "Dependency.BlenderDetected" : "Dependency.BlenderMissing";
+        }
+        foreach (var selector in _blenderPathSelectors)
+        {
+            selector.CanReset = pinned;
+            Localization.Bind(selector.StatusElement, TextBlock.TextProperty, key, path);
+            Localization.Bind(selector.StatusElement, AutomationProperties.HelpTextProperty, key, path);
+        }
     }
 
+    /// <summary>Retains the complete SoundFont picker through the existing window action owner.</summary>
     private async void LocateMidiSoundFont_Click(object sender, RoutedEventArgs e)
         => await _shellActions.RunAsync(() => SelectMidiDependencyAsync(soundFont: true));
 
+    /// <summary>Retains the complete native MIDI library picker through the existing window action owner.</summary>
     private async void LocateFluidSynthLibrary_Click(object sender, RoutedEventArgs e)
         => await _shellActions.RunAsync(() => SelectMidiDependencyAsync(soundFont: false));
 
@@ -621,7 +693,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private async Task SelectMidiDependencyAsync(bool soundFont)
     {
         if (_windowLifetime?.IsClosing == true) { return; }
-        var label = soundFont ? "SoundFont" : "FluidSynth library";
         try
         {
             var path = await _windowServices.PickFileAsync([soundFont ? ".sf2" : ".dll"]);
@@ -639,15 +710,15 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 UserSettings.FluidSynthLibraryPath = path;
             }
 
-            SetStatus($"{label} path saved: {path}");
+            SetLocalizedStatus(soundFont ? "Dependency.SoundFontSaved" : "Dependency.FluidSynthSaved", path);
         }
         catch (Exception ex)
         {
             if (_windowLifetime?.IsClosing == true) { throw; }
-            SetStatus($"Could not select {label}: {ex.Message}");
+            SetLocalizedStatus(soundFont ? "Dependency.SoundFontSelectFailed" : "Dependency.FluidSynthSelectFailed", ex.Message);
         }
 
-        UpdateMidiPathStatus();
+        await UpdateMidiPathStatusAsync();
     }
 
     /// <summary>Reports an unexpected initialization or dependency-picker failure only before the window starts closing.</summary>
@@ -660,14 +731,20 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
     }
 
-    private void ClearMidiSoundFont_Click(object sender, RoutedEventArgs e) => ClearMidiDependency(soundFont: true);
+    /// <summary>Clears the bank through the existing synchronous window admission checks.</summary>
+    private async void ClearMidiSoundFont_Click(object sender, RoutedEventArgs e)
+        => await _shellActions.RunAsync(() => ClearMidiDependencyAsync(soundFont: true));
 
-    private void ClearFluidSynthLibrary_Click(object sender, RoutedEventArgs e) =>
-        ClearMidiDependency(soundFont: false);
+    /// <summary>Clears the native library through the existing synchronous window admission checks.</summary>
+    private async void ClearFluidSynthLibrary_Click(object sender, RoutedEventArgs e) =>
+        await _shellActions.RunAsync(() => ClearMidiDependencyAsync(soundFont: false));
 
-    private void ClearMidiDependency(bool soundFont)
+    /// <summary>Clears one admitted MIDI choice without changing any active source or playback session.</summary>
+    /// <param name="soundFont">Whether to clear the bank rather than the native library.</param>
+    /// <returns>Completion after the admitted settings update and path-state refresh.</returns>
+    private async Task ClearMidiDependencyAsync(bool soundFont)
     {
-        if (_windowLifetime?.IsClosing == true || _shellActions.IsBusy) { return; }
+        if (_windowLifetime?.IsClosing == true) { return; }
         try
         {
             if (soundFont)
@@ -679,34 +756,44 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 UserSettings.FluidSynthLibraryPath = null;
             }
 
-            SetStatus(soundFont ? "SoundFont selection cleared." : "FluidSynth library selection cleared.");
+            SetLocalizedStatus(soundFont ? "Dependency.SoundFontCleared" : "Dependency.FluidSynthCleared");
         }
         catch (Exception ex)
         {
-            SetStatus($"Could not update MIDI settings: {ex.Message}");
+            SetLocalizedStatus("Dependency.MidiSettingsUpdateFailed", ex.Message);
         }
 
-        UpdateMidiPathStatus();
+        await UpdateMidiPathStatusAsync();
     }
 
-    private void UpdateMidiPathStatus()
+    /// <summary>Checks MIDI paths off-thread, then updates retained presentation without replacing playback.</summary>
+    /// <returns>Completion after both existence checks and their admitted localized bindings finish.</returns>
+    private async Task UpdateMidiPathStatusAsync()
     {
         var font = UserSettings.MidiSoundFontPath;
         var library = UserSettings.FluidSynthLibraryPath;
-        ClearMidiSoundFontButton.IsEnabled = font != null;
-        ClearFluidSynthLibraryButton.IsEnabled = library != null;
-        MidiSoundFontPathStatusText.Text = DescribePath(font, "No SoundFont selected.");
-        FluidSynthLibraryPathStatusText.Text = DescribePath(library, "No FluidSynth library selected.");
+        var exists = await Task.Run(() => (Font: File.Exists(font), Library: File.Exists(library)));
+        if (_windowLifetime?.IsClosing == true) { return; }
+        BindMidiPathStatus(_midiSoundFontSelector, font, "Dependency.SoundFontMissing", exists.Font);
+        BindMidiPathStatus(_fluidSynthSelector, library, "Dependency.FluidSynthMissing", exists.Library);
+    }
 
-        static string DescribePath(string? path, string missing)
+    /// <summary>Binds a captured configured path and existence result through the same live localization owner.</summary>
+    /// <param name="selector">The retained workflow control, if initialization has completed.</param>
+    /// <param name="path">The captured persisted path; null indicates no explicit choice.</param>
+    /// <param name="missingKey">The localized description of an absent choice.</param>
+    /// <param name="exists">The off-thread existence result for that exact captured path.</param>
+    private void BindMidiPathStatus(WorkflowPathSelector? selector, string? path, string missingKey, bool exists)
+    {
+        if (selector is null) { return; }
+        selector.CanReset = path is not null;
+        var key = missingKey;
+        if (path is not null)
         {
-            if (path == null)
-            {
-                return missing;
-            }
-
-            return File.Exists(path) ? $"Selected: {path}" : $"Selected file is missing: {path}";
+            key = exists ? "Dependency.PathSelected" : "Dependency.PathMissing";
         }
+        Localization.Bind(selector.StatusElement, TextBlock.TextProperty, key, path);
+        Localization.Bind(selector.StatusElement, AutomationProperties.HelpTextProperty, key, path);
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
