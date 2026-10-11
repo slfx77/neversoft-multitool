@@ -66,6 +66,15 @@ internally buffering sources and peak-memory/throughput checks remain open.
 Exact Shared runtime and pin are unchanged.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-video-discovery-20261011.json).
 
+Video status presentation reuses the existing Audio/Bitmap catalog labels.
+Changing language refreshes the retained status cell, badge and full metadata
+through Shared's existing notifications. Pending stays blank in the table and
+uses its existing localized metadata label. The underlying status, sort identity,
+source, checks, jobs, playback and CLI remain unchanged. One affected Windows
+build and scoped WinUI review qualify implementation; actual English/pseudo
+switching with a retained nonpending video row remains open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-video-status-localization-20261011.json).
+
 Previous caller checkpoint: Audio callers now omit encoded payload arrays for renamed CLI ADX/AT3/KAT/VID
 and GUI ADX/uncued KAT export and ADX preparation. Existing operations preserve
 output stems, PCM, errors/skips, source lifetime and cue-aware banks. Physical

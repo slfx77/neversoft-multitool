@@ -44,8 +44,15 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     public string SizeDisplay => Reference.SizeDisplay;
     /// <summary>The original operation status used for sorting.</summary>
     public ExtractionStatus Status => Reference.Status;
-    /// <summary>The original operation status caption.</summary>
-    public string StatusDisplay => Reference.StatusDisplay;
+    /// <summary>The current localized caption; pending keeps its original empty table value.</summary>
+    public string StatusDisplay => Status switch
+    {
+        ExtractionStatus.Processing => _catalog.GetString("BitmapBrowser.StatusProcessing"),
+        ExtractionStatus.Done => _catalog.GetString("BitmapBrowser.StatusDone"),
+        ExtractionStatus.Error => _catalog.GetString("BitmapBrowser.StatusError"),
+        ExtractionStatus.Skipped => _catalog.GetString("BitmapBrowser.StatusSkipped"),
+        _ => string.Empty
+    };
     /// <summary>The existing status color, including in-flight conversion updates.</summary>
     public SolidColorBrush StatusColor => Reference.StatusColor;
     /// <summary>The same check used by the conversion controller in both browser layouts.</summary>
@@ -91,6 +98,7 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
         if (_disposed) return;
         _catalog = catalog;
         _sharedCatalog = sharedCatalog;
+        OnPropertyChanged(nameof(StatusDisplay));
         RefreshMetadata();
         OnPropertyChanged(nameof(ResolutionCaption));
         OnPropertyChanged(nameof(SizeCaption));
