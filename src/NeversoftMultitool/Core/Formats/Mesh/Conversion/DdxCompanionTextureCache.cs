@@ -16,13 +16,30 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </remarks>
 internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byte[]>, IDisposable
 {
+    /// <summary>Identifies the cached owner of failed DDX cursor and snapshot retirement.</summary>
+    internal const string RetirementDataKey = "DdxCompanionTextureCache.Retirement";
+
     private const int ReadChunkSize = 64 * 1024;
+    private static readonly IReadOnlyList<IReadOnlyList<string>> RetirementOwnerStages =
+    [
+        ["DdxCompanionTextureCache.InputRetirement"],
+        ["SeekableInputSnapshot.InputRetirement"]
+    ];
+    private static readonly string[] PreparationKeys = ["DdxCompanionTextureCache.InputPreparationFailure"];
     private readonly SeekableInputSnapshot _snapshot;
     private readonly Dictionary<string, ArchiveEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]> _materialized = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationToken _cancellationToken;
     private bool _readAdmissionClosed;
     private bool _disposed;
+
+    /// <summary>Projects known failed DDX input prerequisites without starting retirement or altering original diagnostics.</summary>
+    /// <param name="error">The completed failure carrying DDX cursor, cache or snapshot ownership markers.</param>
+    /// <returns>The cached ordered owner, or null when no known resource requires retirement.</returns>
+    /// <exception cref="ArgumentNullException">The original failure is null.</exception>
+    /// <remarks>The caller retains this owner before its original borrowed source lease and retries cleanup only after readers drain.</remarks>
+    internal static IAsyncDisposable? GetRetirement(Exception error)
+        => AssetInputRetirement.GetRetirement(error, RetirementDataKey, RetirementOwnerStages, PreparationKeys);
 
     /// <summary>Retains the completed snapshot and indexes all original table slots without allocating payload arrays.</summary>
     /// <param name="snapshot">The completed, privately owned original archive or packed retained payloads.</param>

@@ -123,7 +123,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             _operationCoordinator,
             _animPanel.AcquireSourceLeasesAsync,
             () => _disposed, () => ExportStatus);
-        _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue);
+        _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue,
+            _exportWorkflow.CaptureInputFailure);
 
         ModelViewer.ModelLoaded += ModelViewer_ModelLoaded;
 

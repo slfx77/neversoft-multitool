@@ -7,14 +7,18 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, MeshConversionItemResult>
 {
     private readonly Func<int, CancellationToken, MeshExportResult> _convert;
+    private readonly Action<Exception>? _captureInputFailure;
     private readonly SequentialOperationItemResult<int, MeshConversionItemResult>?[] _results;
 
     /// <summary>Captures the existing converter and reserves result slots for the exact ordered input occurrences.</summary>
     /// <param name="count">The captured number of input occurrences, including distinct rows with equal names.</param>
     /// <param name="convert">Executes the original converter and output plan for one occurrence.</param>
-    internal MeshConversionBatchOperation(int count, Func<int, CancellationToken, MeshExportResult> convert)
+    /// <param name="captureInputFailure">Retains failed input prerequisites before an error becomes a result or cancellation; ownership stays with the admitted workflow.</param>
+    internal MeshConversionBatchOperation(int count, Func<int, CancellationToken, MeshExportResult> convert,
+        Action<Exception>? captureInputFailure = null)
     {
         _convert = convert;
+        _captureInputFailure = captureInputFailure;
         _results = new SequentialOperationItemResult<int, MeshConversionItemResult>?[count];
         Results = Array.AsReadOnly(_results);
     }
@@ -42,12 +46,13 @@ internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, M
 
             result = new(exported.Triangles, null);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
         catch (Exception error)
         {
+            _captureInputFailure?.Invoke(error);
+            if (error is OperationCanceledException && cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             result = new(0, error);
         }
 

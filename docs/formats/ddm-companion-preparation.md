@@ -29,10 +29,15 @@ synchronous geometry and DDS-decoding loops do not check it internally. The
 scope prevents canceled preparation from publishing a document.
 
 Capture and retirement preserve the original exception and existing retry-owner
-markers. Mesh preview, thumbnail and export owners still need to collect those
-markers before cancellation or per-item error normalization loses them, retaining
-failed prerequisites before releasing the original source lease. This follow-on
-ownership work and native/private-corpus/storage acceptance remain open.
+markers. Mesh preview workers capture them before cancellation and stale-request
+filters; thumbnail and admitted batch/PNG/GIF exports transfer them before error
+normalization. Existing ordered owners retire failed prerequisites before the
+original source lease. Failed prerequisites await explicit retry; a settled
+export-action failure remains observable first without poisoning later retries.
+Projection is cached per original exception after its markers are complete;
+reference deduplication applies inside that graph, not across distinct failures.
+Native failure/replacement/reentry, preview task faults, cancellation callback
+latches and wider private-corpus/storage acceptance remain open.
 
 Focused checks cover independently encoded textured DDM/DDX inputs, real loose
 files, local archive selection, prepared PNG and actual GLB readback after input
