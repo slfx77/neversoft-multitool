@@ -170,12 +170,12 @@ internal sealed class MeshConverterTabBatchRunner(
             if (executionFailure is not null)
             {
                 exportFailure = executionFailure;
-                operation.SetStatus($"Conversion failed: {executionFailure.Message}");
+                operation.SetStatusResource("Status.MeshConversionFailed", executionFailure.Message);
             }
             else if (cancelled || token.IsCancellationRequested)
             {
                 exportOutcome = OperationJobOutcome.Canceled;
-                operation.SetStatus("Conversion cancelled");
+                operation.SetStatusResource("Status.MeshConversionCanceled");
             }
             else
             {
@@ -187,18 +187,16 @@ internal sealed class MeshConverterTabBatchRunner(
                 var totalTriangles = successful.Aggregate(0, static (sum, item) => unchecked(sum + item.Result.Triangles));
                 var firstError = completed.FirstOrDefault(static item => item.Result.Error is not null)?.Result.Error?.Message;
 
-                var status = $"Converted {successful.Length}/{totalFiles} files " +
-                             $"({totalTriangles:N0} triangles) in {stopwatch.Elapsed.TotalSeconds:F2}s";
-                if (firstError != null)
-                {
-                    status += $". First error: {firstError}";
-                }
+                var statusKey = firstError is null
+                    ? "Status.MeshConversionCompleted"
+                    : "Status.MeshConversionCompletedWithError";
 
                 exportOutcome = OperationJobOutcome.Completed;
-                if (!operation.TrySetSuccessStatus(status))
+                if (!operation.TrySetSuccessStatusResource(statusKey, successful.Length, totalFiles,
+                        totalTriangles, stopwatch.Elapsed.TotalSeconds, firstError))
                 {
                     exportOutcome = OperationJobOutcome.Canceled;
-                    operation.SetStatus("Conversion cancelled");
+                    operation.SetStatusResource("Status.MeshConversionCanceled");
                 }
             }
         }
@@ -351,30 +349,27 @@ internal sealed class MeshConverterTabBatchRunner(
             catch (Exception ex)
             {
                 inputFailure(ex);
-                operation.SetStatus($"PNG render failed: {ex.Message}");
+                operation.SetStatusResource("Status.MeshPngRenderFailed", ex.Message);
                 return;
             }
 
             if (cancelled || token.IsCancellationRequested)
             {
-                operation.SetStatus("PNG render cancelled");
+                operation.SetStatusResource("Status.MeshPngRenderCanceled");
                 return;
             }
 
-            var status = $"Rendered {rendered} model(s) → {outputDir}";
-            if (skipped > 0)
+            var statusKey = (skipped > 0, firstError is not null) switch
             {
-                status += $", {skipped} skipped";
-            }
+                (true, true) => "Status.MeshPngBatchCompletedWithSkippedAndError",
+                (true, false) => "Status.MeshPngBatchCompletedWithSkipped",
+                (false, true) => "Status.MeshPngBatchCompletedWithError",
+                _ => "Status.MeshPngBatchCompleted"
+            };
 
-            if (firstError != null)
+            if (!operation.TrySetSuccessStatusResource(statusKey, rendered, outputDir, skipped, firstError))
             {
-                status += $". First error: {firstError}";
-            }
-
-            if (!operation.TrySetSuccessStatus(status))
-            {
-                operation.SetStatus("PNG render cancelled");
+                operation.SetStatusResource("Status.MeshPngRenderCanceled");
             }
         }
         finally
@@ -401,23 +396,23 @@ internal sealed class MeshConverterTabBatchRunner(
                 () => RenderGlbToPngs(glbBytes, outputDir, stem, size, azimuth, elevation, objectReview),
                 operation.Token);
 
-            var status = outputs.Count == 1
-                ? $"Rendered → {Path.GetFileName(outputs[0])}"
-                : $"Rendered {outputs.Count} views → {outputDir}";
-            if (!operation.TrySetSuccessStatus(status))
+            var statusPublished = outputs.Count == 1
+                ? operation.TrySetSuccessStatusResource("Status.MeshPngRendered", Path.GetFileName(outputs[0]))
+                : operation.TrySetSuccessStatusResource("Status.MeshPngViewsRendered", outputs.Count, outputDir);
+            if (!statusPublished)
             {
-                operation.SetStatus("Render cancelled");
+                operation.SetStatusResource("Status.MeshRenderCanceled");
             }
         }
         catch (OperationCanceledException error)
         {
             inputFailure(error);
-            operation.SetStatus("Render cancelled");
+            operation.SetStatusResource("Status.MeshRenderCanceled");
         }
         catch (Exception ex)
         {
             inputFailure(ex);
-            operation.SetStatus($"Render failed: {ex.Message}");
+            operation.SetStatusResource("Status.MeshRenderFailed", ex.Message);
         }
         finally
         {
@@ -469,23 +464,23 @@ internal sealed class MeshConverterTabBatchRunner(
                     glb, outputDir, stem, size, azimuth, elevation, objectReview);
             }, operation.Token);
 
-            var status = outputs.Count == 1
-                ? $"Rendered → {Path.GetFileName(outputs[0])}"
-                : $"Rendered {outputs.Count} views → {outputDir}";
-            if (!operation.TrySetSuccessStatus(status))
+            var statusPublished = outputs.Count == 1
+                ? operation.TrySetSuccessStatusResource("Status.MeshPngRendered", Path.GetFileName(outputs[0]))
+                : operation.TrySetSuccessStatusResource("Status.MeshPngViewsRendered", outputs.Count, outputDir);
+            if (!statusPublished)
             {
-                operation.SetStatus("Render cancelled");
+                operation.SetStatusResource("Status.MeshRenderCanceled");
             }
         }
         catch (OperationCanceledException error)
         {
             inputFailure(error);
-            operation.SetStatus("Render cancelled");
+            operation.SetStatusResource("Status.MeshRenderCanceled");
         }
         catch (Exception ex)
         {
             inputFailure(ex);
-            operation.SetStatus($"Render failed: {ex.Message}");
+            operation.SetStatusResource("Status.MeshRenderFailed", ex.Message);
         }
         finally
         {
@@ -595,30 +590,27 @@ internal sealed class MeshConverterTabBatchRunner(
             catch (Exception ex)
             {
                 inputFailure(ex);
-                operation.SetStatus($"GIF render failed: {ex.Message}");
+                operation.SetStatusResource("Status.MeshGifRenderFailed", ex.Message);
                 return;
             }
 
             if (cancelled || token.IsCancellationRequested)
             {
-                operation.SetStatus("GIF render cancelled");
+                operation.SetStatusResource("Status.MeshGifRenderCanceled");
                 return;
             }
 
-            var status = $"Rendered {rendered} GIF(s) → {outputDir}";
-            if (skipped > 0)
+            var statusKey = (skipped > 0, firstError is not null) switch
             {
-                status += $", skipped {skipped} (no animation / no geometry)";
-            }
+                (true, true) => "Status.MeshGifBatchCompletedWithSkippedAndError",
+                (true, false) => "Status.MeshGifBatchCompletedWithSkipped",
+                (false, true) => "Status.MeshGifBatchCompletedWithError",
+                _ => "Status.MeshGifBatchCompleted"
+            };
 
-            if (firstError != null)
+            if (!operation.TrySetSuccessStatusResource(statusKey, rendered, outputDir, skipped, firstError))
             {
-                status += $". First error: {firstError}";
-            }
-
-            if (!operation.TrySetSuccessStatus(status))
-            {
-                operation.SetStatus("GIF render cancelled");
+                operation.SetStatusResource("Status.MeshGifRenderCanceled");
             }
         }
         finally
@@ -644,21 +636,21 @@ internal sealed class MeshConverterTabBatchRunner(
                 () => RenderGlbToGif(glbBytes, outputPath, size, fps, azimuth, elevation),
                 operation.Token);
 
-            if (!operation.TrySetSuccessStatus(
-                    $"Rendered {frames} frames ({duration:0.00}s) → {Path.GetFileName(outputPath)}"))
+            if (!operation.TrySetSuccessStatusResource("Status.MeshGifRendered",
+                    frames, duration, Path.GetFileName(outputPath)))
             {
-                operation.SetStatus("GIF render cancelled");
+                operation.SetStatusResource("Status.MeshGifRenderCanceled");
             }
         }
         catch (OperationCanceledException error)
         {
             inputFailure(error);
-            operation.SetStatus("GIF render cancelled");
+            operation.SetStatusResource("Status.MeshGifRenderCanceled");
         }
         catch (Exception ex)
         {
             inputFailure(ex);
-            operation.SetStatus($"GIF render failed: {ex.Message}");
+            operation.SetStatusResource("Status.MeshGifRenderFailed", ex.Message);
         }
         finally
         {

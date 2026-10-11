@@ -93,7 +93,7 @@ internal sealed class MeshConverterTabOperationCoordinator(
 
         if (operation is not null && ReferenceEquals(operation.Lease, cancelled))
         {
-            operation.SetStatus("Operation cancelled");
+            operation.SetStatusResource("Status.MeshOperationCanceled");
         }
         return true;
     }
@@ -284,6 +284,12 @@ internal sealed class MeshConverterTabOperationCoordinator(
         public void SetStatus(string status) =>
             Lease.TryApply(() => _status.SetStatus(status));
 
+        /// <summary>Retains a localized message under the original operation and captured terminal authority.</summary>
+        /// <param name="key">The invariant resource key for the complete message.</param>
+        /// <param name="arguments">Captured counts, paths or untranslated diagnostics retained for language changes.</param>
+        public void SetStatusResource(string key, params object?[] arguments) =>
+            Lease.TryApply(() => _status.SetStatusResource(key, arguments));
+
         /// <summary>
         ///     Publishes a successful terminal status only if cancellation has
         ///     not already won. The ownership and token check share the same
@@ -291,6 +297,13 @@ internal sealed class MeshConverterTabOperationCoordinator(
         /// </summary>
         public bool TrySetSuccessStatus(string status)
             => Lease.TryApplyUnlessCancellationRequested(() => _status.SetStatus(status));
+
+        /// <summary>Retains a localized success message only while the original operation still owns uncanceled publication.</summary>
+        /// <param name="key">The invariant resource key for the complete terminal message.</param>
+        /// <param name="arguments">Captured results retained for live formatting after processing completes.</param>
+        /// <returns>Whether the original operation and cancellation guard admitted the message.</returns>
+        public bool TrySetSuccessStatusResource(string key, params object?[] arguments)
+            => Lease.TryApplyUnlessCancellationRequested(() => _status.SetStatusResource(key, arguments));
 
         /// <summary>Completes the existing non-counted render and animated-export ownership lease.</summary>
         public void Complete() => Complete(0, 0, OperationJobOutcome.Completed);

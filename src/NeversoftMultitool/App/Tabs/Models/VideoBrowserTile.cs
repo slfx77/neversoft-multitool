@@ -66,8 +66,12 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     /// <summary>A known duration or explicit unavailable timing below the filename.</summary>
     public override string Caption => string.IsNullOrWhiteSpace(DurationDisplay)
         ? _sharedCatalog.GetString("Playback.UnknownDuration") : DurationDisplay;
+    /// <summary>The original resolution or a localized unknown marker without changing its sort value.</summary>
+    public string ResolutionCaption => Known(ResolutionDisplay);
+    /// <summary>The original stored size or a localized unknown marker without changing its sort value.</summary>
+    public string SizeCaption => Known(SizeDisplay);
     /// <summary>The original resolution and size facts for the default shared list fallback.</summary>
-    public override string ListCaption => string.Join(" | ", Caption, Known(ResolutionDisplay), Known(SizeDisplay));
+    public override string ListCaption => string.Join(" | ", Caption, ResolutionCaption, SizeCaption);
     /// <summary>The original conversion status, without inventing source-format provenance.</summary>
     public override string Badge => StatusDisplay;
 
@@ -75,7 +79,7 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
     public override string Metadata => string.Join(Environment.NewLine,
         Fact("UI.FileName", FileName), FilePath, Reference.RelativePath,
         Fact("UI.Folder", FolderDisplay), Fact("UI.Duration", Caption),
-        Fact("UI.Resolution", Known(ResolutionDisplay)), Fact("UI.Size", Known(SizeDisplay)),
+        Fact("UI.Resolution", ResolutionCaption), Fact("UI.Size", SizeCaption),
         Fact("UI.Status", Status == ExtractionStatus.Pending ? _catalog.GetString("VideoBrowser.Pending") : StatusDisplay),
         Fact("VideoBrowser.Selection", _catalog.GetString(IsChecked ? "VideoBrowser.Included" : "VideoBrowser.Excluded")));
 
@@ -88,6 +92,8 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
         _catalog = catalog;
         _sharedCatalog = sharedCatalog;
         RefreshMetadata();
+        OnPropertyChanged(nameof(ResolutionCaption));
+        OnPropertyChanged(nameof(SizeCaption));
     }
 
     /// <summary>Forwards original property names to the schema template and shared sort projection.</summary>
@@ -98,6 +104,8 @@ internal sealed class VideoBrowserTile : ThumbnailItem<SfdFileEntry>, IDisposabl
         if (_disposed) return;
         OnPropertyChanged(args.PropertyName);
         OnPropertyChanged(nameof(Caption));
+        OnPropertyChanged(nameof(ResolutionCaption));
+        OnPropertyChanged(nameof(SizeCaption));
         OnPropertyChanged(nameof(ListCaption));
         OnPropertyChanged(nameof(Badge));
         OnPropertyChanged(nameof(BadgeVisibility));
