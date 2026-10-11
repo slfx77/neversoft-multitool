@@ -435,17 +435,15 @@ internal static class CharacterAnimationConverter
     ///     weights track addresses every target of the mesh, so a document
     ///     carries one clip — callers wanting several build several.
     /// </summary>
+    /// <param name="character">Original selected model and borrowed ROM companion source.</param>
+    /// <param name="clipIndex">Exact selected native clip index.</param>
+    /// <returns>The complete single-clip document, or the original diagnostic when no animation was decoded.</returns>
+    /// <exception cref="Exception">Original parser failures propagate to the owning workflow.</exception>
     public static DocumentResult BuildGbaClip(MeshFileEntry character, int clipIndex)
     {
         var fileName = Path.GetFileName(character.Source.FileSystemPath ?? character.FileName);
-        var document = new MeshModelParser().Parse(new MeshImportRequest
-        {
-            Source = character.Source,
-            FileName = fileName,
-            OutputStem = MeshTypeDetector.GetStem(fileName),
-            SourceKind = ModelSourceKind.GbaModel,
-            GbaAnimationIndices = [clipIndex]
-        });
+        var document = GbaClipExportOperation.BuildDocument(character.Source, fileName,
+            MeshTypeDetector.GetStem(fileName), clipIndex);
 
         return document.Animations.Count > 0
             ? new DocumentResult(document, null)
