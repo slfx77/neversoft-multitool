@@ -59,7 +59,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         _failure = failure;
         _filter = new BrowserFilterController<AudioBrowserTile>(
             tile => [tile.FileName, tile.Parent.FileName, tile.RelativePath, tile.AudioFormatDisplay,
-                tile.FolderDisplay, tile.StatusDisplay],
+                tile.FolderDisplay, tile.StatusDisplay, tile.Metadata],
             tile => tile.IsParent && tile.Parent.CachedChildren is { } children
                 ? children.Select(GetTile).ToArray() : [],
             tile => tile.IsParent && tile.Parent.IsExpanded);
@@ -220,6 +220,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         {
             tile = new AudioBrowserTile(entry, _catalog);
             _tiles.Add(entry, tile);
+            tile.PropertyChanged += OnTileMetadataChanged;
         }
         else if (tile.IsParent)
         {
@@ -227,6 +228,20 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             tile.RefreshRow();
         }
         return tile;
+    }
+
+    /// <summary>Reevaluates search when Shared publishes metadata for an already admitted original tile.</summary>
+    /// <param name="sender">The retained tile whose existing thumbnail request completed.</param>
+    /// <param name="args">The Shared metadata notification; ordinary row refresh notifications are ignored.</param>
+    /// <remarks>No hidden item is decoded to satisfy a query. Existing focus, checks and cached bank children remain authoritative.</remarks>
+    private void OnTileMetadataChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(ThumbnailTile.MediaMetadata)
+            && sender is AudioBrowserTile tile
+            && _tiles.TryGetValue(tile.Reference, out var current) && ReferenceEquals(current, tile))
+        {
+            OnParentChanged(sender, args);
+        }
     }
 
     /// <summary>Coalesces background metadata changes instead of rescanning the projection for every column notification.</summary>
@@ -372,7 +387,11 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         _filter.ReplaceItems([]);
         _types.ReplaceOptions([]);
         foreach (var parent in _parents) { parent.PropertyChanged -= OnParentChanged; }
-        foreach (var tile in _tiles.Values) { tile.Dispose(); }
+        foreach (var tile in _tiles.Values)
+        {
+            tile.PropertyChanged -= OnTileMetadataChanged;
+            tile.Dispose();
+        }
         _tiles.Clear();
         _parents = [];
         if (!_disposed) { _gallery.ResetScrollPositions(); }
