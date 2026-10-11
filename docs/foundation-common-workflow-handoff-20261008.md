@@ -8,6 +8,19 @@ native rendering, or release qualification complete.
 
 Canonical checkout: `C:/dev/Multitool/NeversoftMultitool`.
 
+**Presenter-owned camera retirement (October 10):** Canonical Shared `d5d419fa`,
+exact clean pin `8719c12c`, adds only the retry/retention implementation over `23ea8347`.
+Disposal publishes its attempt before callbacks; concurrent callers share it, and a failed
+presenter attempt permits explicit retry. Existing RetiredResourceDisposal keeps failed or
+deferred camera inputs until native cleanup is complete; replacement drains them first.
+The older consumer's display/model-cache disposal preamble stays unchanged.
+Controls and lower-level scene-controller/request failures remain reported; this is not
+complete native graph recovery. Shared Windows Release Full:649 warnings/0 errors;
+NMT with references:979 warnings/0 errors. Both exact sources stayed fixed, with zero
+scoped findings. Actual owner-thread capture/failure/reentry/replacement/shutdown tests
+remain open; unchanged portable helper tests were not repeated as native evidence.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-world-presenter-retirement-20261010.json).
+
 **Placed-scene inspection framing (October 10):** NMT `384995b7`, exact clean
 Shared `23ea8347`; only the borrowed camera API from canonical `048a1a58`
 is added over `00a36cff`. Existing Shared Frame selected controls observe the sole camera
