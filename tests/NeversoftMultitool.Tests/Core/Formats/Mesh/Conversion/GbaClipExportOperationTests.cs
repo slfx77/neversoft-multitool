@@ -1,6 +1,3 @@
-using System.Diagnostics;
-using System.Text;
-using System.Text.Json;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using SharpGLTF.Schema2;
@@ -22,7 +19,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
     [CorpusFact]
     public async Task ViewerPreservesLegacyBytesSanitizedNameAndMorphGeometry()
     {
-        var validator = RequireValidator();
+        var validator = GbaGlbExportValidator.Require();
         var (record, rom) = await LoadCharacterAsync();
         using var source = new GbaClipExportTestSource(record, rom);
         var directory = CreateOutputDirectory();
@@ -48,7 +45,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
             Assert.False(source.Disposed);
             Assert.True(source.PrimaryReads > 0);
             Assert.True(source.CompanionReads > 0);
-            await AssertKhronosCleanAsync(validator, output);
+            await GbaGlbExportValidator.ValidateAsync(validator, output, testOutput);
         }
         finally
         {
@@ -61,7 +58,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
     [CorpusFact]
     public async Task InterchangePreservesOriginalWriterAndIndependentOutputStem()
     {
-        var validator = RequireValidator();
+        var validator = GbaGlbExportValidator.Require();
         var (record, rom) = await LoadCharacterAsync();
         using var source = new GbaClipExportTestSource(record, rom);
         var directory = CreateOutputDirectory();
@@ -102,9 +99,9 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
                 await File.ReadAllBytesAsync(originalPath, TestContext.Current.CancellationToken));
             AssertAnimatedGeometry(ReadGlb(renamedBytes));
             Assert.False(source.Disposed);
-            await AssertKhronosCleanAsync(validator, renamedPath);
-            await AssertKhronosCleanAsync(validator, originalPath);
-            await AssertKhronosCleanAsync(validator, oraclePath);
+            await GbaGlbExportValidator.ValidateAsync(validator, renamedPath, testOutput);
+            await GbaGlbExportValidator.ValidateAsync(validator, originalPath, testOutput);
+            await GbaGlbExportValidator.ValidateAsync(validator, oraclePath, testOutput);
         }
         finally
         {
@@ -117,7 +114,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
     [CorpusFact]
     public async Task PlayableBasePoseIsViewerSkipAndInterchangeStaticOutput()
     {
-        var validator = RequireValidator();
+        var validator = GbaGlbExportValidator.Require();
         var (record, rom) = await LoadCharacterAsync();
         using var source = new GbaClipExportTestSource(record, rom);
         var clips = GbaRiderClips.TryList(rom, record);
@@ -152,7 +149,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
             Assert.All(model.LogicalMeshes.SelectMany(static mesh => mesh.Primitives),
                 static primitive => Assert.Equal(0, primitive.MorphTargetsCount));
             Assert.False(source.Disposed);
-            await AssertKhronosCleanAsync(validator, output);
+            await GbaGlbExportValidator.ValidateAsync(validator, output, testOutput);
         }
         finally
         {
@@ -172,6 +169,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
         var previous = "original destination before failed publication"u8.ToArray();
         var expected = new IOException("The staged Viewer writer failed after its first bytes.");
         var token = TestContext.Current.CancellationToken;
+        var publications = new List<MeshExportResult>();
         try
         {
             await File.WriteAllBytesAsync(output, previous, token);
@@ -189,9 +187,10 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
 
             var failure = await Assert.ThrowsAsync<IOException>(() => operation.ExecuteAsync(
                 new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
-                    "picked_model", MeshOutputFormat.Glb, GltfExportIntent.Viewer), token));
+                    "picked_model", MeshOutputFormat.Glb, GltfExportIntent.Viewer), publications.Add, token));
 
             Assert.Same(expected, failure);
+            Assert.Empty(publications);
             Assert.Equal(previous, await File.ReadAllBytesAsync(output, token));
             Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
             Assert.False(source.Disposed);
@@ -284,12 +283,13 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
     [CorpusFact]
     public async Task CancellationAfterPublicationRetainsConfirmedViewerResult()
     {
-        var validator = RequireValidator();
+        var validator = GbaGlbExportValidator.Require();
         var (record, rom) = await LoadCharacterAsync();
         using var source = new GbaClipExportTestSource(record, rom);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var directory = CreateOutputDirectory();
         var output = Path.Combine(directory, "picked_model__Kickflip__20.glb");
+        var publications = new List<MeshExportResult>();
         try
         {
             var (expectedBytes, expectedTriangles) = ModelExportService.BuildGlbBytes(ParseOriginal(source, 20));
@@ -310,10 +310,11 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
 
             var result = await operation.ExecuteAsync(new GbaClipExportRequest(source, source.EntryName,
                 OriginalStem, 20, directory, "picked_model", MeshOutputFormat.Glb, GltfExportIntent.Viewer),
-                cancellation.Token);
+                publications.Add, cancellation.Token);
 
             Assert.True(cancellation.IsCancellationRequested);
             Assert.Null(result.SkipReason);
+            Assert.Same(result.Export, Assert.Single(publications));
             Assert.Equal(output, Assert.Single(result.Export.OutputPaths));
             Assert.Equal(234, result.Export.Triangles);
             var actualBytes = await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken);
@@ -321,7 +322,7 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
             AssertAnimatedGeometry(ReadGlb(actualBytes));
             Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
             Assert.False(source.Disposed);
-            await AssertKhronosCleanAsync(validator, output);
+            await GbaGlbExportValidator.ValidateAsync(validator, output, testOutput);
         }
         finally
         {
@@ -338,14 +339,16 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
         var directory = CreateOutputDirectory();
+        var publications = new List<MeshExportResult>();
         try
         {
             var request = new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20,
                 directory, "canceled", MeshOutputFormat.Glb, GltfExportIntent.Viewer);
             var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                new GbaClipExportOperation().ExecuteAsync(request, cancellation.Token));
+                new GbaClipExportOperation().ExecuteAsync(request, publications.Add, cancellation.Token));
 
             Assert.Equal(cancellation.Token, failure.CancellationToken);
+            Assert.Empty(publications);
             Assert.Equal(0, source.PrimaryReads);
             Assert.Equal(0, source.CompanionReads);
             Assert.False(source.Disposed);
@@ -354,6 +357,157 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
         finally
         {
             RemoveOwnedOutputs(directory);
+        }
+    }
+
+    /// <summary>A completed real GBA GLB is reported before a borrowed Blender writer fails, retaining the original exception.</summary>
+    /// <returns>Completion after independently reading and validating the retained GLB and its source ownership.</returns>
+    [CorpusFact]
+    public Task InterchangeObservesRealGlbBeforeOriginalSecondWriterFailure() =>
+        AssertInterchangeSecondWriterFailureAsync(cancelSecondWriter: false);
+
+    /// <summary>A second writer's cancellation keeps the confirmed GBA GLB and propagates its exact original token.</summary>
+    /// <returns>Completion after checking the retained publication without consuming the canceled writer token.</returns>
+    [CorpusFact]
+    public Task InterchangeObservesRealGlbBeforeOriginalSecondWriterCancellation() =>
+        AssertInterchangeSecondWriterFailureAsync(cancelSecondWriter: true);
+
+    /// <summary>A first writer failure reports no output, never enters the second writer and leaves the source with its caller.</summary>
+    /// <returns>Completion after preserving the exact original writer exception and empty publication accounting.</returns>
+    [CorpusFact]
+    public async Task InterchangeFirstWriterFailureDoesNotReportPublicationOrEnterSecondWriter()
+    {
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        var directory = CreateOutputDirectory();
+        var expected = new IOException("The first GBA clip writer failed before publication.");
+        var token = TestContext.Current.CancellationToken;
+        var publications = new List<MeshExportResult>();
+        var secondWriterCalls = 0;
+        Action<MeshExportResult> onPublished = publications.Add;
+        var first = new ModelExportTestExporter((document, request) =>
+        {
+            Assert.Equal(OriginalStem, document.Name);
+            Assert.Equal("picked_model__Kickflip__20", request.OutputStem);
+            Assert.Equal(token, request.CancellationToken);
+            Assert.False(source.Disposed);
+            throw expected;
+        });
+        var second = new ModelExportTestExporter((_, _) =>
+        {
+            secondWriterCalls++;
+            throw new InvalidOperationException("The second writer must not run after the first writer fails.");
+        });
+        var operation = new GbaClipExportOperation(
+            static (_, _, _) => throw new InvalidOperationException("Interchange must use the existing model writers."),
+            (document, request, observer) =>
+            {
+                Assert.Same(onPublished, observer);
+                return ModelExportService.Export(document, request, observer, first, second);
+            });
+        try
+        {
+            var failure = await Assert.ThrowsAsync<IOException>(() => operation.ExecuteAsync(
+                new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
+                    "picked_model", MeshOutputFormat.Both, GltfExportIntent.Interchange), onPublished, token));
+
+            Assert.Same(expected, failure);
+            Assert.Empty(publications);
+            Assert.Equal(0, secondWriterCalls);
+            Assert.Empty(Directory.GetFiles(directory));
+            Assert.False(source.Disposed);
+            Assert.True(source.PrimaryReads > 0);
+            Assert.True(source.CompanionReads > 0);
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory);
+        }
+    }
+
+    /// <summary>Exercises the real service and GLB writer while injecting only the second writer's original failure.</summary>
+    /// <param name="cancelSecondWriter">Whether the borrowed second writer cancels the unchanged operation token.</param>
+    /// <returns>Completion after validating the published clip and unchanged metadata, observer and source lifetime.</returns>
+    private async Task AssertInterchangeSecondWriterFailureAsync(bool cancelSecondWriter)
+    {
+        var validator = GbaGlbExportValidator.Require();
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var directory = CreateOutputDirectory();
+        var output = Path.Combine(directory, "picked_model__Kickflip__20.glb");
+        Exception expected = cancelSecondWriter
+            ? new OperationCanceledException("The second GBA clip writer canceled after GLB publication.", cancellation.Token)
+            : new IOException("The second GBA clip writer failed after GLB publication.");
+        var publications = new List<MeshExportResult>();
+        Action<MeshExportResult> onPublished = publications.Add;
+        MeshExportResult? firstResult = null;
+        ModelDocument? firstDocument = null;
+        MeshExportRequest? firstRequest = null;
+        var first = new ModelExportTestExporter((document, request) =>
+        {
+            Assert.Equal(OriginalStem, document.Name);
+            Assert.Equal(ModelSourceKind.GbaModel, document.SourceKind);
+            Assert.Equal("Kickflip (20)", Assert.Single(document.Animations).Name);
+            Assert.Equal("picked_model__Kickflip__20", request.OutputStem);
+            Assert.Equal(MeshOutputFormat.Both, request.Format);
+            Assert.Equal(cancellation.Token, request.CancellationToken);
+            Assert.False(source.Disposed);
+            firstDocument = document;
+            firstRequest = request;
+            firstResult = new GltfModelExporter().Export(document, request);
+            return firstResult;
+        });
+        var second = new ModelExportTestExporter((document, request) =>
+        {
+            Assert.Same(firstDocument, document);
+            Assert.Same(firstRequest, request);
+            Assert.Same(firstResult, Assert.Single(publications));
+            Assert.Equal(output, Assert.Single(publications[0].OutputPaths));
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            Assert.False(source.Disposed);
+            if (cancelSecondWriter)
+            {
+                cancellation.Cancel(); // A synchronous borrowed writer cancels on its own stack.
+            }
+            throw expected;
+        });
+        var operation = new GbaClipExportOperation(
+            static (_, _, _) => throw new InvalidOperationException("Interchange must use the existing model writers."),
+            (document, request, observer) =>
+            {
+                Assert.Same(onPublished, observer);
+                return ModelExportService.Export(document, request, observer, first, second);
+            });
+        try
+        {
+            var failure = await Record.ExceptionAsync(() => operation.ExecuteAsync(
+                new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
+                    "picked_model", MeshOutputFormat.Both, GltfExportIntent.Interchange), onPublished, cancellation.Token));
+
+            Assert.Same(expected, failure);
+            if (cancelSecondWriter)
+            {
+                Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(failure).CancellationToken);
+            }
+            Assert.NotNull(firstResult);
+            var publication = Assert.Single(publications);
+            Assert.Same(firstResult, publication);
+            Assert.Equal(output, Assert.Single(publication.OutputPaths));
+            Assert.Equal(234, publication.Triangles);
+            Assert.Equal(firstResult.MaterialCount, publication.MaterialCount);
+            Assert.Equal(firstResult.TextureCount, publication.TextureCount);
+            Assert.Equal(firstResult.Warnings, publication.Warnings);
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            AssertAnimatedGeometry(ReadGlb(await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken)));
+            Assert.False(source.Disposed);
+            Assert.True(source.PrimaryReads > 0);
+            Assert.True(source.CompanionReads > 0);
+            await GbaGlbExportValidator.ValidateAsync(validator, output, testOutput);
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory, output);
         }
     }
 
@@ -409,104 +563,6 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
             Assert.True(primitive.MorphTargetsCount > 0);
             Assert.Null(primitive.GetVertexAccessor("JOINTS_0"));
         });
-    }
-
-    /// <summary>Requires the existing Windows Khronos tool before reading or exporting a corpus fixture.</summary>
-    /// <returns>The exact repository vendor executable, without searching PATH or launching a shell.</returns>
-    private static string RequireValidator()
-    {
-        Assert.SkipWhen(!OperatingSystem.IsWindows(), "The repository Khronos glTF Validator requires Windows.");
-        // TestOutput may resolve to a suite-wide directory; locate the tool from this consumer's built assembly instead.
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            var validator = Path.Combine(directory.FullName, "tools", "vendor", "gltf-validator", "gltf_validator.exe");
-            if (File.Exists(validator))
-            {
-                return validator;
-            }
-        }
-        Assert.Skip("Repository Khronos glTF Validator is not available.");
-        throw new InvalidOperationException("The test should have been skipped before validator admission.");
-    }
-
-    /// <summary>Validates the actual GLB with a bounded hidden child and records its zero-issue result.</summary>
-    /// <param name="validator">The existing repository Khronos executable.</param>
-    /// <param name="path">The actual writer output, retained until validation and stream drainage finish.</param>
-    /// <returns>Completion after exit zero with zero errors and zero warnings.</returns>
-    private async Task AssertKhronosCleanAsync(string validator, string path)
-    {
-        var start = new ProcessStartInfo
-        {
-            FileName = validator,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        start.ArgumentList.Add("-o");
-        start.ArgumentList.Add("--no-write-timestamp");
-        start.ArgumentList.Add(path);
-        using var process = Process.Start(start);
-        Assert.NotNull(process);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        deadline.CancelAfter(TimeSpan.FromSeconds(60));
-        var stdout = ReadBoundedAsync(process.StandardOutput, 256 * 1024, deadline.Token);
-        var stderr = ReadBoundedAsync(process.StandardError, 16 * 1024, deadline.Token);
-        try
-        {
-            await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token));
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                try { process.Kill(); }
-                catch (InvalidOperationException) when (process.HasExited)
-                {
-                    // The owned validator completed between the exit check and the kill request.
-                }
-                using var retirementDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                await process.WaitForExitAsync(retirementDeadline.Token);
-            }
-        }
-        var standardOutput = await stdout;
-        var standardError = await stderr;
-        Assert.True(process.ExitCode == 0,
-            $"Khronos glTF Validator exit {process.ExitCode}: {standardError}{standardOutput}");
-        using var report = JsonDocument.Parse(standardOutput);
-        var issues = report.RootElement.GetProperty("issues");
-        var errors = issues.GetProperty("numErrors").GetInt32();
-        var warnings = issues.GetProperty("numWarnings").GetInt32();
-        var version = report.RootElement.GetProperty("validatorVersion").GetString();
-        Assert.NotNull(version);
-        testOutput.WriteLine("Khronos {0}: {1}; exit={2}; errors={3}; warnings={4}",
-            version, Path.GetFileName(path),
-            process.ExitCode, errors, warnings);
-        Assert.True(errors == 0 && warnings == 0,
-            $"Khronos glTF Validator reported {errors} errors and {warnings} warnings: {standardOutput}");
-    }
-
-    /// <summary>Drains one redirected pipe with bounded diagnostic memory and the child's cancellation deadline.</summary>
-    /// <param name="reader">The original child-process output stream.</param>
-    /// <param name="maximumCharacters">The maximum retained diagnostic size.</param>
-    /// <param name="token">The bounded deadline linked to the original test cancellation.</param>
-    /// <returns>The complete bounded stream text.</returns>
-    /// <exception cref="InvalidDataException">The tool exceeds its diagnostic limit.</exception>
-    private static async Task<string> ReadBoundedAsync(StreamReader reader, int maximumCharacters,
-        CancellationToken token)
-    {
-        var text = new StringBuilder();
-        var buffer = new char[4096];
-        int count;
-        while ((count = await reader.ReadAsync(buffer.AsMemory(), token)) != 0)
-        {
-            if (count > maximumCharacters - text.Length)
-            {
-                throw new InvalidDataException("Khronos validator diagnostic limit exceeded.");
-            }
-            text.Append(buffer, 0, count);
-        }
-        return text.ToString();
     }
 
     /// <summary>Creates a unique child of the repository's existing TestOutput directory.</summary>
