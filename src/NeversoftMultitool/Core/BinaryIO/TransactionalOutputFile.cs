@@ -58,7 +58,7 @@ internal static class TransactionalOutputFile
         ArgumentNullException.ThrowIfNull(sourcePaths);
         WriteTransactionallyCore(outputPath,
             path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile,
-            cancellationToken);
+            cancellationToken: cancellationToken);
     }
 
     internal static void WriteTransactionally(
@@ -68,7 +68,8 @@ internal static class TransactionalOutputFile
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        WriteTransactionallyCore(outputPath, sources.RejectAliases, writeTemporaryFile, cancellationToken);
+        WriteTransactionallyCore(outputPath, sources.RejectAliases, writeTemporaryFile,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>Publishes one output while retaining its sibling stage behind any unfinished writer owner.</summary>
@@ -88,7 +89,36 @@ internal static class TransactionalOutputFile
         ArgumentNullException.ThrowIfNull(sourcePaths);
         WriteTransactionallyCore(outputPath,
             path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile,
-            cancellationToken, true);
+            owningProfile: true, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Retains an owning sibling stage with the extension required by an external format writer.</summary>
+    /// <param name="outputPath">The destination checked against protected source entries.</param>
+    /// <param name="sourcePaths">Protected input paths whose original alias checks are retained.</param>
+    /// <param name="writeTemporaryFile">Writer receiving the generated dot-prefixed GUID stage.</param>
+    /// <param name="temporaryExtension">A dot followed by ASCII letters or digits, such as .blend.</param>
+    /// <param name="cancellationToken">Cancels before writing or replacing the destination.</param>
+    /// <exception cref="ArgumentException">The requested stage extension is invalid.</exception>
+    /// <exception cref="Exception">Writing, publication, or cleanup fails; pending retirement retains the exact stage.</exception>
+    internal static void WriteTransactionallyOwned(
+        string outputPath,
+        IReadOnlyList<string?> sourcePaths,
+        [InstantHandle] Action<string> writeTemporaryFile,
+        string temporaryExtension,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePaths);
+        ArgumentException.ThrowIfNullOrWhiteSpace(temporaryExtension);
+        if (temporaryExtension.Length < 2 || temporaryExtension[0] != '.' ||
+            temporaryExtension.Skip(1).Any(static character => !char.IsAsciiLetterOrDigit(character)))
+        {
+            throw new ArgumentException("Temporary extension must contain a dot followed by ASCII letters or digits.",
+                nameof(temporaryExtension));
+        }
+
+        WriteTransactionallyCore(outputPath,
+            path => RejectSourceAliasesCore(path, sourcePaths, cancellationToken), writeTemporaryFile,
+            owningProfile: true, temporaryExtension: temporaryExtension, cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -108,10 +138,11 @@ internal static class TransactionalOutputFile
     /// <param name="writeTemporaryFile">Writer receiving the generated stage path.</param>
     /// <param name="cancellationToken">Cancels admitted work before destination replacement.</param>
     /// <param name="owningProfile">Whether unfinished writer retirement must retain the stage instead of deleting it.</param>
+    /// <param name="temporaryExtension">Optional validated external-writer extension; null retains the ordinary stage name.</param>
     /// <exception cref="Exception">An admission, writer, publication, or cleanup operation fails.</exception>
     private static void WriteTransactionallyCore(string outputPath, [InstantHandle] Action<string> rejectAliases,
-        [InstantHandle] Action<string> writeTemporaryFile, CancellationToken cancellationToken,
-        bool owningProfile = false)
+        [InstantHandle] Action<string> writeTemporaryFile, bool owningProfile = false,
+        string? temporaryExtension = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(writeTemporaryFile);
         cancellationToken.ThrowIfCancellationRequested();
@@ -131,8 +162,11 @@ internal static class TransactionalOutputFile
 
         var temporaryPath = Path.Combine(
             directory,
-            $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp");
+            temporaryExtension is null
+                ? $".{Path.GetFileName(fullOutputPath)}.{Guid.NewGuid():N}.tmp"
+                : $".{Guid.NewGuid():N}.tmp{temporaryExtension}");
         var retainTemporary = false;
+        Exception? primaryFailure = null;
         try
         {
             try
@@ -155,11 +189,26 @@ internal static class TransactionalOutputFile
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, fullOutputPath, true);
         }
+        catch (Exception failure)
+        {
+            primaryFailure = failure;
+            throw;
+        }
         finally
         {
             if (!retainTemporary)
             {
-                CleanupTemporaryFile(temporaryPath, owningProfile);
+                try
+                {
+                    CleanupTemporaryFile(temporaryPath, owningProfile);
+                }
+                catch (Exception cleanupFailure) when (owningProfile && temporaryExtension is not null &&
+                                                       primaryFailure is not null)
+                {
+                    primaryFailure.Data["TransactionalOutputFile.CleanupFailure"] = cleanupFailure;
+                    primaryFailure.Data[StreamingMediaProcess.RetirementDataKey] =
+                        cleanupFailure.Data[StreamingMediaProcess.RetirementDataKey];
+                }
             }
         }
     }

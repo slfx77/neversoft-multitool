@@ -529,7 +529,8 @@ public static class SkaCommand
                     }
                 }
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
                 if (verbose)
@@ -894,14 +895,14 @@ public static class SkaCommand
         string? blenderHelperPath = null,
         CancellationToken cancellationToken = default)
     {
-        return ModelExportService.Export(document, new MeshExportRequest
+        return MeshExportCliOptions.ExecuteWithInputRetirement(() => ModelExportService.Export(document, new MeshExportRequest
         {
             OutputDirectory = outputDirectory,
             OutputStem = stem,
             Format = format,
             BlenderHelperPath = blenderHelperPath,
             CancellationToken = cancellationToken
-        });
+        }));
     }
 
     private static string FormatOutputPaths(MeshExportResult result)

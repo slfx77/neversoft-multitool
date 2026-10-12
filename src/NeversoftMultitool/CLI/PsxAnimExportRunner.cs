@@ -219,14 +219,14 @@ internal static class PsxAnimExportRunner
         });
         cancellationToken.ThrowIfCancellationRequested();
 
-        var result = ModelExportService.Export(document, new MeshExportRequest
+        var result = MeshExportCliOptions.ExecuteWithInputRetirement(() => ModelExportService.Export(document, new MeshExportRequest
         {
             OutputDirectory = outputDir,
             OutputStem = outputStem,
             Format = format,
             BlenderHelperPath = blenderHelper,
             CancellationToken = cancellationToken
-        });
+        }));
         cancellationToken.ThrowIfCancellationRequested();
 
         if (result.OutputPaths.Count == 0)

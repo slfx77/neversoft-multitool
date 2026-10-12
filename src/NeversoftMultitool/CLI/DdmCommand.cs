@@ -302,7 +302,13 @@ public static class DdmCommand
                 MeshExportCliOptions.ReportRetainedOutputs(ddmFile, output, publishedPaths);
                 throw;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
+            {
+                MeshExportCliOptions.ReportRetainedOutputs(ddmFile, output, publishedPaths);
+                throw;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
                 if (verbose)
@@ -347,7 +353,13 @@ public static class DdmCommand
                 MeshExportCliOptions.ReportRetainedOutputs(file, output, publishedPaths);
                 throw;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
+            {
+                MeshExportCliOptions.ReportRetainedOutputs(file, output, publishedPaths);
+                throw;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
                 if (verbose)

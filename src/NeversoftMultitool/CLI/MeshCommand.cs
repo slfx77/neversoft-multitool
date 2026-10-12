@@ -72,7 +72,7 @@ public static class MeshCommand
             Description =
                 "Shade PS1 engine-lit faces with a named light rig extracted from the game "
                 + "binaries (item-default, skater, skater-mars). Omitted, those faces keep their "
-                + "authored colours for the viewer to light — the file records WHICH faces the "
+                + "authored colours for the viewer to light â€” the file records WHICH faces the "
                 + "engine lights but never WHICH light, so the rig cannot be inferred."
         };
         var collisionOverlayOption = new Option<bool>("--collision-overlay")
@@ -420,7 +420,13 @@ public static class MeshCommand
                 MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
                 throw;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
+            {
+                MeshExportCliOptions.ReportRetainedOutputs(candidate.File, output, publishedPaths);
+                throw;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
             {
                 failed++;
                 AnsiConsole.MarkupLine(
@@ -606,7 +612,8 @@ public static class MeshCommand
                         skeleton,
                         binding.SkeletonEntryName));
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
                 {
                     failed++;
                     AnsiConsole.MarkupLine(
@@ -700,7 +707,13 @@ public static class MeshCommand
                     MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
                     throw;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
+                {
+                    MeshExportCliOptions.ReportRetainedOutputs(candidate.Source.EntryName, output, publishedPaths);
+                    throw;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
                 {
                     failed++;
                     AnsiConsole.MarkupLine(
@@ -715,6 +728,15 @@ public static class MeshCommand
                 $"({totalTriangles:N0} triangles)" +
                 (failed > 0 ? $", [red]{failed} failed[/]" : ""));
             return failed > 0 ? 1 : 0;
+        }
+        catch (Exception failure) when (MeshExportCliOptions.HasPendingRetirement(failure))
+        {
+            if (backend is not null)
+            {
+                MeshExportCliOptions.RetainSourceBehindPending(failure, backend.FileSystem);
+                backend = null;
+            }
+            throw;
         }
         catch (Exception ex) when (ex is IOException
                                        or UnauthorizedAccessException

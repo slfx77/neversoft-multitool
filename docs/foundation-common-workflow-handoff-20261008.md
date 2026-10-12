@@ -36,13 +36,36 @@ recorded in the central receipt. Exact Shared `d9f9aec5` is unchanged. Native pi
 source replacement, cancellation and partial-output presentation checks remain open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-model-export-registry-20261011.json).
 
-**Next real extraction:** NMT still owns Blender process/pipe retirement and its
-legacy package/importer implementation. Move its process and output-publication
-lifecycle onto existing Shared streaming process and owning transaction helpers,
-retaining exact package bytes, importer, command arguments, names and accounting.
-Then adapt an explicitly admitted ordinary static-DDM profile to Shared's versioned
-Blender package/importer with parity, preserving specialized PSX/PS2/PSP recipes.
-Registry adoption does not complete that implementation reuse or advanced fidelity.
+**Blender lifecycle extraction (October 11):** NMT now executes Blender through
+Shared's existing owning streaming process, with streamed standard input and
+bounded diagnostic output. Helper discovery, package/importer bytes, literal
+arguments and `.tmp.blend` stage naming remain. The existing owning transaction
+retires the process, producer and readers before the stage and prepared inputs.
+Failed retirement stays retryable in the existing GUI workflow or command owner;
+animation source leases remain behind those inputs. Pane shutdown defers animation
+teardown until failed export retirement succeeds, avoiding a lease-completion cycle.
+
+All 52 selected Shared process checks and 95 NMT checks pass, including 17 new
+cases and the configured original Blender 5.1 smoke. The unchanged locked-stage
+regression caught exception precedence; the repair preserves the original
+transaction profile. Final portable and Windows builds have no changed-file
+findings. Windows required rebuilding the actual x64 Processing reference before
+its application-only gate. Initial failed receipts and their passing successors
+remain recorded; broader warnings and the exact 17 upstream exception are separate.
+Both CLI payloads retain all 63 descriptors, schema and help. The actual Windows
+CLI converts the Xbox THPS2X boombox to an 842,812-byte GLB and 1,163,148-byte
+Blender file. This qualifies process integration, not visual or animation fidelity.
+Exact Shared `eca28fb0`, frozen source binding and the post-build WinUI review are
+recorded in [the receipt](../../Multitool.Shared/docs/validation/nmt-blender-lifecycle-20261011.json).
+Native picker, replacement, cancellation, failed-cleanup retry and language/focus
+acceptance remain open. No GUI interaction or release readiness is claimed.
+
+**Next real extraction:** Adapt an explicitly admitted ordinary static-DDM profile
+to Shared's versioned Blender writer/package/importer, verifying real saved-file
+geometry, hierarchy, normals, colors and textures against the retained legacy
+output. Preserve specialized PSX/PS2/PSP and unsupported DDM recipes until their
+corresponding parity passes. Process reuse does not complete package/importer
+extraction or advanced fidelity.
 
 **Archive, texture and bitmap registration (October 11):** Existing GUI/CLI
 callers now invoke 17 archive, 15 texture and one bitmap executable registration
