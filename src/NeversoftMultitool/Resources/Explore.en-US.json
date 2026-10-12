@@ -1,4 +1,7 @@
 {
+  "Script.Presentation.Details": "Details",
+  "Script.Presentation.Contents": "Contents",
+  "Script.Presentation.LengthUnavailable": "The original byte length is unavailable. Use Details to inspect this script.",
   "BitmapBrowser.StatusProcessing": "Converting...",
   "BitmapBrowser.StatusDone": "Done",
   "BitmapBrowser.StatusError": "Error",

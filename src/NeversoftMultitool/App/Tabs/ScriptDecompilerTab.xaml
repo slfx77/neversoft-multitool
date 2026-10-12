@@ -225,16 +225,34 @@
       </layout:BrowserWorkspace.PreviewContent>
       <layout:BrowserWorkspace.InspectorContent>
         <Grid>
-          <TextBlock
-            x:Name="DetailPlaceholderText" AutomationProperties.AutomationId="Scripts.DetailStatus"
-            Margin="12" IsTextSelectionEnabled="True"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            TextWrapping="Wrap"
-            TextAlignment="Center"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ClickOnAnEntryToPreview" />
-          <documents:StructuredDetailsView x:Name="DetailsPane"
-              Visibility="Collapsed" AutomationProperties.AutomationId="Scripts.Details" />
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <SelectorBar x:Name="ScriptPresentationSelector" Margin="8,8,8,0"
+              AutomationProperties.AutomationId="Scripts.Presentation"
+              SelectionChanged="ScriptPresentationSelector_SelectionChanged">
+            <SelectorBarItem x:Name="ScriptDetailsItem" IsSelected="True"
+                AutomationProperties.AutomationId="Scripts.Presentation.Details"
+                loc:LiveText.Keys="Text=Script.Presentation.Details" />
+            <SelectorBarItem x:Name="ScriptContentsItem" IsEnabled="False"
+                AutomationProperties.AutomationId="Scripts.Presentation.Contents"
+                loc:LiveText.Keys="Text=Script.Presentation.Contents" />
+          </SelectorBar>
+          <Grid x:Name="ScriptDetailsHost" Grid.Row="1">
+            <TextBlock
+              x:Name="DetailPlaceholderText" AutomationProperties.AutomationId="Scripts.DetailStatus"
+              Margin="12" IsTextSelectionEnabled="True"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center"
+              TextWrapping="Wrap"
+              TextAlignment="Center"
+              Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.ClickOnAnEntryToPreview" />
+            <documents:StructuredDetailsView x:Name="DetailsPane"
+                Visibility="Collapsed" AutomationProperties.AutomationId="Scripts.Details" />
+          </Grid>
+          <documents:AssetContentView x:Name="ContentsPane" Grid.Row="1" Visibility="Collapsed"
+              AutomationProperties.AutomationId="Scripts.Contents" />
         </Grid>
       </layout:BrowserWorkspace.InspectorContent>
     </layout:BrowserWorkspace>
