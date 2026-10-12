@@ -27,7 +27,7 @@ internal static class ScriptSourceScanner
         var kind = ScriptAssetParser.ClassifyEntryName(name)
             ?? throw new InvalidDataException($"'{name}' does not have a supported script suffix.");
         return new ScriptScanAsset(new FileSystemAssetSource(fullPath), kind,
-            new AssetReference(lifetime.Snapshot.Source.Id, name), name);
+            new AssetReference(lifetime.Snapshot.Source.Id, name), name) { ByteLength = CaptureFileLength(fullPath) };
     }
 
     /// <summary>Finds loose scripts recursively while preserving their original source-relative identity.</summary>
@@ -54,7 +54,8 @@ internal static class ScriptSourceScanner
             }
             var relativePath = Path.GetRelativePath(inputDirectory, path);
             assets.Add(new ScriptScanAsset(new FileSystemAssetSource(path), kind,
-                new AssetReference(lifetime.Snapshot.Source.Id, relativePath), relativePath));
+                new AssetReference(lifetime.Snapshot.Source.Id, relativePath), relativePath)
+                { ByteLength = CaptureFileLength(path) });
         }
         token.ThrowIfCancellationRequested();
         return Array.AsReadOnly(assets.OrderBy(static asset => asset.Source.EntryName, StringComparer.OrdinalIgnoreCase)
@@ -103,7 +104,8 @@ internal static class ScriptSourceScanner
                     var source = new ScriptArchiveAssetSource(current.FileSystem, entry);
                     var reference = rootReference ?? new AssetReference(root.Id, path,
                         "nmt-script-nested-v1:" + occurrence);
-                    assets.Add(new ScriptScanAsset(source, kind, reference, archiveName + "::" + path));
+                    assets.Add(new ScriptScanAsset(source, kind, reference, archiveName + "::" + path)
+                        { ByteLength = entry.Size >= 0 ? entry.Size : null });
                 }
 
                 var child = lifetime.OpenNested(current.FileSystem, entry, token);
@@ -115,6 +117,21 @@ internal static class ScriptSourceScanner
         }
         token.ThrowIfCancellationRequested();
         return Order(assets);
+    }
+
+    /// <summary>Captures loose-file extent without changing discovery's existing deferred payload-error boundary.</summary>
+    /// <param name="path">The original selected or enumerated loose path.</param>
+    /// <returns>The metadata length, or unknown when the file disappeared or metadata access was denied.</returns>
+    private static long? CaptureFileLength(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Preserves the script catalog's stable case-insensitive then ordinal display sorting.</summary>

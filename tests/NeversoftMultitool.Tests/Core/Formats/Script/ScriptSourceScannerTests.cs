@@ -29,9 +29,10 @@ public sealed class ScriptSourceScannerTests
 
         Assert.Equal(new AssetReference(source.Id, "start.trg.n64"), selected.Reference);
         Assert.Equal(path, selected.Source.FileSystemPath);
-        Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(selected.Source).Nodes).TypeId);
+        Assert.Equal(18L, selected.ByteLength);
+        Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(selected.Source, TestContext.Current.CancellationToken).Nodes).TypeId);
         await File.WriteAllBytesAsync(path, new byte[18], token);
-        Assert.Throws<InvalidDataException>(() => ScriptAssetParser.ParseTrg(selected.Source));
+        Assert.Throws<InvalidDataException>(() => ScriptAssetParser.ParseTrg(selected.Source, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Single-file admission rejects a foreign parent, unsupported suffix and canceled generation.</summary>
@@ -84,13 +85,15 @@ public sealed class ScriptSourceScannerTests
         Assert.Equal(new AssetReference(source.Id, "scripts/menu.SQB.NGC"), qb.Reference);
         Assert.Equal("scripts/menu.SQB.NGC", qb.RelativePath.Replace('\\', '/'));
         Assert.Equal(qbPath, qb.Source.FileSystemPath);
+        Assert.Equal(1L, qb.ByteLength);
+        Assert.Equal(18L, trg.ByteLength);
         Assert.Equal(new AssetReference(source.Id, "start.trg.n64"), trg.Reference);
         Assert.Throws<InvalidOperationException>(() => lifetime.AcquireLease());
 
         // Discovery retains a source, so metadata sees bytes read after discovery rather than a buffered copy.
         await File.WriteAllBytesAsync(qbPath, new byte[] { 0 }, token);
         Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(qb.Source, TestContext.Current.CancellationToken).Tokens).Type);
-        Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(trg.Source).Nodes).TypeId);
+        Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(trg.Source, TestContext.Current.CancellationToken).Nodes).TypeId);
         lifetime.CompleteScan();
         await using var lease = lifetime.AcquireLease();
     }
@@ -128,6 +131,7 @@ public sealed class ScriptSourceScannerTests
         {
             var original = Assert.Single(root.Entries, entry => entry.FullName.Replace('\\', '/') == asset.Reference.Path);
             Assert.Equal(source.GetReference(root, original), asset.Reference);
+            Assert.Equal(original.Size, asset.ByteLength);
             Assert.Equal(Path.GetFileName(path) + "::" + asset.Reference.Path,
                 asset.RelativePath.Replace('\\', '/'));
             Assert.Null(asset.Source.FileSystemPath);
@@ -137,7 +141,7 @@ public sealed class ScriptSourceScannerTests
             }
             else
             {
-                Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(asset.Source).Nodes).TypeId);
+                Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(asset.Source, TestContext.Current.CancellationToken).Nodes).TypeId);
             }
         }
         if (family == "bon")
@@ -175,6 +179,7 @@ public sealed class ScriptSourceScannerTests
         var assets = ScriptSourceScanner.ScanArchive(path, lifetime, token);
 
         Assert.Equal(6, assets.Count);
+        Assert.All(assets, static asset => Assert.Equal(1L, asset.ByteLength));
         AssertDisplayOrder(assets);
         Assert.Equal(6, assets.Select(static asset => asset.Reference).Distinct().Count());
         Assert.All(assets, asset => Assert.Equal(source.Id, asset.Reference.SourceId));
@@ -257,12 +262,16 @@ public sealed class ScriptSourceScannerTests
         Assert.Equal(0, first.ReadCount);
         Assert.Equal(0, second.ReadCount);
         Assert.Equal(0, leaf.ReadCount);
+        Assert.Equal(18L, Assert.Single(assets, static asset => asset.Kind == ScriptAssetKind.Trg).ByteLength);
+        Assert.All(assets.Where(static asset => asset.Kind == ScriptAssetKind.Qb),
+            static asset => Assert.Equal(1L, asset.ByteLength));
         foreach (var asset in assets.Where(static asset => asset.Kind == ScriptAssetKind.Qb))
         {
             Assert.Equal(QbTokenType.EndOfFile, Assert.Single(ScriptAssetParser.ParseQb(asset.Source, TestContext.Current.CancellationToken).Tokens).Type);
         }
         Assert.Equal(255, Assert.Single(ScriptAssetParser.ParseTrg(
-            Assert.Single(assets, static asset => asset.Kind == ScriptAssetKind.Trg).Source).Nodes).TypeId);
+            Assert.Single(assets, static asset => asset.Kind == ScriptAssetKind.Trg).Source,
+            TestContext.Current.CancellationToken).Nodes).TypeId);
         Assert.Equal(1, first.ReadCount);
         Assert.Equal(1, second.ReadCount);
         Assert.Equal(1, leaf.ReadCount);
@@ -374,6 +383,25 @@ public sealed class ScriptSourceScannerTests
         Assert.Throws<OperationCanceledException>(() => ScriptSourceScanner.ScanArchive(path, lifetime, token));
         await lifetime.DisposeAsync();
         Assert.Throws<ObjectDisposedException>(() => source.BorrowFileSystem());
+    }
+
+    /// <summary>Missing loose metadata and legacy four-argument records retain explicit unknown lengths without payload access.</summary>
+    [Fact]
+    public async Task MissingFileMetadataRemainsUnknownAndCapturedLengthsDoNotChange()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var fixture = new ScriptSourceScannerFixture();
+        var path = await fixture.WriteFileAsync("known.qb", [1, 2, 3], token);
+        await using var session = new BrowserSession();
+        await session.ReplaceAsync(new FolderAssetSource(fixture.DirectoryPath), token);
+        await using var lifetime = new ExploreSourceLifetime(Assert.IsType<BrowserSnapshot>(session.Current));
+        var captured = ScriptSourceScanner.ScanFile(path, lifetime, token);
+        var missing = ScriptSourceScanner.ScanFile(Path.Combine(fixture.DirectoryPath, "absent.qb"), lifetime, token);
+        var legacy = new ScriptScanAsset(captured.Source, captured.Kind, captured.Reference, captured.RelativePath);
+        Assert.Null(missing.ByteLength);
+        Assert.Null(legacy.ByteLength);
+        await File.WriteAllBytesAsync(path, [4], token);
+        Assert.Equal(3L, captured.ByteLength);
     }
 
     /// <summary>Checks the catalog's case-insensitive display order with its ordinal case-sensitive tie breaker.</summary>

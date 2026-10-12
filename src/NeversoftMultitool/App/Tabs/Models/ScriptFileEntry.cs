@@ -20,6 +20,9 @@ public abstract class ScriptFileEntry : BaseFileEntry
     /// <summary>The source-qualified original occurrence, independent of row ordering or duplicate names.</summary>
     public required AssetReference Reference { get; init; }
 
+    /// <summary>The captured original byte extent, or null when the source did not supply one.</summary>
+    public long? ByteLength { get; init; }
+
     /// <summary>The last export failure, cleared when a new export begins.</summary>
     public string ExportError
     {

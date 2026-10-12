@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using NeversoftMultitool.Core.Formats.Script;
 using NeversoftMultitool.Core.Formats.Archives;
@@ -8,6 +9,7 @@ using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Inspection;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Operations;
@@ -33,6 +35,14 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private ExploreSourceLifetime? _source;
     private LatestOnlyJob? _details;
     private Task _scanTask = Task.CompletedTask;
+    private Task _contentTask = Task.CompletedTask;
+    private readonly List<IAsyncDisposable> _retiredContentOwners = [];
+    private ScriptFileEntry? _contentFile;
+    private long _contentRevision;
+    private bool _contentsInitialized;
+    private bool _contentsDisposalStarted;
+    private IAsyncDisposable? _contentFallbackOwner;
+    private Exception? _contentTransitionFailure;
     private Task? _resetTask;
     private bool _sourceReady;
     private readonly BrowserFilterController<IListEntry> _fileFilter = new(FileSearchFields);
@@ -79,9 +89,10 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         FilesSearchToolbar.SearchChanged += FilesSearchChanged;
         NodesSearchToolbar.SearchChanged += NodesSearchChanged;
         DetailsPane.SetPresentationActive(false);
+        ContentsPane.SetPresentationActive(false);
+        ContentsPane.Failed += ContentsPane_Failed;
         _presentationActivity = new PresentationActivity(this,
-            () => DetailsPane.SetPresentationActive(false),
-            () => DetailsPane.SetPresentationActive(true));
+            UpdateScriptPresentationActivity, UpdateScriptPresentationActivity);
     }
 
     /// <summary>Borrows the existing window source commands without acquiring another source owner.</summary>
@@ -130,7 +141,292 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         ScriptsWorkspace.Initialize(localization, "UI.Files", "UI.Properties", "Scripts");
         FilesSearchToolbar.InitializeSearch(localization);
         NodesSearchToolbar.InitializeSearch(localization);
+        ContentsPane.Initialize(localization, "Scripts.Contents");
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(ContentsPane, localization);
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(ScriptPresentationSelector, localization);
+        _contentsInitialized = true;
         _searchLocalization = localization;
+        UpdateContentsAvailability();
+        UpdateScriptPresentationActivity();
+    }
+
+    /// <summary>Disables unavailable original byte contents without changing a retained mode during transient source clearing.</summary>
+    /// <remarks>Only an actual focused row can change availability. Unknown or invalid extents expose localized
+    /// help on both the disabled item and enabled selector; known rows remove that binding. Node and language
+    /// changes do not replace the reader or reset the native mode.</remarks>
+    private void UpdateContentsAvailability()
+    {
+        if (!_contentsInitialized || _focusedFile is not { } file || _searchLocalization is not { } localization)
+        {
+            return;
+        }
+        var available = file.ByteLength is >= 0;
+        if (!available && IsContentsSelected)
+        {
+            ScriptPresentationSelector.SelectedItem = ScriptDetailsItem;
+        }
+        ScriptContentsItem.IsEnabled = available;
+        if (available)
+        {
+            localization.SetRaw(ScriptContentsItem, ToolTipService.ToolTipProperty, null);
+            localization.SetRaw(ScriptContentsItem, AutomationProperties.HelpTextProperty, string.Empty);
+            localization.SetRaw(ScriptPresentationSelector, ToolTipService.ToolTipProperty, null);
+            localization.SetRaw(ScriptPresentationSelector, AutomationProperties.HelpTextProperty, string.Empty);
+        }
+        else
+        {
+            const string key = "Script.Presentation.LengthUnavailable";
+            localization.Bind(ScriptContentsItem, ToolTipService.ToolTipProperty, key);
+            localization.Bind(ScriptContentsItem, AutomationProperties.HelpTextProperty, key);
+            localization.Bind(ScriptPresentationSelector, ToolTipService.ToolTipProperty, key);
+            localization.Bind(ScriptPresentationSelector, AutomationProperties.HelpTextProperty, key);
+        }
+    }
+
+    /// <summary>Uses stable native selection identity rather than translated presentation captions.</summary>
+    private bool IsContentsSelected => ReferenceEquals(ScriptPresentationSelector.SelectedItem, ScriptContentsItem);
+
+    /// <summary>Coordinates the retained native details and content controls when their tab enters or leaves presentation.</summary>
+    private void UpdateScriptPresentationActivity()
+    {
+        if (!_contentsInitialized || _disposed)
+        {
+            return;
+        }
+        var active = _presentationActivity.IsActive;
+        DetailsPane.SetPresentationActive(active && !IsContentsSelected);
+        ContentsPane.SetPresentationActive(active && IsContentsSelected);
+        if (active && IsContentsSelected)
+        {
+            RequestScriptContents();
+        }
+    }
+
+    /// <summary>Switches native presentation without replacing same-file content state or parsed node rows.</summary>
+    /// <param name="sender">The retained native presentation selector.</param>
+    /// <param name="args">The native selected-mode notification.</param>
+    private void ScriptPresentationSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (!_contentsInitialized || _disposed)
+        {
+            return;
+        }
+        ScriptDetailsHost.Visibility = IsContentsSelected ? Visibility.Collapsed : Visibility.Visible;
+        ContentsPane.Visibility = IsContentsSelected ? Visibility.Visible : Visibility.Collapsed;
+        UpdateScriptPresentationActivity();
+    }
+
+    /// <summary>Schedules one tracked lazy binding for the original focused file and its known captured extent.</summary>
+    private void RequestScriptContents()
+    {
+        if (_disposed || !_contentsInitialized || !_sourceReady || !IsContentsSelected || !_presentationActivity.IsActive
+            || _source is not { } source || !IsCurrent(source) || _focusedFile is not { ByteLength: >= 0 } file
+            || ReferenceEquals(_contentFile, file))
+        {
+            return;
+        }
+        _contentFile = file;
+        var revision = ++_contentRevision;
+        StartTrackedContentWork(previous => BindScriptContentsAsync(previous, file, source, revision));
+    }
+
+    /// <summary>Publishes content drainage before callbacks can reenter and admit a newer file or source.</summary>
+    /// <param name="work">One binding or clearance borrowing the preceding published task.</param>
+    private void StartTrackedContentWork(Func<Task, Task> work)
+    {
+        var previous = _contentTask;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _contentTask = completion.Task;
+        _ = CompleteTrackedContentWorkAsync(() => work(previous), completion);
+    }
+
+    /// <summary>Observes every admitted content fault and completes its already published drainage marker.</summary>
+    /// <param name="work">The existing native binding or clearance implementation.</param>
+    /// <param name="completion">The marker published before native notifications or factory callbacks run.</param>
+    /// <returns>Observed completion; failures remain in the pane's retained diagnostic and input owners.</returns>
+    private async Task CompleteTrackedContentWorkAsync(Func<Task> work, TaskCompletionSource completion)
+    {
+        try
+        {
+            await work();
+        }
+        catch (Exception error)
+        {
+            _contentTransitionFailure = error;
+            System.Diagnostics.Trace.TraceError("Script contents transition failed: {0}", error);
+        }
+        finally
+        {
+            completion.TrySetResult();
+        }
+    }
+
+    /// <summary>Admits a factory result only for the exact original file and current source, independently of node selection.</summary>
+    /// <param name="file">The source-qualified row captured before factory admission.</param>
+    /// <param name="source">The original source lifetime retained by the reader.</param>
+    /// <param name="revision">The file or source binding generation.</param>
+    /// <returns>Whether the current pane still owns this exact content binding.</returns>
+    private bool IsCurrentContentBinding(ScriptFileEntry file, ExploreSourceLifetime source, long revision) =>
+        !_disposed && _sourceReady && revision == _contentRevision && IsCurrent(source)
+        && ReferenceEquals(_focusedFile, file) && ReferenceEquals(_contentFile, file);
+
+    /// <summary>Drains the previous binding, creates one native reader and retires any stale untransferred result.</summary>
+    /// <param name="previous">The preceding tracked factory or clearance task.</param>
+    /// <param name="file">The exact focused row, including its captured occurrence and extent.</param>
+    /// <param name="source">The existing source owner; no second browser session is created.</param>
+    /// <param name="revision">The admitted file-binding generation.</param>
+    /// <returns>Observed completion, with failed input retirement retained for source reset.</returns>
+    private async Task BindScriptContentsAsync(Task previous, ScriptFileEntry file, ExploreSourceLifetime source,
+        long revision)
+    {
+        AssetContentReader? reader = null;
+        var submitted = false;
+        try
+        {
+            await previous;
+            if (!IsCurrentContentBinding(file, source, revision))
+            {
+                return;
+            }
+            await ContentsPane.ClearAsync();
+            if (!IsCurrentContentBinding(file, source, revision) || file.ByteLength is not { } length)
+            {
+                return;
+            }
+            reader = await ScriptContentReaderFactory.CreateAsync(file.Source, file.Reference, length, source);
+            if (!IsCurrentContentBinding(file, source, revision))
+            {
+                return;
+            }
+            var transferred = reader;
+            reader = null; // Shared owns the incoming reader immediately, including failed or rejected replacement.
+            submitted = true;
+            await ContentsPane.SetReaderAsync(transferred);
+            if (IsCurrentContentBinding(file, source, revision))
+            {
+                _contentTransitionFailure = null;
+            }
+        }
+        catch (Exception error)
+        {
+            _contentTransitionFailure = error;
+            if (!submitted && revision == _contentRevision && ReferenceEquals(_contentFile, file))
+            {
+                _contentFile = null;
+            }
+            if (ScriptContentReaderFactory.GetRetirement(error) is { } retirement)
+            {
+                await RetainContentOwnerAsync(retirement, error);
+            }
+            System.Diagnostics.Trace.TraceError("Script contents preparation failed: {0}", error);
+        }
+        finally
+        {
+            if (reader is not null)
+            {
+                try { await RetireContentOwnerAsync(reader); }
+                catch (Exception error) { await RetainContentOwnerAsync(reader, error); }
+            }
+        }
+    }
+
+    /// <summary>Invalidates only file/source contents and immediately cancels Shared work before awaiting old factories.</summary>
+    private void ClearScriptContentsForFileChange()
+    {
+        ++_contentRevision;
+        _contentFile = null;
+        if (_contentsInitialized && !_contentsDisposalStarted)
+        {
+            var revision = _contentRevision;
+            StartTrackedContentWork(previous => ObserveContentClearAsync(previous, DrainScriptContentsAsync(), revision));
+        }
+    }
+
+    /// <summary>Observes both in-flight factories and immediate Shared clearance so later reset cannot lose either drain.</summary>
+    /// <param name="previous">All previously admitted content work.</param>
+    /// <param name="clearance">The Shared control's immediate cancel-and-clear transition.</param>
+    /// <param name="revision">The file/source generation that owns this clearance's diagnostic state.</param>
+    /// <returns>Completion after both tasks, with any retained control-owned reader available for a later retry.</returns>
+    private async Task ObserveContentClearAsync(Task previous, Task clearance, long revision)
+    {
+        try
+        {
+            await Task.WhenAll(previous, clearance);
+            if (revision == _contentRevision)
+            {
+                _contentTransitionFailure = null;
+            }
+        }
+        catch (Exception error)
+        {
+            if (revision == _contentRevision)
+            {
+                _contentTransitionFailure = error;
+            }
+            System.Diagnostics.Trace.TraceError("Script contents clearance failed: {0}", error);
+        }
+    }
+
+    /// <summary>Retains a failed unbound reader or constructor input without losing ownership if list insertion fails.</summary>
+    /// <param name="owner">The exact retryable input, including its original source lease.</param>
+    /// <param name="failure">The original preparation or retirement failure.</param>
+    /// <returns>Completion after retention or an immediate fallback cleanup attempt.</returns>
+    private async Task RetainContentOwnerAsync(IAsyncDisposable owner, Exception failure)
+    {
+        failure.Data["ScriptContents.RetainedInput"] = owner;
+        if (_retiredContentOwners.Any(retained => ReferenceEquals(retained, owner)))
+        {
+            return;
+        }
+        try
+        {
+            _retiredContentOwners.Add(owner);
+        }
+        catch (Exception registration)
+        {
+            failure.Data["ScriptContents.RegistrationFailure"] = registration;
+            _contentFallbackOwner = _contentFallbackOwner is { } earlier
+                ? new MediaInputOwner(earlier, owner)
+                : owner;
+            try
+            {
+                await RetireContentOwnerAsync(_contentFallbackOwner);
+                _contentFallbackOwner = null;
+            }
+            catch (Exception cleanup)
+            {
+                failure.Data["ScriptContents.CleanupFailure"] = cleanup;
+            }
+        }
+        _contentTransitionFailure = failure;
+    }
+
+    /// <summary>Consumes one fresh disposal wrapper for one explicit reader or prerequisite retirement attempt.</summary>
+    /// <param name="owner">The existing retryable owner whose current work has drained.</param>
+    /// <returns>The task for this one retirement attempt.</returns>
+    private static Task RetireContentOwnerAsync(IAsyncDisposable owner) => owner.DisposeAsync().AsTask();
+
+    /// <summary>Drains reusable contents or retries final disposal after that control's admission has permanently closed.</summary>
+    /// <returns>The existing Shared cancel-and-clear or disposal attempt.</returns>
+    private Task DrainScriptContentsAsync()
+    {
+        try
+        {
+            return _contentsDisposalStarted ? RetireContentOwnerAsync(ContentsPane) : ContentsPane.ClearAsync();
+        }
+        catch (Exception error)
+        {
+            // A synchronous native notification failure must remain part of the tracked drain as well.
+            return Task.FromException(error);
+        }
+    }
+
+    /// <summary>Observes native read diagnostics while the Shared control retains its reader and original input lease.</summary>
+    /// <param name="sender">The retained native contents control.</param>
+    /// <param name="error">The exact source or decoding failure displayed by Shared.</param>
+    private void ContentsPane_Failed(object? sender, Exception error)
+    {
+        System.Diagnostics.Trace.TraceError("Script contents read failed: {0}", error);
     }
 
     /// <summary>Provides cached file-table metadata without parsing source bytes or altering export membership.</summary>
@@ -245,7 +541,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _sourceReady = false;
         _nodeListRequestId++;
         _navigationRevision++;
+        _contentRevision++;
+        _contentFile = null;
         List<Exception> failures = [];
+        try { ContentsPane.SetPresentationActive(false); }
+        catch (Exception error) { failures.Add(error); }
+        var contentDrain = _contentsInitialized ? DrainScriptContentsAsync() : Task.CompletedTask;
         // Invalidate queued shared display updates before cancellation callbacks or awaits can reenter.
         try { ClearExportPresentation(); }
         catch (Exception error) { failures.Add(error); }
@@ -273,15 +574,50 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
         catch (Exception error) { failures.Add(error); }
         UpdateUiState();
-        try { await Task.WhenAll(_scanTask, detailDrain); }
+        try { await Task.WhenAll(_scanTask, detailDrain, _contentTask, contentDrain); }
         catch (Exception error) { failures.Add(error); }
         finally
         {
             cancellation?.Dispose();
             _scanTask = Task.CompletedTask;
+            _contentTask = Task.CompletedTask;
+        }
+        foreach (var owner in _retiredContentOwners.ToArray())
+        {
+            try
+            {
+                await RetireContentOwnerAsync(owner);
+                _retiredContentOwners.Remove(owner);
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        if (_contentFallbackOwner is { } fallback)
+        {
+            try
+            {
+                await RetireContentOwnerAsync(fallback);
+                _contentFallbackOwner = null;
+            }
+            catch (Exception error)
+            {
+                failures.Add(error);
+            }
+        }
+        var contentsCleared = contentDrain.IsCompletedSuccessfully && _retiredContentOwners.Count == 0
+            && _contentFallbackOwner is null;
+        if (!contentsCleared && _contentTransitionFailure is { } contentFailure)
+        {
+            failures.Add(contentFailure);
+        }
+        if (contentsCleared)
+        {
+            _contentTransitionFailure = null;
         }
         // Failed projection clearance keeps source owners reachable until a later retirement attempt.
-        if ((_fileFilterDisposed || _fileFilter.SourceCount == 0) &&
+        if (contentsCleared && (_fileFilterDisposed || _fileFilter.SourceCount == 0) &&
             (_nodeFilterDisposed || _nodeFilter.SourceCount == 0))
         {
             foreach (var owner in _retiredSources.ToArray())
@@ -332,12 +668,16 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         catch (Exception error) { failures.Add(error); }
         FilesSearchToolbar.SearchChanged -= FilesSearchChanged;
         NodesSearchToolbar.SearchChanged -= NodesSearchChanged;
+        ContentsPane.Failed -= ContentsPane_Failed;
         SharedTable.SetProjectionChangedHandler(FileTableHost, null);
         SharedTable.SetProjectionChangedHandler(NodeTableHost, null);
         var exportDrain = _exporter.DisposeAsync();
         try { await ResetExploreAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await exportDrain; }
+        catch (Exception error) { failures.Add(error); }
+        _contentsDisposalStarted = true;
+        try { await RetireContentOwnerAsync(ContentsPane); }
         catch (Exception error) { failures.Add(error); }
         try { _presentationActivity.Dispose(); DetailsPane.Dispose(); }
         catch (Exception error) { failures.Add(error); }
@@ -631,12 +971,12 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         ScriptAssetKind.Qb => new QbFileEntry
         {
             FileName = asset.Source.EntryName, FilePath = asset.Source.DisplayName,
-            Source = asset.Source, Reference = asset.Reference
+            Source = asset.Source, Reference = asset.Reference, ByteLength = asset.ByteLength
         },
         ScriptAssetKind.Trg => new TrgFileEntry
         {
             FileName = asset.Source.EntryName, FilePath = asset.Source.DisplayName,
-            Source = asset.Source, Reference = asset.Reference
+            Source = asset.Source, Reference = asset.Reference, ByteLength = asset.ByteLength
         },
         _ => throw new ArgumentOutOfRangeException(nameof(asset), asset.Kind, "Unknown script asset kind.")
     };
@@ -742,6 +1082,9 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             return;
         }
         _focusedFile = selected;
+        UpdateContentsAvailability();
+        ClearScriptContentsForFileChange();
+        RequestScriptContents();
         _focusedNode = null;
         RestoreFileFocus();
         _documentAdapter = null;
