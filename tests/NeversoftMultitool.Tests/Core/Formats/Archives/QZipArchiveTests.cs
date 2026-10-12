@@ -339,7 +339,7 @@ public class QZipArchiveTests(TestPaths paths)
         Assert.True(totalEntries > files.Count, "Every zip should hold at least one image + debug.log");
     }
 
-    private static byte[] BuildLocalRecord(
+    internal static byte[] BuildLocalRecord(
         ushort declaredNameLength,
         ushort declaredExtraLength,
         byte[] variableFields,

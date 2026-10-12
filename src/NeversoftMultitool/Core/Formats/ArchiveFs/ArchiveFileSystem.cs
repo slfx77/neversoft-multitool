@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -27,12 +28,12 @@ public static class ArchiveFileSystem
     public static IArchiveFileSystem? TryOpen(string path)
         => TryOpen(path, null);
 
-    /// <summary>Retains the original physical NDS handle for both metadata and members without changing other routes.</summary>
+    /// <summary>Retains one original primary handle for streaming archive metadata and all subsequent member reads.</summary>
     /// <param name="path">The existing physical archive path and display name.</param>
-    /// <param name="openNdsPrimary">Optional NDS primary opener; its returned handle is consumed by the filesystem factory.</param>
+    /// <param name="openPrimary">Optional primary opener for the supported single-source stream readers; its returned handle is consumed.</param>
     /// <returns>The existing filesystem or null for an ordinary unsupported or malformed input.</returns>
     /// <remarks>Known failed-retirement markers propagate instead of becoming a null result and losing ownership.</remarks>
-    internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openNdsPrimary)
+    internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openPrimary)
     {
         if (!File.Exists(path))
         {
@@ -55,13 +56,20 @@ public static class ArchiveFileSystem
             return TryOpenGbaRom(path);
         }
 
-        if (type == ArchiveAssetType.Nds)
+        var listing = GetPrimaryListing(type.Value, path);
+        if (listing is not null)
         {
             try
             {
-                return FileArchiveFileSystem.OpenWithListing(path, type.Value, NdsRomArchive.GetFileList, openNdsPrimary);
+                var filesystem = FileArchiveFileSystem.OpenWithListing(path, type.Value, listing, openPrimary);
+                if (type == ArchiveAssetType.Pre && filesystem.Entries.Count == 0)
+                {
+                    DisposeRejectedPrimary(filesystem);
+                    return null;
+                }
+                return filesystem;
             }
-            catch (Exception failure) when (IsUnmarkedNdsAdmissionFailure(failure))
+            catch (Exception failure) when (IsUnmarkedPrimaryAdmissionFailure(failure))
             {
                 return null;
             }
@@ -131,17 +139,10 @@ public static class ArchiveFileSystem
             entries = type switch
             {
                 ArchiveAssetType.Wad => WadArchive.GetFileList(path),
-                ArchiveAssetType.Pre => PreArchive.GetFileList(path),
-                ArchiveAssetType.CompressedPre => CompressedPreArchive.GetFileList(path),
-                ArchiveAssetType.Pkr => PkrArchive.GetFileList(path),
                 ArchiveAssetType.Pak => PakArchive.GetFileList(path),
-                ArchiveAssetType.Ddx => DdxArchive.GetFileList(path),
-                ArchiveAssetType.Bon => BonArchive.GetFileList(path),
-                ArchiveAssetType.Zip => QZipArchive.GetFileList(path),
                 ArchiveAssetType.J2meResource => J2MeResourceArchive.GetFileList(path),
                 ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(path),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
-                ArchiveAssetType.Cut => CutArchive.GetFileList(path),
                 // SDAT members are plain byte ranges of the FILE block.
                 ArchiveAssetType.Sdat => SdatArchive.GetFileList(path),
                 _ => throw new InvalidOperationException()
@@ -149,11 +150,6 @@ public static class ArchiveFileSystem
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or EndOfStreamException
                                        or ArgumentException or OverflowException)
-        {
-            return null;
-        }
-
-        if (type == ArchiveAssetType.Pre && entries.Count == 0)
         {
             return null;
         }
@@ -172,10 +168,48 @@ public static class ArchiveFileSystem
             () => data, null, null);
     }
 
-    /// <summary>Preserves ordinary NDS admission rejection while keeping failed input owners reachable.</summary>
+    /// <summary>Selects only existing single-primary stream readers, preserving each parser and original naming policy.</summary>
+    /// <param name="type">The already detected archive interpretation.</param>
+    /// <param name="path">The original naming path required only by CUT metadata.</param>
+    /// <returns>The existing bounded listing adapter, or null for readers retaining their specialized source routes.</returns>
+    private static Func<Stream, List<ArchiveEntry>>? GetPrimaryListing(ArchiveAssetType type, string path) => type switch
+    {
+        ArchiveAssetType.Pre => PreArchive.GetFileList,
+        ArchiveAssetType.CompressedPre => CompressedPreArchive.GetFileList,
+        ArchiveAssetType.Pkr => PkrArchive.GetFileList,
+        ArchiveAssetType.Ddx => DdxArchive.GetFileList,
+        ArchiveAssetType.Bon => BonArchive.GetFileList,
+        ArchiveAssetType.Zip => QZipArchive.GetFileList,
+        ArchiveAssetType.Cut => input => CutArchive.GetFileList(input, path),
+        ArchiveAssetType.Nds => NdsRomArchive.GetFileList,
+        _ => null
+    };
+
+    /// <summary>Closes an empty plain PRE before preserving its original null result.</summary>
+    /// <param name="filesystem">The unpublished filesystem owning its original primary handle.</param>
+    /// <remarks>Failed closure retains the filesystem behind any upstream prerequisites, without swallowing
+    /// the original exception or adding a new retirement state machine.</remarks>
+    private static void DisposeRejectedPrimary(FileArchiveFileSystem filesystem)
+    {
+        try
+        {
+            filesystem.Dispose();
+        }
+        catch (Exception failure)
+        {
+            var owner = new MediaInputOwner(new ExploreArchiveOwner(filesystem));
+            var pending = AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystem.EmptyPreRetirement",
+                [[StreamingMediaProcess.RetirementDataKey]], []);
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = pending is null
+                ? owner : new MediaInputOwner(pending, owner);
+            throw;
+        }
+    }
+
+    /// <summary>Preserves ordinary stream-reader admission rejection while keeping failed input owners reachable.</summary>
     /// <param name="failure">The completed opener, metadata or primary-construction failure.</param>
     /// <returns>Whether the original parse/I/O rejection may safely become a null filesystem.</returns>
-    private static bool IsUnmarkedNdsAdmissionFailure(Exception failure) =>
+    private static bool IsUnmarkedPrimaryAdmissionFailure(Exception failure) =>
         AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystem.NdsOpenRetirement",
             [[StreamingMediaProcess.RetirementDataKey]], []) is null
         && failure is InvalidDataException or IOException or EndOfStreamException or ArgumentException or OverflowException;

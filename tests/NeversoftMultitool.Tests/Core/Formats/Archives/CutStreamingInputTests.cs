@@ -651,7 +651,7 @@ public sealed class CutStreamingInputTests
     /// <summary>Builds a small version-one directory from explicit checksums and independently encoded bodies.</summary>
     /// <param name="members">Ordered member identities and exact bytes.</param>
     /// <returns>The complete small fixture, without calling production listing or parsing.</returns>
-    private static byte[] Build(params (uint Name, uint Extension, byte[] Body)[] members)
+    internal static byte[] Build(params (uint Name, uint Extension, byte[] Body)[] members)
     {
         using var output = new MemoryStream();
         using var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true);
