@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.CLI;
 /// <summary>Checks production command output and borrowed lifetimes without launching converters or redirecting Console.</summary>
 public sealed class CapabilitiesCommandTests
 {
-    /// <summary>Invokes the real command and verifies additive script registrations with the unchanged video requirements.</summary>
+    /// <summary>Verifies additive managed audio requirements while retaining exact script and video descriptors.</summary>
     /// <returns>Completion after the production JSON is parsed and its invariant descriptor is checked.</returns>
     [Fact]
     public async Task CommandReportsActualRegisteredExecutableRequirements()
@@ -29,11 +29,41 @@ public sealed class CapabilitiesCommandTests
             cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1, report.RootElement.GetProperty("schemaVersion").GetInt32());
         var operations = report.RootElement.GetProperty("operations").EnumerateArray().ToArray();
-        Assert.Equal(["script.export", "script.export.batch", "video.convert.batch"],
+        Assert.Equal([
+                "audio.convert.adx", "audio.convert.dsp", "audio.convert.hwas", "audio.convert.kat",
+                "audio.convert.kvag", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
+                "audio.convert.seq", "audio.convert.smaf", "audio.convert.snd", "audio.convert.strm",
+                "audio.convert.swav", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
+                "audio.convert.zodiac-sfx", "audio.copy.wav", "script.export", "script.export.batch",
+                "video.convert.batch"
+            ],
             operations.Select(static item => item.GetProperty("id").GetString()).ToArray());
-        Assert.Equal(["Script.Export", "Script.ExportBatch"], operations.Take(2)
+        var audio = operations.Take(18).ToArray();
+        foreach (var item in audio)
+        {
+            Assert.Equal(["audio"], item.GetProperty("mediaKinds").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+            Assert.Equal(["windows", "linux", "macos"], item.GetProperty("platforms").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+            if (item.GetProperty("id").GetString() == "audio.convert.seq")
+            {
+                Assert.Equal("Audio.Convert.SEQ", item.GetProperty("displayNameKey").GetString());
+                Assert.Equal(["vab-companion"], item.GetProperty("requiredDependencies").EnumerateArray()
+                    .Select(static value => value.GetString()).ToArray());
+            }
+            else
+            {
+                Assert.Empty(item.GetProperty("requiredDependencies").EnumerateArray());
+            }
+        }
+        var copy = Assert.Single(audio, static item => item.GetProperty("id").GetString() == "audio.copy.wav");
+        Assert.Equal("Audio.Copy.WAV", copy.GetProperty("displayNameKey").GetString());
+        var scripts = operations.Skip(18).Take(2).ToArray();
+        Assert.Equal(["script.export", "script.export.batch"], scripts
+            .Select(static item => item.GetProperty("id").GetString()).ToArray());
+        Assert.Equal(["Script.Export", "Script.ExportBatch"], scripts
             .Select(static item => item.GetProperty("displayNameKey").GetString()).ToArray());
-        foreach (var script in operations.Take(2))
+        foreach (var script in scripts)
         {
             Assert.Equal(["script"], script.GetProperty("mediaKinds").EnumerateArray()
                 .Select(static item => item.GetString()).ToArray());
@@ -41,7 +71,7 @@ public sealed class CapabilitiesCommandTests
                 .Select(static item => item.GetString()).ToArray());
             Assert.Empty(script.GetProperty("requiredDependencies").EnumerateArray());
         }
-        var operation = operations[2];
+        var operation = operations[20];
         Assert.Equal("video.convert.batch", operation.GetProperty("id").GetString());
         Assert.Equal("Video.Convert", operation.GetProperty("displayNameKey").GetString());
         Assert.Equal(["video"], operation.GetProperty("mediaKinds").EnumerateArray()
