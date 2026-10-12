@@ -1,8 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.ExceptionServices;
-using NeversoftMultitool.Core.BinaryIO;
 using Slfx77.Multitool.Core.IO;
-using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
@@ -272,18 +270,17 @@ public static class LatePlatformAudio
     /// <param name="transcoder">The existing decoder seam.</param>
     /// <param name="cancellationToken">Cancels preparation and strict publication.</param>
     /// <returns>The original supported conversion result, with completed outputs preserved on cleanup failure.</returns>
-    /// <remarks>The private file is adopted before copying. Shared's staging helpers do not yet expose a retryable
-    /// owner when their internal partial-file cleanup fails; the bounded BCL copy retains that exact owner here.</remarks>
+    /// <remarks>Shared owns bounded encoded staging and retryable writer, read-handle and exact-path retirement.
+    /// Failed partial preparation retains its existing process-input marker before AudioSourceInput retires the
+    /// original cursor or snapshot. A successful prepared input remains owned through decoding and publication.</remarks>
     private static AudioConvertResult ConvertBorrowedInput(Stream input, string fileName, string outputStem,
         string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken)
     {
-        TransactionalTemporaryFile? prepared = null;
-        FileStream? writer = null;
+        MediaProcessInputFile? prepared = null;
         string? preparedPath = null;
         AudioConvertResult? result = null;
         Exception? failure = null;
         var propagateFailure = false;
-        var writerCloseAttempted = false;
         try
         {
             var reader = new LatePlatformAudioReader(input, cancellationToken);
@@ -320,82 +317,49 @@ public static class LatePlatformAudio
             RejectInputCopy(outputPath, range, cancellationToken);
             range.Position = 0;
             Directory.CreateDirectory(outputDirectory);
-            preparedPath = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}{extension}");
-            prepared = new TransactionalTemporaryFile(preparedPath);
-            writer = new FileStream(preparedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            range.CopyToAsync(writer, 65536, cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult();
-            if (writer.Length != length)
+            prepared = MediaProcessInputFile.CreateWithExtensionAsync(range, length, extension,
+                    parentDirectory: outputDirectory, cancellationToken: cancellationToken)
+                .AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
+            preparedPath = prepared.Path;
+            if (prepared.Length != length)
             {
                 throw new EndOfStreamException("Compressed audio input ended before its admitted extent.");
             }
-            writer.FlushAsync(cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult();
-            writerCloseAttempted = true;
-            CloseWriterAsync(writer).GetAwaiter().GetResult();
-            writer = null;
             cancellationToken.ThrowIfCancellationRequested();
             result = StrictFfmpegAudioConverter.ConvertPath(preparedPath, outputStem, outputDirectory,
                 probe.SampleRate!.Value, probe.Channels!.Value, GetLayoutName(probe.Kind), transcoder, cancellationToken);
         }
         catch (Exception error)
         {
+            preparedPath ??= error.Data[MediaProcessInputFile.PreparedInputPathDataKey] as string;
             failure = cancellationToken.IsCancellationRequested && error is not OperationCanceledException
                 ? AudioProcessRetirement.TranslateCancellation(error, cancellationToken) : error;
+            if (preparedPath is not null)
+            {
+                failure.Data[PreparedInputPathDataKey] = preparedPath;
+            }
             propagateFailure = failure is OperationCanceledException || AudioProcessRetirement.HasRetirement(failure)
                 || failure.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is not null;
             result = new AudioConvertResult { ErrorMessage = error.Message };
         }
 
-        IAsyncDisposable? inputOwner = prepared;
-        var inputRetirementFailed = false;
-        if (writer is not null)
-        {
-            if (writerCloseAttempted)
-            {
-                inputOwner = prepared is null ? writer : new MediaInputOwner(writer, prepared);
-                inputRetirementFailed = true;
-                propagateFailure = true;
-            }
-            else
-            {
-                try
-                {
-                    CloseWriterAsync(writer).GetAwaiter().GetResult();
-                }
-                catch (Exception cleanup)
-                {
-                    failure = AttachInputCleanupFailure(failure, cleanup);
-                    propagateFailure = true;
-                    inputOwner = prepared is null ? writer : new MediaInputOwner(writer, prepared);
-                    inputRetirementFailed = true;
-                }
-            }
-        }
-        if (inputOwner is not null && failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, inputOwner))
+        if (prepared is not null && failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, prepared))
         {
             failure.Data[PreparedInputPathDataKey] = preparedPath;
-            inputOwner = null;
+            prepared = null;
         }
-        if (inputOwner is not null)
+        if (prepared is not null)
         {
-            if (inputRetirementFailed)
+            try
             {
-                failure!.Data[StreamingMediaProcess.RetirementDataKey] = inputOwner;
-                failure.Data[PreparedInputPathDataKey] = preparedPath;
+                prepared.DisposeAsync().AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
             }
-            else
+            catch (Exception cleanup)
             {
-                try
-                {
-                    inputOwner.DisposeAsync().AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
-                }
-                catch (Exception cleanup)
-                {
-                    failure = AttachInputCleanupFailure(failure, cleanup);
-                    failure.Data[StreamingMediaProcess.RetirementDataKey] = inputOwner;
-                    failure.Data[PreparedInputPathDataKey] = preparedPath;
-                    propagateFailure = true;
-                }
+                failure = AttachInputCleanupFailure(failure, cleanup);
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = prepared;
+                failure.Data[PreparedInputPathDataKey] = preparedPath;
+                propagateFailure = true;
             }
         }
         if (failure is not null && propagateFailure)
@@ -453,15 +417,6 @@ public static class LatePlatformAudio
             offset += length;
         }
         throw new InvalidDataException("output path is byte-identical to the protected compressed audio input");
-    }
-
-    /// <summary>Awaits one fresh private-writer retirement attempt without reusing a consumed ValueTask.</summary>
-    /// <param name="writer">The exact staged-input writer retained until its close succeeds.</param>
-    /// <returns>Completion after that close settles, preserving its original failure identity.</returns>
-    /// <exception cref="IOException">Closing or flushing the owned writer fails.</exception>
-    private static async Task CloseWriterAsync(FileStream writer)
-    {
-        await writer.DisposeAsync().ConfigureAwait(false);
     }
 
     /// <summary>Preserves a primary failure while retaining an independent cleanup diagnostic.</summary>
