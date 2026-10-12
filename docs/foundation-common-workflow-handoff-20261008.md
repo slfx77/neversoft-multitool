@@ -1,6 +1,12 @@
 # Neversoft common-workflow handoff
 
-**Current VID1 bridge retirement checkpoint (October 12):** The unused
+**Current Shared input-retirement checkpoint (October 12):** The generic failure-marker collector now lives in Shared Core. NMT retains a 30-line adapter with its existing marker schemas and synchronous-disposal adapter. Ordered, reference-deduplicated cleanup remains deferred and retryable. Exact Shared pin `04a4559d` is adopted.
+
+Five Shared API tests and 57 unchanged consumer cases pass; portable, test and Windows builds have no changed-file findings. Six actual CLI cases preserve 63 capability descriptors and help. Existing diagnostic debt and native/platform/release acceptance remain open.
+
+[Evidence](../../Multitool.Shared/docs/validation/shared-input-retirement-20261012.json).
+
+**Previous VID1 bridge retirement checkpoint (October 12):** The unused
 native VID1 sample-delivery bridge and its obsolete startup predicate are
 removed. Active VID1 decoding, source ownership and Shared native playback
 are unchanged; Shared remains the sole native sample/seek/transport owner.
