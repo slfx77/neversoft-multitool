@@ -132,21 +132,8 @@ public static class ArchiveCommand
                             pendingRetirements, cancellationToken);
 
                     case ".cut" when CutArchive.IsCut(input):
-                        AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
-                        var cutEntries = CutArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{cutEntries.Count}[/] files");
-                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Cut, cutEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine(
-                                    $"  [[{current}/{total}]] " +
-                                    Markup.Escape(cutEntries[current - 1].FullName));
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Cut, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".cut":
                         AnsiConsole.MarkupLine("[red]Not a cutscene file library[/] (bad header or layout)");
@@ -302,6 +289,9 @@ public static class ArchiveCommand
                 case ArchiveExtractionFormat.Ddx:
                     AnsiConsole.MarkupLine("[blue]DDX[/] texture archive detected");
                     break;
+                case ArchiveExtractionFormat.Cut:
+                    AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
+                    break;
                 case ArchiveExtractionFormat.Pre:
                     AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
                     break;
@@ -340,7 +330,7 @@ public static class ArchiveCommand
             {
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
-            // PKR, BON, DDX, PAK and PRE finish their synchronous listing after banner-observer cancellation.
+            // PKR, BON, DDX, CUT, PAK and PRE finish their synchronous listing after banner-observer cancellation.
             // Their original next cancellation boundary is ArchiveExtractionOperations.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
@@ -361,7 +351,8 @@ public static class ArchiveCommand
                         {
                             var entry = entries[current - 1];
                             var name = format is ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Zip or
-                                ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.CompressedPre
+                                ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.CompressedPre or
+                                ArchiveExtractionFormat.Cut
                                 ? entry.FullName : entry.Name;
                             AnsiConsole.MarkupLine($"  [[{current}/{total}]] " + Markup.Escape(name));
                         }

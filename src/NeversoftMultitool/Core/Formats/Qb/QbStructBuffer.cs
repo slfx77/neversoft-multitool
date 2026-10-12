@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace NeversoftMultitool.Core.Formats.Qb;
 
 /// <summary>
@@ -44,73 +42,107 @@ public static class QbStructBuffer
     ///     Parses a complete serialized struct; throws <see cref="InvalidDataException" />
     ///     if the stream is malformed or does not end exactly at the buffer end.
     /// </summary>
+    /// <param name="data">Borrowed complete encoded struct; encoded bytes are not copied.</param>
+    /// <returns>The decoded components and their nested values.</returns>
     public static List<Component> Parse(ReadOnlySpan<byte> data)
     {
-        var pos = 0;
-        var components = ParseStruct(data, ref pos, 0);
-        if (pos != data.Length)
+        Span<byte> scratch = stackalloc byte[QbStructBufferCursor.ScalarScratchLength];
+        var cursor = new QbStructBufferCursor(data, scratch);
+        return Parse(ref cursor);
+    }
+
+    /// <summary>
+    ///     Parses the borrowed readable, seekable stream from its current position to its
+    ///     captured end. Leaves it open and positioned at that end on success. A failure
+    ///     leaves the position reached by the last read or seek; I/O failures are not translated
+    ///     into format errors. The caller must keep the input unchanged and exclusively owned
+    ///     while parsing. Strings may reread their encoded range without retaining it.
+    /// </summary>
+    /// <param name="stream">Borrowed stream containing one complete serialized struct.</param>
+    /// <returns>The decoded components and their nested values.</returns>
+    /// <exception cref="ArgumentNullException">The input is null.</exception>
+    /// <exception cref="ArgumentException">The input is not readable and seekable or starts beyond its end.</exception>
+    /// <exception cref="InvalidDataException">The struct is malformed or has trailing bytes.</exception>
+    /// <exception cref="IOException">The borrowed source fails during a read or seek.</exception>
+    public static List<Component> Parse(Stream stream)
+    {
+        Span<byte> scratch = stackalloc byte[QbStructBufferCursor.ScalarScratchLength];
+        var cursor = new QbStructBufferCursor(stream, scratch);
+        return Parse(ref cursor);
+    }
+
+    /// <summary>Runs the same component grammar and exact-end check over either borrowed transport.</summary>
+    /// <param name="cursor">Encoded cursor, advanced only for consumed grammar values.</param>
+    /// <returns>The decoded root components.</returns>
+    private static List<Component> Parse(ref QbStructBufferCursor cursor)
+    {
+        var components = ParseStruct(ref cursor, 0);
+        if (cursor.Remaining != 0)
         {
-            throw new InvalidDataException($"{data.Length - pos} trailing bytes after struct");
+            throw new InvalidDataException($"{cursor.Remaining} trailing bytes after struct");
         }
 
         return components;
     }
 
-    private static List<Component> ParseStruct(ReadOnlySpan<byte> data, ref int pos, int depth)
+    /// <summary>Reads named components until their NONE terminator, retaining original symbol and nesting rules.</summary>
+    /// <param name="cursor">Borrowed transport positioned at the struct's first component.</param>
+    /// <param name="depth">Current nested struct or array depth.</param>
+    /// <returns>The decoded named components.</returns>
+    private static List<Component> ParseStruct(ref QbStructBufferCursor cursor, int depth)
     {
         EnsureNestingDepth(depth);
         var components = new List<Component>();
         while (true)
         {
-            if (pos >= data.Length)
+            if (cursor.Remaining == 0)
             {
                 throw new InvalidDataException("unterminated struct");
             }
 
-            var type = data[pos];
+            var type = cursor.PeekByte();
             if (type == TypeNone)
             {
-                pos++;
+                cursor.Slice(1);
                 return components;
             }
 
             if ((type & MaskNameLookup) != 0)
             {
                 throw new InvalidDataException(
-                    $"compression-table name at 0x{pos:X} (type byte 0x{type:X2}) — tables are game data");
+                    $"compression-table name at 0x{cursor.Position:X} (type byte 0x{type:X2}) — tables are game data");
             }
 
-            if (pos + 5 > data.Length)
+            if (cursor.Remaining < 5)
             {
                 throw new InvalidDataException("truncated component header");
             }
 
-            var name = BitConverter.ToUInt32(data[(pos + 1)..]);
-            pos += 5;
+            var name = BitConverter.ToUInt32(cursor.Slice(5)[1..]);
 
             object? value;
             var isName = false;
             switch (type)
             {
                 case TypeInteger:
-                    value = BitConverter.ToInt32(Slice(data, ref pos, 4));
+                    value = BitConverter.ToInt32(cursor.Slice(4));
                     break;
                 case TypeFloat:
-                    value = BitConverter.ToSingle(Slice(data, ref pos, 4));
+                    value = BitConverter.ToSingle(cursor.Slice(4));
                     break;
                 case TypeString:
                 case TypeLocalString:
-                    value = ReadCString(data, ref pos);
+                    value = cursor.ReadCString();
                     break;
                 case TypePair:
                     {
-                        var s = Slice(data, ref pos, 8);
+                        var s = cursor.Slice(8);
                         value = new[] { BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]) };
                         break;
                     }
                 case TypeVector:
                     {
-                        var s = Slice(data, ref pos, 12);
+                        var s = cursor.Slice(12);
                         value = new[]
                         {
                         BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]), BitConverter.ToSingle(s[8..])
@@ -118,26 +150,26 @@ public static class QbStructBuffer
                         break;
                     }
                 case TypeStructure:
-                    value = ParseStruct(data, ref pos, depth + 1);
+                    value = ParseStruct(ref cursor, depth + 1);
                     break;
                 case TypeArray:
-                    value = ParseArray(data, ref pos, depth + 1);
+                    value = ParseArray(ref cursor, depth + 1);
                     break;
                 case TypeName:
-                    value = BitConverter.ToUInt32(Slice(data, ref pos, 4));
+                    value = BitConverter.ToUInt32(cursor.Slice(4));
                     isName = true;
                     break;
                 case TypeIntegerOneByte:
-                    value = (int)(sbyte)Slice(data, ref pos, 1)[0];
+                    value = (int)(sbyte)cursor.Slice(1)[0];
                     break;
                 case TypeIntegerTwoBytes:
-                    value = (int)BitConverter.ToInt16(Slice(data, ref pos, 2));
+                    value = (int)BitConverter.ToInt16(cursor.Slice(2));
                     break;
                 case TypeUnsignedIntegerOneByte:
-                    value = (int)Slice(data, ref pos, 1)[0];
+                    value = (int)cursor.Slice(1)[0];
                     break;
                 case TypeUnsignedIntegerTwoBytes:
-                    value = (int)BitConverter.ToUInt16(Slice(data, ref pos, 2));
+                    value = (int)BitConverter.ToUInt16(cursor.Slice(2));
                     break;
                 case TypeZeroInteger:
                     value = 0;
@@ -146,17 +178,21 @@ public static class QbStructBuffer
                     value = 0f;
                     break;
                 default:
-                    throw new InvalidDataException($"unknown component type {type} at 0x{pos - 5:X}");
+                    throw new InvalidDataException($"unknown component type {type} at 0x{cursor.Position - 5:X}");
             }
 
             components.Add(new Component { NameChecksum = name, Value = value, IsNameValue = isName });
         }
     }
 
-    private static Array ParseArray(ReadOnlySpan<byte> data, ref int pos, int depth)
+    /// <summary>Reads the original homogeneous-array grammar with the shared nesting limit.</summary>
+    /// <param name="cursor">Borrowed transport positioned at the array header.</param>
+    /// <param name="depth">Current nested struct or array depth.</param>
+    /// <returns>The element type and decoded values in source order.</returns>
+    private static Array ParseArray(ref QbStructBufferCursor cursor, int depth)
     {
         EnsureNestingDepth(depth);
-        var header = Slice(data, ref pos, 3);
+        var header = cursor.Slice(3);
         var elemType = header[0];
         int count = BitConverter.ToUInt16(header[1..]);
         if (elemType == TypeNone && count != 0)
@@ -170,27 +206,27 @@ public static class QbStructBuffer
             switch (elemType)
             {
                 case TypeInteger:
-                    array.Elements.Add(BitConverter.ToInt32(Slice(data, ref pos, 4)));
+                    array.Elements.Add(BitConverter.ToInt32(cursor.Slice(4)));
                     break;
                 case TypeName:
-                    array.Elements.Add(BitConverter.ToUInt32(Slice(data, ref pos, 4)));
+                    array.Elements.Add(BitConverter.ToUInt32(cursor.Slice(4)));
                     break;
                 case TypeFloat:
-                    array.Elements.Add(BitConverter.ToSingle(Slice(data, ref pos, 4)));
+                    array.Elements.Add(BitConverter.ToSingle(cursor.Slice(4)));
                     break;
                 case TypeString:
                 case TypeLocalString:
-                    array.Elements.Add(ReadCString(data, ref pos));
+                    array.Elements.Add(cursor.ReadCString());
                     break;
                 case TypePair:
                     {
-                        var s = Slice(data, ref pos, 8);
+                        var s = cursor.Slice(8);
                         array.Elements.Add(new[] { BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]) });
                         break;
                     }
                 case TypeVector:
                     {
-                        var s = Slice(data, ref pos, 12);
+                        var s = cursor.Slice(12);
                         array.Elements.Add(new[]
                         {
                         BitConverter.ToSingle(s), BitConverter.ToSingle(s[4..]), BitConverter.ToSingle(s[8..])
@@ -198,21 +234,23 @@ public static class QbStructBuffer
                         break;
                     }
                 case TypeStructure:
-                    array.Elements.Add(ParseStruct(data, ref pos, depth + 1));
+                    array.Elements.Add(ParseStruct(ref cursor, depth + 1));
                     break;
                 case TypeArray:
-                    array.Elements.Add(ParseArray(data, ref pos, depth + 1));
+                    array.Elements.Add(ParseArray(ref cursor, depth + 1));
                     break;
                 case TypeNone:
                     break;
                 default:
-                    throw new InvalidDataException($"unknown array element type {elemType} at 0x{pos:X}");
+                    throw new InvalidDataException($"unknown array element type {elemType} at 0x{cursor.Position:X}");
             }
         }
 
         return array;
     }
 
+    /// <summary>Rejects nesting deeper than the existing bounded grammar permits.</summary>
+    /// <param name="depth">Current struct or array depth.</param>
     private static void EnsureNestingDepth(int depth)
     {
         if (depth > MaxNestingDepth)
@@ -220,31 +258,6 @@ public static class QbStructBuffer
             throw new InvalidDataException(
                 $"serialized struct nesting exceeds the limit of {MaxNestingDepth}");
         }
-    }
-
-    private static ReadOnlySpan<byte> Slice(ReadOnlySpan<byte> data, ref int pos, int length)
-    {
-        if (pos + length > data.Length)
-        {
-            throw new InvalidDataException($"truncated value at 0x{pos:X}");
-        }
-
-        var slice = data.Slice(pos, length);
-        pos += length;
-        return slice;
-    }
-
-    private static string ReadCString(ReadOnlySpan<byte> data, ref int pos)
-    {
-        var end = data[pos..].IndexOf((byte)0);
-        if (end < 0)
-        {
-            throw new InvalidDataException($"unterminated string at 0x{pos:X}");
-        }
-
-        var value = Encoding.Latin1.GetString(data.Slice(pos, end));
-        pos += end + 1;
-        return value;
     }
 
     /// <summary>One named component of a serialized struct.</summary>

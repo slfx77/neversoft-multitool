@@ -3,11 +3,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using System.Text.RegularExpressions;
+using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Qb;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Files;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -31,7 +33,7 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 ///     {Version, numObjects, camanimduration, Objects[]}) cross-links objects to sibling
 ///     entries and is exported as a JSON manifest during extraction.
 /// </summary>
-public static partial class CutArchive
+public static class CutArchive
 {
     private const int HeaderSize = 8;
     private const int TocEntrySize = 16;
@@ -104,8 +106,8 @@ public static partial class CutArchive
     private static readonly uint FieldRefObjectName = QbKey.QbKey.HashLower("RefObjectName");
 
     /// <summary>
-    ///     Structural probe: version 1, sane file count, TOC starts the data region and
-    ///     the blobs are strictly contiguous, ending exactly at EOF.
+    ///     Structural probe: version 1, sane file count and a TOC starting the data region.
+    ///     Ordered nonoverlapping blobs preserve the existing allowance of up to 64 bytes between blobs and at EOF.
     /// </summary>
     public static bool IsCut(string filePath)
     {
@@ -113,21 +115,49 @@ public static partial class CutArchive
         return TryReadToc(stream, out _) != null;
     }
 
+    /// <summary>Admits a physical CUT once and lists bounded metadata from that original retained handle.</summary>
+    /// <param name="cutPath">The physical source and original member naming path.</param>
+    /// <returns>The original ordered descriptors, including embedded names and platform suffixes.</returns>
+    /// <exception cref="IOException">Full encoded admission, metadata or owned source retirement fails.</exception>
+    /// <exception cref="InvalidDataException">The original CUT directory is malformed.</exception>
     public static List<ArchiveEntry> GetFileList(string cutPath)
     {
-        var data = File.ReadAllBytes(cutPath);
-        var toc = ParseToc(data);
-        return CreateEntries(data, toc, cutPath);
+        return WithPhysicalInput(cutPath, stream => GetFileList(stream, cutPath));
     }
 
-    /// <summary>Builds original member names and descriptors from the same captured bytes and validated directory.</summary>
-    /// <param name="data">The immutable complete CUT capture used for local name harvesting.</param>
+    /// <summary>Fully admits one borrowed CUT before listing metadata with bounded reads and no complete payload copy.</summary>
+    /// <param name="stream">The stable readable, seekable zero-based source, left open with its incoming position preserved.</param>
+    /// <param name="cutPath">The original naming path; this overload never opens it.</param>
+    /// <returns>The original ordered names and descriptors from this exact source.</returns>
+    /// <exception cref="IOException">Full-source admission, metadata reads or the original source-size envelope fails.</exception>
+    /// <exception cref="InvalidDataException">The original CUT directory is malformed.</exception>
+    internal static List<ArchiveEntry> GetFileList(Stream stream, string cutPath)
+    {
+        using var input = BorrowInput(stream);
+        AdmitInput(input);
+        var toc = ParseToc(input);
+        return CreateEntries(input, toc, cutPath);
+    }
+
+    /// <summary>Lists one already owned capture after complete admission and original-handle retirement.</summary>
+    /// <param name="preparation">The holder retained by the existing archive input owner.</param>
+    /// <param name="cutPath">The unchanged naming path, never reopened.</param>
+    /// <returns>The original ordered member descriptors from the same immutable snapshot.</returns>
+    internal static List<ArchiveEntry> GetFileList(CutArchivePreparation preparation, string cutPath)
+    {
+        preparation.Initialize();
+        var input = preparation.Stream;
+        return CreateEntries(input, ParseToc(input), cutPath);
+    }
+
+    /// <summary>Builds original member names and descriptors from the same admitted source and validated directory.</summary>
+    /// <param name="input">The stable complete CUT source used for local name harvesting.</param>
     /// <param name="toc">The original ordered directory, parsed once from that capture.</param>
     /// <param name="cutPath">The original naming path whose platform suffix remains member provenance.</param>
     /// <returns>The unchanged ordered descriptors, name resolution and duplicate-name disambiguation.</returns>
-    private static List<ArchiveEntry> CreateEntries(byte[] data, List<TocEntry> toc, string cutPath)
+    private static List<ArchiveEntry> CreateEntries(Stream input, List<TocEntry> toc, string cutPath)
     {
-        var names = ResolveNames(data, toc);
+        var names = ResolveNames(input, toc);
         var platformSuffix = GetPlatformSuffix(cutPath);
 
         var entries = new List<ArchiveEntry>(toc.Count);
@@ -155,11 +185,11 @@ public static partial class CutArchive
         return entries;
     }
 
-    /// <summary>Captures a physical CUT once and extracts names, members and the manifest from those exact bytes.</summary>
+    /// <summary>Captures a physical CUT with bounded temporary storage and retires its original handle before extraction.</summary>
     /// <param name="cutPath">The physical source and original extraction naming path.</param>
     /// <param name="outputDir">The existing caller-selected destination.</param>
     /// <param name="onFileExtracted">The original completed-member callback.</param>
-    /// <param name="token">Cancels before capture, during path planning and between complete member writes.</param>
+    /// <param name="token">Cancels before opening, during path planning and between complete member writes.</param>
     /// <exception cref="InvalidDataException">The original CUT parser or output-path admission rejects the input.</exception>
     /// <exception cref="IOException">Capture, member publication, manifest writing or output retirement fails.</exception>
     /// <exception cref="OperationCanceledException">The original extraction boundary observes cancellation.</exception>
@@ -167,8 +197,12 @@ public static partial class CutArchive
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var data = File.ReadAllBytes(cutPath);
-        ExtractFiles(data, cutPath, outputDir, onFileExtracted, token);
+        var preparation = new CutArchivePreparation(File.OpenRead(cutPath));
+        WithOwnedInput(preparation, () =>
+        {
+            ExtractFiles(preparation, cutPath, outputDir, onFileExtracted, token);
+            return true;
+        });
     }
 
     /// <summary>Extracts one complete immutable capture without reopening its original naming path or copying each member.</summary>
@@ -184,16 +218,62 @@ public static partial class CutArchive
     /// <remarks>
     /// Capture's initial cancellation check belongs to the physical wrapper. This core keeps its original parser-first
     /// precedence and final-callback behavior: cancellation from the final callback does not prevent manifest writing.
-    /// Member copies use Shared's borrowed-memory cursor and owning stage writer with at most 64 KiB copy buffers.
-    /// Existing outputs remain replaceable; captured-source aliases introduce no new rejection policy. The complete
-    /// source capture and format-specific metadata parsing remain buffered, rather than claiming fully streamed CUT support.
+    /// The existing byte-array API borrows its capture without making a new copy. Member I/O and metadata parsing
+    /// use the same bounded stream implementation as physical input. Existing outputs remain replaceable and no
+    /// captured-source alias rejection is introduced. Parsed names, strings and manifest objects remain result storage.
     /// </remarks>
     internal static void ExtractFiles(byte[] data, string cutPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(data);
-        var toc = ParseToc(data);
-        var entries = CreateEntries(data, toc, cutPath);
+        using var input = new BorrowedMemoryReadStream(data);
+        ExtractAdmitted(input, cutPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Admits and extracts a stable borrowed source without reopening its path or releasing its owner.</summary>
+    /// <param name="stream">The stable readable, seekable complete source; its incoming position is preserved.</param>
+    /// <param name="cutPath">Original output naming and manifest provenance only.</param>
+    /// <param name="outputDir">The existing output root.</param>
+    /// <param name="onFileExtracted">The original completed-member callback.</param>
+    /// <param name="token">Checked before admission and at the original path and member boundaries.</param>
+    /// <exception cref="IOException">Complete encoded admission, metadata or output fails.</exception>
+    /// <exception cref="InvalidDataException">The original directory or paths are invalid.</exception>
+    /// <exception cref="OperationCanceledException">An original cancellation boundary observes the caller token.</exception>
+    /// <remarks>Complete admission and metadata are noncancellable as the old capture was. Owners carried by failure
+    /// markers must retire before the caller releases this borrowed source. No snapshot or complete source array is created.</remarks>
+    internal static void ExtractFiles(Stream stream, string cutPath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        using var input = BorrowInput(stream);
+        AdmitInput(input);
+        ExtractAdmitted(input, cutPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts from the retained snapshot after closing its original handle, preserving alias replacement.</summary>
+    /// <param name="preparation">The owned complete capture, retained behind failed output prerequisites.</param>
+    /// <param name="cutPath">Original naming and manifest provenance only.</param>
+    /// <param name="outputDir">The existing destination.</param>
+    /// <param name="onFileExtracted">The original completed-member callback.</param>
+    /// <param name="token">Original path and member boundaries; preparation remains noncancellable.</param>
+    internal static void ExtractFiles(CutArchivePreparation preparation, string cutPath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        preparation.Initialize();
+        ExtractAdmitted(preparation.Stream, cutPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Parses one admitted source once and publishes members before producing its unchanged binding manifest.</summary>
+    /// <param name="input">The complete admitted borrowed source, or the legacy caller's already captured bytes.</param>
+    /// <param name="cutPath">Original naming and provenance.</param>
+    /// <param name="outputDir">The existing output root, preflighted before any directory creation.</param>
+    /// <param name="onFileExtracted">The unchanged completed-member callback.</param>
+    /// <param name="token">Original entry-boundary cancellation; final callback cancellation still permits the manifest.</param>
+    private static void ExtractAdmitted(Stream input, string cutPath, string outputDir,
+        Action<int, int>? onFileExtracted, CancellationToken token)
+    {
+        var toc = ParseToc(input);
+        var entries = CreateEntries(input, toc, cutPath);
         var archiveName = ArchiveNaming.GetExtractionStem(cutPath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractDir = ArchiveExtractionPath.GetContainedPath(
@@ -217,26 +297,135 @@ public static partial class CutArchive
             TransactionalOutputFile.WriteTransactionallyOwned(exportPaths[i], [], stage =>
                 MediaOutputFileWriter.Write(stage, output =>
                 {
-                    using var payload = new BorrowedMemoryReadStream(data.AsMemory((int)entry.Offset, (int)entry.Size));
+                    using var payload = new BorrowedReadOnlyRangeStream(input, entry.Offset, entry.Size);
                     payload.CopyTo(output, 64 * 1024);
                 }, cleanupFailureDataKey: "CutArchive.OutputCleanupFailure", cancellationToken: CancellationToken.None),
                 temporaryExtension: ".bin", cancellationToken: CancellationToken.None);
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }
 
-        var manifest = BuildManifest(Path.GetFileName(cutPath), data, toc, entries);
+        var manifest = BuildManifest(Path.GetFileName(cutPath), input, toc, entries);
         File.WriteAllText(manifestPath,
             JsonSerializer.Serialize(manifest, JsonOptions));
+    }
+
+    /// <summary>Runs one physical listing with its original handle retained through complete admission and metadata.</summary>
+    /// <typeparam name="TResult">The operation's unchanged result shape.</typeparam>
+    /// <param name="path">The physical input opened once with read sharing.</param>
+    /// <param name="operation">The synchronous operation borrowing this exact handle.</param>
+    /// <returns>The completed result after source retirement.</returns>
+    /// <exception cref="IOException">Opening, reading or retiring the original source fails.</exception>
+    /// <remarks>No temporary copy is required for listing. Marked failures retain the original source for cleanup.</remarks>
+    private static TResult WithPhysicalInput<TResult>(string path, Func<Stream, TResult> operation)
+    {
+        var source = File.OpenRead(path);
+        return WithOwnedInput(new MediaInputOwner(source), () => operation(source));
+    }
+
+    /// <summary>Completes one operation while retaining its input behind any failed output or preparation owners.</summary>
+    /// <typeparam name="TResult">The unchanged operation result.</typeparam>
+    /// <param name="owner">The existing owner of the original source or prepared snapshot.</param>
+    /// <param name="operation">The synchronous operation borrowing this owner.</param>
+    /// <returns>The result after successful input retirement.</returns>
+    /// <remarks>Original errors are preserved when cleanup also fails; explicit retry uses the existing Shared marker.</remarks>
+    private static TResult WithOwnedInput<TResult>(IAsyncDisposable owner, Func<TResult> operation)
+    {
+        var result = default(TResult)!;
+        Exception? failure = null;
+        try
+        {
+            result = operation();
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        if (failure?.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(upstream, owner);
+        }
+        else
+        {
+            try
+            {
+                RetireSourceAsync(owner).GetAwaiter().GetResult();
+            }
+            catch (Exception cleanup)
+            {
+                if (failure is null)
+                {
+                    failure = cleanup;
+                }
+                else
+                {
+                    failure.Data["CutArchive.SourceCleanupFailure"] = cleanup;
+                }
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            }
+        }
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result;
+    }
+
+    /// <summary>Awaits one fresh Shared source-retirement attempt, preserving its retryable failure.</summary>
+    /// <param name="owner">The existing source owner, retained by a failure marker if this attempt fails.</param>
+    /// <returns>Completion of this one retirement attempt.</returns>
+    private static async Task RetireSourceAsync(IAsyncDisposable owner) => await owner.DisposeAsync().ConfigureAwait(false);
+
+    /// <summary>Borrows the complete zero-based source while retaining its original int-sized admission envelope.</summary>
+    /// <param name="stream">The caller's stable readable, seekable source, whose position and lifetime remain borrowed.</param>
+    /// <returns>An independent bounded cursor; disposing it does not close the source.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="ArgumentException">The source cannot read or seek.</exception>
+    /// <exception cref="IOException">The source exceeds the legacy complete-capture length envelope.</exception>
+    internal static BorrowedReadOnlyRangeStream BorrowInput(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException("CUT input must be readable and seekable.", nameof(stream));
+        }
+        var length = stream.Length;
+        if (length > int.MaxValue)
+        {
+            throw new IOException("The file is too long. This operation is currently limited to supporting files less than 2 gigabytes in size.");
+        }
+        return new BorrowedReadOnlyRangeStream(stream, 0, length);
+    }
+
+    /// <summary>Validates every captured encoded byte before parsing the directory or creating any output.</summary>
+    /// <param name="input">The complete independent source cursor, rewound after successful admission.</param>
+    /// <exception cref="IOException">An original source read or premature end prevents complete admission.</exception>
+    /// <remarks>Admission intentionally has no cancellation checks, matching the old synchronous full-file read.
+    /// One 64 KiB buffer is reused; opaque members and ignored alignment bytes receive the same admission.</remarks>
+    private static void AdmitInput(Stream input)
+    {
+        input.Position = 0;
+        var buffer = new byte[64 * 1024];
+        var remaining = input.Length;
+        while (remaining > 0)
+        {
+            var count = (int)Math.Min(buffer.Length, remaining);
+            input.ReadExactly(buffer.AsSpan(0, count));
+            remaining -= count;
+        }
+        input.Position = 0;
     }
 
     // -------------------------------------------------------------------
     // Container parsing
     // -------------------------------------------------------------------
 
-    private static List<TocEntry> ParseToc(byte[] data)
+    /// <summary>Applies the unchanged directory grammar to the same admitted source used by all metadata and members.</summary>
+    /// <param name="input">The admitted complete source; this method never opens a path or acquires ownership.</param>
+    /// <returns>The original ordered validated directory.</returns>
+    /// <exception cref="InvalidDataException">The unchanged directory grammar rejects the source.</exception>
+    private static List<TocEntry> ParseToc(Stream input)
     {
-        using var stream = new MemoryStream(data);
-        var toc = TryReadToc(stream, out var reason);
+        var toc = TryReadToc(input, out var reason);
         return toc ?? throw new InvalidDataException($"Not a CUT container: {reason}");
     }
 
@@ -322,9 +511,13 @@ public static partial class CutArchive
     // dictionaries -> role names for zero-key singletons -> hex fallback.
     // -------------------------------------------------------------------
 
-    private static Dictionary<TocEntry, string> ResolveNames(byte[] data, List<TocEntry> toc)
+    /// <summary>Preserves local/global/hex naming precedence and original duplicate disambiguation over admitted member ranges.</summary>
+    /// <param name="input">The admitted original source.</param>
+    /// <param name="toc">The original directory order.</param>
+    /// <returns>One unchanged resolved stem per original directory entry.</returns>
+    private static Dictionary<TocEntry, string> ResolveNames(Stream input, List<TocEntry> toc)
     {
-        var harvested = HarvestLocalNames(data, toc);
+        var harvested = HarvestLocalNames(input, toc);
 
         var names = new Dictionary<TocEntry, string>();
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -354,7 +547,11 @@ public static partial class CutArchive
         return names;
     }
 
-    private static Dictionary<uint, string> HarvestLocalNames(byte[] data, List<TocEntry> toc)
+    /// <summary>Reads only embedded script and placement metadata through bounded borrowed ranges.</summary>
+    /// <param name="input">The complete admitted source retained by the caller.</param>
+    /// <param name="toc">Directory entries whose nonzero keys may receive original local names.</param>
+    /// <returns>Hash-verified names in the unchanged script/placement discovery precedence.</returns>
+    private static Dictionary<uint, string> HarvestLocalNames(Stream input, List<TocEntry> toc)
     {
         var wanted = toc.Where(e => e.NameKey != 0).Select(e => e.NameKey).ToHashSet();
         var harvested = new Dictionary<uint, string>();
@@ -363,9 +560,12 @@ public static partial class CutArchive
         {
             if (e.ExtKey == ExtQb)
             {
+                using var payload = new BorrowedReadOnlyRangeStream(input, e.Offset, e.Size);
+                using var observed = new SourceReadObservationStream(payload, allowSeek: true);
                 try
                 {
-                    var qb = QbFile.Parse(data.AsSpan((int)e.Offset, e.Size).ToArray(), "embedded.qb");
+                    var qb = QbFile.Parse(observed, "embedded.qb");
+                    observed.ThrowIfSourceFailed();
                     foreach (var (checksum, name) in qb.LocalNames)
                     {
                         if (wanted.Contains(checksum))
@@ -374,15 +574,18 @@ public static partial class CutArchive
                         }
                     }
                 }
-                catch
+                catch (Exception error) when ((error is not IOException || error is InvalidDataException)
+                    && error is not OperationCanceledException
+                    && error.Data[StreamingMediaProcess.RetirementDataKey] is not IAsyncDisposable)
                 {
+                    observed.ThrowIfSourceFailed(error);
                     // Malformed embedded script: fall back to the other naming tiers.
                 }
             }
             else if (e.ExtKey == ExtText)
             {
-                var text = Encoding.ASCII.GetString(data, (int)e.Offset, e.Size);
-                foreach (var candidate in IdentifierRegex().Matches(text).Select(m => m.Value))
+                using var payload = new BorrowedReadOnlyRangeStream(input, e.Offset, e.Size);
+                CutPlaintextNameScanner.Visit(payload, candidate =>
                 {
                     var lower = QbKey.QbKey.HashLower(candidate);
                     if (wanted.Contains(lower))
@@ -395,7 +598,7 @@ public static partial class CutArchive
                     {
                         harvested.TryAdd(exact, candidate);
                     }
-                }
+                });
             }
         }
 
@@ -410,14 +613,17 @@ public static partial class CutArchive
             : name;
     }
 
-    [GeneratedRegex("[A-Za-z_][A-Za-z0-9_]{2,63}")]
-    private static partial Regex IdentifierRegex();
-
     // -------------------------------------------------------------------
     // CIF object-binding manifest
     // -------------------------------------------------------------------
 
-    private static CutManifest BuildManifest(string sourceName, byte[] data,
+    /// <summary>Builds the unchanged manifest and binding metadata from the same admitted source and member descriptors.</summary>
+    /// <param name="sourceName">The original source filename serialized as provenance.</param>
+    /// <param name="input">The admitted source whose fixed CIF or structured CIF metadata is borrowed.</param>
+    /// <param name="toc">The unchanged directory.</param>
+    /// <param name="entries">The corresponding original resolved member names.</param>
+    /// <returns>The unchanged manifest fields and optional object bindings.</returns>
+    private static CutManifest BuildManifest(string sourceName, Stream input,
         List<TocEntry> toc, List<ArchiveEntry> entries)
     {
         // The same name key legitimately tags several entries (a character's SKA, SKE,
@@ -454,14 +660,16 @@ public static partial class CutArchive
         var cif = toc.FirstOrDefault(e => e.ExtKey == ExtCif);
         if (cif.Size >= 8)
         {
-            objects = TryParseCif(data.AsSpan((int)cif.Offset, cif.Size), animFileByKey, modelFileByKey);
+            using var payload = new BorrowedReadOnlyRangeStream(input, cif.Offset, cif.Size);
+            objects = TryParseCif(payload, animFileByKey, modelFileByKey);
         }
         else
         {
             var cifStruct = toc.FirstOrDefault(e => e.ExtKey == ExtCif2);
             if (cifStruct.Size > 0)
             {
-                objects = TryParseCifStruct(data.AsSpan((int)cifStruct.Offset, cifStruct.Size),
+                using var payload = new BorrowedReadOnlyRangeStream(input, cifStruct.Offset, cifStruct.Size);
+                objects = TryParseCifStruct(payload,
                     animFileByKey, modelFileByKey, out camAnimDuration);
             }
         }
@@ -479,24 +687,32 @@ public static partial class CutArchive
     ///     CIF payload (cutscenedetails.cpp:3673-3716): u32 version, u32 numObjects,
     ///     then numObjects × 5×u32 { objectName, modelName, skeletonName, animName, flags }.
     /// </summary>
-    private static List<CutManifestObject>? TryParseCif(ReadOnlySpan<byte> cif,
+    /// <param name="cif">The exact borrowed fixed-record member, positioned at its start.</param>
+    /// <param name="animFileByKey">Existing animation member bindings.</param>
+    /// <param name="modelFileByKey">Existing model member bindings.</param>
+    /// <returns>The unchanged bindings, or null for a negative count or mismatched exact extent.</returns>
+    private static List<CutManifestObject>? TryParseCif(Stream cif,
         Dictionary<uint, string> animFileByKey, Dictionary<uint, string> modelFileByKey)
     {
-        var count = BitConverter.ToInt32(cif[4..8]);
-        if (count < 0 || cif.Length != 8L + count * 20L)
+        var reader = new BorrowedBinaryReader(cif);
+        Span<byte> header = stackalloc byte[8];
+        reader.Read(0, header);
+        var count = BitConverter.ToInt32(header[4..]);
+        if (count < 0 || reader.Length != 8L + count * 20L)
         {
             return null;
         }
 
         var objects = new List<CutManifestObject>(count);
+        Span<byte> record = stackalloc byte[20];
         for (var i = 0; i < count; i++)
         {
-            var p = 8 + i * 20;
-            var obj = BitConverter.ToUInt32(cif[p..]);
-            var model = BitConverter.ToUInt32(cif[(p + 4)..]);
-            var skeleton = BitConverter.ToUInt32(cif[(p + 8)..]);
-            var anim = BitConverter.ToUInt32(cif[(p + 12)..]);
-            var flags = BitConverter.ToUInt32(cif[(p + 16)..]);
+            reader.Read(8L + i * 20L, record);
+            var obj = BitConverter.ToUInt32(record);
+            var model = BitConverter.ToUInt32(record[4..]);
+            var skeleton = BitConverter.ToUInt32(record[8..]);
+            var anim = BitConverter.ToUInt32(record[12..]);
+            var flags = BitConverter.ToUInt32(record[16..]);
 
             objects.Add(new CutManifestObject
             {
@@ -522,18 +738,26 @@ public static partial class CutArchive
     ///     Field names are matched by QbKey; unknown/anonymous components are ignored
     ///     (the raw payload is still extracted alongside).
     /// </summary>
-    private static List<CutManifestObject>? TryParseCifStruct(ReadOnlySpan<byte> payload,
+    /// <param name="payload">The borrowed exact structured member, left open.</param>
+    /// <param name="animFileByKey">Existing animation bindings.</param>
+    /// <param name="modelFileByKey">Existing model bindings.</param>
+    /// <param name="camAnimDuration">The unchanged optional authored camera duration.</param>
+    /// <returns>The unchanged object list, or null for malformed serialized metadata.</returns>
+    private static List<CutManifestObject>? TryParseCifStruct(Stream payload,
         Dictionary<uint, string> animFileByKey, Dictionary<uint, string> modelFileByKey,
         out float? camAnimDuration)
     {
         camAnimDuration = null;
+        using var observed = new SourceReadObservationStream(payload, allowSeek: true);
         List<QbStructBuffer.Component> components;
         try
         {
-            components = QbStructBuffer.Parse(payload);
+            components = QbStructBuffer.Parse(observed);
+            observed.ThrowIfSourceFailed();
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException error) when (error.Data[StreamingMediaProcess.RetirementDataKey] is not IAsyncDisposable)
         {
+            observed.ThrowIfSourceFailed(error);
             return null;
         }
 
