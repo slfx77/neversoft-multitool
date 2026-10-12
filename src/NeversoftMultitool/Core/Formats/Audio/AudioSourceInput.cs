@@ -6,10 +6,11 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Runs an existing seekable audio operation over an owned cursor without owning its asset or archive lease.</summary>
+/// <summary>Runs an audio operation over an owned readable cursor without owning its asset or archive lease.</summary>
 /// <remarks>
 /// Seekable sources expose their remaining range without a payload copy. Forward-only sources use Shared's
-/// delete-on-close seekable snapshot with one bounded copy buffer. Cursor access is synchronous and serialized.
+/// delete-on-close seekable snapshot when seeking is required; readable operations consume their original cursor.
+/// Cursor access is synchronous and serialized.
 /// Marked process failures retain prerequisites for ordered asynchronous retirement; callers retain the source
 /// and its lease until the operation and any marked retirement complete.
 /// </remarks>
@@ -61,6 +62,39 @@ internal static class AudioSourceInput
     internal static TResult Execute<TResult>(AssetSource source, Func<Stream, TResult> operation,
         CancellationToken cancellationToken = default)
     {
+        return ExecuteCore(source, operation, requireSeekable: true, cancellationToken);
+    }
+
+    /// <summary>Runs metadata or another readable operation without snapshotting a forward-only source.</summary>
+    /// <typeparam name="TResult">The unchanged operation result, also retained after failed cursor retirement.</typeparam>
+    /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
+    /// <param name="operation">The synchronous reader; seekable inputs are normalized to a zero-based remaining range.</param>
+    /// <param name="cancellationToken">Cancels opening and the reader's bounded operations.</param>
+    /// <returns>The operation result after the same owned cursor retirement as the seekable entry point.</returns>
+    /// <exception cref="ArgumentNullException">The source or operation is null.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-cursor retirement fails.</exception>
+    /// <remarks>Retains the existing source-failure identity, ordered retirement and OperationResult diagnostics.
+    /// Forward-only readers must check the token at their bounded read boundaries and never query Position or Length.</remarks>
+    internal static TResult ExecuteReadable<TResult>(AssetSource source, Func<Stream, TResult> operation,
+        CancellationToken cancellationToken = default)
+    {
+        return ExecuteCore(source, operation, requireSeekable: false, cancellationToken);
+    }
+
+    /// <summary>Uses one source owner, observer and retirement implementation for seekable and readable operations.</summary>
+    /// <typeparam name="TResult">The caller's existing operation result.</typeparam>
+    /// <param name="source">The borrowed original asset occurrence.</param>
+    /// <param name="operation">The synchronous operation borrowing the prepared readable cursor.</param>
+    /// <param name="requireSeekable">Whether a forward-only input requires the existing Shared seekable snapshot.</param>
+    /// <param name="cancellationToken">The original opening, reading and retirement request token.</param>
+    /// <returns>The existing result after retirement, or the original failure with retained prerequisites.</returns>
+    /// <exception cref="ArgumentNullException">The source or operation is null.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    /// <exception cref="IOException">Source access, required preparation or owned-input retirement fails.</exception>
+    private static TResult ExecuteCore<TResult>(AssetSource source, Func<Stream, TResult> operation,
+        bool requireSeekable, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(operation);
         cancellationToken.ThrowIfCancellationRequested();
@@ -86,10 +120,14 @@ internal static class AudioSourceInput
                 range = new BorrowedReadOnlyRangeStream(observed, position, length - position, cancellationToken);
                 operationInput = range;
             }
-            else
+            else if (requireSeekable)
             {
                 snapshot = SeekableInputSnapshot.Create(observed, long.MaxValue, cancellationToken);
                 operationInput = snapshot.Stream;
+            }
+            else
+            {
+                operationInput = observed;
             }
 
             cancellationToken.ThrowIfCancellationRequested();

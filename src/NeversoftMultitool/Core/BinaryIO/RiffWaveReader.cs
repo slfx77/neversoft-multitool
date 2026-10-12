@@ -92,23 +92,28 @@ public static class RiffWaveReader
     }
 
     /// <summary>Walks the same RIFF chunks over a borrowed complete input without materializing its payload.</summary>
-    /// <param name="input">Readable, seekable input with a zero-based extent; its cursor is left at the last header read.</param>
+    /// <param name="input">Borrowed readable input; seekable inputs use a zero-based complete extent, otherwise reading begins at the current cursor.</param>
     /// <param name="info">The same format fields and actual-extent-clamped data range as the span overload.</param>
     /// <param name="cancellationToken">Checked before and after each bounded read and chunk movement.</param>
     /// <returns>True after the first data chunk preceded by a readable format; false for malformed chunk layout.</returns>
     /// <exception cref="ArgumentNullException">The borrowed input is null.</exception>
-    /// <exception cref="ArgumentException">The input is not readable and seekable.</exception>
+    /// <exception cref="ArgumentException">The input is not readable.</exception>
     /// <exception cref="IOException">The input cannot be read or its complete extent exceeds the existing int representation.</exception>
     /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
     /// <remarks>Ignores the declared RIFF size and stops at data, preserving word padding and optional format-extension rules.
-    /// The input is neither disposed nor copied. Header reads require at most twenty bytes.</remarks>
+    /// The input is neither disposed nor copied. Seekable inputs skip audio data; forward-only inputs verify the
+    /// declared data extent or actual EOF using a bounded discard buffer without querying Length or Position.</remarks>
     internal static bool TryRead(Stream input, out RiffWaveInfo info, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(input);
-        if (!input.CanRead || !input.CanSeek)
+        if (!input.CanRead)
         {
-            throw new ArgumentException("RIFF input must be readable and seekable.", nameof(input));
+            throw new ArgumentException("RIFF input must be readable.", nameof(input));
+        }
+        if (!input.CanSeek)
+        {
+            return TryReadForward(input, out info, cancellationToken);
         }
 
         var extent = input.Length;
@@ -170,6 +175,126 @@ public static class RiffWaveReader
         }
 
         return false;
+    }
+
+    /// <summary>Walks a forward-only RIFF input and verifies its first data extent without a seekable snapshot.</summary>
+    /// <param name="input">The borrowed forward-only cursor at the beginning of the remaining input.</param>
+    /// <param name="info">Format metadata whose data length is verified by bounded reads or actual EOF.</param>
+    /// <param name="cancellationToken">Checked before and after every bounded source read.</param>
+    /// <returns>True for the same readable fmt/data layout as the span parser, otherwise false.</returns>
+    /// <exception cref="IOException">Source access fails or consumed offsets cannot fit the existing int representation.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static bool TryReadForward(Stream input, out RiffWaveInfo info, CancellationToken cancellationToken)
+    {
+        info = default;
+        long consumed = 0;
+        Span<byte> header = stackalloc byte[20];
+        if (ReadForwardPrefix(input, header[..12], ref consumed, cancellationToken) < 12 ||
+            !IsRiffWave(header[..12]))
+        {
+            return false;
+        }
+
+        var discard = new byte[64 * 1024];
+        var haveFormat = false;
+        var format = default(RiffWaveInfo);
+        while (ReadForwardPrefix(input, header[..8], ref consumed, cancellationToken) == 8)
+        {
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4, 4));
+            var payload = (int)consumed;
+            var prefixBytes = 0;
+            if (header[..4].SequenceEqual("fmt "u8))
+            {
+                if (size < 16)
+                {
+                    return false;
+                }
+                var wanted = size >= 20 ? 20 : 16;
+                prefixBytes = ReadForwardPrefix(input, header[..wanted], ref consumed, cancellationToken);
+                if (prefixBytes < 16)
+                {
+                    return false;
+                }
+                format = ReadFormat(header[..(prefixBytes >= 20 ? 20 : 16)], format.SamplesPerBlock);
+                haveFormat = true;
+            }
+            else if (header[..4].SequenceEqual("data"u8))
+            {
+                if (!haveFormat)
+                {
+                    return false;
+                }
+                var length = DiscardForward(input, size, discard, ref consumed, cancellationToken);
+                info = format with { DataOffset = payload, DataLength = (int)length };
+                return true;
+            }
+
+            var remaining = (long)size + (size & 1) - prefixBytes;
+            if (DiscardForward(input, remaining, discard, ref consumed, cancellationToken) < remaining)
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Completes one bounded forward read or returns its actual prefix at EOF, tracking representable offsets.</summary>
+    /// <param name="input">The borrowed readable cursor, without length or position queries.</param>
+    /// <param name="destination">The bounded header or discard window to fill.</param>
+    /// <param name="consumed">Actual bytes consumed since this operation began.</param>
+    /// <param name="cancellationToken">Checked around each source read, including short reads and EOF.</param>
+    /// <returns>The actual bytes placed in the destination.</returns>
+    /// <exception cref="IOException">Reading fails or the consumed input exceeds the existing int byte-array representation.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static int ReadForwardPrefix(Stream input, Span<byte> destination, ref long consumed,
+        CancellationToken cancellationToken)
+    {
+        var filled = 0;
+        while (filled < destination.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = (int)Math.Min(destination.Length - filled, int.MaxValue - consumed + 1);
+            var read = input.Read(destination.Slice(filled, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            consumed += read;
+            if (consumed > int.MaxValue)
+            {
+                throw new IOException("The audio input exceeds the original int byte-array representation limit.");
+            }
+            if (read == 0)
+            {
+                break;
+            }
+            filled += read;
+        }
+        return filled;
+    }
+
+    /// <summary>Discards only the requested forward extent, stopping at verified completion or actual EOF.</summary>
+    /// <param name="input">The borrowed original cursor.</param>
+    /// <param name="bytes">The declared chunk remainder or data extent.</param>
+    /// <param name="buffer">The single reusable bounded read buffer.</param>
+    /// <param name="consumed">Actual bytes consumed from the current occurrence.</param>
+    /// <param name="cancellationToken">Checked at every underlying read.</param>
+    /// <returns>The actual discarded byte count, never an inferred declared duration.</returns>
+    /// <exception cref="IOException">Source access or input representation fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static long DiscardForward(Stream input, long bytes, byte[] buffer, ref long consumed,
+        CancellationToken cancellationToken)
+    {
+        long discarded = 0;
+        while (discarded < bytes)
+        {
+            var count = (int)Math.Min(bytes - discarded, buffer.Length);
+            var read = ReadForwardPrefix(input, buffer.AsSpan(0, count), ref consumed, cancellationToken);
+            discarded += read;
+            if (read < count)
+            {
+                break;
+            }
+        }
+        return discarded;
     }
 
     /// <summary>Interprets the common format prefix, retaining an earlier extension when a later format lacks one.</summary>
