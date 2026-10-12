@@ -39,7 +39,7 @@ internal static partial class AudioConverterTabOperations
         {
             return data != null
                 ? LatePlatformAudio.Probe(path, data) != null
-                : File.Exists(path) && LatePlatformAudio.Probe(path) != null;
+                : File.Exists(path) && ProbeLatePlatformFile(path, CancellationToken.None) != null;
         }
 
         if (ThawXmaBank.HasSupportedFileName(path)
@@ -102,20 +102,72 @@ internal static partial class AudioConverterTabOperations
         return Path.GetExtension(path).Equals(".sfx", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Finds supported loose audio while leaving compound-audio metadata ownership with this scan.</summary>
+    /// <param name="inputDir">The original directory searched recursively.</param>
+    /// <param name="cancellationToken">Cancels discovery and compound-audio inspection.</param>
+    /// <returns>The original ordered supported candidates.</returns>
     public static List<string> FindAudioFiles(string inputDir, CancellationToken cancellationToken = default)
+        => FindAudioFiles(inputDir, null, cancellationToken);
+
+    /// <summary>Finds loose audio and optionally retains each admitted compound audio file's exact metadata.</summary>
+    /// <param name="inputDir">The original directory searched recursively.</param>
+    /// <param name="latePlatformMetadata">Receives one completed probe per supported PS3 or Xbox 360 file.</param>
+    /// <param name="cancellationToken">Cancels discovery and compound-audio metadata inspection.</param>
+    /// <returns>The original ordered audio candidates, including supported extensionless sources.</returns>
+    /// <remarks>Malformed or ordinarily unreadable compound files remain excluded. Failed input retirement
+    /// propagates with its existing owner marker rather than becoming an ordinary unsupported-file result.</remarks>
+    internal static List<string> FindAudioFiles(string inputDir,
+        IDictionary<string, LatePlatformAudioProbeResult?>? latePlatformMetadata,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var allFiles = Directory.GetFiles(inputDir, "*", SearchOption.AllDirectories);
         cancellationToken.ThrowIfCancellationRequested();
-        var audioFiles = allFiles
-            .Where(IsAudioFile)
-            .ToList();
+        List<string> audioFiles = [];
+        foreach (var file in allFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (LatePlatformAudio.HasSupportedFileName(file))
+            {
+                if (ProbeLatePlatformFile(file, cancellationToken) is not { } metadata)
+                {
+                    continue;
+                }
+                latePlatformMetadata?.Add(file, metadata);
+                audioFiles.Add(file);
+            }
+            else if (IsAudioFile(file))
+            {
+                audioFiles.Add(file);
+            }
+        }
 
         audioFiles.AddRange(allFiles
             .Where(static file => string.IsNullOrEmpty(Path.GetExtension(file)))
             .Where(file => IsSupportedHeaderlessAudioFile(file, cancellationToken)));
 
         return audioFiles;
+    }
+
+    /// <summary>Inspects one original loose compound-audio source while preserving its admission failure policy.</summary>
+    /// <param name="path">The exact physical file with its format-bearing suffix.</param>
+    /// <param name="cancellationToken">Cancels source opening, snapshot preparation and parsing.</param>
+    /// <returns>Supported metadata, or null for malformed content and ordinary access failures.</returns>
+    /// <exception cref="OperationCanceledException">The caller canceled inspection.</exception>
+    /// <exception cref="IOException">A source cursor or snapshot cannot retire and retains a retryable owner.</exception>
+    private static LatePlatformAudioProbeResult? ProbeLatePlatformFile(string path,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return LatePlatformAudio.ProbeSource(new FileSystemAssetSource(path), cancellationToken);
+        }
+        catch (Exception error) when ((error is IOException or UnauthorizedAccessException)
+                                      && AudioSourceInput.GetRetirement(error) is null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return null;
+        }
     }
 
     public static string DetectFormat(string extensionOrPath, byte[]? data = null)
@@ -176,16 +228,10 @@ internal static partial class AudioConverterTabOperations
             var probe = data switch
             {
                 not null => LatePlatformAudio.Probe(extensionOrPath, data),
-                _ when File.Exists(extensionOrPath) => LatePlatformAudio.Probe(extensionOrPath),
+                _ when File.Exists(extensionOrPath) => ProbeLatePlatformFile(extensionOrPath, CancellationToken.None),
                 _ => null
             };
-            return probe?.Kind switch
-            {
-                LatePlatformAudioKind.Ps3MpegLayer3 => "PS3 MP3",
-                LatePlatformAudioKind.Ps3Fsb3 => "PS3 FSB3",
-                LatePlatformAudioKind.Xbox360Xma1 => "XMA1",
-                _ => "Unknown"
-            };
+            return LatePlatformAudio.GetFormatDisplay(probe);
         }
 
         if (ThawXmaBank.HasSupportedFileName(extensionOrPath))

@@ -27,13 +27,18 @@ public static class LatePlatformAudio
                || name.EndsWith(XenSuffix, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>Reads strict compound-name audio metadata from an owned file cursor without buffering the payload.</summary>
+    /// <param name="inputPath">The original path, including its compound platform suffix.</param>
+    /// <param name="cancellationToken">Cancels opening and every metadata inspection boundary.</param>
+    /// <returns>The original supported layout and timeline, or null for unsupported input or ordinary file-access failure.</returns>
+    /// <exception cref="OperationCanceledException">The caller's probe lifetime is canceled.</exception>
     public static LatePlatformAudioProbeResult? Probe(string inputPath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return Probe(inputPath, File.ReadAllBytesAsync(inputPath, cancellationToken).GetAwaiter().GetResult(),
-                cancellationToken);
+            using var stream = File.OpenRead(inputPath);
+            return Probe(inputPath, new LatePlatformAudioReader(stream, cancellationToken), cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -42,21 +47,72 @@ public static class LatePlatformAudio
         }
     }
 
+    /// <summary>Inspects the original complete bytes through the same strict parser used by source-backed metadata.</summary>
+    /// <param name="fileName">The original filename carrying the compound platform suffix.</param>
+    /// <param name="data">Borrowed complete bytes, which remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels the strict unit-by-unit inspection.</param>
+    /// <returns>The original layout and nullable timeline, or null for unsupported names or framing.</returns>
+    /// <exception cref="ArgumentNullException">The byte array is null.</exception>
+    /// <exception cref="OperationCanceledException">The caller's probe lifetime is canceled.</exception>
     public static LatePlatformAudioProbeResult? Probe(
         string fileName, byte[] data, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
+        return Probe(fileName, new LatePlatformAudioReader(data, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Probes an original asset cursor without acquiring or disposing its source or archive lease.</summary>
+    /// <param name="source">The original occurrence retained by its caller through cursor and failed-cleanup retirement.</param>
+    /// <param name="cancellationToken">Cancels opening, bounded snapshot preparation and strict metadata inspection.</param>
+    /// <returns>The original strict layout and nullable timeline, or null for malformed or unsupported framing.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
+    /// <exception cref="IOException">Source access, snapshot preparation or owned-cursor retirement fails.</exception>
+    /// <remarks>Seekable inputs borrow Shared's bounded range; forward-only inputs use its bounded temporary snapshot.
+    /// Failed input retirement retains the existing AudioSourceInput markers and must finish before the outer source lease retires.</remarks>
+    public static LatePlatformAudioProbeResult? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return AudioSourceInput.Execute(source, stream =>
+            Probe(source.EntryName, new LatePlatformAudioReader(stream, cancellationToken), cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Preserves the existing Audio-tab labels without inferring a codec from the filename alone.</summary>
+    /// <param name="probe">The strict metadata result, or null when no supported content was admitted.</param>
+    /// <returns>The unchanged PS3 MP3, PS3 FSB3, XMA1 or Unknown label.</returns>
+    internal static string GetFormatDisplay(LatePlatformAudioProbeResult? probe) => probe?.Kind switch
+    {
+        LatePlatformAudioKind.Ps3MpegLayer3 => "PS3 MP3",
+        LatePlatformAudioKind.Ps3Fsb3 => "PS3 FSB3",
+        LatePlatformAudioKind.Xbox360Xma1 => "XMA1",
+        _ => "Unknown"
+    };
+
+    /// <summary>Dispatches borrowed metadata input while retaining the existing signed-length limit.</summary>
+    /// <param name="fileName">The original compound filename.</param>
+    /// <param name="input">Borrowed bytes or a normalized cursor.</param>
+    /// <param name="cancellationToken">The original probe lifetime.</param>
+    /// <returns>The strict layout, or null for unsupported names, lengths or framing.</returns>
+    private static LatePlatformAudioProbeResult? Probe(string fileName, LatePlatformAudioReader input,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (input.Length is < 0 or > int.MaxValue)
+        {
+            return null;
+        }
         var leaf = Path.GetFileName(fileName);
         if (leaf.EndsWith(Ps3Suffix, StringComparison.OrdinalIgnoreCase))
         {
-            return data.AsSpan().StartsWith("FSB3"u8)
-                ? ProbePs3Fsb3(data, cancellationToken)
-                : ProbeMpegLayer3(data, cancellationToken);
+            Span<byte> magic = stackalloc byte[4];
+            return input.TryRead(0, magic) && magic.SequenceEqual("FSB3"u8)
+                ? ProbePs3Fsb3(input, cancellationToken)
+                : ProbeMpegLayer3(input, 0, (int)input.Length, false, out _, cancellationToken);
         }
 
         return leaf.EndsWith(XenSuffix, StringComparison.OrdinalIgnoreCase)
-            ? ProbeXma1(data, cancellationToken)
+            ? ProbeXma1(input, cancellationToken)
             : null;
     }
 
@@ -155,17 +211,42 @@ public static class LatePlatformAudio
             transcoder, cancellationToken);
     }
 
+    /// <summary>Inspects complete MPEG Layer III bytes using the unchanged strict platform gate.</summary>
+    /// <param name="data">Borrowed bytes without ID3 tags or arbitrary leading/trailing data.</param>
+    /// <param name="cancellationToken">Cancels every frame inspection.</param>
+    /// <returns>The original frame count and encoded timeline, or null for unsupported framing.</returns>
     internal static LatePlatformAudioProbeResult? ProbeMpegLayer3(
         ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
         return ProbeMpegLayer3(data, false, out _, cancellationToken);
     }
 
+    /// <summary>Preserves the byte-based FSB payload and padding contract without copying its span.</summary>
+    /// <param name="data">The complete MPEG payload span.</param>
+    /// <param name="allowFsbAlignmentPadding">Whether the original FSB-only zero-tail rule applies.</param>
+    /// <param name="contentLength">Receives the complete MPEG extent before accepted FSB padding.</param>
+    /// <param name="cancellationToken">Cancels every frame inspection.</param>
+    /// <returns>The original MPEG layout and timeline, or null for invalid framing.</returns>
     private static LatePlatformAudioProbeResult? ProbeMpegLayer3(
         ReadOnlySpan<byte> data,
         bool allowFsbAlignmentPadding,
         out int contentLength,
         CancellationToken cancellationToken)
+    {
+        return ProbeMpegLayer3(new LatePlatformAudioReader(data, cancellationToken), 0, data.Length,
+            allowFsbAlignmentPadding, out contentLength, cancellationToken);
+    }
+
+    /// <summary>Walks MPEG headers and complete frame extents without reading uninterpreted frame bodies.</summary>
+    /// <param name="input">The original borrowed bytes or seekable cursor.</param>
+    /// <param name="offset">The start of the complete raw stream or FSB payload.</param>
+    /// <param name="length">The original signed-length payload extent.</param>
+    /// <param name="allowFsbAlignmentPadding">Whether up to fifteen trailing zero bytes may align an FSB payload.</param>
+    /// <param name="contentLength">Receives the original unpadded MPEG length on successful admission.</param>
+    /// <param name="cancellationToken">Cancels each frame or tail inspection.</param>
+    /// <returns>The original layout and encoded timeline, or null for unsupported framing.</returns>
+    private static LatePlatformAudioProbeResult? ProbeMpegLayer3(LatePlatformAudioReader input, long offset, int length,
+        bool allowFsbAlignmentPadding, out int contentLength, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         contentLength = 0;
@@ -175,27 +256,30 @@ public static class LatePlatformAudio
         var channels = 0;
         var version = -1;
         var samplesPerFrame = 0;
+        Span<byte> headerBytes = stackalloc byte[sizeof(uint)];
+        Span<byte> tailBytes = stackalloc byte[15];
 
-        while (position < data.Length)
+        while (position < length)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var remaining = data.Length - position;
+            var remaining = length - position;
             if (allowFsbAlignmentPadding
-                && data.Length % 16 == 0
+                && length % 16 == 0
                 && remaining <= 15
-                && data[position..].IndexOfAnyExcept((byte)0) < 0)
+                && input.TryRead(offset + position, tailBytes[..remaining])
+                && tailBytes[..remaining].IndexOfAnyExcept((byte)0) < 0)
             {
                 contentLength = position;
-                position = data.Length;
+                position = length;
                 break;
             }
 
-            if (data.Length - position < sizeof(uint))
+            if (remaining < sizeof(uint) || !input.TryRead(offset + position, headerBytes))
             {
                 return null;
             }
 
-            var header = BinaryPrimitives.ReadUInt32BigEndian(data[position..]);
+            var header = BinaryPrimitives.ReadUInt32BigEndian(headerBytes);
             if ((header & 0xffe00000U) != 0xffe00000U)
             {
                 return null;
@@ -223,7 +307,7 @@ public static class LatePlatformAudio
             var currentSamplesPerFrame = currentVersion == 3 ? 1152 : 576;
             var coefficient = currentVersion == 3 ? 144 : 72;
             var frameLength = checked(coefficient * bitrate * 1000 / currentSampleRate + padding);
-            if (frameLength < 4 || frameLength > data.Length - position)
+            if (frameLength < 4 || frameLength > remaining)
             {
                 return null;
             }
@@ -248,14 +332,14 @@ public static class LatePlatformAudio
 
         // The corpus minimum is three complete frames. Requiring that measured
         // floor avoids claiming short sync-like data as a raw MP3 stream.
-        if (position != data.Length || frameCount < 3)
+        if (position != length || frameCount < 3)
         {
             return null;
         }
 
         if (contentLength == 0)
         {
-            contentLength = data.Length;
+            contentLength = length;
         }
 
         var encodedSamples = checked((long)frameCount * samplesPerFrame);
@@ -270,31 +354,52 @@ public static class LatePlatformAudio
             "MPEG Layer III");
     }
 
+    /// <summary>Preserves strict single-sample FSB3 byte admission without copying its payload.</summary>
+    /// <param name="data">Borrowed complete bank bytes.</param>
+    /// <param name="cancellationToken">Cancels MPEG frames or IMA block-state inspection.</param>
+    /// <returns>The original codec and authored timeline, or null for unsupported framing.</returns>
     internal static LatePlatformAudioProbeResult? ProbePs3Fsb3(
         ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
+    {
+        return ProbePs3Fsb3(new LatePlatformAudioReader(data, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Inspects strict FSB3 headers and codec-state ranges without materializing encoded audio.</summary>
+    /// <param name="input">Borrowed complete bytes or a normalized cursor.</param>
+    /// <param name="cancellationToken">The original per-unit cancellation lifetime.</param>
+    /// <returns>The original single-sample codec and timeline, or null for unsupported framing.</returns>
+    private static LatePlatformAudioProbeResult? ProbePs3Fsb3(LatePlatformAudioReader input,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         const int mainHeaderSize = 24;
         const int minimumSampleHeaderSize = 80;
-        if (data.Length < mainHeaderSize + minimumSampleHeaderSize + 4
-            || !data[..4].SequenceEqual("FSB3"u8)
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[4..8]) != 1
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[16..20]) != 0x00030001
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[20..24]) != 0)
+        Span<byte> mainHeader = stackalloc byte[mainHeaderSize];
+        if (input.Length < mainHeaderSize + minimumSampleHeaderSize + 4
+            || !input.TryRead(0, mainHeader)
+            || !mainHeader[..4].SequenceEqual("FSB3"u8)
+            || BinaryPrimitives.ReadUInt32LittleEndian(mainHeader[4..8]) != 1
+            || BinaryPrimitives.ReadUInt32LittleEndian(mainHeader[16..20]) != 0x00030001
+            || BinaryPrimitives.ReadUInt32LittleEndian(mainHeader[20..24]) != 0)
         {
             return null;
         }
 
-        var headerSectionSize = BinaryPrimitives.ReadUInt32LittleEndian(data[8..12]);
-        var encodedSize = BinaryPrimitives.ReadUInt32LittleEndian(data[12..16]);
+        var headerSectionSize = BinaryPrimitives.ReadUInt32LittleEndian(mainHeader[8..12]);
+        var encodedSize = BinaryPrimitives.ReadUInt32LittleEndian(mainHeader[12..16]);
         if (headerSectionSize is not 80 and not 88
             || encodedSize == 0
-            || mainHeaderSize + (long)headerSectionSize + encodedSize != data.Length)
+            || mainHeaderSize + (long)headerSectionSize + encodedSize != input.Length)
         {
             return null;
         }
 
-        var header = data.Slice(mainHeaderSize, checked((int)headerSectionSize));
+        Span<byte> sampleHeader = stackalloc byte[88];
+        var header = sampleHeader[..(int)headerSectionSize];
+        if (!input.TryRead(mainHeaderSize, header))
+        {
+            return null;
+        }
         // FSB3 stores the 80-byte base sample-header size here; codec-specific
         // extension bytes are counted only by the bank's aggregate header size.
         if (BinaryPrimitives.ReadUInt16LittleEndian(header[..2]) != minimumSampleHeaderSize
@@ -328,7 +433,7 @@ public static class LatePlatformAudio
             return null;
         }
 
-        var payload = data[(mainHeaderSize + (int)headerSectionSize)..];
+        var payloadOffset = mainHeaderSize + (int)headerSectionSize;
         string codecName;
         int unitCount;
         if (mode is 0x00000220 or 0x00000240)
@@ -340,7 +445,7 @@ public static class LatePlatformAudio
             }
 
             var mp3 = ProbeMpegLayer3(
-                payload,
+                input, payloadOffset, (int)encodedSize,
                 true,
                 out _, cancellationToken);
             if (mp3 == null
@@ -369,13 +474,14 @@ public static class LatePlatformAudio
                 return null;
             }
 
-            for (var blockOffset = 0; blockOffset < payload.Length; blockOffset += blockSize)
+            Span<byte> state = stackalloc byte[4];
+            for (var blockOffset = 0; blockOffset < (int)encodedSize; blockOffset += blockSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 for (var channel = 0; channel < channels; channel++)
                 {
-                    var stateOffset = blockOffset + channel * 4;
-                    if (payload[stateOffset + 2] > 88 || payload[stateOffset + 3] != 0)
+                    var stateOffset = payloadOffset + blockOffset + channel * 4;
+                    if (!input.TryRead(stateOffset, state) || state[2] > 88 || state[3] != 0)
                     {
                         return null;
                     }
@@ -401,34 +507,50 @@ public static class LatePlatformAudio
             codecName);
     }
 
+    /// <summary>Preserves the strict RIFF/XMA1 byte gate without copying its packet payload.</summary>
+    /// <param name="data">Borrowed complete RIFF bytes.</param>
+    /// <param name="cancellationToken">Cancels every packet and seek-table inspection.</param>
+    /// <returns>The original layout with intentionally unknown duration, or null for unsupported framing.</returns>
     internal static LatePlatformAudioProbeResult? ProbeXma1(
         ReadOnlySpan<byte> data, CancellationToken cancellationToken = default)
     {
+        return ProbeXma1(new LatePlatformAudioReader(data, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Inspects exact legacy XMA1 headers, packet states and seek words through bounded ranges.</summary>
+    /// <param name="input">Borrowed complete bytes or a normalized cursor.</param>
+    /// <param name="cancellationToken">The original per-packet cancellation lifetime.</param>
+    /// <returns>The original layout without inventing a terminal sample count, or null for invalid framing.</returns>
+    private static LatePlatformAudioProbeResult? ProbeXma1(LatePlatformAudioReader input,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
-        if (data.Length < XmaHeaderSize + XmaPacketSize + 12
-            || !data[..4].SequenceEqual("RIFF"u8)
-            || (long)BinaryPrimitives.ReadUInt32LittleEndian(data[4..8]) + 8 != data.Length
-            || !data[8..12].SequenceEqual("WAVE"u8)
-            || !data[12..16].SequenceEqual("fmt "u8)
-            || BinaryPrimitives.ReadUInt32LittleEndian(data[16..20]) != 32
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[20..22]) != 0x0165
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[22..24]) != 16
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[24..26]) != 0x10d6
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[26..28]) != 0
-            || BinaryPrimitives.ReadUInt16LittleEndian(data[28..30]) != 1
-            || data[31] != 2)
+        Span<byte> header = stackalloc byte[XmaHeaderSize];
+        if (input.Length < XmaHeaderSize + XmaPacketSize + 12
+            || !input.TryRead(0, header)
+            || !header[..4].SequenceEqual("RIFF"u8)
+            || (long)BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) + 8 != input.Length
+            || !header[8..12].SequenceEqual("WAVE"u8)
+            || !header[12..16].SequenceEqual("fmt "u8)
+            || BinaryPrimitives.ReadUInt32LittleEndian(header[16..20]) != 32
+            || BinaryPrimitives.ReadUInt16LittleEndian(header[20..22]) != 0x0165
+            || BinaryPrimitives.ReadUInt16LittleEndian(header[22..24]) != 16
+            || BinaryPrimitives.ReadUInt16LittleEndian(header[24..26]) != 0x10d6
+            || BinaryPrimitives.ReadUInt16LittleEndian(header[26..28]) != 0
+            || BinaryPrimitives.ReadUInt16LittleEndian(header[28..30]) != 1
+            || header[31] != 2)
         {
             return null;
         }
 
-        var loopCount = data[30];
-        var pseudoBytesPerSecond = BinaryPrimitives.ReadUInt32LittleEndian(data[32..36]);
-        var sampleRate32 = BinaryPrimitives.ReadUInt32LittleEndian(data[36..40]);
-        var loopStart = BinaryPrimitives.ReadUInt32LittleEndian(data[40..44]);
-        var loopEnd = BinaryPrimitives.ReadUInt32LittleEndian(data[44..48]);
-        var subframeData = data[48];
-        var channels = data[49];
-        var channelMask = BinaryPrimitives.ReadUInt16LittleEndian(data[50..52]);
+        var loopCount = header[30];
+        var pseudoBytesPerSecond = BinaryPrimitives.ReadUInt32LittleEndian(header[32..36]);
+        var sampleRate32 = BinaryPrimitives.ReadUInt32LittleEndian(header[36..40]);
+        var loopStart = BinaryPrimitives.ReadUInt32LittleEndian(header[40..44]);
+        var loopEnd = BinaryPrimitives.ReadUInt32LittleEndian(header[44..48]);
+        var subframeData = header[48];
+        var channels = header[49];
+        var channelMask = BinaryPrimitives.ReadUInt16LittleEndian(header[50..52]);
         if (loopCount is not 0 and not 255
             || pseudoBytesPerSecond == 0
             || sampleRate32 is not 22_050 and not 44_100 and not 48_000
@@ -442,52 +564,57 @@ public static class LatePlatformAudio
             return null;
         }
 
-        if (!data[52..56].SequenceEqual("data"u8))
+        if (!header[52..56].SequenceEqual("data"u8))
         {
             return null;
         }
 
-        var encodedSize = BinaryPrimitives.ReadUInt32LittleEndian(data[56..60]);
+        var encodedSize = BinaryPrimitives.ReadUInt32LittleEndian(header[56..60]);
         if (encodedSize == 0 || encodedSize % XmaPacketSize != 0)
         {
             return null;
         }
 
         var dataEnd = XmaHeaderSize + (long)encodedSize;
-        if (dataEnd + 12 > data.Length || dataEnd > int.MaxValue)
+        if (dataEnd + 12 > input.Length || dataEnd > int.MaxValue)
         {
             return null;
         }
 
         var packetCount = checked((int)(encodedSize / XmaPacketSize));
         var seekOffset = (int)dataEnd;
-        if (!data.Slice(seekOffset, 4).SequenceEqual("seek"u8))
+        Span<byte> seekHeader = stackalloc byte[16];
+        if (!input.TryRead(seekOffset, seekHeader) || !seekHeader[..4].SequenceEqual("seek"u8))
         {
             return null;
         }
 
-        var seekSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(seekOffset + 4, 4));
+        var seekSize = BinaryPrimitives.ReadUInt32LittleEndian(seekHeader[4..8]);
         var expectedSeekSize = checked((packetCount + 2) * sizeof(uint));
         if (seekSize != expectedSeekSize
-            || dataEnd + 8 + seekSize != data.Length
-            || BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(seekOffset + 8, 4)) != 1
-            || BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(seekOffset + 12, 4)) != packetCount)
+            || dataEnd + 8 + seekSize != input.Length
+            || BinaryPrimitives.ReadUInt32LittleEndian(seekHeader[8..12]) != 1
+            || BinaryPrimitives.ReadUInt32LittleEndian(seekHeader[12..16]) != packetCount)
         {
             return null;
         }
 
         uint previousSeek = 0;
+        Span<byte> word = stackalloc byte[sizeof(uint)];
         for (var packet = 0; packet < packetCount; packet++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var packetOffset = XmaHeaderSize + packet * XmaPacketSize;
-            if ((data[packetOffset + 2] & 0x07) != 0 || data[packetOffset + 3] != 0)
+            if (!input.TryRead(packetOffset, word) || (word[2] & 0x07) != 0 || word[3] != 0)
             {
                 return null;
             }
 
-            var seekValue = BinaryPrimitives.ReadUInt32LittleEndian(
-                data.Slice(seekOffset + 16 + packet * sizeof(uint), sizeof(uint)));
+            if (!input.TryRead(seekOffset + 16 + packet * sizeof(uint), word))
+            {
+                return null;
+            }
+            var seekValue = BinaryPrimitives.ReadUInt32LittleEndian(word);
             if (seekValue % 512 != 0
                 || (packet == 0 && seekValue != 0)
                 || (packet > 0 && seekValue < previousSeek))

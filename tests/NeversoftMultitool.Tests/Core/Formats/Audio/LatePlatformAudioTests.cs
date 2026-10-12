@@ -302,7 +302,11 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         }
     }
 
-    private static byte[] BuildMp3(int frameCount = 3, int channelMode = 3)
+    /// <summary>Builds complete synthetic MPEG-1 Layer III frames with independently known 1,152-sample timelines.</summary>
+    /// <param name="frameCount">The number of complete 417-byte frames.</param>
+    /// <param name="channelMode">The header's channel mode; three is mono.</param>
+    /// <returns>Strict synthetic frame bytes without tags or padding.</returns>
+    internal static byte[] BuildMp3(int frameCount = 3, int channelMode = 3)
     {
         const uint baseHeader = 0xfffb9000; // MPEG-1 Layer III, 128 kbps, 44.1 kHz
         var header = baseHeader | ((uint)channelMode << 6);
@@ -321,7 +325,12 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         return 144 * 128_000 / 44_100;
     }
 
-    private static byte[] BuildXma(int sampleRate = 48_000, int channels = 2, int packetCount = 2)
+    /// <summary>Builds the exact synthetic legacy RIFF/XMA1 layout with 2,048-byte packets and cumulative seek words.</summary>
+    /// <param name="sampleRate">The authored rate.</param>
+    /// <param name="channels">The authored channel count.</param>
+    /// <param name="packetCount">The number of complete packets.</param>
+    /// <returns>The complete RIFF fixture with an intentionally unavailable terminal sample count.</returns>
+    internal static byte[] BuildXma(int sampleRate = 48_000, int channels = 2, int packetCount = 2)
     {
         var encodedSize = packetCount * 2048;
         var seekSize = (packetCount + 2) * sizeof(uint);
@@ -355,13 +364,16 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         return data;
     }
 
-    private static byte[] BuildPs3FsbMp3()
+    /// <summary>Builds a single-sample FSB3 MPEG bank with its exact 88-byte header and zero alignment tail.</summary>
+    /// <param name="frameCount">The number of complete mono MPEG frames.</param>
+    /// <returns>A bank whose authored sample count is 1,152 times its frame count.</returns>
+    internal static byte[] BuildPs3FsbMp3(int frameCount = 3)
     {
-        var payload = BuildMp3();
+        var payload = BuildMp3(frameCount);
         var encodedSize = (payload.Length + 15) & ~15;
         var data = BuildPs3FsbHeader(
             88,
-            3456,
+            frameCount * 1152,
             encodedSize,
             44_100,
             1,
@@ -370,16 +382,20 @@ public sealed class LatePlatformAudioTests(TestPaths paths)
         return data;
     }
 
-    private static byte[] BuildPs3FsbIma()
+    /// <summary>Builds a single-sample FSB3 IMA bank with valid per-channel zero state.</summary>
+    /// <param name="blockCount">The number of 64-sample blocks.</param>
+    /// <param name="channels">The mono or stereo channel count.</param>
+    /// <returns>A bank with 36 encoded bytes per channel per block.</returns>
+    internal static byte[] BuildPs3FsbIma(int blockCount = 1, ushort channels = 1)
     {
-        const int encodedSize = 36;
+        var encodedSize = 36 * channels * blockCount;
         return BuildPs3FsbHeader(
             80,
-            64,
+            64 * blockCount,
             encodedSize,
             48_000,
-            1,
-            0x00400020);
+            channels,
+            channels == 2 ? 0x00400040u : 0x00400020u);
     }
 
     private static byte[] BuildPs3FsbHeader(
