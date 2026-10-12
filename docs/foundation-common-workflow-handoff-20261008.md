@@ -14,7 +14,26 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
-**Executable script registration (October 11):** `ApplicationOperations` now
+**Managed audio registration (October 11):** 17 existing managed format families
+and companion-dependent SEQ now have executable registrations through one
+format-admission adapter and the unchanged audio handler. WAV is explicitly a
+copy operation; SEQ declares its VAB companion. Existing synthesis notices and
+PSS codec limits remain. Common GUI/CLI inner dispatch uses the same registration
+helper and builds only the matching item registry. Conditional formats retain
+legacy dispatch. CLI retirement retries, GUI worker/source leases, bank/cue paths,
+effective rates, payload precedence, names, results and original tokens remain.
+
+All 94 selected checks pass without skips, including seven new registered cases
+and existing decoder, CLI, retirement and script regressions. Actual portable
+runtime/test (927/0) and Windows application-only (332/0) compilation have no
+scoped findings. Both CLI payloads report 21 executable entries while preserving
+schema, original script/video fields and help text. Post-build WinUI review found
+no blocker. Exact Shared `d9f9aec5` remains unchanged. Native export/replacement,
+conditional codec registration, existing buffering/cancellation limits and global
+quality/platform/release acceptance remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-managed-audio-registry-20261011.json).
+
+**Earlier executable script checkpoint (October 11):** `ApplicationOperations`
 composes the unchanged video registration with `script.export` and
 `script.export.batch`. Existing QB/TRG CLI commands and the retained GUI exporter
 invoke these typed registrations. One existing script handler backs item and

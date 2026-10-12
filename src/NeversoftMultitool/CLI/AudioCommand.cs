@@ -472,7 +472,7 @@ public static class AudioCommand
         var effectiveRate = format == "VAB" && sampleRate <= 0 ? VabExtractor.DefaultSampleRate : sampleRate;
         var request = new AudioConversionRequest(new FileSystemAssetSource(file), Path.GetFileName(file), format,
             outputDirectory, outputStem, effectiveRate, midiOptions) { Payload = payload };
-        return ExecuteWithInputRetirement(() => AudioConversionOperation.Execute(request, cancellationToken));
+        return ExecuteWithInputRetirement(() => AudioConversionOperations.Execute(request, cancellationToken));
     }
 
     /// <summary>Retries a failed conversion's marked process and input retirement before returning control to CLI reporting.</summary>

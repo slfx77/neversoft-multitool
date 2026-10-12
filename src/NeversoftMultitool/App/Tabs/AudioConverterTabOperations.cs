@@ -646,7 +646,7 @@ internal static partial class AudioConverterTabOperations
     {
         var request = new AudioConversionRequest(entry.Source, entry.FileName, entry.AudioFormat,
             outputDirectory, outputStem, sampleRate, midiOptions) { Payload = payload };
-        return AudioConversionOperation.Execute(request, cancellationToken);
+        return AudioConversionOperations.Execute(request, cancellationToken);
     }
 
     /// <summary>Prefers the bank's resolved cue sheets and otherwise runs common VAB conversion.</summary>

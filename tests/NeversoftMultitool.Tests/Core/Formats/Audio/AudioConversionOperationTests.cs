@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.Formats.Audio;
 using Slfx77.Multitool.Core.Operations;
 
@@ -7,6 +8,128 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks actual common conversion against synthetic rates, retained bytes, companions and cancellation.</summary>
 public sealed class AudioConversionOperationTests
 {
+    /// <summary>Registered VAB execution preserves authored GUI rates and explicit CLI defaults without owning its source.</summary>
+    /// <param name="rate">The effective rate already selected by the caller.</param>
+    /// <param name="expectedRate">The actual rate required in the exported sample header.</param>
+    /// <returns>Completion after production registry conversion and borrowed-input assertions.</returns>
+    [Theory]
+    [InlineData(0, 44100)]
+    [InlineData(11025, 11025)]
+    public async Task Registry_VabPreservesEffectiveRateAndBorrowedSource(int rate, int expectedRate)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var bytes = SfxTestBuilder.CreateVab([16]);
+        var original = bytes.ToArray();
+        using var source = new AudioConversionTestSource("registered.vab", bytes);
+        var request = new AudioConversionRequest(source, source.EntryName, "VAB", directory.Path, "planned", rate);
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.convert.vab", request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(expectedRate, ReadWaveRate(Path.Combine(directory.Path, "planned", "001.wav")));
+        Assert.Equal(1, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Equal(original, bytes);
+    }
+
+    /// <summary>Registered WAVE copying retains every source byte and admits the existing mixed-case prepared route.</summary>
+    /// <param name="prepared">Whether already-prepared bytes must win over an absent physical source.</param>
+    /// <returns>Completion after exact container preservation and source/cursor ownership checks.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Registry_WaveCopiesExactBytesAndPreservesCaseAndPayloadAdmission(bool prepared)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var wave = WavePassThroughTestData.Build();
+        using var cursor = new WavePassThroughTestStream(new MemoryStream(wave, writable: false));
+        using var source = new WavePassThroughTestSource("original.wav", () => cursor,
+            prepared ? Path.Combine(directory.Path, "absent.wav") : null);
+        var request = new AudioConversionRequest(source, source.EntryName, prepared ? "wAv" : "WAV",
+            directory.Path, "registered") { Payload = prepared ? wave : null };
+
+        var result = await ApplicationOperations.Create().ExecuteAsync<AudioConversionRequest, AudioConvertResult>(
+            "audio.copy.wav", request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(wave, await File.ReadAllBytesAsync(Path.Combine(directory.Path, "registered.wav"),
+            TestContext.Current.CancellationToken));
+        Assert.Equal(prepared ? 0 : 1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Equal(!prepared, cursor.Closed);
+    }
+
+    /// <summary>The coalesced dispatcher selects registered managed VAG conversion while preserving prepared bytes and rate.</summary>
+    [Fact]
+    public void RegisteredDispatcherPreservesPreparedPayloadAndEffectiveRate()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original.vag", [1],
+            Path.Combine(directory.Path, "absent", "original.vag"));
+        var request = new AudioConversionRequest(source, source.EntryName, "VAG", directory.Path, "planned", 32000)
+        {
+            Payload = new byte[16]
+        };
+
+        var result = AudioConversionOperations.Execute(request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(32000, ReadWaveRate(Path.Combine(directory.Path, "planned.wav")));
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Registered format admission rejects foreign requests and preserves pre-cancellation before source or output access.</summary>
+    /// <returns>Completion after original token and untouched borrowed-source/destination checks.</returns>
+    [Fact]
+    public async Task Registry_RejectsForeignFormatAndPreservesOriginalPreCancellation()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original.vag", new byte[16]);
+        var output = Path.Combine(directory.Path, "not-created");
+        var request = new AudioConversionRequest(source, source.EntryName, "VAG", output, "planned");
+        var registry = ApplicationOperations.Create();
+
+        var admission = await Assert.ThrowsAsync<ArgumentException>(() =>
+            registry.ExecuteAsync<AudioConversionRequest, AudioConvertResult>("audio.copy.wav", request,
+                TestContext.Current.CancellationToken));
+        Assert.Equal("request", admission.ParamName);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+        var canceled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            registry.ExecuteAsync<AudioConversionRequest, AudioConvertResult>("audio.copy.wav", request,
+                cancellation.Token));
+
+        Assert.Equal(cancellation.Token, canceled.CancellationToken);
+        Assert.Equal(0, source.Reads);
+        Assert.Empty(source.CompanionNames);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>Unregistered conditional XMA conversion keeps its legacy missing-companion result and source identity.</summary>
+    [Fact]
+    public void UnregisteredDispatcherKeepsLegacyConditionalResultAndCompanionNamespace()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new AudioConversionTestSource("original_xma.wad", [1, 2, 3]);
+        var output = Path.Combine(directory.Path, "not-created");
+        var request = new AudioConversionRequest(source, source.EntryName, "THAW XMA", output, "renamed");
+
+        var result = AudioConversionOperations.Execute(request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Skipped);
+        Assert.False(result.Success);
+        Assert.Equal("Matching XMA .dat index not found", result.ErrorMessage);
+        Assert.Equal("original_xma.dat", Assert.Single(source.CompanionNames));
+        Assert.Equal(1, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+    }
+
     /// <summary>GUI Auto keeps authored tone rates while the explicit CLI default stays 11025.</summary>
     /// <param name="rate">The caller's already-resolved VAB option.</param>
     /// <param name="expectedRate">The rate that must be written into the decoded WAV header.</param>
