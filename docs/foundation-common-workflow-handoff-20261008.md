@@ -15,8 +15,9 @@ review has no scoped finding. Native interaction remains pending.
 [Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-pmf-metadata-20261012.json).
 
 Next: adopt Shared original-byte Contents in Scripts through an exact opener and
-retained existing lease. The canonical Shared prerequisite is implemented but
-its final checks/pin adoption remain pending; no Scripts source change yet.
+retained existing lease. The canonical Shared prerequisite `1fdede08` passes28 focused cases/four new,
+Core Full188/0 and tests326/0 with no scoped finding. Consumer pin adoption and
+Scripts wiring remain pending; no Scripts source change yet.
 The earlier [conversion/Hash Reviewer record](../../Multitool.Shared/docs/validation/nmt-pmf-hash-details-20261012.json)
 remains evidence for `345fd50f`. Compressed audio buffers, native/corpus checks,
 fidelity and global quality/licensing/platform/release remain open.
