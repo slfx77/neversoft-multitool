@@ -37,11 +37,9 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     private ExploreSourceLifetime? _source;
     private ThumbnailLoader<MeshFileEntry>? _loader;
     private MediaInputOwner? _owner;
-    private MeshFileEntry? _selected;
     private long _revision;
     private bool _active;
     private bool _batchChecks;
-    private bool _restoring;
     private bool _updatingTypes;
     private bool _disposed;
     private bool _galleryDisposed;
@@ -72,9 +70,12 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         gallery.ViewMode = BrowserViewMode.List;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ConfigurePreviewFocus(
+            () => !IsCurrent || _updatingTypes || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost),
+            tile => IsCurrent && tile is MeshBrowserTile mesh && _tiles.TryGetValue(mesh.Entry, out var current)
+                && ReferenceEquals(mesh, current));
+        gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
-        gallery.ViewModeChanged += OnViewModeChanged;
         toolbar.SearchChanged += OnSearchChanged;
         _typeSelection.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
@@ -83,7 +84,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>The exact focused row, including while a visibility-only filter hides it.</summary>
-    internal MeshFileEntry? SelectedEntry => _selected;
+    internal MeshFileEntry? SelectedEntry => (_gallery.PreviewFocusedItem as MeshBrowserTile)?.Entry;
     /// <summary>The unchanged user query owned by the Shared toolbar.</summary>
     internal string Query => _toolbar.Query;
     /// <summary>Requests a preview only for an actual different user-selected occurrence.</summary>
@@ -267,7 +268,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     /// <remarks>Explicit navigation enables only the target's type and clears a query that hides it.</remarks>
     internal void Reveal(MeshFileEntry entry)
     {
-        if (!IsCurrent || !ReferenceEquals(_selected, entry) || !_tiles.TryGetValue(entry, out var tile))
+        if (!IsCurrent || !ReferenceEquals(SelectedEntry, entry) || !_tiles.TryGetValue(entry, out var tile))
         {
             return;
         }
@@ -283,7 +284,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
                 return;
             }
             _typeSelection.SetSelected(TypeId(entry), true);
-            if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry))
+            if (!IsCurrent || revision != _revision || !ReferenceEquals(SelectedEntry, entry))
             {
                 return;
             }
@@ -293,15 +294,15 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
             _toolbar.Query = string.Empty;
             ApplyFilter();
         }
-        if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry) || !_visible.Contains(entry))
+        if (!IsCurrent || revision != _revision || !ReferenceEquals(SelectedEntry, entry) || !_visible.Contains(entry))
         {
             return;
         }
-        RestoreFocus();
+        _gallery.RestorePreviewFocus();
         _gallery.ItemsView.ScrollIntoView(tile);
         _gallery.DispatcherQueue.TryEnqueue(() =>
         {
-            if (!IsCurrent || revision != _revision || !ReferenceEquals(_selected, entry)
+            if (!IsCurrent || revision != _revision || !ReferenceEquals(SelectedEntry, entry)
                 || !_visible.Contains(entry) || !ReferenceEquals(_gallery.ItemsView.SelectedItem, tile))
             {
                 return;
@@ -344,7 +345,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     {
         _filter.SetFilter(_toolbar.Query, MatchesType);
         var membershipChanged = UpdateVisible();
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        _gallery.QueuePreviewFocusRestore();
         if (membershipChanged)
         {
             ChecksChanged?.Invoke(this, EventArgs.Empty);
@@ -387,36 +388,15 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         }
     }
 
-    /// <summary>Restores the same original focused row after Shared changes its native layout.</summary>
-    /// <param name="sender">The retained gallery.</param>
-    /// <param name="args">The completed view-mode change.</param>
-    private void OnViewModeChanged(object? sender, EventArgs args) => _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
-
-    /// <summary>Restores visible native selection without treating projection changes as preview requests.</summary>
-    private void RestoreFocus()
+    /// <summary>Forwards one Shared-admitted focus change for the exact original model or level occurrence.</summary>
+    /// <param name="sender">The gallery retaining semantic focus independently of native table publication.</param>
+    /// <param name="focused">The current wrapper admitted by the existing source, type, filter and table rules.</param>
+    private void OnPreviewFocusChanged(object? sender, ThumbnailTile focused)
     {
-        if (!IsCurrent || _selected is null || !_visible.Contains(_selected)
-            || !_tiles.TryGetValue(_selected, out var tile) || !_gallery.ItemsView.Items.Contains(tile))
+        if (!IsCurrent || focused is not MeshBrowserTile tile)
         {
             return;
         }
-        _restoring = true;
-        try { _gallery.ItemsView.SelectedItem = tile; }
-        finally { _restoring = false; }
-    }
-
-    /// <summary>Requests only a new original user-selected occurrence, ignoring table and filter publication.</summary>
-    /// <param name="sender">The Shared native item view.</param>
-    /// <param name="args">The native selection notification.</param>
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
-    {
-        if (!IsCurrent || _restoring || _updatingTypes || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost)
-            || _gallery.ItemsView.SelectedItem is not MeshBrowserTile tile || ReferenceEquals(_selected, tile.Entry)
-            || !_tiles.TryGetValue(tile.Entry, out var current) || !ReferenceEquals(tile, current))
-        {
-            return;
-        }
-        _selected = tile.Entry;
         PreviewRequested?.Invoke(this, tile.Entry);
     }
 
@@ -468,7 +448,7 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
     {
         _active = false;
         _source = null;
-        _selected = null;
+        _gallery.ClearPreviewFocus();
         _loader = null;
         if (_owner is { } owner) { _retiringOwners.Add(owner); _owner = null; }
         _filter.ReplaceItems([]);
@@ -519,9 +499,8 @@ internal sealed class MeshBrowserPresentation : IAsyncDisposable
         if (!_disposed)
         {
             _disposed = true;
-            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
-            _gallery.ViewModeChanged -= OnViewModeChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
             _typeSelection.Changed -= OnSearchChanged;
             _toolbar.SettingsFailed -= OnFailure;
