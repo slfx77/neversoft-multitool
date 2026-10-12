@@ -4,7 +4,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Qb;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -114,6 +117,16 @@ public static partial class CutArchive
     {
         var data = File.ReadAllBytes(cutPath);
         var toc = ParseToc(data);
+        return CreateEntries(data, toc, cutPath);
+    }
+
+    /// <summary>Builds original member names and descriptors from the same captured bytes and validated directory.</summary>
+    /// <param name="data">The immutable complete CUT capture used for local name harvesting.</param>
+    /// <param name="toc">The original ordered directory, parsed once from that capture.</param>
+    /// <param name="cutPath">The original naming path whose platform suffix remains member provenance.</param>
+    /// <returns>The unchanged ordered descriptors, name resolution and duplicate-name disambiguation.</returns>
+    private static List<ArchiveEntry> CreateEntries(byte[] data, List<TocEntry> toc, string cutPath)
+    {
         var names = ResolveNames(data, toc);
         var platformSuffix = GetPlatformSuffix(cutPath);
 
@@ -142,13 +155,45 @@ public static partial class CutArchive
         return entries;
     }
 
+    /// <summary>Captures a physical CUT once and extracts names, members and the manifest from those exact bytes.</summary>
+    /// <param name="cutPath">The physical source and original extraction naming path.</param>
+    /// <param name="outputDir">The existing caller-selected destination.</param>
+    /// <param name="onFileExtracted">The original completed-member callback.</param>
+    /// <param name="token">Cancels before capture, during path planning and between complete member writes.</param>
+    /// <exception cref="InvalidDataException">The original CUT parser or output-path admission rejects the input.</exception>
+    /// <exception cref="IOException">Capture, member publication, manifest writing or output retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original extraction boundary observes cancellation.</exception>
     public static void ExtractFiles(string cutPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var data = File.ReadAllBytes(cutPath);
+        ExtractFiles(data, cutPath, outputDir, onFileExtracted, token);
+    }
+
+    /// <summary>Extracts one complete immutable capture without reopening its original naming path or copying each member.</summary>
+    /// <param name="data">The caller-owned captured bytes, kept alive and unchanged through all callbacks.</param>
+    /// <param name="cutPath">The original naming path; it is not opened or required to exist.</param>
+    /// <param name="outputDir">The existing destination; all member and manifest paths are preflighted before directories.</param>
+    /// <param name="onFileExtracted">Receives unchanged counts only after a complete member publishes.</param>
+    /// <param name="token">The original path and entry cancellation token; admitted writes finish without interruption.</param>
+    /// <exception cref="ArgumentNullException">The captured data is null.</exception>
+    /// <exception cref="InvalidDataException">The original CUT grammar or contained output paths are invalid.</exception>
+    /// <exception cref="IOException">Member publication, manifest writing or retained output retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed during path planning or between members.</exception>
+    /// <remarks>
+    /// Capture's initial cancellation check belongs to the physical wrapper. This core keeps its original parser-first
+    /// precedence and final-callback behavior: cancellation from the final callback does not prevent manifest writing.
+    /// Member copies use Shared's borrowed-memory cursor and owning stage writer with at most 64 KiB copy buffers.
+    /// Existing outputs remain replaceable; captured-source aliases introduce no new rejection policy. The complete
+    /// source capture and format-specific metadata parsing remain buffered, rather than claiming fully streamed CUT support.
+    /// </remarks>
+    internal static void ExtractFiles(byte[] data, string cutPath, string outputDir,
+        Action<int, int>? onFileExtracted = null, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(data);
         var toc = ParseToc(data);
-        var entries = GetFileList(cutPath);
+        var entries = CreateEntries(data, toc, cutPath);
         var archiveName = ArchiveNaming.GetExtractionStem(cutPath);
         var outputRoot = Path.GetFullPath(outputDir);
         var extractDir = ArchiveExtractionPath.GetContainedPath(
@@ -169,8 +214,13 @@ public static partial class CutArchive
         {
             token.ThrowIfCancellationRequested();
             var entry = entries[i];
-            File.WriteAllBytes(exportPaths[i],
-                data.AsSpan((int)entry.Offset, (int)entry.Size).ToArray());
+            TransactionalOutputFile.WriteTransactionallyOwned(exportPaths[i], [], stage =>
+                MediaOutputFileWriter.Write(stage, output =>
+                {
+                    using var payload = new BorrowedMemoryReadStream(data.AsMemory((int)entry.Offset, (int)entry.Size));
+                    payload.CopyTo(output, 64 * 1024);
+                }, cleanupFailureDataKey: "CutArchive.OutputCleanupFailure", cancellationToken: CancellationToken.None),
+                temporaryExtension: ".bin", cancellationToken: CancellationToken.None);
             onFileExtracted?.Invoke(i + 1, entries.Count);
         }
 
