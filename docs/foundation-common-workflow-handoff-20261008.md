@@ -13,8 +13,9 @@ The Windows compiler result is reviewed separately from a wrapper's obsolete
 peer-hash failure. Six actual CLI cases preserve all 63 descriptors/help. Scoped
 ownership and post-build native code review found no blocker. 83 focused cases
 passed, including 15 new; three existing corpus sweeps were not selected.
-The final test-only Task helper still awaits Full build/run on memory admission;
-this is an ordinary implementation checkpoint, not completed acceptance.
+The final committed test helper now passes Full619/0 with no changed-file findings,
+and its affected 83-case successor passes after memory admission. Original failed
+compile/analyzer attempts remain. Native and whole-application acceptance remain open.
 
 [Current source and pending gate](../../Multitool.Shared/WORKING-STATE.md).
 [Evidence and limits](../../Multitool.Shared/docs/validation/nmt-pmf-hash-details-20261012.json).
