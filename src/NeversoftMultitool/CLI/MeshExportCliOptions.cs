@@ -1,5 +1,8 @@
 using System.CommandLine;
+using System.CommandLine.Invocation;
+using System.Collections.Concurrent;
 using NeversoftMultitool.Core.Formats;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.Mesh;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -7,12 +10,110 @@ using NeversoftMultitool.Core.Formats.Mesh.Detection;
 using NeversoftMultitool.Core.Formats.Mesh.Ps2Scene;
 using Spectre.Console;
 using Slfx77.Multitool.Media.Models;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.CLI;
 
 internal static class MeshExportCliOptions
 {
     private static readonly MeshModelParser Parser = new();
+
+    /// <summary>Marks unfinished mesh prerequisites that must propagate before another input is admitted.</summary>
+    internal const string PendingRetirementDataKey = "MeshExportCliOptions.PendingRetirement";
+
+    /// <summary>Retries a marked writer's retirement before existing CLI reporting can normalize its failure.</summary>
+    /// <typeparam name="TResult">The original operation result.</typeparam>
+    /// <param name="operation">The unchanged parse/export operation on the CLI worker.</param>
+    /// <returns>The original operation result without additional cancellation checks after publication.</returns>
+    /// <exception cref="Exception">The original failure propagates; failed cleanup retains its exact owner and diagnostics.</exception>
+    internal static TResult ExecuteWithInputRetirement<TResult>(Func<TResult> operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        try
+        {
+            return operation();
+        }
+        catch (Exception failure)
+        {
+            if (DdxCompanionTextureCache.GetRetirement(failure) is { } retirement)
+            {
+                try
+                {
+                    retirement.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+                catch (Exception cleanupFailure)
+                {
+                    failure.Data[PendingRetirementDataKey] = retirement;
+                    failure.Data["MeshExportCliOptions.RetirementCleanupFailure"] = cleanupFailure;
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Reports whether normalization would discard unfinished writer or source retirement.</summary>
+    /// <param name="failure">The original operation failure.</param>
+    /// <returns>True when its retained prerequisites must propagate to the owning command.</returns>
+    internal static bool HasPendingRetirement(Exception failure)
+    {
+        return failure.Data[PendingRetirementDataKey] is IAsyncDisposable;
+    }
+
+    /// <summary>Keeps a source prerequisite behind a pending writer rather than disposing it in a command's finally block.</summary>
+    /// <param name="failure">The original marked failure.</param>
+    /// <param name="source">The exact synchronous source owner explicitly transferred by the command.</param>
+    /// <exception cref="InvalidOperationException">The failure does not carry pending writer ownership.</exception>
+    internal static void RetainSourceBehindPending(Exception failure, IDisposable source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (failure.Data[PendingRetirementDataKey] is not IAsyncDisposable pending)
+        {
+            throw new InvalidOperationException("Source transfer requires pending mesh-writer retirement.");
+        }
+        failure.Data[PendingRetirementDataKey] = new MediaInputOwner(pending, new ExploreArchiveOwner(source));
+    }
+
+    /// <summary>Retains marked failures with each existing command action and retries them before a later invocation.</summary>
+    /// <param name="command">The completed root or command registration, including its existing child actions.</param>
+    /// <remarks>No application singleton or new navigation owner is introduced. Descriptors and original actions remain intact.</remarks>
+    internal static void RetainPendingRetirements(Command command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        foreach (var child in command.Subcommands)
+        {
+            RetainPendingRetirements(child);
+        }
+        var original = command.Action;
+        if (original is not (AsynchronousCommandLineAction or SynchronousCommandLineAction))
+        {
+            return;
+        }
+        var pending = new ConcurrentDictionary<IAsyncDisposable, byte>(ReferenceEqualityComparer.Instance);
+        command.SetAction(async (parseResult, cancellationToken) =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var owner in pending.Keys)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await owner.DisposeAsync().ConfigureAwait(false);
+                pending.TryRemove(owner, out _);
+            }
+            try
+            {
+                return original is AsynchronousCommandLineAction asynchronous
+                    ? await asynchronous.InvokeAsync(parseResult, cancellationToken).ConfigureAwait(false)
+                    : ((SynchronousCommandLineAction)original).Invoke(parseResult);
+            }
+            catch (Exception failure)
+            {
+                if (failure.Data[PendingRetirementDataKey] is IAsyncDisposable retained)
+                {
+                    pending.TryAdd(retained, 0);
+                }
+                throw;
+            }
+        });
+    }
 
     public static Option<string> CreateFormatOption()
     {
@@ -161,7 +262,12 @@ internal static class MeshExportCliOptions
                 ReportRetainedOutputs(file, output, publishedPaths);
                 throw;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
+            {
+                ReportRetainedOutputs(file, output, publishedPaths);
+                throw;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException && !HasPendingRetirement(ex))
             {
                 failed++;
                 AnsiConsole.MarkupLine(
@@ -247,7 +353,7 @@ internal static class MeshExportCliOptions
         var stem = outputStem ?? Path.GetFileNameWithoutExtension(file);
 
         // GBA clips animate by morphing, and a glTF weights track addresses every
-        // target of the mesh — so each clip is its own file rather than one
+        // target of the mesh â€” so each clip is its own file rather than one
         // document carrying all 217 clips' poses at once.
         if (sourceKind == ModelSourceKind.GbaModel && GbaClipSelection(animationOptions, file) is { Count: > 0 } clips)
         {
@@ -319,23 +425,25 @@ internal static class MeshExportCliOptions
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var document = Parser.Parse(request);
-
-        return ModelExportOperations.Execute(
-            document,
-            new MeshExportRequest
-            {
-                OutputDirectory = output,
-                // The import stem stays the ORIGINAL name because it is the
-                // companion-lookup key (stem + ".ddx"/".lit"/"_o.ddm"/".ske.ps2").
-                // Only the written file may be renamed to break a collision.
-                OutputStem = exportStem ?? document.Name,
-                Format = format,
-                BlenderHelperPath = blenderHelperPath,
-                WorldzoneTimeOfDay = request.WorldzoneTimeOfDay,
-                WorldzoneScale = request.WorldzoneScale,
-                CancellationToken = cancellationToken
-            }, onPublished);
+        return ExecuteWithInputRetirement(() =>
+        {
+            var document = Parser.Parse(request);
+            return ModelExportOperations.Execute(
+                document,
+                new MeshExportRequest
+                {
+                    OutputDirectory = output,
+                    // The import stem stays the ORIGINAL name because it is the
+                    // companion-lookup key (stem + ".ddx"/".lit"/"_o.ddm"/".ske.ps2").
+                    // Only the written file may be renamed to break a collision.
+                    OutputStem = exportStem ?? document.Name,
+                    Format = format,
+                    BlenderHelperPath = blenderHelperPath,
+                    WorldzoneTimeOfDay = request.WorldzoneTimeOfDay,
+                    WorldzoneScale = request.WorldzoneScale,
+                    CancellationToken = cancellationToken
+                }, onPublished);
+        });
     }
 
     /// <summary>
@@ -403,10 +511,10 @@ internal static class MeshExportCliOptions
         foreach (var clip in clips)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = GbaClipExportOperations.Execute(new GbaClipExportRequest(
+            var result = ExecuteWithInputRetirement(() => GbaClipExportOperations.Execute(new GbaClipExportRequest(
                 new FileSystemAssetSource(file), Path.GetFileName(file), stem, clip,
                 output, exportStem, format, GltfExportIntent.Interchange, blenderHelperPath),
-                onPublished, cancellationToken).Export;
+                onPublished, cancellationToken).Export);
             paths.AddRange(result.OutputPaths);
             triangles = result.Triangles;
             materials = result.MaterialCount;

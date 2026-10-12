@@ -70,6 +70,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     private Exception? _scanDisposalFailure;
     private Exception? _previewDisposalFailure;
     private Exception? _animationDisposalFailure;
+    private bool _animationRetirementDeferred;
     private MeshConverterTabPreview? _preview;
     private BrowserSnapshot? _previewSnapshot;
     private readonly long _previewVisibilityToken;
@@ -122,7 +123,7 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         _animExporter = new MeshConverterTabAnimationExporter(
             _operationCoordinator,
             _animPanel.AcquireSourceLeasesAsync,
-            () => _disposed, () => ExportStatus);
+            () => _disposed, () => ExportStatus, _exportWorkflow.CaptureInputFailure);
         _batchRunner = new MeshConverterTabBatchRunner(_operationCoordinator, DispatcherQueue,
             _exportWorkflow.CaptureInputFailure);
 
@@ -368,8 +369,9 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             }
             catch (Exception error) { _scanDisposalFailure = error; failures.Add(error); }
         }
+        var exportRetired = true;
         try { await _exportWorkflow.DisposeAsync(); }
-        catch (Exception error) { failures.Add(error); }
+        catch (Exception error) { exportRetired = false; failures.Add(error); }
         if (_previewDisposalFailure is not null)
         {
             try
@@ -379,12 +381,13 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
             }
             catch (Exception error) { _previewDisposalFailure = error; failures.Add(error); }
         }
-        if (_animationDisposalFailure is not null)
+        if (exportRetired && (_animationDisposalFailure is not null || _animationRetirementDeferred))
         {
             try
             {
                 await _animPanel.DisposeAsync();
                 _animationDisposalFailure = null;
+                _animationRetirementDeferred = false;
             }
             catch (Exception error) { _animationDisposalFailure = error; failures.Add(error); }
         }
@@ -437,8 +440,17 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         catch (Exception error) { exportFailure = error; }
         try { await previewDrain; }
         catch (Exception error) { _previewDisposalFailure = error; }
-        try { await _animPanel.DisposeAsync(); }
-        catch (Exception error) { _animationDisposalFailure = error; }
+        if (exportFailure is null)
+        {
+            try { await _animPanel.DisposeAsync(); }
+            catch (Exception error) { _animationDisposalFailure = error; }
+        }
+        else
+        {
+            // A pending writer retains selected animation leases. Waiting for the panel here would wait
+            // for a later workflow retry and prevent this retirement attempt from faulting or being retried.
+            _animationRetirementDeferred = true;
+        }
         try { ModelsWorkspace.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         try { ModelViewer.Dispose(); }

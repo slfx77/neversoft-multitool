@@ -235,7 +235,13 @@ public static class Ps2SceneCommand
             MeshExportCliOptions.ReportRetainedOutputs(input, output, publishedPaths);
             throw;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (MeshExportCliOptions.HasPendingRetirement(ex))
+        {
+            MeshExportCliOptions.ReportRetainedOutputs(input, output, publishedPaths);
+            throw;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       !MeshExportCliOptions.HasPendingRetirement(ex))
         {
             stopwatch.Stop();
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");

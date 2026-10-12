@@ -177,6 +177,7 @@ public static class Program
             return Task.FromResult(0);
         });
 
+        MeshExportCliOptions.RetainPendingRetirements(rootCommand);
         return rootCommand;
     }
 

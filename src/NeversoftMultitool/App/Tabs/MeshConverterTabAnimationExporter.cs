@@ -3,6 +3,7 @@ using NeversoftMultitool.Core.BinaryIO;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Media.Models;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool;
 
@@ -16,11 +17,13 @@ namespace NeversoftMultitool;
 /// <param name="acquireSourceLeasesAsync">Retains the selected animation sources before asynchronous destination selection.</param>
 /// <param name="isDisposed">Rejects picker continuations after the owning pane begins retirement.</param>
 /// <param name="captureStatus">Returns the status captured by the existing admitted export action.</param>
+/// <param name="captureInputFailure">Returns the existing workflow receiver before failure becomes a UI status.</param>
 internal sealed class MeshConverterTabAnimationExporter(
     MeshConverterTabOperationCoordinator operationCoordinator,
     Func<IEnumerable<AnimationProbe>, ValueTask<AnimationSourceLeaseSet>> acquireSourceLeasesAsync,
     Func<bool> isDisposed,
-    Func<ScopedWindowWorkflowServices> captureStatus)
+    Func<ScopedWindowWorkflowServices> captureStatus,
+    Func<Action<Exception>> captureInputFailure)
 {
     /// <summary>Exports the captured character and clips after selecting a path without creating an empty base file.</summary>
     /// <param name="character">The character and resolved target rig retained by the export action.</param>
@@ -50,7 +53,7 @@ internal sealed class MeshConverterTabAnimationExporter(
         // Acquire synchronously before the save picker yields to the UI. A row
         // or character switch may then request catalog disposal without closing
         // archive handles beneath the eventual deferred decode.
-        await using var sourceLeases = await acquireSourceLeasesAsync(animations);
+        await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
@@ -68,7 +71,8 @@ internal sealed class MeshConverterTabAnimationExporter(
             // every target of the mesh — so each clip is its own file.
             if (character.IsGbaModel)
             {
-                await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Glb, operation);
+                await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Glb, operation,
+                    failure => RetainFailedInput(failure, sourceOwner));
                 return;
             }
 
@@ -104,12 +108,14 @@ internal sealed class MeshConverterTabAnimationExporter(
                 operation.SetStatusResource("Status.MeshAnimationExportCanceled");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException failure)
         {
+            RetainFailedInput(failure, sourceOwner);
             operation.SetStatusResource("Status.MeshAnimationExportCanceled");
         }
         catch (Exception ex)
         {
+            RetainFailedInput(ex, sourceOwner);
             operation.SetStatusResource("Status.MeshAnimationExportFailed", ex.Message);
         }
         finally
@@ -143,7 +149,7 @@ internal sealed class MeshConverterTabAnimationExporter(
             return;
         }
 
-        await using var sourceLeases = await acquireSourceLeasesAsync(animations);
+        await using var sourceOwner = new MediaInputOwner(await acquireSourceLeasesAsync(animations));
 
         var characterStem = MeshConverterTabFileScanner.StripCompoundExtension(character.FileName);
         var retainedXbxTargetRig = character.XbxSkeletonSelection;
@@ -171,7 +177,8 @@ internal sealed class MeshConverterTabAnimationExporter(
             // wrote only the first while reporting the checked count.
             if (character.IsGbaModel)
             {
-                await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Blend, operation);
+                await ExportGbaClipFilesAsync(character, animations, outputPath, MeshOutputFormat.Blend, operation,
+                    failure => RetainFailedInput(failure, sourceOwner));
                 return;
             }
 
@@ -211,12 +218,14 @@ internal sealed class MeshConverterTabAnimationExporter(
                 operation.SetStatusResource("Status.MeshAnimationBlendNoOutput");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException failure)
         {
+            RetainFailedInput(failure, sourceOwner);
             operation.SetStatusResource("Status.MeshAnimationExportCanceled");
         }
         catch (Exception ex)
         {
+            RetainFailedInput(ex, sourceOwner);
             operation.SetStatusResource("Status.MeshAnimationBlendFailed", ex.Message);
         }
         finally
@@ -225,16 +234,30 @@ internal sealed class MeshConverterTabAnimationExporter(
         }
     }
 
+    /// <summary>Retains unfinished writers and selected animation leases before the workflow projects or reports failure.</summary>
+    /// <param name="failure">The original processing or cancellation failure with fully published retirement markers.</param>
+    /// <param name="sourceOwner">The current action's selected animation sources, retained by a lease only when needed.</param>
+    private void RetainFailedInput(Exception failure, MediaInputOwner sourceOwner)
+    {
+        if (DdxCompanionTextureCache.GetRetirement(failure) is { } pending)
+        {
+            failure.Data[DdxCompanionTextureCache.RetirementDataKey] =
+                new MediaInputOwner(pending, sourceOwner.AcquireLease());
+        }
+        captureInputFailure()(failure);
+    }
+
     /// <summary>Runs captured GBA clips through portable processing while the original action retains its source leases.</summary>
     /// <param name="character">Original selected character and model source.</param>
     /// <param name="animations">Selected probes in pane order; original same-source deduplication is retained.</param>
     /// <param name="outputPath">Picked base path; each clip retains its original filename suffix.</param>
     /// <param name="format">Original GLB or Blender choice.</param>
     /// <param name="operation">Existing admitted UI operation, token and guarded status authority.</param>
+    /// <param name="captureFailure">Retains failed process and selected-source ownership before result presentation.</param>
     /// <returns>Completion after processing drains and its partial outcomes are reported.</returns>
     private static async Task ExportGbaClipFilesAsync(MeshFileEntry character,
         IReadOnlyList<AnimationProbe> animations, string outputPath, MeshOutputFormat format,
-        MeshConverterTabOperationCoordinator.Operation operation)
+        MeshConverterTabOperationCoordinator.Operation operation, Action<Exception> captureFailure)
     {
         var directory = Path.GetDirectoryName(outputPath);
         if (string.IsNullOrEmpty(directory))
@@ -251,6 +274,10 @@ internal sealed class MeshConverterTabAnimationExporter(
                 index, directory, stem, format, GltfExportIntent.Viewer)).ToArray();
         // Do not cancel the scheduling task: even cancellation before admission needs an empty per-clip receipt.
         var result = await Task.Run(() => GbaClipExportOperations.ExecuteBatchAsync(clips, format, operation.Token), CancellationToken.None);
+        if (result.Failure is { } failure)
+        {
+            captureFailure(failure);
+        }
         ReportGbaResult(result, Path.GetFileName(outputPath), operation);
     }
 

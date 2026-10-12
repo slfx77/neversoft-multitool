@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
@@ -16,12 +17,13 @@ namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 /// </remarks>
 internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byte[]>, IDisposable
 {
-    /// <summary>Identifies the cached owner of failed DDX cursor and snapshot retirement.</summary>
+    /// <summary>Identifies the cached owner of failed mesh-writer, DDX cursor and snapshot retirement.</summary>
     internal const string RetirementDataKey = "DdxCompanionTextureCache.Retirement";
 
     private const int ReadChunkSize = 64 * 1024;
     private static readonly IReadOnlyList<IReadOnlyList<string>> RetirementOwnerStages =
     [
+        [StreamingMediaProcess.RetirementDataKey],
         ["DdxCompanionTextureCache.InputRetirement"],
         ["SeekableInputSnapshot.InputRetirement"]
     ];
@@ -33,8 +35,8 @@ internal sealed class DdxCompanionTextureCache : IReadOnlyDictionary<string, byt
     private bool _readAdmissionClosed;
     private bool _disposed;
 
-    /// <summary>Projects known failed DDX input prerequisites without starting retirement or altering original diagnostics.</summary>
-    /// <param name="error">The completed failure carrying DDX cursor, cache or snapshot ownership markers.</param>
+    /// <summary>Projects unfinished mesh writers before DDX input prerequisites without starting retirement.</summary>
+    /// <param name="error">The completed failure carrying process, stage, DDX cursor, cache or snapshot ownership markers.</param>
     /// <returns>The cached ordered owner, or null when no known resource requires retirement.</returns>
     /// <exception cref="ArgumentNullException">The original failure is null.</exception>
     /// <remarks>The caller retains this owner before its original borrowed source lease and retries cleanup only after readers drain.</remarks>
