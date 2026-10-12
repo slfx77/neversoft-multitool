@@ -1,26 +1,25 @@
 # Neversoft common-workflow handoff
 
-**Current source and next work (October 12):** NMT implementation `345fd50f`
-keeps exact clean Shared `49beb855`. PMF conversion/audition stream the original
-source through existing ranges/snapshots, avoiding full movie staging. Pending
-decoders retain their private OMA, source cursor/snapshot and caller lease.
-Explicit payloads, physical routes, ATRAC parsing and output behavior remain.
-Hash Reviewer uses actual Shared native details with complete invariant filenames
-and localized known types; candidates, search, sessions and paging remain.
+**Current source and next work (October 12):** NMT implementation `d9691763`
+keeps exact clean Shared `49beb855`. PMF metadata uses source cursors instead of
+whole movie reads, and archived audio admission supplies the later duration.
+Original parsing, nullable results, occurrences and ATRAC arrays remain. Failed
+cursor/snapshot retirement retains the source/lease; repeated markers preserve
+identity and disposal order.
 
-Portable/Windows compilation has zero changed-file findings (312/0 and 332/0).
-The Windows compiler result is reviewed separately from a wrapper's obsolete
-peer-hash failure. Six actual CLI cases preserve all 63 descriptors/help. Scoped
-ownership and post-build native code review found no blocker. 83 focused cases
-passed, including 15 new; three existing corpus sweeps were not selected.
-The final committed test helper now passes Full619/0 with no changed-file findings,
-and its affected 83-case successor passes after memory admission. Original failed
-compile/analyzer attempts remain. Native and whole-application acceptance remain open.
+Portable Full312/0, tests619/0 and Windows332/0 introduce no changed-file finding.
+131 affected checks pass, including19 new; three explicit corpus sweeps were not
+selected. Six actual CLI cases preserve all63 descriptors/help. Post-build WinUI
+review has no scoped finding. Native interaction remains pending.
+[Current source and next gate](../../Multitool.Shared/WORKING-STATE.md).
+[Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-pmf-metadata-20261012.json).
 
-[Current source and pending gate](../../Multitool.Shared/WORKING-STATE.md).
-[Evidence and limits](../../Multitool.Shared/docs/validation/nmt-pmf-hash-details-20261012.json).
-Native interaction, archived PMF metadata buffering, compressed-audio arrays,
-advanced fidelity, global quality/licensing/platform/release remain open.
+Next: adopt Shared original-byte Contents in Scripts through an exact opener and
+retained existing lease. The canonical Shared prerequisite is implemented but
+its final checks/pin adoption remain pending; no Scripts source change yet.
+The earlier [conversion/Hash Reviewer record](../../Multitool.Shared/docs/validation/nmt-pmf-hash-details-20261012.json)
+remains evidence for `345fd50f`. Compressed audio buffers, native/corpus checks,
+fidelity and global quality/licensing/platform/release remain open.
 
 **Previous static-DDM checkpoint (October 12):** The central
 [current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
