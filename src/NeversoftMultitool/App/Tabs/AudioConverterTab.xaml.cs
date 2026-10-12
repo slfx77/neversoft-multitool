@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
+using Microsoft.UI.Dispatching;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
@@ -466,6 +468,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         ScopedWindowWorkflowServices status, CancellationToken token)
     {
         var published = false;
+        MediaInputOwner? failedInputs = null;
         try
         {
             source.ValidateScanSource(path, !archive);
@@ -499,12 +502,24 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             UpdateUiState();
             StartAudioMetadataProbe();
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException error) when (token.IsCancellationRequested)
         {
+            if (AudioSourceInput.GetRetirement(error) is { } retirement)
+            {
+                failedInputs = new MediaInputOwner(retirement, source);
+                _retiredSources.Remove(source);
+                await RetainFailedAudioProbeAsync(error, failedInputs);
+            }
             // Source or selection replacement cancels obsolete work without publishing an error.
         }
         catch (Exception error)
         {
+            if (AudioSourceInput.GetRetirement(error) is { } retirement)
+            {
+                failedInputs = new MediaInputOwner(retirement, source);
+                _retiredSources.Remove(source);
+                await RetainFailedAudioProbeAsync(error, failedInputs);
+            }
             Trace.TraceError("Audio scan failed: {0}", error);
             if (IsCurrent(source))
             {
@@ -513,19 +528,30 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         }
         finally
         {
+            // Reset can already have nulled _source and queued this lifetime while its scan was draining.
+            if (failedInputs is not null)
+            {
+                _retiredSources.Remove(source);
+            }
             if (!published && ReferenceEquals(_source, source))
             {
                 _source = null;
                 _sourceReady = false;
-                _retiredSources.Add(source);
+                if (failedInputs is null)
+                {
+                    _retiredSources.Add(source);
+                }
                 try { await _browser.ClearAsync(); }
                 catch (Exception error) { Trace.TraceError("Audio artwork scan cleanup failed: {0}", error); }
-                try
+                if (failedInputs is null)
                 {
-                    await source.DisposeAsync();
-                    _retiredSources.Remove(source);
+                    try
+                    {
+                        await source.DisposeAsync();
+                        _retiredSources.Remove(source);
+                    }
+                    catch (Exception error) { Trace.TraceError("Audio scan cleanup failed: {0}", error); }
                 }
-                catch (Exception error) { Trace.TraceError("Audio scan cleanup failed: {0}", error); }
                 UpdateUiState();
             }
         }
@@ -622,14 +648,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 var extension = Path.GetExtension(archiveEntry.Name);
                 var isDee = extension.Equals(".dee", StringComparison.OrdinalIgnoreCase);
                 var isSmo = extension.Equals(".smo", StringComparison.OrdinalIgnoreCase);
+                var isPmf = extension.Equals(".pmf", StringComparison.OrdinalIgnoreCase);
                 var needsContentProbe = isDee || isSmo
-                                        || extension.Equals(
-                                            ".pmf", StringComparison.OrdinalIgnoreCase)
+                                        || isPmf
                                         || MobileAudioFormatSupport.NeedsContentProbe(archiveEntry.Name)
                                         || LatePlatformAudio.HasSupportedFileName(
                                             archiveEntry.Name);
                 var isNamedAudio = false;
-                double? admittedBinkDuration = null;
+                double? admittedDuration = null;
+                var metadataPrepared = false;
                 try
                 {
                     // Retain strict Bink metadata from the original occurrence without a complete payload read.
@@ -637,13 +664,20 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     {
                         var metadata = Thps4PcDeeAudio.ProbeSource(source, token);
                         isNamedAudio = metadata != null;
-                        admittedBinkDuration = metadata?.DurationSeconds;
+                        admittedDuration = metadata?.DurationSeconds;
                     }
                     else if (isSmo)
                     {
                         var metadata = Thps4PcSmoAudio.ProbeSource(source, token);
                         isNamedAudio = metadata != null;
-                        admittedBinkDuration = metadata?.DurationSeconds;
+                        admittedDuration = metadata?.DurationSeconds;
+                    }
+                    else if (isPmf)
+                    {
+                        var metadata = PsmfAudioExtractor.ProbeSource(source, token);
+                        isNamedAudio = metadata?.HasAudio == true;
+                        admittedDuration = metadata?.DurationSeconds;
+                        metadataPrepared = true;
                     }
                     else
                     {
@@ -653,7 +687,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                             needsContentProbe ? source.ReadBytes() : null);
                     }
                 }
-                catch when (needsContentProbe)
+                catch (Exception error) when (needsContentProbe && error is not OperationCanceledException
+                                             && AudioSourceInput.GetRetirement(error) is null)
                 {
                     // One unreadable strict candidate cannot abort the scan.
                 }
@@ -683,7 +718,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         archiveEntry.Size,
                         source)
                     {
-                        StandardDurationSeconds = admittedBinkDuration
+                        StandardMetadataPrepared = metadataPrepared,
+                        StandardDurationSeconds = admittedDuration
                     });
                     continue;
                 }
@@ -712,7 +748,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void StartAudioMetadataProbe()
     {
         // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
-        // Loose WAV/WMA admission resolved even unknown duration; strict Bink admission always resolves a positive duration.
+        // WAV/WMA and archived PMF admission already resolved metadata; strict Bink admission resolves a positive duration.
         var entries = _parentFiles
             .Where(static parent =>
                 !parent.StandardMetadataPrepared
@@ -727,90 +763,167 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
         var token = _scanCts?.Token ?? new CancellationToken(true);
         var dispatcher = DispatcherQueue;
-        _metadataTask = Task.Run(async () =>
+        if (_source is { } source)
         {
-            foreach (var entry in entries)
+            _metadataTask = RunAudioMetadataProbeAsync(entries, source, dispatcher, token);
+        }
+    }
+
+    /// <summary>Runs metadata off-thread while retaining one original source lease through failed cursor retirement.</summary>
+    /// <param name="entries">The captured parent rows that still require metadata.</param>
+    /// <param name="source">The completed source lifetime captured before scheduling.</param>
+    /// <param name="dispatcher">Publishes only still-current rows on their owning UI thread.</param>
+    /// <param name="token">Cancels obsolete inspection without invalidating retained retirement ownership.</param>
+    /// <returns>Completion after worker drainage and lease retirement or publication to the existing retry store.</returns>
+    /// <remarks>The outer continuation retains the UI context. A marked input failure precedes its captured
+    /// lease in the same existing MediaInputOwner; reset can close source admission without releasing that lease early.</remarks>
+    private async Task RunAudioMetadataProbeAsync(IReadOnlyList<AudioFileEntry> entries, ExploreSourceLifetime source,
+        DispatcherQueue dispatcher, CancellationToken token)
+    {
+        MediaInputLease? sourceLease = null;
+        try
+        {
+            sourceLease = source.AcquireLease();
+            await Task.Run(async () =>
             {
-                if (token.IsCancellationRequested)
+                foreach (var entry in entries)
                 {
-                    return;
-                }
-
-                try
-                {
-                    byte[]? data = null;
-                    double? duration;
-                    if (entry.AudioFormat == "WAV")
-                    {
-                        duration = (await StandardAudioFormatSupport.ProbeWaveAsync(entry.Source, token)
-                            .ConfigureAwait(false))?.DurationSeconds;
-                    }
-                    else if (entry.AudioFormat == "WMA")
-                    {
-                        duration = (await StandardAudioFormatSupport.ProbeWindowsMediaAudioAsync(entry.Source, token)
-                            .ConfigureAwait(false))?.DurationSeconds;
-                    }
-                    else if (entry.AudioFormat == "DEE")
-                    {
-                        duration = Thps4PcDeeAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
-                    }
-                    else if (entry.AudioFormat == "SMO")
-                    {
-                        duration = Thps4PcSmoAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
-                    }
-                    else if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
-                    {
-                        duration = WiiDspAudio.Probe(dspPath, token)?.DurationSeconds;
-                    }
-                    else if (entry.AudioFormat == "VID")
-                    {
-                        duration = AudioDurationProbe.ProbeVid(entry.Source, token);
-                    }
-                    else if (entry.AudioFormat == "FSB3")
-                    {
-                        // Bank children are independent timelines; no parent duration requires reading the bank.
-                        duration = null;
-                    }
-                    else
-                    {
-                        data = entry.Source.ReadBytes();
-                        duration = AudioDurationProbe.Probe(entry.AudioFormat, data);
-                    }
-
-                    var xaChildren = entry.AudioFormat == "XA"
-                        ? AudioConverterTabOperations.EnumerateChildren(entry, data!, token)
-                        : null;
-
                     if (token.IsCancellationRequested)
                     {
                         return;
                     }
 
-                    dispatcher.TryEnqueue(() =>
+                    try
                     {
-                        // A queued publication can outlive its scan or the tab.
-                        if (_disposed || token.IsCancellationRequested || !_parentFiles.Contains(entry))
+                        byte[]? data = null;
+                        double? duration;
+                        if (entry.AudioFormat == "WAV")
+                        {
+                            duration = (await StandardAudioFormatSupport.ProbeWaveAsync(entry.Source, token)
+                                .ConfigureAwait(false))?.DurationSeconds;
+                        }
+                        else if (entry.AudioFormat == "WMA")
+                        {
+                            duration = (await StandardAudioFormatSupport.ProbeWindowsMediaAudioAsync(entry.Source, token)
+                                .ConfigureAwait(false))?.DurationSeconds;
+                        }
+                        else if (entry.AudioFormat == "DEE")
+                        {
+                            duration = Thps4PcDeeAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
+                        }
+                        else if (entry.AudioFormat == "SMO")
+                        {
+                            duration = Thps4PcSmoAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
+                        }
+                        else if (entry is { AudioFormat: "DSP", Source.FileSystemPath: { } dspPath })
+                        {
+                            duration = WiiDspAudio.Probe(dspPath, token)?.DurationSeconds;
+                        }
+                        else if (entry.AudioFormat == "VID")
+                        {
+                            duration = AudioDurationProbe.ProbeVid(entry.Source, token);
+                        }
+                        else if (entry.AudioFormat == "PMF")
+                        {
+                            duration = AudioDurationProbe.ProbePmf(entry.Source, token);
+                        }
+                        else if (entry.AudioFormat == "FSB3")
+                        {
+                            // Bank children are independent timelines; no parent duration requires reading the bank.
+                            duration = null;
+                        }
+                        else
+                        {
+                            data = entry.Source.ReadBytes();
+                            duration = AudioDurationProbe.Probe(entry.AudioFormat, data);
+                        }
+
+                        var xaChildren = entry.AudioFormat == "XA"
+                            ? AudioConverterTabOperations.EnumerateChildren(entry, data!, token)
+                            : null;
+
+                        if (token.IsCancellationRequested)
                         {
                             return;
                         }
 
-                        entry.DurationSeconds = duration;
-                        if (xaChildren is not { Count: > 0 } || entry.CachedChildren != null)
+                        dispatcher.TryEnqueue(() =>
                         {
-                            return;
-                        }
+                            // A queued publication can outlive its scan or the tab.
+                            if (_disposed || token.IsCancellationRequested || !_parentFiles.Contains(entry))
+                            {
+                                return;
+                            }
 
-                        entry.CachedChildren = xaChildren;
-                        entry.NotifyExpandabilityChanged();
-                    });
+                            entry.DurationSeconds = duration;
+                            if (xaChildren is not { Count: > 0 } || entry.CachedChildren != null)
+                            {
+                                return;
+                            }
+
+                            entry.CachedChildren = xaChildren;
+                            entry.NotifyExpandabilityChanged();
+                        });
+                    }
+                    catch (OperationCanceledException) when (token.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception error) when (AudioSourceInput.GetRetirement(error) is null)
+                    {
+                        // Unreadable or malformed leaves retain blank metadata and
+                        // must not prevent later rows from being probed.
+                    }
                 }
-                catch
+            }, CancellationToken.None); // Run even when canceled so the retained lease always reaches retirement.
+        }
+        catch (Exception error)
+        {
+            if (AudioSourceInput.GetRetirement(error) is { } retirement)
+            {
+                IAsyncDisposable inputs = retirement;
+                if (sourceLease is not null)
                 {
-                    // Unreadable or malformed leaves retain blank metadata and
-                    // must not prevent later rows from being probed.
+                    inputs = new MediaInputOwner(retirement, sourceLease);
+                    sourceLease = null;
                 }
+                await RetainFailedAudioProbeAsync(error, inputs);
             }
-        }, CancellationToken.None); // Run the body even when canceled so retirement observes normal completion.
+            if (error is not OperationCanceledException || !token.IsCancellationRequested)
+            {
+                Trace.TraceError("Audio metadata probe failed: {0}", error);
+            }
+        }
+        finally
+        {
+            if (sourceLease is not null)
+            {
+                try { await sourceLease.DisposeAsync(); }
+                catch (Exception error) { await RetainFailedAudioProbeAsync(error, sourceLease); }
+            }
+        }
+    }
+
+    /// <summary>Stores failed probe inputs on the UI thread without abandoning their owner if registration fails.</summary>
+    /// <param name="failure">The original failure whose exact input ownership has already been composed.</param>
+    /// <param name="inputs">Failed inputs followed by their original source or captured source lease.</param>
+    /// <returns>Completion after registration or an immediate cleanup attempt if registration fails.</returns>
+    /// <remarks>Registration failure preserves the original exception and owner in Data. An independent cleanup
+    /// failure remains separate; a failed retry never releases later prerequisites or becomes ordinary metadata.</remarks>
+    private async Task RetainFailedAudioProbeAsync(Exception failure, IAsyncDisposable inputs)
+    {
+        failure.Data["AudioProbe.RetainedInputs"] = inputs;
+        try
+        {
+            _retiredPreviewOwners.Add(inputs);
+        }
+        catch (Exception registration)
+        {
+            failure.Data["AudioProbe.RegistrationFailure"] = registration;
+            try { await inputs.DisposeAsync(); }
+            catch (Exception cleanup) { failure.Data["AudioProbe.CleanupFailure"] = cleanup; }
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
     }
 
     private static string MakeRelativePath(string file, string rootDir)
@@ -1770,10 +1883,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         long Size,
         AssetSource Source)
     {
-        /// <summary>Whether loose WAV/WMA admission completed, independently of a known duration.</summary>
+        /// <summary>Whether WAV/WMA or archived PMF admission completed, independently of a known duration.</summary>
         internal bool StandardMetadataPrepared { get; init; }
 
-        /// <summary>The format-specific duration retained from loose standard or strict archived Bink admission.</summary>
+        /// <summary>The format-specific duration retained from standard, archived PMF or strict Bink admission.</summary>
         internal double? StandardDurationSeconds { get; init; }
     }
 

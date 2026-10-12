@@ -121,10 +121,10 @@ internal static class AudioSourceInput
             }
             else
             {
-                failure = RetireComponent(range, failure);
-                failure = RetireComponent(snapshot, failure);
-                failure = RetireComponent(observed, failure);
-                failure = RetireComponent(input, failure);
+                failure = RetireComponent(range, failure, "AudioSourceInput.InputRetirement");
+                failure = RetireComponent(snapshot, failure, "AudioSourceInput.SnapshotRetirement");
+                failure = RetireComponent(observed, failure, "AudioSourceInput.InputRetirement");
+                failure = RetireComponent(input, failure, "AudioSourceInput.InputRetirement");
             }
         }
 
@@ -308,8 +308,11 @@ internal static class AudioSourceInput
     /// <summary>Attempts one owned-component retirement without replacing an existing failure or retrying disposal.</summary>
     /// <param name="component">The owned range, snapshot or original cursor, if preparation created it.</param>
     /// <param name="failure">The primary source, operation or earlier cleanup exception.</param>
+    /// <param name="retirementKey">The existing marker for the exact failed cursor or snapshot.</param>
     /// <returns>The existing exception with secondary cleanup attached, or a first retirement exception.</returns>
-    private static Exception? RetireComponent(IDisposable? component, Exception? failure)
+    /// <remarks>Only failed components remain owned. Marker publication finishes before callers project a cached
+    /// retirement owner; a completed result and earlier marked prerequisites are preserved.</remarks>
+    private static Exception? RetireComponent(IDisposable? component, Exception? failure, string retirementKey)
     {
         try
         {
@@ -317,11 +320,7 @@ internal static class AudioSourceInput
         }
         catch (Exception cleanupFailure)
         {
-            if (failure is null)
-            {
-                return cleanupFailure;
-            }
-
+            failure ??= cleanupFailure;
             if (!ReferenceEquals(failure, cleanupFailure))
             {
                 const string cleanupKey = "AudioSourceInput.InputCleanupFailure";
@@ -329,8 +328,59 @@ internal static class AudioSourceInput
                     ? new AggregateException(previous, cleanupFailure)
                     : cleanupFailure;
             }
+            if (component is not null)
+            {
+                RetainFailedComponent(failure, retirementKey, component);
+            }
         }
 
         return failure;
+    }
+
+    /// <summary>Appends an exact failed component without discarding previously retained owners or their order.</summary>
+    /// <param name="failure">The unchanged primary exception receiving completed retirement markers.</param>
+    /// <param name="key">The existing input or snapshot retirement marker.</param>
+    /// <param name="component">The original component whose disposal failed and must be explicitly retried.</param>
+    /// <remarks>Single synchronous owners retain their original representation. Lists are copied before appending;
+    /// dual-interface components remain raw so projection deduplicates their references and keeps synchronous
+    /// disposal preference. Only synchronous-only components need the existing asynchronous adapter.</remarks>
+    private static void RetainFailedComponent(Exception failure, string key, IDisposable component)
+    {
+        var previous = failure.Data[key];
+        if (previous is IDisposable synchronous)
+        {
+            if (!ReferenceEquals(synchronous, component))
+            {
+                failure.Data[key] = new IDisposable[] { synchronous, component };
+            }
+        }
+        else if (previous is IReadOnlyList<IDisposable> synchronousList)
+        {
+            if (!synchronousList.Any(owner => ReferenceEquals(owner, component)))
+            {
+                failure.Data[key] = (IDisposable[])[.. synchronousList, component];
+            }
+        }
+        else if (previous is IAsyncDisposable asynchronous)
+        {
+            IAsyncDisposable retained = component as IAsyncDisposable ?? new ExploreArchiveOwner(component);
+            failure.Data[key] = new IAsyncDisposable[] { asynchronous, retained };
+        }
+        else if (previous is IReadOnlyList<IAsyncDisposable> asynchronousList)
+        {
+            if (!asynchronousList.Any(owner => ReferenceEquals(owner, component)))
+            {
+                IAsyncDisposable retained = component as IAsyncDisposable ?? new ExploreArchiveOwner(component);
+                failure.Data[key] = (IAsyncDisposable[])[.. asynchronousList, retained];
+            }
+        }
+        else
+        {
+            if (previous is not null)
+            {
+                failure.Data[key + ".PreviousValue"] = previous;
+            }
+            failure.Data[key] = component;
+        }
     }
 }

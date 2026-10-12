@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Tests.Core.Formats.Video;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -6,6 +7,57 @@ public sealed class AudioDurationProbeTests
 {
     private const int XaSectorSize = 2336;
     private const int XaSamplesPerSector = 18 * 8 * 28;
+
+    /// <summary>Source-backed PMF duration keeps the original decoded timeline and nullable silent or malformed policy.</summary>
+    /// <param name="kind">Zero selects a soundtrack, one selects video-only and two selects malformed input.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ProbePmfMatchesOriginalNullableDuration(int kind)
+    {
+        var data = kind switch
+        {
+            0 => PsmfTestBuilder.Create(3, 568, splitPayload: true),
+            1 => PsmfTestBuilder.CreateVideoOnly(),
+            _ => "invalid"u8.ToArray()
+        };
+        using var cursor = new EncodedVideoTestCursor(data);
+        using var source = new WavePassThroughTestSource("duration.pmf", () => cursor);
+
+        var actual = AudioDurationProbe.ProbePmf(source, TestContext.Current.CancellationToken);
+
+        double? expected = kind == 0 ? 3 * 2048 / 44_100.0 : null;
+        Assert.Equal(expected, actual);
+        Assert.Equal(AudioDurationProbe.Probe("PMF", data), actual);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(cursor.CanRead);
+        Assert.False(source.Disposed);
+        Assert.InRange(cursor.MaximumRequestedBytes, 1, 64 * 1024);
+        Assert.Equal(0, cursor.MetadataReads);
+    }
+
+    /// <summary>Cancellation inside PMF duration preparation remains the original token rather than unknown metadata.</summary>
+    [Fact]
+    public void ProbePmfCancellationRetiresCursorAndPreservesOriginalToken()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var cursor = new EncodedVideoTestCursor(PsmfTestBuilder.Create(2, 568))
+        {
+            AfterFirstRead = cancellation.Cancel
+        };
+        using var source = new WavePassThroughTestSource("cancel-duration.pmf", () => cursor);
+
+        var actual = Assert.Throws<OperationCanceledException>(() =>
+            AudioDurationProbe.ProbePmf(source, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.False(cursor.CanRead);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
 
     [Fact]
     public void Probe_RawXaUsesDecoderStereoTimeline()
