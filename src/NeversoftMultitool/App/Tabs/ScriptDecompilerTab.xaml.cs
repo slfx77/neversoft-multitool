@@ -62,8 +62,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private Exception? _workspaceDisposalFailure;
     private CancellationTokenSource? _loadCts;
     private int _nodeListRequestId;
-    private string _outputDir = string.Empty;
     private bool _outputManuallySet;
+    private bool _settingDefaultOutput;
     private Task? _disposeTask;
     private ScopedWindowWorkflowServices? _status;
     private ScopedWindowWorkflowServices? _paneStatus;
@@ -88,6 +88,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         SharedTable.SetProjectionChangedHandler(NodeTableHost, RestoreNodeFocus);
         FilesSearchToolbar.SearchChanged += FilesSearchChanged;
         NodesSearchToolbar.SearchChanged += NodesSearchChanged;
+        ScriptOutputFolder.PathChanged += OutputPathChanged;
+        ScriptOutputFolder.BrowseRequested += OutputBrowseRequested;
         DetailsPane.SetPresentationActive(false);
         ContentsPane.SetPresentationActive(false);
         ContentsPane.Failed += ContentsPane_Failed;
@@ -141,6 +143,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         ScriptsWorkspace.Initialize(localization, "UI.Files", "UI.Properties", "Scripts");
         FilesSearchToolbar.InitializeSearch(localization);
         NodesSearchToolbar.InitializeSearch(localization);
+        ScriptOutputFolder.Initialize(localization, "Scripts.Output");
         ContentsPane.Initialize(localization, "Scripts.Contents");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(ContentsPane, localization);
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(ScriptPresentationSelector, localization);
@@ -668,6 +671,8 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         catch (Exception error) { failures.Add(error); }
         FilesSearchToolbar.SearchChanged -= FilesSearchChanged;
         NodesSearchToolbar.SearchChanged -= NodesSearchChanged;
+        ScriptOutputFolder.PathChanged -= OutputPathChanged;
+        ScriptOutputFolder.BrowseRequested -= OutputBrowseRequested;
         ContentsPane.Failed -= ContentsPane_Failed;
         SharedTable.SetProjectionChangedHandler(FileTableHost, null);
         SharedTable.SetProjectionChangedHandler(NodeTableHost, null);
@@ -1003,27 +1008,53 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         }
     }
 
-    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
-    /// <param name="sender">The output-folder picker button.</param>
+    /// <summary>Updates export admission immediately after typed or picked output changes without changing an active job.</summary>
+    /// <param name="sender">The retained shared output control.</param>
+    /// <param name="e">The shared notification for the current path value.</param>
+    private void OutputPathChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (!_settingDefaultOutput)
+        {
+            _outputManuallySet = true;
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Uses Shared picker admission for the independent output, accepting source changes while the pane remains alive.</summary>
+    /// <param name="sender">The shared output-folder browse command.</param>
     /// <param name="e">The native activation notification.</param>
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
+    private async void OutputBrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _paneStatus is not { } status)
         {
             return;
         }
-        var path = await status.PickFolderAsync();
-        if (path == null || _disposed)
+        try
         {
-            return;
+            var path = await ScriptOutputFolder.PickAsync(() => status.PickFolderAsync(), () => !_disposed);
+            if (path is null || _disposed)
+            {
+                return;
+            }
+            // Choosing the same automatic path still pins an explicit output choice for later source changes.
+            _outputManuallySet = true;
+            UpdateUiState();
         }
-
-        _outputDir = path;
-        _outputManuallySet = true;
-        OutputPathText.Text = _outputDir;
-        UpdateUiState();
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                status.SetStatus(error.Message);
+            }
+        }
     }
 
+    /// <summary>Follows the original input default until the user types or explicitly chooses an independent output.</summary>
+    /// <param name="dir">The unchanged automatic destination derived from the accepted source.</param>
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
@@ -1031,8 +1062,16 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
             return;
         }
 
-        _outputDir = dir;
-        OutputPathText.Text = dir;
+        var previous = _settingDefaultOutput;
+        _settingDefaultOutput = true;
+        try
+        {
+            ScriptOutputFolder.Path = dir;
+        }
+        finally
+        {
+            _settingDefaultOutput = previous;
+        }
         UpdateUiState();
     }
 
@@ -1040,7 +1079,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     private void UpdateUiState()
     {
         var hasFiles = _parentFiles.Count > 0;
-        var hasOutput = !string.IsNullOrEmpty(_outputDir);
+        var hasOutput = !string.IsNullOrWhiteSpace(ScriptOutputFolder.Path);
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
@@ -1381,7 +1420,11 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
     /// <param name="e">The native click notification.</param>
     private async void ExportButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _exporter.IsBusy)
+        if (_disposed || _source is not { } source || !IsCurrent(source) || !_sourceReady || _exporter.IsBusy)
+        {
+            return;
+        }
+        if (!ScriptOutputFolder.TryCapturePath(out var outputDirectory) || outputDirectory is null)
         {
             return;
         }
@@ -1392,7 +1435,7 @@ public sealed partial class ScriptDecompilerTab : UserControl, IDisposable, IAsy
         _exportStatus = status;
         await _exporter.ExportAsync(
             _parentFiles,
-            _outputDir,
+            outputDirectory,
             DispatcherQueue,
             source,
             () => IsCurrent(source),
