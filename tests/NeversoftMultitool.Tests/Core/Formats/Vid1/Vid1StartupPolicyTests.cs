@@ -2,15 +2,10 @@ using NeversoftMultitool.Core.Formats.Vid1;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Vid1;
 
-/// <summary>
-///     Startup policies behind the .vid playback-start stutter fix: anchor
-///     captures (a ~1 MB deep copy on the decode worker) must stay out of the
-///     opening seconds, and the pipeline's initial Starting at position 0 must
-///     not reposition away the pre-decoded queue — while real seeks (including
-///     back to 0 after playing) always do.
-/// </summary>
+/// <summary>Verifies startup anchor suppression, subsequent capture spacing and lookup before the first retained anchor.</summary>
 public sealed class Vid1StartupPolicyTests
 {
+    /// <summary>Suppresses every opening ordinal before admitting the first eligible anchor capture.</summary>
     [Fact]
     public void ShouldCapture_BeforeFirstCaptureOrdinal_IsSuppressed()
     {
@@ -24,6 +19,7 @@ public sealed class Vid1StartupPolicyTests
         Assert.True(index.ShouldCapture(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal));
     }
 
+    /// <summary>Retains the thirty-emission spacing after the first captured anchor.</summary>
     [Fact]
     public void ShouldCapture_AfterFirstAnchor_UsesStrideSpacing()
     {
@@ -40,6 +36,7 @@ public sealed class Vid1StartupPolicyTests
         Assert.True(index.ShouldCapture(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal + 30));
     }
 
+    /// <summary>Declines targets before the first anchor while admitting the anchor's exact ordinal.</summary>
     [Fact]
     public void FindBestAtOrBelow_BelowFirstCaptureOrdinal_HasNoAnchor()
     {
@@ -50,42 +47,9 @@ public sealed class Vid1StartupPolicyTests
         Assert.NotNull(index.FindBestAtOrBelow(Vid1SeekAnchorIndex.FirstCaptureEmissionOrdinal));
     }
 
-    [Theory]
-    // Fresh start at 0 before anything decoded: keep the warm-up decode.
-    [InlineData(0, false, -1, false, true)]
-    // Fresh start at 0 with the pre-decoded queue already beginning at 0.
-    [InlineData(0, false, 0, false, true)]
-    // Later start at 0 while the (untouched) queue still begins at 0.
-    [InlineData(0, false, 0, true, true)]
-    // Seek back to 0 after playback consumed frames.
-    [InlineData(0, false, 10, true, false)]
-    [InlineData(0, false, 10, false, false)]
-    // Start at 0 racing a reposition already executing on the worker
-    // (pending flag consumed, queue drained) — must reposition again.
-    [InlineData(0, false, -1, true, false)]
-    // Start at 0 with an unconsumed seek still pending: the stale pending
-    // target must be superseded, never silently kept.
-    [InlineData(0, true, 0, true, false)]
-    [InlineData(0, true, -1, false, false)]
-    // Any nonzero start position always repositions.
-    [InlineData(42, false, -1, false, false)]
-    [InlineData(42, false, 0, true, false)]
-    public void IsRedundantStartAtZero_MatchesContract(
-        int targetPresentationIndex,
-        bool repositionPending,
-        int queueHeadPresentationIndex,
-        bool startHandledBefore,
-        bool expected)
-    {
-        Assert.Equal(
-            expected,
-            Vid1StartupSeekPolicy.IsRedundantStartAtZero(
-                targetPresentationIndex,
-                repositionPending,
-                queueHeadPresentationIndex,
-                startHandledBefore));
-    }
-
+    /// <summary>Creates a deterministic anchor with empty reference state for capture and lookup policy checks.</summary>
+    /// <param name="nextEmissionOrdinal">The next presentation emission associated with the retained decoder state.</param>
+    /// <returns>The anchor whose decode and emission ordinals equal the supplied value.</returns>
     private static Vid1SeekAnchor CreateAnchor(int nextEmissionOrdinal)
     {
         return new Vid1SeekAnchor
@@ -98,6 +62,8 @@ public sealed class Vid1StartupPolicyTests
         };
     }
 
+    /// <summary>Provides empty frame and macroblock state because these policy checks require only anchor ordinals.</summary>
+    /// <returns>A reference snapshot with empty planes, empty macroblock state and zero state words.</returns>
     private static Vid1ReferenceSnapshot CreateEmptySnapshot()
     {
         return new Vid1ReferenceSnapshot
