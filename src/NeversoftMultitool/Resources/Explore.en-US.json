@@ -553,5 +553,14 @@
   "Texture.Extract.NdsTextureBank": "Extract Nintendo DS textures with their companions",
   "Texture.Extract.StandardImage": "Export standard image as PNG",
   "Texture.Extract.InfospaceImages": "Extract Infospace images",
-  "Bitmap.Convert": "Convert bitmap to PNG"
+  "Bitmap.Convert": "Convert bitmap to PNG",
+  "Model.Export.Glb": "Export model as GLB",
+  "Model.Export.Blend": "Export model as Blender",
+  "Model.Export.Both": "Export model as GLB and Blender",
+  "Model.Export.GbaClip.Glb": "Export GBA clip as GLB",
+  "Model.Export.GbaClip.Blend": "Export GBA clip as Blender",
+  "Model.Export.GbaClip.Both": "Export GBA clip as GLB and Blender",
+  "Model.Export.GbaClips.Glb": "Export GBA clips as GLB",
+  "Model.Export.GbaClips.Blend": "Export GBA clips as Blender",
+  "Model.Export.GbaClips.Both": "Export GBA clips as GLB and Blender"
 }

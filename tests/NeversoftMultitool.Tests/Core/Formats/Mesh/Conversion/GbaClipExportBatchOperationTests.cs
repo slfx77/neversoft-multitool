@@ -8,6 +8,117 @@ namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 /// <summary>Checks ordered GBA clip publication, explicit skips and interruption through the real Shared batch adapter.</summary>
 public sealed class GbaClipExportBatchOperationTests
 {
+    /// <summary>The registered batch retains explicit skips, confirmed publication and the original later interruption without owning sources.</summary>
+    /// <param name="cancelLaterClip">Whether the interrupted handler cancels the original caller token.</param>
+    /// <returns>Completion after the admitted handler drains and all remaining clips stay unstarted.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredBatchRetainsPublicationAndOriginalInterruption(bool cancelLaterClip)
+    {
+        using var source = new GbaClipExportTestSource([], []);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        GbaClipExportRequest[] plan =
+        [
+            Request(0) with { Source = source },
+            Request(1) with { Source = source },
+            Request(2) with { Source = source },
+            Request(3) with { Source = source }
+        ];
+        var skipped = new GbaClipExportResult(MeshExportResult.Empty, "Original static Viewer skip.");
+        var publication = Published("retained.glb", 21);
+        Exception expected = cancelLaterClip
+            ? new OperationCanceledException("Registered clip interrupted after publication.", cancellation.Token)
+            : new IOException("Registered clip failed after publication.");
+        var calls = new List<GbaClipExportRequest>();
+        var handler = new GbaClipExportTestOperation(async (request, token) =>
+        {
+            Assert.Equal(cancellation.Token, token);
+            Assert.False(source.Disposed);
+            calls.Add(request);
+            if (ReferenceEquals(request, plan[2]))
+            {
+                if (cancelLaterClip)
+                {
+                    await cancellation.CancelAsync();
+                }
+                throw expected;
+            }
+            return ReferenceEquals(request, plan[0]) ? skipped : publication;
+        });
+        var registry = new CapabilityRegistry();
+        GbaClipExportOperations.RegisterBatch(registry, MeshOutputFormat.Glb, handler);
+
+        var result = await registry.ExecuteAsync<IReadOnlyList<GbaClipExportRequest>, GbaClipExportBatchResult>(
+            "model.export.gba-clips.glb", plan, cancellation.Token);
+
+        Assert.Same(expected, result.Failure);
+        if (cancelLaterClip)
+        {
+            Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(result.Failure).CancellationToken);
+        }
+        Assert.Equal(2, result.InterruptedIndex);
+        Assert.Collection(calls,
+            request => Assert.Same(plan[0], request),
+            request => Assert.Same(plan[1], request),
+            request => Assert.Same(plan[2], request));
+        Assert.Collection(result.Results,
+            item =>
+            {
+                Assert.Equal(0, item.Index);
+                Assert.Same(plan[0], item.Input);
+                Assert.Same(skipped, item.Result);
+                Assert.Equal("Original static Viewer skip.", item.Result.SkipReason);
+            },
+            item =>
+            {
+                Assert.Equal(1, item.Index);
+                Assert.Same(plan[1], item.Input);
+                Assert.Same(publication, item.Result);
+                Assert.Equal("retained.glb", Assert.Single(item.Result.Export.OutputPaths));
+            });
+        Assert.Equal(plan, result.Items);
+        Assert.False(source.Disposed);
+        Assert.Equal(0, source.PrimaryReads);
+        Assert.Equal(0, source.CompanionReads);
+    }
+
+    /// <summary>Registered batch pre-cancellation returns the original failure receipt before format admission or source access.</summary>
+    /// <returns>Completion with the unchanged selected plan, canceled token and no entered clip handler.</returns>
+    [Fact]
+    public async Task RegisteredBatchPreCancellationRetainsReceiptWithoutSourceAccess()
+    {
+        using var source = new GbaClipExportTestSource([], []);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        GbaClipExportRequest[] plan =
+        [
+            Request(0) with { Source = source, Format = MeshOutputFormat.Blend },
+            Request(1) with { Source = source }
+        ];
+        var calls = 0;
+        var handler = new GbaClipExportTestOperation((_, _) =>
+        {
+            calls++;
+            return Task.FromResult(Published("unreachable.glb", 1));
+        });
+        var registry = new CapabilityRegistry();
+        GbaClipExportOperations.RegisterBatch(registry, MeshOutputFormat.Glb, handler);
+
+        var result = await registry.ExecuteAsync<IReadOnlyList<GbaClipExportRequest>, GbaClipExportBatchResult>(
+            "model.export.gba-clips.glb", plan, cancellation.Token);
+
+        var failure = Assert.IsAssignableFrom<OperationCanceledException>(result.Failure);
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Empty(result.Results);
+        Assert.Null(result.InterruptedIndex);
+        Assert.Equal(plan, result.Items);
+        Assert.Equal(0, calls);
+        Assert.Equal(0, source.PrimaryReads);
+        Assert.Equal(0, source.CompanionReads);
+        Assert.False(source.Disposed);
+    }
+
     /// <summary>Equal filenames and repeated request references retain every ordered occurrence and its borrowed source.</summary>
     /// <returns>Completion after all selected occurrences have returned.</returns>
     [Fact]

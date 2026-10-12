@@ -39,7 +39,11 @@ public sealed class CapabilitiesCommandTests
                 "audio.convert.kvag", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
                 "audio.convert.seq", "audio.convert.smaf", "audio.convert.snd", "audio.convert.strm",
                 "audio.convert.swav", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
-                "audio.convert.zodiac-sfx", "audio.copy.wav", "bitmap.convert", "script.export", "script.export.batch",
+                "audio.convert.zodiac-sfx", "audio.copy.wav", "bitmap.convert",
+                "model.export.blend", "model.export.both", "model.export.gba-clip.blend",
+                "model.export.gba-clip.both", "model.export.gba-clip.glb", "model.export.gba-clips.blend",
+                "model.export.gba-clips.both", "model.export.gba-clips.glb", "model.export.glb",
+                "script.export", "script.export.batch",
                 "texture.extract.fnt", "texture.extract.gba-image", "texture.extract.gbc-images",
                 "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank",
                 "texture.extract.ngc-tex", "texture.extract.ps2-tex", "texture.extract.ps3-img", "texture.extract.psx",
@@ -103,6 +107,20 @@ public sealed class CapabilitiesCommandTests
                 "texture.extract.nds-texture-bank" => ["nds-texture-companions"],
                 _ => []
             };
+            Assert.Equal(dependencies, item.GetProperty("requiredDependencies").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+        }
+        var models = operations.Where(static item => item.GetProperty("id").GetString()!
+            .StartsWith("model.export.", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(9, models.Length);
+        foreach (var item in models)
+        {
+            var id = item.GetProperty("id").GetString()!;
+            Assert.Equal(["model"], item.GetProperty("mediaKinds").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+            Assert.Equal(["windows", "linux", "macos"], item.GetProperty("platforms").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+            string[] dependencies = id.EndsWith(".glb", StringComparison.Ordinal) ? [] : ["blender"];
             Assert.Equal(dependencies, item.GetProperty("requiredDependencies").EnumerateArray()
                 .Select(static value => value.GetString()).ToArray());
         }
