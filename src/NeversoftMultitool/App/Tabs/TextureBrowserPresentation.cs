@@ -34,7 +34,6 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     private ThumbnailLoader<IListEntry>? _loader;
     private ApplicationThumbnailCache? _cache;
     private LocalizationController? _localization;
-    private TextureBrowserTile? _focused;
     private bool _disposed;
     private Task? _disposal;
     private ScopedWindowWorkflowServices? _status;
@@ -57,7 +56,9 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         gallery.ViewMode = BrowserViewMode.List;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ConfigurePreviewFocus(() => _disposed || _filter.IsUpdating,
+            tile => tile is TextureBrowserTile texture && _tiles.ContainsKey(texture.Reference));
+        gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
@@ -73,7 +74,8 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
     /// <summary>Includes checked containers hidden by filtering or collapsed presentation.</summary>
     internal int CheckedCount => _checks?.Count ?? 0;
     /// <summary>Recognizes retained preview focus even when its native row is temporarily hidden.</summary>
-    internal bool IsFocused(IListEntry entry) => ReferenceEquals(_focused?.Reference, entry);
+    internal bool IsFocused(IListEntry entry) => _gallery.PreviewFocusedItem is TextureBrowserTile tile
+        && ReferenceEquals(tile.Reference, entry);
     /// <summary>Captures exact original containers once for the existing extraction operation.</summary>
     internal IReadOnlyList<PsxFileEntry> CaptureChecked() => _checks?.Capture() ?? [];
 
@@ -201,7 +203,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             return;
         }
         _filter.ReplaceItems(_parents.Select(GetTile));
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        _gallery.QueuePreviewFocusRestore();
     }
 
     /// <summary>Creates one visual adapter per original row and exposes checks only for whole-container extraction.</summary>
@@ -269,28 +271,18 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
             return;
         }
         _filter.SetFilter(_toolbar.Query, tile => _types.IsSelected(tile.Parent.Format.ToString()));
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        _gallery.QueuePreviewFocusRestore();
     }
 
-    /// <summary>Restores native selection without requesting the same preview again.</summary>
-    private void RestoreFocus()
+    /// <summary>Forwards one Shared-admitted focus change for the exact original texture occurrence.</summary>
+    /// <param name="sender">The shared gallery retaining hidden focus and suppressing repeat restoration.</param>
+    /// <param name="focused">The current tile admitted by this projection's existing update and membership rules.</param>
+    private void OnPreviewFocusChanged(object? sender, ThumbnailTile focused)
     {
-        if (!_disposed && _focused is not null && _filter.VisibleItems.Contains(_focused)
-            && _gallery.ItemsView.Items.Contains(_focused))
-        {
-            _gallery.ItemsView.SelectedItem = _focused;
-        }
-    }
-
-    /// <summary>Ignores transient deselection caused by filtering, sorting or switching layouts.</summary>
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
-    {
-        if (_disposed || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not TextureBrowserTile tile
-            || ReferenceEquals(tile, _focused) || !_tiles.ContainsKey(tile.Reference))
+        if (_disposed || focused is not TextureBrowserTile tile)
         {
             return;
         }
-        _focused = tile;
         PreviewRequested?.Invoke(this, tile.Reference);
     }
 
@@ -333,7 +325,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         }
         _source = null;
         _checks = null;
-        _focused = null;
+        _gallery.ClearPreviewFocus();
         _parents = [];
         _filter.ReplaceItems([]);
         _types.ReplaceOptions([]);
@@ -400,7 +392,7 @@ internal sealed class TextureBrowserPresentation : IAsyncDisposable
         if (!_disposed)
         {
             _disposed = true;
-            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;
