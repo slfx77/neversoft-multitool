@@ -62,6 +62,22 @@ public static class PsmfAudioExtractor
         return parsed ? audio.Metadata : null;
     }
 
+    /// <summary>Reads original PMF soundtrack metadata without materializing the complete movie.</summary>
+    /// <param name="source">The original asset retained by its caller through cursor or marked retirement.</param>
+    /// <param name="cancellationToken">Cancels source preparation and the existing strict demux scan.</param>
+    /// <returns>Original soundtrack metadata, a video-only result, or null for invalid or unsupported framing.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
+    /// <exception cref="IOException">Source access, snapshot preparation or cursor retirement fails.</exception>
+    /// <remarks>Seekable inputs skip video PES bodies. Forward-only inputs use Shared's bounded snapshot.
+    /// The existing ATRAC parser remains unchanged. Failed input retirement retains its known owner;
+    /// callers obtain it before releasing their original source lease.</remarks>
+    public static PsmfAudioProbeResult? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, input =>
+            TryRead(input, out var audio, out _, cancellationToken) ? audio.Metadata : null, cancellationToken);
+    }
+
     /// <summary>Extracts a PMF's ATRAC3+ soundtrack as PCM16 WAV.</summary>
     public static AudioConvertResult ConvertToWav(
         string inputPath, string outputDirectory, CancellationToken cancellationToken = default)

@@ -28,7 +28,7 @@ public class AudioFileEntry : BaseFileEntry, IListEntry
     public string RelativePath { get; init; } = "";
     public required long Size { get; init; }
 
-    /// <summary>Whether loose WAV/WMA admission resolved duration, including an explicitly unknown value.</summary>
+    /// <summary>Whether WAV/WMA or archived PMF admission resolved metadata, including an explicitly unknown duration.</summary>
     internal bool StandardMetadataPrepared { get; init; }
 
     internal IReadOnlyList<AudioCueSheetBinding> CueSheets { get; init; } = [];

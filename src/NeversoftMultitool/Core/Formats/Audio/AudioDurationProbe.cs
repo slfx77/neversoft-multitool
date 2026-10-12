@@ -37,9 +37,7 @@ public static class AudioDurationProbe
                 "XMA1" => LatePlatformAudio.ProbeXma1(data)?.DurationSeconds,
                 "SND" => Thug2PcSndDecoder.Probe(data)?.DurationSeconds,
                 "PSS" => PssAudioExtractor.Probe(data)?.DurationSeconds,
-                "PMF" => PsmfAudioExtractor.Probe(data) is { HasAudio: true } pmf
-                    ? pmf.DurationSeconds
-                    : null,
+                "PMF" => ProjectPmfDuration(PsmfAudioExtractor.Probe(data)),
                 "VID" => ProjectVidDuration(Vid1AudioExtractor.ProbeTracks(data)),
                 "SEQ" => ProbeSeq(data),
                 _ => null
@@ -61,6 +59,26 @@ public static class AudioDurationProbe
     public static double? ProbeVid(AssetSource source, CancellationToken cancellationToken = default)
     {
         return ProjectVidDuration(Vid1AudioExtractor.ProbeTracks(source, cancellationToken));
+    }
+
+    /// <summary>Projects the original nullable PMF soundtrack duration from an owned source cursor.</summary>
+    /// <param name="source">The borrowed original asset whose source lease remains held by the caller.</param>
+    /// <param name="cancellationToken">Cancels preparation and the unchanged strict PMF metadata parser.</param>
+    /// <returns>The original soundtrack duration, or null for malformed or video-only PMF input.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, preparation or inspection is canceled.</exception>
+    /// <exception cref="IOException">Source access, snapshot storage or owned-cursor retirement fails.</exception>
+    public static double? ProbePmf(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return ProjectPmfDuration(PsmfAudioExtractor.ProbeSource(source, cancellationToken));
+    }
+
+    /// <summary>Preserves one duration policy across explicit PMF bytes and source-backed browsing.</summary>
+    /// <param name="metadata">The original demux result, including a truthful video-only result.</param>
+    /// <returns>The soundtrack duration only when the original metadata declares audio.</returns>
+    private static double? ProjectPmfDuration(PsmfAudioProbeResult? metadata)
+    {
+        return metadata is { HasAudio: true } ? metadata.DurationSeconds : null;
     }
 
     /// <summary>Applies the same nullable longest-positive-duration policy to byte-based and source-based VID1 probes.</summary>

@@ -21,6 +21,173 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     /// <summary>PCM boundary and signed samples used to verify exact published WAV bytes.</summary>
     private static readonly short[] _sourcePcm = [short.MinValue, short.MaxValue, 123, -456];
 
+    /// <summary>Source metadata matches original byte probing while preserving truthful silent and malformed results.</summary>
+    /// <param name="forwardOnly">Whether a bounded Shared snapshot is necessary.</param>
+    /// <param name="kind">Zero selects audio, one selects video-only and two selects malformed input.</param>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public void SourceMetadataMatchesBytesWithoutReadingVideoPayload(bool forwardOnly, int kind)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var data = kind switch
+        {
+            0 => PsmfTestBuilder.Create(3, 568, splitPayload: true),
+            1 => PsmfTestBuilder.CreateVideoOnly(),
+            _ => "invalid"u8.ToArray()
+        };
+        var original = data.ToArray();
+        var expected = PsmfAudioExtractor.Probe(data, token);
+        using var seekable = new Vid1AudioStreamingInput(data, _videoPayloadOffsets) { RejectPayloads = true };
+        using var sequential = new EncodedVideoTestCursor(data);
+        using var source = new WavePassThroughTestSource("metadata.PMF", () => forwardOnly ? sequential : seekable);
+
+        var actual = PsmfAudioExtractor.ProbeSource(source, token);
+
+        Assert.Equal(expected, actual);
+        Assert.Equal(original, data);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        if (kind == 2)
+        {
+            Assert.Null(actual);
+        }
+        else
+        {
+            Assert.NotNull(actual);
+            Assert.Equal(kind == 0, actual.HasAudio);
+        }
+        if (forwardOnly)
+        {
+            Assert.Equal(data.Length, sequential.BytesRead);
+            Assert.InRange(sequential.MaximumRequestedBytes, 1, 64 * 1024);
+            Assert.Equal(0, sequential.MetadataReads);
+            Assert.False(sequential.CanRead);
+        }
+        else
+        {
+            Assert.Empty(seekable.TouchedPayloads);
+            Assert.True(seekable.IsDisposed);
+        }
+    }
+
+    /// <summary>Pre-canceled metadata never opens a PMF source or substitutes a different cancellation token.</summary>
+    /// <returns>Completion after original-token and zero-access assertions.</returns>
+    [Fact]
+    public async Task SourceMetadataPreCancellationHasNoAccess()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        using var source = new WavePassThroughTestSource("cancel.pmf",
+            () => throw new IOException("Canceled metadata must not open."));
+
+        var actual = Assert.Throws<OperationCanceledException>(() =>
+            PsmfAudioExtractor.ProbeSource(source, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Metadata source I/O remains primary when the same cursor also fails its first close attempt.</summary>
+    /// <returns>Completion after an explicit retry of the exact failed cursor.</returns>
+    [Fact]
+    public async Task SourceMetadataReadFailureRetainsIndependentCursorCleanup()
+    {
+        var readFailure = new IOException("Original PMF metadata read failed.");
+        var closeFailure = new IOException("Independent PMF cursor close failed.");
+        using var cursor = new AudioRetirementTestStream(PsmfTestBuilder.CreateVideoOnly())
+        {
+            ReadFailure = readFailure,
+            CloseFailure = closeFailure,
+            CloseFailuresRemaining = 1
+        };
+        using var source = new WavePassThroughTestSource("failed.pmf", () => cursor);
+
+        var actual = Assert.Throws<IOException>(() =>
+            PsmfAudioExtractor.ProbeSource(source, TestContext.Current.CancellationToken));
+
+        Assert.Same(readFailure, actual);
+        Assert.Same(closeFailure, actual.Data["AudioSourceInput.InputCleanupFailure"]);
+        Assert.False(cursor.Closed);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await retirement.DisposeAsync().AsTask();
+        Assert.True(cursor.Closed);
+        Assert.Equal(2, cursor.DisposeAttempts);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Completed PMF metadata retains a failed cursor before its outer source lease through retry and pending close.</summary>
+    /// <returns>Completion after controlled cursor drainage and ordered source-lease retirement.</returns>
+    [Fact]
+    public async Task SourceMetadataCursorRetiresBeforeBorrowedLease()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var order = new List<string>();
+        var cleanup = new IOException("PMF metadata cursor is still busy.");
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cursor = new AudioRetirementTestStream(PsmfTestBuilder.Create(2, 568))
+        {
+            CloseFailure = cleanup,
+            CloseFailuresRemaining = 2
+        };
+        cursor.BeforeClose = () =>
+        {
+            order.Add("cursor");
+            if (cursor.DisposeAttempts == 3)
+            {
+                started.TrySetResult();
+                completion.Task.GetAwaiter().GetResult();
+            }
+        };
+        using var source = new WavePassThroughTestSource("retained.pmf", () => cursor);
+        var lease = new AssetInputRetirementFixture("lease", order);
+
+        var actual = Assert.Throws<IOException>(() => PsmfAudioExtractor.ProbeSource(source, token));
+
+        Assert.Same(cleanup, actual);
+        var metadata = Assert.IsType<PsmfAudioProbeResult>(actual.Data["AudioSourceInput.OperationResult"]);
+        Assert.True(metadata.HasAudio);
+        Assert.Equal(2 * 2048 / 44_100.0, metadata.DurationSeconds);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(lease));
+        Task? pending = null;
+        try
+        {
+            Assert.Same(cleanup, await Assert.ThrowsAsync<IOException>(() => RetireAttemptAsync(owner)));
+            Assert.False(cursor.Closed);
+            Assert.Equal(0, lease.Attempts);
+            pending = Task.Run(async () => await RetireAttemptAsync(owner), CancellationToken.None);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.False(pending.IsCompleted);
+            Assert.False(cursor.Closed);
+            Assert.Equal(0, lease.Attempts);
+        }
+        finally
+        {
+            completion.TrySetResult();
+            await (pending ?? RetireAttemptAsync(owner)).WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+
+        Assert.True(cursor.Closed);
+        Assert.Equal(3, cursor.DisposeAttempts);
+        Assert.Equal(1, lease.Attempts);
+        Assert.Equal("lease", order[^1]);
+        Assert.Equal(4, order.Count);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
     /// <summary>Source-backed PMF preserves exact ATRAC frame bodies and PCM bytes without reading the whole movie.</summary>
     /// <param name="forwardOnly">Whether Shared must first capture a bounded, unknown-length source snapshot.</param>
     /// <returns>Completion after exact publication and source-retirement assertions.</returns>

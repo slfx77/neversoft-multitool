@@ -1,6 +1,7 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Audio;
 using NeversoftMultitool.Core.Formats.Archives;
+using NeversoftMultitool.Tests.Core.Formats.Video;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
@@ -11,6 +12,168 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks projection of actual failed input owners without releasing their borrowed source lease early.</summary>
 public sealed class AudioSourceRetirementTests
 {
+    /// <summary>A raw Stream already retained in an asynchronous list is not wrapped into a second disposal identity.</summary>
+    /// <returns>Completion after one initial failed close and exactly one successful retry before its borrowed lease.</returns>
+    [Fact]
+    public async Task ExecuteRetainsAsyncListCursorIdentityAcrossDuplicateStages()
+    {
+        var order = new List<string>();
+        var cleanup = new IOException("Original cursor's first close failed.");
+        using var cursor = new EncodedVideoTestCursor([7, 8, 9]) { FirstCleanupFailure = cleanup };
+        using var source = new WavePassThroughTestSource("deduplicated.adx", () => cursor);
+        var earlier = new AssetInputAsyncRetirementFixture("earlier", order);
+        var lease = new AssetInputRetirementFixture("lease", order);
+        IAsyncDisposable[] existing = [cursor, earlier];
+        var primary = new InvalidDataException("Original operation failure.");
+        primary.Data["AudioSourceInput.InputRetirement"] = existing;
+        primary.Data["AudioSourceInput.SnapshotRetirement"] = cursor;
+
+        var actual = Assert.Throws<InvalidDataException>(() => AudioSourceInput.Execute<int>(source, input =>
+        {
+            Assert.Equal(7, input.ReadByte());
+            throw primary;
+        }, TestContext.Current.CancellationToken));
+
+        Assert.Same(primary, actual);
+        Assert.Same(cleanup, actual.Data["AudioSourceInput.InputCleanupFailure"]);
+        Assert.Same(existing, actual.Data["AudioSourceInput.InputRetirement"]);
+        Assert.Equal(1, cursor.DisposalAttempts);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(lease));
+        await RetireOrdinaryAttemptAsync(owner);
+
+        Assert.Equal(2, cursor.DisposalAttempts);
+        Assert.False(cursor.CanRead);
+        Assert.Equal(1, earlier.Attempts);
+        Assert.Equal(1, lease.Attempts);
+        Assert.Equal("earlier", order[0]);
+        Assert.Equal("lease", order[1]);
+        Assert.Equal(2, order.Count);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Ordinary Execute cleanup retains the exact failed cursor and completed result before a borrowed lease.</summary>
+    /// <returns>Completion after one failed retry and successful ordered input retirement.</returns>
+    [Fact]
+    public async Task ExecuteCompletedResultRetainsCursorBeforeBorrowedLease()
+    {
+        var order = new List<string>();
+        var cleanup = new IOException("Completed operation cursor is still busy.");
+        using var cursor = new AudioRetirementTestStream([7, 8, 9])
+        {
+            CloseFailure = cleanup,
+            CloseFailuresRemaining = 2,
+            BeforeClose = () => order.Add("input")
+        };
+        using var source = new WavePassThroughTestSource("completed.adx", () => cursor);
+        var lease = new AssetInputRetirementFixture("lease", order);
+        var result = new object();
+
+        var actual = Assert.Throws<IOException>(() => AudioSourceInput.Execute(source, input =>
+        {
+            Assert.Equal(7, input.ReadByte());
+            return result;
+        }, TestContext.Current.CancellationToken));
+
+        Assert.Same(cleanup, actual);
+        Assert.Same(cursor, actual.Data["AudioSourceInput.InputRetirement"]);
+        Assert.Same(result, actual.Data["AudioSourceInput.OperationResult"]);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(lease));
+        Assert.Same(cleanup, await Assert.ThrowsAsync<IOException>(() => RetireOrdinaryAttemptAsync(owner)));
+        Assert.False(cursor.Closed);
+        Assert.Equal(0, lease.Attempts);
+        await RetireOrdinaryAttemptAsync(owner);
+
+        Assert.True(cursor.Closed);
+        Assert.Equal(3, cursor.DisposeAttempts);
+        Assert.Equal(1, lease.Attempts);
+        Assert.Equal("lease", order[^1]);
+        Assert.Equal(4, order.Count);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(actual));
+        Assert.Same(result, actual.Data["AudioSourceInput.OperationResult"]);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Execute appends failed cursor ownership without losing prior markers, cancellation or cleanup diagnostics.</summary>
+    /// <param name="asynchronous">Whether an earlier retained prerequisite supports only asynchronous retirement.</param>
+    /// <param name="canceled">Whether the unchanged primary is caller-token cancellation.</param>
+    /// <returns>Completion after deduplicated earlier ownership, failed cursor retry and eventual lease release.</returns>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ExecutePreservesExistingOwnersAndOriginalFailure(bool asynchronous, bool canceled)
+    {
+        var order = new List<string>();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var priorSync = new AssetInputRetirementFixture("prior", order);
+        var priorAsync = new AssetInputAsyncRetirementFixture("prior", order);
+        object prior = asynchronous ? priorAsync : priorSync;
+        Exception primary = canceled ? new OperationCanceledException(cancellation.Token)
+            : new InvalidDataException("Original operation failure.");
+        primary.Data["AudioSourceInput.InputRetirement"] = prior;
+        primary.Data["AudioSourceInput.SnapshotRetirement"] = prior;
+        var cleanup = new IOException("Independent operation cursor cleanup failed.");
+        using var cursor = new AudioRetirementTestStream([7, 8, 9])
+        {
+            CloseFailure = cleanup,
+            CloseFailuresRemaining = 2,
+            BeforeClose = () => order.Add("input")
+        };
+        using var source = new WavePassThroughTestSource("failed.adx", () => cursor);
+        var lease = new AssetInputRetirementFixture("lease", order);
+
+        var actual = Assert.ThrowsAny<Exception>(() => AudioSourceInput.Execute<int>(source, input =>
+        {
+            Assert.Equal(7, input.ReadByte());
+            if (canceled)
+            {
+                cancellation.Cancel();
+            }
+            throw primary;
+        }, cancellation.Token));
+
+        Assert.Same(primary, actual);
+        Assert.Same(cleanup, actual.Data["AudioSourceInput.InputCleanupFailure"]);
+        Assert.Same(prior, actual.Data["AudioSourceInput.SnapshotRetirement"]);
+        Assert.False(actual.Data.Contains("AudioSourceInput.OperationResult"));
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        await using var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(lease));
+        Assert.Same(cleanup, await Assert.ThrowsAsync<IOException>(() => RetireOrdinaryAttemptAsync(owner)));
+        Assert.False(cursor.Closed);
+        Assert.Equal(0, lease.Attempts);
+        await RetireOrdinaryAttemptAsync(owner);
+
+        Assert.True(cursor.Closed);
+        Assert.Equal(3, cursor.DisposeAttempts);
+        Assert.Equal(1, asynchronous ? priorAsync.Attempts : priorSync.Attempts);
+        Assert.Equal(1, lease.Attempts);
+        Assert.Equal("prior", order[1]);
+        Assert.Equal("lease", order[^1]);
+        Assert.Equal(5, order.Count);
+        Assert.Same(retirement, AudioSourceInput.GetRetirement(actual));
+        Assert.Same(primary, actual);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        if (canceled)
+        {
+            Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(actual).CancellationToken);
+        }
+    }
+
+    /// <summary>Consumes one fresh Task-backed disposal wrapper per explicit retry of the same existing owner.</summary>
+    /// <param name="owner">The ordered owner whose earlier failed attempt has already completed.</param>
+    /// <returns>The task for this one attempt; no ValueTask instance is reused.</returns>
+    private static Task RetireOrdinaryAttemptAsync(MediaInputOwner owner) => owner.DisposeAsync().AsTask();
+
     private static readonly string[] FailedCloseOrder = ["input", "input"];
     private static readonly string[] SuccessfulCloseOrder = ["input", "input", "input", "lease"];
     private static readonly string[] CaptureRetirementOrder = ["input", "input", "input", "temporary"];
