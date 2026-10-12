@@ -1,18 +1,15 @@
 # Neversoft common-workflow handoff
 
-**Current source and next work (October 11):** The central
+**Current source and next work (October 12):** The central
 [current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
-identifies exact application commits, Shared pins and qualified inputs. The earlier
-common pass includes GBA GUI/CLI clip processing, staged Viewer publication,
-Hash Reviewer layout and live window progress. Models/Levels retain confirmed
-per-writer output paths after later failure/cancellation while preserving CLI
-behavior and complete-item counts. Thirty-seven focused checks pass, including
-ten new cases and nine zero-issue Khronos validations; one original configured-
-Blender smoke is unrun. Affected portable and Windows builds pass without new
-changed-file findings. See the central receipt for exact sources and initial repairs.
-This is implementation and consumer integration, not full native acceptance or
-release readiness. Seven Explore panes, three independent tools and Settings
-retain their existing owners; there is no missing generic Files destination.
+records the exact consumer checkpoint and Shared `49beb855`. Strict ordinary
+static DDM now uses the Shared Blender implementation. Source-exact saved-file
+checks and all 168 distinct affected checks pass; the legacy alpha heuristic is
+recorded separately as a compatibility repair. Actual portable/Windows builds
+have no scoped findings, and both CLI payloads preserve all 63 descriptors/help.
+Native GUI interaction, renderer/animation parity and release readiness remain
+open. The six milestones and TB1-TB6 are still active; specialized game paths
+remain until their corresponding parity passes.
 
 **Model/GBA registration and Viewer publication (October 11):** Models/Levels,
 animated Blender and common CLI exports invoke the same registered GLB/Blender/
@@ -60,7 +57,7 @@ recorded in [the receipt](../../Multitool.Shared/docs/validation/nmt-blender-lif
 Native picker, replacement, cancellation, failed-cleanup retry and language/focus
 acceptance remain open. No GUI interaction or release readiness is claimed.
 
-**Static DDM shared writer candidate (October 12):** The default application Blender
+**Static DDM shared writer adoption (October 12):** The default application Blender
 exporter now adapts strictly admitted ordinary, opaque, unlit DDM into Shared's
 versioned writer, package and importer. Explicit capability refusal retains the
 specialized exporter; processing failures never select a fallback. Placed PSX
@@ -79,16 +76,18 @@ Actual Windows standalone-source CLI export produces an 876,848-byte GLB and
 2,805,257-byte Blender file. The temporary original DDM/DDX fixture pair is removed;
 the original corpus and earlier placed CLI export remain unchanged. Saved-file
 source geometry, normals, UV/color, hierarchy, material bindings and original PNG
-bytes/RGBA checks pass; the corrected legacy compatibility oracle compiled with no scoped findings.
-Its final two saved-file checks stopped before Blender admission at about
-590 MiB free physical RAM (the required floor is 1 GiB). These checks remain
-unqualified; their environmental failures are preserved.
+bytes/RGBA checks pass; both configured saved-file checks now pass. The initial physical-memory
+admission failure remains recorded alongside its passing retry. All 77 Shared
+and 91 NMT affected cases pass without skips; 31 are new. Portable312/0,
+tests620/0 and Windows332/0 have no scoped findings. Existing global debt remains.
 
 **Deliberate compatibility repair:** Shared retains the authored opaque texture
 alpha. The legacy helper incorrectly applied its PS2 luminance-transparency
 heuristic solely because DDM metadata existed. For the measured first boombox
 texture, all 524,288 RGB pixels are exact; 520,926 alpha values changed in the
-legacy output, with maximum byte difference 255. Current output is checked against
+legacy output, with maximum byte difference 255. Every RGB byte remains exact; each legacy alpha
+deviation follows its explicit BT.601 rule within one byte of generated-PNG
+quantization. Current output is checked against
 the complete original RGBA. Legacy comparison separately requires exact RGB and
 accounts for every generated-alpha deviation using the documented heuristic.
 This establishes prepared-source policy, not original-game framebuffer parity.
@@ -98,6 +97,7 @@ is static Blender evidence, separate from native preview and animation acceptanc
 Desktop diagnostics keyboard/resize/theme/localization, original-game rendering,
 advanced formats and global/platform/release work remain open. ImageSharp stays
 at 3.1.12; no upgrade or license key was introduced.
+[Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-static-ddm-blender-20261011.json).
 
 **Archive, texture and bitmap registration (October 11):** Existing GUI/CLI
 callers now invoke 17 archive, 15 texture and one bitmap executable registration
