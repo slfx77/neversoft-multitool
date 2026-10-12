@@ -55,14 +55,15 @@ internal static class ScriptAssetParser
     /// <returns>The parsed script after its input cursor and any forward-input snapshot retire.</returns>
     public static QbFile ParseQb(AssetSource source) => ParseQb(source, CancellationToken.None);
 
-    /// <summary>Parses classic QB through bounded reads, retaining the sectioned parser's buffered fallback.</summary>
+    /// <summary>Parses classic and sectioned QB through bounded original-source reads.</summary>
     /// <param name="source">The input whose surrounding asset lease remains borrowed through parsing.</param>
-    /// <param name="cancellationToken">Cancels opening, forward-input staging and classic token reads.</param>
+    /// <param name="cancellationToken">Cancels opening, forward-input staging and encoded token/value reads.</param>
     /// <returns>The original token graph, items, local names and script entry identity.</returns>
     /// <remarks>
     /// Forward-only input uses Shared's delete-on-close seekable snapshot with a 64 KiB copy buffer.
-    /// Classic token reads use a bounded window; recognized token graphs and sectioned QB still allocate
-    /// according to their content. Byte-only sources retain their existing OpenRead fallback.
+    /// Classic tokens use a bounded window; sectioned values use borrowed ranges after complete encoded-input
+    /// validation. Recognized token graphs, strings and actual script bodies allocate according to their
+    /// content. Byte-only sources retain their existing OpenRead fallback.
     /// The opened cursor is owned here; the source and its lease are never disposed.
     /// </remarks>
     /// <exception cref="OperationCanceledException">The original processing token is canceled.</exception>
