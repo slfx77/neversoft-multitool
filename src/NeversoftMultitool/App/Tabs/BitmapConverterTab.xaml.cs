@@ -24,7 +24,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private readonly BitmapBrowserPresentation _browser;
     private readonly ExclusiveWorkflowOperation _conversion;
     private readonly List<IAsyncDisposable> _retired = [];
-    private readonly List<MediaInputLease> _failedJobLeases = [];
+    private readonly List<IAsyncDisposable> _failedJobOwners = [];
     private ExploreSourceLifetime? _source;
     private LatestOnlyJob? _preview;
     private CancellationTokenSource? _scanCts;
@@ -223,7 +223,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             try { await owner.DisposeAsync(); _retired.Remove(owner); }
             catch (Exception error) { failures.Add(error); }
         }
-        try { await RetireFailedJobLeasesAsync(); }
+        try { await RetireFailedJobOwnersAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0)
         {
@@ -637,9 +637,21 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         var plans = BitmapOutputPathPlanner.Plan(_files.Select(entry => entry.Source.DisplayName).ToArray(), _inputDir);
         var paths = _files.Select((entry, index) => (entry, plans[index].RelativePngPath))
             .ToDictionary(item => item.entry, item => item.RelativePngPath);
+        List<IAsyncDisposable> failedInputs = [];
+        var retainedInputs = new HashSet<IAsyncDisposable>(ReferenceEqualityComparer.Instance);
+        Action<IAsyncDisposable> retainInput = owner =>
+        {
+            if (retainedInputs.Add(owner))
+            {
+                failedInputs.Add(owner);
+            }
+        };
         var requests = entries.Select(entry => new BitmapConversionRequest(entry.Source, entry.EffectiveWidth,
-            Path.Combine(_outputDir, paths[entry]))).ToArray();
-        await RetireFailedJobLeasesAsync();
+            Path.Combine(_outputDir, paths[entry]))
+        {
+            RetainCancellationRetirement = retainInput
+        }).ToArray();
+        await RetireFailedJobOwnersAsync();
         if (!IsCurrent(source) || !_sourceReady)
         {
             return;
@@ -695,10 +707,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                         entries[item.Index].ConversionError = item.Result.ErrorMessage ?? "";
                     });
                 });
-            // Transfer only this admitted child lease, never the source owner. The returned result
-            // retains the same handle if its one release attempt fails; navigation does not cancel it.
-            var execution = presenter.RunAsync(request, inputOwner: lease, cancellationToken: token);
-            lease = null;
+            // This action retains the original child lease until worker and presentation drain.
+            // Failed bitmap inputs must retire before that lease, including canceled unobserved items.
+            var execution = presenter.RunAsync(request, cancellationToken: token);
             if (!CanPresentExport(source, generation))
             {
                 // Row/setup notifications can replace the source before native job admission.
@@ -709,27 +720,51 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
                 catch (Exception error) { presentationFailures.Add(error); }
             }
             var presented = await execution;
-            if (presented.Operation.FailedInputOwner is MediaInputLease failedLease)
+            foreach (var item in presented.Operation.Results)
             {
-                _failedJobLeases.Add(failedLease);
+                if (item.Result.InputRetirement is { } retirement)
+                {
+                    retainInput(retirement);
+                }
+            }
+            if (presented.Operation.ExecutionFailure is { } executionFailure &&
+                BitmapConversion.GetRetirement(executionFailure) is { } failedInput)
+            {
+                retainInput(failedInput);
             }
             canceled = presented.Operation.Outcome == OperationJobOutcome.Canceled;
             // Keep retirement/observer failures outside the cooperative-cancellation catch below.
             operationFailure = GetExportFailure(presented, token.IsCancellationRequested);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { /* Completed outputs remain valid. */ }
-        catch (Exception error) { operationFailure = error; }
+        catch (Exception error)
+        {
+            if (BitmapConversion.GetRetirement(error) is { } retirement)
+            {
+                retainInput(retirement);
+            }
+            operationFailure = error;
+        }
         finally
         {
             _conversionCts = null;
             if (lease is not null)
             {
-                // Admission failed before Shared accepted ownership. Keep local cleanup retryable.
-                try { await lease.DisposeAsync(); }
-                catch (Exception error)
+                // Only the sequential worker wrote the collector before execution drained. An
+                // already-failed input remains ahead of the original source for explicit retry.
+                var owner = new MediaInputOwner([.. failedInputs, lease]);
+                if (failedInputs.Count > 0)
                 {
-                    _failedJobLeases.Add(lease);
-                    operationFailure = operationFailure is null ? error : new AggregateException(operationFailure, error);
+                    _failedJobOwners.Add(owner);
+                }
+                else
+                {
+                    try { await owner.DisposeAsync(); }
+                    catch (Exception error)
+                    {
+                        _failedJobOwners.Add(owner);
+                        operationFailure = operationFailure is null ? error : new AggregateException(operationFailure, error);
+                    }
                 }
             }
             try
@@ -762,7 +797,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     }
 
     /// <summary>Preserves Bitmap's original execution-then-release failure policy while observing native failures.</summary>
-    /// <param name="presentation">The result after Shared has attempted the admitted lease release once.</param>
+    /// <param name="presentation">The result after the admitted worker and native presentation have drained.</param>
     /// <param name="cancellationRequested">The existing caller token state used by Bitmap's cancellation policy.</param>
     /// <returns>The retained original failure or aggregate, or null for a successful/cooperatively canceled job.</returns>
     private static Exception? GetExportFailure(
@@ -836,13 +871,13 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     /// <summary>Cancels the active conversion independently of browser navigation.</summary>
     private void CancelButton_Click(object sender, RoutedEventArgs args) => _conversionCts?.Cancel();
 
-    /// <summary>Retries failed input cleanup without losing the original lease handle.</summary>
-    private async Task RetireFailedJobLeasesAsync()
+    /// <summary>Retries failed inputs before releasing their retained original source leases.</summary>
+    private async Task RetireFailedJobOwnersAsync()
     {
         List<Exception> failures = [];
-        foreach (var lease in _failedJobLeases.ToArray())
+        foreach (var owner in _failedJobOwners.ToArray())
         {
-            try { await lease.DisposeAsync(); _failedJobLeases.Remove(lease); }
+            try { await owner.DisposeAsync(); _failedJobOwners.Remove(owner); }
             catch (Exception error) { failures.Add(error); }
         }
         if (failures.Count > 0)
@@ -906,7 +941,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             }
         }
         catch (Exception error) { failures.Add(error); }
-        try { await RetireFailedJobLeasesAsync(); }
+        try { await RetireFailedJobOwnersAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await _browser.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }

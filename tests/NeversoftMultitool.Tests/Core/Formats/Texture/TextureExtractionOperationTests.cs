@@ -5,8 +5,10 @@ using NeversoftMultitool.Core.Formats.Texture;
 using NeversoftMultitool.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Ngc;
 using NeversoftMultitool.Tests.Core.Formats.Texture.Psx;
+using NeversoftMultitool.Tests.Core.Formats.Video;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Texture;
 
@@ -15,6 +17,9 @@ public sealed class TextureExtractionOperationTests : IDisposable
 {
     private readonly string _outputRoot;
     private readonly string _directory;
+
+    /// <summary>The exact RGB565 samples emitted by the registered synthetic PSX rectangle.</summary>
+    private static readonly ushort[] _registeredPsxPixels = [0xF800, 0x07E0];
 
     /// <summary>Creates a bounded synthetic fixture directory under the current checkout's TestOutput folder.</summary>
     public TextureExtractionOperationTests()
@@ -33,6 +38,146 @@ public sealed class TextureExtractionOperationTests : IDisposable
         _outputRoot = Path.Combine(repository.FullName, "TestOutput");
         _directory = Path.Combine(_outputRoot, "texture-operation-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
+    }
+
+    /// <summary>The registered image executable preserves the selected archive occurrence, folder options, pixels and borrowed owner.</summary>
+    /// <param name="createSubdirectories">Whether the original nested relative path belongs in the output.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredImagePreservesOccurrencePixelsAndBorrowedOwner(bool createSubdirectories)
+    {
+        var archivePath = Path.Combine(_directory, "bundle.zip");
+        var output = Path.Combine(_directory, "registered");
+        var first = CreatePng(new Rgba32(255, 0, 0, 255));
+        var color = new Rgba32(0, 255, 0, 128);
+        var selected = CreatePng(color);
+        using (var stream = File.Create(archivePath))
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+        {
+            foreach (var bytes in new[] { first, selected })
+            {
+                await using var payload = await archive.CreateEntry("textures/same.png", CompressionLevel.NoCompression)
+                    .OpenAsync(TestContext.Current.CancellationToken);
+                await payload.WriteAsync(bytes.AsMemory(), TestContext.Current.CancellationToken);
+            }
+        }
+        var original = await File.ReadAllBytesAsync(archivePath, TestContext.Current.CancellationToken);
+        var backend = ArchiveAssetBackend.TryOpenIncludingZip(archivePath);
+        Assert.NotNull(backend);
+        using var owner = backend.FileSystem;
+        var source = new ArchiveAssetSource(backend, backend.Entries[1]);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var descriptor = registry.Find("texture.extract.standard-image");
+        Assert.NotNull(descriptor);
+        Assert.Empty(descriptor.RequiredDependencies);
+        var request = new TextureExtractionRequest(source, "same.png", "bundle.zip::textures/same.png",
+            TextureFileFormat.StandardImage, output, createSubdirectories, false, false);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            descriptor.Id, request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.TexturesWritten);
+        var destination = createSubdirectories
+            ? Path.Combine(output, "bundle.zip", "textures", "same.png")
+            : Path.Combine(output, "same.png");
+        using var image = await Image.LoadAsync<Rgba32>(destination, TestContext.Current.CancellationToken);
+        Assert.Equal(color, image[0, 0]);
+        Assert.Equal(selected, source.ReadBytes());
+        Assert.Equal(first, backend.ReadEntryBytes(backend.Entries[0]));
+        Assert.Equal(original, await File.ReadAllBytesAsync(archivePath, TestContext.Current.CancellationToken));
+
+        var repeated = TextureExtractionOperations.Execute(request, TestContext.Current.CancellationToken);
+        Assert.True(repeated.Success, repeated.ErrorMessage);
+        Assert.True(repeated.Skipped);
+        Assert.Equal(0, repeated.TexturesWritten);
+        Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>The image registration rejects another texture interpretation before reading or disposing its borrowed source.</summary>
+    /// <param name="canceled">Whether caller cancellation must precede the foreign-format rejection.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredImageRejectsForeignFormatBeforeSourceAccess(bool canceled)
+    {
+        var output = Path.Combine(_directory, "registered");
+        using var source = new VideoConversionTestSource(null);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(source, "missing.psx", "missing.psx", TextureFileFormat.Psx,
+            output, true, true, true);
+        var token = canceled ? new CancellationToken(true) : TestContext.Current.CancellationToken;
+
+        if (canceled)
+        {
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.standard-image", request, token));
+            Assert.Equal(token, error.CancellationToken);
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+                registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>("texture.extract.standard-image", request, token));
+            Assert.Equal("request", error.ParamName);
+        }
+
+        Assert.Equal(0, source.Reads);
+        Assert.Equal(0, source.Disposals);
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>The PSX executable forwards stream, DDS and mip options while preserving decoded pixels and original source bytes.</summary>
+    [Fact]
+    public async Task RegisteredPsxPreservesFileStreamAndDdsOptions()
+    {
+        var original = CreateRectanglePsx();
+        var input = Path.Combine(_directory, "model.psx");
+        var output = Path.Combine(_directory, "registered");
+        await File.WriteAllBytesAsync(input, original, TestContext.Current.CancellationToken);
+        var registry = new CapabilityRegistry();
+        TextureExtractionOperations.Register(registry);
+        var request = new TextureExtractionRequest(new FileSystemAssetSource(input), "model.psx", "model.psx",
+            TextureFileFormat.Psx, output, true, true, true, UseFileStream: true);
+
+        var result = await registry.ExecuteAsync<TextureExtractionRequest, TextureExtractionResult>(
+            "texture.extract.psx", request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.TotalTextures);
+        Assert.Equal(1, result.TexturesWritten);
+        var pngPath = Path.Combine(output, "model", "model_0000002C.png");
+        var ddsPath = Path.ChangeExtension(pngPath, ".dds");
+        using var image = await Image.LoadAsync<Rgba32>(pngPath, TestContext.Current.CancellationToken);
+        Assert.Equal((1, 2), (image.Width, image.Height));
+        Assert.Equal(new Rgba32(255, 0, 0, 255), image[0, 0]);
+        Assert.Equal(new Rgba32(0, 255, 0, 255), image[0, 1]);
+        var surface = DdsTestReader.ReadMainSurface(ddsPath);
+        Assert.Equal(_registeredPsxPixels, surface.Pixels);
+        Assert.False(File.Exists(Path.Combine(output, "model", "model_0000002C_mips.png")));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Conditional next-generation requests preserve the original source-read failure instead of becoming an unsupported registration.</summary>
+    [Fact]
+    public void ConditionalNextGenRetainsLegacyMissingInputFailure()
+    {
+        var input = Path.Combine(_directory, "missing.tex.xen");
+        var output = Path.Combine(_directory, "registered");
+        var request = new TextureExtractionRequest(new FileSystemAssetSource(input), "missing.tex.xen",
+            "missing.tex.xen", TextureFileFormat.NextGenTex, output, true, false, false);
+        var original = Assert.Throws<FileNotFoundException>(() =>
+            TextureExtractionOperation.Execute(request, TestContext.Current.CancellationToken));
+
+        var actual = Assert.Throws<FileNotFoundException>(() =>
+            TextureExtractionOperations.Execute(request, TestContext.Current.CancellationToken));
+
+        Assert.Equal(original.FileName, actual.FileName);
+        Assert.Equal(original.Message, actual.Message);
+        Assert.False(Directory.Exists(output));
     }
 
     /// <summary>Standard images preserve the requested folder policy and skip prior output without changing either file.</summary>

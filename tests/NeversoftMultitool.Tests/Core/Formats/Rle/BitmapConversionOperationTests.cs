@@ -1,14 +1,184 @@
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.Rle;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Media;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Rle;
 
 /// <summary>Verifies bitmap adapter failures and cancellation through the shared sequential batch operation.</summary>
 public sealed class BitmapConversionOperationTests
 {
+    /// <summary>The production registration retains scalar dimensions, output pixels and borrowed source access.</summary>
+    /// <returns>Completion after the registered converter writes and validates one bounded synthetic bitmap.</returns>
+    [Fact]
+    public async Task Registry_ConvertsOriginalSourceAndReportsScalarDimensions()
+    {
+        using var scratch = new ScratchDirectory();
+        var source = new ObservedSource("original.bmr", BuildBmr());
+        var output = Path.Combine(scratch.Path, "planned.png");
+        var registry = new CapabilityRegistry();
+        BitmapConversionOperations.Register(registry);
+
+        var result = await registry.ExecuteAsync<BitmapConversionRequest, BitmapConversionOutcome>(
+            BitmapConversionOperations.ConvertId, new BitmapConversionRequest(source, 1, output),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal((1, 1, 1), (result.Width, result.Height, result.LevelsWritten));
+        Assert.False(result.WidthAutoDetected);
+        Assert.Null(result.InputRetirement);
+        Assert.Equal(1, source.OpenCount);
+        Assert.Equal(TestContext.Current.CancellationToken, source.OpenToken);
+        using var image = await Image.LoadAsync<Rgb24>(output, TestContext.Current.CancellationToken);
+        Assert.Equal(new Rgb24(248, 0, 0), image[0, 0]);
+    }
+
+    /// <summary>The same registration preserves recoverable GUI input errors and original strict CLI exceptions.</summary>
+    /// <returns>Completion after both explicit caller policies have left the destination untouched.</returns>
+    [Fact]
+    public async Task Registry_ExplicitFailurePolicyPreservesOriginalIoException()
+    {
+        using var scratch = new ScratchDirectory();
+        var expected = new IOException("Original missing bitmap input.");
+        using var source = new WavePassThroughTestSource("missing.png", () => throw expected);
+        var output = Path.Combine(scratch.Path, "not-created", "missing.png");
+        var request = new BitmapConversionRequest(source, null, output);
+
+        var recovered = await BitmapConversionOperations.ExecuteAsync(request, TestContext.Current.CancellationToken);
+        var actual = await Assert.ThrowsAsync<IOException>(() => BitmapConversionOperations.ExecuteAsync(
+            request with { FailurePolicy = BitmapConversionFailurePolicy.Propagate },
+            TestContext.Current.CancellationToken));
+
+        Assert.False(recovered.Success);
+        Assert.Equal(expected.Message, recovered.ErrorMessage);
+        Assert.Null(recovered.InputRetirement);
+        Assert.Same(expected, actual);
+        Assert.Equal(2, source.Opens);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+    }
+
+    /// <summary>A recoverable marked failure retains its actual input owner ahead of the original source lease.</summary>
+    /// <returns>Completion after a failed retirement attempt and an explicit ordered retry.</returns>
+    [Fact]
+    public async Task Registry_RecoveredFailureRetainsOrderedRetryBeforeSourceRelease()
+    {
+        using var scratch = new ScratchDirectory();
+        List<string> order = [];
+        var pending = new AssetInputRetirementFixture("snapshot", order, failures: 1);
+        var sourceLease = new AssetInputAsyncRetirementFixture("source", order);
+        var expected = new IOException("Original bitmap preparation failure.");
+        expected.Data["SeekableInputSnapshot.InputRetirement"] = pending;
+        using var source = new WavePassThroughTestSource("broken.png", () => throw expected);
+        var output = Path.Combine(scratch.Path, "not-created", "broken.png");
+
+        var result = await BitmapConversionOperations.ExecuteAsync(new BitmapConversionRequest(source, null, output),
+            TestContext.Current.CancellationToken);
+        var input = Assert.IsAssignableFrom<IAsyncDisposable>(result.InputRetirement);
+        Assert.Same(input, BitmapConversion.GetRetirement(expected));
+        await using var owner = new MediaInputOwner(input, sourceLease);
+        var cleanup = await Assert.ThrowsAsync<IOException>(() => owner.DisposeAsync().AsTask());
+
+        Assert.Same(pending.Failure, cleanup);
+        Assert.False(result.Success);
+        Assert.Equal(expected.Message, result.ErrorMessage);
+        Assert.Equal(["snapshot"], order);
+        Assert.Equal(0, sourceLease.SuccessfulDisposals);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+
+        await owner.DisposeAsync();
+        await owner.DisposeAsync();
+        Assert.Equal(["snapshot", "snapshot", "source"], order);
+        Assert.Equal(1, pending.SuccessfulDisposals);
+        Assert.Equal(1, sourceLease.SuccessfulDisposals);
+    }
+
+    /// <summary>Marked cooperative cancellation survives the owning job's dropped exception and retains input before source.</summary>
+    /// <returns>Completion after cancellation accounting and explicit ordered retirement retry.</returns>
+    [Fact]
+    public async Task OwningJob_CancellationCapturesMarkedInputBeforeItsExceptionIsConsumed()
+    {
+        using var scratch = new ScratchDirectory();
+        List<string> order = [];
+        var pending = new AssetInputRetirementFixture("snapshot", order, failures: 1);
+        var sourceLease = new AssetInputAsyncRetirementFixture("source", order);
+        var primary = new IOException("Original bitmap read failed while cancellation was requested.");
+        primary.Data["SeekableInputSnapshot.InputRetirement"] = pending;
+        await using var job = new OwnedSequentialJob<BitmapConversionRequest, BitmapConversionOutcome>(
+            new BitmapConversionOperation());
+        using var source = new WavePassThroughTestSource("cancel.png", () =>
+        {
+            job.Cancel();
+            throw primary;
+        });
+        var collected = new HashSet<IAsyncDisposable>(ReferenceEqualityComparer.Instance);
+        var request = new BitmapConversionRequest(source, null, Path.Combine(scratch.Path, "not-created", "cancel.png"))
+        {
+            RetainCancellationRetirement = owner => collected.Add(owner)
+        };
+
+        var result = await job.RunAsync(
+            new SequentialOperationRequest<BitmapConversionRequest, BitmapConversionOutcome>([request]),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(OperationJobOutcome.Canceled, result.Outcome);
+        Assert.Empty(result.Results);
+        Assert.Null(result.ExecutionFailure);
+        var input = Assert.Single(collected);
+        Assert.Same(input, BitmapConversion.GetRetirement(primary));
+        Assert.Equal(0, pending.Attempts);
+        Assert.Equal(0, sourceLease.Attempts);
+        await using var owner = new MediaInputOwner(input, sourceLease);
+        Assert.Same(pending.Failure, await Assert.ThrowsAsync<IOException>(() => owner.DisposeAsync().AsTask()));
+        Assert.Equal(0, sourceLease.SuccessfulDisposals);
+        await owner.DisposeAsync();
+        await owner.DisposeAsync();
+        Assert.Equal(["snapshot", "snapshot", "source"], order);
+        Assert.Equal(1, sourceLease.SuccessfulDisposals);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>The direct registration preserves a marked cancellation's original identity, token and owner.</summary>
+    /// <returns>Completion after the captured input is explicitly retired without creating output.</returns>
+    [Fact]
+    public async Task Registry_MarkedCancellationKeepsOriginalExceptionAndRetirement()
+    {
+        using var scratch = new ScratchDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        List<string> order = [];
+        var pending = new AssetInputRetirementFixture("snapshot", order);
+        var expected = new OperationCanceledException(cancellation.Token);
+        expected.Data["SeekableInputSnapshot.InputRetirement"] = pending;
+        using var source = new WavePassThroughTestSource("cancel.png", () =>
+        {
+            cancellation.Cancel();
+            throw expected;
+        });
+        IAsyncDisposable? retained = null;
+        var output = Path.Combine(scratch.Path, "not-created", "cancel.png");
+        var request = new BitmapConversionRequest(source, null, output)
+        {
+            RetainCancellationRetirement = owner => retained = owner
+        };
+
+        var actual = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            BitmapConversionOperations.ExecuteAsync(request, cancellation.Token));
+
+        Assert.Same(expected, actual);
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        var owner = Assert.IsAssignableFrom<IAsyncDisposable>(retained);
+        Assert.Same(owner, BitmapConversion.GetRetirement(actual));
+        Assert.Same(pending, actual.Data["SeekableInputSnapshot.InputRetirement"]);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        Assert.False(source.Disposed);
+        await owner.DisposeAsync();
+        Assert.Equal(["snapshot"], order);
+    }
+
     /// <summary>Decode and source-read failures remain per-item outcomes, allowing a later valid bitmap to be written.</summary>
     [Fact]
     public async Task Batch_DecodeAndReadFailures_ContinueToValidOutput()

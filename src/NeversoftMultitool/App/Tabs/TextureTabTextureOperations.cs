@@ -240,7 +240,7 @@ internal static class TextureTabTextureOperations
         bool writeMipAtlas,
         CancellationToken cancellationToken = default)
     {
-        var result = TextureExtractionOperation.Execute(new TextureExtractionRequest(
+        var result = TextureExtractionOperations.Execute(new TextureExtractionRequest(
             entry.Source, entry.FileName, entry.RelativePath, entry.Format, outputDir,
             createSubDirs, writeDds, writeMipAtlas), cancellationToken);
         return (result.TotalTextures, result.TexturesWritten, result.Skipped, result.Success);

@@ -14,6 +14,39 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+**Archive, texture and bitmap registration (October 11):** Existing GUI/CLI
+callers now invoke 17 archive, 15 texture and one bitmap executable registration
+through Shared's registry. Format admission retains exact requests, progress,
+options, counts, source/companion ownership and worker boundaries. Conditional
+PAK/disc/NextGen routes keep their original dispatcher. Bitmap CLI reporting keeps
+dimensions, automatic-width and mip counts, with original fail-stop exceptions.
+GUI expected failures retain successful outputs and continue.
+
+Bitmap failure normalization now carries retryable cleanup owners. A job-local
+cancellation observer and terminal results preserve owners even when Shared
+consumes cooperative cancellation or skips a completion callback. The native
+pane drains workers and presentation before retaining failed inputs ahead of its
+original source lease; explicit retry remains available. Embedded CLI commands
+keep failed retirement in their own command lifetime, without a static singleton.
+
+109 focused checks and the separately enabled original real-game TIFF regression
+pass; 21 cases are new. Initial portable S6966 in a ZIP fixture and Windows S1854
+on an unused assignment were repaired by narrow successor builds. Final tests
+and Windows compilation have no scoped findings; existing warning debt remains.
+Both actual no-GUI payloads preserve all21 preceding descriptors and help, with
+54 executable entries. Actual bitmap/archive smoke outputs pass. Post-build
+WinUI review and final source binding are recorded in the central receipt. Exact Shared `d9f9aec5` stays unchanged.
+Native export/replacement/cleanup interaction, conditional registration, existing
+buffering and broader quality/fidelity/platform/release gates remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-extraction-bitmap-registry-20261011.json).
+
+**Next implementation:** Register the unchanged Models/Levels writer and GBA
+clip handlers at their existing common GUI/CLI boundaries, preserving per-job
+controllers, document/rig/source ownership, dual-output publication receipts and
+CLI contracts. Non-GBA animated GUI GLB publication still writes the existing
+Viewer payload directly; move that publication to the retained staged-output path
+without substituting interchange conversion. Advanced fidelity remains separate.
+
 **Managed audio registration (October 11):** 17 existing managed format families
 and companion-dependent SEQ now have executable registrations through one
 format-admission adapter and the unchanged audio handler. WAV is explicitly a
