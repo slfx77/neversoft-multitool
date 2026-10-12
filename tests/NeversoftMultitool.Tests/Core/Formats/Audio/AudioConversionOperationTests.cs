@@ -8,6 +8,63 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks actual common conversion against synthetic rates, retained bytes, companions and cancellation.</summary>
 public sealed class AudioConversionOperationTests
 {
+    /// <summary>Unprepared late-platform dispatch probes one original occurrence without falling back to a complete byte array.</summary>
+    /// <param name="asynchronous">Whether the asynchronous handler or existing synchronous dispatcher is used.</param>
+    /// <returns>Completion after strict unsupported-content and borrowed-owner assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LatePlatformSourceDispatchKeepsStrictGateAndBorrowedSource(bool asynchronous)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var cursor = new LatePlatformAudioTestStream("foreign"u8.ToArray());
+        using var source = new LatePlatformAudioTestSource("voice.wav.ps3", () => cursor);
+        var request = new AudioConversionRequest(source, source.EntryName, "PS3 FSB3", directory.Path, "renamed");
+        var token = TestContext.Current.CancellationToken;
+
+        var result = asynchronous ? await new AudioConversionOperation().ExecuteAsync(request, token)
+            : AudioConversionOperations.Execute(request, token);
+
+        Assert.True(result.Skipped);
+        Assert.Equal("Not an exact supported .wav.ps3/.wav.xen audio payload", result.ErrorMessage);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.True(cursor.Closed);
+        Assert.False(source.Disposed);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>Explicit late-platform bytes retain precedence over unavailable original source cursors.</summary>
+    /// <param name="asynchronous">Whether the asynchronous handler or existing synchronous dispatcher is used.</param>
+    /// <returns>Completion after exact payload preservation and zero source-access assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LatePlatformPreparedPayloadCannotOpenSource(bool asynchronous)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new LatePlatformAudioTestSource("voice.wav.ps3", () =>
+            throw new InvalidOperationException("Explicit payload must not open the source."));
+        var payload = "foreign"u8.ToArray();
+        var original = payload.ToArray();
+        var request = new AudioConversionRequest(source, source.EntryName, "PS3 FSB3", directory.Path, "prepared")
+        {
+            Payload = payload
+        };
+        var token = TestContext.Current.CancellationToken;
+
+        var result = asynchronous ? await new AudioConversionOperation().ExecuteAsync(request, token)
+            : AudioConversionOperations.Execute(request, token);
+
+        Assert.True(result.Skipped);
+        Assert.Equal("Not an exact supported .wav.ps3/.wav.xen audio payload", result.ErrorMessage);
+        Assert.Equal(original, payload);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
     /// <summary>The actual conditional dispatcher and asynchronous handler stream an unprepared archive PMF.</summary>
     /// <param name="asynchronous">Whether the existing asynchronous operation entry point is used.</param>
     /// <returns>Completion after exact skipped-result and borrowed-source assertions.</returns>
