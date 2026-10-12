@@ -246,6 +246,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".bon" => ArchiveExtractionFormat.Bon,
                     ".ddx" => ArchiveExtractionFormat.Ddx,
                     ".wad" => ArchiveExtractionFormat.Wad,
+                    ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path) => ArchiveExtractionFormat.Cut,
                     _ => null
                 };
                 if (retainedFormat is { } format)
@@ -418,10 +419,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
             case ".dz" when DtrzArchive.IsArchive(path):
                 archiveType = "DTRZ";
                 entries = DtrzArchive.GetFileList(path);
-                break;
-            case ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path):
-                archiveType = "CUT";
-                entries = CutArchive.GetFileList(path);
                 break;
             case ".pak" or ".apk" or ".ps2" or ".ngc" or ".xen"
                 when TryProbePak(preparePak, out var pakInput):
