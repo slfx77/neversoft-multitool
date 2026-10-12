@@ -14,7 +14,7 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// <exception cref="OperationCanceledException">The caller cancels opening or a cancellable decoder.</exception>
     /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID/AT3 routes own
     /// only their conversion cursors. Archived FSB3 and THAW XMA banks reuse their strict stream parsers; DEE/SMO carriers use
-    /// one bounded process input. Physical routes and prepared
+    /// one bounded process input. Archived PMF uses its existing stream demuxer. Physical routes and prepared
     /// payloads retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
@@ -182,6 +182,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         if (request.Payload is null && request.AudioFormat == "KAT")
         {
             return KatExtractor.ExtractSourceToWav(source, stem, output, cancellationToken);
+        }
+
+        if (request.Payload is null && request.AudioFormat == "PMF")
+        {
+            return PsmfAudioExtractor.ConvertSourceToWav(source, stem, output, cancellationToken);
         }
 
         var data = request.Payload ?? source.ReadBytes();

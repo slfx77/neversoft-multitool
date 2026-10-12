@@ -9,6 +9,8 @@ using NeversoftMultitool.Core.Formats.Texture.Psx;
 using NeversoftMultitool.Core.QbKey;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
+using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -76,6 +78,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             throw new InvalidOperationException("Hash Reviewer is already attached to a different window.");
         }
         _window = window;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(HashDetails, window.Localization);
         CandidateSearchToolbar.InitializeSearch(window.Localization);
         ReviewCard.Initialize(window.Localization, "Explore.Textures", null, "HashReviewer");
     }
@@ -299,6 +302,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
 
         if (_reviewQueue.Count == 0 || _currentIndex < 0 || _currentIndex >= _reviewQueue.Count)
         {
+            HashDetails.Clear();
             UpdateCandidatesPage();
             EmptyStatePanel.Visibility = Visibility.Visible;
             ReviewCard.Visibility = Visibility.Collapsed;
@@ -310,11 +314,7 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         var entry = _reviewQueue[_currentIndex];
         _session.CurrentHash = entry.HashHex;
 
-        // Update info card
-        HashValueText.Text = entry.HashHex;
-        HashTypeText.Text = entry.Type;
-        HashFilesText.Text = entry.FilesDisplay;
-        HashFilesText.SetValue(ToolTipService.ToolTipProperty, string.Join("\n", entry.Files));
+        PresentHashDetails(entry);
 
         var totalReviewed = _session.Confirmed.Count + _session.Skipped.Count;
         var total = _allEntries.Count;
@@ -336,6 +336,36 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
         UpdateNavigationButtons();
 
         ManualEntryText.Text = "";
+    }
+
+    /// <summary>Copies the selected hash's metadata into the shared native property view without retaining review inputs.</summary>
+    /// <param name="entry">The current review occurrence; names and repeated filenames retain their original order.</param>
+    /// <remarks>
+    /// The nonnavigable domain identifies this input revision, not a game record or a new source owner.
+    /// Three copied fields keep the document's row count constant even for large filename lists.
+    /// Language changes resolve labels and known types in place while preserving identifiers and filenames.
+    /// </remarks>
+    private void PresentHashDetails(HashReviewEntry entry)
+    {
+        var type = entry.Type switch
+        {
+            "mesh" => DocumentText.Resource("HashReviewer.TypeMesh"),
+            "texture" => DocumentText.Resource("HashReviewer.TypeTexture"),
+            "both" => DocumentText.Resource("HashReviewer.TypeBoth"),
+            "unknown" => DocumentText.Resource("HashReviewer.TypeUnknown"),
+            _ => DocumentText.Raw(entry.Type)
+        };
+        var files = entry.Files.Length == 0
+            ? DocumentText.Resource("HashReviewer.FilesNone")
+            : DocumentText.Raw(string.Join("\n", entry.Files));
+        var domain = new InspectionDomain(new object(), _inputRevision, new object(), new object(), new object(), 0);
+        HashDetails.SetDocument(new StructuredDocument(domain, DocumentText.Resource("HashReviewer.DetailsTitle"),
+            facts:
+            [
+                new DocumentProperty(DocumentText.Resource("HashReviewer.HashLabel"), DocumentText.Raw(entry.HashHex)),
+                new DocumentProperty(DocumentText.Resource("HashReviewer.TypeLabel"), type),
+                new DocumentProperty(DocumentText.Resource("HashReviewer.FilesLabel"), files)
+            ]));
     }
 
     /// <summary>Supplies only the existing candidate name for the retained shared search projection.</summary>
@@ -558,7 +588,12 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
             await _preview.CancelAndDrainAsync();
             await Task.WhenAll(_previewRequests.ToArray());
             await TexturePreview.ChannelUpdate;
-            return !_disposed && revision == _inputRevision;
+            var retired = !_disposed && revision == _inputRevision;
+            if (retired)
+            {
+                HashDetails.Clear();
+            }
+            return retired;
         }
         catch (Exception error)
         {
@@ -606,6 +641,8 @@ public sealed partial class HashReviewerTab : UserControl, IAsyncDisposable
     private async Task CompleteDisposalAsync(TaskCompletionSource completion)
     {
         List<Exception> failures = [];
+        try { HashDetails.Dispose(); }
+        catch (Exception error) { failures.Add(error); }
         try { await _preview.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
         try { await Task.WhenAll(_previewRequests.ToArray()); }

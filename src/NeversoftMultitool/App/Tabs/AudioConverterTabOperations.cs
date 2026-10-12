@@ -605,9 +605,9 @@ internal static partial class AudioConverterTabOperations
                 cancellationToken: cancellationToken);
         }
 
-        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO"
+        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF"
             || source.FileSystemPath is not null
-            && entry.AudioFormat is "PMF" or "PS3 MP3" or "PS3 FSB3" or "XMA1")
+            && entry.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -831,11 +831,12 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // WAVE, WMA, VID and ADX use source operations; AT3/DEE/SMO keep their archived preparation routes.
+        // WAVE, WMA, VID, ADX and PMF use source operations; AT3/DEE/SMO keep their archived preparation routes.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat == "ADX"
+            || parent.AudioFormat == "PMF"
             || parent.Source.FileSystemPath is null && parent.AudioFormat is "AT3" or "DEE" or "SMO"
             ? null
             : parent.Source.ReadBytes();
