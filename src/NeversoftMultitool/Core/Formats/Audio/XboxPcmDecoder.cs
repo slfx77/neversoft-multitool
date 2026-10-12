@@ -330,6 +330,22 @@ public static class XboxPcmDecoder
         return RiffWaveReader.TryRead(data, out var info) ? Describe(info) : null;
     }
 
+    /// <summary>Reads Xbox PCM metadata from the original occurrence without encoded arrays or a forward-input snapshot.</summary>
+    /// <param name="source">The borrowed asset whose source and archive leases remain retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening, bounded metadata reads and forward extent verification.</param>
+    /// <returns>The same Xbox format and duration derived from the verified clamped data extent, or null for invalid geometry.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original source access, input representation or owned-cursor retirement fails.</exception>
+    /// <remarks>Seekable sources read only headers and skip the audio payload. Forward-only sources discard at most
+    /// the first declared data extent in 64 KiB windows, stopping at actual EOF when it is shorter. Neither mode owns
+    /// the asset or queries an unsupported length; the existing retirement and result diagnostics remain unchanged.</remarks>
+    internal static XboxPcmProbeResult? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.ExecuteReadable(source, input =>
+            RiffWaveReader.TryRead(input, out var info, cancellationToken) ? Describe(info) : null, cancellationToken);
+    }
+
     private static XboxPcmProbeResult? Describe(in RiffWaveInfo info)
     {
         if (info.FormatTag != XboxImaAdpcm.FormatTag || info.SampleRate <= 0 || info.Channels is not (1 or 2))

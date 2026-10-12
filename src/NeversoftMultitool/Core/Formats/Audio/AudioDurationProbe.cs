@@ -49,6 +49,18 @@ public static class AudioDurationProbe
         }
     }
 
+    /// <summary>Reads the original Xbox PCM duration through an owned cursor without a complete payload array.</summary>
+    /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels bounded header reads and any required forward-only extent verification.</param>
+    /// <returns>The actual-clamped complete-block duration, or null when the original layout cannot establish it.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, inspection or extent verification is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-cursor retirement fails.</exception>
+    public static double? ProbePcm(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return XboxPcmDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
+    }
+
     /// <summary>Reads the existing longest positive VID1 language duration without buffering the complete asset.</summary>
     /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
     /// <param name="cancellationToken">Cancels source preparation and the original track metadata scan.</param>
