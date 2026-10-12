@@ -1,6 +1,26 @@
 # Neversoft common-workflow handoff
 
-**Current VAG/KVAG checkpoint (October 12):** This commit keeps exact clean
+**Current Scripts/Archives checkpoint (October 12):** Sectioned QB now parses
+borrowed ranges without a complete encoded array. It preserves full-source
+admission, declared-size boundaries, token/pointer rules and terminal position.
+DTRZ reuses Shared bounded snapshots and transactional publication, validating
+complete encoded and decoded members before destination creation. Pending
+decoder/snapshot cleanup stays ordered before the original source; earlier
+outputs survive a later member failure. Existing GUI and CLI operations adopt
+these paths directly. Exact clean Shared `4f881c59` is unchanged.
+
+Full portable/test/Windows builds pass without changed-file findings. All166
+affected cases pass,25new; six explicit corpus cases remain unselected. Four
+actual PS2/GC archived QB members and one tiny N-Gage DTRZ producer match known
+fields or independent bytes. Three real CLI runs preserve QB output and DTRZ
+partial success; six compatibility cases preserve63 descriptors/help. The
+allocation cases bound workspace below2MiB for16MiB encoded QB and4MiB decoded
+DTRZ fixtures. Native interaction, broader formats/fidelity and quality/platform
+readiness remain open. Explicit byte/path APIs and existing StringW interpretation
+remain unchanged. Original staging/README/locks and peer state are preserved.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-script-archive-streaming-20261012.json).
+
+**Previous VAG/KVAG checkpoint (October 12):** This commit keeps exact clean
 Shared `4f881c59`. VAGp, raw SPU, chunk-interleaved stereo and KVAG conversion
 use bounded windows through the existing operation, Shared WAV/output ownership
 and retained sources. GUI scan/rows/metadata/export/audition and normal or renamed

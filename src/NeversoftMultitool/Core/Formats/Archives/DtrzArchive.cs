@@ -1,5 +1,11 @@
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
 using System.Text;
+using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Files;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -12,6 +18,11 @@ public static class DtrzArchive
     private const int MaxStringBytes = 4096;
     private const long MaxMemberBytes = 256L * 1024 * 1024;
     private const long MaxTotalBytes = 1024L * 1024 * 1024;
+    private static readonly IReadOnlyList<IReadOnlyList<string>> MemberRetirementStages =
+    [
+        [StreamingMediaProcess.RetirementDataKey],
+        ["SeekableInputSnapshot.InputRetirement"]
+    ];
     private static ReadOnlySpan<byte> MemberHeader => [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0x0b];
 
     public static bool IsArchive(string path)
@@ -59,14 +70,65 @@ public static class DtrzArchive
         return ReadEntries(stream);
     }
 
+    /// <summary>Extracts bounded, completely validated DTRZ members from one owned physical source.</summary>
+    /// <param name="path">The original physical input, opened once and retired after all dependent work.</param>
+    /// <param name="outputDir">The existing extraction root whose member paths are preflighted before decoding.</param>
+    /// <param name="callback">The existing completed-member callback, invoked only after publication and snapshot retirement.</param>
+    /// <param name="token">Cancels opening, complete member validation and output publication.</param>
+    /// <exception cref="InvalidDataException">The original directory, path, method or exact decoded extent is invalid.</exception>
+    /// <exception cref="IOException">Input, private storage, publication or owned-resource retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled before a member publishes.</exception>
+    /// <remarks>Previously completed outputs remain on later failure. Marked retirement retains the original cursor
+    /// behind decoder, writer, stage and snapshot prerequisites instead of closing it prematurely.</remarks>
     public static void ExtractFiles(string path, string outputDir,
         Action<int, int>? callback = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        using var stream = File.OpenRead(path);
+        var stream = File.OpenRead(path);
+        var sourceOwner = new MediaInputOwner(stream);
+        Exception? failure = null;
+        try
+        {
+            ExtractFiles(stream, path, outputDir, callback, token);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        failure = CompleteRetirement(sourceOwner, failure, "DtrzArchive.SourceCleanupFailure");
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+
+    /// <summary>Extracts from a borrowed zero-based cursor using Shared ranges, generated snapshots and stage writers.</summary>
+    /// <param name="stream">The readable, seekable original cursor, retained and eventually retired by its caller.</param>
+    /// <param name="inputPath">The original input identity used for naming and physical-source alias protection.</param>
+    /// <param name="outputDir">The existing planned extraction root.</param>
+    /// <param name="callback">The original callback after each complete member's publication and retirement.</param>
+    /// <param name="token">The unchanged validation and extraction token.</param>
+    /// <exception cref="ArgumentNullException">The borrowed stream is null.</exception>
+    /// <exception cref="ArgumentException">The cursor cannot be read and sought.</exception>
+    /// <exception cref="InvalidDataException">The original format, path or decoded-size admission fails.</exception>
+    /// <exception cref="IOException">Input, snapshot, output or retained retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">Extraction is canceled.</exception>
+    /// <remarks>The caller keeps its source lease behind any owner carried by a failed extraction. Each member
+    /// completes exact-length validation before its destination parent is created. Memory is bounded by decoder
+    /// workspace and fixed 64 KiB buffers; the Shared snapshot owns temporary disk proportional to one member.</remarks>
+    internal static void ExtractFiles(Stream stream, string inputPath, string outputDir,
+        Action<int, int>? callback = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException("DTRZ input must be readable and seekable.", nameof(stream));
+        }
+        stream.Position = 0;
         var entries = ReadEntries(stream);
         var extractionRoot = ArchiveExtractionPath.GetContainedPath(
-            Path.GetFullPath(outputDir), ArchiveNaming.GetExtractionStem(path), "DTRZ extraction directory");
+            Path.GetFullPath(outputDir), ArchiveNaming.GetExtractionStem(inputPath), "DTRZ extraction directory");
         var exportPaths = new string[entries.Count];
         for (var i = 0; i < entries.Count; i++)
         {
@@ -77,38 +139,143 @@ public static class DtrzArchive
         for (var i = 0; i < entries.Count; i++)
         {
             token.ThrowIfCancellationRequested();
-            var entry = entries[i];
-            stream.Position = entry.Offset;
-            var compressed = new byte[checked((int)entry.CompressedSize)];
-            stream.ReadExactly(compressed);
-            using var input = new MemoryStream(compressed, false);
-            using var decoder = new DeflateStream(input, CompressionMode.Decompress);
-            // Validate the entire member before creating its output file.
-            var data = new byte[checked((int)entry.Size)];
-            var position = 0;
-            while (position < data.Length)
+            SeekableInputSnapshot captured;
+            try
+            {
+                captured = SeekableInputSnapshot.CreateGenerated(
+                    (output, copyToken) => CopyDecodedMember(stream, entries[i], output, copyToken), entries[i].Size, token);
+            }
+            catch (Exception preparationFailure)
+            {
+                var pending = AssetInputRetirement.GetRetirement(preparationFailure,
+                    "DtrzArchive.MemberInputRetirement", MemberRetirementStages, []);
+                if (pending is not null)
+                {
+                    preparationFailure.Data[StreamingMediaProcess.RetirementDataKey] = pending;
+                }
+                throw;
+            }
+            var snapshotOwner = new MediaInputOwner(new ExploreArchiveOwner(captured));
+            Exception? failure = null;
+            try
+            {
+                TransactionalOutputFile.WriteTransactionallyOwned(exportPaths[i], [inputPath], stage =>
+                    MediaOutputFileWriter.Write(stage, output =>
+                    {
+                        using var input = new BorrowedReadOnlyRangeStream(captured.Stream, 0, captured.Length, token);
+                        input.CopyTo(output, 64 * 1024);
+                    }, cleanupFailureDataKey: "DtrzArchive.OutputCleanupFailure", cancellationToken: token),
+                    temporaryExtension: ".bin", cancellationToken: token);
+            }
+            catch (Exception error)
+            {
+                failure = error;
+            }
+            failure = CompleteRetirement(snapshotOwner, failure, "SeekableInputSnapshot.InputCleanupFailure");
+            if (failure is not null)
+            {
+                ExceptionDispatchInfo.Capture(failure).Throw();
+            }
+            callback?.Invoke(i + 1, entries.Count);
+        }
+    }
+
+    /// <summary>Validates one trailerless member's exact decoded extent into Shared's private snapshot producer.</summary>
+    /// <param name="source">The borrowed original archive cursor.</param>
+    /// <param name="entry">The unchanged validated encoded range and decoded declaration.</param>
+    /// <param name="output">The Shared-owned bounded snapshot destination, left open.</param>
+    /// <param name="token">Checked around each at most 64 KiB read and write and final EOF validation.</param>
+    /// <exception cref="InvalidDataException">The member decodes shorter or longer than its original declaration.</exception>
+    /// <exception cref="IOException">Original source, decoder, snapshot write or decoder retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static void CopyDecodedMember(Stream source, ArchiveEntry entry, Stream output, CancellationToken token)
+    {
+        var input = new BorrowedReadOnlyRangeStream(source, entry.Offset, entry.CompressedSize, token);
+        DeflateStream? decoder = null;
+        Exception? failure = null;
+        try
+        {
+            var buffer = new byte[64 * 1024];
+            for (long remainingEncoded = entry.CompressedSize; remainingEncoded > 0;)
             {
                 token.ThrowIfCancellationRequested();
-                var read = decoder.Read(data, position, Math.Min(81920, data.Length - position));
+                var count = (int)Math.Min(remainingEncoded, buffer.Length);
+                input.ReadExactly(buffer.AsSpan(0, count));
+                token.ThrowIfCancellationRequested();
+                remainingEncoded -= count;
+            }
+            input.Position = 0;
+            decoder = new DeflateStream(input, CompressionMode.Decompress, leaveOpen: true);
+            var remaining = entry.Size;
+            while (remaining > 0)
+            {
+                token.ThrowIfCancellationRequested();
+                var read = decoder.Read(buffer.AsSpan(0, (int)Math.Min(remaining, buffer.Length)));
+                token.ThrowIfCancellationRequested();
                 if (read == 0)
                 {
                     throw Invalid($"entry '{entry.Name}' decoded shorter than declared");
                 }
-
-                position += read;
+                output.Write(buffer.AsSpan(0, read));
+                token.ThrowIfCancellationRequested();
+                remaining -= read;
             }
-
+            token.ThrowIfCancellationRequested();
             if (decoder.ReadByte() != -1)
             {
                 throw Invalid($"entry '{entry.Name}' decoded longer than declared");
             }
-
             token.ThrowIfCancellationRequested();
-            Directory.CreateDirectory(Path.GetDirectoryName(exportPaths[i])!);
-            File.WriteAllBytes(exportPaths[i], data);
-            callback?.Invoke(i + 1, entries.Count);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        var retirement = decoder is null
+            ? new MediaInputOwner(new ExploreArchiveOwner(input))
+            : new MediaInputOwner(decoder, new ExploreArchiveOwner(input));
+        failure = CompleteRetirement(retirement, failure, "DtrzArchive.DecoderCleanupFailure");
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
         }
     }
+
+    /// <summary>Uses the existing Shared retryable owner to retire one stage or append it after a pending prerequisite.</summary>
+    /// <param name="owner">The exact existing ordered owner; no individual resource is retried separately.</param>
+    /// <param name="failure">The original operation failure, preserved when independent cleanup also fails.</param>
+    /// <param name="cleanupKey">The existing resource-specific diagnostic key for independent cleanup failure.</param>
+    /// <returns>The unchanged primary failure with complete retirement ownership, or null after successful retirement.</returns>
+    private static Exception? CompleteRetirement(MediaInputOwner owner, Exception? failure, string cleanupKey)
+    {
+        if (failure?.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(upstream, owner);
+            return failure;
+        }
+        try
+        {
+            RetireAsync(owner).GetAwaiter().GetResult();
+        }
+        catch (Exception cleanup)
+        {
+            if (failure is null)
+            {
+                failure = cleanup;
+            }
+            else
+            {
+                failure.Data[cleanupKey] = cleanup;
+            }
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+        }
+        return failure;
+    }
+
+    /// <summary>Awaits one fresh Shared owner-retirement attempt without consuming its ValueTask more than once.</summary>
+    /// <param name="owner">The exact ordered resource owner.</param>
+    /// <returns>Completion after that attempt or its original retryable retirement failure.</returns>
+    private static async Task RetireAsync(MediaInputOwner owner) => await owner.DisposeAsync().ConfigureAwait(false);
 
     private static List<ArchiveEntry> ReadEntries(Stream stream)
     {

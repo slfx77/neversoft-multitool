@@ -68,16 +68,17 @@ public sealed class QbFile
         return FromTokens(tokens, fileName);
     }
 
-    /// <summary>Parses a borrowed seekable QB cursor without retaining the complete classic token payload.</summary>
-    /// <param name="stream">A readable, seekable cursor positioned at the first encoded byte; never disposed or rewound here.</param>
+    /// <summary>Parses a borrowed seekable QB cursor without retaining a complete encoded-input copy.</summary>
+    /// <param name="stream">A readable, seekable cursor positioned at the first encoded byte; never disposed here.</param>
     /// <param name="fileName">The unchanged script identity supplied to the returned document.</param>
-    /// <param name="cancellationToken">Cancels encoded reads and classic token parsing.</param>
+    /// <param name="cancellationToken">Cancels encoded reads, sectioned values and classic token parsing.</param>
     /// <returns>The existing tokens, name mappings, and top-level index.</returns>
     /// <remarks>
-    /// Classic QB uses a 64 KiB encoded-input window. Sectioned QB retains its existing byte-array parser
-    /// and materializes its complete encoded input through capped cancellable reads. Parsed token, string,
-    /// and item storage still scales with recognized content. Offsets are relative to the captured incoming
-    /// cursor position. The caller retains the cursor and its source owner through this synchronous parse.
+    /// Classic QB uses a 64 KiB encoded-input window. Sectioned QB first validates its complete captured
+    /// extent through bounded reads, then uses the same value parser over borrowed ranges. Parsed tokens,
+    /// strings, script bodies and item storage still scale with recognized content. Offsets are relative to
+    /// the captured incoming position; sectioned parsing finishes at that extent's end. The caller retains
+    /// the cursor and its source owner through this synchronous parse and any input failures.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The cursor is null.</exception>
     /// <exception cref="ArgumentException">The cursor cannot read or seek, or its position is outside its extent.</exception>
@@ -89,6 +90,7 @@ public sealed class QbFile
         ArgumentNullException.ThrowIfNull(stream);
         cancellationToken.ThrowIfCancellationRequested();
         var reader = new BorrowedBinaryReader(stream, cancellationToken);
+        var capturedEnd = checked(stream.Position + reader.Length);
         if (reader.Length > int.MaxValue)
         {
             throw new NotSupportedException("QB input exceeds the supported encoded-input extent.");
@@ -100,17 +102,7 @@ public sealed class QbFile
             reader.Read(0, prefix);
             if (QbSectionParser.IsSectionedQb(prefix.ToArray()))
             {
-                var data = new byte[(int)reader.Length];
-                for (var offset = 0; offset < data.Length;)
-                {
-                    var count = Math.Min(QbTokenInput.WindowSize, data.Length - offset);
-                    reader.Read(offset, data.AsSpan(offset, count));
-                    offset += count;
-                }
-                cancellationToken.ThrowIfCancellationRequested();
-                var parsed = Parse(data, fileName);
-                cancellationToken.ThrowIfCancellationRequested();
-                return parsed;
+                return ParseSectionedInput(stream, reader, capturedEnd, fileName);
             }
         }
 
@@ -126,6 +118,58 @@ public sealed class QbFile
         finally
         {
             input.Dispose();
+        }
+    }
+
+    /// <summary>Retains complete-source read admission while parsing sectioned values from bounded borrowed ranges.</summary>
+    /// <param name="stream">The original caller-owned cursor; its lifetime is never released here.</param>
+    /// <param name="reader">The captured remaining extent and original cancellation token.</param>
+    /// <param name="capturedEnd">The absolute end position retained by the former complete encoded read.</param>
+    /// <param name="fileName">The unchanged source identity in the returned document.</param>
+    /// <returns>The same synthesized tokens, names and top-level items.</returns>
+    /// <exception cref="EndOfStreamException">Any byte of the captured extent is unavailable, including ignored trailing bytes.</exception>
+    /// <exception cref="InvalidDataException">The original sectioned header, pointers or values are invalid.</exception>
+    /// <exception cref="OperationCanceledException">The original token cancels validation, value reads or indexing.</exception>
+    /// <exception cref="IOException">Original input access or terminal position restoration fails.</exception>
+    /// <remarks>After admission, parser failures remain primary if restoring the former terminal position also fails;
+    /// the independent restoration failure is attached to that original exception. Required script-body and token
+    /// allocations remain owned by the parsed document; there is no complete encoded-source array.</remarks>
+    private static QbFile ParseSectionedInput(Stream stream, BorrowedBinaryReader reader, long capturedEnd, string fileName)
+    {
+        var buffer = new byte[(int)Math.Min(reader.Length, QbTokenInput.WindowSize)];
+        for (long offset = 0; offset < reader.Length;)
+        {
+            var count = (int)Math.Min(buffer.Length, reader.Length - offset);
+            reader.Read(offset, buffer.AsSpan(0, count));
+            offset += count;
+        }
+        reader.CheckCancellation();
+        try
+        {
+            var tokens = QbSectionParser.ParseToTokens(reader);
+            reader.CheckCancellation();
+            var parsed = FromTokens(tokens, fileName);
+            reader.CheckCancellation();
+            stream.Position = capturedEnd;
+            return parsed;
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                if (stream.Position != capturedEnd)
+                {
+                    stream.Position = capturedEnd;
+                }
+            }
+            catch (Exception restoreFailure)
+            {
+                if (!ReferenceEquals(failure, restoreFailure))
+                {
+                    failure.Data["QbFile.SectionedPositionRestoreFailure"] = restoreFailure;
+                }
+            }
+            throw;
         }
     }
 

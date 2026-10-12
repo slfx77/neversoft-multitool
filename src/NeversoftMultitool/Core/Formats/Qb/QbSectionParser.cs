@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Qb;
 
@@ -95,27 +95,48 @@ public static class QbSectionParser
         return data.Length >= 28 && data.AsSpan(8, 20).SequenceEqual(HeaderSignature);
     }
 
-    /// <summary>
-    ///     Parses a sectioned QB file into the equivalent raw token stream.
-    /// </summary>
+    /// <summary>Parses the existing sectioned-QB byte payload into the equivalent raw token stream.</summary>
+    /// <param name="data">The complete borrowed encoded input; this method neither modifies nor retains it.</param>
+    /// <returns>The unchanged synthesized globals, scripts and final EOF token.</returns>
+    /// <exception cref="InvalidDataException">The header, bounded value tree or original script grammar is invalid.</exception>
     public static List<QbToken> ParseToTokens(byte[] data)
     {
-        if (!IsSectionedQb(data))
+        return ParseToTokens(new BorrowedBinaryReader(data.AsSpan(0, data.Length)));
+    }
+
+    /// <summary>Parses one captured sectioned-QB input through bounded reads without a complete encoded-input copy.</summary>
+    /// <param name="reader">The borrowed payload-relative reader; the caller owns its stream and complete-read boundary.</param>
+    /// <returns>The same token sequence, value offsets and script-body interpretation as the byte entry point.</returns>
+    /// <exception cref="InvalidDataException">The original header, pointers, nesting, strings or script grammar is invalid.</exception>
+    /// <exception cref="IOException">A required original input range cannot be read.</exception>
+    /// <exception cref="OperationCanceledException">The reader's original request token is canceled.</exception>
+    /// <remarks>Declared fileSize remains the exclusive parsing limit. Only script blobs, decompressed bodies and
+    /// recognized token/string content are materialized; scalar and string scanning buffers are fixed-size.</remarks>
+    internal static List<QbToken> ParseToTokens(BorrowedBinaryReader reader)
+    {
+        reader.CheckCancellation();
+        Span<byte> header = stackalloc byte[28];
+        if (reader.Length < header.Length)
+        {
+            throw new InvalidDataException("Not a sectioned QB file (missing header signature)");
+        }
+        reader.Read(0, header);
+        if (!header[8..].SequenceEqual(HeaderSignature))
         {
             throw new InvalidDataException("Not a sectioned QB file (missing header signature)");
         }
 
         // Endianness from the fileSize field (counts the whole file including this header).
-        var sizeLe = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4));
-        var sizeBe = BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(4));
+        var sizeLe = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+        var sizeBe = BinaryPrimitives.ReadUInt32BigEndian(header[4..]);
         bool bigEndian;
         uint fileSize;
-        if (sizeLe >= 28 && sizeLe <= data.Length)
+        if (sizeLe >= 28 && sizeLe <= reader.Length)
         {
             bigEndian = false;
             fileSize = sizeLe;
         }
-        else if (sizeBe >= 28 && sizeBe <= data.Length)
+        else if (sizeBe >= 28 && sizeBe <= reader.Length)
         {
             bigEndian = true;
             fileSize = sizeBe;
@@ -123,7 +144,7 @@ public static class QbSectionParser
         else
         {
             throw new InvalidDataException(
-                $"Implausible sectioned-QB fileSize (LE 0x{sizeLe:X}, BE 0x{sizeBe:X}, actual 0x{data.Length:X})");
+                $"Implausible sectioned-QB fileSize (LE 0x{sizeLe:X}, BE 0x{sizeBe:X}, actual 0x{reader.Length:X})");
         }
 
         var tokens = new List<QbToken>();
@@ -135,7 +156,7 @@ public static class QbSectionParser
 
         // Info-value encoding from the first section value. The declared fileSize,
         // rather than any trailing bytes in the backing buffer, owns every parse read.
-        var probeContext = new Context(data, bigEndian, false, 0, fileSize);
+        var probeContext = new Context(reader, bigEndian, false, 0, fileSize);
         var first = probeContext.U32(28);
         bool newEncoding;
         if (NewValues.TryGetValue(first, out var kn) && IsSection(kn))
@@ -151,7 +172,7 @@ public static class QbSectionParser
             throw new InvalidDataException($"Unknown first section value 0x{first:X8}");
         }
 
-        var ctx = new Context(data, bigEndian, newEncoding, 0, fileSize);
+        var ctx = new Context(reader, bigEndian, newEncoding, 0, fileSize);
         long pos = 28;
         while (pos + 20 <= fileSize)
         {
@@ -304,11 +325,16 @@ public static class QbSectionParser
         }
     }
 
-    /// <summary>Narrow, null-terminated string padded to 4-byte alignment.</summary>
+    /// <summary>Emits the original byte-terminated Latin-1 string and its four-byte-aligned end.</summary>
+    /// <param name="ctx">The borrowed input with its declared parse limit.</param>
+    /// <param name="pos">The original string start, shared by narrow and StringW grammar cases.</param>
+    /// <param name="tokens">The existing synthesized token list receiving the recognized string.</param>
+    /// <returns>The same aligned position after the first zero byte.</returns>
+    /// <exception cref="InvalidDataException">No terminator occurs before the declared parse limit.</exception>
     private static long EmitString(Context ctx, long pos, List<QbToken> tokens)
     {
         ctx.RequireRange(pos, 1);
-        var nul = Array.IndexOf(ctx.Data, (byte)0, (int)pos, (int)(ctx.Limit - pos));
+        var nul = ctx.FindNull(pos);
         if (nul < 0)
         {
             throw new InvalidDataException($"Unterminated string at 0x{pos:X} before parse limit 0x{ctx.Limit:X}");
@@ -318,7 +344,7 @@ public static class QbSectionParser
         {
             Type = QbTokenType.String,
             Offset = pos,
-            StringValue = Encoding.Latin1.GetString(ctx.Data, (int)pos, nul - (int)pos)
+            StringValue = ctx.ReadLatin1(pos, (int)(nul - pos))
         });
         return Align4(nul + 1);
     }
@@ -353,6 +379,13 @@ public static class QbSectionParser
         return EmitStructCore(ctx, pos, expectMarker, tokens);
     }
 
+    /// <summary>Walks the existing linked structure items, retaining relative pointers, inline bodies and cycle diagnostics.</summary>
+    /// <param name="ctx">The borrowed input with the shared active traversal and original parse limit.</param>
+    /// <param name="pos">The original structure marker or first-item pointer position.</param>
+    /// <param name="expectMarker">Whether the unchanged grammar requires a structure-header marker.</param>
+    /// <param name="tokens">The existing synthesized token list receiving the structure contents.</param>
+    /// <returns>The unchanged end of the final structure item or empty structure header.</returns>
+    /// <exception cref="InvalidDataException">The original marker, item, pointer or cycle rules reject the structure.</exception>
     private static long EmitStructCore(Context ctx, long pos, bool expectMarker, List<QbToken> tokens)
     {
         if (expectMarker)
@@ -401,7 +434,7 @@ public static class QbSectionParser
                 }
 
                 tokens.Add(new QbToken { Type = QbTokenType.KeywordScript, Offset = scriptData });
-                var body = ctx.Span(scriptData, scriptSize).ToArray();
+                var body = ctx.ReadBlob(scriptData, scriptSize);
                 tokens.AddRange(QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding));
                 if (tokens[^1].Type != QbTokenType.KeywordEndScript)
                 {
@@ -593,14 +626,19 @@ public static class QbSectionParser
     ///     then the (possibly LZSS-compressed) classic token stream, padded to 4 bytes.
     ///     The body already terminates with an endscript token.
     /// </summary>
+    /// <param name="ctx">The borrowed input whose declared extent bounds both carrier and blob.</param>
+    /// <param name="pos">The original script-section data start.</param>
+    /// <param name="tokens">The existing output list receiving the unchanged classic body tokens.</param>
+    /// <returns>The original aligned end of the encoded script blob.</returns>
+    /// <exception cref="InvalidDataException">The carrier range or original compressed/body grammar is invalid.</exception>
     private static long EmitScriptBody(Context ctx, long pos, List<QbToken> tokens)
     {
         var decompressedSize = ctx.U32(pos + 4);
         var compressedSize = ctx.U32(pos + 8);
-        var blob = ctx.Span(pos + 12, compressedSize);
+        var blob = ctx.ReadBlob(pos + 12, compressedSize);
         var body = compressedSize < decompressedSize
             ? LzssDecoder.Decode(blob, (int)decompressedSize)
-            : blob.ToArray();
+            : blob;
 
         var bodyTokens = QbFile.TokenizeScriptBody(body, ctx.BigEndian, ctx.NewEncoding);
         tokens.AddRange(bodyTokens);
@@ -619,22 +657,29 @@ public static class QbSectionParser
     ///     pointers are relative to the struct's own start. Emits the struct as
     ///     StartStruct/.../EndStruct tokens and returns the position after the struct.
     /// </summary>
+    /// <param name="body">The existing self-contained decompressed script body.</param>
+    /// <param name="pos">The original little-endian length field following the inline-struct token.</param>
+    /// <param name="bigEndian">The authored structure byte order.</param>
+    /// <param name="newEncoding">The original structure type-value map selection.</param>
+    /// <param name="tokens">The existing classic-token output list.</param>
+    /// <returns>The unchanged walked end, constrained by the declared struct length and complete body.</returns>
+    /// <exception cref="InvalidDataException">The original inline structure or its relative pointers are invalid.</exception>
     internal static int EmitInlineStruct(
         byte[] body, int pos, bool bigEndian, bool newEncoding, List<QbToken> tokens)
     {
         // pos points at the u16 length that follows the 0x4A token byte. The length
         // belongs to the (always little-endian) token stream; only the struct binary
         // itself follows the file's byte order.
-        var bodyContext = new Context(body, bigEndian, newEncoding, 0, body.LongLength);
+        var bodyContext = new Context(new BorrowedBinaryReader(body), bigEndian, newEncoding, 0, body.LongLength);
         bodyContext.RequireRange(pos, sizeof(ushort));
-        var length = BinaryPrimitives.ReadUInt16LittleEndian(bodyContext.Span(pos, sizeof(ushort)));
+        var length = bodyContext.U16LittleEndian(pos);
         var structStart = (int)Align4(pos + 2);
         if (structStart >= body.Length)
         {
             throw new InvalidDataException($"Inline struct at 0x{pos:X} overruns the script body");
         }
 
-        var ctx = new Context(body, bigEndian, newEncoding, structStart, body.LongLength);
+        var ctx = new Context(new BorrowedBinaryReader(body), bigEndian, newEncoding, structStart, body.LongLength);
         var end = EmitStruct(ctx, structStart, true, tokens);
 
         // The stored length is the serialized struct size; trust the walked end but
@@ -736,15 +781,21 @@ public static class QbSectionParser
         }
     }
 
-    /// <summary>A section/item value tree reader bound to one buffer + encoding.</summary>
-    private readonly struct Context(
-        byte[] data,
+    /// <summary>A borrowed section/item reader bound to the original encoding, pointer base and parse limit.</summary>
+    /// <param name="reader">The captured byte or seekable input; its owner remains with the caller.</param>
+    /// <param name="bigEndian">The existing scalar byte order.</param>
+    /// <param name="newEncoding">The existing type-value map selection.</param>
+    /// <param name="pointerBase">The original absolute or inline-structure-relative pointer base.</param>
+    /// <param name="limit">The unchanged exclusive declared or script-body parse limit.</param>
+    private readonly ref struct Context(
+        BorrowedBinaryReader reader,
         bool bigEndian,
         bool newEncoding,
         long pointerBase,
         long limit)
     {
-        public byte[] Data { get; } = data;
+        /// <summary>The original captured input, borrowed without acquiring or releasing its owner.</summary>
+        private BorrowedBinaryReader Reader { get; } = reader;
         public bool BigEndian { get; } = bigEndian;
         public bool NewEncoding { get; } = newEncoding;
         public TraversalState Traversal { get; } = new();
@@ -755,6 +806,10 @@ public static class QbSectionParser
         /// <summary>Added to stored pointers (inline script structs use relative pointers).</summary>
         private long PointerBase { get; } = pointerBase;
 
+        /// <summary>Validates a value range against the unchanged declared parse boundary.</summary>
+        /// <param name="pos">The original payload-relative first byte.</param>
+        /// <param name="length">The requested encoded byte count.</param>
+        /// <exception cref="InvalidDataException">The value extends beyond the parse limit.</exception>
         public void RequireRange(long pos, long length)
         {
             if (pos < 0 || length < 0 || pos > Limit || length > Limit - pos)
@@ -764,10 +819,79 @@ public static class QbSectionParser
             }
         }
 
-        public ReadOnlySpan<byte> Span(long pos, long length)
+        /// <summary>Reads one exact value range into the caller's bounded buffer.</summary>
+        /// <param name="pos">The original payload-relative first byte.</param>
+        /// <param name="destination">The scalar, string-scan or blob window to fill.</param>
+        /// <exception cref="InvalidDataException">The range exceeds the declared parse limit.</exception>
+        /// <exception cref="IOException">The original range cannot be read.</exception>
+        private void Read(long pos, scoped Span<byte> destination)
+        {
+            RequireRange(pos, destination.Length);
+            Reader.Read(pos, destination);
+        }
+
+        /// <summary>Materializes only one actual script blob, using bounded reads over its admitted range.</summary>
+        /// <param name="pos">The original script-body or compressed-blob start.</param>
+        /// <param name="length">The unchanged declared blob byte count.</param>
+        /// <returns>The self-contained bytes required by the existing token-body or LZSS decoder.</returns>
+        /// <exception cref="InvalidDataException">The blob extends beyond the declared parse limit.</exception>
+        /// <exception cref="IOException">An admitted blob range cannot be read.</exception>
+        public byte[] ReadBlob(long pos, long length)
         {
             RequireRange(pos, length);
-            return Data.AsSpan((int)pos, (int)length);
+            var bytes = new byte[(int)length];
+            for (var offset = 0; offset < bytes.Length;)
+            {
+                var count = Math.Min(64 * 1024, bytes.Length - offset);
+                Read(pos + offset, bytes.AsSpan(offset, count));
+                offset += count;
+            }
+            return bytes;
+        }
+
+        /// <summary>Finds the first byte terminator using a fixed-size buffer within the original declared limit.</summary>
+        /// <param name="pos">The original narrow or StringW grammar string start.</param>
+        /// <returns>The absolute first-zero position, or minus one for the existing unterminated-string diagnostic.</returns>
+        /// <exception cref="IOException">An original string range cannot be read.</exception>
+        public long FindNull(long pos)
+        {
+            Span<byte> buffer = stackalloc byte[1024];
+            while (pos < Limit)
+            {
+                var count = (int)Math.Min(buffer.Length, Limit - pos);
+                Read(pos, buffer[..count]);
+                var index = buffer[..count].IndexOf((byte)0);
+                if (index >= 0)
+                {
+                    return pos + index;
+                }
+                pos += count;
+            }
+            return -1;
+        }
+
+        /// <summary>Decodes only the recognized string through Shared's bounded Latin-1 reader.</summary>
+        /// <param name="pos">The original payload-relative text start.</param>
+        /// <param name="length">The byte count before the original first-zero terminator.</param>
+        /// <returns>The unchanged untrimmed Latin-1 text.</returns>
+        /// <exception cref="InvalidDataException">The text exceeds its declared parse limit.</exception>
+        /// <exception cref="IOException">An original text range cannot be read.</exception>
+        public string ReadLatin1(long pos, int length)
+        {
+            RequireRange(pos, length);
+            return Reader.ReadLatin1(pos, length);
+        }
+
+        /// <summary>Reads the existing inline-structure length independently of the authored structure byte order.</summary>
+        /// <param name="pos">The original inline token's little-endian length position.</param>
+        /// <returns>The unchanged unsigned sixteen-bit byte length.</returns>
+        /// <exception cref="InvalidDataException">The field exceeds the complete script-body limit.</exception>
+        /// <exception cref="IOException">The original length cannot be read.</exception>
+        public ushort U16LittleEndian(long pos)
+        {
+            Span<byte> bytes = stackalloc byte[sizeof(ushort)];
+            Read(pos, bytes);
+            return BinaryPrimitives.ReadUInt16LittleEndian(bytes);
         }
 
         private void RequirePosition(long pos)
@@ -779,9 +903,15 @@ public static class QbSectionParser
             }
         }
 
+        /// <summary>Reads one scalar with the unchanged authored byte order and fixed stack storage.</summary>
+        /// <param name="pos">The original payload-relative scalar position.</param>
+        /// <returns>The same unsigned thirty-two-bit value.</returns>
+        /// <exception cref="InvalidDataException">The field exceeds its declared parse limit.</exception>
+        /// <exception cref="IOException">The original field cannot be read.</exception>
         public uint U32(long pos)
         {
-            var bytes = Span(pos, sizeof(uint));
+            Span<byte> bytes = stackalloc byte[sizeof(uint)];
+            Read(pos, bytes);
             return BigEndian
                 ? BinaryPrimitives.ReadUInt32BigEndian(bytes)
                 : BinaryPrimitives.ReadUInt32LittleEndian(bytes);
