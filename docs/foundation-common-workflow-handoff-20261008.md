@@ -1,14 +1,24 @@
 # Neversoft common-workflow handoff
 
-**Current Shared staging adoption (October 12):** NMT `d32be326` records
+**Current Xbox PCM checkpoint (October 12):** NMT `69cb456d` keeps exact
+clean Shared `6d6c50c6`. GUI conversion/audition and normal/disambiguated CLI
+execute bounded complete-block decoding through the existing operation.
+Exact samples, RIFF rules, byte-payload precedence, decoded-size cap, errors,
+stems and ordered output/input retirement remain. Full portable311/0,
+tests613/0 and Windows311/0 pass;120 affected cases/22new pass, nine explicit
+corpus cases unrun. Six CLI compatibility cases and four actual conversion
+runs/six exact-sample WAVs pass. Zero scoped findings; native/corpus and full
+rollout remain open. Next: PCM metadata and remaining encoded buffering.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-xbox-pcm-streaming-20261012.json).
+
+**Previous Shared staging adoption (October 12):** NMT `d32be326` records
 clean exact Shared `6d6c50c6`. Late-platform processing now delegates typed
 bounded staging and retryable partial-file cleanup to Shared. Codec, byte/raw
 routes, exact range/alias checks, strict publication and source/result ownership
 remain. Full portable846/0, tests613/0 and Windows1057/0 pass with references
 rebuilt;139 affected tests and six CLI cases pass. Shared46 checks pass.
 Zero new scoped findings; inherited diagnostics remain. Native/corpus, quality
-and platform release readiness stay open. Next: bounded Xbox PCM source
-conversion and GUI conversion/audition dispatch.
+and platform release readiness stay open. The current successor above closes that source-conversion/dispatch gap.
 [Evidence](../../Multitool.Shared/docs/validation/shared-process-input-owner-20261012.json).
 
 **Previous conversion/audition checkpoint (October 12):** NMT `961fce26` retains
