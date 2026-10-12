@@ -1,3 +1,4 @@
+using NeversoftMultitool.Core.Formats.Nds;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Processes;
 
@@ -6,13 +7,13 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 /// <summary>Retains an archive and its exact selected companions through independently leased extraction jobs.</summary>
 /// <remarks>
 ///     Shared owns reference counting and retryable stream retirement. This adapter only serializes cursor use;
-    ///     PAK preparation retains its existing decoded wrapper once; CUT keeps one bounded private snapshot after
+///     PAK preparation retains its existing decoded wrapper once; CUT and NDS keep one bounded private snapshot after
     ///     retiring its original source. No reader borrows another browser's source.
 ///     Callers retain failed disposal for retry.
 /// </remarks>
 internal sealed class RetainedArchiveInput : IAsyncDisposable
 {
-    private static readonly IReadOnlyList<IReadOnlyList<string>> CutRetirementStages =
+    private static readonly IReadOnlyList<IReadOnlyList<string>> SnapshotRetirementStages =
         [[StreamingMediaProcess.RetirementDataKey]];
     private readonly Stream _source;
     private readonly MediaInputOwner _owner;
@@ -20,7 +21,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     private readonly SemaphoreSlim _cursor = new(1, 1);
     private readonly RetainedArchiveCompanion[] _companions;
     private readonly PakArchivePreparation? _pakPreparation;
-    private readonly CutArchivePreparation? _cutPreparation;
+    private readonly ArchiveSnapshotPreparation? _snapshotPreparation;
     private readonly HashSet<IAsyncDisposable> _pendingOwners = new(ReferenceEqualityComparer.Instance);
     private MediaInputOwner? _pendingRetirement;
     private IReadOnlyList<(string Path, Stream Source)>? _companionSources;
@@ -32,7 +33,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <summary>Takes the readable, seekable stream after validating its naming path and capabilities.</summary>
     /// <param name="source">Owned only when construction succeeds; never reopened by path.</param>
     /// <param name="inputPath">Original naming and diagnostic path, independent of cursor ownership.</param>
-    /// <param name="format">One of the supported ZIP, plain/compressed PRE, PKR, BON, DDX, CUT, WAD or PAK readers.</param>
+    /// <param name="format">One of the supported ZIP, plain/compressed PRE, PKR, BON, DDX, CUT, NDS, WAD or PAK readers.</param>
     /// <param name="companions">Required ordered WAD indexes or the optional selected PAK companion.</param>
     internal RetainedArchiveInput(Stream source, string inputPath, ArchiveExtractionFormat format,
         IReadOnlyList<RetainedArchiveCompanion>? companions = null)
@@ -57,7 +58,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         }
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
-            ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Cut))
+            ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
         }
@@ -101,11 +102,11 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             _pakPreparation = new PakArchivePreparation(source, inputPath);
             resources[0] = _pakPreparation;
         }
-        if (format == ArchiveExtractionFormat.Cut)
+        if (format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds)
         {
             // This holder exclusively owns both the original source and its future temporary capture.
-            _cutPreparation = new CutArchivePreparation(source);
-            resources[^1] = _cutPreparation;
+            _snapshotPreparation = new ArchiveSnapshotPreparation(source, format == ArchiveExtractionFormat.Cut ? "CUT" : "NDS");
+            resources[^1] = _snapshotPreparation;
         }
         else
         {
@@ -129,7 +130,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <returns>The root responsible for the primary and lazy companions, ready for TryLoadListing.</returns>
     /// <remarks>
     ///     WAD discovery precedes primary opening. PAK discovery is deferred until listing, after its primary-only
-    ///     probe, preserving the caller's probe/error boundary. CUT snapshots its complete original source and
+    ///     probe, preserving the caller's probe/error boundary. CUT and NDS snapshot its complete original source and
     ///     closes its handle before publishing a listing or writing outputs, preserving Windows alias replacement.
     ///     Callers retain the root even if listing fails.
     /// </remarks>
@@ -140,7 +141,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (format is not (ArchiveExtractionFormat.Zip or ArchiveExtractionFormat.Pre or ArchiveExtractionFormat.CompressedPre or
             ArchiveExtractionFormat.Pkr or ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Wad or
-            ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Cut))
+            ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.Ddx or ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds))
         {
             throw new ArgumentOutOfRangeException(nameof(format), format, "This archive reader requires a different input adapter.");
         }
@@ -195,6 +196,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         ArchiveExtractionFormat.Pak => "PAK",
         ArchiveExtractionFormat.Ddx => "DDX",
         ArchiveExtractionFormat.Cut => "CUT",
+        ArchiveExtractionFormat.Nds => "NDS",
         _ => throw new InvalidOperationException("Unsupported retained archive reader.")
     };
 
@@ -262,7 +264,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Pkr => PkrArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Bon => BonArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Ddx => DdxArchive.GetFileList(_source),
-                ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareCut(), InputPath),
+                ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareSnapshot(), InputPath),
+                ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot()),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
                 ArchiveExtractionFormat.Pak => PakArchive.GetFileList(PreparePak(), _hasPakCompanion),
                 _ => throw new InvalidOperationException("Unsupported retained archive reader.")
@@ -271,9 +274,9 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
             Volatile.Write(ref _entries, entries.AsReadOnly());
             return true;
         }
-        catch (Exception failure) when (Format == ArchiveExtractionFormat.Cut)
+        catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds)
         {
-            RetainCutPrerequisites(failure);
+            RetainSnapshotPrerequisites(failure);
             throw;
         }
         finally { _cursor.Release(); }
@@ -329,7 +332,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 case ArchiveExtractionFormat.Pkr: PkrArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Bon: BonArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Ddx: DdxArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
-                case ArchiveExtractionFormat.Cut: CutArchive.ExtractFiles(PrepareCut(), InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Cut: CutArchive.ExtractFiles(PrepareSnapshot(), InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Nds: NdsRomArchive.ExtractFiles(PrepareSnapshot(), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pak:
                     token.ThrowIfCancellationRequested();
@@ -342,9 +346,9 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 default: throw new InvalidOperationException("Unsupported retained archive reader.");
             }
         }
-        catch (Exception failure) when (Format == ArchiveExtractionFormat.Cut)
+        catch (Exception failure) when (Format is ArchiveExtractionFormat.Cut or ArchiveExtractionFormat.Nds)
         {
-            RetainCutPrerequisites(failure);
+            RetainSnapshotPrerequisites(failure);
             throw;
         }
         finally { _cursor.Release(); }
@@ -354,10 +358,10 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <param name="failure">The unchanged completed failure carrying existing Shared retirement markers.</param>
     /// <remarks>Called only under cursor exclusion. Lookup does not dispose or retry any resource; the same cached
     /// projection is admitted once and existing Shared owners retain all retry and completed-stage state.</remarks>
-    private void RetainCutPrerequisites(Exception failure)
+    private void RetainSnapshotPrerequisites(Exception failure)
     {
-        var pending = AssetInputRetirement.GetRetirement(failure, "RetainedArchiveInput.CutRetirement",
-            CutRetirementStages, []);
+        var pending = AssetInputRetirement.GetRetirement(failure, Format == ArchiveExtractionFormat.Cut ? "RetainedArchiveInput.CutRetirement" : "RetainedArchiveInput.NdsRetirement",
+            SnapshotRetirementStages, []);
         if (pending is null || !_pendingOwners.Add(pending))
         {
             return;
@@ -381,12 +385,12 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
         _pendingOwners.Clear();
     }
 
-    /// <summary>Captures the complete CUT and closes its original handle once under the existing cursor exclusion.</summary>
+    /// <summary>Captures the complete archive and closes its original handle once under the existing cursor exclusion.</summary>
     /// <returns>The same owning holder used by listing, extraction and final retirement.</returns>
-    private CutArchivePreparation PrepareCut()
+    private ArchiveSnapshotPreparation PrepareSnapshot()
     {
-        var preparation = _cutPreparation ??
-            throw new InvalidOperationException("The retained archive has no CUT preparation.");
+        var preparation = _snapshotPreparation ??
+            throw new InvalidOperationException("The retained archive has no snapshot preparation.");
         preparation.Initialize();
         return preparation;
     }

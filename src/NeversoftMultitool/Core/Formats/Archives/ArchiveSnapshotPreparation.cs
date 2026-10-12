@@ -5,15 +5,16 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
-/// <summary>Owns one bounded temporary CUT capture and retires its original stream before metadata or output admission.</summary>
+/// <summary>Owns one bounded temporary archive capture and retires its original stream before metadata or output admission.</summary>
 /// <remarks>Capture is synchronous and noncancellable, matching the old complete-file read. Shared provides
 /// bounded copying, delete-on-close storage and ordered retryable retirement. Callers serialize all access and
 /// keep this holder before initialization so failed preparation remains reachable through their existing owner.</remarks>
-internal sealed class CutArchivePreparation : IAsyncDisposable
+internal sealed class ArchiveSnapshotPreparation : IAsyncDisposable
 {
     private static readonly IReadOnlyList<IReadOnlyList<string>> PreparationRetirementStages =
         [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
     private readonly Stream _source;
+    private readonly string _formatName;
     private readonly MediaInputOwner _sourceOwner;
     private MediaInputOwner _retirement;
     private SeekableInputSnapshot? _snapshot;
@@ -22,16 +23,19 @@ internal sealed class CutArchivePreparation : IAsyncDisposable
 
     /// <summary>Takes the validated original stream without reading or inspecting its extent.</summary>
     /// <param name="source">The original readable, seekable source, transferred only when construction succeeds.</param>
+    /// <param name="formatName">The archive name used in capability and preparation diagnostics.</param>
     /// <exception cref="ArgumentNullException">The source is null.</exception>
     /// <exception cref="ArgumentException">The source cannot read or seek.</exception>
-    internal CutArchivePreparation(Stream source)
+    internal ArchiveSnapshotPreparation(Stream source, string formatName = "CUT")
     {
         ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(formatName);
         if (!source.CanRead || !source.CanSeek)
         {
-            throw new ArgumentException("CUT input must be readable and seekable.", nameof(source));
+            throw new ArgumentException($"{formatName} input must be readable and seekable.", nameof(source));
         }
         _source = source;
+        _formatName = formatName;
         _sourceOwner = new MediaInputOwner(source);
         _retirement = _sourceOwner;
     }
@@ -49,7 +53,7 @@ internal sealed class CutArchivePreparation : IAsyncDisposable
             ObjectDisposedException.ThrowIf(_closing, this);
             if (!IsInitialized)
             {
-                throw new InvalidOperationException("The CUT input has not completed preparation.");
+                throw new InvalidOperationException($"The {_formatName} input has not completed preparation.");
             }
             return _snapshot!.Stream;
         }
@@ -72,7 +76,7 @@ internal sealed class CutArchivePreparation : IAsyncDisposable
         _pendingFailure?.Throw();
         try
         {
-            using var input = CutArchive.BorrowInput(_source);
+            using var input = BorrowInput(_source, _formatName);
             _snapshot = SeekableInputSnapshot.Create(input, input.Length, CancellationToken.None);
             _retirement = new MediaInputOwner(new ExploreArchiveOwner(_snapshot), _sourceOwner);
         }
@@ -118,4 +122,80 @@ internal sealed class CutArchivePreparation : IAsyncDisposable
         _closing = true;
         return _retirement.DisposeAsync();
     }
+
+    /// <summary>Borrows the complete zero-based archive without changing its cursor or owning its lifetime.</summary>
+    /// <param name="stream">The stable readable, seekable complete encoded input.</param>
+    /// <param name="formatName">The format name used when reporting unsupported stream capabilities.</param>
+    /// <returns>An independent bounded cursor over the original int-sized input envelope.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="ArgumentException">The source cannot read or seek.</exception>
+    /// <exception cref="IOException">The input exceeds the original complete-capture length envelope.</exception>
+    internal static BorrowedReadOnlyRangeStream BorrowInput(Stream stream, string formatName = "CUT")
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+        {
+            throw new ArgumentException($"{formatName} input must be readable and seekable.", nameof(stream));
+        }
+        var length = stream.Length;
+        if (length > int.MaxValue)
+        {
+            throw new IOException("The file is too long. This operation is currently limited to supporting files less than 2 gigabytes in size.");
+        }
+        return new BorrowedReadOnlyRangeStream(stream, 0, length);
+    }
+
+    /// <summary>Completes a synchronous archive operation before releasing its retained input and pending outputs.</summary>
+    /// <typeparam name="TResult">The operation's original result type.</typeparam>
+    /// <param name="owner">The existing owner of the source or prepared capture.</param>
+    /// <param name="operation">The synchronous operation borrowing that input.</param>
+    /// <param name="cleanupFailureKey">The existing diagnostic key for a secondary retirement failure.</param>
+    /// <returns>The result after successful input retirement.</returns>
+    /// <remarks>Original errors remain primary when cleanup also fails; marked failures retain ordered owners for retry.</remarks>
+    internal static TResult RunOwned<TResult>(IAsyncDisposable owner, Func<TResult> operation, string cleanupFailureKey)
+    {
+        var result = default(TResult)!;
+        Exception? failure = null;
+        try
+        {
+            result = operation();
+        }
+        catch (Exception error)
+        {
+            failure = error;
+        }
+        if (failure?.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
+        {
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(upstream, owner);
+        }
+        else
+        {
+            try
+            {
+                RetireOwnerAsync(owner).GetAwaiter().GetResult();
+            }
+            catch (Exception cleanup)
+            {
+                if (failure is null)
+                {
+                    failure = cleanup;
+                }
+                else
+                {
+                    failure.Data[cleanupFailureKey] = cleanup;
+                }
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            }
+        }
+        if (failure is not null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result;
+    }
+
+    /// <summary>Awaits one fresh input retirement attempt, preserving retryable failures.</summary>
+    /// <param name="owner">The existing input owner retained when its attempt fails.</param>
+    /// <returns>Completion of the one ordered retirement attempt.</returns>
+    private static async Task RetireOwnerAsync(IAsyncDisposable owner) => await owner.DisposeAsync().ConfigureAwait(false);
 }
