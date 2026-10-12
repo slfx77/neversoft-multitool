@@ -1,26 +1,25 @@
 # Neversoft common-workflow handoff
 
-**Current source and next work (October 12):** NMT implementation `d9691763`
-keeps exact clean Shared `49beb855`. PMF metadata uses source cursors instead of
-whole movie reads, and archived audio admission supplies the later duration.
-Original parsing, nullable results, occurrences and ATRAC arrays remain. Failed
-cursor/snapshot retirement retains the source/lease; repeated markers preserve
-identity and disposal order.
+**Current source and next work (October 12):** NMT implementation `ae69731e`
+records exact clean Shared `1fdede08`. Scripts instantiates Shared's native
+original-byte Contents view beside default Details, preserving exact loose/archive/
+nested occurrences, captured nullable lengths and the existing source lease.
+Same-file node changes retain page/search, language updates retain the control,
+and obsolete readers drain before source retirement. Failed cleanup stays owned.
 
-Portable Full312/0, tests619/0 and Windows332/0 introduce no changed-file finding.
-131 affected checks pass, including19 new; three explicit corpus sweeps were not
-selected. Six actual CLI cases preserve all63 descriptors/help. Post-build WinUI
-review has no scoped finding. Native interaction remains pending.
+Locked restores pass with unchanged locks. Full portable846/0, tests613/0 and
+Windows1057/0 rebuild references and have no scoped finding.76 affected plus3
+compatibility checks pass,10 new; six actual CLI cases preserve63 descriptors/help.
+Post-build WinUI review found no scoped issue. Native keyboard/layout/language,
+source replacement/shutdown, wider corpus, fidelity and release checks remain open.
 [Current source and next gate](../../Multitool.Shared/WORKING-STATE.md).
-[Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-pmf-metadata-20261012.json).
+[Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-script-contents-20261012.json).
 
-Next: adopt Shared original-byte Contents in Scripts through an exact opener and
-retained existing lease. The canonical Shared prerequisite `1fdede08` passes28 focused cases/four new,
-Core Full188/0 and tests326/0 with no scoped finding. Consumer pin adoption and
-Scripts wiring remain pending; no Scripts source change yet.
-The earlier [conversion/Hash Reviewer record](../../Multitool.Shared/docs/validation/nmt-pmf-hash-details-20261012.json)
-remains evidence for `345fd50f`. Compressed audio buffers, native/corpus checks,
-fidelity and global quality/licensing/platform/release remain open.
+Earlier PMF metadata `d9691763` and conversion/Hash Reviewer `345fd50f` retain their
+own source-bound receipts. Remaining encoded buffers and native acceptance stay
+open. The next mapped component is the coordinated BMT Archive Browser picker/
+window composition; its paths are unclaimed and unedited. AllM1-M6/TB1-TB6 remain
+active, independently of advanced shared rendering/export work.
 
 **Previous static-DDM checkpoint (October 12):** The central
 [current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
