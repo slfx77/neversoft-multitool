@@ -1,6 +1,19 @@
 # Neversoft common-workflow handoff
 
-**Current Xbox PCM checkpoint (October 12):** NMT `69cb456d` keeps exact
+**Current PCM metadata checkpoint (October 12):** NMT `be3d762f` keeps exact
+clean Shared `6d6c50c6`. Seekable sources read only headers; forward-only sources
+verify the first declared data extent through bounded reads without payload
+arrays or snapshots. The existing GUI worker delegates duration to the portable
+probe, retaining source leases, cancellation and publication guards. RIFF rules,
+nullable duration and ordered retirement remain shared with conversion.
+Full portable311/0, tests613/0 and Windows311/0 pass with zero scoped findings.
+149 affected cases/15new and six CLI compatibility cases pass; nine explicit
+corpus cases are unrun. Source is committed, jobs are terminal and closed logs
+are losslessly compressed. Native/corpus and all M1-M6/TB1-TB6 remain open.
+Next: bounded SND source conversion/metadata and its GUI/CLI adoption.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-pcm-metadata-20261012.json).
+
+**Previous Xbox PCM checkpoint (October 12):** NMT `69cb456d` keeps exact
 clean Shared `6d6c50c6`. GUI conversion/audition and normal/disambiguated CLI
 execute bounded complete-block decoding through the existing operation.
 Exact samples, RIFF rules, byte-payload precedence, decoded-size cap, errors,
@@ -8,7 +21,8 @@ stems and ordered output/input retirement remain. Full portable311/0,
 tests613/0 and Windows311/0 pass;120 affected cases/22new pass, nine explicit
 corpus cases unrun. Six CLI compatibility cases and four actual conversion
 runs/six exact-sample WAVs pass. Zero scoped findings; native/corpus and full
-rollout remain open. Next: PCM metadata and remaining encoded buffering.
+rollout remain open. The successor above closes PCM metadata; other buffering
+paths remain separate.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-xbox-pcm-streaming-20261012.json).
 
 **Previous Shared staging adoption (October 12):** NMT `d32be326` records
