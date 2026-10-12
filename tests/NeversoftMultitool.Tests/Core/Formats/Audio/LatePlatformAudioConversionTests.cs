@@ -132,7 +132,7 @@ public sealed class LatePlatformAudioConversionTests
             {
                 if (cursor is { BytesRead: > 4096 })
                 {
-                    Assert.True(Directory.EnumerateFiles(directory.Path).Count() > 1);
+                    Assert.True(Directory.EnumerateFiles(directory.Path, "*", SearchOption.AllDirectories).Count() > 1);
                     if (cancel)
                     {
                         cancellation.Cancel();
