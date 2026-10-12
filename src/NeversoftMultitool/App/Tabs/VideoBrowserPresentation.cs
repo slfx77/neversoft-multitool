@@ -30,7 +30,6 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
     private readonly HashSet<VideoBrowserTile> _tileMembership = new(ReferenceEqualityComparer.Instance);
     private readonly List<IAsyncDisposable> _retiringOwners = [];
     private LocalizationController? _localization;
-    private VideoBrowserTile? _focused;
     private bool _disposed;
     private bool _galleryDisposed;
     private bool _updatingTypes;
@@ -55,7 +54,9 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         gallery.ViewMode = BrowserViewMode.List;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ConfigurePreviewFocus(() => _disposed || _updatingTypes || _filter.IsUpdating,
+            tile => tile is VideoBrowserTile video && _tileMembership.Contains(video));
+        gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         toolbar.SearchChanged += OnSearchChanged;
         _typeSelection.Changed += OnSearchChanged;
         toolbar.Filters = _typeFilters;
@@ -229,8 +230,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         }
         if (!_disposed)
         {
-            _focused = null;
-            _gallery.ItemsView.SelectedItem = null;
+            _gallery.ClearPreviewFocus();
             _filter.ReplaceItems([]);
             _updatingTypes = true;
             try { _typeSelection.ReplaceOptions([]); }
@@ -311,25 +311,18 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         if (_disposed || _updatingTypes) return;
         _filter.SetFilter(_toolbar.Query, MatchesType);
         // A sorted table queues its source reset first; restore only after that committed projection.
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocusedSelection);
+        _gallery.QueuePreviewFocusRestore();
     }
 
-    /// <summary>Restores a visible retained focus after filtering without replaying its media.</summary>
-    private void RestoreFocusedSelection()
+    /// <summary>Forwards one Shared-admitted focus change for the exact original video occurrence.</summary>
+    /// <param name="sender">The shared gallery retaining hidden focus and suppressing repeat restoration.</param>
+    /// <param name="focused">The current tile admitted by this projection's existing update and membership rules.</param>
+    private void OnPreviewFocusChanged(object? sender, ThumbnailTile focused)
     {
-        if (_disposed) return;
-        if (_focused is not null && _filter.VisibleItems.Contains(_focused) && _gallery.ItemsView.Items.Contains(_focused))
-            _gallery.ItemsView.SelectedItem = _focused;
-    }
-
-    /// <summary>Ignores transient native deselection during filtering, sorting and mode changes.</summary>
-    /// <param name="sender">The retained native item view.</param>
-    /// <param name="args">The native selection notification.</param>
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
-    {
-        if (_disposed || _updatingTypes || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not VideoBrowserTile tile ||
-            ReferenceEquals(tile, _focused) || !_tileMembership.Contains(tile)) return;
-        _focused = tile;
+        if (_disposed || focused is not VideoBrowserTile tile)
+        {
+            return;
+        }
         PreviewRequested?.Invoke(this, tile.Reference);
     }
 
@@ -375,7 +368,7 @@ internal sealed class VideoBrowserPresentation : IAsyncDisposable
         if (!_disposed)
         {
             _disposed = true;
-            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _toolbar.SearchChanged -= OnSearchChanged;
             _typeSelection.Changed -= OnSearchChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;

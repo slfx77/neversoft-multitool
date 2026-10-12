@@ -1,6 +1,10 @@
 # Neversoft common-workflow handoff
 
-**Current Shared input-retirement checkpoint (October 12):** The generic failure-marker collector now lives in Shared Core. NMT retains a 30-line adapter with its existing marker schemas and synchronous-disposal adapter. Ordered, reference-deduplicated cleanup remains deferred and retryable. Exact Shared pin `04a4559d` is adopted.
+**Current Shared gallery-focus checkpoint (October 12):** Textures and Video now delegate retained preview focus to Shared ThumbnailGallery, removing their duplicate selection/restoration handlers. Source membership remains in the adapters; filtering and mode changes retain focus without replaying the same preview, while explicit source replacement clears it. Exact Shared `118eb9a8` is adopted.
+
+Shared WinUI and actual NMT Windows builds pass with no new changed-hunk findings. Three unchanged Shared loop findings and thirteen unchanged Video style findings remain. Native interaction acceptance is pending; portable suites were not repeated for this App-only change. [Evidence](../../Multitool.Shared/docs/validation/shared-gallery-focus-20261012.json).
+
+**Previous Shared input-retirement checkpoint (October 12):** The generic failure-marker collector now lives in Shared Core. NMT retains a 30-line adapter with its existing marker schemas and synchronous-disposal adapter. Ordered, reference-deduplicated cleanup remains deferred and retryable. Exact Shared pin `04a4559d` is adopted.
 
 Five Shared API tests and 57 unchanged consumer cases pass; portable, test and Windows builds have no changed-file findings. Six actual CLI cases preserve 63 capability descriptors and help. Existing diagnostic debt and native/platform/release acceptance remain open.
 
