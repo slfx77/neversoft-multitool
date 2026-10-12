@@ -19,6 +19,73 @@ internal static class MobileAudioFormatSupport
                || ZodiacSoundBank.HasSupportedFileName(path);
     }
 
+    /// <summary>Reads only a bounded discriminator for KVAG and ordinary VAG candidates, retaining competing mobile classification.</summary>
+    /// <param name="path">The original physical candidate whose filename and magic determine routing.</param>
+    /// <param name="isCompletePayload">True for the original complete-byte fallback; false when only a discriminator was read.</param>
+    /// <param name="cancellationToken">Cancels prefix access and admission to the legacy full read.</param>
+    /// <returns>At most six discriminator bytes for streamed candidates, otherwise the existing complete payload.</returns>
+    /// <exception cref="IOException">Original file access or owned prefix-cursor retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
+    /// <remarks>KVAG magic keeps its original precedence except for filename-selected Zodiac banks.
+    /// VAG candidates with competing mobile signatures retain their original full classification; no prefix is
+    /// passed to a decoder as a complete payload. Other mobile formats keep the existing byte-read boundary.</remarks>
+    internal static byte[] ReadContentProbeData(string path, out bool isCompletePayload,
+        CancellationToken cancellationToken = default)
+    {
+        return ReadContentProbeData(new FileSystemAssetSource(path), out isCompletePayload, cancellationToken);
+    }
+
+    /// <summary>Reads a bounded discriminator from one original occurrence while preserving complete mobile-format admission.</summary>
+    /// <param name="source">The borrowed physical or archived occurrence retained by its caller.</param>
+    /// <param name="isCompletePayload">Whether the returned bytes contain the complete original payload.</param>
+    /// <param name="cancellationToken">Cancels owned preparation, prefix reads and admission to the existing fallback.</param>
+    /// <returns>At most six discriminator bytes for ordinary VAG/KVAG, otherwise the existing complete original bytes.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="IOException">Original access or retained input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels inspection.</exception>
+    /// <remarks>Forward-only prefix inputs use the existing bounded snapshot; sources with only ReadBytes retain their
+    /// compatibility buffering. The caller retains the archive or source lease until any failed retirement drains.</remarks>
+    internal static byte[] ReadContentProbeData(AssetSource source, out bool isCompletePayload,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = source.FileSystemPath ?? source.EntryName;
+        if (!ZodiacSoundBank.HasSupportedFileName(path))
+        {
+            var prefix = AudioSourceInput.Execute(source, input =>
+            {
+                var bytes = new byte[(int)Math.Min(input.Length, 6)];
+                input.ReadExactly(bytes);
+                cancellationToken.ThrowIfCancellationRequested();
+                return bytes;
+            }, cancellationToken);
+            var extension = Path.GetExtension(path);
+            if (KvagAudio.HasMagic(prefix) ||
+                (extension.Equals(".vag", StringComparison.OrdinalIgnoreCase) ||
+                 extension.Equals(".kvag", StringComparison.OrdinalIgnoreCase)) && !HasCompetingMobilePrefix(prefix))
+            {
+                isCompletePayload = false;
+                return prefix;
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        isCompletePayload = true;
+        var data = source.ReadBytes();
+        cancellationToken.ThrowIfCancellationRequested();
+        return data;
+    }
+
+    /// <summary>Retains the original full parser for mobile signatures that can compete with raw VAG bytes.</summary>
+    /// <param name="prefix">At most the first six bytes, enough for the existing mobile magic checks.</param>
+    /// <returns>Whether classification still requires one of the original mobile routes.</returns>
+    private static bool HasCompetingMobilePrefix(ReadOnlySpan<byte> prefix)
+    {
+        return NokiaOtaAudio.HasMagic(prefix) || StandardMidiFile.HasMagic(prefix) || SmafFile.HasMagic(prefix) ||
+            prefix.StartsWith("OggS"u8) || prefix.StartsWith("#!AMR"u8) ||
+            prefix.Length > 1 && prefix[0] == 0xff && (prefix[1] & 0xe0) == 0xe0;
+    }
+
     public static Info? Probe(string path)
     {
         try
@@ -28,9 +95,18 @@ internal static class MobileAudioFormatSupport
                 return null;
             }
 
-            return Probe(File.ReadAllBytes(path));
+            var source = new FileSystemAssetSource(path);
+            var data = ReadContentProbeData(source, out var completePayload);
+            if (completePayload)
+            {
+                return Probe(data);
+            }
+            return KvagAudio.ProbeSource(source) is { } kvag
+                ? new Info("KVAG", kvag.SampleRate, kvag.Channels, kvag.SampleFrames)
+                : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
+                                   && AudioSourceInput.GetRetirement(ex) is null)
         {
             return null;
         }

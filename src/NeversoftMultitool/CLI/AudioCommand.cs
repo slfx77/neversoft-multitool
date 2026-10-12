@@ -307,7 +307,9 @@ public static class AudioCommand
         {
             try
             {
-                var data = File.ReadAllBytes(file);
+                var completePayload = false;
+                var data = ExecuteWithInputRetirement(() => MobileAudioFormatSupport.ReadContentProbeData(
+                    file, out completePayload, cancellationToken));
                 string? format;
                 if (ZodiacSoundBank.HasSupportedFileName(file))
                 {
@@ -328,7 +330,7 @@ public static class AudioCommand
                 if (format != null)
                 {
                     return ConvertResolved(file, format, outputStem, outputDirectory, sampleRate, midiOptions,
-                        data, cancellationToken);
+                        completePayload ? data : null, cancellationToken);
                 }
             }
             catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException)
@@ -423,7 +425,7 @@ public static class AudioCommand
                         cancellationToken: cancellationToken)
                     : NotVid1();
             }
-            if (extension is ".adx" or ".at3" or ".kat" or ".pcm" or ".snd")
+            if (extension is ".adx" or ".at3" or ".kat" or ".pcm" or ".snd" or ".vag")
             {
                 return ConvertResolved(file, LegacyConversionFormat(extension)!, outputStem, outputDirectory,
                     sampleRate, midiOptions, cancellationToken: cancellationToken);
@@ -545,7 +547,7 @@ public static class AudioCommand
                 var extension = Path.GetExtension(path).ToLowerInvariant();
                 return extension switch
                 {
-                    ".dat" => MobileAudioFormatSupport.Probe(path) != null,
+                    ".dat" => ExecuteWithInputRetirement(() => MobileAudioFormatSupport.Probe(path)) != null,
                     ".dee" => Thps4PcDeeAudio.Probe(path, cancellationToken) != null,
                     ".smo" => Thps4PcSmoAudio.Probe(path, cancellationToken) != null,
                     ".pmf" => PsmfAudioExtractor.Probe(path, cancellationToken)?.HasAudio == true,

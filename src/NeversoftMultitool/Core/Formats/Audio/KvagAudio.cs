@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -59,12 +60,25 @@ public static class KvagAudio
         Span<int> indices = stackalloc int[2];
         predictors.Clear();
         indices.Clear();
-        for (var i = 0; i < samples.Length; i++)
+        DecodeWindow(data[14..], info.Channels, samples, predictors, indices);
+        return samples;
+    }
+
+    /// <summary>Decodes complete encoded bytes using the same high-first nibble math and retained channel state.</summary>
+    /// <param name="encoded">The borrowed complete-byte window, without its carrier header.</param>
+    /// <param name="channels">One shared predictor or two independent stereo predictors.</param>
+    /// <param name="samples">The destination for exactly twice the encoded-byte count.</param>
+    /// <param name="predictors">The two retained predictor values, initially zero for a new stream.</param>
+    /// <param name="indices">The two retained step indices, initially zero for a new stream.</param>
+    private static void DecodeWindow(ReadOnlySpan<byte> encoded, int channels, Span<short> samples,
+        Span<int> predictors, Span<int> indices)
+    {
+        for (var i = 0; i < encoded.Length * 2; i++)
         {
             // High nibble first; stereo assigns the low nibble to a separate
             // channel state. Mono advances one state for both nibbles.
-            var nibble = (i & 1) == 0 ? data[14 + i / 2] >> 4 : data[14 + i / 2] & 15;
-            var channel = i % info.Channels;
+            var nibble = (i & 1) == 0 ? encoded[i / 2] >> 4 : encoded[i / 2] & 15;
+            var channel = i % channels;
             var step = Steps[indices[channel]];
             var delta = step >> 3;
             if ((nibble & 1) != 0)
@@ -87,8 +101,134 @@ public static class KvagAudio
             indices[channel] = Math.Clamp(indices[channel] + IndexDelta[nibble & 7], 0, 88);
             samples[i] = (short)predictors[channel];
         }
+    }
 
-        return samples;
+    /// <summary>Converts an original KVAG occurrence through bounded encoded and PCM windows.</summary>
+    /// <param name="source">The borrowed asset retained by its caller until any failed input retirement completes.</param>
+    /// <param name="stem">The existing planned output stem.</param>
+    /// <param name="outputDirectory">The caller's original destination.</param>
+    /// <param name="sampleRateOverride">A positive effective output rate, or zero to keep the authored rate.</param>
+    /// <param name="cancellationToken">The original preparation, decode and publication lifetime.</param>
+    /// <returns>The existing success count or ordinary carrier/output failure result.</returns>
+    /// <exception cref="OperationCanceledException">The caller cancels conversion.</exception>
+    /// <exception cref="IOException">Actual original source access or retained output/input retirement fails.</exception>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDirectory,
+        int sampleRateOverride = 0, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, input => ConvertPreparedInputToWav(input, source.FileSystemPath,
+            stem, outputDirectory, sampleRateOverride, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Converts an already prepared KVAG cursor without reopening or retiring its borrowed source.</summary>
+    /// <param name="input">The original normalized readable and seekable cursor, retained by the existing source adapter.</param>
+    /// <param name="protectedSourcePath">The original physical source when available, used only by the output alias guard.</param>
+    /// <param name="stem">The unchanged output stem validated by the existing mobile output policy.</param>
+    /// <param name="outputDirectory">The original output destination.</param>
+    /// <param name="sampleRateOverride">A positive output-rate override, or zero to use the authored rate.</param>
+    /// <param name="cancellationToken">The existing preparation, decoding and output lifetime.</param>
+    /// <returns>One published WAV or the unchanged ordinary invalid-carrier/output diagnostic.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation propagates with the original token.</exception>
+    /// <exception cref="IOException">Marked writer/stage retirement fails and retains its ordered prerequisites.</exception>
+    /// <remarks>Actual source failures remain observed by the enclosing AudioSourceInput owner. This helper owns no
+    /// cursor or source lease; Shared retires the output writer before the transaction's exact stage and original inputs.</remarks>
+    internal static AudioConvertResult ConvertPreparedInputToWav(Stream input, string? protectedSourcePath,
+        string stem, string outputDirectory, int sampleRateOverride = 0, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var info = ProbePreparedInput(input, cancellationToken)
+                ?? throw new InvalidDataException("Invalid or truncated KVAG audio.");
+            var path = MobileAudioFormatSupport.PrepareOutputPath(stem, outputDirectory);
+            var sampleRate = sampleRateOverride > 0 ? sampleRateOverride : info.SampleRate;
+            TransactionalOutputFile.WriteTransactionallyOwned(path, [protectedSourcePath], stage =>
+                MediaOutputFileWriter.Write(stage, output =>
+                {
+                    WavWriter.WritePcm16Header(output, sampleRate, info.Channels, info.SampleFrames);
+                    WriteDecodedPayload(input, output, info, cancellationToken);
+                }, "KvagAudio.OutputCleanupFailure", cancellationToken), ".wav", cancellationToken);
+            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+        }
+        catch (Exception error) when ((error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+                                      && !AudioProcessRetirement.HasRetirement(error))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { ErrorMessage = error.Message };
+        }
+    }
+
+    /// <summary>Reads the existing KVAG metadata from one owned original cursor without an encoded payload array.</summary>
+    /// <param name="source">The borrowed asset whose source and lease remain owned by its caller.</param>
+    /// <param name="cancellationToken">Cancels preparation and bounded metadata access.</param>
+    /// <returns>The same exact header/complete-extent metadata, or null for an unsupported carrier.</returns>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Actual original source or cursor retirement fails.</exception>
+    internal static Info? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, input => ProbePreparedInput(input, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Applies the original fourteen-byte carrier gate to the complete normalized cursor extent.</summary>
+    /// <param name="input">The borrowed readable, seekable cursor whose extent belongs to this original occurrence.</param>
+    /// <param name="cancellationToken">Checked around the header read.</param>
+    /// <returns>The unchanged exact-length, rate and channel admission result.</returns>
+    /// <exception cref="ArgumentException">The input cannot read and seek.</exception>
+    /// <exception cref="IOException">An admitted-size header cannot be read from the original input.</exception>
+    private static Info? ProbePreparedInput(Stream input, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(input);
+        if (!input.CanRead || !input.CanSeek)
+        {
+            throw new ArgumentException("KVAG requires a readable seekable input.", nameof(input));
+        }
+        var length = input.Length;
+        if (length <= 14 || length > 14L + 64 * 1024 * 1024)
+        {
+            return null;
+        }
+        Span<byte> header = stackalloc byte[14];
+        input.Position = 0;
+        input.ReadExactly(header);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ProbeHeader(header, length);
+    }
+
+    /// <summary>Writes the original SSI IMA sample sequence in bounded complete-byte windows with persistent channel state.</summary>
+    /// <param name="input">The borrowed complete KVAG input.</param>
+    /// <param name="output">The caller-owned WAV payload writer.</param>
+    /// <param name="info">The admitted authored channel and encoded-byte extent.</param>
+    /// <param name="cancellationToken">Checked around each bounded read, decode and output write.</param>
+    /// <exception cref="IOException">Original input or output access fails.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    private static void WriteDecodedPayload(Stream input, Stream output, Info info, CancellationToken cancellationToken)
+    {
+        var window = Math.Min(info.EncodedBytes, 16 * 1024);
+        var encoded = new byte[window];
+        var samples = new short[window * 2];
+        var pcmBytes = new byte[window * 2 * sizeof(short)];
+        Span<int> predictors = stackalloc int[2];
+        Span<int> indices = stackalloc int[2];
+        predictors.Clear();
+        indices.Clear();
+        input.Position = 14;
+        var remaining = info.EncodedBytes;
+        while (remaining > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(remaining, encoded.Length);
+            input.ReadExactly(encoded.AsSpan(0, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            DecodeWindow(encoded.AsSpan(0, count), info.Channels, samples, predictors, indices);
+            for (var sample = 0; sample < count * 2; sample++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(pcmBytes.AsSpan(sample * sizeof(short), sizeof(short)), samples[sample]);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            output.Write(pcmBytes.AsSpan(0, count * 2 * sizeof(short)));
+            cancellationToken.ThrowIfCancellationRequested();
+            remaining -= count;
+        }
     }
 
     public static AudioConvertResult ConvertToWav(byte[] data, string stem, string outputDirectory,

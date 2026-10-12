@@ -181,7 +181,7 @@ internal static partial class AudioConverterTabOperations
         {
             if (data == null && File.Exists(extensionOrPath))
             {
-                data = File.ReadAllBytes(extensionOrPath);
+                data = MobileAudioFormatSupport.ReadContentProbeData(extensionOrPath, out _);
             }
 
             if (data != null)
@@ -651,7 +651,7 @@ internal static partial class AudioConverterTabOperations
                 cancellationToken: cancellationToken);
         }
 
-        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF" or "PCM" or "SND"
+        if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF" or "PCM" or "SND" or "VAG" or "KVAG"
             or "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
@@ -884,6 +884,7 @@ internal static partial class AudioConverterTabOperations
             || parent.AudioFormat == "PMF"
             || parent.AudioFormat == "PCM"
             || parent.AudioFormat == "SND"
+            || parent.AudioFormat is "VAG" or "KVAG"
             || parent.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1"
             || parent.Source.FileSystemPath is null && parent.AudioFormat is "AT3" or "DEE" or "SMO"
             ? null

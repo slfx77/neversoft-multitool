@@ -169,6 +169,16 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return Thug2PcSndDecoder.ConvertSourceToWav(source, stem, output, cancellationToken);
         }
 
+        if (request.Payload is null && request.AudioFormat == "VAG")
+        {
+            return VagDecoder.ConvertSourceToWav(source, stem, output, request.SampleRate, cancellationToken);
+        }
+
+        if (request.Payload is null && request.AudioFormat == "KVAG")
+        {
+            return KvagAudio.ConvertSourceToWav(source, stem, output, request.SampleRate, cancellationToken);
+        }
+
         if (request.Payload is null && source.FileSystemPath is { } path
             && ConvertPhysical(request, path, cancellationToken) is { } physical)
         {

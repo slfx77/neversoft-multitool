@@ -105,10 +105,53 @@ public static class SpuAdpcm
     ///     Decodes a single 16-byte SPU-ADPCM block, appending 28 PCM samples to the output list.
     ///     Maintains prev1/prev2 state across consecutive blocks.
     /// </summary>
+    /// <param name="block">The borrowed sixteen-byte block; its end flags remain a caller responsibility.</param>
+    /// <param name="prev1">The most recent signed predictor sample, updated in nibble order.</param>
+    /// <param name="prev2">The preceding signed predictor sample, updated in nibble order.</param>
+    /// <param name="output">The existing caller-owned list receiving twenty-eight exact samples.</param>
     public static void DecodeBlock(ReadOnlySpan<byte> block, ref int prev1, ref int prev2, List<short> output)
     {
+        GetBlockCoefficients(block, out var shift, out var f0, out var f1);
+        for (var i = 2; i < BlockSize; i++)
+        {
+            var packed = block[i];
+            output.Add(DecodeSample(packed & 0x0F, shift, f0, f1, ref prev1, ref prev2));
+            output.Add(DecodeSample(packed >> 4, shift, f0, f1, ref prev1, ref prev2));
+        }
+    }
+
+    /// <summary>Decodes one complete block into a borrowed sample window using the same scalar math as the list API.</summary>
+    /// <param name="block">The borrowed sixteen-byte block.</param>
+    /// <param name="prev1">The preceding block's latest signed predictor sample.</param>
+    /// <param name="prev2">The preceding block's next-latest signed predictor sample.</param>
+    /// <param name="output">At least twenty-eight sample slots; additional slots remain unchanged.</param>
+    /// <exception cref="ArgumentException">The sample destination is shorter than one decoded block.</exception>
+    /// <remarks>Low nibbles precede high nibbles. This method does not interpret end or loop flags.</remarks>
+    internal static void DecodeBlock(ReadOnlySpan<byte> block, ref int prev1, ref int prev2, Span<short> output)
+    {
+        if (output.Length < SamplesPerBlock)
+        {
+            throw new ArgumentException("SPU sample destination must contain one complete block.", nameof(output));
+        }
+        GetBlockCoefficients(block, out var shift, out var f0, out var f1);
+        var sample = 0;
+        for (var i = 2; i < BlockSize; i++)
+        {
+            var packed = block[i];
+            output[sample++] = DecodeSample(packed & 0x0F, shift, f0, f1, ref prev1, ref prev2);
+            output[sample++] = DecodeSample(packed >> 4, shift, f0, f1, ref prev1, ref prev2);
+        }
+    }
+
+    /// <summary>Applies the existing invalid-shift and invalid-filter fallbacks to one block header.</summary>
+    /// <param name="block">The borrowed block containing the original shift/filter byte.</param>
+    /// <param name="shift">The original low-nibble shift, falling back to nine when it exceeds twelve.</param>
+    /// <param name="f0">The original latest-predictor filter coefficient.</param>
+    /// <param name="f1">The original previous-predictor filter coefficient.</param>
+    private static void GetBlockCoefficients(ReadOnlySpan<byte> block, out int shift, out int f0, out int f1)
+    {
         var shiftFilter = block[0];
-        var shift = shiftFilter & 0x0F;
+        shift = shiftFilter & 0x0F;
         if (shift > 12)
         {
             shift = 9;
@@ -120,38 +163,28 @@ public static class SpuAdpcm
             filter = 0;
         }
 
-        var f0 = F0[filter];
-        var f1 = F1[filter];
+        f0 = F0[filter];
+        f1 = F1[filter];
+    }
 
-        for (var i = 2; i < BlockSize; i++)
+    /// <summary>Decodes one signed nibble with the original separate predictor shifts and signed-sample saturation.</summary>
+    /// <param name="nibble">The original unsigned four-bit sample value.</param>
+    /// <param name="shift">The validated block shift.</param>
+    /// <param name="f0">The latest-predictor coefficient scaled by sixty-four.</param>
+    /// <param name="f1">The preceding-predictor coefficient scaled by sixty-four.</param>
+    /// <param name="prev1">The latest sample, replaced by this sample.</param>
+    /// <param name="prev2">The preceding sample, replaced by the old latest sample.</param>
+    /// <returns>The same clamped PCM16 value as the original list decoder.</returns>
+    private static short DecodeSample(int nibble, int shift, int f0, int f1, ref int prev1, ref int prev2)
+    {
+        if (nibble >= 8)
         {
-            var byteVal = block[i];
-
-            // Low nibble first (earlier sample)
-            var lo = byteVal & 0x0F;
-            if (lo >= 8)
-            {
-                lo -= 16;
-            }
-
-            var sample = (lo << (12 - shift)) + ((f0 * prev1) >> 6) + ((f1 * prev2) >> 6);
-            sample = Math.Clamp(sample, short.MinValue, short.MaxValue);
-            prev2 = prev1;
-            prev1 = sample;
-            output.Add((short)sample);
-
-            // High nibble (later sample)
-            var hi = (byteVal >> 4) & 0x0F;
-            if (hi >= 8)
-            {
-                hi -= 16;
-            }
-
-            sample = (hi << (12 - shift)) + ((f0 * prev1) >> 6) + ((f1 * prev2) >> 6);
-            sample = Math.Clamp(sample, short.MinValue, short.MaxValue);
-            prev2 = prev1;
-            prev1 = sample;
-            output.Add((short)sample);
+            nibble -= 16;
         }
+        var sample = (nibble << (12 - shift)) + ((f0 * prev1) >> 6) + ((f1 * prev2) >> 6);
+        sample = Math.Clamp(sample, short.MinValue, short.MaxValue);
+        prev2 = prev1;
+        prev1 = sample;
+        return (short)sample;
     }
 }

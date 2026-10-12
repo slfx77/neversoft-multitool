@@ -693,10 +693,20 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                     }
                     else
                     {
-                        // Other overloaded names keep their original complete-content admission.
-                        isNamedAudio = AudioConverterTabOperations.IsAudioFile(
-                            archiveEntry.Name,
-                            needsContentProbe ? source.ReadBytes() : null);
+                        var probeData = needsContentProbe
+                            ? MobileAudioFormatSupport.ReadContentProbeData(source, out _, token)
+                            : null;
+                        if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase)
+                            && probeData is not null && KvagAudio.HasMagic(probeData))
+                        {
+                            // Preserve mobile DAT's complete-extent gate without materializing its encoded payload.
+                            var metadata = KvagAudio.ProbeSource(source, token);
+                            isNamedAudio = metadata is not null && metadata.EncodedBytes + 14L <= 64 * 1024 * 1024;
+                        }
+                        else
+                        {
+                            isNamedAudio = AudioConverterTabOperations.IsAudioFile(archiveEntry.Name, probeData);
+                        }
                     }
                 }
                 catch (Exception error) when (needsContentProbe && error is not OperationCanceledException
@@ -847,6 +857,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         else if (entry.AudioFormat == "SND")
                         {
                             duration = AudioDurationProbe.ProbeSnd(entry.Source, token);
+                        }
+                        else if (entry.AudioFormat is "VAG" or "KVAG")
+                        {
+                            duration = AudioDurationProbe.ProbeVag(entry.Source, token);
                         }
                         else if (LatePlatformAudio.HasSupportedFileName(entry.FileName))
                         {
@@ -1053,10 +1067,18 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 preparedDuration = Thps4PcSmoAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
             }
-            var probeData = !isPhysicalDsp && !isLatePlatform && (string.IsNullOrEmpty(extension)
-                                               || MobileAudioFormatSupport.NeedsContentProbe(asset.FileName))
-                ? asset.Source.ReadBytes()
-                : null;
+            byte[]? probeData = null;
+            if (!isPhysicalDsp && !isLatePlatform)
+            {
+                if (string.IsNullOrEmpty(extension))
+                {
+                    probeData = asset.Source.ReadBytes();
+                }
+                else if (MobileAudioFormatSupport.NeedsContentProbe(asset.FileName))
+                {
+                    probeData = MobileAudioFormatSupport.ReadContentProbeData(asset.Source, out _, cancellationToken);
+                }
+            }
             cancellationToken.ThrowIfCancellationRequested();
             string audioFormat;
             if (isLatePlatform)

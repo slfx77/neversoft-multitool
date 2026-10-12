@@ -1,6 +1,23 @@
 # Neversoft common-workflow handoff
 
-**Current SND checkpoint (October 12):** NMT `7f26565a` records exact clean
+**Current VAG/KVAG checkpoint (October 12):** This commit keeps exact clean
+Shared `4f881c59`. VAGp, raw SPU, chunk-interleaved stereo and KVAG conversion
+use bounded windows through the existing operation, Shared WAV/output ownership
+and retained sources. GUI scan/rows/metadata/export/audition and normal or renamed
+CLI use source paths. Classification reads six bytes for ordinary candidates;
+competing mobile signatures and extensionless policy retain their existing gates.
+KVAG DAT admission preserves its complete extent and 64 MiB mobile limit.
+
+Full portable/test/Windows builds pass without changed-file findings. All170
+affected checks pass,35new, including one actual archived Zodiac song matching
+independent FFmpeg PCM; two additional independent all-nibble checks pass.
+Two actual portable CLI runs validate12 complete WAV outputs and collision
+names against independent samples. Native interaction, broader codec/corpus
+fidelity, remaining buffering and full quality/platform readiness remain open.
+Source inputs, exact pin and original staging/README/locks/peer are preserved.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-vag-streaming-20261012.json).
+
+**Previous SND checkpoint (October 12):** NMT `7f26565a` records exact clean
 Shared `4f881c59`. Shared output-writer retirement replaces PCM's local lifecycle
 and serves bounded SND conversion. SND retains engine state across windows, odd
 sample counts, decoded-RIFF admission and original format diagnostics. Loose
@@ -15,7 +32,7 @@ descriptors/help;4 conversion runs produce6 exact-sample outputs. Sixteen other
 explicit corpus cases are unselected. All jobs are terminal and source/pin are
 committed; original staging, README, locks and peer bytes remain preserved.
 Native GUI, broader fidelity, quality and platform readiness stay open.
-Next: remaining VAG source buffering and common workflow gaps.
+The VAG successor above closes that source/classification gap; other workflow work remains.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-snd-streaming-20261012.json).
 
 **Previous PCM metadata checkpoint (October 12):** NMT `be3d762f` keeps exact
