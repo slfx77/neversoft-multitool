@@ -620,7 +620,7 @@ internal static partial class AudioConverterTabOperations
         }).ToList();
     }
 
-    /// <summary>Preserves GUI bank/catalog interpretation and delegates ADX, archived AT3 and uncued KAT sources.</summary>
+    /// <summary>Preserves GUI bank/catalog interpretation and delegates supported stream and late compound-audio sources.</summary>
     /// <param name="entry">The exact parent row whose source is retained by the conversion controller.</param>
     /// <param name="outputDir">The preflighted batch destination.</param>
     /// <param name="vabSampleRate">The VAB-only rate; zero keeps automatic tone-table interpretation.</param>
@@ -652,8 +652,7 @@ internal static partial class AudioConverterTabOperations
         }
 
         if (entry.AudioFormat is "SMAF" or "MIDI" or "DSP" or "THAW XMA" or "WAV" or "WMA" or "VID" or "FSB3" or "DEE" or "SMO" or "PMF"
-            || source.FileSystemPath is not null
-            && entry.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1")
+            or "PS3 MP3" or "PS3 FSB3" or "XMA1")
         {
             return ConvertResolved(entry, outputDir, outputStem, midiOptions: midiOptions,
                 cancellationToken: cancellationToken);
@@ -877,12 +876,13 @@ internal static partial class AudioConverterTabOperations
             return File.Exists(dspWavPath) ? dspWavPath : null;
         }
 
-        // WAVE, WMA, VID, ADX and PMF use source operations; AT3/DEE/SMO keep their archived preparation routes.
+        // Standard streams and late compound audio use source operations; AT3/DEE/SMO keep their archived preparation routes.
         var data = parent.AudioFormat.Equals("WAV", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("WMA", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat.Equals("VID", StringComparison.OrdinalIgnoreCase)
             || parent.AudioFormat == "ADX"
             || parent.AudioFormat == "PMF"
+            || parent.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1"
             || parent.Source.FileSystemPath is null && parent.AudioFormat is "AT3" or "DEE" or "SMO"
             ? null
             : parent.Source.ReadBytes();

@@ -189,6 +189,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
             return PsmfAudioExtractor.ConvertSourceToWav(source, stem, output, cancellationToken);
         }
 
+        if (request.Payload is null && request.AudioFormat is "PS3 MP3" or "PS3 FSB3" or "XMA1" or "Late platform")
+        {
+            return LatePlatformAudio.ConvertSourceToWav(source, request.FileName, stem, output, cancellationToken);
+        }
+
         var data = request.Payload ?? source.ReadBytes();
         cancellationToken.ThrowIfCancellationRequested();
         if (request.AudioFormat == "THAW XMA")

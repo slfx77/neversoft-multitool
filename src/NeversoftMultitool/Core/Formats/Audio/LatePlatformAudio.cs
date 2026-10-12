@@ -1,4 +1,9 @@
 using System.Buffers.Binary;
+using System.Runtime.ExceptionServices;
+using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -14,6 +19,9 @@ public static class LatePlatformAudio
     private const string XenSuffix = ".wav.xen";
     private const int XmaHeaderSize = 60;
     private const int XmaPacketSize = 2048;
+
+    /// <summary>Identifies the exact private encoded input retained after failed processing or cleanup.</summary>
+    internal const string PreparedInputPathDataKey = "LatePlatformAudio.PreparedInputPath";
 
     public static bool HasSupportedFileName(string path)
     {
@@ -122,7 +130,21 @@ public static class LatePlatformAudio
         string outputDirectory,
         CancellationToken cancellationToken = default)
     {
+        return ConvertToWav(inputPath, outputStem, outputDirectory, null, cancellationToken);
+    }
+
+    /// <summary>Keeps path admission and legacy direct MP3/XMA processing on their original boundaries.</summary>
+    /// <param name="inputPath">The original physical file.</param>
+    /// <param name="outputStem">The unchanged output stem.</param>
+    /// <param name="outputDirectory">The original destination.</param>
+    /// <param name="transcoder">The existing optional final PCM decoder seam.</param>
+    /// <param name="cancellationToken">The original conversion token.</param>
+    /// <returns>The original ordinary result, with newly owned FSB retirement failures propagated.</returns>
+    internal static AudioConvertResult ConvertToWav(string inputPath, string outputStem, string outputDirectory,
+        AudioPcmTranscoder? transcoder, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
+        var ownsFsbInput = false;
         try
         {
             var probe = Probe(inputPath, cancellationToken);
@@ -132,17 +154,12 @@ public static class LatePlatformAudio
                 return NotThisFormat();
             }
 
-            // FFmpeg's FSB demuxer does not implement this corpus' FSB3 MP3
-            // subtype. Route banks through the byte path so that subtype can
-            // be unwrapped without weakening the FSB content gate.
+            // Keep the strict FSB gate and unwrap its MPEG subtype through a bounded source range.
             if (probe.Kind == LatePlatformAudioKind.Ps3Fsb3)
             {
-                return ConvertToWav(
-                    File.ReadAllBytesAsync(inputPath, cancellationToken).GetAwaiter().GetResult(),
-                    Path.GetFileName(inputPath),
-                    outputStem,
-                    outputDirectory,
-                    null, cancellationToken);
+                ownsFsbInput = true;
+                return ConvertSourceToWav(new FileSystemAssetSource(inputPath), Path.GetFileName(inputPath),
+                    outputStem, outputDirectory, transcoder, cancellationToken);
             }
 
             return StrictFfmpegAudioConverter.ConvertPath(
@@ -151,9 +168,12 @@ public static class LatePlatformAudio
                 outputDirectory,
                 probe.SampleRate!.Value,
                 probe.Channels!.Value,
-                GetLayoutName(probe.Kind), cancellationToken: cancellationToken);
+                GetLayoutName(probe.Kind), transcoder, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException && (!ownsFsbInput
+                                   || (!AudioProcessRetirement.HasRetirement(ex)
+                                       && ex.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is null
+                                       && AudioSourceInput.GetRetirement(ex) is null)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             return new AudioConvertResult { ErrorMessage = ex.Message };
@@ -209,6 +229,253 @@ public static class LatePlatformAudio
             probe.Channels!.Value,
             GetLayoutName(probe.Kind),
             transcoder, cancellationToken);
+    }
+
+    /// <summary>Converts an original source through bounded encoded staging without materializing its complete payload.</summary>
+    /// <param name="source">The original occurrence retained by its caller through any failed input retirement.</param>
+    /// <param name="fileName">The original compound filename used by the strict content gate.</param>
+    /// <param name="outputStem">The unchanged planned filename stem.</param>
+    /// <param name="outputDirectory">The existing destination and caller-owned private staging directory.</param>
+    /// <param name="cancellationToken">Cancels preparation, decoding and publication using the original caller token.</param>
+    /// <returns>The original skipped, successful or ordinary decoder/output failure result.</returns>
+    /// <exception cref="IOException">Source access or owned-input retirement fails.</exception>
+    /// <exception cref="OperationCanceledException">The original caller lifetime is canceled.</exception>
+    /// <remarks>This synchronous adapter runs on existing background workers or CLI callers. AudioSourceInput owns
+    /// the cursor or bounded snapshot; the caller retains its source lease. Marked processes and failed cleanup retain
+    /// the exact private input ahead of that source lease until explicit retirement succeeds.</remarks>
+    public static AudioConvertResult ConvertSourceToWav(AssetSource source, string fileName, string outputStem,
+        string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        return ConvertSourceToWav(source, fileName, outputStem, outputDirectory, null, cancellationToken);
+    }
+
+    /// <summary>Exposes the existing final PCM decoder seam while retaining bounded source and staged-input ownership.</summary>
+    /// <param name="source">The borrowed original occurrence.</param>
+    /// <param name="fileName">The original strict-admission filename.</param>
+    /// <param name="outputStem">The planned output stem.</param>
+    /// <param name="outputDirectory">The destination and private staging area.</param>
+    /// <param name="transcoder">The existing optional decoder callback; null uses the owning FFmpeg runner.</param>
+    /// <param name="cancellationToken">The original preparation and decoding lifetime.</param>
+    /// <returns>The unchanged decoder result after all immediately eligible inputs retire.</returns>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string fileName, string outputStem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken)
+    {
+        return AudioSourceInput.Execute(source, input => ConvertBorrowedInput(input, fileName, outputStem,
+            outputDirectory, transcoder, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Stages exactly the admitted raw stream, complete IMA bank or unpadded FSB MPEG range.</summary>
+    /// <param name="input">The readable zero-based cursor whose owner remains retained by AudioSourceInput.</param>
+    /// <param name="fileName">The original compound filename.</param>
+    /// <param name="outputStem">The unchanged output stem.</param>
+    /// <param name="outputDirectory">The caller-owned destination and scratch area.</param>
+    /// <param name="transcoder">The existing decoder seam.</param>
+    /// <param name="cancellationToken">Cancels preparation and strict publication.</param>
+    /// <returns>The original supported conversion result, with completed outputs preserved on cleanup failure.</returns>
+    /// <remarks>The private file is adopted before copying. Shared's staging helpers do not yet expose a retryable
+    /// owner when their internal partial-file cleanup fails; the bounded BCL copy retains that exact owner here.</remarks>
+    private static AudioConvertResult ConvertBorrowedInput(Stream input, string fileName, string outputStem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken)
+    {
+        TransactionalTemporaryFile? prepared = null;
+        FileStream? writer = null;
+        string? preparedPath = null;
+        AudioConvertResult? result = null;
+        Exception? failure = null;
+        var propagateFailure = false;
+        var writerCloseAttempted = false;
+        try
+        {
+            var reader = new LatePlatformAudioReader(input, cancellationToken);
+            var probe = Probe(fileName, reader, cancellationToken);
+            if (probe is null)
+            {
+                return NotThisFormat();
+            }
+            var offset = 0;
+            var length = (int)input.Length;
+            var extension = probe.Kind switch
+            {
+                LatePlatformAudioKind.Ps3MpegLayer3 => ".mp3",
+                LatePlatformAudioKind.Ps3Fsb3 => ".fsb",
+                _ => ".xma"
+            };
+            if (probe is { Kind: LatePlatformAudioKind.Ps3Fsb3, CodecName: "MPEG Layer III" })
+            {
+                Span<byte> headerSize = stackalloc byte[sizeof(uint)];
+                if (!reader.TryRead(8, headerSize))
+                {
+                    throw new InvalidDataException("Invalid FSB3 MPEG payload");
+                }
+                offset = 24 + checked((int)BinaryPrimitives.ReadUInt32LittleEndian(headerSize));
+                if (ProbeMpegLayer3(reader, offset, length - offset, true, out length, cancellationToken) is null)
+                {
+                    throw new InvalidDataException("Invalid FSB3 MPEG payload");
+                }
+                extension = ".mp3";
+            }
+
+            var outputPath = ValidateOutputPath(outputStem, outputDirectory);
+            using var range = new BorrowedReadOnlyRangeStream(input, offset, length, cancellationToken);
+            RejectInputCopy(outputPath, range, cancellationToken);
+            range.Position = 0;
+            Directory.CreateDirectory(outputDirectory);
+            preparedPath = Path.Combine(outputDirectory, $".{Guid.NewGuid():N}{extension}");
+            prepared = new TransactionalTemporaryFile(preparedPath);
+            writer = new FileStream(preparedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            range.CopyToAsync(writer, 65536, cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult();
+            if (writer.Length != length)
+            {
+                throw new EndOfStreamException("Compressed audio input ended before its admitted extent.");
+            }
+            writer.FlushAsync(cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult();
+            writerCloseAttempted = true;
+            CloseWriterAsync(writer).GetAwaiter().GetResult();
+            writer = null;
+            cancellationToken.ThrowIfCancellationRequested();
+            result = StrictFfmpegAudioConverter.ConvertPath(preparedPath, outputStem, outputDirectory,
+                probe.SampleRate!.Value, probe.Channels!.Value, GetLayoutName(probe.Kind), transcoder, cancellationToken);
+        }
+        catch (Exception error)
+        {
+            failure = cancellationToken.IsCancellationRequested && error is not OperationCanceledException
+                ? AudioProcessRetirement.TranslateCancellation(error, cancellationToken) : error;
+            propagateFailure = failure is OperationCanceledException || AudioProcessRetirement.HasRetirement(failure)
+                || failure.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is not null;
+            result = new AudioConvertResult { ErrorMessage = error.Message };
+        }
+
+        IAsyncDisposable? inputOwner = prepared;
+        var inputRetirementFailed = false;
+        if (writer is not null)
+        {
+            if (writerCloseAttempted)
+            {
+                inputOwner = prepared is null ? writer : new MediaInputOwner(writer, prepared);
+                inputRetirementFailed = true;
+                propagateFailure = true;
+            }
+            else
+            {
+                try
+                {
+                    CloseWriterAsync(writer).GetAwaiter().GetResult();
+                }
+                catch (Exception cleanup)
+                {
+                    failure = AttachInputCleanupFailure(failure, cleanup);
+                    propagateFailure = true;
+                    inputOwner = prepared is null ? writer : new MediaInputOwner(writer, prepared);
+                    inputRetirementFailed = true;
+                }
+            }
+        }
+        if (inputOwner is not null && failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, inputOwner))
+        {
+            failure.Data[PreparedInputPathDataKey] = preparedPath;
+            inputOwner = null;
+        }
+        if (inputOwner is not null)
+        {
+            if (inputRetirementFailed)
+            {
+                failure!.Data[StreamingMediaProcess.RetirementDataKey] = inputOwner;
+                failure.Data[PreparedInputPathDataKey] = preparedPath;
+            }
+            else
+            {
+                try
+                {
+                    inputOwner.DisposeAsync().AsTask().ConfigureAwait(false).GetAwaiter().GetResult();
+                }
+                catch (Exception cleanup)
+                {
+                    failure = AttachInputCleanupFailure(failure, cleanup);
+                    failure.Data[StreamingMediaProcess.RetirementDataKey] = inputOwner;
+                    failure.Data[PreparedInputPathDataKey] = preparedPath;
+                    propagateFailure = true;
+                }
+            }
+        }
+        if (failure is not null && propagateFailure)
+        {
+            if (result is not null)
+            {
+                failure.Data["AudioSourceInput.OperationResult"] = result;
+            }
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        return result ?? throw new InvalidOperationException("Source audio conversion returned no result.");
+    }
+
+    /// <summary>Keeps the existing strict converter's output-stem validation before creating private scratch.</summary>
+    /// <param name="outputStem">The original filename stem.</param>
+    /// <param name="outputDirectory">The original output directory.</param>
+    /// <returns>The planned WAV path.</returns>
+    /// <exception cref="ArgumentException">The stem is blank or contains path components or invalid filename characters.</exception>
+    private static string ValidateOutputPath(string outputStem, string outputDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(outputStem) || outputStem.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || !Path.GetFileName(outputStem).Equals(outputStem, StringComparison.Ordinal))
+        {
+            throw new ArgumentException("Output stem must be a non-empty file-name stem without path components.", nameof(outputStem));
+        }
+        return Path.Combine(outputDirectory, outputStem + ".wav");
+    }
+
+    /// <summary>Retains the byte converter's exact alias diagnostic through a bounded comparison of selected encoded bytes.</summary>
+    /// <param name="outputPath">The existing final output entry, if any.</param>
+    /// <param name="input">The borrowed selected range, which is rewound by its caller before staging.</param>
+    /// <param name="cancellationToken">Cancels each bounded comparison.</param>
+    /// <exception cref="InvalidDataException">The existing output is byte-identical to the protected compressed input.</exception>
+    private static void RejectInputCopy(string outputPath, Stream input, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!File.Exists(outputPath) || new FileInfo(outputPath).Length != input.Length)
+        {
+            return;
+        }
+        using var existing = File.OpenRead(outputPath);
+        var buffers = new byte[2 * 65536];
+        var first = buffers.AsSpan(0, 65536);
+        var second = buffers.AsSpan(65536);
+        for (long offset = 0; offset < input.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var length = (int)Math.Min(first.Length, input.Length - offset);
+            existing.ReadExactly(first[..length]);
+            input.ReadExactly(second[..length]);
+            if (!first[..length].SequenceEqual(second[..length]))
+            {
+                return;
+            }
+            offset += length;
+        }
+        throw new InvalidDataException("output path is byte-identical to the protected compressed audio input");
+    }
+
+    /// <summary>Awaits one fresh private-writer retirement attempt without reusing a consumed ValueTask.</summary>
+    /// <param name="writer">The exact staged-input writer retained until its close succeeds.</param>
+    /// <returns>Completion after that close settles, preserving its original failure identity.</returns>
+    /// <exception cref="IOException">Closing or flushing the owned writer fails.</exception>
+    private static async Task CloseWriterAsync(FileStream writer)
+    {
+        await writer.DisposeAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Preserves a primary failure while retaining an independent cleanup diagnostic.</summary>
+    /// <param name="primary">The earlier source, decoder or cancellation error.</param>
+    /// <param name="cleanup">The failure retiring an exact private prerequisite.</param>
+    /// <returns>The original primary, or the first cleanup failure when no earlier error exists.</returns>
+    private static Exception AttachInputCleanupFailure(Exception? primary, Exception cleanup)
+    {
+        if (primary is null)
+        {
+            return cleanup;
+        }
+        primary.Data["LatePlatformAudio.InputCleanupFailure"] = cleanup;
+        return primary;
     }
 
     /// <summary>Inspects complete MPEG Layer III bytes using the unchanged strict platform gate.</summary>
