@@ -73,6 +73,19 @@ public static class AudioDurationProbe
         return Thug2PcSndDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
     }
 
+    /// <summary>Reads the existing VAG or KVAG duration through an owned bounded source cursor.</summary>
+    /// <param name="source">The borrowed original asset whose source lease remains owned by the caller.</param>
+    /// <param name="cancellationToken">Cancels preparation and bounded metadata reads.</param>
+    /// <returns>The same VAG, raw SPU, stereo estimate or KVAG duration, otherwise null.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, preparation or inspection is canceled.</exception>
+    /// <exception cref="IOException">Original source access, snapshot storage or input retirement fails.</exception>
+    /// <remarks>Ordinary metadata retains its existing partial-block rules; extensionless alignment admission is separate.</remarks>
+    public static double? ProbeVag(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return VagDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
+    }
+
     /// <summary>Reads the existing longest positive VID1 language duration without buffering the complete asset.</summary>
     /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
     /// <param name="cancellationToken">Cancels source preparation and the original track metadata scan.</param>

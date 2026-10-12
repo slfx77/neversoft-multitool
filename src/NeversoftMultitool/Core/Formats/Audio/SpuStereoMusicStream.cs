@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 namespace NeversoftMultitool.Core.Formats.Audio;
 
 /// <summary>
@@ -47,6 +49,205 @@ public static class SpuStereoMusicStream
         var rightEnvelope = Envelope(SpuAdpcm.Decode(right));
 
         return Pearson(leftEnvelope, rightEnvelope) >= CorrelationThreshold;
+    }
+
+    /// <summary>Uses the unchanged twenty-four-pair detector over a fixed-budget prefix of borrowed input.</summary>
+    /// <param name="input">The readable, seekable, zero-based source whose lifetime remains with its caller.</param>
+    /// <param name="cancellationToken">Checked around bounded prefix reads and detector completion.</param>
+    /// <returns>The existing envelope-correlation decision for the same complete initial pairs.</returns>
+    /// <exception cref="ArgumentException">The input does not support reading and seeking.</exception>
+    /// <exception cref="IOException">The original prefix cannot be read.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled detection.</exception>
+    internal static bool IsStereoMusic(Stream input, CancellationToken cancellationToken = default)
+    {
+        var length = GetInputLength(input, cancellationToken);
+        if (length < (long)ChunkSize * 2 * MinPairs)
+        {
+            return false;
+        }
+        var pairs = (int)Math.Min(length / (ChunkSize * 2L), DetectionPairBudget);
+        var prefix = new byte[pairs * ChunkSize * 2];
+        input.Position = 0;
+        for (var offset = 0; offset < prefix.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = Math.Min(64 * 1024, prefix.Length - offset);
+            input.ReadExactly(prefix.AsSpan(offset, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            offset += count;
+        }
+        var result = IsStereoMusic(prefix);
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    /// <summary>Counts both virtual channels independently and retains first-end and partial-tail semantics.</summary>
+    /// <param name="input">The borrowed readable, seekable, zero-based interleaved encoded source.</param>
+    /// <param name="cancellationToken">Checked around every bounded channel read and flag scan.</param>
+    /// <returns>The shorter decoded channel's frame count, including its first end-marked block.</returns>
+    /// <exception cref="InvalidDataException">Either channel has a partial block without an earlier end marker.</exception>
+    /// <exception cref="IOException">Original input access fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels counting.</exception>
+    internal static long GetDecodedFrameCount(Stream input, CancellationToken cancellationToken = default)
+    {
+        var length = GetInputLength(input, cancellationToken);
+        var left = CountChannelFrames(input, GetChannelLength(length, 0), 0, "left", cancellationToken);
+        var right = CountChannelFrames(input, GetChannelLength(length, 1), 1, "right", cancellationToken);
+        return Math.Min(left, right);
+    }
+
+    /// <summary>Writes bounded interleaved PCM while retaining each channel's predictors across physical chunks.</summary>
+    /// <param name="input">The borrowed complete zero-based encoded source.</param>
+    /// <param name="output">The caller-owned writable PCM payload destination; no header is emitted or owner released.</param>
+    /// <param name="frames">The admitted shorter-channel frame count established by GetDecodedFrameCount.</param>
+    /// <param name="cancellationToken">Checked around each bounded read, decode and write.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The requested frames cannot fit the complete channel blocks.</exception>
+    /// <exception cref="IOException">Reading encoded blocks or writing PCM fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels decoding.</exception>
+    internal static void WriteInterleaved(Stream input, Stream output, long frames,
+        CancellationToken cancellationToken = default)
+    {
+        var length = GetInputLength(input, cancellationToken);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentOutOfRangeException.ThrowIfNegative(frames);
+        var maximumFrames = Math.Min(GetChannelLength(length, 0), GetChannelLength(length, 1))
+            / SpuAdpcm.BlockSize * SpuAdpcm.SamplesPerBlock;
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(frames, maximumFrames);
+        const int blocksPerWindow = 65536 / (SpuAdpcm.SamplesPerBlock * 2 * sizeof(short));
+        var leftEncoded = new byte[blocksPerWindow * SpuAdpcm.BlockSize];
+        var rightEncoded = new byte[leftEncoded.Length];
+        var pcmBytes = new byte[blocksPerWindow * SpuAdpcm.SamplesPerBlock * 2 * sizeof(short)];
+        Span<short> leftSamples = stackalloc short[SpuAdpcm.SamplesPerBlock];
+        Span<short> rightSamples = stackalloc short[SpuAdpcm.SamplesPerBlock];
+        int leftPrev1 = 0, leftPrev2 = 0, rightPrev1 = 0, rightPrev2 = 0;
+        long encodedOffset = 0;
+        var remaining = frames;
+        while (remaining > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var blockCount = (int)Math.Min(blocksPerWindow,
+                remaining / SpuAdpcm.SamplesPerBlock + (remaining % SpuAdpcm.SamplesPerBlock == 0 ? 0 : 1));
+            var encodedBytes = blockCount * SpuAdpcm.BlockSize;
+            ReadChannelWindow(input, 0, encodedOffset, leftEncoded.AsSpan(0, encodedBytes), cancellationToken);
+            ReadChannelWindow(input, 1, encodedOffset, rightEncoded.AsSpan(0, encodedBytes), cancellationToken);
+            var writtenBytes = 0;
+            for (var block = 0; block < blockCount; block++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var offset = block * SpuAdpcm.BlockSize;
+                SpuAdpcm.DecodeBlock(leftEncoded.AsSpan(offset, SpuAdpcm.BlockSize), ref leftPrev1, ref leftPrev2, leftSamples);
+                SpuAdpcm.DecodeBlock(rightEncoded.AsSpan(offset, SpuAdpcm.BlockSize), ref rightPrev1, ref rightPrev2, rightSamples);
+                var samples = (int)Math.Min(remaining, SpuAdpcm.SamplesPerBlock);
+                for (var sample = 0; sample < samples; sample++)
+                {
+                    BinaryPrimitives.WriteInt16LittleEndian(pcmBytes.AsSpan(writtenBytes, sizeof(short)), leftSamples[sample]);
+                    BinaryPrimitives.WriteInt16LittleEndian(pcmBytes.AsSpan(writtenBytes + sizeof(short), sizeof(short)), rightSamples[sample]);
+                    writtenBytes += 2 * sizeof(short);
+                }
+                remaining -= samples;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            output.Write(pcmBytes.AsSpan(0, writtenBytes));
+            cancellationToken.ThrowIfCancellationRequested();
+            encodedOffset += encodedBytes;
+        }
+    }
+
+    /// <summary>Gets the complete extent without acquiring or releasing the original source.</summary>
+    /// <param name="input">The borrowed zero-based cursor supplied by the existing source adapter.</param>
+    /// <param name="cancellationToken">The original request token.</param>
+    /// <returns>The readable source's nonnegative extent.</returns>
+    /// <exception cref="ArgumentException">The input cannot read or seek.</exception>
+    /// <exception cref="IOException">Its extent is unavailable or negative.</exception>
+    private static long GetInputLength(Stream input, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(input);
+        if (!input.CanRead || !input.CanSeek)
+        {
+            throw new ArgumentException("Stereo music requires a readable seekable input.", nameof(input));
+        }
+        var length = input.Length;
+        if (length < 0)
+        {
+            throw new IOException("The stereo music input has a negative extent.");
+        }
+        return length;
+    }
+
+    /// <summary>Maps the original alternating chunk layout to one channel's virtual byte extent.</summary>
+    /// <param name="length">The complete interleaved encoded extent.</param>
+    /// <param name="channel">Zero for left or one for right.</param>
+    /// <returns>That channel's complete and partial bytes, including a final left-only chunk.</returns>
+    private static long GetChannelLength(long length, int channel)
+    {
+        var pairSize = ChunkSize * 2L;
+        var pairs = length / pairSize;
+        var remaining = length % pairSize;
+        var tail = channel == 0 ? Math.Min(remaining, ChunkSize) : Math.Max(0, remaining - ChunkSize);
+        return pairs * ChunkSize + tail;
+    }
+
+    /// <summary>Scans bounded virtual channel windows until the first end block and validates an otherwise incomplete tail.</summary>
+    /// <param name="input">The complete borrowed interleaved source.</param>
+    /// <param name="length">This virtual channel's complete extent.</param>
+    /// <param name="channel">Zero for left or one for right.</param>
+    /// <param name="name">The unchanged channel name used by partial-block diagnostics.</param>
+    /// <param name="cancellationToken">Checked around reads and block scans.</param>
+    /// <returns>Decoded frames through the first end block or all complete blocks.</returns>
+    /// <exception cref="InvalidDataException">A partial tail has no earlier end marker.</exception>
+    private static long CountChannelFrames(Stream input, long length, int channel, string name,
+        CancellationToken cancellationToken)
+    {
+        var partial = (int)(length % SpuAdpcm.BlockSize);
+        var complete = length - partial;
+        var buffer = new byte[65536];
+        long frames = 0;
+        for (long offset = 0; offset < complete;)
+        {
+            var count = (int)Math.Min(buffer.Length, complete - offset);
+            ReadChannelWindow(input, channel, offset, buffer.AsSpan(0, count), cancellationToken);
+            for (var block = 0; block < count; block += SpuAdpcm.BlockSize)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                frames += SpuAdpcm.SamplesPerBlock;
+                if ((buffer[block + 1] & SpuAdpcm.FlagEnd) != 0)
+                {
+                    return frames;
+                }
+            }
+            offset += count;
+        }
+        if (partial != 0)
+        {
+            throw new InvalidDataException($"Stereo music {name} channel has a {partial}-byte partial " +
+                "SPU-ADPCM block without an earlier end marker.");
+        }
+        return frames;
+    }
+
+    /// <summary>Reads a bounded virtual-channel window across physical chunk boundaries without splitting the input into arrays.</summary>
+    /// <param name="input">The borrowed complete encoded cursor.</param>
+    /// <param name="channel">Zero for left or one for right.</param>
+    /// <param name="offset">The byte offset in the virtual channel.</param>
+    /// <param name="destination">The bounded caller-owned destination.</param>
+    /// <param name="cancellationToken">Checked before and after every physical read.</param>
+    /// <exception cref="IOException">A required original channel range cannot be read.</exception>
+    private static void ReadChannelWindow(Stream input, int channel, long offset, Span<byte> destination,
+        CancellationToken cancellationToken)
+    {
+        var filled = 0;
+        while (filled < destination.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var withinChunk = (int)(offset % ChunkSize);
+            var count = Math.Min(destination.Length - filled, ChunkSize - withinChunk);
+            input.Position = offset / ChunkSize * (ChunkSize * 2L) + channel * (long)ChunkSize + withinChunk;
+            input.ReadExactly(destination.Slice(filled, count));
+            cancellationToken.ThrowIfCancellationRequested();
+            offset += count;
+            filled += count;
+        }
     }
 
     /// <summary>Decodes the full stream to interleaved L/R 16-bit PCM.</summary>

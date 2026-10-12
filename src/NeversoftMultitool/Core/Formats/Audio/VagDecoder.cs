@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Text;
 using NeversoftMultitool.Core.BinaryIO;
+using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -111,6 +113,216 @@ public static class VagDecoder
         }
     }
 
+    /// <summary>Converts one original VAG, raw SPU, stereo stream or KVAG source through bounded sample windows.</summary>
+    /// <param name="source">The borrowed asset whose source and archive leases remain owned by its caller.</param>
+    /// <param name="stem">The existing planned output basename.</param>
+    /// <param name="outputDir">The destination whose prior output remains until complete WAV publication.</param>
+    /// <param name="overrideSampleRate">The existing positive rate override, otherwise the source-specific rate.</param>
+    /// <param name="cancellationToken">Cancels preparation, format selection, sample counting, decoding and publication.</param>
+    /// <returns>The unchanged format/output result, counting one completed WAV as one sample.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled with its original token.</exception>
+    /// <exception cref="IOException">Original source access or retained input/output retirement fails.</exception>
+    /// <remarks>Retains the byte API's KVAG, VAGp, stereo and raw precedence, including malformed-header raw fallback.
+    /// A long readable encoded extent is supported when its actual layout and decoded PCM fit the existing writer cap.
+    /// The extensionless admission gate remains separate. Forward inputs use the existing bounded Shared snapshot.</remarks>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string stem, string outputDir,
+        int overrideSampleRate = 0, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, stream => WithTokenBoundInput(stream, input =>
+            ConvertPreparedToWav(input, source.FileSystemPath, stem, outputDir, overrideSampleRate, cancellationToken),
+            cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Applies existing format precedence to a retained cursor and delegates exact samples to one owned WAV stage.</summary>
+    /// <param name="input">The borrowed zero-based cursor whose reads carry the original request token.</param>
+    /// <param name="protectedSourcePath">The original physical path when present, never a reconstructed archive path.</param>
+    /// <param name="stem">The existing planned output basename.</param>
+    /// <param name="outputDir">The output directory used by the existing job.</param>
+    /// <param name="overrideSampleRate">The original positive override or source-default selection.</param>
+    /// <param name="cancellationToken">The caller's original request token.</param>
+    /// <returns>The same first codec error or successful one-sample output result.</returns>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="Exception">Marked input/output retirement remains pending instead of becoming an ordinary error result.</exception>
+    private static AudioConvertResult ConvertPreparedToWav(Stream input, string? protectedSourcePath, string stem,
+        string outputDir, int overrideSampleRate, CancellationToken cancellationToken)
+    {
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var length = input.Length;
+            var prefix = new byte[(int)Math.Min(VagHeaderSize, length)];
+            input.Position = 0;
+            ReadProbePrefix(input, prefix, cancellationToken);
+            if (KvagAudio.HasMagic(prefix))
+            {
+                input.Position = 0;
+                return KvagAudio.ConvertPreparedInputToWav(input, protectedSourcePath, stem, outputDir,
+                    overrideSampleRate, cancellationToken);
+            }
+            if (length < SpuAdpcm.BlockSize)
+            {
+                return new AudioConvertResult { ErrorMessage = "File too small to contain audio data" };
+            }
+
+            long offset = 0;
+            var byteCount = length;
+            var sampleRate = overrideSampleRate > 0 ? overrideSampleRate : DefaultSampleRate;
+            var channels = 1;
+            var stereo = false;
+            long frames;
+            if (TryParseVagHeader(prefix, out var header))
+            {
+                if (!HasCompleteVagPayload(length, header.DataSize))
+                {
+                    return new AudioConvertResult
+                    {
+                        ErrorMessage = $"VAG payload is truncated: header declares {header.DataSize} bytes, but only {length - VagHeaderSize} bytes are available."
+                    };
+                }
+                sampleRate = overrideSampleRate > 0 ? overrideSampleRate : header.SampleRate;
+                offset = VagHeaderSize;
+                byteCount = header.DataSize;
+                frames = CountDecodedSamples(input, offset, byteCount);
+            }
+            else if (SpuStereoMusicStream.IsStereoMusic(input, cancellationToken))
+            {
+                stereo = true;
+                channels = 2;
+                sampleRate = overrideSampleRate > 0 ? overrideSampleRate : SpuStereoMusicStream.SampleRate;
+                frames = SpuStereoMusicStream.GetDecodedFrameCount(input, cancellationToken);
+            }
+            else
+            {
+                frames = CountDecodedSamples(input, offset, byteCount);
+            }
+            if (frames == 0)
+            {
+                return new AudioConvertResult { ErrorMessage = "No audio samples decoded" };
+            }
+            ValidateOutputSampleCount(frames * channels);
+            var destination = Path.Combine(outputDir, $"{stem}.wav");
+            TransactionalOutputFile.WriteTransactionallyOwned(destination, [protectedSourcePath], stage =>
+                MediaOutputFileWriter.Write(stage, output =>
+                {
+                    WavWriter.WritePcm16Header(output, sampleRate, channels, frames);
+                    if (stereo)
+                    {
+                        SpuStereoMusicStream.WriteInterleaved(input, output, frames, cancellationToken);
+                    }
+                    else
+                    {
+                        WriteMonoSamples(input, offset, frames, output, cancellationToken);
+                    }
+                }, cleanupFailureDataKey: "VagDecoder.OutputCleanupFailure", cancellationToken: cancellationToken),
+                ".wav", cancellationToken);
+            return new AudioConvertResult { Success = true, SamplesWritten = 1 };
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception failure) when (!AudioProcessRetirement.HasRetirement(failure))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new AudioConvertResult { ErrorMessage = failure.Message };
+        }
+    }
+
+    /// <summary>Preserves the existing exact-PCM writer limit before any streamed output stage is created.</summary>
+    /// <param name="samples">The admitted nonnegative interleaved sample count.</param>
+    /// <exception cref="ArgumentException">The decoded PCM16 extent exceeds the original runtime byte-array limit.</exception>
+    private static void ValidateOutputSampleCount(long samples)
+    {
+        var dataSize = samples * sizeof(short);
+        if (dataSize > Array.MaxLength)
+        {
+            throw new ArgumentException(
+                $"PCM16 payload requires {dataSize} bytes, exceeding the runtime byte-array limit.", nameof(samples));
+        }
+    }
+
+    /// <summary>Writes complete mono SPU blocks with retained predictors and exact little-endian sample bits.</summary>
+    /// <param name="input">The borrowed token-bound prepared input.</param>
+    /// <param name="offset">The raw or VAGp payload's original zero-based offset.</param>
+    /// <param name="frames">The existing count through the first end-marked block, excluding a partial trailing block.</param>
+    /// <param name="output">The Shared-owned stage receiving sample bytes after its existing WAV header.</param>
+    /// <param name="cancellationToken">Checked around every bounded input, decoding and output window.</param>
+    /// <exception cref="IOException">Original input or output access fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static void WriteMonoSamples(Stream input, long offset, long frames, Stream output,
+        CancellationToken cancellationToken)
+    {
+        const int blocksPerWindow = 64 * 1024 / (SpuAdpcm.SamplesPerBlock * sizeof(short));
+        var windowBlocks = (int)Math.Min(frames / SpuAdpcm.SamplesPerBlock, blocksPerWindow);
+        var encoded = new byte[windowBlocks * SpuAdpcm.BlockSize];
+        var samples = new short[windowBlocks * SpuAdpcm.SamplesPerBlock];
+        var pcmBytes = new byte[samples.Length * sizeof(short)];
+        input.Position = offset;
+        var remainingBlocks = frames / SpuAdpcm.SamplesPerBlock;
+        var prev1 = 0;
+        var prev2 = 0;
+        while (remainingBlocks > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var blocks = (int)Math.Min(remainingBlocks, windowBlocks);
+            input.ReadExactly(encoded.AsSpan(0, blocks * SpuAdpcm.BlockSize));
+            cancellationToken.ThrowIfCancellationRequested();
+            for (var block = 0; block < blocks; block++)
+            {
+                SpuAdpcm.DecodeBlock(encoded.AsSpan(block * SpuAdpcm.BlockSize, SpuAdpcm.BlockSize),
+                    ref prev1, ref prev2, samples.AsSpan(block * SpuAdpcm.SamplesPerBlock, SpuAdpcm.SamplesPerBlock));
+            }
+            var count = blocks * SpuAdpcm.SamplesPerBlock;
+            for (var sample = 0; sample < count; sample++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(pcmBytes.AsSpan(sample * sizeof(short), sizeof(short)), samples[sample]);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            output.Write(pcmBytes.AsSpan(0, count * sizeof(short)));
+            cancellationToken.ThrowIfCancellationRequested();
+            remainingBlocks -= blocks;
+        }
+    }
+
+    /// <summary>Supplies the original read token to a completed snapshot without creating another source owner.</summary>
+    /// <typeparam name="TResult">The existing probe or conversion result.</typeparam>
+    /// <param name="stream">The source owner's normalized range or completed seekable snapshot.</param>
+    /// <param name="operation">The operation borrowing that exact retained input.</param>
+    /// <param name="cancellationToken">The original request token used at every range read boundary.</param>
+    /// <returns>The unchanged operation result.</returns>
+    /// <exception cref="Exception">The original operation failure is preserved, with a range retained behind pending retirement.</exception>
+    private static TResult WithTokenBoundInput<TResult>(Stream stream, Func<Stream, TResult> operation,
+        CancellationToken cancellationToken)
+    {
+        if (stream is BorrowedReadOnlyRangeStream)
+        {
+            return operation(stream);
+        }
+        var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length, cancellationToken);
+        Exception? failure = null;
+        try
+        {
+            return operation(input);
+        }
+        catch (Exception error)
+        {
+            failure = error;
+            throw;
+        }
+        finally
+        {
+            if (failure is not null && AudioProcessRetirement.HasRetirement(failure))
+            {
+                AudioProcessRetirement.RetainPrerequisite(failure, new ExploreArchiveOwner(input));
+            }
+            else
+            {
+                input.Dispose();
+            }
+        }
+    }
+
     /// <summary>In-memory variant of <see cref="Probe(string)" />.</summary>
     public static VagProbeResult? Probe(byte[] data)
     {
@@ -168,18 +380,59 @@ public static class VagDecoder
     ///     Probes a file to determine if it's a valid VAG/SPU-ADPCM audio file.
     ///     Returns the sample rate and estimated duration, or null if not audio.
     /// </summary>
+    /// <param name="filePath">The original physical file, opened and closed by this bounded metadata call.</param>
+    /// <returns>The existing rate, duration, carrier name and channel metadata, or null after any failure.</returns>
     public static VagProbeResult? Probe(string filePath)
     {
         try
         {
             using var stream = File.OpenRead(filePath);
-            return ProbeSeekableInput(stream, (_, _) => Probe(File.ReadAllBytes(filePath)), default);
+            return ProbeSeekableInput(stream, ProbeKvagHeader, default);
         }
         catch
         {
             return null;
         }
     }
+
+    /// <summary>Probes an ordinary VAG, raw SPU, stereo or KVAG occurrence without the extensionless alignment gate.</summary>
+    /// <param name="source">The borrowed original asset whose source and archive leases remain retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels opening, bounded snapshot preparation and metadata reads.</param>
+    /// <returns>The same rate, duration, header/name and channel fields as ordinary byte probing, otherwise null.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="IOException">Original source access or owned-cursor retirement fails.</exception>
+    /// <remarks>Readable long input extents remain usable when the actual format permits them. This method does not
+    /// impose the separate extensionless gate's alignment, complete-read or encoded-array limit.</remarks>
+    public static VagProbeResult? ProbeSource(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, stream => WithTokenBoundInput(stream, input =>
+        {
+            try
+            {
+                return ProbeSeekableInput(input, ProbeKvagHeader, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception error) when (error is not IOException and not UnauthorizedAccessException &&
+                                          !AudioProcessRetirement.HasRetirement(error))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+        }, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Projects the existing bounded KVAG header metadata into VAG's unchanged probe result shape.</summary>
+    /// <param name="header">The existing bounded original input prefix.</param>
+    /// <param name="extent">The complete actual input extent.</param>
+    /// <returns>The existing KVAG rate, duration and channel fields with a present carrier header, otherwise null.</returns>
+    private static VagProbeResult? ProbeKvagHeader(byte[] header, long extent) =>
+        KvagAudio.ProbeHeader(header, extent) is { } kvag
+            ? new VagProbeResult(kvag.SampleRate, kvag.DurationSeconds, true, null, kvag.Channels)
+            : null;
 
     /// <summary>Probes the VAG branch of the existing extensionless-file admission gate without a payload array.</summary>
     /// <param name="source">The original borrowed source; its asset or archive owner remains retained by the caller.</param>
@@ -284,7 +537,7 @@ public static class VagDecoder
 
     /// <summary>Runs the existing VAG, stereo and SPU metadata rules over one prepared seekable cursor.</summary>
     /// <param name="stream">The borrowed cursor positioned at zero.</param>
-    /// <param name="probeKvag">The original file compatibility probe or the bounded complete-extent KVAG probe.</param>
+    /// <param name="probeKvag">The existing bounded KVAG header-to-result projection.</param>
     /// <param name="cancellationToken">Checked around bounded prefix reads; source admission also carries it in its range.</param>
     /// <returns>Unchanged codec metadata, or null for a malformed declared payload.</returns>
     private static VagProbeResult? ProbeSeekableInput(Stream stream,
@@ -318,18 +571,10 @@ public static class VagDecoder
             return new VagProbeResult(header.SampleRate, totalSamples / (double)header.SampleRate, true, header.Name);
         }
 
-        // The same first 24 complete L/R pairs are sufficient for the existing stereo detector.
-        if (stream.Length >= SpuStereoMusicStream.ChunkSize * 4)
+        if (SpuStereoMusicStream.IsStereoMusic(stream, cancellationToken))
         {
-            var prefixLength = (int)Math.Min(stream.Length, SpuStereoMusicStream.ChunkSize * 2L * 24);
-            var prefix = new byte[prefixLength];
-            stream.Position = 0;
-            ReadProbePrefix(stream, prefix, cancellationToken);
-            if (SpuStereoMusicStream.IsStereoMusic(prefix))
-            {
-                return new VagProbeResult(SpuStereoMusicStream.SampleRate,
-                    SpuStereoMusicStream.EstimateDuration(stream.Length), false, null, 2);
-            }
+            return new VagProbeResult(SpuStereoMusicStream.SampleRate,
+                SpuStereoMusicStream.EstimateDuration(stream.Length), false, null, 2);
         }
 
         var samples = CountDecodedSamples(stream, 0, stream.Length);
