@@ -8,6 +8,7 @@
   xmlns:local="using:NeversoftMultitool"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
   xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+  xmlns:operations="using:Slfx77.Multitool.WinUI.Operations"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing">
 
   <Grid Padding="16"
@@ -302,17 +303,12 @@
                 Click="InputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
       </StackPanel>
 
-      <TextBlock Grid.Row="0" Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Output" />
-      <TextBox x:Name="OutputPathText"
-               Grid.Row="0" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
+      <operations:OutputFolderControl x:Name="ScriptOutputFolder"
+          Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,8,0"
+          AutomationProperties.AutomationId="Scripts.Output" />
       <StackPanel Grid.Row="0" Grid.Column="2"
+                  VerticalAlignment="Bottom"
                   Style="{StaticResource IoButtonsPanelStyle}">
-        <Button
-                MinWidth="120"
-                Click="OutputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <!-- Cancel occupies Export's slot while an export runs. -->
         <Button
           x:Name="CancelButton"
