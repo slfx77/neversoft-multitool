@@ -1,6 +1,18 @@
 # Neversoft common-workflow handoff
 
-**Current source and next work (October 12):** NMT `6b9634e5` retains exact clean
+**Current conversion/audition checkpoint (October 12):** NMT `961fce26` retains
+exact clean Shared1fdede08. Physical FSB and archived late-platform processing
+now use bounded ranges/staging, preserving raw physical MP3/XMA and byte APIs.
+Existing strict publication and ordered retirement protect inputs/outputs.
+139 affected cases/16new pass, two explicit corpus sweeps unrun; portable/test/
+Windows builds and six CLI cases pass. Zero new scoped findings; two inherited
+exact-header warnings remain. Native/corpus and global rollout stay open; general
+Shared failed-preparation ownership remains backlog.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-late-platform-conversion-20261012.json).
+
+Previous metadata checkpoint:
+
+**Previous metadata checkpoint (October 12):** NMT `6b9634e5` retains exact clean
 Shared `1fdede08`. Late-platform MPEG, single-stream FSB3 and XMA1 metadata uses
 one strict borrowed span/stream parser. Loose/archive scans retain format and
 nullable duration; XMA unknown duration is prepared without another probe.
@@ -10,8 +22,8 @@ Full portable311/0, tests613/0 and Windows311/0 pass.99 affected cases/21new pas
 two explicit corpus sweeps were not selected. Six actual CLI cases retain all63
 descriptors/help. Initial new test/UI findings have passing successors; two
 inherited exact FSB header comparisons remain quality debt. Native interaction,
-corpus, advanced fidelity and release gates remain open. Next: remove the remaining
-whole-payload FSB conversion/preview buffering, preserving current conversion rules.
+corpus, advanced fidelity and release gates remain open. The conversion successor above removes the remaining late-platform
+FSB conversion/preview buffering while preserving current conversion rules.
 [Current source and next gate](../../Multitool.Shared/WORKING-STATE.md).
 [Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-late-platform-metadata-20261012.json).
 
