@@ -31,17 +31,14 @@ public static class Thug2PcSndCodec
     ///     nibble from each byte. An odd count deliberately leaves the last high
     ///     nibble unused, matching the original decoder.
     /// </summary>
+    /// <param name="payload">The borrowed complete compressed payload.</param>
+    /// <param name="sampleCount">The original nonnegative exact decoded count.</param>
+    /// <returns>The same signed PCM16 samples, with an empty array for a zero count.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The requested count is negative.</exception>
+    /// <exception cref="ArgumentException">The payload cannot contain the requested samples.</exception>
     public static short[] Decode(ReadOnlySpan<byte> payload, int sampleCount)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(sampleCount);
-        if (sampleCount > (long)payload.Length * 2)
-        {
-            throw new ArgumentException(
-                $"The {payload.Length}-byte payload contains at most {payload.Length * 2L} samples, " +
-                $"but {sampleCount} were requested.",
-                nameof(sampleCount));
-        }
-
+        ValidateSampleCount(payload, sampleCount);
         if (sampleCount == 0)
         {
             return [];
@@ -50,8 +47,22 @@ public static class Thug2PcSndCodec
         var samples = new short[sampleCount];
         var predictor = 0;
         var stepIndex = 0;
+        DecodeInto(payload, samples, ref predictor, ref stepIndex);
+        return samples;
+    }
 
-        for (var i = 0; i < sampleCount; i++)
+    /// <summary>Decodes one whole-byte window into caller-owned samples while retaining the original decoder state.</summary>
+    /// <param name="payload">The borrowed compressed window, consumed low nibble then high nibble.</param>
+    /// <param name="samples">The exact destination sample window; an odd length discards the final high nibble.</param>
+    /// <param name="predictor">The initial or preceding window's signed predictor, updated after every sample.</param>
+    /// <param name="stepIndex">The initial or preceding window's step-table index, updated before each table lookup.</param>
+    /// <exception cref="ArgumentException">The requested samples exceed the available payload nibbles.</exception>
+    /// <remarks>Streaming callers use even sample windows except for the final window. State begins at zero for a
+    /// new payload; the same separate delta shifts, saturation and step-index ordering apply to the public decoder.</remarks>
+    internal static void DecodeInto(ReadOnlySpan<byte> payload, Span<short> samples, ref int predictor, ref int stepIndex)
+    {
+        ValidateSampleCount(payload, samples.Length);
+        for (var i = 0; i < samples.Length; i++)
         {
             var packed = payload[i >> 1];
             var nibble = (i & 1) == 0 ? packed & 0x0F : packed >> 4;
@@ -73,7 +84,22 @@ public static class Thug2PcSndCodec
             predictor = Math.Clamp(predictor + difference, short.MinValue, short.MaxValue);
             samples[i] = (short)predictor;
         }
+    }
 
-        return samples;
+    /// <summary>Preserves the public decoder's ordered sample-count validation before output allocation or decoding.</summary>
+    /// <param name="payload">The borrowed encoded extent.</param>
+    /// <param name="sampleCount">The requested nonnegative nibble count.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The requested count is negative.</exception>
+    /// <exception cref="ArgumentException">The payload cannot contain the requested number of samples.</exception>
+    private static void ValidateSampleCount(ReadOnlySpan<byte> payload, int sampleCount)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(sampleCount);
+        if (sampleCount > (long)payload.Length * 2)
+        {
+            throw new ArgumentException(
+                $"The {payload.Length}-byte payload contains at most {payload.Length * 2L} samples, " +
+                $"but {sampleCount} were requested.",
+                nameof(sampleCount));
+        }
     }
 }

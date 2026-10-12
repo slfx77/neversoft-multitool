@@ -15,7 +15,8 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
     /// <remarks>The caller retains the source and its lease. Unprepared WAV/WMA and archive or renamed VID/AT3 routes own
     /// only their conversion cursors. Archived FSB3 and THAW XMA banks reuse their strict stream parsers; DEE/SMO carriers use
     /// one bounded process input. Archived PMF uses its existing stream demuxer. Unprepared Xbox PCM uses bounded
-    /// complete ADPCM blocks. Prepared payloads and other physical routes retain their existing boundaries.</remarks>
+    /// complete ADPCM blocks; unprepared SND preserves decoder state across bounded nibble windows.
+    /// Prepared payloads and other physical routes retain their existing boundaries.</remarks>
     public async Task<AudioConvertResult> ExecuteAsync(AudioConversionRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -161,6 +162,11 @@ internal sealed class AudioConversionOperation : IExecutableOperation<AudioConve
         if (request.Payload is null && request.AudioFormat == "PCM")
         {
             return XboxPcmDecoder.ConvertSourceToWav(source, stem, output, cancellationToken);
+        }
+
+        if (request.Payload is null && request.AudioFormat == "SND")
+        {
+            return Thug2PcSndDecoder.ConvertSourceToWav(source, stem, output, cancellationToken);
         }
 
         if (request.Payload is null && source.FileSystemPath is { } path

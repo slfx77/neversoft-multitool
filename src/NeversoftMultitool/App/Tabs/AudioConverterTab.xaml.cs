@@ -844,6 +844,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             duration = AudioDurationProbe.ProbePcm(entry.Source, token);
                         }
+                        else if (entry.AudioFormat == "SND")
+                        {
+                            duration = AudioDurationProbe.ProbeSnd(entry.Source, token);
+                        }
                         else if (LatePlatformAudio.HasSupportedFileName(entry.FileName))
                         {
                             duration = LatePlatformAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
