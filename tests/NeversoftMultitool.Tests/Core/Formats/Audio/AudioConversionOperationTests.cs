@@ -8,6 +8,94 @@ namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 /// <summary>Checks actual common conversion against synthetic rates, retained bytes, companions and cancellation.</summary>
 public sealed class AudioConversionOperationTests
 {
+    /// <summary>The actual conditional dispatcher and asynchronous handler stream an unprepared archive PMF.</summary>
+    /// <param name="asynchronous">Whether the existing asynchronous operation entry point is used.</param>
+    /// <returns>Completion after exact skipped-result and borrowed-source assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PmfSourceRouteKeepsVideoOnlyResultAndBorrowedSource(bool asynchronous)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var cursor = new MemoryStream(PsmfTestBuilder.CreateVideoOnly(), writable: false);
+        using var source = new WavePassThroughTestSource("original.PMF", () => cursor);
+        var request = new AudioConversionRequest(source, source.EntryName, "PMF", directory.Path, "renamed");
+        var token = TestContext.Current.CancellationToken;
+
+        var result = asynchronous
+            ? await new AudioConversionOperation().ExecuteAsync(request, token)
+            : AudioConversionOperations.Execute(request, token);
+
+        Assert.True(result.Skipped);
+        Assert.Equal("PSMF contains no ATRAC3+ audio stream", result.ErrorMessage);
+        Assert.False(cursor.CanRead);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>Explicit PMF payloads win over unavailable physical paths and stream factories.</summary>
+    /// <param name="asynchronous">Whether the asynchronous or conditional synchronous dispatcher is used.</param>
+    /// <returns>Completion after prepared-payload precedence and output assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PmfPreparedPayloadCannotOpenSource(bool asynchronous)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var source = new WavePassThroughTestSource("original.pmf",
+            () => throw new InvalidOperationException("Prepared PMF must not open its source."),
+            System.IO.Path.Combine(directory.Path, "absent", "original.pmf"));
+        var payload = PsmfTestBuilder.CreateVideoOnly();
+        var original = payload.ToArray();
+        var request = new AudioConversionRequest(source, source.EntryName, "PMF", directory.Path, "prepared")
+        {
+            Payload = payload
+        };
+        var token = TestContext.Current.CancellationToken;
+
+        var result = asynchronous
+            ? await new AudioConversionOperation().ExecuteAsync(request, token)
+            : AudioConversionOperations.Execute(request, token);
+
+        Assert.True(result.Skipped);
+        Assert.Equal("PSMF contains no ATRAC3+ audio stream", result.ErrorMessage);
+        Assert.Equal(original, payload);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>Pre-canceled PMF dispatch cannot access its original source or create a destination.</summary>
+    /// <param name="asynchronous">Whether the asynchronous handler or conditional synchronous dispatcher is used.</param>
+    /// <returns>Completion after original-token and zero-access assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PmfPreCanceledDispatchHasNoSourceOrOutputAccess(bool asynchronous)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        using var source = new WavePassThroughTestSource("cancel.pmf",
+            () => throw new InvalidOperationException("Canceled PMF must not open its source."));
+        var output = System.IO.Path.Combine(directory.Path, "not-created");
+        var request = new AudioConversionRequest(source, source.EntryName, "PMF", output, "cancel");
+
+        var actual = asynchronous
+            ? await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                new AudioConversionOperation().ExecuteAsync(request, cancellation.Token))
+            : Assert.Throws<OperationCanceledException>(() => AudioConversionOperations.Execute(request, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.Equal(0, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(output));
+    }
+
     /// <summary>Registered VAB execution preserves authored GUI rates and explicit CLI defaults without owning its source.</summary>
     /// <param name="rate">The effective rate already selected by the caller.</param>
     /// <param name="expectedRate">The actual rate required in the exported sample header.</param>

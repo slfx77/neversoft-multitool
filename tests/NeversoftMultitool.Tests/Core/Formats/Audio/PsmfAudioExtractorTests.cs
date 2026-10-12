@@ -2,7 +2,11 @@ using System.Buffers.Binary;
 using NeversoftMultitool.Core;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Audio;
+using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Video;
+using NeversoftMultitool.Tests.Core.Formats.Video;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Audio;
 
@@ -12,6 +16,244 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
     private const string Project8FinalBuild = "Tony Hawk's Project 8 (2006-10-15, PSP - Final)";
     private const string Project8Rev1Build = "Tony Hawk's Project 8 (2007-2-17, PSP - Rev1)";
     private static readonly int[] AtracFrameSizes = [568, 752];
+    /// <summary>The synthetic video's body starts after the fixed pack and PES headers.</summary>
+    private static readonly int[] _videoPayloadOffsets = [0x800 + 14 + 6];
+    /// <summary>PCM boundary and signed samples used to verify exact published WAV bytes.</summary>
+    private static readonly short[] _sourcePcm = [short.MinValue, short.MaxValue, 123, -456];
+
+    /// <summary>Source-backed PMF preserves exact ATRAC frame bodies and PCM bytes without reading the whole movie.</summary>
+    /// <param name="forwardOnly">Whether Shared must first capture a bounded, unknown-length source snapshot.</param>
+    /// <returns>Completion after exact publication and source-retirement assertions.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SourceConversionPreservesExactOmaAndWave(bool forwardOnly)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        var data = PsmfTestBuilder.Create(2, 752, splitPayload: true);
+        var original = data.ToArray();
+        using var seekable = new Vid1AudioStreamingInput(data, _videoPayloadOffsets) { RejectPayloads = true };
+        using var sequential = new EncodedVideoTestCursor(data);
+        using var source = new WavePassThroughTestSource("original.PMF", () => forwardOnly ? sequential : seekable);
+        var expectedWave = Path.Combine(directory.Path, "expected.wav");
+        WavWriter.WritePcm16(expectedWave, 44_100, 2, _sourcePcm);
+        var expectedWaveBytes = await File.ReadAllBytesAsync(expectedWave, token);
+        string? omaPath = null;
+        AudioPcmTranscoder transcoder = (input, output, out error, receivedToken) =>
+        {
+            Assert.Equal(token, receivedToken);
+            omaPath = input;
+            var oma = File.ReadAllBytes(input);
+            Assert.Equal(96 + 2 * (752 - 8), oma.Length);
+            Assert.True(oma.AsSpan(0, 4).SequenceEqual("EA3\0"u8));
+            Assert.Equal(0x285C, BinaryPrimitives.ReadUInt16BigEndian(oma.AsSpan(34)));
+            Assert.Equal(PsmfTestBuilder.GetFrameBodies(data), oma.AsSpan(96).ToArray());
+            WavWriter.WritePcm16(output, 44_100, 2, _sourcePcm);
+            error = "";
+            return true;
+        };
+
+        var result = PsmfAudioExtractor.ConvertSourceToWav(source, "renamed", directory.Path, transcoder, token);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Equal(1, result.SamplesWritten);
+        Assert.Equal(expectedWaveBytes, await File.ReadAllBytesAsync(Path.Combine(directory.Path, "renamed.wav"), token));
+        Assert.Equal(original, data);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.NotNull(omaPath);
+        Assert.False(File.Exists(omaPath));
+        if (forwardOnly)
+        {
+            Assert.Equal(data.Length, sequential.BytesRead);
+            Assert.InRange(sequential.MaximumRequestedBytes, 1, 64 * 1024);
+            Assert.Equal(0, sequential.MetadataReads);
+            Assert.False(sequential.CanRead);
+        }
+        else
+        {
+            Assert.Empty(seekable.TouchedPayloads);
+            Assert.InRange(seekable.MaximumRequested, 1, ushort.MaxValue);
+            Assert.True(seekable.IsDisposed);
+        }
+    }
+
+    /// <summary>Video-only source input keeps its skipped result without codec discovery or private output.</summary>
+    [Fact]
+    public void SourceVideoOnlySkipsWithoutCallingDecoder()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var data = PsmfTestBuilder.CreateVideoOnly();
+        using var cursor = new Vid1AudioStreamingInput(data, _videoPayloadOffsets) { RejectPayloads = true };
+        using var source = new WavePassThroughTestSource("silent.pmf", () => cursor);
+        AudioPcmTranscoder transcoder = (_, _, out error, _) =>
+        {
+            error = "Unexpected decoder admission.";
+            Assert.Fail(error);
+            return false;
+        };
+
+        var result = PsmfAudioExtractor.ConvertSourceToWav(source, "silent", directory.Path, transcoder,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.Skipped);
+        Assert.Equal("PSMF contains no ATRAC3+ audio stream", result.ErrorMessage);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+        Assert.Empty(cursor.TouchedPayloads);
+        Assert.True(cursor.IsDisposed);
+        Assert.Equal(1, source.Opens);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>A normalized demux failure still exposes the exact original input I/O error through the source observer.</summary>
+    [Fact]
+    public void SourceReadFailurePreservesOriginalException()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var failure = new IOException("Original archive member read failed.");
+        using var cursor = new AudioRetirementTestStream(PsmfTestBuilder.CreateVideoOnly()) { ReadFailure = failure };
+        using var source = new WavePassThroughTestSource("failed.pmf", () => cursor);
+
+        var actual = Assert.Throws<IOException>(() => PsmfAudioExtractor.ConvertSourceToWav(source, "failed",
+            directory.Path, TestContext.Current.CancellationToken));
+
+        Assert.Same(failure, actual);
+        Assert.True(cursor.Closed);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+    }
+
+    /// <summary>Cancellation during bounded forward preparation closes its cursor before codec or output admission.</summary>
+    [Fact]
+    public void CancellationDuringSourceSnapshotPreservesCallerToken()
+    {
+        using var directory = new AudioConversionTestDirectory();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var cursor = new EncodedVideoTestCursor(PsmfTestBuilder.Create(2, 568))
+        {
+            AfterFirstRead = cancellation.Cancel
+        };
+        using var source = new WavePassThroughTestSource("cancel.pmf", () => cursor);
+
+        var actual = Assert.Throws<OperationCanceledException>(() => PsmfAudioExtractor.ConvertSourceToWav(source,
+            "cancel", directory.Path, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, actual.CancellationToken);
+        Assert.False(cursor.CanRead);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        Assert.Empty(Directory.EnumerateFiles(directory.Path));
+    }
+
+    /// <summary>Failed and pending decoder retirement keeps the OMA, source cursor or snapshot and outer lease in order.</summary>
+    /// <param name="forwardOnly">Whether the source operation retains a real Shared snapshot.</param>
+    /// <param name="canceled">Whether the marked primary is original-token cancellation instead of I/O failure.</param>
+    /// <returns>Completion after a failed retry, a controlled pending retry and eventual ordered retirement.</returns>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task MarkedDecoderFailureRetainsOmaAndSourceUntilDrain(bool forwardOnly, bool canceled)
+    {
+        using var directory = new AudioConversionTestDirectory();
+        var token = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var order = new List<string>();
+        var process = new AssetInputRetirementFixture("process", order, failures: 1);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var drain = new AssetInputAsyncRetirementFixture("drain", order, completion.Task);
+        var lease = new AssetInputRetirementFixture("lease", order);
+        var data = PsmfTestBuilder.Create(2, 568, splitPayload: true);
+        using var seekable = new AudioRetirementTestStream(data) { BeforeClose = () => order.Add("input") };
+        using var sequential = new EncodedVideoTestCursor(data);
+        using var source = new WavePassThroughTestSource("retained.pmf", () => forwardOnly ? sequential : seekable);
+        var finalPath = Path.Combine(directory.Path, "retained.wav");
+        var previous = new byte[] { 7, 8, 9 };
+        await File.WriteAllBytesAsync(finalPath, previous, token);
+        Exception primary = canceled ? new OperationCanceledException(cancellation.Token) : new IOException("Pending decoder.");
+        primary.Data[StreamingMediaProcess.RetirementDataKey] =
+            new MediaInputOwner(new ExploreArchiveOwner(process), drain);
+        string? omaPath = null;
+        AudioPcmTranscoder transcoder = (input, _, out error, receivedToken) =>
+        {
+            Assert.Equal(cancellation.Token, receivedToken);
+            omaPath = input;
+            Assert.True(File.Exists(input));
+            error = "";
+            if (canceled)
+            {
+                cancellation.Cancel();
+            }
+            throw primary;
+        };
+
+        var actual = Assert.ThrowsAny<Exception>(() => PsmfAudioExtractor.ConvertSourceToWav(source, "retained",
+            directory.Path, transcoder, cancellation.Token));
+
+        Assert.Same(primary, actual);
+        Assert.NotNull(omaPath);
+        Assert.Equal(omaPath, actual.Data[PsmfAudioExtractor.PreparedInputPathDataKey]);
+        var retirement = AudioSourceInput.GetRetirement(actual);
+        Assert.NotNull(retirement);
+        var owner = new MediaInputOwner(retirement, new ExploreArchiveOwner(lease));
+        Task? pending = null;
+        try
+        {
+            Assert.True(File.Exists(omaPath));
+            Assert.True(forwardOnly ? sequential.CanRead : seekable.CanRead);
+            IOException? retirementFailure = null;
+            try
+            {
+                await RetireAttemptAsync(owner);
+            }
+            catch (IOException error)
+            {
+                retirementFailure = error;
+            }
+            Assert.Same(process.Failure, retirementFailure);
+            Assert.True(File.Exists(omaPath));
+            Assert.Equal(0, lease.Attempts);
+            pending = RetireAttemptAsync(owner);
+            await drain.Started.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.False(pending.IsCompleted);
+            Assert.True(File.Exists(omaPath));
+            Assert.True(forwardOnly ? sequential.CanRead : seekable.CanRead);
+            Assert.Equal(previous, await File.ReadAllBytesAsync(finalPath, token));
+            Assert.Equal(0, lease.Attempts);
+        }
+        finally
+        {
+            completion.TrySetResult();
+            await (pending ?? RetireAttemptAsync(owner)).WaitAsync(TimeSpan.FromSeconds(5), token);
+        }
+
+        Assert.False(File.Exists(omaPath));
+        Assert.False(forwardOnly ? sequential.CanRead : seekable.CanRead);
+        Assert.Equal(1, lease.Attempts);
+        Assert.Equal(2, process.Attempts);
+        Assert.Equal("process", order[0]);
+        Assert.Equal("process", order[1]);
+        Assert.Equal("drain", order[2]);
+        Assert.Equal("lease", order[^1]);
+        Assert.Equal(0, source.Reads);
+        Assert.False(source.Disposed);
+        if (canceled)
+        {
+            Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(actual).CancellationToken);
+        }
+    }
+
+    /// <summary>Converts one fresh, Task-backed owner retirement attempt into a reusable task.</summary>
+    /// <param name="owner">The existing retryable owner whose failed attempt must finish before its next invocation.</param>
+    /// <returns>The same attempt's task; conversion consumes its new ValueTask wrapper exactly once.</returns>
+    /// <remarks>MediaInputOwner returns a fresh wrapper around its retained Task, including a new Task after failure.
+    /// Repeated attempts exercise that explicit retry contract without reusing a ValueTask in this test.</remarks>
+    private static Task RetireAttemptAsync(MediaInputOwner owner) => owner.DisposeAsync().AsTask();
 
     [Theory]
     [InlineData("return-true", false)]
@@ -360,7 +602,7 @@ public sealed class PsmfAudioExtractorTests(TestPaths paths)
             Assert.Equal(44_100, output.AudioSampleRate);
             Assert.Equal(2, output.AudioChannels);
 
-            var wavStem = $"layout_{item.Probe!.FrameSize}";
+            var wavStem = $"layout_{item.Probe.FrameSize}";
             var wavResult = item.Probe.FrameSize == 568
                 ? PsmfAudioExtractor.ConvertToWav(item.Path, wavStem, temp.Path)
                 : PsmfAudioExtractor.ConvertToWav(

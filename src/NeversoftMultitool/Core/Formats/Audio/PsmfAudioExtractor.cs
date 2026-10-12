@@ -1,4 +1,7 @@
 using System.Buffers.Binary;
+using System.Runtime.ExceptionServices;
+using NeversoftMultitool.Core.BinaryIO;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -9,6 +12,12 @@ namespace NeversoftMultitool.Core.Formats.Audio;
 /// </summary>
 public static class PsmfAudioExtractor
 {
+    /// <summary>Identifies the exact private OMA file retained behind failed decoder retirement.</summary>
+    internal const string PreparedInputPathDataKey = "PsmfAudioExtractor.PreparedInputPath";
+
+    /// <summary>Identifies an independent private-input deletion failure without replacing the original error.</summary>
+    internal const string InputCleanupDataKey = "PsmfAudioExtractor.InputCleanupFailure";
+
     private const int PsmfHeaderMinimumSize = 16;
     private const int OmaHeaderSize = 96;
     private const int AtracFrameHeaderSize = 8;
@@ -127,6 +136,44 @@ public static class PsmfAudioExtractor
             transcoder, cancellationToken);
     }
 
+    /// <summary>Demuxes one borrowed asset cursor without materializing the complete PMF movie.</summary>
+    /// <param name="source">The original asset retained by its caller until conversion and marked retirement finish.</param>
+    /// <param name="outputStem">The unchanged collision-safe soundtrack name.</param>
+    /// <param name="outputDirectory">The existing destination for the private OMA input and final WAV.</param>
+    /// <param name="cancellationToken">Cancels preparation, demuxing and strict decoding.</param>
+    /// <returns>The existing success, skipped or ordinary failure result after owned input retirement.</returns>
+    /// <exception cref="OperationCanceledException">The original caller token is canceled.</exception>
+    /// <remarks>Seekable cursors skip video PES bodies. Forward-only cursors use the existing bounded Shared
+    /// snapshot. ATRAC framing and codec selection remain unchanged. A marked failure retains process, OMA,
+    /// then source prerequisites; callers obtain its retirement owner before releasing their source lease.</remarks>
+    public static AudioConvertResult ConvertSourceToWav(AssetSource source, string outputStem,
+        string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        return ConvertSourceToWav(source, outputStem, outputDirectory, null, cancellationToken);
+    }
+
+    /// <summary>Runs the production source-backed PMF path with the existing deterministic PCM decoder seam.</summary>
+    /// <param name="source">The borrowed original asset, never disposed by the conversion.</param>
+    /// <param name="outputStem">The original planned soundtrack name.</param>
+    /// <param name="outputDirectory">The original output destination.</param>
+    /// <param name="transcoder">The existing decoder callback, or null for strict FFmpeg.</param>
+    /// <param name="cancellationToken">The original preparation and decoding token.</param>
+    /// <returns>The original validated audio result.</returns>
+    internal static AudioConvertResult ConvertSourceToWav(AssetSource source, string outputStem,
+        string outputDirectory, AudioPcmTranscoder? transcoder, CancellationToken cancellationToken = default)
+    {
+        return AudioSourceInput.Execute(source, input => ConvertToWav(null, null, input, outputStem,
+            outputDirectory, transcoder, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Keeps existing path and prepared-byte entry points on the same demux and publication implementation.</summary>
+    /// <param name="inputPath">The original physical path, when supplied.</param>
+    /// <param name="inputData">The original explicit byte payload, when supplied.</param>
+    /// <param name="outputStem">The unchanged planned name.</param>
+    /// <param name="outputDirectory">The original destination.</param>
+    /// <param name="transcoder">The optional existing PCM decoder.</param>
+    /// <param name="cancellationToken">The original job token.</param>
+    /// <returns>The original conversion result after private-input retirement.</returns>
     private static AudioConvertResult ConvertToWav(
         string? inputPath,
         byte[]? inputData,
@@ -135,47 +182,99 @@ public static class PsmfAudioExtractor
         AudioPcmTranscoder? transcoder,
         CancellationToken cancellationToken)
     {
+        return ConvertToWav(inputPath, inputData, null, outputStem, outputDirectory, transcoder, cancellationToken);
+    }
+
+    /// <summary>Demuxes the selected original input and retains its private OMA file through decoder retirement.</summary>
+    /// <param name="inputPath">The original physical path, or null for another input route.</param>
+    /// <param name="inputData">Explicit prepared bytes, or null for another input route.</param>
+    /// <param name="inputStream">The borrowed prepared source cursor, or null for a legacy path or payload.</param>
+    /// <param name="outputStem">The original planned filename stem.</param>
+    /// <param name="outputDirectory">The existing output directory.</param>
+    /// <param name="transcoder">The existing optional decoder callback.</param>
+    /// <param name="cancellationToken">The original demux, decoding and publication token.</param>
+    /// <returns>The original result after all immediately retireable inputs are released.</returns>
+    /// <remarks>Ordinary errors retain their result conventions. Failed retirement propagates its original
+    /// exception and known owner instead of deleting an input still borrowed by a decoder.</remarks>
+    private static AudioConvertResult ConvertToWav(string? inputPath, byte[]? inputData, Stream? inputStream,
+        string outputStem, string outputDirectory, AudioPcmTranscoder? transcoder,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var omaPath = Path.Combine(outputDirectory, $".nmt-psmf-{Guid.NewGuid():N}.oma");
+        var omaOwner = new TransactionalTemporaryFile(omaPath);
+        AudioConvertResult? result = null;
+        Exception? failure = null;
 
         try
         {
-            var extracted = inputPath != null
-                ? TryWriteOma(inputPath, omaPath, out var probe, out var error, cancellationToken)
-                : TryWriteOma(inputData!, omaPath, out probe, out error, cancellationToken);
+            PsmfAudioProbeResult probe;
+            string error;
+            bool extracted;
+            if (inputStream is not null)
+            {
+                extracted = TryWriteOma(inputStream, omaPath, out probe, out error, cancellationToken);
+            }
+            else if (inputPath is not null)
+            {
+                extracted = TryWriteOma(inputPath, omaPath, out probe, out error, cancellationToken);
+            }
+            else
+            {
+                extracted = TryWriteOma(inputData!, omaPath, out probe, out error, cancellationToken);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             if (!extracted)
             {
-                return new AudioConvertResult { ErrorMessage = error };
+                result = new AudioConvertResult { ErrorMessage = error };
             }
-
-            if (!probe.HasAudio)
+            else if (!probe.HasAudio)
             {
-                return new AudioConvertResult
+                result = new AudioConvertResult
                 {
                     Skipped = true,
                     ErrorMessage = "PSMF contains no ATRAC3+ audio stream"
                 };
             }
+            else
+            {
+                result = StrictFfmpegAudioConverter.ConvertPath(
+                    omaPath,
+                    outputStem,
+                    outputDirectory,
+                    probe.SampleRate,
+                    probe.Channels,
+                    "PSMF ATRAC3+",
+                    transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException
+                                   && !AudioProcessRetirement.HasRetirement(ex)
+                                   && ex.Data[StrictFfmpegAudioConverter.PublicationCleanupDataKey] is null)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                failure = AudioProcessRetirement.TranslateCancellation(ex, cancellationToken);
+            }
+            else
+            {
+                result = new AudioConvertResult { ErrorMessage = ex.Message };
+            }
+        }
+        catch (Exception ex)
+        {
+            failure = cancellationToken.IsCancellationRequested
+                ? AudioProcessRetirement.TranslateCancellation(ex, cancellationToken)
+                : ex;
+        }
 
-            return StrictFfmpegAudioConverter.ConvertPath(
-                omaPath,
-                outputStem,
-                outputDirectory,
-                probe.SampleRate,
-                probe.Channels,
-                "PSMF ATRAC3+",
-                transcoder ?? StrictFfmpegAudioConverter.RunFfmpegWithXError, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        failure = RetireOma(omaOwner, omaPath, failure, result);
+        if (failure is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            return new AudioConvertResult { ErrorMessage = ex.Message };
+            ExceptionDispatchInfo.Capture(failure).Throw();
         }
-        finally
-        {
-            TryDeleteFile(omaPath);
-        }
+
+        return result!;
     }
 
     internal static bool TryWriteOma(
@@ -630,19 +729,41 @@ public static class PsmfAudioExtractor
         return packetLength > 0 && end - stream.Position >= packetLength;
     }
 
-    private static void TryDeleteFile(string path)
+    /// <summary>Releases one OMA input only after its upstream process and publication stage have retired.</summary>
+    /// <param name="owner">The retryable owner of the exact private OMA file.</param>
+    /// <param name="path">The owned path retained for diagnostics when release is deferred or fails.</param>
+    /// <param name="failure">The original operation exception, when present.</param>
+    /// <param name="result">The completed result, retained when a later input release fails.</param>
+    /// <returns>The original failure, or the first independent input-retirement failure.</returns>
+    private static Exception? RetireOma(TransactionalTemporaryFile owner, string path, Exception? failure,
+        AudioConvertResult? result)
     {
+        if (failure is not null && AudioProcessRetirement.RetainPrerequisite(failure, owner))
+        {
+            failure.Data[PreparedInputPathDataKey] = path;
+            return failure;
+        }
+
         try
         {
-            if (File.Exists(path))
+            owner.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception cleanup)
+        {
+            failure ??= cleanup;
+            if (!ReferenceEquals(failure, cleanup))
             {
-                File.Delete(path);
+                failure.Data[InputCleanupDataKey] = cleanup;
+            }
+            failure.Data[PreparedInputPathDataKey] = path;
+            failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+            if (result is not null)
+            {
+                failure.Data["PsmfAudioExtractor.OperationResult"] = result;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Best-effort cleanup for a staged OMA input.
-        }
+
+        return failure;
     }
 
     private sealed record PsmfAudioStream(
