@@ -1,25 +1,25 @@
 # Neversoft common-workflow handoff
 
-**Current source and next work (October 12):** NMT implementation `ae69731e`
-records exact clean Shared `1fdede08`. Scripts instantiates Shared's native
-original-byte Contents view beside default Details, preserving exact loose/archive/
-nested occurrences, captured nullable lengths and the existing source lease.
-Same-file node changes retain page/search, language updates retain the control,
-and obsolete readers drain before source retirement. Failed cleanup stays owned.
+**Current source and next work (October 12):** NMT `6b9634e5` retains exact clean
+Shared `1fdede08`. Late-platform MPEG, single-stream FSB3 and XMA1 metadata uses
+one strict borrowed span/stream parser. Loose/archive scans retain format and
+nullable duration; XMA unknown duration is prepared without another probe.
+Existing bounded ranges/snapshots and ordered retryable cleanup remain owners.
 
-Locked restores pass with unchanged locks. Full portable846/0, tests613/0 and
-Windows1057/0 rebuild references and have no scoped finding.76 affected plus3
-compatibility checks pass,10 new; six actual CLI cases preserve63 descriptors/help.
-Post-build WinUI review found no scoped issue. Native keyboard/layout/language,
-source replacement/shutdown, wider corpus, fidelity and release checks remain open.
+Full portable311/0, tests613/0 and Windows311/0 pass.99 affected cases/21new pass;
+two explicit corpus sweeps were not selected. Six actual CLI cases retain all63
+descriptors/help. Initial new test/UI findings have passing successors; two
+inherited exact FSB header comparisons remain quality debt. Native interaction,
+corpus, advanced fidelity and release gates remain open. Next: remove the remaining
+whole-payload FSB conversion/preview buffering, preserving current conversion rules.
 [Current source and next gate](../../Multitool.Shared/WORKING-STATE.md).
-[Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-script-contents-20261012.json).
+[Source-bound evidence](../../Multitool.Shared/docs/validation/nmt-late-platform-metadata-20261012.json).
 
-Earlier PMF metadata `d9691763` and conversion/Hash Reviewer `345fd50f` retain their
-own source-bound receipts. Remaining encoded buffers and native acceptance stay
-open. The next mapped component is the coordinated BMT Archive Browser picker/
-window composition; its paths are unclaimed and unedited. AllM1-M6/TB1-TB6 remain
-active, independently of advanced shared rendering/export work.
+Scripts native original-byte Contents `ae69731e` and PMF metadata `d9691763`
+retain their own recorded receipts. Shared picker prerequisite `3cf83f1b` is
+committed; the narrow BMT Archive Browser patch is prepared but unapplied pending
+its owner's deliberate pin adoption. AllM1-M6/TB1-TB6 remain active independently
+of advanced shared rendering/export work.
 
 **Previous static-DDM checkpoint (October 12):** The central
 [current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
