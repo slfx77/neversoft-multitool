@@ -62,10 +62,24 @@ public static class XboxImaAdpcm
     /// </summary>
     public static short[] Decode(ReadOnlySpan<byte> data, int channels)
     {
+        return Decode(data, channels, 0);
+    }
+
+    /// <summary>Decodes a bounded integral block window using absolute block identities in existing diagnostics.</summary>
+    /// <param name="data">The borrowed ADPCM window; a final incomplete block is ignored as in the public API.</param>
+    /// <param name="channels">One or two independent sub-blocks per frame block.</param>
+    /// <param name="firstBlockIndex">The first window block's zero-based index within the original payload.</param>
+    /// <returns>The same exact interleaved PCM16 samples as the corresponding complete decode window.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The channel count or original block index is unsupported.</exception>
+    /// <exception cref="InvalidDataException">An initial step index or reserved byte is invalid.</exception>
+    internal static short[] Decode(ReadOnlySpan<byte> data, int channels, int firstBlockIndex)
+    {
         if (channels is not (1 or 2))
         {
             throw new ArgumentOutOfRangeException(nameof(channels), channels, "Xbox ADPCM supports 1 or 2 channels");
         }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(firstBlockIndex);
 
         var blockAlign = BlockAlignPerChannel * channels;
         var blocks = data.Length / blockAlign;
@@ -84,7 +98,7 @@ public static class XboxImaAdpcm
                 if (stepIndex > MaxStepIndex)
                 {
                     throw new InvalidDataException(
-                        $"Xbox ADPCM block {block}, channel {channel} has invalid initial step index " +
+                        $"Xbox ADPCM block {(long)firstBlockIndex + block}, channel {channel} has invalid initial step index " +
                         $"{stepIndex} (expected 0..{MaxStepIndex})");
                 }
 
@@ -92,7 +106,7 @@ public static class XboxImaAdpcm
                 if (reserved != 0)
                 {
                     throw new InvalidDataException(
-                        $"Xbox ADPCM block {block}, channel {channel} has nonzero reserved byte 0x{reserved:X2}");
+                        $"Xbox ADPCM block {(long)firstBlockIndex + block}, channel {channel} has nonzero reserved byte 0x{reserved:X2}");
                 }
             }
         }

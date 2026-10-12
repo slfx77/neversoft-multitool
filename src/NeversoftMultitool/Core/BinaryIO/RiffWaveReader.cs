@@ -43,8 +43,7 @@ public static class RiffWaveReader
         }
 
         var haveFormat = false;
-        int formatTag = 0, channels = 0, sampleRate = 0, avgBytesPerSec = 0;
-        int blockAlign = 0, bitsPerSample = 0, samplesPerBlock = 0;
+        var format = default(RiffWaveInfo);
 
         var offset = 12;
         while (offset + 8 <= data.Length)
@@ -60,22 +59,8 @@ public static class RiffWaveReader
                     return false;
                 }
 
-                formatTag = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload, 2));
-                channels = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload + 2, 2));
-                sampleRate = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(payload + 4, 4));
-                avgBytesPerSec = (int)BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(payload + 8, 4));
-                blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload + 12, 2));
-                bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload + 14, 2));
-
-                // wSamplesPerBlock lives at fmt+18, present only when the extension
-                // (cbSize) is at least 2 bytes.
-                if (size >= 20 &&
-                    payload + 20 <= data.Length &&
-                    BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload + 16, 2)) >= 2)
-                {
-                    samplesPerBlock = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(payload + 18, 2));
-                }
-
+                var formatBytes = size >= 20 && payload + 20 <= data.Length ? 20 : 16;
+                format = ReadFormat(data.Slice(payload, formatBytes), format.SamplesPerBlock);
                 haveFormat = true;
             }
             else if (id.SequenceEqual("data"u8))
@@ -88,9 +73,7 @@ public static class RiffWaveReader
                 // Clamp: the declared size is not trustworthy (see class remarks).
                 var available = data.Length - payload;
                 var length = size > (uint)available ? available : (int)size;
-                info = new RiffWaveInfo(
-                    formatTag, channels, sampleRate, avgBytesPerSec,
-                    blockAlign, bitsPerSample, samplesPerBlock, payload, length);
+                info = format with { DataOffset = payload, DataLength = length };
                 return true;
             }
 
@@ -106,6 +89,121 @@ public static class RiffWaveReader
         }
 
         return false;
+    }
+
+    /// <summary>Walks the same RIFF chunks over a borrowed complete input without materializing its payload.</summary>
+    /// <param name="input">Readable, seekable input with a zero-based extent; its cursor is left at the last header read.</param>
+    /// <param name="info">The same format fields and actual-extent-clamped data range as the span overload.</param>
+    /// <param name="cancellationToken">Checked before and after each bounded read and chunk movement.</param>
+    /// <returns>True after the first data chunk preceded by a readable format; false for malformed chunk layout.</returns>
+    /// <exception cref="ArgumentNullException">The borrowed input is null.</exception>
+    /// <exception cref="ArgumentException">The input is not readable and seekable.</exception>
+    /// <exception cref="IOException">The input cannot be read or its complete extent exceeds the existing int representation.</exception>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <remarks>Ignores the declared RIFF size and stops at data, preserving word padding and optional format-extension rules.
+    /// The input is neither disposed nor copied. Header reads require at most twenty bytes.</remarks>
+    internal static bool TryRead(Stream input, out RiffWaveInfo info, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(input);
+        if (!input.CanRead || !input.CanSeek)
+        {
+            throw new ArgumentException("RIFF input must be readable and seekable.", nameof(input));
+        }
+
+        var extent = input.Length;
+        if (extent > int.MaxValue)
+        {
+            throw new IOException("The audio input exceeds the original int byte-array representation limit.");
+        }
+
+        info = default;
+        if (extent < 12)
+        {
+            return false;
+        }
+        Span<byte> header = stackalloc byte[20];
+        ReadHeader(input, 0, header[..12], cancellationToken);
+        if (!IsRiffWave(header[..12]))
+        {
+            return false;
+        }
+
+        var length = (int)extent;
+        var offset = 12;
+        var haveFormat = false;
+        var format = default(RiffWaveInfo);
+        while ((long)offset + 8 <= length)
+        {
+            ReadHeader(input, offset, header[..8], cancellationToken);
+            var size = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4, 4));
+            var payload = offset + 8;
+            if (header[..4].SequenceEqual("fmt "u8))
+            {
+                if (size < 16 || (long)payload + 16 > length)
+                {
+                    return false;
+                }
+                var formatBytes = size >= 20 && (long)payload + 20 <= length ? 20 : 16;
+                ReadHeader(input, payload, header[..formatBytes], cancellationToken);
+                format = ReadFormat(header[..formatBytes], format.SamplesPerBlock);
+                haveFormat = true;
+            }
+            else if (header[..4].SequenceEqual("data"u8))
+            {
+                if (!haveFormat)
+                {
+                    return false;
+                }
+                var available = length - payload;
+                var dataLength = size > (uint)available ? available : (int)size;
+                info = format with { DataOffset = payload, DataLength = dataLength };
+                return true;
+            }
+
+            var advance = 8L + size + (size & 1);
+            if (advance <= 0 || offset + advance > length)
+            {
+                return false;
+            }
+            offset += (int)advance;
+        }
+
+        return false;
+    }
+
+    /// <summary>Interprets the common format prefix, retaining an earlier extension when a later format lacks one.</summary>
+    /// <param name="format">Exactly the available sixteen- or twenty-byte format prefix.</param>
+    /// <param name="previousSamplesPerBlock">The existing walker's prior extension value.</param>
+    /// <returns>Identical format fields for the span and stream chunk walkers.</returns>
+    private static RiffWaveInfo ReadFormat(ReadOnlySpan<byte> format, int previousSamplesPerBlock)
+    {
+        var samplesPerBlock = format.Length >= 20 && BinaryPrimitives.ReadUInt16LittleEndian(format.Slice(16, 2)) >= 2
+            ? BinaryPrimitives.ReadUInt16LittleEndian(format.Slice(18, 2))
+            : previousSamplesPerBlock;
+        return new RiffWaveInfo(
+            BinaryPrimitives.ReadUInt16LittleEndian(format[..2]),
+            BinaryPrimitives.ReadUInt16LittleEndian(format.Slice(2, 2)),
+            (int)BinaryPrimitives.ReadUInt32LittleEndian(format.Slice(4, 4)),
+            (int)BinaryPrimitives.ReadUInt32LittleEndian(format.Slice(8, 4)),
+            BinaryPrimitives.ReadUInt16LittleEndian(format.Slice(12, 2)),
+            BinaryPrimitives.ReadUInt16LittleEndian(format.Slice(14, 2)),
+            samplesPerBlock, 0, 0);
+    }
+
+    /// <summary>Reads one fixed-size header at an absolute input offset without owning the borrowed cursor.</summary>
+    /// <param name="input">The readable, seekable operation input.</param>
+    /// <param name="offset">The validated zero-based header offset.</param>
+    /// <param name="header">The small destination prefix, never an input-sized allocation.</param>
+    /// <param name="cancellationToken">The request token checked around the read.</param>
+    /// <exception cref="IOException">Seeking or completing the header read fails.</exception>
+    /// <exception cref="OperationCanceledException">The request is canceled.</exception>
+    private static void ReadHeader(Stream input, int offset, Span<byte> header, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        input.Position = offset;
+        input.ReadExactly(header);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>
