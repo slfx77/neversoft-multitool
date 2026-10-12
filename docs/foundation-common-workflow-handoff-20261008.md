@@ -1,6 +1,24 @@
 # Neversoft common-workflow handoff
 
-**Current PCM metadata checkpoint (October 12):** NMT `be3d762f` keeps exact
+**Current SND checkpoint (October 12):** NMT `7f26565a` records exact clean
+Shared `4f881c59`. Shared output-writer retirement replaces PCM's local lifecycle
+and serves bounded SND conversion. SND retains engine state across windows, odd
+sample counts, decoded-RIFF admission and original format diagnostics. Loose
+path/GUI metadata and GUI export/audition/normal or renamed CLI use source routes;
+explicit prepared bytes keep precedence. Forward SND uses the existing bounded
+snapshot because admission requires its complete actual extent.
+
+Locked restores and Full portable846/0, tests613/0, Windows1057/0 pass with zero
+scoped findings. Shared10 checks and NMT178 ordinary/2 real-source oracle cases
+pass;25 synthetic cases are new. Six CLI compatibility cases preserve63
+descriptors/help;4 conversion runs produce6 exact-sample outputs. Sixteen other
+explicit corpus cases are unselected. All jobs are terminal and source/pin are
+committed; original staging, README, locks and peer bytes remain preserved.
+Native GUI, broader fidelity, quality and platform readiness stay open.
+Next: remaining VAG source buffering and common workflow gaps.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-snd-streaming-20261012.json).
+
+**Previous PCM metadata checkpoint (October 12):** NMT `be3d762f` keeps exact
 clean Shared `6d6c50c6`. Seekable sources read only headers; forward-only sources
 verify the first declared data extent through bounded reads without payload
 arrays or snapshots. The existing GUI worker delegates duration to the portable
@@ -10,7 +28,7 @@ Full portable311/0, tests613/0 and Windows311/0 pass with zero scoped findings.
 149 affected cases/15new and six CLI compatibility cases pass; nine explicit
 corpus cases are unrun. Source is committed, jobs are terminal and closed logs
 are losslessly compressed. Native/corpus and all M1-M6/TB1-TB6 remain open.
-Next: bounded SND source conversion/metadata and its GUI/CLI adoption.
+The SND successor above closes that source conversion/metadata gap.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-pcm-metadata-20261012.json).
 
 **Previous Xbox PCM checkpoint (October 12):** NMT `69cb456d` keeps exact
