@@ -1,6 +1,22 @@
 # Neversoft common-workflow handoff
 
-**Current Scripts/Archives checkpoint (October 12):** Sectioned QB now parses
+**Current VID1 bridge retirement checkpoint (October 12):** The unused
+native VID1 sample-delivery bridge and its obsolete startup predicate are
+removed. Active VID1 decoding, source ownership and Shared native playback
+are unchanged; Shared remains the sole native sample/seek/transport owner.
+The three production seek-anchor tests and their assertions remain; only
+the obsolete ten-case legacy-start theory is retired. Exact Shared
+`4f881c59` and committed dependency locks are unchanged.
+
+Full portable/test/Windows builds pass without scoped findings. The existing
+affected cohort reports 27 passes, including all three retained anchor cases;
+no tests were added. 6 actual CLI compatibility cases preserve
+descriptors and help. Native startup, clocks, seeking, source replacement,
+GUI interaction, broader fidelity and all quality/platform/release acceptance
+remain open. Original staging, README, locks and peer state are preserved.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-vid1-bridge-retirement-20261012.json).
+
+**Previous Scripts/Archives checkpoint (October 12):** Sectioned QB now parses
 borrowed ranges without a complete encoded array. It preserves full-source
 admission, declared-size boundaries, token/pointer rules and terminal position.
 DTRZ reuses Shared bounded snapshots and transactional publication, validating
