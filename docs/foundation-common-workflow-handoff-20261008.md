@@ -1,6 +1,27 @@
 # Neversoft common-workflow handoff
 
-**Current source and next work (October 12):** The central
+**Current source and next work (October 12):** NMT implementation `345fd50f`
+keeps exact clean Shared `49beb855`. PMF conversion/audition stream the original
+source through existing ranges/snapshots, avoiding full movie staging. Pending
+decoders retain their private OMA, source cursor/snapshot and caller lease.
+Explicit payloads, physical routes, ATRAC parsing and output behavior remain.
+Hash Reviewer uses actual Shared native details with complete invariant filenames
+and localized known types; candidates, search, sessions and paging remain.
+
+Portable/Windows compilation has zero changed-file findings (312/0 and 332/0).
+The Windows compiler result is reviewed separately from a wrapper's obsolete
+peer-hash failure. Six actual CLI cases preserve all 63 descriptors/help. Scoped
+ownership and post-build native code review found no blocker. 83 focused cases
+passed, including 15 new; three existing corpus sweeps were not selected.
+The final test-only Task helper still awaits Full build/run on memory admission;
+this is an ordinary implementation checkpoint, not completed acceptance.
+
+[Current source and pending gate](../../Multitool.Shared/WORKING-STATE.md).
+[Evidence and limits](../../Multitool.Shared/docs/validation/nmt-pmf-hash-details-20261012.json).
+Native interaction, archived PMF metadata buffering, compressed-audio arrays,
+advanced fidelity, global quality/licensing/platform/release remain open.
+
+**Previous static-DDM checkpoint (October 12):** The central
 [current component matrix](../../Multitool.Shared/docs/application-migration-workflows.md#neversoft-current-migration-october-11)
 records the exact consumer checkpoint and Shared `49beb855`. Strict ordinary
 static DDM now uses the Shared Blender implementation. Source-exact saved-file
