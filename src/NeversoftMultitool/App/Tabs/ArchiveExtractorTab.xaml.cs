@@ -247,6 +247,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                     ".ddx" => ArchiveExtractionFormat.Ddx,
                     ".wad" => ArchiveExtractionFormat.Wad,
                     ".cut" or ".ps2" or ".xbx" when CutArchive.IsCut(path) => ArchiveExtractionFormat.Cut,
+                    ".nds" when NdsRomArchive.IsNdsRom(path) => ArchiveExtractionFormat.Nds,
                     _ => null
                 };
                 if (retainedFormat is { } format)
@@ -441,10 +442,6 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                 return (null, "", [], N64RomArchive.ClassifyRom(path) is { } reason
                     ? WorkflowStatusMessage.Raw(reason)
                     : WorkflowStatusMessage.Resource("Status.ArchiveNotN64Rom"));
-            case ".nds" when NdsRomArchive.IsNdsRom(path):
-                archiveType = "NDS";
-                entries = NdsRomArchive.GetFileList(path);
-                break;
             case ".nds":
                 return (null, "", [], WorkflowStatusMessage.Resource("Status.ArchiveNotNdsRom"));
             case ".gob" when GobArchive.IsGobArchive(path):

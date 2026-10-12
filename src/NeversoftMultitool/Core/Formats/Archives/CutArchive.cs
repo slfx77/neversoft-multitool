@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Qb;
 using Slfx77.Multitool.Core.IO;
@@ -143,7 +142,7 @@ public static class CutArchive
     /// <param name="preparation">The holder retained by the existing archive input owner.</param>
     /// <param name="cutPath">The unchanged naming path, never reopened.</param>
     /// <returns>The original ordered member descriptors from the same immutable snapshot.</returns>
-    internal static List<ArchiveEntry> GetFileList(CutArchivePreparation preparation, string cutPath)
+    internal static List<ArchiveEntry> GetFileList(ArchiveSnapshotPreparation preparation, string cutPath)
     {
         preparation.Initialize();
         var input = preparation.Stream;
@@ -197,7 +196,7 @@ public static class CutArchive
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var preparation = new CutArchivePreparation(File.OpenRead(cutPath));
+        var preparation = new ArchiveSnapshotPreparation(File.OpenRead(cutPath));
         WithOwnedInput(preparation, () =>
         {
             ExtractFiles(preparation, cutPath, outputDir, onFileExtracted, token);
@@ -256,7 +255,7 @@ public static class CutArchive
     /// <param name="outputDir">The existing destination.</param>
     /// <param name="onFileExtracted">The original completed-member callback.</param>
     /// <param name="token">Original path and member boundaries; preparation remains noncancellable.</param>
-    internal static void ExtractFiles(CutArchivePreparation preparation, string cutPath, string outputDir,
+    internal static void ExtractFiles(ArchiveSnapshotPreparation preparation, string cutPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
         preparation.Initialize();
@@ -329,51 +328,7 @@ public static class CutArchive
     /// <returns>The result after successful input retirement.</returns>
     /// <remarks>Original errors are preserved when cleanup also fails; explicit retry uses the existing Shared marker.</remarks>
     private static TResult WithOwnedInput<TResult>(IAsyncDisposable owner, Func<TResult> operation)
-    {
-        var result = default(TResult)!;
-        Exception? failure = null;
-        try
-        {
-            result = operation();
-        }
-        catch (Exception error)
-        {
-            failure = error;
-        }
-        if (failure?.Data[StreamingMediaProcess.RetirementDataKey] is IAsyncDisposable upstream)
-        {
-            failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(upstream, owner);
-        }
-        else
-        {
-            try
-            {
-                RetireSourceAsync(owner).GetAwaiter().GetResult();
-            }
-            catch (Exception cleanup)
-            {
-                if (failure is null)
-                {
-                    failure = cleanup;
-                }
-                else
-                {
-                    failure.Data["CutArchive.SourceCleanupFailure"] = cleanup;
-                }
-                failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
-            }
-        }
-        if (failure is not null)
-        {
-            ExceptionDispatchInfo.Capture(failure).Throw();
-        }
-        return result;
-    }
-
-    /// <summary>Awaits one fresh Shared source-retirement attempt, preserving its retryable failure.</summary>
-    /// <param name="owner">The existing source owner, retained by a failure marker if this attempt fails.</param>
-    /// <returns>Completion of this one retirement attempt.</returns>
-    private static async Task RetireSourceAsync(IAsyncDisposable owner) => await owner.DisposeAsync().ConfigureAwait(false);
+        => ArchiveSnapshotPreparation.RunOwned(owner, operation, "CutArchive.SourceCleanupFailure");
 
     /// <summary>Borrows the complete zero-based source while retaining its original int-sized admission envelope.</summary>
     /// <param name="stream">The caller's stable readable, seekable source, whose position and lifetime remain borrowed.</param>
@@ -382,19 +337,7 @@ public static class CutArchive
     /// <exception cref="ArgumentException">The source cannot read or seek.</exception>
     /// <exception cref="IOException">The source exceeds the legacy complete-capture length envelope.</exception>
     internal static BorrowedReadOnlyRangeStream BorrowInput(Stream stream)
-    {
-        ArgumentNullException.ThrowIfNull(stream);
-        if (!stream.CanRead || !stream.CanSeek)
-        {
-            throw new ArgumentException("CUT input must be readable and seekable.", nameof(stream));
-        }
-        var length = stream.Length;
-        if (length > int.MaxValue)
-        {
-            throw new IOException("The file is too long. This operation is currently limited to supporting files less than 2 gigabytes in size.");
-        }
-        return new BorrowedReadOnlyRangeStream(stream, 0, length);
-    }
+        => ArchiveSnapshotPreparation.BorrowInput(stream);
 
     /// <summary>Validates every captured encoded byte before parsing the directory or creating any output.</summary>
     /// <param name="input">The complete independent source cursor, rewound after successful admission.</param>

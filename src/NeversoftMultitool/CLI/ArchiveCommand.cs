@@ -171,19 +171,8 @@ public static class ArchiveCommand
                         return Task.FromResult(1);
 
                     case ".nds" when NdsRomArchive.IsNdsRom(input):
-                        AnsiConsole.MarkupLine("[blue]NDS ROM[/] detected (Nitro filesystem)");
-                        var ndsEntries = NdsRomArchive.GetFileList(input);
-                        AnsiConsole.MarkupLine($"Found [green]{ndsEntries.Count}[/] entries");
-                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
-                            ArchiveExtractionFormat.Nds, ndsEntries.Count, (current, total) =>
-                        {
-                            filesExtracted = current;
-                            if (verbose)
-                            {
-                                AnsiConsole.MarkupLine($"  [[{current}/{total}]]");
-                            }
-                        }), cancellationToken);
-                        break;
+                        return ExtractRetainedAsync(input, output, ArchiveExtractionFormat.Nds, verbose, stopwatch,
+                            pendingRetirements, cancellationToken);
 
                     case ".nds":
                         AnsiConsole.MarkupLine(
@@ -292,6 +281,9 @@ public static class ArchiveCommand
                 case ArchiveExtractionFormat.Cut:
                     AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
                     break;
+                case ArchiveExtractionFormat.Nds:
+                    AnsiConsole.MarkupLine("[blue]NDS ROM[/] detected (Nitro filesystem)");
+                    break;
                 case ArchiveExtractionFormat.Pre:
                     AnsiConsole.MarkupLine("[blue]PRE[/] archive detected");
                     break;
@@ -330,7 +322,7 @@ public static class ArchiveCommand
             {
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
-            // PKR, BON, DDX, CUT, PAK and PRE finish their synchronous listing after banner-observer cancellation.
+            // PKR, BON, DDX, CUT, NDS, PAK and PRE finish their synchronous listing after banner-observer cancellation.
             // Their original next cancellation boundary is ArchiveExtractionOperations.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
@@ -340,7 +332,12 @@ public static class ArchiveCommand
                     AnsiConsole.MarkupLine("[blue]QTex ZIP[/] archive detected");
                 }
                 var entries = input!.Entries;
-                var countNoun = format is ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Ddx ? "textures" : "files";
+                var countNoun = format switch
+                {
+                    ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Ddx => "textures",
+                    ArchiveExtractionFormat.Nds => "entries",
+                    _ => "files"
+                };
                 AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] {countNoun}");
                 job = input.AcquireExtractionLease();
                 ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(inputPath, output,
@@ -354,7 +351,9 @@ public static class ArchiveCommand
                                 ArchiveExtractionFormat.Wad or ArchiveExtractionFormat.Pak or ArchiveExtractionFormat.CompressedPre or
                                 ArchiveExtractionFormat.Cut
                                 ? entry.FullName : entry.Name;
-                            AnsiConsole.MarkupLine($"  [[{current}/{total}]] " + Markup.Escape(name));
+                            AnsiConsole.MarkupLine(format == ArchiveExtractionFormat.Nds
+                                ? $"  [[{current}/{total}]]"
+                                : $"  [[{current}/{total}]] " + Markup.Escape(name));
                         }
                     }, RetainedInput: job), cancellationToken);
             }
