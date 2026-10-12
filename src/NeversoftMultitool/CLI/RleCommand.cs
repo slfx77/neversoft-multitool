@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.CommandLine;
 using System.Diagnostics;
 using NeversoftMultitool.Core.Formats;
@@ -8,6 +9,8 @@ namespace NeversoftMultitool.CLI;
 
 public static class RleCommand
 {
+    /// <summary>Creates the existing bitmap command and retains failed input retirement for the command's lifetime.</summary>
+    /// <returns>The unchanged CLI contract with command-scoped cleanup retry before a subsequent invocation.</returns>
     public static Command Create()
     {
         var inputArgument = new Argument<string>("input")
@@ -35,14 +38,29 @@ public static class RleCommand
         command.Options.Add(widthOption);
         command.Options.Add(verboseOption);
 
-        command.SetAction((parseResult, cancellationToken) =>
+        // An embedded host may discard a failed invocation's exception while retaining its command.
+        // Keep unfinished inputs reachable here until a later invocation explicitly retires them.
+        var pendingRetirements = new ConcurrentDictionary<IAsyncDisposable, byte>(ReferenceEqualityComparer.Instance);
+        command.SetAction(async (parseResult, cancellationToken) =>
         {
+            await RetryPendingRetirementsAsync(pendingRetirements, cancellationToken).ConfigureAwait(false);
             var input = parseResult.GetValue(inputArgument)!;
             var output = parseResult.GetValue(outputOption)!;
             var width = parseResult.GetValue(widthOption);
             var verbose = parseResult.GetValue(verboseOption);
 
-            return Task.FromResult(Execute(input, output, width, verbose, cancellationToken));
+            try
+            {
+                return Execute(input, output, width, verbose, cancellationToken);
+            }
+            catch (Exception error)
+            {
+                if (error.Data["RleCommand.PendingRetirement"] is IAsyncDisposable retirement)
+                {
+                    pendingRetirements.TryAdd(retirement, 0);
+                }
+                throw;
+            }
         });
 
         return command;
@@ -95,9 +113,9 @@ public static class RleCommand
 
             var file = planned.Source;
             var filename = Path.GetFileName(file);
-            var conversion = BitmapConversion.Execute(new FileSystemAssetSource(file), autoDetect ? null : width,
-                Path.Combine(output, planned.RelativePngPath), cancellationToken);
-            var result = conversion.Decoded;
+            var result = ExecuteWithInputRetirement(new BitmapConversionRequest(new FileSystemAssetSource(file),
+                autoDetect ? null : width, Path.Combine(output, planned.RelativePngPath),
+                BitmapConversionFailurePolicy.Propagate), cancellationToken);
 
             if (result.Success)
             {
@@ -106,7 +124,7 @@ public static class RleCommand
                 if (verbose)
                 {
                     var autoTag = result.WidthAutoDetected ? " (auto)" : "";
-                    var mipTag = conversion.LevelsWritten > 1 ? $" +{conversion.LevelsWritten - 1} mip" : "";
+                    var mipTag = result.LevelsWritten > 1 ? $" +{result.LevelsWritten - 1} mip" : "";
                     AnsiConsole.MarkupLine(
                         $"  {Markup.Escape(filename)}: " +
                         $"[green]{result.Width}x{result.Height}[/]{autoTag}{mipTag}");
@@ -129,5 +147,54 @@ public static class RleCommand
             $"Converted [green]{converted}[/]/{rleFiles.Length} files in {stopwatch.Elapsed.TotalSeconds:F2}s");
 
         return failed > 0 ? 1 : 0;
+    }
+
+    /// <summary>Uses the registered bitmap converter while retaining original CLI exception and cleanup precedence.</summary>
+    /// <param name="request">The original input, interpretation, output plan and CLI propagation policy.</param>
+    /// <param name="cancellationToken">The original CLI token forwarded unchanged to conversion.</param>
+    /// <returns>The converter's compact dimensions and output accounting.</returns>
+    /// <remarks>A marked failure stops the existing command. Retirement is retried before propagation; a failed
+    /// retry remains reachable from the same thrown exception and never permits the batch to advance.</remarks>
+    internal static BitmapConversionOutcome ExecuteWithInputRetirement(BitmapConversionRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return BitmapConversionOperations.Execute(request, cancellationToken);
+        }
+        catch (Exception error)
+        {
+            if (BitmapConversion.GetRetirement(error) is { } retirement)
+            {
+                try
+                {
+                    retirement.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                }
+                catch (Exception cleanup)
+                {
+                    error.Data["RleCommand.PendingRetirement"] = retirement;
+                    error.Data["RleCommand.InputCleanupFailure"] = cleanup;
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Retries command-owned failed inputs before admitting any work from a later invocation.</summary>
+    /// <param name="pending">The command-local collection of completed attempts whose input retirement still failed.</param>
+    /// <param name="cancellationToken">The new invocation's original admission token.</param>
+    /// <returns>Completion after every captured owner retired; a failed owner remains available for another retry.</returns>
+    /// <exception cref="OperationCanceledException">The invocation was canceled before the next retirement attempt.</exception>
+    /// <remarks>Only successful retirement removes an owner. Cleanup does not borrow the new invocation's inputs.</remarks>
+    private static async Task RetryPendingRetirementsAsync(ConcurrentDictionary<IAsyncDisposable, byte> pending,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        foreach (var owner in pending.Keys)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await owner.DisposeAsync().ConfigureAwait(false);
+            pending.TryRemove(owner, out _);
+        }
     }
 }

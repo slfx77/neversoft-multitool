@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using NeversoftMultitool.Core.Formats.Archives;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Archives;
 
@@ -27,6 +28,122 @@ public sealed class ArchiveExtractionOperationTests : IDisposable
         _outputRoot = Path.Combine(repository.FullName, "TestOutput");
         _directory = Path.Combine(_outputRoot, "archive-operation-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_directory);
+    }
+
+    /// <summary>A registered ZIP handler extracts the exact retained cursor after browser admission closes, without disposing its borrowed lease.</summary>
+    [Fact]
+    public async Task RegisteredZipPreservesRetainedLeasePayloadsAndProgress()
+    {
+        var preparedPath = Path.Combine(_directory, "prepared.zip");
+        var namingPath = Path.Combine(_directory, "borrowed.zip");
+        var output = Path.Combine(_directory, "registered");
+        byte[] first = [0x10, 0x20, 0x30];
+        byte[] second = [0x40, 0x50];
+        WriteZip(preparedPath, ("textures/same.bin", first), ("audio/same.bin", second));
+        var original = await File.ReadAllBytesAsync(preparedPath, TestContext.Current.CancellationToken);
+        using var cursor = new MemoryStream(original, writable: false);
+        await using var input = new RetainedArchiveInput(cursor, namingPath, ArchiveExtractionFormat.Zip);
+        Assert.True(input.TryLoadListing(TestContext.Current.CancellationToken));
+        await using var lease = input.AcquireExtractionLease();
+        await input.DisposeAsync();
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var descriptor = registry.Find("archive.extract.zip");
+        Assert.NotNull(descriptor);
+        Assert.Empty(descriptor.RequiredDependencies);
+        var progress = new List<(int Current, int Total)>();
+        var request = new ArchiveExtractionRequest(namingPath, output, ArchiveExtractionFormat.Zip, 2,
+            (current, total) => progress.Add((current, total)), lease);
+
+        var result = await registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>(
+            descriptor.Id, request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, result.ProcessedEntryCount);
+        Assert.Equal([(1, 2), (2, 2)], progress);
+        Assert.Equal(first, await File.ReadAllBytesAsync(Path.Combine(output, "borrowed", "textures", "same.bin"),
+            TestContext.Current.CancellationToken));
+        Assert.Equal(second, await File.ReadAllBytesAsync(Path.Combine(output, "borrowed", "audio", "same.bin"),
+            TestContext.Current.CancellationToken));
+        Assert.True(cursor.CanRead);
+        Assert.False(File.Exists(namingPath));
+        Assert.Equal(original, await File.ReadAllBytesAsync(preparedPath, TestContext.Current.CancellationToken));
+        await lease.DisposeAsync();
+        Assert.False(cursor.CanRead);
+    }
+
+    /// <summary>ZIP registration rejects another archive format before probing its missing input; pre-cancellation retains priority.</summary>
+    /// <param name="canceled">Whether the original caller token is already canceled when admission runs.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredZipRejectsForeignFormatBeforeAccess(bool canceled)
+    {
+        var input = Path.Combine(_directory, "missing.wad");
+        var output = Path.Combine(_directory, "registered");
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var callbacks = 0;
+        var request = new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Wad, 1,
+            (_, _) => callbacks++);
+        var token = canceled ? new CancellationToken(true) : TestContext.Current.CancellationToken;
+
+        if (canceled)
+        {
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>("archive.extract.zip", request, token));
+            Assert.Equal(token, error.CancellationToken);
+        }
+        else
+        {
+            var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+                registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>("archive.extract.zip", request, token));
+            Assert.Equal("request", error.ParamName);
+        }
+
+        Assert.Equal(0, callbacks);
+        Assert.False(File.Exists(input));
+        Assert.False(Directory.Exists(output));
+    }
+
+    /// <summary>The WAD executable declares its HED prerequisite and preserves the actual missing-companion failure without output.</summary>
+    [Fact]
+    public async Task RegisteredWadDeclaresAndRequiresItsHedCompanion()
+    {
+        var input = Path.Combine(_directory, "registered.wad");
+        var output = Path.Combine(_directory, "registered");
+        byte[] original = [0x10, 0x20];
+        await File.WriteAllBytesAsync(input, original, TestContext.Current.CancellationToken);
+        var registry = new CapabilityRegistry();
+        ArchiveExtractionOperations.Register(registry);
+        var descriptor = registry.Find("archive.extract.wad");
+        Assert.NotNull(descriptor);
+        Assert.Contains("hed-companion", descriptor.RequiredDependencies);
+        var request = new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Wad, 1);
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            registry.ExecuteAsync<ArchiveExtractionRequest, ArchiveExtractionResult>(descriptor.Id, request,
+                TestContext.Current.CancellationToken));
+
+        Assert.False(Directory.Exists(output));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Conditional PAK requests retain the legacy path-based missing-input failure outside executable registrations.</summary>
+    [Fact]
+    public void ConditionalPakRetainsLegacyMissingInputFailure()
+    {
+        var input = Path.Combine(_directory, "missing.pak");
+        var output = Path.Combine(_directory, "registered");
+        var request = new ArchiveExtractionRequest(input, output, ArchiveExtractionFormat.Pak, 1);
+        var original = Assert.Throws<FileNotFoundException>(() =>
+            ArchiveExtractionOperation.Execute(request, TestContext.Current.CancellationToken));
+
+        var actual = Assert.Throws<FileNotFoundException>(() =>
+            ArchiveExtractionOperations.Execute(request, TestContext.Current.CancellationToken));
+
+        Assert.Equal(original.FileName, actual.FileName);
+        Assert.Equal(original.Message, actual.Message);
+        Assert.False(Directory.Exists(output));
     }
 
     /// <summary>Stored and deflated entries preserve distinct folders, compound archive names and source bytes.</summary>

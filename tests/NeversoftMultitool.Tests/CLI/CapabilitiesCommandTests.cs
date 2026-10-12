@@ -9,7 +9,7 @@ namespace NeversoftMultitool.Tests.CLI;
 /// <summary>Checks production command output and borrowed lifetimes without launching converters or redirecting Console.</summary>
 public sealed class CapabilitiesCommandTests
 {
-    /// <summary>Verifies additive managed audio requirements while retaining exact script and video descriptors.</summary>
+    /// <summary>Verifies actual managed operations and companion requirements while retaining existing descriptors.</summary>
     /// <returns>Completion after the production JSON is parsed and its invariant descriptor is checked.</returns>
     [Fact]
     public async Task CommandReportsActualRegisteredExecutableRequirements()
@@ -30,15 +30,26 @@ public sealed class CapabilitiesCommandTests
         Assert.Equal(1, report.RootElement.GetProperty("schemaVersion").GetInt32());
         var operations = report.RootElement.GetProperty("operations").EnumerateArray().ToArray();
         Assert.Equal([
+                "archive.extract.bon", "archive.extract.compressed-pre", "archive.extract.cut", "archive.extract.ddx",
+                "archive.extract.dtrz", "archive.extract.gba", "archive.extract.gob", "archive.extract.j2me-resource",
+                "archive.extract.jamdat", "archive.extract.jar", "archive.extract.n64", "archive.extract.nds",
+                "archive.extract.pkr", "archive.extract.pre", "archive.extract.wad", "archive.extract.zip",
+                "archive.extract.zodiac",
                 "audio.convert.adx", "audio.convert.dsp", "audio.convert.hwas", "audio.convert.kat",
                 "audio.convert.kvag", "audio.convert.ota", "audio.convert.pcm", "audio.convert.pss",
                 "audio.convert.seq", "audio.convert.smaf", "audio.convert.snd", "audio.convert.strm",
                 "audio.convert.swav", "audio.convert.vab", "audio.convert.vag", "audio.convert.xa",
-                "audio.convert.zodiac-sfx", "audio.copy.wav", "script.export", "script.export.batch",
+                "audio.convert.zodiac-sfx", "audio.copy.wav", "bitmap.convert", "script.export", "script.export.batch",
+                "texture.extract.fnt", "texture.extract.gba-image", "texture.extract.gbc-images",
+                "texture.extract.infospace-images", "texture.extract.n64-tex", "texture.extract.nds-texture-bank",
+                "texture.extract.ngc-tex", "texture.extract.ps2-tex", "texture.extract.ps3-img", "texture.extract.psx",
+                "texture.extract.pvr", "texture.extract.standard-image", "texture.extract.thps4-pc-dat-img",
+                "texture.extract.xbx-img", "texture.extract.xbx-tex",
                 "video.convert.batch"
             ],
             operations.Select(static item => item.GetProperty("id").GetString()).ToArray());
-        var audio = operations.Take(18).ToArray();
+        var audio = operations.Where(static item => item.GetProperty("id").GetString()!
+            .StartsWith("audio.", StringComparison.Ordinal)).ToArray();
         foreach (var item in audio)
         {
             Assert.Equal(["audio"], item.GetProperty("mediaKinds").EnumerateArray()
@@ -58,7 +69,8 @@ public sealed class CapabilitiesCommandTests
         }
         var copy = Assert.Single(audio, static item => item.GetProperty("id").GetString() == "audio.copy.wav");
         Assert.Equal("Audio.Copy.WAV", copy.GetProperty("displayNameKey").GetString());
-        var scripts = operations.Skip(18).Take(2).ToArray();
+        var scripts = operations.Where(static item => item.GetProperty("id").GetString()!
+            .StartsWith("script.", StringComparison.Ordinal)).ToArray();
         Assert.Equal(["script.export", "script.export.batch"], scripts
             .Select(static item => item.GetProperty("id").GetString()).ToArray());
         Assert.Equal(["Script.Export", "Script.ExportBatch"], scripts
@@ -71,7 +83,31 @@ public sealed class CapabilitiesCommandTests
                 .Select(static item => item.GetString()).ToArray());
             Assert.Empty(script.GetProperty("requiredDependencies").EnumerateArray());
         }
-        var operation = operations[20];
+        var additions = operations.Where(static item => item.GetProperty("id").GetString()!
+            .StartsWith("archive.", StringComparison.Ordinal) || item.GetProperty("id").GetString()!
+            .StartsWith("texture.", StringComparison.Ordinal) || item.GetProperty("id").GetString() == "bitmap.convert")
+            .ToArray();
+        Assert.Equal(33, additions.Length);
+        foreach (var item in additions)
+        {
+            var id = item.GetProperty("id").GetString()!;
+            Assert.Equal([id.StartsWith("archive.", StringComparison.Ordinal) ? "archive" : "image"],
+                item.GetProperty("mediaKinds").EnumerateArray().Select(static value => value.GetString()).ToArray());
+            Assert.Equal(["windows", "linux", "macos"], item.GetProperty("platforms").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+            string[] dependencies = id switch
+            {
+                "archive.extract.wad" => ["hed-companion"],
+                "archive.extract.gob" => ["gfc-companion"],
+                "texture.extract.ps3-img" => ["ps3-vram-companion"],
+                "texture.extract.nds-texture-bank" => ["nds-texture-companions"],
+                _ => []
+            };
+            Assert.Equal(dependencies, item.GetProperty("requiredDependencies").EnumerateArray()
+                .Select(static value => value.GetString()).ToArray());
+        }
+        var operation = Assert.Single(operations,
+            static item => item.GetProperty("id").GetString() == "video.convert.batch");
         Assert.Equal("video.convert.batch", operation.GetProperty("id").GetString());
         Assert.Equal("Video.Convert", operation.GetProperty("displayNameKey").GetString());
         Assert.Equal(["video"], operation.GetProperty("mediaKinds").EnumerateArray()

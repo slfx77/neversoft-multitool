@@ -12,6 +12,46 @@ namespace NeversoftMultitool.Tests.Core.Formats.Rle;
 /// <summary>Verifies portable bitmap conversion pixels, source preservation, cursor ownership, and cancellation.</summary>
 public sealed class BitmapConversionTests
 {
+    /// <summary>Cancellation adaptation preserves diagnostics and the same real snapshot owner while changing only a legacy token.</summary>
+    /// <param name="matchingToken">Whether the original cancellation already uses the admitted token.</param>
+    /// <returns>Completion after cached retirement has closed the actual owned snapshot.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreserveCancellation_KeepsOriginalMarkersAndCachedSnapshotOwner(bool matchingToken)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+        using var encoded = new MemoryStream(new byte[] { 23 }, writable: false);
+        using var snapshot = SeekableInputSnapshot.Create(encoded, 1, TestContext.Current.CancellationToken);
+        var snapshotStream = snapshot.Stream;
+        var original = new OperationCanceledException(matchingToken ? cancellation.Token : CancellationToken.None);
+        var cleanup = new IOException("Existing snapshot cleanup diagnostic.");
+        original.Data["SeekableInputSnapshot.InputRetirement"] = snapshot;
+        original.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanup;
+        var owner = Assert.IsAssignableFrom<IAsyncDisposable>(BitmapConversion.GetRetirement(original));
+
+        var adapted = BitmapConversion.PreserveCancellation(original, cancellation.Token);
+
+        Assert.Equal(cancellation.Token, adapted.CancellationToken);
+        if (matchingToken)
+        {
+            Assert.Same(original, adapted);
+        }
+        else
+        {
+            Assert.NotSame(original, adapted);
+            Assert.Same(original, adapted.InnerException);
+        }
+        Assert.Same(snapshot, adapted.Data["SeekableInputSnapshot.InputRetirement"]);
+        Assert.Same(cleanup, adapted.Data["SeekableInputSnapshot.InputCleanupFailure"]);
+        Assert.Same(owner, BitmapConversion.GetRetirement(adapted));
+        Assert.True(snapshotStream.CanRead);
+        await owner.DisposeAsync();
+        await owner.DisposeAsync();
+        Assert.False(snapshotStream.CanRead);
+    }
+
     /// <summary>An explicit BMR width determines the pixel layout, and successful conversion creates its output directory.</summary>
     [Fact]
     public void Execute_BmrWidthOverride_WritesExpectedPixelsAndCreatesOutputDirectory()

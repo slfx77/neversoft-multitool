@@ -681,7 +681,7 @@ public sealed partial class ArchiveExtractorTab : UserControl, IAsyncDisposable
                         });
                     });
                 }, archiveJob);
-                await Task.Run(() => ArchiveExtractionOperation.Execute(request, cancellation.Token), cancellation.Token);
+                await Task.Run(() => ArchiveExtractionOperations.Execute(request, cancellation.Token), cancellation.Token);
                 succeeded = true;
                 if (IsCurrentJob(sourceRevision, jobRevision))
                 {

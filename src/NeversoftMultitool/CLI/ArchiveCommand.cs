@@ -135,7 +135,7 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]CUT[/] cutscene container detected");
                         var cutEntries = CutArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{cutEntries.Count}[/] files");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.Cut, cutEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
@@ -166,7 +166,7 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]N64 ROM[/] detected (ERZ sub-file packing)");
                         var romEntries = N64RomArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{romEntries.Count}[/] entries");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.N64, romEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
@@ -187,7 +187,7 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]NDS ROM[/] detected (Nitro filesystem)");
                         var ndsEntries = NdsRomArchive.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{ndsEntries.Count}[/] entries");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.Nds, ndsEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
@@ -207,7 +207,7 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine("[blue]GBA ROM[/] detected (Vicarious Visions level table)");
                         var gbaEntries = GbaLevelCarver.GetFileList(input);
                         AnsiConsole.MarkupLine($"Found [green]{gbaEntries.Count}[/] entries");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.Gba, gbaEntries.Count), cancellationToken);
                         filesExtracted = gbaEntries.Count;
                         break;
@@ -224,7 +224,7 @@ public static class ArchiveCommand
                         AnsiConsole.MarkupLine(
                             $"Found [green]{gobEntries.Count}[/] files " +
                             $"([green]{namedGob}[/] named, [yellow]{gobEntries.Count - namedGob}[/] keyed by hash)");
-                        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+                        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
                             ArchiveExtractionFormat.Gob, gobEntries.Count, (current, total) =>
                         {
                             filesExtracted = current;
@@ -341,7 +341,7 @@ public static class ArchiveCommand
                 input ??= RetainedArchiveInput.Open(inputPath, format, listingToken);
             }
             // PKR, BON, DDX, PAK and PRE finish their synchronous listing after banner-observer cancellation.
-            // Their original next cancellation boundary is ArchiveExtractionOperation.Execute below.
+            // Their original next cancellation boundary is ArchiveExtractionOperations.Execute below.
             listed = canList && input!.TryLoadListing(listingToken);
             if (listed)
             {
@@ -353,7 +353,7 @@ public static class ArchiveCommand
                 var countNoun = format is ArchiveExtractionFormat.Bon or ArchiveExtractionFormat.Ddx ? "textures" : "files";
                 AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] {countNoun}");
                 job = input.AcquireExtractionLease();
-                ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(inputPath, output,
+                ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(inputPath, output,
                     format, entries.Count, (current, total) =>
                     {
                         filesExtracted = current;
@@ -442,7 +442,7 @@ public static class ArchiveCommand
         var entries = DiscImageArchive.GetFileList(input);
         AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
         var filesExtracted = 0;
-        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output,
+        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output,
             ArchiveExtractionFormat.Disc, entries.Count, (current, total) =>
         {
             filesExtracted = current;
@@ -464,7 +464,7 @@ public static class ArchiveCommand
         var entries = list(input);
         AnsiConsole.MarkupLine($"Found [green]{entries.Count}[/] files");
         var count = 0;
-        ArchiveExtractionOperation.Execute(new ArchiveExtractionRequest(input, output, format, entries.Count, (current, total) =>
+        ArchiveExtractionOperations.Execute(new ArchiveExtractionRequest(input, output, format, entries.Count, (current, total) =>
         {
             count = current;
             if (verbose)

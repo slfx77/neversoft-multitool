@@ -113,7 +113,6 @@ public static class NgcTexCommand
         var converted = 0;
         var failed = 0;
         var totalTextures = 0;
-        var operation = new TextureExtractionOperation();
 
         foreach (var planned in outputPlan)
         {
@@ -128,7 +127,7 @@ public static class NgcTexCommand
                 var request = new TextureExtractionRequest(new FileSystemAssetSource(file), fileName, fileName,
                     TextureFileFormat.NgcTex, plannedOutput, false, false, false, OutputStem: planned.Stem);
                 // Preserve the existing per-file cancellation boundary and the planner's exact collision-safe stem.
-                var result = operation.ExecuteAsync(request, CancellationToken.None).GetAwaiter().GetResult();
+                var result = TextureExtractionOperations.Execute(request, CancellationToken.None);
                 if (!result.Success)
                 {
                     failed++;

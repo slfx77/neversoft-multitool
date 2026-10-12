@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Runtime.ExceptionServices;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.IO;
@@ -9,8 +10,42 @@ namespace NeversoftMultitool.Core.Formats.Rle;
 /// Shared snapshot; compatibility codecs retain their complete arrays. Codecs remain synchronous.</remarks>
 internal static class BitmapConversion
 {
+    /// <summary>Identifies the cached owner of marked failed bitmap inputs and snapshots.</summary>
+    internal const string RetirementDataKey = "BitmapConversion.Retirement";
+
     private static readonly string[] CleanupDataKeys =
         ["SeekableInputSnapshot.InputCleanupFailure", "SeekableInputSnapshot.InputRetirement"];
+    private static readonly IReadOnlyList<IReadOnlyList<string>> _retirementOwnerStages =
+        [["SeekableInputSnapshot.InputRetirement"]];
+    private static readonly string[] _preparationKeys = ["BitmapConversion.InputPreparationFailure"];
+
+    /// <summary>Projects known snapshot markers into one cached retryable owner without releasing any input.</summary>
+    /// <param name="error">The original failure after its input-preparation and cleanup markers have been published.</param>
+    /// <returns>The same projected owner on later lookup, or null when no marked input requires retirement.</returns>
+    /// <remarks>The caller retires this owner before its borrowed source lease. Preparation links and aggregate
+    /// children are visited by the existing asset-retirement helper, preserving identity and dependency order.</remarks>
+    internal static IAsyncDisposable? GetRetirement(Exception error)
+        => AssetInputRetirement.GetRetirement(error, RetirementDataKey, _retirementOwnerStages, _preparationKeys);
+
+    /// <summary>Preserves original failure details when the GUI adapts legacy cancellation to its admitted job token.</summary>
+    /// <param name="error">The original input failure or legacy cancellation, including retryable input markers.</param>
+    /// <param name="cancellationToken">The actual admitted job token whose cancellation policy applies.</param>
+    /// <returns>The same cancellation when its token already matches; otherwise a cancellation retaining the original
+    /// failure as its inner exception and copying its unchanged diagnostic and ownership markers.</returns>
+    internal static OperationCanceledException PreserveCancellation(Exception error, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        if (error is OperationCanceledException cancellation && cancellation.CancellationToken == cancellationToken)
+        {
+            return cancellation;
+        }
+        var adapted = new OperationCanceledException(error.Message, error, cancellationToken);
+        foreach (DictionaryEntry entry in error.Data)
+        {
+            adapted.Data[entry.Key] = entry.Value;
+        }
+        return adapted;
+    }
 
     /// <summary>Reads and decodes once, then writes the planned PNG and stored TIFF mip levels.</summary>
     /// <param name="source">The exact original input, independently retained by the caller.</param>

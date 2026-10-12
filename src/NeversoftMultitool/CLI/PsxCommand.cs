@@ -83,7 +83,6 @@ public static class PsxCommand
         var totalTextures = 0;
         var totalWritten = 0;
         var errors = 0;
-        var operation = new TextureExtractionOperation();
 
         foreach (var file in psxFiles)
         {
@@ -92,7 +91,7 @@ public static class PsxCommand
             var request = new TextureExtractionRequest(new FileSystemAssetSource(file), filename, filename,
                 TextureFileFormat.Psx, output, subdirs, !noDds, !noDds, UseFileStream: true);
             // Cancellation remains at the original per-file boundary; the legacy reader is synchronous.
-            var result = operation.ExecuteAsync(request, CancellationToken.None).GetAwaiter().GetResult();
+            var result = TextureExtractionOperations.Execute(request, CancellationToken.None);
 
             totalTextures += result.TotalTextures;
             totalWritten += result.TexturesWritten;

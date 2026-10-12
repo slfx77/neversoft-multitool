@@ -1,16 +1,82 @@
 using System.Buffers.Binary;
 using NeversoftMultitool.CLI;
+using NeversoftMultitool.Core.Formats.Rle;
+using NeversoftMultitool.Tests.Core.Formats;
+using NeversoftMultitool.Tests.Core.Formats.Audio;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
 namespace NeversoftMultitool.Tests.CLI;
 
+[Collection(nameof(AudioBatchCommandTests))]
 public sealed class RleCommandTests(TestPaths paths)
 {
     private const string PgWiiBuild = "Tony Hawk's Proving Ground (2007-10-16, Wii - Final)";
 
     private static readonly byte[] PngSignature =
         [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>The real CLI retains its verbose decoded dimensions after switching to compact registered results.</summary>
+    [Fact]
+    public void Execute_RegisteredBitmapKeepsVerboseDimensionsAndOutput()
+    {
+        using var temp = new TempDirectory();
+        var input = Path.Combine(temp.Path, "input");
+        var output = Path.Combine(temp.Path, "output");
+        Directory.CreateDirectory(input);
+        File.WriteAllBytes(Path.Combine(input, "original.tga"), BuildOnePixelTga());
+        var exitCode = -1;
+
+        var text = CliConsoleCapture.Run(() => exitCode = RleCommand.Execute(input, output, 0, true,
+            TestContext.Current.CancellationToken));
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("original.tga: 1x1", text, StringComparison.Ordinal);
+        Assert.Contains("Converted 1/1 files", text, StringComparison.Ordinal);
+        Assert.Equal(Path.Combine(output, "original.png"), Assert.Single(Directory.EnumerateFiles(output, "*.png")));
+    }
+
+    /// <summary>A strict registered input failure stops the CLI and keeps failed retirement reachable on the primary exception.</summary>
+    /// <param name="cleanupFailures">Whether the first explicit cleanup attempt succeeds or requires a later retry.</param>
+    /// <returns>Completion after any retained cleanup has been retried, with the destination untouched.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ExecuteWithInputRetirement_PreservesPrimaryFailureAndRetryableOwner(int cleanupFailures)
+    {
+        using var temp = new TempDirectory();
+        List<string> order = [];
+        var pending = new AssetInputRetirementFixture("snapshot", order, cleanupFailures);
+        var expected = new IOException("Original strict bitmap input failure.");
+        expected.Data["SeekableInputSnapshot.InputRetirement"] = pending;
+        using var source = new WavePassThroughTestSource("broken.png", () => throw expected);
+        var output = Path.Combine(temp.Path, "not-created", "broken.png");
+        var request = new BitmapConversionRequest(source, null, output, BitmapConversionFailurePolicy.Propagate);
+
+        var actual = Assert.Throws<IOException>(() => RleCommand.ExecuteWithInputRetirement(request,
+            TestContext.Current.CancellationToken));
+
+        Assert.Same(expected, actual);
+        Assert.Equal(1, pending.Attempts);
+        Assert.False(source.Disposed);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(output)));
+        if (cleanupFailures == 0)
+        {
+            Assert.Null(actual.Data["RleCommand.PendingRetirement"]);
+            Assert.Equal(1, pending.SuccessfulDisposals);
+        }
+        else
+        {
+            Assert.Same(pending.Failure, actual.Data["RleCommand.InputCleanupFailure"]);
+            var owner = Assert.IsAssignableFrom<IAsyncDisposable>(actual.Data["RleCommand.PendingRetirement"]);
+            Assert.Same(owner, BitmapConversion.GetRetirement(actual));
+            Assert.Equal(0, pending.SuccessfulDisposals);
+            await owner.DisposeAsync();
+            await owner.DisposeAsync();
+            Assert.Equal(2, pending.Attempts);
+            Assert.Equal(1, pending.SuccessfulDisposals);
+        }
+    }
 
     [Fact]
     public void Execute_MixedBracketedBatch_PreservesSuccessAndReturnsFailure()
