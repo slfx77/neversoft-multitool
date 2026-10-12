@@ -1,6 +1,8 @@
 using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -12,6 +14,8 @@ namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 /// </summary>
 public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
 {
+    private static readonly IReadOnlyList<IReadOnlyList<string>> ListingRetirementStages =
+        [[StreamingMediaProcess.RetirementDataKey]];
     private readonly SafeFileHandle? _companionHandle;
     private readonly long _companionLength;
     private readonly SafeFileHandle _handle;
@@ -49,6 +53,75 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
             throw;
         }
     }
+
+    /// <summary>Adopts the exact original handle and extent used to produce this filesystem's listing.</summary>
+    /// <param name="path">The original display and container naming path, never reopened.</param>
+    /// <param name="type">The existing entry decoding interpretation.</param>
+    /// <param name="entries">The original descriptors read from this same handle.</param>
+    /// <param name="handle">The owned primary handle, transferred only after construction succeeds.</param>
+    /// <param name="length">The captured original extent used for listing and subsequent range checks.</param>
+    private FileArchiveFileSystem(string path, ArchiveAssetType type, IReadOnlyList<ArchiveEntry> entries,
+        SafeFileHandle handle, long length)
+        : base(Path.GetFileName(path), path, type, 0, entries, null)
+    {
+        _handle = handle;
+        _length = length;
+    }
+
+    /// <summary>Reads metadata through one primary handle and transfers that same source into the filesystem.</summary>
+    /// <param name="path">Original naming and diagnostic path.</param>
+    /// <param name="type">The existing raw-range entry interpretation.</param>
+    /// <param name="listing">The bounded listing implementation borrowing the complete original range.</param>
+    /// <param name="openPrimary">Optional opener; any returned handle is always consumed by this factory.</param>
+    /// <returns>The filesystem owning the exact handle and captured extent used for its descriptors.</returns>
+    /// <exception cref="ArgumentNullException">The listing callback or returned handle is null.</exception>
+    /// <exception cref="IOException">Opening, metadata or failed-admission retirement raises an I/O failure.</exception>
+    /// <remarks>The production handle retains existing read sharing and positionless random access. A failed
+    /// listing or base construction closes its handle only after marked prerequisites retire; the original error
+    /// and secondary cleanup diagnostics remain reachable through existing Shared retryable ownership.</remarks>
+    internal static FileArchiveFileSystem OpenWithListing(string path, ArchiveAssetType type,
+        Func<Stream, List<ArchiveEntry>> listing, Func<string, SafeFileHandle>? openPrimary = null)
+    {
+        ArgumentNullException.ThrowIfNull(listing);
+        var handle = openPrimary is null ? OpenPrimary(path) : openPrimary(path);
+        ArgumentNullException.ThrowIfNull(handle);
+        try
+        {
+            var length = RandomAccess.GetLength(handle);
+            using var input = new ReadOnlyFileRangeStream(handle, 0, length);
+            var entries = listing(input);
+            return new FileArchiveFileSystem(path, type, entries, handle, length);
+        }
+        catch (Exception failure)
+        {
+            var owner = new MediaInputOwner(new ExploreArchiveOwner(handle));
+            var pending = AssetInputRetirement.GetRetirement(failure, "FileArchiveFileSystem.ListingRetirement",
+                ListingRetirementStages, []);
+            if (pending is not null)
+            {
+                failure.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(pending, owner);
+            }
+            else
+            {
+                try
+                {
+                    handle.Dispose();
+                }
+                catch (Exception cleanup)
+                {
+                    failure.Data["FileArchiveFileSystem.PrimaryCleanupFailure"] = cleanup;
+                    failure.Data[StreamingMediaProcess.RetirementDataKey] = owner;
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Opens the original production primary with unchanged read sharing and random access.</summary>
+    /// <param name="path">The existing physical archive path.</param>
+    /// <returns>The owned original primary handle.</returns>
+    private static SafeFileHandle OpenPrimary(string path) =>
+        File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.RandomAccess);
 
     /// <summary>Reads and decodes one entry with the existing integer-sized byte-array limit.</summary>
     /// <param name="entry">The exact table occurrence to read.</param>

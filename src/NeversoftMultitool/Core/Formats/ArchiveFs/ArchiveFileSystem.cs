@@ -1,7 +1,9 @@
+using Microsoft.Win32.SafeHandles;
 using NeversoftMultitool.Core.Formats.Archives;
 using NeversoftMultitool.Core.Formats.Gba;
 using NeversoftMultitool.Core.Formats.N64;
 using NeversoftMultitool.Core.Formats.Nds;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.ArchiveFs;
 
@@ -23,6 +25,14 @@ public static class ArchiveFileSystem
     ///     supported/parseable archive (raw-data paks, WADs without .HED, …).
     /// </summary>
     public static IArchiveFileSystem? TryOpen(string path)
+        => TryOpen(path, null);
+
+    /// <summary>Retains the original physical NDS handle for both metadata and members without changing other routes.</summary>
+    /// <param name="path">The existing physical archive path and display name.</param>
+    /// <param name="openNdsPrimary">Optional NDS primary opener; its returned handle is consumed by the filesystem factory.</param>
+    /// <returns>The existing filesystem or null for an ordinary unsupported or malformed input.</returns>
+    /// <remarks>Known failed-retirement markers propagate instead of becoming a null result and losing ownership.</remarks>
+    internal static IArchiveFileSystem? TryOpen(string path, Func<string, SafeFileHandle>? openNdsPrimary)
     {
         if (!File.Exists(path))
         {
@@ -43,6 +53,18 @@ public static class ArchiveFileSystem
         if (type == ArchiveAssetType.Gba)
         {
             return TryOpenGbaRom(path);
+        }
+
+        if (type == ArchiveAssetType.Nds)
+        {
+            try
+            {
+                return FileArchiveFileSystem.OpenWithListing(path, type.Value, NdsRomArchive.GetFileList, openNdsPrimary);
+            }
+            catch (Exception failure) when (IsUnmarkedNdsAdmissionFailure(failure))
+            {
+                return null;
+            }
         }
 
         // GOB entries are chunk CHAINS, not byte ranges — its own filesystem owns
@@ -120,9 +142,6 @@ public static class ArchiveFileSystem
                 ArchiveAssetType.Zodiac => ZodiacArchive.GetFileList(path),
                 ArchiveAssetType.Dtrz => DtrzArchive.GetFileList(path),
                 ArchiveAssetType.Cut => CutArchive.GetFileList(path),
-                // NDS Nitro FS entries are plain contiguous byte ranges, so the
-                // disk-backed backend serves them like any other range archive.
-                ArchiveAssetType.Nds => NdsRomArchive.GetFileList(path),
                 // SDAT members are plain byte ranges of the FILE block.
                 ArchiveAssetType.Sdat => SdatArchive.GetFileList(path),
                 _ => throw new InvalidOperationException()
@@ -152,6 +171,14 @@ public static class ArchiveFileSystem
         return TryOpenNested(data, entryName, displayPath, displayPath, 0, null,
             () => data, null, null);
     }
+
+    /// <summary>Preserves ordinary NDS admission rejection while keeping failed input owners reachable.</summary>
+    /// <param name="failure">The completed opener, metadata or primary-construction failure.</param>
+    /// <returns>Whether the original parse/I/O rejection may safely become a null filesystem.</returns>
+    private static bool IsUnmarkedNdsAdmissionFailure(Exception failure) =>
+        AssetInputRetirement.GetRetirement(failure, "ArchiveFileSystem.NdsOpenRetirement",
+            [[StreamingMediaProcess.RetirementDataKey]], []) is null
+        && failure is InvalidDataException or IOException or EndOfStreamException or ArgumentException or OverflowException;
 
     /// <summary>
     ///     Nested/in-memory open used by <see cref="ArchiveFileSystemBase.TryOpenNested" />.

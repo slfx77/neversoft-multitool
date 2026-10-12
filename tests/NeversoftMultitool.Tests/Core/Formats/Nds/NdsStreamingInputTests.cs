@@ -454,7 +454,7 @@ public sealed class NdsStreamingInputTests
     /// <summary>Encodes a root file and one child directory without invoking the production reader or serializer.</summary>
     /// <param name="rootName">The exact root-file name, including deliberately unsafe names in rejection cases.</param>
     /// <returns>A small complete CRC-valid ROM with independent FAT/FNT values.</returns>
-    private static byte[] BuildRom(string rootName = "root.bin")
+    internal static byte[] BuildRom(string rootName = "root.bin")
     {
         var rom = new byte[RomSize];
         "STREAM"u8.CopyTo(rom);
