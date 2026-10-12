@@ -98,6 +98,13 @@
           "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
         }
       },
+      "slfx77.multitool.media.blender": {
+        "type": "Project",
+        "dependencies": {
+          "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
+          "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
+        }
+      },
       "slfx77.multitool.media.processing": {
         "type": "Project",
         "dependencies": {
@@ -451,6 +458,13 @@
           "CommunityToolkit.HighPerformance": "[8.4.0, )",
           "SharpGLTF.Core": "[1.0.6, )",
           "SixLabors.ImageSharp": "[3.1.12, )",
+          "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
+          "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
+        }
+      },
+      "slfx77.multitool.media.blender": {
+        "type": "Project",
+        "dependencies": {
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
         }

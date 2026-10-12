@@ -115,7 +115,8 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
         UserSettings.Changed += OnUserSettingsChanged;
 
         _operationCoordinator = new MeshConverterTabOperationCoordinator(
-            ConversionProgress, ConversionStatusText, ConvertButton, CancelButton, () => ExportStatus);
+            ConversionProgress, ConversionStatusText, ConvertButton, CancelButton, () => ExportStatus,
+            ConversionDiagnosticsButton, ConversionDiagnosticsDetails, ConversionDiagnosticsPages);
         _exportWorkflow = new MeshExportWorkflow(
             AcquireExportSourceLease,
             UpdateUiState, error => ExportStatus.SetStatus($"Export failed: {error.Message}"),
@@ -146,7 +147,26 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     internal Task InitializeBrowserAsync(LocalizationController localization)
     {
         ModelsWorkspace.Initialize(localization, "UI.Files", "UI.Options", "Models");
+        Localization.SetContext(ConversionDiagnosticsDetails, localization);
         return _browser.InitializeAsync(localization);
+    }
+
+    /// <summary>Constrains the native diagnostics flyout to the current window without clipping long warning text.</summary>
+    /// <param name="sender">The retained native flyout.</param>
+    /// <param name="args">The opening notification, including keyboard activation.</param>
+    private void ConversionDiagnosticsFlyout_Opening(object sender, object args)
+    {
+        var available = XamlRoot?.Size.Width ?? ActualWidth;
+        ConversionDiagnosticsHost.Width = Math.Max(0, Math.Min(560, available - 48));
+    }
+
+    /// <summary>Changes the bounded diagnostics page through its existing retained presentation owner.</summary>
+    /// <param name="sender">The native page selector, including keyboard selection changes.</param>
+    /// <param name="args">The original native selection notification.</param>
+    private void ConversionDiagnosticsPages_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        try { _operationCoordinator?.SelectDiagnosticsPage(); }
+        catch (Exception failure) { ReportBrowserFailure(failure); }
     }
 
     /// <summary>Updates export availability while retaining the selected preview.</summary>
@@ -266,7 +286,18 @@ public sealed partial class MeshConverterTab : UserControl, IDisposable, IAsyncD
     }
 
     /// <summary>Stops the native presentation when navigation hides this retained pane.</summary>
-    private void UpdatePreviewActivity() => _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible);
+    private void UpdatePreviewActivity()
+    {
+        var active = !_disposed && Visibility == Visibility.Visible;
+        try
+        {
+            if (!active) { ConversionDiagnosticsButton.Flyout?.Hide(); }
+        }
+        finally
+        {
+            _preview?.SetPresentationActive(!_disposed && Visibility == Visibility.Visible);
+        }
+    }
 
     /// <summary>Whether the window can safely release the graphics borrowed by this pane.</summary>
     internal bool NativeResourcesRetired => _preview?.NativeResourcesRetired != false;

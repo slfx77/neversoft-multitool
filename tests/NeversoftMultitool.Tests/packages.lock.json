@@ -174,6 +174,7 @@
           "SixLabors.ImageSharp": "[3.1.12, )",
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media": "[0.1.0-preview.20260910.1, )",
+          "Slfx77.Multitool.Media.Blender": "[0.1.0-preview.20260910.1, )",
           "Spectre.Console": "[0.57.2, )",
           "System.CommandLine": "[2.0.11, )",
           "System.IO.Hashing": "[10.0.8, )"
@@ -192,6 +193,13 @@
           "CommunityToolkit.HighPerformance": "[8.4.0, )",
           "SharpGLTF.Core": "[1.0.6, )",
           "SixLabors.ImageSharp": "[3.1.12, )",
+          "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
+          "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
+        }
+      },
+      "slfx77.multitool.media.blender": {
+        "type": "Project",
+        "dependencies": {
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
         }

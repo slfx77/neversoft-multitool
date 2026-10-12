@@ -1,11 +1,15 @@
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Inspection;
 using Slfx77.Multitool.Core.Workflows;
 using Microsoft.UI.Xaml;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.WinUI.Operations;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
 using NeversoftMultitool.Core;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Documents;
+using Slfx77.Multitool.WinUI.Localization;
 
 namespace NeversoftMultitool;
 
@@ -19,14 +23,27 @@ namespace NeversoftMultitool;
 /// <param name="convertButton">The existing conversion command.</param>
 /// <param name="cancelButton">The existing cancellation command.</param>
 /// <param name="captureStatus">Returns the immutable scope captured at complete export-action admission.</param>
+/// <param name="diagnosticsButton">Optional Models command showing copied conversion diagnostics.</param>
+/// <param name="diagnosticsDetails">Optional retained Shared details view; no source or handler is stored in its document.</param>
+/// <param name="diagnosticsPages">Optional native selector for bounded pages of complete copied diagnostics.</param>
 internal sealed class MeshConverterTabOperationCoordinator(
     ProgressBar progressBar,
     TextBlock exportStatusText,
     Button convertButton,
     Button cancelButton,
-    Func<ScopedWindowWorkflowServices> captureStatus) : IDisposable
+    Func<ScopedWindowWorkflowServices> captureStatus,
+    Button? diagnosticsButton = null,
+    StructuredDetailsView? diagnosticsDetails = null,
+    ComboBox? diagnosticsPages = null) : IDisposable
 {
+    /// <summary>Maximum warning lines rendered in one document, leaving ample room for its title and item heading.</summary>
+    private const int DiagnosticsPageSize = 256;
+
     private readonly OperationCoordinator _operations = new();
+    private List<(int Index, string Name, IReadOnlyList<string> Warnings, int Offset, int Count)> _diagnosticPages = [];
+    private InspectionDomain? _diagnosticsDomain;
+    private long _diagnosticsGeneration;
+    private bool _updatingDiagnosticsPages;
     private Operation? _latestStatusOperation;
     private NativeExportJobStatus? _exportStatus;
     private bool _disposed;
@@ -84,6 +101,27 @@ internal sealed class MeshConverterTabOperationCoordinator(
         _latestStatusOperation = operation;
 
         // Each borrowed native write rechecks the original operation after possible control reentry.
+        ApplyActive(operation, () =>
+        {
+            _diagnosticPages = [];
+            _diagnosticsDomain = null;
+            _diagnosticsGeneration = 0;
+        });
+        ApplyActive(operation, () => diagnosticsButton?.Flyout?.Hide());
+        ApplyActive(operation, () => diagnosticsDetails?.Clear());
+        ApplyActive(operation, () => diagnosticsPages?.Items.Clear());
+        ApplyActive(operation, () =>
+        {
+            if (diagnosticsPages is not null) { diagnosticsPages.Visibility = Visibility.Collapsed; }
+        });
+        ApplyActive(operation, () =>
+        {
+            if (diagnosticsButton is not null) { diagnosticsButton.Visibility = Visibility.Collapsed; }
+        });
+        ApplyActive(operation, () =>
+        {
+            if (diagnosticsDetails is not null) { Localization.SetContext(diagnosticsDetails, status.Localization); }
+        });
         ApplyActive(operation, () => convertButton.Visibility = Visibility.Collapsed);
         ApplyActive(operation, () => cancelButton.Visibility = Visibility.Visible);
         ApplyActive(operation, () => progressBar.IsIndeterminate = indeterminate);
@@ -126,7 +164,27 @@ internal sealed class MeshConverterTabOperationCoordinator(
     public void Dispose()
     {
         _disposed = true;
+        _diagnosticPages = [];
+        _diagnosticsDomain = null;
         List<Exception> failures = [];
+        try { diagnosticsButton?.Flyout?.Hide(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { diagnosticsDetails?.Clear(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try
+        {
+            if (diagnosticsButton is not null) { diagnosticsButton.Visibility = Visibility.Collapsed; }
+        }
+        catch (Exception failure) { failures.Add(failure); }
+        try
+        {
+            if (diagnosticsDetails is not null) { Localization.SetContext(diagnosticsDetails, null); }
+        }
+        catch (Exception failure) { failures.Add(failure); }
+        try { diagnosticsDetails?.Dispose(); }
+        catch (Exception failure) { failures.Add(failure); }
+        try { diagnosticsPages?.Items.Clear(); }
+        catch (Exception failure) { failures.Add(failure); }
         // Reusable Clear attempts every borrowed property and caption detachment before final disposal.
         try { _exportStatus?.Clear(); }
         catch (Exception failure) { failures.Add(failure); }
@@ -207,6 +265,108 @@ internal sealed class MeshConverterTabOperationCoordinator(
     /// <returns>Whether this operation still owns terminal presentation.</returns>
     private bool IsLatest(Operation operation) => !_disposed && ReferenceEquals(_latestStatusOperation, operation);
 
+    /// <summary>Shows complete copied per-item diagnostics only under the original operation's presentation authority.</summary>
+    /// <param name="operation">The original drained operation, still active before completion.</param>
+    /// <param name="items">Captured input ordinals, display paths and immutable warning snapshots.</param>
+    /// <remarks>The nonnavigable job-local domain retains only opaque markers and strings, never sources or processing owners.</remarks>
+    private void ReportDiagnostics(Operation operation,
+        IEnumerable<(int Index, string Name, IReadOnlyList<string> Warnings)> items)
+    {
+        if (diagnosticsDetails is null || diagnosticsButton is null || !IsLatest(operation))
+        {
+            return;
+        }
+        var pages = new List<(int Index, string Name, IReadOnlyList<string> Warnings, int Offset, int Count)>();
+        foreach (var item in items)
+        {
+            if (item.Warnings.Count == 0) { continue; }
+            var warnings = Array.AsReadOnly(item.Warnings.ToArray());
+            var offset = 0;
+            while (offset < warnings.Count)
+            {
+                var count = Math.Min(DiagnosticsPageSize, warnings.Count - offset);
+                pages.Add((item.Index, item.Name, warnings, offset, count));
+                offset += count;
+            }
+        }
+        if (pages.Count == 0)
+        {
+            return;
+        }
+        var domain = new InspectionDomain(new object(), operation.Lease.Generation, new object(), new object(), new object(), 0);
+        ApplyActive(operation, () => PopulateDiagnosticsPages(operation, pages, domain));
+        ApplyActive(operation, () => diagnosticsButton.Visibility = Visibility.Visible);
+    }
+
+    /// <summary>Publishes localized native page choices under the already admitted job generation.</summary>
+    /// <param name="operation">The drained job whose lease still owns terminal presentation.</param>
+    /// <param name="pages">Copied scalar identities and immutable warning arrays, never source or worker owners.</param>
+    /// <param name="domain">The nonnavigable job-local identity used only by the bounded details document.</param>
+    /// <remarks>Selection callbacks are suppressed while choices change; native reentry rechecks the original job.</remarks>
+    private void PopulateDiagnosticsPages(Operation operation,
+        List<(int Index, string Name, IReadOnlyList<string> Warnings, int Offset, int Count)> pages, InspectionDomain domain)
+    {
+        _diagnosticPages = pages;
+        _diagnosticsDomain = domain;
+        _diagnosticsGeneration = operation.Lease.Generation;
+        _updatingDiagnosticsPages = true;
+        try
+        {
+            if (diagnosticsPages is not null)
+            {
+                diagnosticsPages.Items.Clear();
+                for (var index = 0; index < pages.Count; index++)
+                {
+                    if (!IsLatest(operation) || !ReferenceEquals(_diagnosticPages, pages)) { return; }
+                    var page = pages[index];
+                    var choice = new ComboBoxItem();
+                    AutomationProperties.SetAutomationId(choice, "Models.Export.Diagnostics.Page." +
+                        index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    operation.Localization.BindChoice(choice, "MeshExport.DiagnosticsPage", page.Index + 1,
+                        page.Name, page.Offset / DiagnosticsPageSize + 1,
+                        (page.Warnings.Count - 1) / DiagnosticsPageSize + 1);
+                    diagnosticsPages.Items.Add(choice);
+                }
+                if (!IsLatest(operation) || !ReferenceEquals(_diagnosticPages, pages)) { return; }
+                diagnosticsPages.Visibility = pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+                diagnosticsPages.SelectedIndex = 0;
+            }
+        }
+        finally
+        {
+            _updatingDiagnosticsPages = false;
+        }
+        if (IsLatest(operation) && ReferenceEquals(_diagnosticPages, pages)) { SelectDiagnosticsPage(); }
+    }
+
+    /// <summary>Builds only the selected bounded document while retaining every other copied warning for later access.</summary>
+    /// <remarks>Use on the UI thread. Completed-job diagnostics remain readable until a newer job or disposal replaces them.</remarks>
+    internal void SelectDiagnosticsPage()
+    {
+        var operation = _latestStatusOperation;
+        if (_updatingDiagnosticsPages || operation is null || !IsLatest(operation) ||
+            operation.Lease.Generation != _diagnosticsGeneration || _diagnosticsDomain is null || diagnosticsDetails is null)
+        {
+            return;
+        }
+        var index = diagnosticsPages?.SelectedIndex ?? 0;
+        if ((uint)index >= (uint)_diagnosticPages.Count) { return; }
+        var page = _diagnosticPages[index];
+        var lines = new List<DocumentText>(page.Count);
+        for (var offset = 0; offset < page.Count; offset++)
+        {
+            lines.Add(DocumentText.Raw(page.Warnings[page.Offset + offset]));
+        }
+        var section = new DocumentSection(DocumentText.Resource("MeshExport.DiagnosticsItem", page.Index + 1, page.Name),
+            [], lines);
+        var document = new StructuredDocument(_diagnosticsDomain, DocumentText.Resource("MeshExport.DiagnosticsTitle"),
+            sections: [section]);
+        if (IsLatest(operation) && operation.Lease.Generation == _diagnosticsGeneration)
+        {
+            diagnosticsDetails.SetDocument(document, sourceCancellation: CancellationToken.None);
+        }
+    }
+
     /// <summary>Retains native failures while the original lease fences each admission property mutation.</summary>
     /// <param name="operation">The admitted operation and its retained native-failure collector.</param>
     /// <param name="mutation">One borrowed native property write; no processing or resource ownership changes.</param>
@@ -255,6 +415,8 @@ internal sealed class MeshConverterTabOperationCoordinator(
         }
 
         internal OperationCoordinator.OperationLease Lease { get; }
+        /// <summary>The existing window localization controller used only for retained native captions.</summary>
+        internal LocalizationController Localization => _status.Localization;
         internal WindowProgressScope ProgressScope { get; }
         internal CancellationTokenRegistration CancellationRegistration { get; }
         /// <summary>Gets captured occurrence units, or null for the original render presentation.</summary>
@@ -303,6 +465,11 @@ internal sealed class MeshConverterTabOperationCoordinator(
 
         public bool SetProgress(double value, Action? additionalMutation = null) =>
             _owner.SetProgress(this, value, additionalMutation);
+
+        /// <summary>Reports copied terminal diagnostics before completing this original operation generation.</summary>
+        /// <param name="items">Input ordinals, display paths and confirmed immutable warning snapshots after worker drainage.</param>
+        internal void ReportDiagnostics(IEnumerable<(int Index, string Name, IReadOnlyList<string> Warnings)> items) =>
+            _owner.ReportDiagnostics(this, items);
 
         public void SetStatus(string status) =>
             Lease.TryApply(() => _status.SetStatus(status));

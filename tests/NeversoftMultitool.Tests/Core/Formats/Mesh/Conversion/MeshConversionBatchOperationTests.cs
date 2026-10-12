@@ -420,6 +420,120 @@ public sealed class MeshConversionBatchOperationTests
         Assert.Throws<NotSupportedException>(() => snapshot.Add("caller-mutation.glb"));
     }
 
+    /// <summary>Confirmed writer diagnostics remain independent when a later writer fails or cancels the active job.</summary>
+    /// <param name="cancelAfterPublication">Whether the later writer cancels the original job before throwing.</param>
+    /// <returns>Completion after sequencing records the prior publication and original failure.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConfirmedWarningsSurviveLaterWriterFailureAndCancellation(bool cancelAfterPublication)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        Exception failure = cancelAfterPublication
+            ? new OperationCanceledException("Second writer canceled.", cancellation.Token)
+            : new IOException("Second writer failed.");
+        var warnings = new List<string> { "normal-rounding | observed 0.025 | maximum 0.1 degrees" };
+        var paths = new List<string> { "confirmed.glb" };
+        var captured = new List<Exception>();
+        var adapter = new MeshConversionBatchOperation(1, (_, actualToken, published) =>
+        {
+            Assert.Equal(cancellation.Token, actualToken);
+            published(new MeshExportResult { OutputPaths = paths, Triangles = 42, Warnings = warnings });
+            warnings.Clear();
+            paths.Clear();
+            if (cancelAfterPublication)
+            {
+                cancellation.Cancel(); // The synchronous publication callback has already copied the receipt.
+            }
+            throw failure;
+        }, captured.Add);
+        var execution = new SequentialOperation<int, MeshConversionItemResult>(adapter).ExecuteAsync(
+            new SequentialOperationRequest<int, MeshConversionItemResult>(FirstIndex), cancellationToken: cancellation.Token);
+        if (cancelAfterPublication)
+        {
+            var observed = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => execution);
+            Assert.Same(failure, observed);
+            Assert.Equal(cancellation.Token, observed.CancellationToken);
+        }
+        else
+        {
+            Assert.Same(failure, Assert.Single(await execution).Result.Error);
+        }
+
+        Assert.Same(failure, Assert.Single(captured));
+        AssertRetainedResult(adapter, 0, 0, failure);
+        var retained = adapter.Results[0]!.Result;
+        Assert.Equal("confirmed.glb", Assert.Single(retained.OutputPaths));
+        Assert.Equal("normal-rounding | observed 0.025 | maximum 0.1 degrees", Assert.Single(retained.Warnings));
+        var snapshot = Assert.IsAssignableFrom<IList<string>>(retained.Warnings);
+        Assert.True(snapshot.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => snapshot.Add("caller mutation"));
+    }
+
+    /// <summary>Successful Both exports use their combined diagnostics once and retain an independent immutable snapshot.</summary>
+    /// <returns>Completion after mutable publication and returned collections have been changed.</returns>
+    [Fact]
+    public async Task CombinedWarningsAreNotRepeatedFromPublicationCallbacks()
+    {
+        var firstWarnings = new List<string> { "GLB conversion bound" };
+        var secondWarnings = new List<string> { "Blender conversion bound" };
+        var combinedWarnings = new List<string> { "GLB conversion bound", "Blender conversion bound" };
+        var adapter = new MeshConversionBatchOperation(1, (_, token, published) =>
+        {
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            published(new MeshExportResult { OutputPaths = ["first.glb"], Warnings = firstWarnings });
+            published(new MeshExportResult { OutputPaths = ["second.blend"], Warnings = secondWarnings });
+            return new MeshExportResult
+            {
+                OutputPaths = ["first.glb", "second.blend"], Triangles = 12, Warnings = combinedWarnings
+            };
+        });
+
+        var result = await adapter.ExecuteAsync(0, TestContext.Current.CancellationToken);
+        firstWarnings.Clear();
+        secondWarnings.Clear();
+        combinedWarnings.Clear();
+
+        AssertRetainedResult(adapter, 0, 12);
+        Assert.Equal(2, result.Warnings.Count);
+        Assert.Equal("GLB conversion bound", result.Warnings[0]);
+        Assert.Equal("Blender conversion bound", result.Warnings[1]);
+        var snapshot = Assert.IsAssignableFrom<IList<string>>(result.Warnings);
+        Assert.True(snapshot.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => snapshot[0] = "caller mutation");
+    }
+
+    /// <summary>An input-failure observer cannot discard diagnostics already recorded with a confirmed output.</summary>
+    /// <returns>Completion after the original capture failure propagates with the writer receipt retained.</returns>
+    [Fact]
+    public async Task InputFailureObserverCannotDiscardConfirmedWarnings()
+    {
+        var writerFailure = new IOException("Second writer failed.");
+        var observerFailure = new InvalidOperationException("Retirement capture failed.");
+        var adapter = new MeshConversionBatchOperation(1, (_, token, published) =>
+        {
+            Assert.Equal(TestContext.Current.CancellationToken, token);
+            published(new MeshExportResult
+            {
+                OutputPaths = ["confirmed.glb"], Warnings = ["material approximation | maximum 0.001 alpha"]
+            });
+            throw writerFailure;
+        }, failure =>
+        {
+            Assert.Same(writerFailure, failure);
+            throw observerFailure;
+        });
+
+        var propagated = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            adapter.ExecuteAsync(0, TestContext.Current.CancellationToken));
+
+        Assert.Same(observerFailure, propagated);
+        AssertRetainedResult(adapter, 0, 0, writerFailure);
+        var retained = adapter.Results[0]!.Result;
+        Assert.Equal("confirmed.glb", Assert.Single(retained.OutputPaths));
+        Assert.Equal("material approximation | maximum 0.001 alpha", Assert.Single(retained.Warnings));
+    }
+
     /// <summary>Creates synthetic successful output with the same name for every input occurrence.</summary>
     private static MeshExportResult Export(int triangles)
     {

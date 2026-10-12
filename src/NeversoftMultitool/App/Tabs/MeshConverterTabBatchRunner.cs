@@ -50,6 +50,8 @@ internal sealed class MeshConverterTabBatchRunner(
     {
         var inputFailure = captureInputFailure();
         entries = entries.ToArray();
+        var diagnosticNames = entries.Select(static entry =>
+            string.IsNullOrWhiteSpace(entry.RelativePath) ? entry.FileName : entry.RelativePath).ToArray();
         var skeletons = CaptureSkeletonSelections(entries);
         var sources = entries.Select(static entry => entry.SourceLifetime).ToArray();
         var sourceTokens = sources.Select(static source => source?.Snapshot.CancellationToken ?? CancellationToken.None).ToArray();
@@ -235,6 +237,15 @@ internal sealed class MeshConverterTabBatchRunner(
                     if (item is null) { continue; }
                     confirmed++;
                     if (item.Result.Error is null) { written++; }
+                }
+                try
+                {
+                    operation.ReportDiagnostics(handler.Results.Select((item, index) =>
+                        (index, diagnosticNames[index], item?.Result.Warnings ?? Array.Empty<string>())));
+                }
+                catch (Exception presentationFailure)
+                {
+                    operation.RecordPresentationFailure(presentationFailure);
                 }
             }
             try { operation.Complete(confirmed, written, exportOutcome, exportFailure?.Message); }

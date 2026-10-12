@@ -8,4 +8,8 @@ internal sealed record MeshConversionItemResult(int Triangles, Exception? Error)
     /// <summary>Gets confirmed output paths, including successful writes preceding a later failure or cancellation.</summary>
     /// <remarks>The batch supplies an independent read-only snapshot; the default contains no outputs.</remarks>
     public IReadOnlyList<string> OutputPaths { get; init; } = [];
+
+    /// <summary>Gets complete diagnostics from confirmed writer results, including numerical conversion-loss bounds.</summary>
+    /// <remarks>The batch snapshots these strings independently before later failure, cancellation or writer mutation.</remarks>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
 }

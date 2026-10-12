@@ -60,12 +60,44 @@ recorded in [the receipt](../../Multitool.Shared/docs/validation/nmt-blender-lif
 Native picker, replacement, cancellation, failed-cleanup retry and language/focus
 acceptance remain open. No GUI interaction or release readiness is claimed.
 
-**Next real extraction:** Adapt an explicitly admitted ordinary static-DDM profile
-to Shared's versioned Blender writer/package/importer, verifying real saved-file
-geometry, hierarchy, normals, colors and textures against the retained legacy
-output. Preserve specialized PSX/PS2/PSP and unsupported DDM recipes until their
-corresponding parity passes. Process reuse does not complete package/importer
-extraction or advanced fidelity.
+**Static DDM shared writer candidate (October 12):** The default application Blender
+exporter now adapts strictly admitted ordinary, opaque, unlit DDM into Shared's
+versioned writer, package and importer. Explicit capability refusal retains the
+specialized exporter; processing failures never select a fallback. Placed PSX
+layouts, skins, animation and unsupported material behavior remain outside this
+initial profile. Source normals are preserved; preview smoothing is not applied.
+
+Exact Shared `49beb855` adds bounded diagnostic-only execution to the existing
+streaming owner and retains generated Blender packages/stages behind pending
+process retirement. Richer skinned inverse-executable ownership remains separate.
+Models now preserves complete immutable per-item fidelity warnings after partial
+failure/cancellation and exposes them through Shared's native details view. Its
+localized selector displays at most 256 warning lines per page; navigation closes
+the flyout. No source/handler/lease is held by those copied diagnostics.
+
+Actual Windows standalone-source CLI export produces an 876,848-byte GLB and
+2,805,257-byte Blender file. The temporary original DDM/DDX fixture pair is removed;
+the original corpus and earlier placed CLI export remain unchanged. Saved-file
+source geometry, normals, UV/color, hierarchy, material bindings and original PNG
+bytes/RGBA checks pass; the corrected legacy compatibility oracle compiled with no scoped findings.
+Its final two saved-file checks stopped before Blender admission at about
+590 MiB free physical RAM (the required floor is 1 GiB). These checks remain
+unqualified; their environmental failures are preserved.
+
+**Deliberate compatibility repair:** Shared retains the authored opaque texture
+alpha. The legacy helper incorrectly applied its PS2 luminance-transparency
+heuristic solely because DDM metadata existed. For the measured first boombox
+texture, all 524,288 RGB pixels are exact; 520,926 alpha values changed in the
+legacy output, with maximum byte difference 255. Current output is checked against
+the complete original RGBA. Legacy comparison separately requires exact RGB and
+accounts for every generated-alpha deviation using the documented heuristic.
+This establishes prepared-source policy, not original-game framebuffer parity.
+
+[Actual saved-file front render](../../Multitool.Shared/TestOutput/nmt-static-ddm-blender-20261011/boombox-front-review.png)
+is static Blender evidence, separate from native preview and animation acceptance.
+Desktop diagnostics keyboard/resize/theme/localization, original-game rendering,
+advanced formats and global/platform/release work remain open. ImageSharp stays
+at 3.1.12; no upgrade or license key was introduced.
 
 **Archive, texture and bitmap registration (October 11):** Existing GUI/CLI
 callers now invoke 17 archive, 15 texture and one bitmap executable registration
