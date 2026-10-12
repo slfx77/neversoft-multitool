@@ -1,13 +1,24 @@
 # Neversoft common-workflow handoff
 
-**Current conversion/audition checkpoint (October 12):** NMT `961fce26` retains
+**Current Shared staging adoption (October 12):** NMT `d32be326` records
+clean exact Shared `6d6c50c6`. Late-platform processing now delegates typed
+bounded staging and retryable partial-file cleanup to Shared. Codec, byte/raw
+routes, exact range/alias checks, strict publication and source/result ownership
+remain. Full portable846/0, tests613/0 and Windows1057/0 pass with references
+rebuilt;139 affected tests and six CLI cases pass. Shared46 checks pass.
+Zero new scoped findings; inherited diagnostics remain. Native/corpus, quality
+and platform release readiness stay open. Next: bounded Xbox PCM source
+conversion and GUI conversion/audition dispatch.
+[Evidence](../../Multitool.Shared/docs/validation/shared-process-input-owner-20261012.json).
+
+**Previous conversion/audition checkpoint (October 12):** NMT `961fce26` retains
 exact clean Shared1fdede08. Physical FSB and archived late-platform processing
 now use bounded ranges/staging, preserving raw physical MP3/XMA and byte APIs.
 Existing strict publication and ordered retirement protect inputs/outputs.
 139 affected cases/16new pass, two explicit corpus sweeps unrun; portable/test/
 Windows builds and six CLI cases pass. Zero new scoped findings; two inherited
 exact-header warnings remain. Native/corpus and global rollout stay open; general
-Shared failed-preparation ownership remains backlog.
+Core factory hardening remains backlog; the Shared process-input successor is above.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-late-platform-conversion-20261012.json).
 
 Previous metadata checkpoint:
