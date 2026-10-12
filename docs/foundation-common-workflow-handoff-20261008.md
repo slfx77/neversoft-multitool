@@ -1,6 +1,10 @@
 # Neversoft common-workflow handoff
 
-**Current Shared gallery-focus checkpoint (October 12):** Textures and Video now delegate retained preview focus to Shared ThumbnailGallery, removing their duplicate selection/restoration handlers. Source membership remains in the adapters; filtering and mode changes retain focus without replaying the same preview, while explicit source replacement clears it. Exact Shared `118eb9a8` is adopted.
+**Current common gallery-focus checkpoint (October 12):** Audio, Bitmaps and Models join Textures and Video in delegating preview focus to Shared ThumbnailGallery. Bitmap width changes silently rebind the same original occurrence; source-revision checks reject obsolete replacements. Models retain synchronous selection before reveal scrolling and keyboard focus. All five gallery browsers now use one common focus implementation, with source membership and preview callbacks kept in adapters. Exact Shared `82f2fa0a` is adopted.
+
+Shared WinUI537/0 and actual NMT Windows1054/0 pass; no new changed-hunk findings. Three unchanged Shared loop findings remain. No portable suite was repeated for these App-only edits. Native keyboard/filter/width/reveal/replacement/shutdown checks and full program acceptance remain open. [Evidence](../../Multitool.Shared/docs/validation/shared-gallery-focus-followup-20261012.json).
+
+**Previous Shared gallery-focus checkpoint (October 12):** Textures and Video now delegate retained preview focus to Shared ThumbnailGallery, removing their duplicate selection/restoration handlers. Source membership remains in the adapters; filtering and mode changes retain focus without replaying the same preview, while explicit source replacement clears it. Exact Shared `118eb9a8` is adopted.
 
 Shared WinUI and actual NMT Windows builds pass with no new changed-hunk findings. Three unchanged Shared loop findings and thirteen unchanged Video style findings remain. Native interaction acceptance is pending; portable suites were not repeated for this App-only change. [Evidence](../../Multitool.Shared/docs/validation/shared-gallery-focus-20261012.json).
 

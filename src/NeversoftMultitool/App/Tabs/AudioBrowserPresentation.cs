@@ -37,7 +37,6 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     private ThumbnailLoader<IListEntry>? _loader;
     private MediaInputOwner? _owner;
     private long _revision;
-    private bool _restoring;
     private bool _refreshQueued;
     private bool _disposed;
     private bool _galleryDisposed;
@@ -68,9 +67,12 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         gallery.ViewMode = BrowserViewMode.List;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ConfigurePreviewFocus(
+            () => !IsCurrent || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost),
+            tile => IsCurrent && tile is AudioBrowserTile audio && _tiles.TryGetValue(audio.Reference, out var current)
+                && ReferenceEquals(audio, current));
+        gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
-        gallery.ViewModeChanged += OnViewModeChanged;
         gallery.ItemContextRequested += OnContextRequested;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
@@ -80,7 +82,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     }
 
     /// <summary>The exact focused source row, including while it is hidden by search or collapse.</summary>
-    internal IListEntry? SelectedEntry { get; private set; }
+    internal IListEntry? SelectedEntry => (_gallery.PreviewFocusedItem as AudioBrowserTile)?.Reference;
     /// <summary>Requests playback only for an actual different user-selected original occurrence.</summary>
     internal event EventHandler<IListEntry>? PreviewRequested;
     /// <summary>Requests lazy expansion through the existing pane decoder without selecting or playing the bank.</summary>
@@ -208,7 +210,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
             return;
         }
         _filter.ReplaceItems(_parents.Select(GetTile));
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        _gallery.QueuePreviewFocusRestore();
     }
 
     /// <summary>Creates one retained adapter per exact parent or child reference.</summary>
@@ -279,40 +281,19 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         if (!_disposed)
         {
             _filter.SetFilter(_toolbar.Query, tile => _types.IsSelected(FormatIdentity(tile.Parent)));
-            _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+            _gallery.QueuePreviewFocusRestore();
         }
     }
 
-    /// <summary>Restores the current visible focus after Shared preserves each mode's scroll position.</summary>
-    /// <param name="sender">The retained native gallery.</param>
-    /// <param name="args">The completed view-mode transition.</param>
-    private void OnViewModeChanged(object? sender, EventArgs args) => _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
-
-    /// <summary>Restores native selection without creating another playback request.</summary>
-    private void RestoreFocus()
+    /// <summary>Forwards one Shared-admitted focus change for the exact original audio occurrence.</summary>
+    /// <param name="sender">The Shared gallery retaining hidden focus and suppressing repeated restoration.</param>
+    /// <param name="focused">The current tile admitted by the existing source, filter and table update rules.</param>
+    private void OnPreviewFocusChanged(object? sender, ThumbnailTile focused)
     {
-        if (!IsCurrent || SelectedEntry is null || !_tiles.TryGetValue(SelectedEntry, out var tile)
-            || !_filter.VisibleItems.Contains(tile) || !_gallery.ItemsView.Items.Contains(tile))
+        if (!IsCurrent || focused is not AudioBrowserTile tile)
         {
             return;
         }
-        _restoring = true;
-        try { _gallery.ItemsView.SelectedItem = tile; }
-        finally { _restoring = false; }
-    }
-
-    /// <summary>Accepts only a different exact row selected by the user, ignoring transient layout deselection.</summary>
-    /// <param name="sender">The existing native items view.</param>
-    /// <param name="args">The current selection notification.</param>
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
-    {
-        if (!IsCurrent || _restoring || _filter.IsUpdating || SharedTable.GetIsUpdating(_tableHost)
-            || _gallery.ItemsView.SelectedItem is not AudioBrowserTile tile || ReferenceEquals(SelectedEntry, tile.Reference)
-            || !_tiles.TryGetValue(tile.Reference, out var current) || !ReferenceEquals(current, tile))
-        {
-            return;
-        }
-        SelectedEntry = tile.Reference;
         PreviewRequested?.Invoke(this, tile.Reference);
     }
 
@@ -381,7 +362,7 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
     private async Task ClearCoreAsync()
     {
         _source = null;
-        SelectedEntry = null;
+        _gallery.ClearPreviewFocus();
         _loader = null;
         if (_owner is { } owner) { _retiring.Add(owner); _owner = null; }
         _filter.ReplaceItems([]);
@@ -424,9 +405,8 @@ internal sealed class AudioBrowserPresentation : IAsyncDisposable
         if (!_disposed)
         {
             _disposed = true;
-            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
-            _gallery.ViewModeChanged -= OnViewModeChanged;
             _gallery.ItemContextRequested -= OnContextRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;

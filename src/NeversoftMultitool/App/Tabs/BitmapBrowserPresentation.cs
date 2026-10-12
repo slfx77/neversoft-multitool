@@ -31,7 +31,6 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     private ThumbnailLoader<BitmapThumbnailReference>? _loader;
     private ApplicationThumbnailCache? _cache;
     private LocalizationController? _localization;
-    private RleFileEntry? _focused;
     private long _sourceRevision;
     private bool _disposed;
     private ScopedWindowWorkflowServices? _status;
@@ -51,7 +50,10 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         gallery.ViewMode = BrowserViewMode.List;
         gallery.ItemsView.IsSynchronizedWithCurrentItem = false;
         gallery.ItemsView.ItemsSource = _filter.VisibleItems;
-        gallery.ItemsView.SelectionChanged += OnSelectionChanged;
+        gallery.ConfigurePreviewFocus(() => !IsCurrent || _filter.IsUpdating,
+            tile => IsCurrent && tile is BitmapBrowserTile bitmap && _tiles.TryGetValue(bitmap.Entry, out var current)
+                && ReferenceEquals(bitmap, current));
+        gallery.PreviewFocusChanged += OnPreviewFocusChanged;
         gallery.ThumbnailRequested += OnThumbnailRequested;
         toolbar.SearchChanged += OnSearchChanged;
         _types.Changed += OnSearchChanged;
@@ -67,7 +69,8 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
     /// <summary>Includes checked occurrences temporarily hidden by the current search.</summary>
     internal int CheckedCount => _checks?.Count ?? 0;
     /// <summary>Recognizes original preview focus while its native row is hidden or replaced for a new width.</summary>
-    internal bool IsFocused(RleFileEntry entry) => ReferenceEquals(_focused, entry);
+    internal bool IsFocused(RleFileEntry entry) => _gallery.PreviewFocusedItem is BitmapBrowserTile tile
+        && ReferenceEquals(tile.Entry, entry);
     /// <summary>Captures checked original inputs once for conversion, including filtered rows.</summary>
     internal IReadOnlyList<RleFileEntry> CaptureChecked() => _checks?.Capture() ?? [];
 
@@ -192,7 +195,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
             return;
         }
         _filter.ReplaceItems(_entries.Select(GetTile));
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        _gallery.QueuePreviewFocusRestore();
     }
 
     /// <summary>Rejects source-owned commands as soon as the pane or its attached browser generation retires.</summary>
@@ -222,7 +225,9 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         return tile;
     }
 
-    /// <summary>Retires an old-width tile immediately so a queued completion cannot overwrite replacement artwork.</summary>
+    /// <summary>Retires stale-width artwork and silently remaps focused presentation to the same original bitmap occurrence.</summary>
+    /// <param name="sender">The original row whose effective decode width changed.</param>
+    /// <param name="args">The existing width notification; unrelated metadata does not replace presentation.</param>
     private void OnEntryChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (!IsCurrent || sender is not RleFileEntry entry || args.PropertyName != nameof(RleFileEntry.EffectiveWidth))
@@ -231,8 +236,14 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         }
         if (_tiles.TryGetValue(entry, out var tile) && tile.Reference.EffectiveWidth != BitmapBrowserTile.DecodeWidth(entry))
         {
+            var revision = _sourceRevision;
+            var retainedFocus = ReferenceEquals(_gallery.PreviewFocusedItem, tile);
             tile.Dispose();
             _tiles.Remove(entry);
+            if (retainedFocus && IsCurrent && revision == _sourceRevision)
+            {
+                _gallery.RebindPreviewFocus(tile, GetTile(entry));
+            }
         }
         Refresh();
     }
@@ -288,29 +299,18 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
             return;
         }
         _filter.SetFilter(_toolbar.Query, tile => _types.IsSelected(FormatIdentity(tile.Entry)));
-        _gallery.DispatcherQueue.TryEnqueue(RestoreFocus);
+        _gallery.QueuePreviewFocusRestore();
     }
 
-    /// <summary>Restores native selection after filtering or width replacement without requesting the same preview.</summary>
-    private void RestoreFocus()
+    /// <summary>Forwards one Shared-admitted focus change for the exact original bitmap occurrence.</summary>
+    /// <param name="sender">The gallery retaining hidden focus and silent same-occurrence width replacement.</param>
+    /// <param name="focused">The current wrapper admitted by the existing source and filter rules.</param>
+    private void OnPreviewFocusChanged(object? sender, ThumbnailTile focused)
     {
-        if (IsCurrent && _focused is not null && _tiles.TryGetValue(_focused, out var tile)
-            && _filter.VisibleItems.Contains(tile) && _gallery.ItemsView.Items.Contains(tile))
-        {
-            _gallery.ItemsView.SelectedItem = tile;
-        }
-    }
-
-    /// <summary>Ignores projection deselection and same-occurrence restoration before requesting a user-selected preview.</summary>
-    private void OnSelectionChanged(object sender, SelectionChangedEventArgs args)
-    {
-        if (!IsCurrent || _filter.IsUpdating || _gallery.ItemsView.SelectedItem is not BitmapBrowserTile tile
-            || ReferenceEquals(tile.Entry, _focused) || !_tiles.TryGetValue(tile.Entry, out var current)
-            || !ReferenceEquals(tile, current))
+        if (!IsCurrent || focused is not BitmapBrowserTile tile)
         {
             return;
         }
-        _focused = tile.Entry;
         PreviewRequested?.Invoke(this, tile.Entry);
     }
 
@@ -361,7 +361,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         }
         _source = null;
         _checks = null;
-        _focused = null;
+        _gallery.ClearPreviewFocus();
         _filter.ReplaceItems([]);
         _types.ReplaceOptions([]);
         foreach (var entry in _entries)
@@ -400,7 +400,7 @@ internal sealed class BitmapBrowserPresentation : IAsyncDisposable
         if (!_disposed)
         {
             _disposed = true;
-            _gallery.ItemsView.SelectionChanged -= OnSelectionChanged;
+            _gallery.PreviewFocusChanged -= OnPreviewFocusChanged;
             _gallery.ThumbnailRequested -= OnThumbnailRequested;
             _toolbar.SearchChanged -= OnSearchChanged;
             _types.Changed -= OnSearchChanged;
