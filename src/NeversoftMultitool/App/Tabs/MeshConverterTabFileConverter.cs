@@ -205,7 +205,7 @@ internal static class MeshConverterTabFileConverter
             includeCollisionOverlay,
             cancellationToken: cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
-        return ModelExportService.Export(
+        return ModelExportOperations.Execute(
             document,
             new MeshExportRequest
             {

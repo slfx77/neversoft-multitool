@@ -14,6 +14,36 @@ This is implementation and consumer integration, not full native acceptance or
 release readiness. Seven Explore panes, three independent tools and Settings
 retain their existing owners; there is no missing generic Files destination.
 
+**Model/GBA registration and Viewer publication (October 11):** Models/Levels,
+animated Blender and common CLI exports invoke the same registered GLB/Blender/
+Both writers, preserving exact documents, options, source/rig leases, tokens and
+publication observers. GBA item/batch registrations retain Viewer versus
+Interchange, static-pose and naming policies. Pre-canceled batches still return
+their original receipt. Confirmed first-writer outputs survive later failures.
+
+Non-GBA animated GLB retains its existing Viewer graph and generated payload;
+Shared stages its exact bytes and replaces only completed output. GBA uses the
+same portable helper. Final validation protects the known main source path; failed
+or canceled publication preserves the previous destination and cleans its stage.
+Additional companion-alias coverage remains a separate gap.
+
+98 focused cases plus the separately configured original Blender 5.1 smoke pass;
+15 cases are new. The initial skipped smoke remains recorded. Full portable and
+Windows compilation have no changed-file findings; broader warning debt remains.
+Both actual CLI payloads preserve all54 preceding descriptor fields/schema/help
+and report63 operations. Frozen source binding and post-build WinUI review are
+recorded in the central receipt. Exact Shared `d9f9aec5` is unchanged. Native picker,
+source replacement, cancellation and partial-output presentation checks remain open.
+[Evidence](../../Multitool.Shared/docs/validation/nmt-model-export-registry-20261011.json).
+
+**Next real extraction:** NMT still owns Blender process/pipe retirement and its
+legacy package/importer implementation. Move its process and output-publication
+lifecycle onto existing Shared streaming process and owning transaction helpers,
+retaining exact package bytes, importer, command arguments, names and accounting.
+Then adapt an explicitly admitted ordinary static-DDM profile to Shared's versioned
+Blender package/importer with parity, preserving specialized PSX/PS2/PSP recipes.
+Registry adoption does not complete that implementation reuse or advanced fidelity.
+
 **Archive, texture and bitmap registration (October 11):** Existing GUI/CLI
 callers now invoke 17 archive, 15 texture and one bitmap executable registration
 through Shared's registry. Format admission retains exact requests, progress,
@@ -39,13 +69,6 @@ WinUI review and final source binding are recorded in the central receipt. Exact
 Native export/replacement/cleanup interaction, conditional registration, existing
 buffering and broader quality/fidelity/platform/release gates remain open.
 [Evidence](../../Multitool.Shared/docs/validation/nmt-extraction-bitmap-registry-20261011.json).
-
-**Next implementation:** Register the unchanged Models/Levels writer and GBA
-clip handlers at their existing common GUI/CLI boundaries, preserving per-job
-controllers, document/rig/source ownership, dual-output publication receipts and
-CLI contracts. Non-GBA animated GUI GLB publication still writes the existing
-Viewer payload directly; move that publication to the retained staged-output path
-without substituting interchange conversion. Advanced fidelity remains separate.
 
 **Managed audio registration (October 11):** 17 existing managed format families
 and companion-dependent SEQ now have executable registrations through one

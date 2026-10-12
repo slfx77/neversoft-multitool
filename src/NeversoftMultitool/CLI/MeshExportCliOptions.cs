@@ -321,7 +321,7 @@ internal static class MeshExportCliOptions
 
         var document = Parser.Parse(request);
 
-        return ModelExportService.Export(
+        return ModelExportOperations.Execute(
             document,
             new MeshExportRequest
             {
@@ -403,7 +403,7 @@ internal static class MeshExportCliOptions
         foreach (var clip in clips)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var result = GbaClipExportOperation.Execute(new GbaClipExportRequest(
+            var result = GbaClipExportOperations.Execute(new GbaClipExportRequest(
                 new FileSystemAssetSource(file), Path.GetFileName(file), stem, clip,
                 output, exportStem, format, GltfExportIntent.Interchange, blenderHelperPath),
                 onPublished, cancellationToken).Export;

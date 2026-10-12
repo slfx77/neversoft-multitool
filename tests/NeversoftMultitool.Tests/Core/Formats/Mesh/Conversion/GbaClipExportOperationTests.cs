@@ -14,6 +14,188 @@ public sealed class GbaClipExportOperationTests(TestPaths paths, ITestOutputHelp
     private const string OriginalStem = "original_character";
     private const string OutputPrefix = "gba-clip-operation-";
 
+    /// <summary>Registered GLB execution preserves Viewer bytes and names while retaining the static Interchange policy.</summary>
+    /// <returns>Completion after independently validating both real outputs and the borrowed source lifetime.</returns>
+    [CorpusFact]
+    public async Task RegisteredGlbPreservesViewerBytesAndStaticInterchangePolicy()
+    {
+        var validator = GbaGlbExportValidator.Require();
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        var clips = GbaRiderClips.TryList(rom, record);
+        Assert.NotNull(clips);
+        var staticClip = clips.First(static clip => clip.TickCount > 0 && clip.DistinctFrames == 1 && clip.TrickName is null);
+        var original = ParseOriginal(source, 20);
+        var (expectedBytes, expectedTriangles) = ModelExportService.BuildGlbBytes(original);
+        Assert.NotNull(expectedBytes);
+        var directory = CreateOutputDirectory();
+        var viewerOutput = Path.Combine(directory, "registered__Kickflip__20.glb");
+        var staticOutput = Path.Combine(directory, $"registered_static__anim_{staticClip.Index}.glb");
+        var registry = new CapabilityRegistry();
+        GbaClipExportOperations.Register(registry, new GbaClipExportOperation());
+        var publications = new List<MeshExportResult>();
+        Action<MeshExportResult> onPublished = publications.Add;
+        var request = new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
+            "registered", MeshOutputFormat.Glb, GltfExportIntent.Viewer);
+        try
+        {
+            var viewed = await registry.ExecuteAsync<GbaClipExportOperationRequest, GbaClipExportResult>(
+                "model.export.gba-clip.glb", new(request, onPublished), TestContext.Current.CancellationToken);
+
+            Assert.Null(viewed.SkipReason);
+            Assert.Same(viewed.Export, Assert.Single(publications));
+            Assert.Equal(viewerOutput, Assert.Single(viewed.Export.OutputPaths));
+            Assert.Equal(expectedTriangles, viewed.Export.Triangles);
+            var viewerBytes = await File.ReadAllBytesAsync(viewerOutput, TestContext.Current.CancellationToken);
+            Assert.Equal(expectedBytes, viewerBytes);
+            AssertAnimatedGeometry(ReadGlb(viewerBytes));
+
+            var staticRequest = request with { ClipIndex = staticClip.Index, OutputStem = "registered_static" };
+            var skipped = await registry.ExecuteAsync<GbaClipExportOperationRequest, GbaClipExportResult>(
+                "model.export.gba-clip.glb", new(staticRequest, onPublished), TestContext.Current.CancellationToken);
+            Assert.Equal("The selected GBA animation clip did not decode.", skipped.SkipReason);
+            Assert.Empty(skipped.Export.OutputPaths);
+            Assert.Single(publications);
+            Assert.False(File.Exists(staticOutput));
+
+            var exported = await registry.ExecuteAsync<GbaClipExportOperationRequest, GbaClipExportResult>(
+                "model.export.gba-clip.glb", new(staticRequest with { Intent = GltfExportIntent.Interchange }, onPublished),
+                TestContext.Current.CancellationToken);
+            Assert.Null(exported.SkipReason);
+            Assert.Equal(staticOutput, Assert.Single(exported.Export.OutputPaths));
+            Assert.Same(exported.Export, publications[1]);
+            var staticModel = ReadGlb(await File.ReadAllBytesAsync(staticOutput, TestContext.Current.CancellationToken));
+            Assert.Empty(staticModel.LogicalAnimations);
+            Assert.Empty(staticModel.LogicalSkins);
+            Assert.Equal(234, exported.Export.Triangles);
+            Assert.Equal(234, staticModel.LogicalMeshes.SelectMany(static mesh => mesh.Primitives)
+                .Sum(static primitive => primitive.GetTriangleIndices().Count()));
+            Assert.All(staticModel.LogicalMeshes.SelectMany(static mesh => mesh.Primitives),
+                static primitive => Assert.Equal(0, primitive.MorphTargetsCount));
+            Assert.Equal(2, Directory.GetFiles(directory).Length);
+            Assert.False(source.Disposed);
+            Assert.True(source.PrimaryReads > 0);
+            Assert.True(source.CompanionReads > 0);
+            await GbaGlbExportValidator.ValidateAsync(validator, viewerOutput, testOutput);
+            await GbaGlbExportValidator.ValidateAsync(validator, staticOutput, testOutput);
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory, viewerOutput, staticOutput);
+        }
+    }
+
+    /// <summary>The registered combined writer preserves the original observer and confirmed GLB before a borrowed second writer fails.</summary>
+    /// <param name="cancelSecondWriter">Whether the original second-writer interruption cancels its caller token.</param>
+    /// <returns>Completion after validating retained real geometry, publication order and original failure identity.</returns>
+    [CorpusTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegisteredBothPreservesPublicationBeforeSecondWriterFailure(bool cancelSecondWriter)
+    {
+        var validator = GbaGlbExportValidator.Require();
+        var (record, rom) = await LoadCharacterAsync();
+        using var source = new GbaClipExportTestSource(record, rom);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var directory = CreateOutputDirectory();
+        var output = Path.Combine(directory, "registered_both__Kickflip__20.glb");
+        Exception expected = cancelSecondWriter
+            ? new OperationCanceledException("Registered second writer canceled after publication.", cancellation.Token)
+            : new IOException("Registered second writer failed after publication.");
+        var publications = new List<MeshExportResult>();
+        Action<MeshExportResult> onPublished = publications.Add;
+        ModelDocument? writtenDocument = null;
+        MeshExportRequest? writtenRequest = null;
+        var first = new ModelExportTestExporter((document, request) =>
+        {
+            Assert.Equal(OriginalStem, document.Name);
+            Assert.Equal("registered_both__Kickflip__20", request.OutputStem);
+            Assert.Equal(cancellation.Token, request.CancellationToken);
+            Assert.False(source.Disposed);
+            writtenDocument = document;
+            writtenRequest = request;
+            return new GltfModelExporter().Export(document, request);
+        });
+        var second = new ModelExportTestExporter((document, request) =>
+        {
+            Assert.Same(writtenDocument, document);
+            Assert.Same(writtenRequest, request);
+            Assert.Equal(output, Assert.Single(Assert.Single(publications).OutputPaths));
+            Assert.False(source.Disposed);
+            if (cancelSecondWriter)
+            {
+                cancellation.Cancel(); // The synchronous writer cancels before throwing on its own stack.
+            }
+            throw expected;
+        });
+        var operation = new GbaClipExportOperation(
+            static (_, _, _) => throw new InvalidOperationException("Interchange must use the borrowed model writers."),
+            (document, request, observer) =>
+            {
+                Assert.Same(onPublished, observer);
+                return ModelExportService.Export(document, request, observer, first, second);
+            });
+        var registry = new CapabilityRegistry();
+        GbaClipExportOperations.Register(registry, operation);
+        var clip = new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
+            "registered_both", MeshOutputFormat.Both, GltfExportIntent.Interchange);
+        try
+        {
+            var failure = await Assert.ThrowsAnyAsync<Exception>(() =>
+                registry.ExecuteAsync<GbaClipExportOperationRequest, GbaClipExportResult>(
+                    "model.export.gba-clip.both", new(clip, onPublished), cancellation.Token));
+
+            Assert.Same(expected, failure);
+            if (cancelSecondWriter)
+            {
+                Assert.Equal(cancellation.Token, Assert.IsAssignableFrom<OperationCanceledException>(failure).CancellationToken);
+            }
+            var publication = Assert.Single(publications);
+            Assert.Equal(234, publication.Triangles);
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            AssertAnimatedGeometry(ReadGlb(await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken)));
+            Assert.False(source.Disposed);
+            await GbaGlbExportValidator.ValidateAsync(validator, output, testOutput);
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory, output);
+        }
+    }
+
+    /// <summary>Registered item cancellation reaches neither its original record nor ROM companion or publication observer.</summary>
+    /// <returns>Completion after preserving the exact canceled caller token and borrowed source ownership.</returns>
+    [Fact]
+    public async Task RegisteredItemPreCancellationReadsNoSourceOrCompanion()
+    {
+        using var source = new GbaClipExportTestSource([], []);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        var directory = CreateOutputDirectory();
+        var registry = new CapabilityRegistry();
+        GbaClipExportOperations.Register(registry);
+        var publications = new List<MeshExportResult>();
+        var clip = new GbaClipExportRequest(source, source.EntryName, OriginalStem, 20, directory,
+            "unpublished", MeshOutputFormat.Glb, GltfExportIntent.Viewer);
+        try
+        {
+            var failure = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                registry.ExecuteAsync<GbaClipExportOperationRequest, GbaClipExportResult>(
+                    "model.export.gba-clip.glb", new(clip, publications.Add), cancellation.Token));
+
+            Assert.Equal(cancellation.Token, failure.CancellationToken);
+            Assert.Empty(publications);
+            Assert.Equal(0, source.PrimaryReads);
+            Assert.Equal(0, source.CompanionReads);
+            Assert.False(source.Disposed);
+            Assert.Empty(Directory.GetFiles(directory));
+        }
+        finally
+        {
+            RemoveOwnedOutputs(directory);
+        }
+    }
+
     /// <summary>The GUI path writes the original Viewer graph under the exact sanitized clip suffix.</summary>
     /// <returns>Completion after parsing the real GLB and retiring only this test's output.</returns>
     [CorpusFact]

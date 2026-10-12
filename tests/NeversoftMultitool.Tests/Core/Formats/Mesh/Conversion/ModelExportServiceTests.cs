@@ -3,9 +3,11 @@ using System.IO.Compression;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using NeversoftMultitool.Core.BinaryIO;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Operations;
 
 namespace NeversoftMultitool.Tests.Core.Formats.Mesh.Conversion;
 
@@ -16,6 +18,229 @@ public sealed class ModelExportServiceTests(TestPaths paths, ITestOutputHelper t
 {
     private const string PublicationDirectoryPrefix = "model-export-publication-";
     private static readonly string[] PublicationOrder = ["glb-returned", "glb-observed", "blend-started", "blend-observed"];
+
+    /// <summary>The generated-byte publisher retains the exact selected path, borrowed memory range and existing readable output handle.</summary>
+    /// <returns>Completion after the selected path contains the unchanged real GLB and every owned stage has retired.</returns>
+    [Fact]
+    public async Task PublishGlbBytes_ReplacesCompleteOutputWithoutChangingPayloadOrExistingReader()
+    {
+        var directory = CreatePublicationDirectory();
+        var output = Path.Combine(directory, "picked.[\u03B2].glb");
+        var (built, triangles) = ModelExportService.BuildGlbBytes(CreateTriangleDocument());
+        var expected = Assert.IsType<byte[]>(built);
+        Assert.Equal(1, triangles);
+        var padded = new byte[expected.Length + 16];
+        expected.CopyTo(padded, 7);
+        var original = padded.ToArray();
+        var previous = "prior complete output"u8.ToArray();
+        try
+        {
+            await File.WriteAllBytesAsync(output, previous, TestContext.Current.CancellationToken);
+            await using var reader = new FileStream(output, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.Asynchronous);
+
+            await ModelExportService.PublishGlbBytesAsync(output, padded.AsMemory(7, expected.Length),
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(expected, await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken));
+            var oldReaderBytes = new byte[previous.Length];
+            await reader.ReadExactlyAsync(oldReaderBytes, TestContext.Current.CancellationToken);
+            Assert.Equal(previous, oldReaderBytes);
+            Assert.Equal(original, padded);
+            AssertPublishedTriangle(output);
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, output);
+        }
+    }
+
+    /// <summary>Pre-cancellation creates no owned stage and leaves an existing destination or absent path unchanged.</summary>
+    /// <param name="existingOutput">Whether a previous complete output already occupies the selected path.</param>
+    /// <returns>Completion after the original token and unchanged destination state are verified.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishGlbBytes_PreCancelledDoesNotTouchDestination(bool existingOutput)
+    {
+        var directory = CreatePublicationDirectory();
+        var output = Path.Combine(directory, "picked.glb");
+        var previous = "prior complete output"u8.ToArray();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var validated = false;
+        try
+        {
+            if (existingOutput)
+            {
+                await File.WriteAllBytesAsync(output, previous, TestContext.Current.CancellationToken);
+            }
+            await cancellation.CancelAsync();
+
+            var failure = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                ModelExportService.PublishGlbBytesAsync(output, "unused payload"u8.ToArray(),
+                    () => validated = true, cancellation.Token));
+
+            Assert.Equal(cancellation.Token, failure.CancellationToken);
+            Assert.False(validated);
+            if (existingOutput)
+            {
+                Assert.Equal(previous, await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken));
+                Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            }
+            else
+            {
+                Assert.False(File.Exists(output));
+                Assert.Empty(Directory.GetFiles(directory));
+            }
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, output);
+        }
+    }
+
+    /// <summary>Final validation sees a complete closed stage and can fail or cancel without replacing the previous destination.</summary>
+    /// <param name="cancelBeforePublish">Whether validation cancels the original token instead of raising an I/O error.</param>
+    /// <returns>Completion after preserving the original failure or token and removing the uncommitted stage.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PublishGlbBytes_FinalValidationPreservesPreviousOutputAndCleansStage(bool cancelBeforePublish)
+    {
+        var directory = CreatePublicationDirectory();
+        var output = Path.Combine(directory, "picked.glb");
+        var (built, _) = ModelExportService.BuildGlbBytes(CreateTriangleDocument());
+        var payload = Assert.IsType<byte[]>(built);
+        var previous = "prior complete output"u8.ToArray();
+        var expected = new IOException("Final captured destination policy rejected publication.");
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var validations = 0;
+        try
+        {
+            await File.WriteAllBytesAsync(output, previous, TestContext.Current.CancellationToken);
+            var failure = await Record.ExceptionAsync(() => ModelExportService.PublishGlbBytesAsync(output, payload,
+                () =>
+                {
+                    validations++;
+                    var stage = Assert.Single(Directory.GetFiles(directory, ".multitool-export-*.tmp"));
+                    Assert.Equal(payload, File.ReadAllBytes(stage));
+                    Assert.Equal(previous, File.ReadAllBytes(output));
+                    if (cancelBeforePublish)
+                    {
+                        cancellation.Cancel(); // The final policy callback is synchronous.
+                    }
+                    else
+                    {
+                        throw expected;
+                    }
+                }, cancellation.Token));
+
+            Assert.Equal(1, validations);
+            if (cancelBeforePublish)
+            {
+                Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(failure).CancellationToken);
+            }
+            else
+            {
+                Assert.Same(expected, failure);
+            }
+            Assert.Equal(previous, await File.ReadAllBytesAsync(output, TestContext.Current.CancellationToken));
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, output);
+        }
+    }
+
+    /// <summary>The existing source-alias guard can reject the captured source path at the staged publication boundary.</summary>
+    /// <returns>Completion after preserving the source bytes and removing the complete but rejected stage.</returns>
+    [Fact]
+    public async Task PublishGlbBytes_CapturedSourceAliasGuardProtectsOriginalFile()
+    {
+        var directory = CreatePublicationDirectory();
+        var sourcePath = Path.Combine(directory, "captured-source.glb");
+        var sourceBytes = "original captured input"u8.ToArray();
+        try
+        {
+            await File.WriteAllBytesAsync(sourcePath, sourceBytes, TestContext.Current.CancellationToken);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() => ModelExportService.PublishGlbBytesAsync(sourcePath,
+                "prepared output"u8.ToArray(), () => TransactionalOutputFile.RejectSourceAliases(sourcePath, sourcePath),
+                TestContext.Current.CancellationToken));
+
+            Assert.Equal(sourceBytes, await File.ReadAllBytesAsync(sourcePath, TestContext.Current.CancellationToken));
+            Assert.Equal(sourcePath, Assert.Single(Directory.GetFiles(directory)));
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, sourcePath);
+        }
+    }
+
+    /// <summary>Registered Both export reports a real GLB before the borrowed second writer fails or cancels.</summary>
+    /// <param name="cancelSecondWriter">Whether the second writer raises the original own-token cancellation.</param>
+    /// <returns>Completion after independent validation of the retained first output and original failure identity.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Registry_BothKeepsConfirmedGlbBeforeOriginalSecondWriterFailure(bool cancelSecondWriter)
+    {
+        var validator = RequireValidator();
+        var directory = CreatePublicationDirectory();
+        var output = Path.Combine(directory, "triangle.glb");
+        var document = CreateTriangleDocument();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var request = new MeshExportRequest
+        {
+            OutputDirectory = directory, Format = MeshOutputFormat.Both, CancellationToken = cancellation.Token
+        };
+        Exception expected = cancelSecondWriter
+            ? new OperationCanceledException("Registered second writer canceled after GLB publication.", cancellation.Token)
+            : new IOException("Registered second writer failed after GLB publication.");
+        var publications = new List<MeshExportResult>();
+        var secondWriterCalls = 0;
+        var blend = new ModelExportTestExporter((actualDocument, actualRequest) =>
+        {
+            secondWriterCalls++;
+            Assert.Same(document, actualDocument);
+            Assert.Same(request, actualRequest);
+            Assert.Equal(cancellation.Token, actualRequest.CancellationToken);
+            Assert.Equal(output, Assert.Single(Assert.Single(publications).OutputPaths));
+            Assert.True(File.Exists(output));
+            if (cancelSecondWriter)
+            {
+                cancellation.Cancel(); // The borrowed exporter remains a synchronous writer.
+            }
+            throw expected;
+        });
+        var registry = new CapabilityRegistry();
+        ModelExportOperations.Register(registry, new GltfModelExporter(), blend);
+        try
+        {
+            var failure = await Record.ExceptionAsync(() =>
+                registry.ExecuteAsync<ModelExportOperationRequest, MeshExportResult>("model.export.both",
+                    new ModelExportOperationRequest(document, request, publications.Add), cancellation.Token));
+
+            Assert.Same(expected, failure);
+            Assert.Equal(1, secondWriterCalls);
+            if (cancelSecondWriter)
+            {
+                Assert.Equal(cancellation.Token, Assert.IsType<OperationCanceledException>(failure).CancellationToken);
+            }
+            var published = Assert.Single(publications);
+            Assert.Equal(output, Assert.Single(published.OutputPaths));
+            Assert.Equal((1, 1), (published.Triangles, published.MaterialCount));
+            AssertPublishedTriangle(output);
+            Assert.Equal(output, Assert.Single(Directory.GetFiles(directory)));
+            await AssertKhronosCleanAsync(validator, output);
+        }
+        finally
+        {
+            RemovePublicationOutput(directory, output);
+        }
+    }
 
     [Fact]
     public void Export_Glb_WritesSyntheticTriangle()

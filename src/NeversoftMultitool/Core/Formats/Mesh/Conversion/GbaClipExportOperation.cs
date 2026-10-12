@@ -21,7 +21,7 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     /// <exception cref="ArgumentNullException">The publication delegate is null.</exception>
     /// <remarks>The delegate must finish all writes before returning and must not retain the payload. Ordinary callers use Shared through the parameterless constructor.</remarks>
     internal GbaClipExportOperation(Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> publish)
-        : this(publish, ModelExportService.Export)
+        : this(publish, ModelExportOperations.Execute)
     {
     }
 
@@ -29,7 +29,8 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     /// <param name="publish">Publishes the complete Viewer payload before returning.</param>
     /// <param name="export">Executes the existing writer dispatch with the unchanged publication observer.</param>
     /// <exception cref="ArgumentNullException">A borrowed delegate is null.</exception>
-    /// <remarks>Neither delegate may retain the borrowed document or payload after completion. Production uses ModelExportService directly.</remarks>
+    /// <remarks>Neither delegate may retain the borrowed document or payload after completion. Production invokes the
+    /// registered model operation, which retains the existing ModelExportService and writer implementation.</remarks>
     internal GbaClipExportOperation(Func<string, ReadOnlyMemory<byte>, CancellationToken, Task> publish,
         Func<ModelDocument, MeshExportRequest, Action<MeshExportResult>?, MeshExportResult> export)
     {
@@ -128,9 +129,7 @@ internal sealed class GbaClipExportOperation : IExecutableOperation<GbaClipExpor
     /// <param name="cancellationToken">The original owning job token forwarded to generation and publication.</param>
     /// <returns>Completion after Shared publishes the file or retains the original failure and any temporary cleanup failure.</returns>
     private static Task PublishAsync(string path, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken) =>
-        StagedStreamExport.WriteGeneratedAsync(path,
-            (output, token) => output.WriteAsync(payload, token).AsTask(), overwrite: true,
-            cancellationToken: cancellationToken);
+        ModelExportService.PublishGlbBytesAsync(path, payload, cancellationToken);
 
     /// <summary>Builds the original single-clip document without filtering out its static-pose fallback.</summary>
     /// <param name="source">Borrowed character and ROM companion source.</param>

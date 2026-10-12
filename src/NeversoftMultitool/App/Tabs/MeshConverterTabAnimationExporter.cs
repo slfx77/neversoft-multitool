@@ -1,4 +1,5 @@
 using NeversoftMultitool.Core.Formats.Animation;
+using NeversoftMultitool.Core.BinaryIO;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.Media.Models;
 using NeversoftMultitool.Core.Formats.Mesh.Conversion;
@@ -94,7 +95,9 @@ internal sealed class MeshConverterTabAnimationExporter(
                 return;
             }
 
-            await File.WriteAllBytesAsync(outputPath, result.GlbBytes, operation.Token);
+            await ModelExportService.PublishGlbBytesAsync(outputPath, result.GlbBytes,
+                validateBeforePublish: () => TransactionalOutputFile.RejectSourceAliases(
+                    outputPath, character.Source.FileSystemPath), cancellationToken: operation.Token);
             if (!operation.TrySetSuccessStatusResource("Status.MeshAnimationExported",
                     animations.Count, Path.GetFileName(outputPath)))
             {
@@ -186,7 +189,7 @@ internal sealed class MeshConverterTabAnimationExporter(
                     throw new InvalidOperationException(error ?? "Convert failed.");
                 }
 
-                return ModelExportService.Export(document, new MeshExportRequest
+                return ModelExportOperations.Execute(document, new MeshExportRequest
                 {
                     OutputDirectory = outputDir,
                     Format = MeshOutputFormat.Blend,
@@ -247,8 +250,7 @@ internal sealed class MeshConverterTabAnimationExporter(
                 NeversoftMultitool.Core.Formats.Mesh.Detection.MeshTypeDetector.GetStem(fileName),
                 index, directory, stem, format, GltfExportIntent.Viewer)).ToArray();
         // Do not cancel the scheduling task: even cancellation before admission needs an empty per-clip receipt.
-        var result = await Task.Run(() => new GbaClipExportBatchOperation(new GbaClipExportOperation())
-            .ExecuteAsync(clips, operation.Token), CancellationToken.None);
+        var result = await Task.Run(() => GbaClipExportOperations.ExecuteBatchAsync(clips, format, operation.Token), CancellationToken.None);
         ReportGbaResult(result, Path.GetFileName(outputPath), operation);
     }
 
