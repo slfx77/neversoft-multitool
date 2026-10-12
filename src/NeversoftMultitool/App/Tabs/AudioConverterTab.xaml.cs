@@ -564,14 +564,16 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     /// <returns>Ordered audio rows and unsupported-file diagnostics.</returns>
     private static AudioScanResult ScanFolder(string path, ExploreSourceLifetime source, CancellationToken token)
     {
-        var files = AudioConverterTabOperations.FindAudioFiles(path, token);
+        Dictionary<string, LatePlatformAudioProbeResult?> latePlatformMetadata = new(StringComparer.Ordinal);
+        var files = AudioConverterTabOperations.FindAudioFiles(path, latePlatformMetadata, token);
         List<ScanSummaryDialog.UnsupportedFile> unsupported = [];
         List<string> supported = [];
         Dictionary<string, StandardAudioFormatSupport.ProbeResult?> standardMetadata = new(StringComparer.Ordinal);
         foreach (var file in files)
         {
             token.ThrowIfCancellationRequested();
-            if (!AudioConverterTabOperations.IsN64RomCandidate(file) && !AudioConverterTabOperations.IsSfxCueSheet(file))
+            if (!AudioConverterTabOperations.IsN64RomCandidate(file) && !AudioConverterTabOperations.IsSfxCueSheet(file)
+                && !latePlatformMetadata.ContainsKey(file))
             {
                 StandardAudioFormatSupport.ProbeResult? metadata = null;
                 var extension = Path.GetExtension(file);
@@ -606,10 +608,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         {
             var relative = MakeRelativePath(file, path);
             var prepared = standardMetadata.TryGetValue(file, out var metadata);
+            latePlatformMetadata.TryGetValue(file, out var lateMetadata);
             return new AudioScanAsset(relative, Path.GetFileName(file), relative, new FileInfo(file).Length, new FileSystemAssetSource(file))
             {
                 StandardMetadataPrepared = prepared,
-                StandardDurationSeconds = metadata?.DurationSeconds
+                StandardDurationSeconds = metadata?.DurationSeconds,
+                LatePlatformMetadata = lateMetadata
             };
         }), source, token) with { Unsupported = unsupported };
     }
@@ -649,14 +653,15 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                 var isDee = extension.Equals(".dee", StringComparison.OrdinalIgnoreCase);
                 var isSmo = extension.Equals(".smo", StringComparison.OrdinalIgnoreCase);
                 var isPmf = extension.Equals(".pmf", StringComparison.OrdinalIgnoreCase);
+                var isLatePlatform = LatePlatformAudio.HasSupportedFileName(archiveEntry.Name);
                 var needsContentProbe = isDee || isSmo
                                         || isPmf
                                         || MobileAudioFormatSupport.NeedsContentProbe(archiveEntry.Name)
-                                        || LatePlatformAudio.HasSupportedFileName(
-                                            archiveEntry.Name);
+                                        || isLatePlatform;
                 var isNamedAudio = false;
                 double? admittedDuration = null;
                 var metadataPrepared = false;
+                LatePlatformAudioProbeResult? admittedLateMetadata = null;
                 try
                 {
                     // Retain strict Bink metadata from the original occurrence without a complete payload read.
@@ -677,6 +682,13 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         var metadata = PsmfAudioExtractor.ProbeSource(source, token);
                         isNamedAudio = metadata?.HasAudio == true;
                         admittedDuration = metadata?.DurationSeconds;
+                        metadataPrepared = true;
+                    }
+                    else if (isLatePlatform)
+                    {
+                        admittedLateMetadata = LatePlatformAudio.ProbeSource(source, token);
+                        isNamedAudio = admittedLateMetadata != null;
+                        admittedDuration = admittedLateMetadata?.DurationSeconds;
                         metadataPrepared = true;
                     }
                     else
@@ -719,7 +731,8 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         source)
                     {
                         StandardMetadataPrepared = metadataPrepared,
-                        StandardDurationSeconds = admittedDuration
+                        StandardDurationSeconds = admittedDuration,
+                        LatePlatformMetadata = admittedLateMetadata
                     });
                     continue;
                 }
@@ -748,7 +761,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
     private void StartAudioMetadataProbe()
     {
         // A bank has no truthful aggregate timeline; its independent child durations resolve lazily.
-        // WAV/WMA and archived PMF admission already resolved metadata; strict Bink admission resolves a positive duration.
+        // Standard and late-platform admission resolved metadata even with an unknown duration; strict Bink resolves a positive duration.
         var entries = _parentFiles
             .Where(static parent =>
                 !parent.StandardMetadataPrepared
@@ -826,6 +839,10 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         else if (entry.AudioFormat == "PMF")
                         {
                             duration = AudioDurationProbe.ProbePmf(entry.Source, token);
+                        }
+                        else if (LatePlatformAudio.HasSupportedFileName(entry.FileName))
+                        {
+                            duration = LatePlatformAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
                         }
                         else if (entry.AudioFormat == "FSB3")
                         {
@@ -1015,7 +1032,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             var isPhysicalDsp = string.IsNullOrEmpty(extension)
                                 && asset.Source.FileSystemPath is { } dspPath
                                 && WiiDspAudio.Probe(dspPath, cancellationToken) != null;
-            var preparedDuration = asset.StandardDurationSeconds;
+            var isLatePlatform = LatePlatformAudio.HasSupportedFileName(asset.FileName);
+            var lateMetadata = isLatePlatform
+                ? asset.LatePlatformMetadata ?? LatePlatformAudio.ProbeSource(asset.Source, cancellationToken)
+                : null;
+            var preparedDuration = isLatePlatform ? lateMetadata?.DurationSeconds : asset.StandardDurationSeconds;
             if (preparedDuration == null && extension == ".dee")
             {
                 preparedDuration = Thps4PcDeeAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
@@ -1024,23 +1045,33 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
             {
                 preparedDuration = Thps4PcSmoAudio.ProbeSource(asset.Source, cancellationToken)?.DurationSeconds;
             }
-            var probeData = !isPhysicalDsp && (string.IsNullOrEmpty(extension)
-                                               || MobileAudioFormatSupport.NeedsContentProbe(asset.FileName)
-                                               || LatePlatformAudio.HasSupportedFileName(asset.FileName))
+            var probeData = !isPhysicalDsp && !isLatePlatform && (string.IsNullOrEmpty(extension)
+                                               || MobileAudioFormatSupport.NeedsContentProbe(asset.FileName))
                 ? asset.Source.ReadBytes()
                 : null;
             cancellationToken.ThrowIfCancellationRequested();
+            string audioFormat;
+            if (isLatePlatform)
+            {
+                audioFormat = LatePlatformAudio.GetFormatDisplay(lateMetadata);
+            }
+            else if (isPhysicalDsp)
+            {
+                audioFormat = "DSP";
+            }
+            else
+            {
+                audioFormat = AudioConverterTabOperations.DetectFormat(asset.FileName, probeData);
+            }
             var row = new AudioFileEntry
             {
                 FileName = asset.FileName,
-                AudioFormat = isPhysicalDsp
-                    ? "DSP"
-                    : AudioConverterTabOperations.DetectFormat(asset.FileName, probeData),
+                AudioFormat = audioFormat,
                 AudioNotice = probeData == null ? null : MobileAudioFormatSupport.Probe(probeData)?.RecoveryNote,
                 Source = asset.Source,
                 RelativePath = asset.RelativePath,
                 Size = asset.Size,
-                StandardMetadataPrepared = asset.StandardMetadataPrepared,
+                StandardMetadataPrepared = asset.StandardMetadataPrepared || isLatePlatform,
                 DurationSeconds = preparedDuration,
                 CueSheets = cueSheets,
                 N64Session = AudioConverterTabOperations.IsN64RomCandidate(asset.FileName)
@@ -1883,11 +1914,14 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
         long Size,
         AssetSource Source)
     {
-        /// <summary>Whether WAV/WMA or archived PMF admission completed, independently of a known duration.</summary>
+        /// <summary>Whether standard, archived PMF or late-platform admission completed, independently of a known duration.</summary>
         internal bool StandardMetadataPrepared { get; init; }
 
         /// <summary>The format-specific duration retained from standard, archived PMF or strict Bink admission.</summary>
         internal double? StandardDurationSeconds { get; init; }
+
+        /// <summary>Compound-suffix audio metadata retained from its original loose file or archive occurrence.</summary>
+        internal LatePlatformAudioProbeResult? LatePlatformMetadata { get; init; }
     }
 
     private sealed record AudioScanResult(
