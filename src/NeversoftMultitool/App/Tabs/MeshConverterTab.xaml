@@ -8,6 +8,7 @@
   xmlns:local="using:NeversoftMultitool"
   xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
+  xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
   xmlns:native="using:Slfx77.Multitool.WinUI.Direct3D12.Scenes"
   xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
 
@@ -674,12 +675,49 @@
         Maximum="100"
         AutomationProperties.AutomationId="Models.Export.Progress"
         Style="{StaticResource TabProgressBarStyle}" />
-      <TextBlock x:Name="ConversionStatusText"
-                 Style="{StaticResource CaptionTextBlockStyle}"
-                 TextWrapping="Wrap"
-                 Visibility="Collapsed"
-                 AutomationProperties.AutomationId="Models.Export.Status"
-                 AutomationProperties.LiveSetting="Polite" />
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="ConversionStatusText"
+                   Style="{StaticResource CaptionTextBlockStyle}"
+                   TextWrapping="Wrap"
+                   VerticalAlignment="Center"
+                   Visibility="Collapsed"
+                   AutomationProperties.AutomationId="Models.Export.Status"
+                   AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="ConversionDiagnosticsButton" Grid.Column="1"
+                Visibility="Collapsed"
+                AutomationProperties.AutomationId="Models.Export.Diagnostics"
+                loc:LiveText.Keys="Content=MeshExport.DiagnosticsButton">
+          <Button.Flyout>
+            <Flyout Placement="Top" Opening="ConversionDiagnosticsFlyout_Opening">
+              <Flyout.FlyoutPresenterStyle>
+                <Style TargetType="FlyoutPresenter">
+                  <Setter Property="Padding" Value="0" />
+                  <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                  <Setter Property="Background" Value="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}" />
+                  <Setter Property="BorderBrush" Value="{ThemeResource SurfaceStrokeColorFlyoutBrush}" />
+                </Style>
+              </Flyout.FlyoutPresenterStyle>
+              <Grid x:Name="ConversionDiagnosticsHost" Width="560" RowSpacing="8">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <ComboBox x:Name="ConversionDiagnosticsPages" Margin="12,12,12,0"
+                          Visibility="Collapsed" HorizontalAlignment="Stretch" MinWidth="0"
+                          SelectionChanged="ConversionDiagnosticsPages_SelectionChanged"
+                          AutomationProperties.AutomationId="Models.Export.Diagnostics.Pages"
+                          loc:LiveText.Keys="Header=MeshExport.DiagnosticsPageSelector;AutomationProperties.Name=MeshExport.DiagnosticsPageSelector" />
+                <documents:StructuredDetailsView x:Name="ConversionDiagnosticsDetails" Grid.Row="1" MaxHeight="320"
+                                                 AutomationProperties.AutomationId="Models.Export.Diagnostics.Details" />
+              </Grid>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+      </Grid>
     </StackPanel>
 
     <!-- I/O Section -->

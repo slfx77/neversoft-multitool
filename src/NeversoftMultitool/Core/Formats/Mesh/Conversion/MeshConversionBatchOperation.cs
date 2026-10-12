@@ -40,23 +40,28 @@ internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, M
     }
 
     /// <summary>Gets results in input order; unstarted occurrences and cancellations without published output remain null.</summary>
-    /// <remarks>Read after execution drains. Confirmed paths survive later writer failures, cancellation and failing observers.</remarks>
+    /// <remarks>Read after execution drains. Confirmed paths and diagnostics survive later writer failures, cancellation and failing observers.</remarks>
     internal IReadOnlyList<SequentialOperationItemResult<int, MeshConversionItemResult>?> Results { get; }
 
     /// <summary>Runs and records one conversion before Shared's post-handler cancellation or observer checks.</summary>
     /// <param name="index">The original input occurrence index.</param>
     /// <param name="cancellationToken">The owning job token passed unchanged to the original converter.</param>
-    /// <returns>Confirmed output paths and triangle accounting, or paths published before the original per-item failure.</returns>
+    /// <returns>Confirmed paths, diagnostics and triangle accounting, including earlier publications before per-item failure.</returns>
     /// <exception cref="OperationCanceledException">The job is canceled before admission or its converter is interrupted.</exception>
     public Task<MeshConversionItemResult> ExecuteAsync(int index, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         List<string> publishedPaths = [];
+        List<string> publishedWarnings = [];
         MeshConversionItemResult result;
         try
         {
             var exported = _convert(index, cancellationToken,
-                published => publishedPaths.AddRange(published.OutputPaths));
+                published =>
+                {
+                    publishedPaths.AddRange(published.OutputPaths);
+                    publishedWarnings.AddRange(published.Warnings);
+                });
             if (exported.OutputPaths.Count == 0)
             {
                 throw new InvalidOperationException("Mesh conversion produced no output.");
@@ -64,14 +69,18 @@ internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, M
 
             result = new(exported.Triangles, null)
             {
-                OutputPaths = SnapshotOutputPaths(exported.OutputPaths)
+                OutputPaths = SnapshotStrings(exported.OutputPaths),
+                // A normal combined return already includes each writer's diagnostics. Callback snapshots are
+                // reserved for interruption, so successful Both exports do not repeat those same warnings.
+                Warnings = SnapshotStrings(exported.Warnings)
             };
         }
         catch (Exception error)
         {
             result = new(0, error)
             {
-                OutputPaths = SnapshotOutputPaths(publishedPaths)
+                OutputPaths = SnapshotStrings(publishedPaths),
+                Warnings = SnapshotStrings(publishedWarnings)
             };
             if (publishedPaths.Count > 0)
             {
@@ -88,11 +97,11 @@ internal sealed class MeshConversionBatchOperation : IExecutableOperation<int, M
         return Task.FromResult(result);
     }
 
-    /// <summary>Copies confirmed path strings into a read-only result without retaining writer-owned collections.</summary>
-    /// <param name="outputPaths">The paths confirmed by normal writer return.</param>
-    /// <returns>An independent read-only snapshot in the original publication order.</returns>
-    private static ReadOnlyCollection<string> SnapshotOutputPaths(IEnumerable<string> outputPaths)
+    /// <summary>Copies confirmed paths or complete diagnostics without retaining mutable writer-owned collections.</summary>
+    /// <param name="values">The original path or diagnostic strings, in confirmed writer order.</param>
+    /// <returns>An independent read-only snapshot without deduplication or diagnostic truncation.</returns>
+    private static ReadOnlyCollection<string> SnapshotStrings(IEnumerable<string> values)
     {
-        return Array.AsReadOnly(outputPaths.ToArray());
+        return Array.AsReadOnly(values.ToArray());
     }
 }

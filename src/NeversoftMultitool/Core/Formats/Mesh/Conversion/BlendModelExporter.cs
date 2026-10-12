@@ -4,14 +4,17 @@ using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Mesh.Conversion;
 
-/// <summary>Streams NMT's game-specific package through Shared's owning Blender process and output transaction.</summary>
+/// <summary>Uses the shared Blender writer for admitted DDM and retains game-specific packages for other sources.</summary>
 public sealed class BlendModelExporter : IModelExporter
 {
-    private readonly Action<string, string, ModelDocument, string, CancellationToken> _runHelper;
+    /// <summary>An optional borrowed legacy runner; null selects production shared admission before compatibility export.</summary>
+    private readonly Action<string, string, ModelDocument, string, CancellationToken>? _runHelper;
 
-    /// <summary>Uses the existing helper discovery and importer with Shared process retirement.</summary>
+    /// <summary>Adapts only source-complete static DDM to the maintained shared Blender writer.</summary>
+    private readonly SharedDdmBlendExporter _sharedDdmExporter = new();
+
+    /// <summary>Uses existing helper discovery, shared DDM admission and the game-specific compatibility importer.</summary>
     public BlendModelExporter()
-        : this(RunHelper)
     {
     }
 
@@ -38,6 +41,10 @@ public sealed class BlendModelExporter : IModelExporter
 
         var helperPath = BlenderLocator.Resolve(request.BlenderHelperPath, out var failureReason)
                          ?? throw new InvalidOperationException(failureReason);
+        if (_runHelper is null && _sharedDdmExporter.TryExport(document, request, helperPath, out var sharedResult))
+        {
+            return sharedResult;
+        }
         var scriptPath = ResolveScriptPath()
                          ?? throw new InvalidOperationException(
                              "Blender export script was not found. Expected BlenderExporter/import_package.py next to the app.");
@@ -48,7 +55,7 @@ public sealed class BlendModelExporter : IModelExporter
         {
             try
             {
-                _runHelper(helperPath, scriptPath, document, stagedOutputPath, request.CancellationToken);
+                (_runHelper ?? RunHelper)(helperPath, scriptPath, document, stagedOutputPath, request.CancellationToken);
             }
             catch (Exception failure) when (failure.Data[StreamingMediaProcess.RetirementDataKey] is not IAsyncDisposable)
             {
@@ -110,7 +117,7 @@ public sealed class BlendModelExporter : IModelExporter
     /// <param name="cancellationToken">The original export token.</param>
     /// <exception cref="InvalidOperationException">Blender returns a nonzero exit code.</exception>
     /// <exception cref="Exception">Production, execution or retirement fails; pending ownership remains retryable.</exception>
-    private static void RunHelper(
+    internal static void RunHelper(
         string helperPath,
         string scriptPath,
         ModelDocument document,
