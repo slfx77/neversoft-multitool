@@ -1,8 +1,6 @@
 using System.Buffers.Binary;
-using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.BinaryIO;
-using Slfx77.Multitool.Core.Media;
-using Slfx77.Multitool.Media.Processes;
+using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
@@ -195,63 +193,13 @@ public static class XboxPcmDecoder
     private static void WriteWaveStage(Stream input, in RiffWaveInfo info, int usable, string stage,
         CancellationToken cancellationToken)
     {
-        FileStream? writer = null;
-        Exception? failure = null;
-        var closeAttempted = false;
-        try
+        var format = info;
+        MediaOutputFileWriter.Write(stage, writer =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            writer = new FileStream(stage, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024,
-                FileOptions.SequentialScan);
-            var frames = (long)(usable / info.BlockAlign) * XboxImaAdpcm.SamplesPerBlock;
-            WavWriter.WritePcm16Header(writer, info.SampleRate, info.Channels, frames);
-            WriteDecodedBlocks(input, info, usable, writer, cancellationToken);
-            writer.Flush();
-            cancellationToken.ThrowIfCancellationRequested();
-            closeAttempted = true;
-            CloseWriterAsync(writer).GetAwaiter().GetResult();
-            writer = null;
-        }
-        catch (Exception error)
-        {
-            failure = error;
-        }
-
-        if (writer is not null)
-        {
-            if (closeAttempted || failure is not null && AudioProcessRetirement.HasRetirement(failure))
-            {
-                RetainWriter(failure!, writer);
-            }
-            else
-            {
-                try
-                {
-                    CloseWriterAsync(writer).GetAwaiter().GetResult();
-                }
-                catch (Exception cleanup)
-                {
-                    if (failure is null)
-                    {
-                        failure = cleanup;
-                    }
-                    else
-                    {
-                        failure.Data["XboxPcmDecoder.OutputCleanupFailure"] = cleanup;
-                    }
-                    RetainWriter(failure, writer);
-                }
-            }
-        }
-
-        if (failure is not null)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                failure = AudioProcessRetirement.TranslateCancellation(failure, cancellationToken);
-            }
-            ExceptionDispatchInfo.Capture(failure).Throw();
-        }
+            var frames = (long)(usable / format.BlockAlign) * XboxImaAdpcm.SamplesPerBlock;
+            WavWriter.WritePcm16Header(writer, format.SampleRate, format.Channels, frames);
+            WriteDecodedBlocks(input, format, usable, writer, cancellationToken);
+        }, "XboxPcmDecoder.OutputCleanupFailure", cancellationToken);
     }
 
     /// <summary>Reuses the same ADPCM implementation on integral chunks and serializes exact PCM16 sample bits.</summary>
@@ -291,23 +239,6 @@ public static class XboxPcmDecoder
             cancellationToken.ThrowIfCancellationRequested();
             firstBlock += count / info.BlockAlign;
             remaining -= count;
-        }
-    }
-
-    /// <summary>Awaits exactly one fresh writer-retirement attempt without consuming its ValueTask repeatedly.</summary>
-    /// <param name="writer">The owned stage writer.</param>
-    /// <returns>Completion after closure, or the unchanged failure leaving explicit retry ownership.</returns>
-    private static async Task CloseWriterAsync(FileStream writer) => await writer.DisposeAsync().ConfigureAwait(false);
-
-    /// <summary>Retains a failed or dependent writer before the transaction appends its stage and input prerequisites.</summary>
-    /// <param name="failure">The original failure whose fully published retirement marker is extended.</param>
-    /// <param name="writer">The exact owned writer; no immediate second close is attempted.</param>
-    private static void RetainWriter(Exception failure, FileStream writer)
-    {
-        var retirement = new MediaInputOwner(writer);
-        if (!AudioProcessRetirement.RetainPrerequisite(failure, retirement))
-        {
-            failure.Data[StreamingMediaProcess.RetirementDataKey] = retirement;
         }
     }
 

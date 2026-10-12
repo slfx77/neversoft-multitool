@@ -61,6 +61,18 @@ public static class AudioDurationProbe
         return XboxPcmDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
     }
 
+    /// <summary>Reads THUG2 PC SND duration without a complete encoded payload array.</summary>
+    /// <param name="source">The borrowed asset whose source and archive leases remain retained by the caller.</param>
+    /// <param name="cancellationToken">Cancels header reads and any required bounded forward-input snapshot.</param>
+    /// <returns>The existing duration including an authored odd sample count, or null for unsupported metadata.</returns>
+    /// <exception cref="ArgumentNullException">The source is null.</exception>
+    /// <exception cref="OperationCanceledException">Opening, preparation or inspection is canceled.</exception>
+    /// <exception cref="IOException">Original source access, snapshot storage or cursor retirement fails.</exception>
+    public static double? ProbeSnd(AssetSource source, CancellationToken cancellationToken = default)
+    {
+        return Thug2PcSndDecoder.ProbeSource(source, cancellationToken)?.DurationSeconds;
+    }
+
     /// <summary>Reads the existing longest positive VID1 language duration without buffering the complete asset.</summary>
     /// <param name="source">The borrowed asset whose source or archive lease remains retained by the caller.</param>
     /// <param name="cancellationToken">Cancels source preparation and the original track metadata scan.</param>
