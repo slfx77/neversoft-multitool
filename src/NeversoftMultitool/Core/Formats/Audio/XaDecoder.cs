@@ -333,6 +333,8 @@ public static class XaDecoder
     /// <param name="hist">The retained per-channel predictor history across successive groups.</param>
     /// <param name="isStereo">Whether the original coding byte selects stereo sample interleaving.</param>
     /// <param name="output">The caller's sample buffer, appended with exactly one group's samples.</param>
+    /// <remarks>Fixed stack scratch avoids per-group arrays. A caller with sufficient output capacity can reuse its
+    /// history and output buffer without allocating while decoding successive groups.</remarks>
     internal static void DecodeSoundGroup(ReadOnlySpan<byte> data, int offset, double[,] hist,
         bool isStereo, List<short> output)
     {
@@ -358,7 +360,7 @@ public static class XaDecoder
         // Extract nibbles first, then decode each unit as a complete block.
         // Data layout: for sample s, unit n: byte at offset + 16 + s*4 + (n>>1)
         //   n even -> low nibble (bits 0-3), n odd -> high nibble (bits 4-7)
-        var nibbles = new int[UnitsPerGroup, SamplesPerUnit];
+        Span<int> nibbles = stackalloc int[UnitsPerGroup * SamplesPerUnit];
 
         for (var s = 0; s < SamplesPerUnit; s++)
         {
@@ -381,7 +383,7 @@ public static class XaDecoder
                     nibble -= 16;
                 }
 
-                nibbles[n, s] = nibble;
+                nibbles[n * SamplesPerUnit + s] = nibble;
             }
         }
 
@@ -389,12 +391,12 @@ public static class XaDecoder
         // carries forward within a channel. Per-channel history is shared:
         // stereo: units 0,2,4,6 share left (ch=0), units 1,3,5,7 share right (ch=1)
         // mono: all 8 units share a single history (ch=0)
-        var unitSamples = new short[UnitsPerGroup, SamplesPerUnit];
+        Span<short> unitSamples = stackalloc short[UnitsPerGroup * SamplesPerUnit];
 
         // Process units in channel-sequential order
-        var unitOrder = isStereo
-            ? new[] { 0, 2, 4, 6, 1, 3, 5, 7 } // left units first, then right
-            : new[] { 0, 1, 2, 3, 4, 5, 6, 7 }; // all sequential
+        ReadOnlySpan<int> unitOrder = isStereo
+            ? [0, 2, 4, 6, 1, 3, 5, 7] // left units first, then right
+            : [0, 1, 2, 3, 4, 5, 6, 7]; // all sequential
 
         foreach (var n in unitOrder)
         {
@@ -405,11 +407,11 @@ public static class XaDecoder
             for (var s = 0; s < SamplesPerUnit; s++)
             {
                 // Arithmetic right shift handles range > 12 naturally
-                var unranged = (nibbles[n, s] << 12) >> range;
+                var unranged = (nibbles[n * SamplesPerUnit + s] << 12) >> range;
                 var decoded = unranged + K0[filter] * hist[ch, 0] + K1[filter] * hist[ch, 1];
                 hist[ch, 1] = hist[ch, 0];
                 hist[ch, 0] = decoded; // store raw double (unclamped) as history
-                unitSamples[n, s] = (short)Math.Clamp((long)Math.Round(decoded), short.MinValue, short.MaxValue);
+                unitSamples[n * SamplesPerUnit + s] = (short)Math.Clamp((long)Math.Round(decoded), short.MinValue, short.MaxValue);
             }
         }
 
@@ -420,8 +422,8 @@ public static class XaDecoder
             {
                 for (var s = 0; s < SamplesPerUnit; s++)
                 {
-                    output.Add(unitSamples[pair * 2, s]); // left
-                    output.Add(unitSamples[pair * 2 + 1, s]); // right
+                    output.Add(unitSamples[pair * 2 * SamplesPerUnit + s]); // left
+                    output.Add(unitSamples[(pair * 2 + 1) * SamplesPerUnit + s]); // right
                 }
             }
         }
@@ -431,7 +433,7 @@ public static class XaDecoder
             {
                 for (var s = 0; s < SamplesPerUnit; s++)
                 {
-                    output.Add(unitSamples[n, s]);
+                    output.Add(unitSamples[n * SamplesPerUnit + s]);
                 }
             }
         }
