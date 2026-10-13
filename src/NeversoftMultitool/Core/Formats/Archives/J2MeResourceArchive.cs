@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using NeversoftMultitool.Core.Formats.Audio;
+using Slfx77.Multitool.Core.IO;
 
 namespace NeversoftMultitool.Core.Formats.Archives;
 
@@ -62,6 +63,18 @@ public static class J2MeResourceArchive
         ArgumentNullException.ThrowIfNull(data);
         using var stream = new MemoryStream(data, false);
         return ReadFileList(stream);
+    }
+
+    /// <summary>Lists the complete existing resource bundle through an independent cursor without owning its input.</summary>
+    /// <param name="stream">Readable, seekable source retained and exclusively accessed by the caller until return.</param>
+    /// <returns>The original ordered resource names, absolute payload offsets and declared sizes.</returns>
+    /// <remarks>Reads begin at source offset zero and preserve the caller's position and lifetime, including on failure.
+    /// Existing payload-based extension detection and long-sized source ranges are retained.</remarks>
+    internal static List<ArchiveEntry> GetFileList(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var input = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
+        return ReadFileList(input);
     }
 
     public static void ExtractFiles(string filePath, string outputDir,

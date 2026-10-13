@@ -41,12 +41,28 @@ internal sealed class RetainedArchiveCompanion : IAsyncDisposable
     /// <param name="token">Cancels before opening and after capturing any newly opened stream.</param>
     /// <returns>The borrowed companion stream, never reopened after successful acquisition.</returns>
     internal Stream Open(CancellationToken token)
+        => Open(null, token);
+
+    /// <summary>Captures the supplied or first opened source before capability checks and post-open cancellation.</summary>
+    /// <param name="openSource">Optional opener used only until a source has been captured; null uses File.OpenRead.</param>
+    /// <param name="token">Cancels before opening and after capturing and validating any newly opened stream.</param>
+    /// <returns>The same borrowed companion stream on every successful call.</returns>
+    /// <exception cref="ArgumentNullException">The opener returns no source.</exception>
+    /// <exception cref="ArgumentException">The captured source cannot read or seek; it remains owned for retirement.</exception>
+    /// <remarks>Existing supplied streams bypass the opener. A captured source remains owned when validation
+    /// or cancellation fails; a failed opener that acquired no source may be retried.</remarks>
+    internal Stream Open(Func<string, Stream>? openSource, CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(_closing, this);
         token.ThrowIfCancellationRequested();
-        _source ??= File.OpenRead(Path);
+        var source = _source ??= openSource is null ? File.OpenRead(Path) : openSource(Path);
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("Archive companion must be readable and seekable.");
+        }
         token.ThrowIfCancellationRequested();
-        return _source;
+        return source;
     }
 
     /// <summary>Closes opening admission and releases the same retained stream, preserving failures for explicit retry.</summary>

@@ -117,6 +117,34 @@ public sealed class FileArchiveFileSystem : ArchiveFileSystemBase
         }
     }
 
+    /// <summary>Lists one captured WAD with its complete ordered HED selection before retiring the indexes.</summary>
+    /// <param name="path">The original carrier naming path used only for companion selection and diagnostics.</param>
+    /// <param name="openPrimary">Optional primary opener; its returned handle is consumed by the existing listing factory.</param>
+    /// <param name="openIndex">Optional index opener; every returned stream is captured before validation or parsing.</param>
+    /// <returns>The filesystem retaining the exact WAD handle and extent used for metadata validation.</returns>
+    /// <remarks>Companion discovery runs once after primary capture. All HED holders are owned before the first
+    /// index opens, and successful listing retires them before publication. Failed HED retirement remains ahead
+    /// of primary retirement through the existing listing failure marker.</remarks>
+    internal static FileArchiveFileSystem OpenWadWithListing(string path,
+        Func<string, SafeFileHandle>? openPrimary = null, Func<string, Stream>? openIndex = null)
+    {
+        return OpenWithListing(path, ArchiveAssetType.Wad, primary =>
+        {
+            var companions = WadArchive.GetHedPaths(path)
+                .Select(static indexPath => new RetainedArchiveCompanion(indexPath)).ToArray();
+            var owner = new MediaInputOwner(companions);
+            return ArchiveSnapshotPreparation.RunOwned(owner, () =>
+            {
+                var indexes = new List<(string Path, Stream Source)>(companions.Length);
+                foreach (var companion in companions)
+                {
+                    indexes.Add((companion.Path, companion.Open(openIndex, CancellationToken.None)));
+                }
+                return WadArchive.GetFileList(primary, path, indexes, CancellationToken.None);
+            }, "FileArchiveFileSystem.WadIndexCleanupFailure");
+        }, openPrimary);
+    }
+
     /// <summary>Opens the original production primary with unchanged read sharing and random access.</summary>
     /// <param name="path">The existing physical archive path.</param>
     /// <returns>The owned original primary handle.</returns>
