@@ -1,5 +1,12 @@
 # Neversoft common-workflow handoff
 
+## October 13 XA conversion increment
+
+[Standalone XA conversion](xa-streaming-20261013.md) uses bounded source/PCM
+buffers and existing Shared ownership/publication in both GUI and CLI. It retains
+the exact Shared pin below. Discovery and channel preview remain separate work;
+the earlier checkpoint and acceptance gaps below remain in force.
+
 ## Current common implementation checkpoint — October 12
 
 The primary application adopts exact Shared `2d7a030488c7f160999dcb4ad1fb986488a701a2`.
