@@ -101,8 +101,7 @@ internal sealed class ScriptArchiveCatalog : IDisposable
                             scriptKind));
                     }
 
-                    // Keep legacy admission: this catalog does not yet own failed-admission retirement prerequisites.
-                    var nested = fileSystem.TryOpenNested(entry, CancellationToken.None);
+                    var nested = fileSystem.TryOpenNested(entry, cancellationToken);
                     if (nested == null)
                     {
                         continue;
@@ -119,11 +118,24 @@ internal sealed class ScriptArchiveCatalog : IDisposable
                 .ToArray();
             return new ScriptArchiveCatalog(owned, ordered);
         }
-        catch
+        catch (Exception failure)
         {
-            DisposeFileSystems(owned);
+            RetireFailedDiscovery(failure, owned);
             throw;
         }
+    }
+
+    /// <summary>Retains failed admission before returned children and parents without replacing the original error.</summary>
+    /// <param name="failure">The original discovery or nested-admission failure.</param>
+    /// <param name="owned">Archives registered in discovery order before the failure.</param>
+    private static void RetireFailedDiscovery(Exception failure, List<IArchiveFileSystem> owned)
+    {
+        var resources = new IAsyncDisposable[owned.Count];
+        for (var index = 0; index < owned.Count; index++)
+        {
+            resources[index] = new ExploreArchiveOwner(owned[owned.Count - index - 1]);
+        }
+        AssetInputRetirement.RetireFailedAdmission(failure, resources, nameof(ScriptArchiveCatalog));
     }
 
     private static void DisposeFileSystems(List<IArchiveFileSystem> fileSystems)

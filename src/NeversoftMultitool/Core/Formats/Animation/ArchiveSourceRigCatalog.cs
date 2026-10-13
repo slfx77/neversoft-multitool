@@ -98,10 +98,26 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
         var root = ArchiveAssetBackend.TryOpen(archivePath)
                    ?? throw new InvalidDataException(
                        $"'{Path.GetFileName(archivePath)}' is not a supported enumerable archive.");
+        return Open(root, isCandidateEntryName, cancellationToken);
+    }
+
+    /// <summary>Assumes ownership of an opened root and retains failed nested admission before its parents.</summary>
+    /// <param name="root">The owned archive backend, including when discovery is canceled.</param>
+    /// <param name="isCandidateEntryName">The caller's unchanged exact candidate-name policy.</param>
+    /// <param name="cancellationToken">Cancels discovery and bounded nested admission.</param>
+    /// <returns>The same ordered source-rig candidates and their archive owner.</returns>
+    internal static ArchiveSourceRigCatalog Open(
+        ArchiveAssetBackend root,
+        Func<string, bool> isCandidateEntryName,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(isCandidateEntryName);
         var owned = new List<ArchiveAssetBackend> { root };
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var candidates = new List<ArchiveSourceRigCandidate>();
             var pending = new Queue<ArchiveAssetBackend>();
             pending.Enqueue(root);
@@ -120,8 +136,7 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
                         candidates.Add(new ArchiveSourceRigCandidate(source, source.DisplayName));
                     }
 
-                    // Keep legacy admission: this catalog does not yet own failed-admission retirement prerequisites.
-                    var nested = backend.TryOpenNested(entry, CancellationToken.None);
+                    var nested = backend.TryOpenNested(entry, cancellationToken);
                     if (nested == null)
                     {
                         continue;
@@ -138,11 +153,24 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
                 .ToArray();
             return new ArchiveSourceRigCatalog(owned, ordered);
         }
-        catch
+        catch (Exception failure)
         {
-            DisposeBackends(owned);
+            RetireFailedDiscovery(failure, owned);
             throw;
         }
+    }
+
+    /// <summary>Retains failed admission before returned children and parents without replacing the original error.</summary>
+    /// <param name="failure">The original discovery or nested-admission failure.</param>
+    /// <param name="owned">Archives registered in discovery order before the failure.</param>
+    private static void RetireFailedDiscovery(Exception failure, List<ArchiveAssetBackend> owned)
+    {
+        var resources = new IAsyncDisposable[owned.Count];
+        for (var index = 0; index < owned.Count; index++)
+        {
+            resources[index] = new ExploreArchiveOwner(owned[owned.Count - index - 1].FileSystem);
+        }
+        AssetInputRetirement.RetireFailedAdmission(failure, resources, nameof(ArchiveSourceRigCatalog));
     }
 
     private static void DisposeBackends(List<ArchiveAssetBackend> backends)

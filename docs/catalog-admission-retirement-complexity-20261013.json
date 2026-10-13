@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-10-13",
+  "status": "Source-bound analytical inventory of the qualified scoped successor; earlier candidate evidence retained separately. Costs are analytical, not benchmarked.",
+  "baseCommit": "1ee5ac27c37c381dfbae2f285b0d03bd529f614f",
+  "sharedPin": "8e7fe705633ae390a5d8cc657ba3fdddcb800bf8",
+  "scope": "Exactly eight changed/added production callables across four runtime files and eleven authored test callables/accessors. Unchanged disposal, leases, snapshots and parsers are delegated, not inventoried as changes. Signatures normalize formatting whitespace. Anonymous callbacks are charged to their enclosing callable.",
+  "sources": {
+    "animation": {
+      "path": "src/NeversoftMultitool/Core/Formats/Animation/ArchiveAnimationCatalog.cs",
+      "sha256": "e0ac0dd0d33c491ddd678053bf00df47389068bfc0cf70fc124d6fb48ebfc4a0"
+    },
+    "rig": {
+      "path": "src/NeversoftMultitool/Core/Formats/Animation/ArchiveSourceRigCatalog.cs",
+      "sha256": "89ab040e725740d9b25bb4dd88e701b0b55500ef48cc7b411ad6f7fbf514b70e"
+    },
+    "script": {
+      "path": "src/NeversoftMultitool/Core/Formats/Script/ScriptArchiveCatalog.cs",
+      "sha256": "2176a45b00ffe06c0b684b4adbc5f59062c61b70b8f900b17df5e3b9773bf94a"
+    },
+    "retirement": {
+      "path": "src/NeversoftMultitool/Core/Formats/AssetInputRetirement.cs",
+      "sha256": "48d65a8b2b24a5bffc50302671c53db89f5e0d5a8341aac0506570d0b99e316b"
+    },
+    "tests": {
+      "path": "tests/NeversoftMultitool.Tests/Core/Formats/Archives/CatalogAdmissionRetirementTests.cs",
+      "sha256": "e2b903097108236a9344cefa1430e994ffad097446bb04ec8660b957809b8ff3"
+    }
+  },
+  "variables": {
+    "a": "Successfully registered archives including root; also reversed owner-array length.",
+    "e": "Entries visited before completion or failure.",
+    "c": "Candidates/probes produced before completion or failure.",
+    "L": "Direct catalog name/path/display-string storage and work, excluding delegated discovery/format operations.",
+    "h": "Maximum compared display-name length for the two existing ordinal sort comparers.",
+    "Troot,Sroot,Droot": "Time, additional managed space and live temporary disk of the unchanged physical root opener.",
+    "Tscan,Sscan,Dscan": "Delegated discovery/predicate/classification/nested admission total time, peak additional managed state and peak temporary disk. Includes repeated scans and format decoding; not assumed constant.",
+    "U": "Underlying archive buffers, metadata, indexes, source objects and lazy caches. Reference wrappers retain rather than remove this state.",
+    "q,r": "Exception graph/link/marker-list work and selected retirement resources; expected reference-set/dictionary costs, underlying disposal separate.",
+    "Tcleanup,Scleanup": "Cleanup work/additional state until completion or first failure. Scheduling, filesystem and lock latency are not bounded by operation count.",
+    "k": "Diagnostic prefix length; current class-name prefixes are fixed, key concatenation O(k).",
+    "n,b": "Tiny encoded JAR fixture extent and Shared 64 KiB pooled staging; observing stream also has fixed 17-byte scratch.",
+    "Dpending": "Existing partial/full snapshots and other external resources held by failed admission until retirement succeeds."
+  },
+  "costModels": {
+    "animationDiscovery": {
+      "time": "O(a + e + c + L + Tscan + q + r). Tscan includes root opening and AnimationDiscovery.FindInArchive. Failure projects markers; reverse ownership freezes in O(a) on either outcome.",
+      "auxiliaryManagedSpace": "O(a + c + L + Sscan + q + r) peak bookkeeping/discovery/failure projection, plus underlying retained U. No new payload-sized cache.",
+      "retainedManagedSpace": "Success retains O(a + c + L) catalog/source metadata plus U. Failure retains O(a + q + r) retry bookkeeping plus unfinished resource state.",
+      "externalDisk": "Delegated Dscan or retained Dpending; no additional payload write beyond existing nested admission."
+    },
+    "rootForwarder": {
+      "time": "Validation plus Troot and sortedDiscovery; physical root opening/parsing remains delegated.",
+      "auxiliaryManagedSpace": "O(1) forwarding state plus Sroot and sortedDiscovery. Existing diagnostics may copy path text.",
+      "externalDisk": "Droot plus sortedDiscovery; extracting the overload adds no snapshot or separate source owner."
+    },
+    "sortedDiscovery": {
+      "time": "O(a + e + L + Tscan + c log(c + 1) * h), plus reverseProjection on failure. Existing display sorting and exact candidate policy are unchanged.",
+      "auxiliaryManagedSpace": "O(a + c + L + Sscan), plus O(a + q + r + Scleanup) on failure. Queue, candidates, sorting arrays and strings are not constant space; retained U is additional.",
+      "retainedManagedSpace": "Success retains O(a + c + L) metadata plus U. Failure can retain O(a + q + r) retry bookkeeping plus unfinished resources.",
+      "externalDisk": "Delegated Dscan or retained Dpending; no new payload array/capture/cache in this delta."
+    },
+    "reverseProjection": {
+      "time": "O(a) adapter construction plus failedRetirement; one reverse visit per registered archive.",
+      "auxiliaryManagedSpace": "O(a) adapters/array plus failedRetirement. MediaInputOwner copies the resource references.",
+      "externalDisk": "None newly created; existing Dpending remains reachable until cleanup succeeds."
+    },
+    "failedRetirement": {
+      "time": "O(a + q + r + k), plus Tcleanup only without an already pending admission prerequisite. Constant scheduling setup can queue one default-scheduler task; wait duration is not constant.",
+      "auxiliaryManagedSpace": "O(a + q + r + k + Scleanup) owner/traversal state. Joining pending and source owners adds constant wrapper state, not payload copies.",
+      "retainedManagedSpace": "O(a + q + r + k) retry bookkeeping and the original exception, plus unfinished underlying resources. Existing MediaInputOwner records completed stages.",
+      "externalDisk": "No capture or output; existing Dpending is released by completed cleanup or retained for explicit retry."
+    },
+    "captureFixture": {
+      "time": "O(n + q + r + Tcleanup), including fixture ZIP construction. Injected cancellation/read failure stops stream delivery at 17/37-to-53 bytes; setup and platform snapshot work are not assumed constant.",
+      "auxiliaryManagedSpace": "O(n + b + q + r + Scleanup), including intentional full fixture arrays, fixed fragment scratch and capture staging.",
+      "externalDisk": "Up to O(n) capture scratch; explicit retries/finally cleanup retire it. No output media."
+    },
+    "orderedFixture": {
+      "time": "Fixed archive/exception graph and fixed count of delegated discovery/cleanup attempts; at most three observed resources, no payload parsing.",
+      "auxiliaryManagedSpace": "O(1) for these fixed fixtures, release-order observations and Shared owner chain.",
+      "externalDisk": "None; injected archives hold no external handles."
+    },
+    "contextFixture": {
+      "time": "Fixed discovery/cleanup plus scheduling delay. One background worker; independent ten-second completion wait bounds the test, not production throughput.",
+      "auxiliaryManagedSpace": "O(1) fixture/task/context state and one worker thread with runtime stack; no payload or corpus.",
+      "externalDisk": "None. Timeout bounds a deliberate nonpumping regression; no external fixture handles can remain."
+    },
+    "testOwnerFactory": {
+      "time": "O(1) for fixed route strings.",
+      "auxiliaryManagedSpace": "O(1) catalog/delegate; retains the supplied root reference.",
+      "externalDisk": "None."
+    },
+    "testDiscoveryWrapper": {
+      "time": "O(1) wrapper plus delegated discovery and cleanup.",
+      "auxiliaryManagedSpace": "O(1) wrapper/async state plus delegated catalog and failure-owner state.",
+      "externalDisk": "Delegated admission/retirement only."
+    },
+    "testDrain": {
+      "time": "At most three Tcleanup attempts; no production retry loop or latency bound.",
+      "auxiliaryManagedSpace": "O(1) wrapper plus delegated cleanup state.",
+      "externalDisk": "Existing pending resources only; successful retirement releases them."
+    },
+    "constant": {
+      "time": "O(1) source-level operations; atomic contention latency is not measured.",
+      "auxiliaryManagedSpace": "O(1); no per-call payload allocation.",
+      "externalDisk": "None."
+    },
+    "retirementBridge": {
+      "time": "One delegated Tcleanup attempt plus O(1) await setup; scheduling/wait latency is not bounded by this operation count.",
+      "auxiliaryManagedSpace": "O(1) async wrapper state plus Scleanup; borrows the existing retry owner without copying its resources.",
+      "externalDisk": "No new external resources; underlying cleanup releases existing pending resources or retains them on failure."
+    }
+  },
+  "productionCallables": [
+    {
+      "source": "animation",
+      "type": "ArchiveAnimationCatalog",
+      "signature": "private void Discover(string archivePath, int? skeletonBoneCount, bool includePsxAnimationBanks, AssetSource? targetCharacterSource, CancellationToken cancellationToken)",
+      "line": 121,
+      "cost": "animationDiscovery",
+      "detail": "Registers returned children before further work. Finally freezes reversed archive adapters, prepending failed-admission prerequisites when present. Catalog and original exception expose the same complete owner; scan failure does not synchronously retire it."
+    },
+    {
+      "source": "rig",
+      "type": "ArchiveSourceRigCatalog",
+      "signature": "public static ArchiveSourceRigCatalog Open(string archivePath, Func<string, bool> isCandidateEntryName, CancellationToken cancellationToken = default)",
+      "line": 89,
+      "cost": "rootForwarder",
+      "detail": "Validates and opens the physical root using the unchanged opener, then transfers it to the new owned-root overload. Public signature and candidate policy are unchanged."
+    },
+    {
+      "source": "rig",
+      "type": "ArchiveSourceRigCatalog",
+      "signature": "internal static ArchiveSourceRigCatalog Open(ArchiveAssetBackend root, Func<string, bool> isCandidateEntryName, CancellationToken cancellationToken = default)",
+      "line": 109,
+      "cost": "sortedDiscovery",
+      "detail": "Extracted owned-root traversal and deterministic test seam. Predicate work remains caller-supplied. Token forwarding adds constant overhead per nested call; format-specific admission costs and limits remain."
+    },
+    {
+      "source": "rig",
+      "type": "ArchiveSourceRigCatalog",
+      "signature": "private static void RetireFailedDiscovery(Exception failure, List<ArchiveAssetBackend> owned)",
+      "line": 166,
+      "cost": "reverseProjection",
+      "detail": "One reversed adapter array over FileSystem properties; delegates marker/retry/context policy to AssetInputRetirement."
+    },
+    {
+      "source": "script",
+      "type": "ScriptArchiveCatalog",
+      "signature": "internal static ScriptArchiveCatalog Open(IArchiveFileSystem root, CancellationToken cancellationToken = default)",
+      "line": 73,
+      "cost": "sortedDiscovery",
+      "detail": "Existing traversal preserves classification, display ordering and child registration. Failures retain admission prerequisites before returned filesystems. Token forwarding introduces no payload cache."
+    },
+    {
+      "source": "script",
+      "type": "ScriptArchiveCatalog",
+      "signature": "private static void RetireFailedDiscovery(Exception failure, List<IArchiveFileSystem> owned)",
+      "line": 131,
+      "cost": "reverseProjection",
+      "detail": "One reversed filesystem adapter array and the common failed-retirement policy."
+    },
+    {
+      "source": "retirement",
+      "type": "AssetInputRetirement",
+      "signature": "internal static void RetireFailedAdmission(Exception error, IAsyncDisposable[] resources, string diagnosticPrefix)",
+      "line": 43,
+      "cost": "failedRetirement",
+      "detail": "Accepts already ordered resources and projects known exception markers under the caller cache key. Pending admission defers cleanup; otherwise one synchronous attempt runs, on the default scheduler only when required. Cleanup failure retains the original exception and unfinished owner. Each synchronous branch now waits on the private awaited Task bridge, consuming the fresh ValueTask once."
+    },
+    {
+      "source": "retirement",
+      "type": "AssetInputRetirement",
+      "signature": "private static async Task RetireOwnerAsync(MediaInputOwner owner)",
+      "cost": "retirementBridge",
+      "detail": "One new retirement attempt awaits DisposeAsync().ConfigureAwait(false), preserving failure identity and retaining the existing owner for retry. No new owner, payload or retry loop.",
+      "line": 75
+    }
+  ],
+  "testCallables": [
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "public async Task ActualNestedCaptureRetainsCursorBeforeParent(string route, bool cancel)",
+      "line": 34,
+      "cost": "captureFixture",
+      "detail": "Six declared cases. Existing real JAR fixture/17-byte observing stream checks original failure/token identity and cursor-before-parent retirement through failed and successful retries."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "public async Task MarkedAdmissionPrecedesReturnedChildrenAndRoot(string route)",
+      "line": 96,
+      "cost": "orderedFixture",
+      "detail": "Three declared cases. Three observed resources and two deliberate cleanup failures establish prerequisite-before-child-before-root order and idempotent completed stages."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "public async Task ImmediateCleanupFailurePreservesOriginalAndRetryOwner(string route)",
+      "line": 143,
+      "cost": "orderedFixture",
+      "detail": "Two declared cases. One unmarked discovery failure and one failed root close preserve the original error and retain its explicit cleanup retry."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "public async Task SynchronousFailedDiscoveryDoesNotRequireContextPumping(string route)",
+      "line": 176,
+      "cost": "contextFixture",
+      "detail": "Two declared cases. One background worker installs a nonpumping context and reports completion independently. The ten-second wait bounds observation, not production latency; fixtures hold no external handles."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "private static ArchiveAnimationCatalog? CreateAnimationCatalog(string route, IArchiveFileSystem root)",
+      "line": 218,
+      "cost": "testOwnerFactory",
+      "detail": "Optional catalog/opener closure retaining the supplied root; no discovery, archive reads or copies here."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "private static async Task<Exception> CaptureFailureAsync(string route, IArchiveFileSystem root, ArchiveAnimationCatalog? animation, CancellationToken cancellationToken)",
+      "line": 227,
+      "cost": "testDiscoveryWrapper",
+      "detail": "Constant route/exception wrapper around one real discovery. Synchronous using scopes retire an unexpectedly successful catalog. Failure retains the production cleanup owner. Invalid injected routes now throw InvalidOperationException; normal fixture routes are unchanged."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "private static IDisposable OpenSynchronousCatalog(string route, IArchiveFileSystem root, CancellationToken cancellationToken)",
+      "line": 255,
+      "cost": "testDiscoveryWrapper",
+      "detail": "Constant route selection; rig adds the existing borrowed-backend wrapper. Same root transfers to production without replacing admission/ownership."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "private static async Task RetireOwnerAsync(IAsyncDisposable owner)",
+      "cost": "retirementBridge",
+      "detail": "Failure assertions await one fresh cleanup attempt through this Task bridge, consuming the returned ValueTask exactly once. The same production retry owner remains observable.",
+      "line": 268
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests",
+      "signature": "private static async Task DrainAsync(IAsyncDisposable? owner)",
+      "line": 273,
+      "cost": "testDrain",
+      "detail": "At most three attempts consume the two intentional fixture failures even after an assertion fails. Persistent/unexpected errors escape; no production retry policy is introduced."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests.NonPumpingContext",
+      "signature": "internal int Posts => _posts",
+      "line": 294,
+      "cost": "constant",
+      "detail": "Expression-bodied getter of the fixed counter; no allocation or payload."
+    },
+    {
+      "source": "tests",
+      "type": "CatalogAdmissionRetirementTests.NonPumpingContext",
+      "signature": "public override void Post(SendOrPostCallback d, object? state)",
+      "line": 297,
+      "cost": "constant",
+      "detail": "One atomic counter increment. Does not invoke or retain callback/state, exposing captured continuations rather than pumping them."
+    }
+  ],
+  "validation": {
+    "state": "qualified scoped successor",
+    "definedNewCases": 13,
+    "executedCases": 64,
+    "evidenceDirectory": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\nmt-catalog-retirement-20261013",
+    "sourceManifest": "source-successor.json",
+    "commands": "commands-successor.json",
+    "runner": "qualify.ps1",
+    "note": "All successor phases are terminal. The focused cohort passed 64 cases, including all 13 new cases; one existing explicit private-corpus case was not run. Complete portable and Windows logs have no scoped diagnostics and no new diagnostic identities versus the initial candidate. Native/broad corpus acceptance remains separate.",
+    "resolvedSourceDiagnostics": [
+      {
+        "diagnostic": "S5034",
+        "change": "Runtime and failing-disposal assertion call sites now use private awaited Task bridges; each fresh ValueTask is consumed once."
+      },
+      {
+        "diagnostic": "CA1859",
+        "change": "The two RetireFailedDiscovery projections take their concrete List types, matching sole callers."
+      },
+      {
+        "diagnostic": "S3928",
+        "change": "CaptureFailureAsync invalid test-route lambda throws InvalidOperationException rather than naming a parameter outside the lambda scope."
+      }
+    ],
+    "earlierCandidates": [
+      {
+        "label": "initial applied patch",
+        "sourceManifest": "source.json",
+        "sourceManifestSha256": "d3c6e13d5294a53d1dff2dba448cf8aafb50eaae9ebee1e605fb734d9177b8b4",
+        "commands": "commands.json",
+        "portable": {
+          "warnings": 926,
+          "errors": 0,
+          "elapsed": "00:04:49.93",
+          "log": "portable.log"
+        },
+        "tests": {
+          "passed": 64,
+          "failed": 0,
+          "notRun": 1,
+          "reportSummary": {
+            "tests": 65,
+            "passed": 64,
+            "failed": 0,
+            "pending": 1,
+            "skipped": 0,
+            "other": 0,
+            "suites": 1,
+            "start": 1791928540446,
+            "stop": 1791928541218
+          },
+          "newCasesPassed": 13,
+          "notRunTests": [
+            "NeversoftMultitool.Tests.Core.Formats.Animation.ArchiveSourceRigCatalogTests.RealThawGcCompoundArchive_RigMapsAfterCatalogDisposal"
+          ],
+          "notRunReason": "Not run (due to explicit test filtering)",
+          "report": "tests.json",
+          "log": "tests.log"
+        },
+        "windows": {
+          "warnings": 314,
+          "errors": 0,
+          "elapsed": "00:04:26.57",
+          "log": "windows.log"
+        },
+        "interpretation": "Initial candidate completed with five introduced diagnostic identities. All thirteen new cases passed; one existing explicit private-corpus case was not run. This is earlier-source evidence, not successor qualification."
+      }
+    ],
+    "receipt": "qualification-successor.json",
+    "successor": {
+      "portable": {
+        "warnings": 921,
+        "errors": 0,
+        "elapsed": "00:05:06.43"
+      },
+      "windows": {
+        "warnings": 311,
+        "errors": 0,
+        "elapsed": "00:04:12.99"
+      },
+      "tests": {
+        "summary": {
+          "tests": 65,
+          "passed": 64,
+          "failed": 0,
+          "pending": 1,
+          "skipped": 0,
+          "other": 0,
+          "suites": 1,
+          "start": 1791929193502,
+          "stop": 1791929194397
+        },
+        "observedStatuses": {
+          "passed": 64,
+          "pending": 1
+        },
+        "notPassed": [
+          {
+            "name": "NeversoftMultitool.Tests.Core.Formats.Animation.ArchiveSourceRigCatalogTests.RealThawGcCompoundArchive_RigMapsAfterCatalogDisposal",
+            "status": "pending"
+          }
+        ],
+        "definedNewCases": 13,
+        "newCasesPassed": 13,
+        "allNewCasesPresentAndPassed": true,
+        "newCaseMethods": {
+          "ActualNestedCaptureRetainsCursorBeforeParent": 6,
+          "MarkedAdmissionPrecedesReturnedChildrenAndRoot": 3,
+          "SynchronousFailedDiscoveryDoesNotRequireContextPumping": 2,
+          "ImmediateCleanupFailurePreservesOriginalAndRetryOwner": 2
+        }
+      },
+      "scopedDiagnostics": [],
+      "newDiagnosticIdentities": [],
+      "comparisonScope": "Entire portable and Windows logs, including source, project and restore diagnostics; shifted line/column ignored.",
+      "sourceHashesMatchReceipt": true,
+      "sharedGitlink": "8e7fe705633ae390a5d8cc657ba3fdddcb800bf8",
+      "sharedCheckout": "8e7fe705633ae390a5d8cc657ba3fdddcb800bf8",
+      "payloadIdentityReceipt": "qualification-successor.json payloads; hashes captured after all phases terminated, including the actual test-copy application and Shared runtime assemblies."
+    }
+  },
+  "limits": [
+    "Analytical inventory, not benchmark measurements. Exact file hashes match source-successor.json and the completed qualification-successor.json receipt. Qualification is scoped to the reported builds/tests.",
+    "Only failed-discovery ownership and three nested token forwards change. Public API, candidate ordering, parser semantics and capture limits remain unchanged.",
+    "CUT, NDS ROM and SDAT extraction retain Initialize(CancellationToken.None). Nested non-JAR parsers and ZIP metadata walks keep their existing cancellation boundaries.",
+    "Successful sync source-rig/script disposal still sets disposed before reverse child cleanup. Failure during that disposal gains no new retry guarantee; this increment concerns failed discovery/admission only.",
+    "Callers must retain and explicitly retire/retry published failure owners. No abandoned-owner collector, unbounded automatic retry or duplicate lifetime framework is introduced.",
+    "The internal source-rig owned-root overload supplies ownership transfer/testing like the existing Script overload; argument rejection before ownership admission is not a new cleanup protocol.",
+    "Native UI, broad corpus coverage, parser preemption, benchmarks and overall application acceptance remain outside this evidence."
+  ]
+}

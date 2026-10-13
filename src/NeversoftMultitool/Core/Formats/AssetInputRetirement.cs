@@ -1,11 +1,15 @@
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats;
 
 /// <summary>Projects known failed input markers into existing ordered, retryable resource ownership.</summary>
 internal static class AssetInputRetirement
 {
+    private static readonly IReadOnlyList<IReadOnlyList<string>> AdmissionRetirementStages =
+        [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
+
     /// <summary>Retains marked input prerequisites without disposing them or replacing their original failure.</summary>
     /// <param name="error">The completed failure whose known markers identify resources requiring retirement.</param>
     /// <param name="cacheKey">The caller's existing Data key for one cached projected owner.</param>
@@ -27,4 +31,47 @@ internal static class AssetInputRetirement
         IReadOnlyList<IReadOnlyList<string>> ownerStages, IReadOnlyList<string> preparationKeys)
         => MediaInputRetirement.GetRetirement(error, cacheKey, ownerStages, preparationKeys,
             static resource => new ExploreArchiveOwner(resource));
+
+    /// <summary>Retains failed admission ahead of its source owners, preserving the original error and cleanup retry.</summary>
+    /// <param name="error">The original admission or discovery failure whose markers have finished publishing.</param>
+    /// <param name="resources">Owned resources already ordered from dependent children to their parents.</param>
+    /// <param name="diagnosticPrefix">The caller's stable prefix for cached admission retirement and secondary cleanup keys.</param>
+    /// <remarks>Marked admission has already attempted cleanup and is retained for explicit retry. Unmarked
+    /// failures retire resources synchronously; unsuccessful cleanup is attached to the original error.
+    /// Context-bound callers run only retirement on the default scheduler so Shared's yielded continuation
+    /// can complete without pumping the blocked caller. Successful releases remain recorded by MediaInputOwner.</remarks>
+    internal static void RetireFailedAdmission(Exception error, IAsyncDisposable[] resources, string diagnosticPrefix)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentException.ThrowIfNullOrWhiteSpace(diagnosticPrefix);
+        var inputs = new MediaInputOwner(resources);
+        var pending = GetRetirement(error, diagnosticPrefix + ".AdmissionRetirement", AdmissionRetirementStages, []);
+        if (pending is not null)
+        {
+            error.Data[StreamingMediaProcess.RetirementDataKey] = new MediaInputOwner(pending, inputs);
+            return;
+        }
+        try
+        {
+            if (SynchronizationContext.Current is null && TaskScheduler.Current == TaskScheduler.Default)
+            {
+                RetireOwnerAsync(inputs).GetAwaiter().GetResult();
+            }
+            else
+            {
+                Task.Run(() => RetireOwnerAsync(inputs)).GetAwaiter().GetResult();
+            }
+        }
+        catch (Exception cleanup)
+        {
+            error.Data[diagnosticPrefix + ".DiscoveryCleanupFailure"] = cleanup;
+            error.Data[StreamingMediaProcess.RetirementDataKey] = inputs;
+        }
+    }
+
+    /// <summary>Awaits one fresh retirement attempt without consuming its ValueTask more than once.</summary>
+    /// <param name="owner">The same ordered owner retained when cleanup fails.</param>
+    /// <returns>Completion of this attempt; unfinished prerequisites remain available for retry.</returns>
+    private static async Task RetireOwnerAsync(MediaInputOwner owner)
+        => await owner.DisposeAsync().ConfigureAwait(false);
 }

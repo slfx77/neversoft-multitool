@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using NeversoftMultitool.Core.Formats.Archives;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Processes;
 
 namespace NeversoftMultitool.Core.Formats.Animation;
 
@@ -10,6 +11,9 @@ namespace NeversoftMultitool.Core.Formats.Animation;
 /// </summary>
 internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
 {
+    private static readonly IReadOnlyList<IReadOnlyList<string>> AdmissionRetirementStages =
+        [[StreamingMediaProcess.RetirementDataKey], ["SeekableInputSnapshot.InputRetirement"]];
+
     private readonly Lock _lifetimeLock = new();
     private readonly Func<string, ArchiveAssetBackend?> _openArchive;
     private IReadOnlyList<AnimationProbe> _probes = [];
@@ -118,6 +122,7 @@ internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
         AssetSource? targetCharacterSource, CancellationToken cancellationToken)
     {
         var owned = new List<ArchiveAssetBackend>();
+        Exception? discoveryFailure = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -136,8 +141,7 @@ internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
                 foreach (var entry in backend.Entries)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    // Keep legacy admission: this catalog does not yet own failed-admission retirement prerequisites.
-                    var nested = backend.TryOpenNested(entry, CancellationToken.None);
+                    var nested = backend.TryOpenNested(entry, cancellationToken);
                     if (nested is null) { continue; }
                     owned.Add(nested);
                     pending.Enqueue(nested);
@@ -149,6 +153,11 @@ internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
                 _probes = probes.AsReadOnly();
             }
         }
+        catch (Exception failure)
+        {
+            discoveryFailure = failure;
+            throw;
+        }
         finally
         {
             // Every child was registered before another cancellation/failure could escape.
@@ -158,7 +167,20 @@ internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
             {
                 resources[index] = new ExploreArchiveOwner(owned[owned.Count - index - 1].FileSystem);
             }
-            lock (_lifetimeLock) { _inputs = new MediaInputOwner(resources); }
+            var inputs = new MediaInputOwner(resources);
+            if (discoveryFailure is not null)
+            {
+                var pending = AssetInputRetirement.GetRetirement(discoveryFailure,
+                    "ArchiveAnimationCatalog.AdmissionRetirement", AdmissionRetirementStages, []);
+                if (pending is not null)
+                {
+                    // A child that never published may still own its parent's member cursor.
+                    // Both the catalog and the failure expose this same ordered retry owner.
+                    inputs = new MediaInputOwner(pending, inputs);
+                    discoveryFailure.Data[StreamingMediaProcess.RetirementDataKey] = inputs;
+                }
+            }
+            lock (_lifetimeLock) { _inputs = inputs; }
         }
     }
 
