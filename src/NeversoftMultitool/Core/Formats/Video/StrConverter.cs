@@ -212,7 +212,7 @@ public static class StrConverter
     /// <param name="scratchDirectory">The exclusively owned conversion scratch directory.</param>
     /// <param name="cancellationToken">Cancels source scans, sector decoding and output writes between bounded blocks.</param>
     /// <returns>The first decoded channel's WAV, or null when audio is absent or cannot be decoded.</returns>
-    /// <remarks>Valid sectored XA uses bounded buffers. The legacy malformed-subheader raw fallback still materializes audio.</remarks>
+    /// <remarks>Both sectored XA and the legacy malformed-subheader raw fallback use bounded buffers.</remarks>
     internal static string? PrepareAudio(StrStreamReader reader, string scratchDirectory, CancellationToken cancellationToken)
     {
         var channels = new Dictionary<int, (long Sectors, byte Coding)>();
@@ -243,7 +243,8 @@ public static class StrConverter
         if (!validSubheaders)
         {
             // Preserve the existing malformed/raw fallback and its scratch side effects. It never supplies muxed audio.
-            XaDecoder.ConvertToWav(reader.ExtractAudioSectors(cancellationToken), ScratchAudioStem, scratchDirectory);
+            StrRawAudioFallback.Prepare(reader, channels.Values.Sum(info => info.Sectors),
+                Path.Combine(scratchDirectory, ScratchAudioStem + ".wav"), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return null;
         }
