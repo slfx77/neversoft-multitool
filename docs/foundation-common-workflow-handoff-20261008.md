@@ -29,9 +29,11 @@ test-only analyzer corrections; changed files have no diagnostics. Native
 interaction and corpus acceptance remain open. Details and remaining limitations:
 [application-codec waveform identity](codec-waveform-identity-20261013.md).
 
-Next concrete implementation: remove the existing XA group's repeated scratch-array
-allocations while preserving the common kernel's arithmetic and output. Advanced
-Shared fidelity, deferred native acceptance and all program obligations remain active.
+The XA scratch successor now removes the existing group's repeated managed scratch
+allocations while preserving exact PCM and predictor-history hashes in mono/stereo.
+See [allocation evidence and scope](xa-kernel-allocation-20261013.md). The existing
+Shared pin and all playback/conversion owners remain unchanged. Advanced Shared
+fidelity, deferred native acceptance and all program obligations remain active.
 
 ## Historical common implementation checkpoint — October 12
 
