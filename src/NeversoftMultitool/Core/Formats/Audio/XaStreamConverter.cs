@@ -4,7 +4,7 @@ using Slfx77.Multitool.Media.Files;
 
 namespace NeversoftMultitool.Core.Formats.Audio;
 
-/// <summary>Streams standalone XA through the existing decoder, preserving its complete-input format discriminator.</summary>
+/// <summary>Streams XA conversion and selected-channel preparation through the existing complete-input discriminator.</summary>
 internal static class XaStreamConverter
 {
     /// <summary>Admits the complete borrowed range and publishes ascending XA channels or the original raw fallback.</summary>
@@ -66,6 +66,41 @@ internal static class XaStreamConverter
         }
     }
 
+    /// <summary>Publishes one selected sectored-XA channel using the existing bounded decoder and stage owner.</summary>
+    /// <param name="input">The borrowed readable, seekable zero-based input supplied by AudioSourceInput.</param>
+    /// <param name="protectedSourcePath">The original physical input protected from output replacement.</param>
+    /// <param name="stem">The existing selected-channel output stem.</param>
+    /// <param name="channelNumber">The exact integer channel identity; values outside a byte cannot match.</param>
+    /// <param name="outputDir">The caller-owned preview directory.</param>
+    /// <param name="cancellationToken">Cancels header admission, bounded decoding and final publication.</param>
+    /// <returns>The completed WAV path, or null for raw, malformed or absent-channel input.</returns>
+    /// <exception cref="OperationCanceledException">The original request is canceled.</exception>
+    /// <exception cref="ArgumentException">The existing PCM16 payload limit is exceeded.</exception>
+    /// <exception cref="Exception">Source access, output publication or retained retirement fails.</exception>
+    /// <remarks>Unlike whole-file conversion, the legacy channel extractor does not normalize output failures.
+    /// The completed WAV remains owned by the caller's preview directory and must outlive playback.</remarks>
+    internal static string? ExtractChannelToWav(Stream input, string? protectedSourcePath, string stem,
+        int channelNumber, string outputDir, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var length = input.Length;
+        var channels = ReadChannels(input, length, cancellationToken);
+        if (channels is null || channelNumber is < byte.MinValue or > byte.MaxValue
+            || !channels.TryGetValue((byte)channelNumber, out var description))
+        {
+            return null;
+        }
+
+        var channel = (byte)channelNumber;
+        var stereo = (description.Coding & 0x01) != 0;
+        var rate = (description.Coding & 0x04) != 0 ? 18900 : 37800;
+        var samples = checked(description.Sectors * XaDecoder.SamplesPerSector);
+        var destination = Path.Combine(outputDir, $"{stem}_ch{channelNumber:D2}.wav");
+        WriteWave(destination, protectedSourcePath, rate, stereo ? 2 : 1, samples,
+            output => WriteChannel(input, length, output, channel, stereo, cancellationToken), cancellationToken);
+        return destination;
+    }
+
     /// <summary>Reads every repeated subheader before accepting the original sectored-XA interpretation.</summary>
     /// <param name="input">The borrowed zero-based seekable input.</param>
     /// <param name="length">Its complete admitted extent.</param>
@@ -73,7 +108,7 @@ internal static class XaStreamConverter
     /// <returns>Per-channel counts and first coding bytes, or null for the existing raw/unrecognized fallback.</returns>
     /// <exception cref="IOException">An original header cannot be read.</exception>
     /// <exception cref="OperationCanceledException">The request is canceled.</exception>
-    private static Dictionary<byte, (long Sectors, byte Coding)>? ReadChannels(Stream input, long length,
+    internal static Dictionary<byte, (long Sectors, byte Coding)>? ReadChannels(Stream input, long length,
         CancellationToken cancellationToken)
     {
         if (length < XaDecoder.SubheaderSize || length % XaDecoder.SectorSize != 0)

@@ -23,12 +23,19 @@ decoder's fixed-size working allocations. Raw input uses one 128-byte group.
 Forward-only inputs require an O(N) Shared disk snapshot; seekable sources borrow
 their remaining range. Existing per-output PCM byte limits remain.
 
-This completes streaming for standalone conversion only. XA discovery, channel
-preview and legacy public byte-array/physical conversion overloads remain
-buffered. Per-group decoder allocations remain. No codec mathematics, formats,
+Source-backed discovery now obtains durations and channel rows in one scan.
+Seekable metadata reads only repeated subheaders; forward-only input uses the
+existing disk snapshot. Parent and selected-channel previews also use bounded
+conversion, retaining the flat/ch00 parent policy and exact child channel names.
+The GUI retains its source lease through metadata publication, preparation and
+any failed input retirement. Existing cancellation and stale-row guards remain.
+
+Previews still finish writing a WAV before native playback starts. Direct XA
+BYOC playback, legacy public byte-array/physical conversion buffering and
+per-group decoder allocations remain outstanding. No codec mathematics, formats,
 dependencies, CLI options or serialized result fields changed.
 
-## Verification
+## Standalone conversion verification
 
 The focused checks compare complete WAV bytes with the unchanged byte-array
 decoder and independently inspect format/sample extents and predictor carry.
@@ -53,3 +60,34 @@ Final build and test results are recorded in canonical Shared's
 `docs/validation/nmt-xa-streaming-20261013.json`. Native GUI interaction and
 private-corpus acceptance remain separate; this is not release validation of a
 clean checkout. Unrelated inherited application changes and staging are preserved.
+
+## Discovery and selected-channel preview
+
+The successor adds portable `XaExtractor.ProbeSource` and source-backed
+`ExtractChannelToWav` APIs. Both reuse the converter's complete-input admission
+and the existing `AudioSourceInput` owner. Channel metadata remains bounded to
+256 identities. Fixed-width metadata fields reject overflow explicitly.
+
+A seekable metadata scan costs O(S) header reads and O(C) metadata; selected
+preview costs O(S + G) with the same fixed sector/PCM buffers as conversion.
+Forward-only sources additionally use O(N) temporary disk. Each completed WAV
+uses O(P) disk for P output bytes; playback preparation latency is still the
+complete selected decode. The native session and independent waveform cursor
+adopt the completed WAV through the existing Windows-first path.
+
+The frozen successor passes the Release Full locked portable/test build
+(921 warnings, zero errors, 257.21 seconds) and Windows 19041 build
+(414 warnings, zero errors, 256.10 seconds). None of the seven changed source/test
+files reports diagnostics. These are affected builds, not evidence that all
+historical analyzer findings have disappeared.
+
+All 73 executed cases pass, including 21 new metadata/selected-preview cases;
+one existing explicit corpus case was not run. The first test invocation rejected
+an output filename containing a path before executing tests; the corrected
+invocation produced the passing receipt. Focused WinUI ownership review found no
+introduced issue. The final source/payload receipt is canonical Shared's
+`docs/validation/nmt-xa-preview-20261013.json`.
+
+Native interaction remains pending under the separate Bethesda session's desktop
+reservation. This does not qualify direct XA decoded-sample playback or release
+readiness.

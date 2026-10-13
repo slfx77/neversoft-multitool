@@ -773,7 +773,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
     /// <summary>
     ///     Duration probes can walk or read an entire stream, so they run only
-    ///     after the rows are visible. XA reuses that one byte read to discover
+    ///     after the rows are visible. XA reuses one bounded metadata scan for
     ///     interleaved channel children and expandability as well.
     /// </summary>
     private void StartAudioMetadataProbe()
@@ -826,7 +826,7 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
 
                     try
                     {
-                        byte[]? data = null;
+                        XaSourceMetadata? xaMetadata = null;
                         double? duration;
                         if (entry.AudioFormat == "WAV")
                         {
@@ -874,6 +874,11 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         {
                             duration = LatePlatformAudio.ProbeSource(entry.Source, token)?.DurationSeconds;
                         }
+                        else if (entry.AudioFormat == "XA")
+                        {
+                            xaMetadata = XaExtractor.ProbeSource(entry.Source, token);
+                            duration = xaMetadata.DurationSeconds;
+                        }
                         else if (entry.AudioFormat == "FSB3")
                         {
                             // Bank children are independent timelines; no parent duration requires reading the bank.
@@ -881,12 +886,12 @@ public sealed partial class AudioConverterTab : UserControl, IDisposable, IAsync
                         }
                         else
                         {
-                            data = entry.Source.ReadBytes();
+                            var data = entry.Source.ReadBytes();
                             duration = AudioDurationProbe.Probe(entry.AudioFormat, data);
                         }
 
-                        var xaChildren = entry.AudioFormat == "XA"
-                            ? AudioConverterTabOperations.EnumerateChildren(entry, data!, token)
+                        var xaChildren = xaMetadata is not null
+                            ? AudioConverterTabOperations.EnumerateXaChannels(xaMetadata.Channels, entry)
                             : null;
 
                         if (token.IsCancellationRequested)
