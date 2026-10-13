@@ -96,7 +96,7 @@ public static class ImageCommand
                 }
                 else
                 {
-                    using var nested = archive.TryOpenNested(entry);
+                    using var nested = archive.TryOpenNested(entry, token);
                     if (nested != null)
                     {
                         Visit(nested, relativePath);

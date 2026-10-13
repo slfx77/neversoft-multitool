@@ -140,7 +140,7 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
             var packageBanks = 0;
             foreach (var entry in jar.Entries)
             {
-                using var nested = jar.TryOpenNested(entry);
+                using var nested = jar.TryOpenNested(entry, TestContext.Current.CancellationToken);
                 if (nested?.Type != ArchiveAssetType.J2meResource)
                 {
                     continue;

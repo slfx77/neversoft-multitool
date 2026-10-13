@@ -58,4 +58,16 @@ public interface IArchiveFileSystem : IDisposable
     ///     reference to this parent; dispose the root last.
     /// </summary>
     IArchiveFileSystem? TryOpenNested(ArchiveEntry entry);
+
+    /// <summary>Opens a nested archive with cancellation during admission when its backend supports it.</summary>
+    /// <param name="entry">The exact original nested archive occurrence.</param>
+    /// <param name="cancellationToken">Cancels opening, without governing the returned child's later reads.</param>
+    /// <returns>The caller-owned child, or null when existing format or nesting gates reject it.</returns>
+    /// <remarks>The compatibility default checks cancellation before invoking the original synchronous opener.</remarks>
+    /// <exception cref="OperationCanceledException">Admission was canceled.</exception>
+    IArchiveFileSystem? TryOpenNested(ArchiveEntry entry, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return TryOpenNested(entry);
+    }
 }

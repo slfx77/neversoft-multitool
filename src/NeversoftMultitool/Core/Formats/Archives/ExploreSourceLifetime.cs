@@ -15,8 +15,8 @@ namespace NeversoftMultitool.Core.Formats.Archives;
 internal sealed class ExploreSourceLifetime : IAsyncDisposable
 {
     private readonly BrowserLease _sourceLease;
-    private readonly Func<ArchiveAssetBackend, ArchiveEntry, ArchiveAssetBackend?> _openNested;
-    private readonly Func<IArchiveFileSystem, ArchiveEntry, IArchiveFileSystem?> _openNestedFileSystem;
+    private readonly Func<ArchiveAssetBackend, ArchiveEntry, CancellationToken, ArchiveAssetBackend?> _openNested;
+    private readonly Func<IArchiveFileSystem, ArchiveEntry, CancellationToken, IArchiveFileSystem?> _openNestedFileSystem;
     private readonly Dictionary<IArchiveFileSystem, ExploreArchiveOccurrence> _fileSystems =
         new(ReferenceEqualityComparer.Instance);
     private readonly List<IArchiveFileSystem> _nested = [];
@@ -28,8 +28,11 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     /// <summary>Acquires source ownership before any scanning or nested opens can start.</summary>
     /// <param name="snapshot">The exact current Explore source generation.</param>
     internal ExploreSourceLifetime(BrowserSnapshot snapshot)
-        : this(snapshot, static (ArchiveAssetBackend parent, ArchiveEntry entry) => parent.TryOpenNested(entry))
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        _openNested = static (parent, entry, token) => parent.TryOpenNested(entry, token);
+        _openNestedFileSystem = static (parent, entry, token) => parent.TryOpenNested(entry, token);
+        _sourceLease = snapshot.AcquireLease();
     }
 
     /// <summary>Allows a controlled nested-open boundary while retaining the same real source ownership contract.</summary>
@@ -42,8 +45,10 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(openNested);
-        _openNested = openNested;
-        _openNestedFileSystem = openNestedFileSystem ?? (static (parent, entry) => parent.TryOpenNested(entry));
+        _openNested = (parent, entry, _) => openNested(parent, entry);
+        _openNestedFileSystem = openNestedFileSystem is null
+            ? static (parent, entry, token) => parent.TryOpenNested(entry, token)
+            : (parent, entry, _) => openNestedFileSystem(parent, entry);
         _sourceLease = snapshot.AcquireLease();
     }
 
@@ -156,7 +161,8 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
     /// <param name="entry">An exact original entry object belonging to that filesystem.</param>
     /// <param name="cancellationToken">Cancels further scanning without discarding opened child ownership.</param>
     /// <returns>The retained child filesystem, or null when the entry is not an openable nested archive.</returns>
-    /// <remarks>The filesystem's existing nesting limit remains authoritative. Children retire before their parents.</remarks>
+    /// <remarks>The filesystem's existing nesting limit remains authoritative. Request and generation tokens are
+    /// linked only during admission. Children retire before their parents and admitted jobs retain independent leases.</remarks>
     internal IArchiveFileSystem? OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
         CancellationToken cancellationToken)
     {
@@ -166,7 +172,8 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         var parentOccurrence = _fileSystems[parent];
         _ = parentOccurrence.GetReference(entry);
         var ordinal = index.GetOrdinal(entry);
-        var child = _openNestedFileSystem(parent, entry);
+        using var admission = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Snapshot.CancellationToken);
+        var child = _openNestedFileSystem(parent, entry, admission.Token);
         if (child is not null)
         {
             RegisterChild(child, parentOccurrence, ordinal);
@@ -195,7 +202,8 @@ internal sealed class ExploreSourceLifetime : IAsyncDisposable
         }
         _ = parentOccurrence.GetReference(entry);
         var ordinal = parentOccurrence.Index.GetOrdinal(entry);
-        var child = _openNested(parent, entry);
+        using var admission = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Snapshot.CancellationToken);
+        var child = _openNested(parent, entry, admission.Token);
         if (child is not null)
         {
             RegisterChild(child.FileSystem, parentOccurrence, ordinal);

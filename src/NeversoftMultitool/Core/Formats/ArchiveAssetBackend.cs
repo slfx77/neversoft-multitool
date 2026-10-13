@@ -166,8 +166,16 @@ public sealed class ArchiveAssetBackend
     ///     child backend, or null when the entry is not a parseable nested archive.
     /// </summary>
     public ArchiveAssetBackend? TryOpenNested(ArchiveEntry entry)
+        => TryOpenNested(entry, CancellationToken.None);
+
+    /// <summary>Opens a nested backend with cancellation during supported bounded admission.</summary>
+    /// <param name="entry">The exact original nested archive occurrence.</param>
+    /// <param name="cancellationToken">Cancels admission, not the returned backend's lifetime.</param>
+    /// <returns>The caller-owned child backend, or null for an unsupported or malformed entry.</returns>
+    /// <exception cref="OperationCanceledException">Admission was canceled.</exception>
+    public ArchiveAssetBackend? TryOpenNested(ArchiveEntry entry, CancellationToken cancellationToken)
     {
-        var child = FileSystem.TryOpenNested(entry);
+        var child = FileSystem.TryOpenNested(entry, cancellationToken);
         return child == null ? null : new ArchiveAssetBackend(child);
     }
 }

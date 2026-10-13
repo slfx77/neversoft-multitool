@@ -60,14 +60,18 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
     /// <summary>Captures a nested JAR through its original entry cursor before admitting the central directory.</summary>
     /// <param name="parent">The borrowed parent filesystem, retained by the caller throughout preparation.</param>
     /// <param name="entry">The exact original nested package occurrence, without a name lookup.</param>
+    /// <param name="cancellationToken">Cancels capture and admission only; the child keeps independent snapshot ownership.</param>
     /// <returns>A child owning its ZIP reader and independent snapshot, never the parent filesystem.</returns>
     /// <exception cref="IOException">Complete input capture, ZIP admission or original-cursor retirement fails.</exception>
     /// <exception cref="ArgumentException">The cursor cannot provide the existing readable, seekable package.</exception>
+    /// <exception cref="OperationCanceledException">Bounded input capture or admission was canceled.</exception>
     /// <remarks>The original synchronous, int-sized full-input admission remains before JAR validation. Shared
     /// bounds the copy buffer and owns temporary storage; successful capture retires the original entry cursor
     /// before publication. Failed cleanup remains reachable through existing ordered retirement markers.</remarks>
-    internal static JarArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry)
+    internal static JarArchiveFileSystem OpenNested(IArchiveFileSystem parent, ArchiveEntry entry,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var owner = new MediaInputOwner();
         try
         {
@@ -76,16 +80,18 @@ internal sealed class JarArchiveFileSystem : ArchiveFileSystemBase
                 throw new InvalidDataException(
                     $"{parent.DisplayPath}::{entry.FullName}: entry size {entry.Size} exceeds the 2 GB per-entry limit.");
             }
-            var source = parent.OpenRead(entry, CancellationToken.None);
+            var source = parent.OpenRead(entry, cancellationToken);
 #pragma warning disable S1854 // The catch must own source if ArchiveSnapshotPreparation construction throws before the next assignment.
             owner = new MediaInputOwner(new ExploreArchiveOwner(source));
 #pragma warning restore S1854
             var preparation = new ArchiveSnapshotPreparation(source, "JAR");
             owner = new MediaInputOwner(preparation);
-            RunWithoutCapturedContext(preparation.Initialize);
+            RunWithoutCapturedContext(() => preparation.Initialize(cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
             var archive = new ZipArchive(preparation.Stream, ZipArchiveMode.Read, leaveOpen: true);
             owner = new MediaInputOwner(new ExploreArchiveOwner(archive), owner);
             var entries = JarArchive.GetFileList(archive);
+            cancellationToken.ThrowIfCancellationRequested();
             return new JarArchiveFileSystem(archive, $"{parent.DisplayPath}::{entry.FullName}",
                 parent.ContainerPath, parent.NestingDepth + 1, parent, entries, owner);
         }

@@ -161,7 +161,7 @@ public class ArchiveFileSystemTests(TestPaths paths)
 
             var preEntry = fs.FindByName("pre\\ApBSP.pre") ??
                            fs.Entries.First(e => e.Name.EndsWith(".pre", StringComparison.OrdinalIgnoreCase));
-            using var nested = fs.TryOpenNested(preEntry);
+            using var nested = fs.TryOpenNested(preEntry, TestContext.Current.CancellationToken);
 
             Assert.NotNull(nested);
             Assert.Equal(ArchiveAssetType.CompressedPre, nested.Type);
@@ -175,7 +175,7 @@ public class ArchiveFileSystemTests(TestPaths paths)
 
             // Non-archive entries refuse to nest.
             var filler = fs.FindByName("filler.bin");
-            Assert.Null(fs.TryOpenNested(filler!));
+            Assert.Null(fs.TryOpenNested(filler!, TestContext.Current.CancellationToken));
         }
         finally
         {

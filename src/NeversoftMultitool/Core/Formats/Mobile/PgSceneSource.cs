@@ -96,7 +96,7 @@ public sealed class PgSceneSource
                 throw Invalid("Nested archives exceed the byte budget");
             }
 
-            using var archive = jar.TryOpenNested(entry);
+            using var archive = jar.TryOpenNested(entry, token);
             if (archive?.Type != ArchiveAssetType.J2meResource)
             {
                 throw Invalid("Malformed source resource archive");

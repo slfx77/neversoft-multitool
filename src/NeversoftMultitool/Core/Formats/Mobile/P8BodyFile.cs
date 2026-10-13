@@ -55,7 +55,7 @@ public sealed class P8BodyFile
                 throw Invalid("P8 resource archives exceed the byte budget.");
             }
 
-            using var archive = jar.TryOpenNested(entry);
+            using var archive = jar.TryOpenNested(entry, token);
             if (archive?.Type != ArchiveAssetType.J2meResource)
             {
                 throw Invalid("Malformed P8 resource archive.");

@@ -223,7 +223,7 @@ public static class ArchiveFileSystem
             [[StreamingMediaProcess.RetirementDataKey]], []) is null;
 
     /// <summary>
-    ///     Nested/in-memory open used by <see cref="ArchiveFileSystemBase.TryOpenNested" />.
+    ///     Nested/in-memory open used by <see cref="ArchiveFileSystemBase.TryOpenNested(ArchiveEntry)" />.
     /// </summary>
     internal static IArchiveFileSystem? TryOpenNested(
         byte[] data, string entryName, string displayPath, string containerPath, int nestingDepth,

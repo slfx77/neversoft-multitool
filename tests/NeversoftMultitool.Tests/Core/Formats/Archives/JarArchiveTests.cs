@@ -45,7 +45,7 @@ public sealed class JarArchiveTests
         var path = fixture.Write("mobile.jar", Package(("res.raw", raw)));
         using var fs = ArchiveFileSystem.TryOpen(path);
         Assert.NotNull(fs);
-        using var nested = fs.TryOpenNested(Assert.Single(fs.Entries, entry => entry.Name == "res.raw"));
+        using var nested = fs.TryOpenNested(Assert.Single(fs.Entries, entry => entry.Name == "res.raw"), TestContext.Current.CancellationToken);
         Assert.NotNull(nested);
         Assert.Equal(ArchiveAssetType.J2meResource, nested.Type);
         Assert.Equal("data"u8.ToArray(), nested.ReadEntry(Assert.Single(nested.Entries)));

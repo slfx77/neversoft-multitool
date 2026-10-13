@@ -16,8 +16,32 @@ nonpumping synchronization context can finish admission and disposal.
 Copy staging is bounded. Capturing a package of n bytes costs O(n) input I/O and
 temporary disk; ZIP metadata still scales with entry count and names. A parent
 adapter may itself capture or decode its entry. This change does not remove those
-costs, public byte-array reads, or nested non-JAR buffering. It does not make this
-synchronous API cancellable through a new token.
+costs, public byte-array reads, or nested non-JAR buffering.
+
+The cancellation follow-up adds an admission-token overload while retaining the
+original one-argument filesystem and backend methods. JAR admission passes this
+token to the parent entry stream and Shared's bounded capture. Cancellation is
+checked before and after synchronous ZIP metadata validation; that metadata walk
+itself and other nested parsers retain their existing synchronous behavior.
+The default interface overload only checks before calling a legacy implementation.
+
+Nine existing CLI, mobile and mesh call sites now forward their operation token.
+This improves cancellation timing during admitted JAR capture without changing
+format semantics or admitted-source ownership. CUT, NDS and SDAT extraction
+explicitly retain their documented noncancellable snapshot preparation.
+
+Animation, source-rig and script catalogs retain their original noncancellable
+nested admission. They do not yet adopt marked failed-admission retirement
+prerequisites before retiring parent archives. That lifecycle follow-up also
+includes the pre-existing source-I/O-failure path; catalog cancellation coverage
+is not complete.
+
+Explore links the request and current source-generation tokens for admission and
+disposes that link after the open. Any returned child is registered before the
+post-open cancellation checks. Successful children and already admitted jobs keep
+their independent ownership; later request cancellation or source replacement
+does not cancel their reads. A cancellation after capture but during original
+cursor retirement cannot publish a child, and failed retirement remains retryable.
 
 The one-statement S1854 suppression preserves the intermediate cursor owner:
 if constructing the snapshot preparation throws, the catch path must still be
@@ -25,7 +49,7 @@ able to retire that cursor. The assignment is required for exception cleanup.
 The [callable inventory](nested-jar-complexity-20261013.json) records source hashes
 and the costs of admission, metadata, retirement and the regression helpers.
 
-## Qualification
+## Qualified predecessor
 
 The source candidate retains exact Shared
 `8e7fe705633ae390a5d8cc657ba3fdddcb800bf8`. All 56 affected archive and retirement
@@ -43,3 +67,29 @@ exception-cleanup assignment has the narrow justification above.
 Canonical evidence is in Shared `TestOutput/nmt-nested-jar-20261013/` and
 `docs/validation/nmt-nested-jar-20261013.json`. Native interaction, existing
 diagnostic debt and broader program acceptance remain separate.
+
+The admission-cancellation successor adds nine focused cases: explicit pre-cancel
+gates, cancellation during original close, request and generation cancellation
+during a paused copy, failed-close retry, and admitted-job survival through both
+Explore routes. The final selected cohort passes all 105 cases with no skips.
+The final locked Release/Full portable test-project build passes with 311 warnings
+and zero errors (3:42.17); runtime recompiles while unchanged test sources retain
+the earlier Full test-compilation evidence of 614 warnings and zero errors. The
+final locked Release/Full Windows build passes with 311 warnings and zero errors
+(4:29.54). Both use isolated compilation and MaxNodes 1.
+
+Comparing all unique warning identities across the complete qualifying logs,
+including project/restore diagnostics, against both predecessor logs finds no
+new warnings. The 50 initially introduced source-location diagnostics are
+resolved: ordinary test calls forward the test token, the asynchronous read is
+awaited, two XML references name the retained overload, and runtime callers make
+the forwarding or legacy noncancellable policy explicit. One deliberate old-API
+test retains its narrowly documented analyzer suppression.
+
+Evidence, exact commands, checkout and payload hashes, and the explicit commit
+manifest are in Shared `TestOutput/nmt-nested-cancellation-20261013/`.
+These results bind checkout bytes, not a wholly clean committed test tree:
+inherited Mobile corpus edits remain preserved and outside the eventual single
+token-argument hunk. The Shared pin and inherited staging are unchanged. Native
+interaction, broader corpus acceptance and the catalog lifecycle follow-up above
+remain unqualified by this bounded component.

@@ -63,7 +63,7 @@ public static class InfospaceImageCommand
                     }
                     else
                     {
-                        using var nested = current.TryOpenNested(entry);
+                        using var nested = current.TryOpenNested(entry, token);
                         if (nested != null)
                         {
                             Visit(nested, relative);
