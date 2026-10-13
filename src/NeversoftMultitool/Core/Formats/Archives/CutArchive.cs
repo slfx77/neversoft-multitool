@@ -133,7 +133,7 @@ public static class CutArchive
     internal static List<ArchiveEntry> GetFileList(Stream stream, string cutPath)
     {
         using var input = BorrowInput(stream);
-        AdmitInput(input);
+        ArchiveSnapshotPreparation.AdmitInput(input);
         var toc = ParseToc(input);
         return CreateEntries(input, toc, cutPath);
     }
@@ -245,7 +245,7 @@ public static class CutArchive
     {
         token.ThrowIfCancellationRequested();
         using var input = BorrowInput(stream);
-        AdmitInput(input);
+        ArchiveSnapshotPreparation.AdmitInput(input);
         ExtractAdmitted(input, cutPath, outputDir, onFileExtracted, token);
     }
 
@@ -338,25 +338,6 @@ public static class CutArchive
     /// <exception cref="IOException">The source exceeds the legacy complete-capture length envelope.</exception>
     internal static BorrowedReadOnlyRangeStream BorrowInput(Stream stream)
         => ArchiveSnapshotPreparation.BorrowInput(stream);
-
-    /// <summary>Validates every captured encoded byte before parsing the directory or creating any output.</summary>
-    /// <param name="input">The complete independent source cursor, rewound after successful admission.</param>
-    /// <exception cref="IOException">An original source read or premature end prevents complete admission.</exception>
-    /// <remarks>Admission intentionally has no cancellation checks, matching the old synchronous full-file read.
-    /// One 64 KiB buffer is reused; opaque members and ignored alignment bytes receive the same admission.</remarks>
-    private static void AdmitInput(Stream input)
-    {
-        input.Position = 0;
-        var buffer = new byte[64 * 1024];
-        var remaining = input.Length;
-        while (remaining > 0)
-        {
-            var count = (int)Math.Min(buffer.Length, remaining);
-            input.ReadExactly(buffer.AsSpan(0, count));
-            remaining -= count;
-        }
-        input.Position = 0;
-    }
 
     // -------------------------------------------------------------------
     // Container parsing

@@ -145,6 +145,25 @@ internal sealed class ArchiveSnapshotPreparation : IAsyncDisposable
         return new BorrowedReadOnlyRangeStream(stream, 0, length);
     }
 
+    /// <summary>Verifies every original encoded byte before metadata or output with one fixed-size admission buffer.</summary>
+    /// <param name="input">The complete independent source range, rewound after successful admission.</param>
+    /// <exception cref="IOException">An original source read or premature end prevents complete admission.</exception>
+    /// <remarks>No cancellation checks are added to the old synchronous complete-file read boundary.
+    /// Opaque members, ignored metadata and alignment bytes receive the same complete admission.</remarks>
+    internal static void AdmitInput(Stream input)
+    {
+        input.Position = 0;
+        var buffer = new byte[64 * 1024];
+        var remaining = input.Length;
+        while (remaining > 0)
+        {
+            var count = (int)Math.Min(buffer.Length, remaining);
+            input.ReadExactly(buffer.AsSpan(0, count));
+            remaining -= count;
+        }
+        input.Position = 0;
+    }
+
     /// <summary>Completes a synchronous archive operation before releasing its retained input and pending outputs.</summary>
     /// <typeparam name="TResult">The operation's original result type.</typeparam>
     /// <param name="owner">The existing owner of the source or prepared capture.</param>
