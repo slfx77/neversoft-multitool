@@ -12,11 +12,10 @@ position and lifetime. Original naming, payload interpretation, language selecto
 provenance and member ranges remain application-owned and unchanged.
 
 Full portable application/test graph and Windows compilation pass. All
-197 affected cases pass, 11 new. Existing runtime assertions remain; one stale source-contract method is repaired;
-no diagnostic is introduced in the component sources. The retired direct-window
-/source-operation expectations now follow source commands/executable registration.
-The initial token-order
-finding has a qualified successor. Explicit corpus cases remain unselected;
+197 affected cases pass, 11 new. Existing runtime assertions remain. One stale
+source-contract method now checks the shared source commands and executable
+registration. No diagnostic is introduced in the component sources. The initial
+token-order finding has a qualified successor. Explicit corpus cases remain unselected;
 native interaction is pending.
 
 Shared remains pinned at `2f7d09ae71113daf61503137d9f6fb747c2c5b64`.
