@@ -227,7 +227,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     }
 
     /// <summary>Probes and lists the same retained cursor before making extraction leases available.</summary>
-    /// <param name="token">Cancels admission and publication around each existing synchronous grammar.</param>
+    /// <param name="token">Cancels admission, bounded CUT/NDS snapshot capture and publication around each existing synchronous grammar.</param>
     /// <returns>False for non-ZIP magic, recognized compressed PRE or raw PAK data; malformed listings still throw.</returns>
     internal bool TryLoadListing(CancellationToken token)
     {
@@ -264,8 +264,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 ArchiveExtractionFormat.Pkr => PkrArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Bon => BonArchive.GetFileList(_source),
                 ArchiveExtractionFormat.Ddx => DdxArchive.GetFileList(_source),
-                ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareSnapshot(), InputPath),
-                ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot()),
+                ArchiveExtractionFormat.Cut => CutArchive.GetFileList(PrepareSnapshot(token), InputPath),
+                ArchiveExtractionFormat.Nds => NdsRomArchive.GetFileList(PrepareSnapshot(token)),
                 ArchiveExtractionFormat.Wad => WadArchive.GetFileList(_source, InputPath, OpenCompanions(token), token),
                 ArchiveExtractionFormat.Pak => PakArchive.GetFileList(PreparePak(), _hasPakCompanion),
                 _ => throw new InvalidOperationException("Unsupported retained archive reader.")
@@ -316,7 +316,7 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     /// <param name="job">The child whose admission is checked after waiting for the cursor.</param>
     /// <param name="outputDirectory">The existing extraction destination.</param>
     /// <param name="progress">The original entry-completion callback, held inside cursor ownership.</param>
-    /// <param name="token">Cancels waiting and existing entry-boundary work.</param>
+    /// <param name="token">Cancels waiting, CUT/NDS snapshot admission and existing entry-boundary work.</param>
     internal void Extract(RetainedArchiveExtractionLease job, string outputDirectory, Action<int, int>? progress,
         CancellationToken token)
     {
@@ -332,8 +332,8 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
                 case ArchiveExtractionFormat.Pkr: PkrArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Bon: BonArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Ddx: DdxArchive.ExtractFiles(_source, InputPath, outputDirectory, progress, token); break;
-                case ArchiveExtractionFormat.Cut: CutArchive.ExtractFiles(PrepareSnapshot(), InputPath, outputDirectory, progress, token); break;
-                case ArchiveExtractionFormat.Nds: NdsRomArchive.ExtractFiles(PrepareSnapshot(), outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Cut: CutArchive.ExtractFiles(PrepareSnapshot(token), InputPath, outputDirectory, progress, token); break;
+                case ArchiveExtractionFormat.Nds: NdsRomArchive.ExtractFiles(PrepareSnapshot(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Wad: WadArchive.ExtractFiles(_source, InputPath, OpenCompanions(token), outputDirectory, progress, token); break;
                 case ArchiveExtractionFormat.Pak:
                     token.ThrowIfCancellationRequested();
@@ -386,12 +386,13 @@ internal sealed class RetainedArchiveInput : IAsyncDisposable
     }
 
     /// <summary>Captures the complete archive and closes its original handle once under the existing cursor exclusion.</summary>
+    /// <param name="token">Cancels this admission without attaching cancellation to the completed snapshot or its leases.</param>
     /// <returns>The same owning holder used by listing, extraction and final retirement.</returns>
-    private ArchiveSnapshotPreparation PrepareSnapshot()
+    private ArchiveSnapshotPreparation PrepareSnapshot(CancellationToken token)
     {
         var preparation = _snapshotPreparation ??
             throw new InvalidOperationException("The retained archive has no snapshot preparation.");
-        preparation.Initialize();
+        preparation.Initialize(token);
         return preparation;
     }
 
