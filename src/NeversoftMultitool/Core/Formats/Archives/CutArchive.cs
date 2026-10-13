@@ -258,7 +258,7 @@ public static class CutArchive
     internal static void ExtractFiles(ArchiveSnapshotPreparation preparation, string cutPath, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
-        preparation.Initialize();
+        preparation.Initialize(CancellationToken.None);
         ExtractAdmitted(preparation.Stream, cutPath, outputDir, onFileExtracted, token);
     }
 

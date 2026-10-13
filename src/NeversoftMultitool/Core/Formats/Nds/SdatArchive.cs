@@ -453,7 +453,7 @@ public static class SdatArchive
     internal static void ExtractFiles(ArchiveSnapshotPreparation preparation, string outputDir,
         Action<int, int>? onFileExtracted = null, CancellationToken token = default)
     {
-        preparation.Initialize();
+        preparation.Initialize(CancellationToken.None);
         var input = preparation.Stream;
         input.Position = 0;
         ExtractAdmitted(input, outputDir, onFileExtracted, token);

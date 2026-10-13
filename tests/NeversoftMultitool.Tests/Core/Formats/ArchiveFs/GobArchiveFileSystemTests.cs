@@ -10,7 +10,7 @@ namespace NeversoftMultitool.Tests.Core.Formats.ArchiveFs;
 /// <summary>
 ///     Pins the GOB container's wiring: detection gates on the companion index,
 ///     the disk-backed filesystem reads chunk chains, and a cart's <c>main.gob</c>
-///     opens in place through <see cref="IArchiveFileSystem.TryOpenNested" /> with
+///     opens in place through <see cref="IArchiveFileSystem.TryOpenNested(ArchiveEntry)" /> with
 ///     the sibling <c>main.gfc</c> resolved as its companion.
 /// </summary>
 public sealed class GobArchiveFileSystemTests(TestPaths paths)

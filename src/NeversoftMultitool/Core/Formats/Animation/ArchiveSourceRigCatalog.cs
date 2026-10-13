@@ -120,7 +120,8 @@ internal sealed class ArchiveSourceRigCatalog : IDisposable
                         candidates.Add(new ArchiveSourceRigCandidate(source, source.DisplayName));
                     }
 
-                    var nested = backend.TryOpenNested(entry);
+                    // Keep legacy admission: this catalog does not yet own failed-admission retirement prerequisites.
+                    var nested = backend.TryOpenNested(entry, CancellationToken.None);
                     if (nested == null)
                     {
                         continue;

@@ -22,7 +22,9 @@ public sealed class NestedJarCapturedInputTests
             JarArchiveTests.Package(("folder/child.jar", package)), "outer.jar", "missing/outer.jar");
         Assert.NotNull(parent);
         var entry = Assert.Single(parent.Entries, candidate => candidate.FullName == "folder/child.jar");
+#pragma warning disable xUnit1051 // This case deliberately verifies the retained public one-argument compatibility API.
         using var child = parent.TryOpenNested(entry);
+#pragma warning restore xUnit1051
         Assert.NotNull(child);
         Assert.Same(parent, child.Parent);
         Assert.Equal(parent.NestingDepth + 1, child.NestingDepth);
@@ -56,7 +58,7 @@ public sealed class NestedJarCapturedInputTests
             return input;
         });
 
-        using var child = parent.TryOpenNested(selected);
+        using var child = parent.TryOpenNested(selected, TestContext.Current.CancellationToken);
 
         Assert.NotNull(child);
         Assert.Equal(1, parent.OpenCalls);
@@ -84,7 +86,7 @@ public sealed class NestedJarCapturedInputTests
         var entry = Entry(package.Length);
         using var parent = new StreamingParent([entry], _ => input);
 
-        Assert.Null(parent.TryOpenNested(entry));
+        Assert.Null(parent.TryOpenNested(entry, TestContext.Current.CancellationToken));
 
         Assert.Equal(package.Length, input.BytesRead);
         Assert.Equal(1, input.ReleaseAttempts);
@@ -111,13 +113,13 @@ public sealed class NestedJarCapturedInputTests
         {
             if (failClose)
             {
-                Assert.Same(failure, Assert.Throws<IOException>(() => parent.TryOpenNested(entry)));
+                Assert.Same(failure, Assert.Throws<IOException>(() => parent.TryOpenNested(entry, TestContext.Current.CancellationToken)));
                 Assert.Same(input.CloseFailure, failure.Data["JarArchiveFileSystem.NestedCleanupFailure"]);
                 Assert.True(input.CanRead);
             }
             else
             {
-                Assert.Null(parent.TryOpenNested(entry));
+                Assert.Null(parent.TryOpenNested(entry, TestContext.Current.CancellationToken));
                 Assert.False(input.CanRead);
             }
             Assert.Equal(1, input.ReleaseAttempts);
@@ -144,7 +146,7 @@ public sealed class NestedJarCapturedInputTests
         using var input = new ObservedInput(package) { CloseFailures = 1 };
         var entry = Entry(package.Length);
         using var parent = new StreamingParent([entry], _ => input);
-        var error = Assert.Throws<IOException>(() => parent.TryOpenNested(entry));
+        var error = Assert.Throws<IOException>(() => parent.TryOpenNested(entry, TestContext.Current.CancellationToken));
         try
         {
             Assert.Same(input.CloseFailure, error);
@@ -172,8 +174,58 @@ public sealed class NestedJarCapturedInputTests
         var entry = Entry(1024);
         using var parent = new StreamingParent([entry], _ => input);
 
-        Assert.Same(failure, Assert.Throws<OperationCanceledException>(() => parent.TryOpenNested(entry)));
+        Assert.Same(failure, Assert.Throws<OperationCanceledException>(() => parent.TryOpenNested(entry, TestContext.Current.CancellationToken)));
 
+        Assert.Equal(1, input.ReleaseAttempts);
+        Assert.False(input.CanRead);
+        Assert.False(parent.WasDisposed);
+    }
+
+    /// <summary>A canceled explicit admission token prevents either public route from opening the original occurrence.</summary>
+    /// <param name="throughBackend">Uses the compatibility backend instead of the filesystem overload.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PreCanceledAdmissionNeverOpensTheSource(bool throughBackend)
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cancellation.Cancel();
+        var entry = Entry(17);
+        using var parent = new StreamingParent([entry], _ => throw new InvalidOperationException("Unexpected open."));
+        var backend = ArchiveAssetBackend.TryBorrowLegacy(parent);
+        Assert.NotNull(backend);
+
+        var failure = Assert.Throws<OperationCanceledException>(() =>
+        {
+            if (throughBackend)
+            {
+                backend.TryOpenNested(entry, cancellation.Token);
+            }
+            else
+            {
+                ((IArchiveFileSystem)parent).TryOpenNested(entry, cancellation.Token);
+            }
+        });
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(0, parent.OpenCalls);
+        Assert.False(parent.WasDisposed);
+    }
+
+    /// <summary>Cancellation during the final source close prevents publishing the already captured package.</summary>
+    [Fact]
+    public void CancellationDuringOriginalClosePreventsPublication()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var package = JarArchiveTests.Package(("asset.bin", Payload));
+        using var input = new ObservedInput(package) { AfterClose = cancellation.Cancel };
+        var entry = Entry(package.Length);
+        using var parent = new StreamingParent([entry], _ => input);
+
+        var failure = Assert.Throws<OperationCanceledException>(() => parent.TryOpenNested(entry, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(package.Length, input.BytesRead);
         Assert.Equal(1, input.ReleaseAttempts);
         Assert.False(input.CanRead);
         Assert.False(parent.WasDisposed);
@@ -190,7 +242,7 @@ public sealed class NestedJarCapturedInputTests
         var entry = Entry(17);
         entry.Name = name;
         using var parent = new StreamingParent([entry], _ => throw new InvalidOperationException("Unexpected open."), depth);
-        Assert.Null(parent.TryOpenNested(entry));
+        Assert.Null(parent.TryOpenNested(entry, TestContext.Current.CancellationToken));
         Assert.Equal(0, parent.OpenCalls);
     }
 
@@ -207,7 +259,7 @@ public sealed class NestedJarCapturedInputTests
         entry.CompressedSize = package.Length;
         using var parent = new FileArchiveFileSystem(path, ArchiveAssetType.Zip, [entry], null);
         Assert.Throws<InvalidDataException>(() => parent.ReadEntry(entry));
-        Assert.Null(parent.TryOpenNested(entry));
+        Assert.Null(parent.TryOpenNested(entry, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Synchronous admission and disposal complete even when the caller's context never pumps posted continuations.</summary>
@@ -288,11 +340,12 @@ public sealed class NestedJarCapturedInputTests
     /// <param name="entries">The original descriptors, including any repeated names.</param>
     /// <param name="open">The original occurrence's cursor factory.</param>
     /// <param name="depth">The parent's existing nesting depth.</param>
-    private sealed class StreamingParent(IReadOnlyList<ArchiveEntry> entries, Func<ArchiveEntry, Stream> open, int depth = 0)
+    internal sealed class StreamingParent(IReadOnlyList<ArchiveEntry> entries, Func<ArchiveEntry, Stream> open, int depth = 0)
         : ArchiveFileSystemBase("outer.pre", "missing/outer.pre", ArchiveAssetType.Pre, depth, entries, null)
     {
         internal int OpenCalls { get; private set; }
         internal bool WasDisposed { get; private set; }
+        internal CancellationToken LastOpenToken { get; private set; }
 
         /// <inheritdoc />
         public override byte[] ReadEntry(ArchiveEntry entry)
@@ -304,6 +357,7 @@ public sealed class NestedJarCapturedInputTests
             cancellationToken.ThrowIfCancellationRequested();
             Assert.Contains(entry, Entries);
             OpenCalls++;
+            LastOpenToken = cancellationToken;
             return open(entry);
         }
 
@@ -317,7 +371,7 @@ public sealed class NestedJarCapturedInputTests
 
     /// <summary>Provides fragmented seekable reads and observable, optionally failed original-cursor retirement.</summary>
     /// <param name="bytes">The tiny borrowed package bytes.</param>
-    private sealed class ObservedInput(byte[] bytes) : MemoryStream(bytes, writable: false)
+    internal sealed class ObservedInput(byte[] bytes) : MemoryStream(bytes, writable: false)
     {
         private readonly byte[] _readBuffer = new byte[17];
 
@@ -328,6 +382,8 @@ public sealed class NestedJarCapturedInputTests
         internal Exception? ReadFailure { get; init; }
         internal int FailureOffset { get; init; }
         internal IOException CloseFailure { get; } = new("Original nested JAR cursor refused retirement.");
+        internal Action? AfterRead { get; init; }
+        internal Action? AfterClose { get; init; }
 
         /// <inheritdoc />
         public override int Read(Span<byte> buffer)
@@ -340,6 +396,7 @@ public sealed class NestedJarCapturedInputTests
             var count = base.Read(_readBuffer, 0, Math.Min(_readBuffer.Length, buffer.Length));
             _readBuffer.AsSpan(0, count).CopyTo(buffer);
             BytesRead += count;
+            AfterRead?.Invoke();
             return count;
         }
 
@@ -359,6 +416,10 @@ public sealed class NestedJarCapturedInputTests
                 }
             }
             base.Dispose(disposing);
+            if (disposing)
+            {
+                AfterClose?.Invoke();
+            }
         }
     }
 

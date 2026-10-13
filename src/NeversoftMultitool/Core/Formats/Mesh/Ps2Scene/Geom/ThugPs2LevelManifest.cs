@@ -1061,7 +1061,7 @@ internal static class ThugPs2LevelManifest
                 return null;
             }
 
-            using var nested = archive.Backend.FileSystem.TryOpenNested(package);
+            using var nested = archive.Backend.FileSystem.TryOpenNested(package, cancellationToken);
             if (nested == null
                 || nested.Type is not (ArchiveAssetType.Pre
                     or ArchiveAssetType.CompressedPre))

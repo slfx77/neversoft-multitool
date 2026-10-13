@@ -38,7 +38,7 @@ public sealed class ArchiveFileSystemTryOpenValidationTests
             CompressedSize = long.MaxValue
         };
 
-        var child = parent.TryOpenNested(malformedChild);
+        var child = parent.TryOpenNested(malformedChild, TestContext.Current.CancellationToken);
 
         Assert.Null(child);
     }

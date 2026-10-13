@@ -101,7 +101,8 @@ internal sealed class ScriptArchiveCatalog : IDisposable
                             scriptKind));
                     }
 
-                    var nested = fileSystem.TryOpenNested(entry);
+                    // Keep legacy admission: this catalog does not yet own failed-admission retirement prerequisites.
+                    var nested = fileSystem.TryOpenNested(entry, CancellationToken.None);
                     if (nested == null)
                     {
                         continue;

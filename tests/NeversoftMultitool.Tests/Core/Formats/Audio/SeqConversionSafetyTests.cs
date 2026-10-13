@@ -295,7 +295,7 @@ public sealed class SeqConversionSafetyTests
         var backend = ArchiveAssetBackend.TryOpen(carrier);
         Assert.NotNull(backend);
         using var outerFileSystem = backend.FileSystem;
-        var inner = nested ? backend.TryOpenNested(backend.FindByPath("nested/inner.jar")!) : null;
+        var inner = nested ? backend.TryOpenNested(backend.FindByPath("nested/inner.jar")!, TestContext.Current.CancellationToken) : null;
         if (nested)
         {
             Assert.NotNull(inner);

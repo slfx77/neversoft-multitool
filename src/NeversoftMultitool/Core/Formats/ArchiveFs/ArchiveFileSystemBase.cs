@@ -63,7 +63,12 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
     }
 
     public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry)
+        => TryOpenNested(entry, CancellationToken.None);
+
+    /// <inheritdoc />
+    public IArchiveFileSystem? TryOpenNested(ArchiveEntry entry, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (NestingDepth >= ArchiveFileSystem.MaxNestingDepth)
         {
             return null;
@@ -79,7 +84,7 @@ public abstract class ArchiveFileSystemBase : IArchiveFileSystem
         {
             try
             {
-                return JarArchiveFileSystem.OpenNested(this, entry);
+                return JarArchiveFileSystem.OpenNested(this, entry, cancellationToken);
             }
             catch (Exception failure) when (failure is InvalidDataException or IOException or ArgumentException
                                                or OverflowException or NotSupportedException

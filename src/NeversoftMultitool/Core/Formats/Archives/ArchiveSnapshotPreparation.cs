@@ -6,7 +6,7 @@ using Slfx77.Multitool.Media.Processes;
 namespace NeversoftMultitool.Core.Formats.Archives;
 
 /// <summary>Owns one bounded temporary archive capture and retires its original stream before metadata or output admission.</summary>
-/// <remarks>Capture is synchronous and noncancellable, matching the old complete-file read. Shared provides
+/// <remarks>Capture is synchronous; the original no-token entry point remains noncancellable. Shared provides
 /// bounded copying, delete-on-close storage and ordered retryable retirement. Callers serialize all access and
 /// keep this holder before initialization so failed preparation remains reachable through their existing owner.</remarks>
 internal sealed class ArchiveSnapshotPreparation : IAsyncDisposable
@@ -67,8 +67,16 @@ internal sealed class ArchiveSnapshotPreparation : IAsyncDisposable
     /// Marked factory failures keep upstream and partial temporary owners before the original source. A failed
     /// source close is never immediately retried during preparation; callers explicitly retry holder retirement.</remarks>
     internal void Initialize()
+        => Initialize(CancellationToken.None);
+
+    /// <summary>Captures every original byte with bounded cancellation, then retires the original handle.</summary>
+    /// <param name="cancellationToken">Cancels this admission only, without attaching a token to the captured stream.</param>
+    /// <exception cref="OperationCanceledException">Capture or final admission was canceled.</exception>
+    /// <remarks>All original errors and ordered retryable retirement markers follow the no-token entry point.</remarks>
+    internal void Initialize(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_closing, this);
+        cancellationToken.ThrowIfCancellationRequested();
         if (IsInitialized)
         {
             return;
@@ -77,7 +85,7 @@ internal sealed class ArchiveSnapshotPreparation : IAsyncDisposable
         try
         {
             using var input = BorrowInput(_source, _formatName);
-            _snapshot = SeekableInputSnapshot.Create(input, input.Length, CancellationToken.None);
+            _snapshot = SeekableInputSnapshot.Create(input, input.Length, cancellationToken);
             _retirement = new MediaInputOwner(new ExploreArchiveOwner(_snapshot), _sourceOwner);
         }
         catch (Exception failure)
@@ -108,6 +116,7 @@ internal sealed class ArchiveSnapshotPreparation : IAsyncDisposable
             _pendingFailure = ExceptionDispatchInfo.Capture(failure);
             throw;
         }
+        cancellationToken.ThrowIfCancellationRequested();
         IsInitialized = true;
     }
 

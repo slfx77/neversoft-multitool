@@ -46,7 +46,7 @@ public sealed class MobileArchiveCorpusTests(TestPaths paths)
             foreach (var entry in jar.Entries.Where(entry => entry.Name.EndsWith(".raw", StringComparison.Ordinal)))
             {
                 var data = jar.ReadEntry(entry);
-                using var nested = jar.TryOpenNested(entry);
+                using var nested = jar.TryOpenNested(entry, TestContext.Current.CancellationToken);
                 if (entry.Name == "table.raw")
                 {
                     Assert.Null(nested);

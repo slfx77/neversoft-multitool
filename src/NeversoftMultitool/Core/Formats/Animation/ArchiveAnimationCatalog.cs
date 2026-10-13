@@ -136,7 +136,8 @@ internal sealed class ArchiveAnimationCatalog : IAsyncDisposable
                 foreach (var entry in backend.Entries)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    var nested = backend.TryOpenNested(entry);
+                    // Keep legacy admission: this catalog does not yet own failed-admission retirement prerequisites.
+                    var nested = backend.TryOpenNested(entry, CancellationToken.None);
                     if (nested is null) { continue; }
                     owned.Add(nested);
                     pending.Enqueue(nested);
