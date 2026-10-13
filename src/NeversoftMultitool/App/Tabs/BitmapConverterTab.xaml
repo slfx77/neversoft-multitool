@@ -9,7 +9,8 @@
   xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
   xmlns:images="using:Slfx77.Multitool.WinUI.Images"
   xmlns:local="using:NeversoftMultitool"
-  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout">
+  xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
+  xmlns:operations="using:Slfx77.Multitool.WinUI.Operations">
 
   <Grid Padding="16"
         VerticalAlignment="Stretch">
@@ -171,18 +172,12 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <TextBlock Grid.Row="0" Grid.Column="0"
-                 Style="{StaticResource IoLabelStyle}"  loc:LiveText.Keys="Text=UI.Output" />
-      <TextBox x:Name="OutputPathText" AutomationProperties.AutomationId="Bitmaps.OutputPath"
-               loc:LiveText.Keys="AutomationName=UI.Output"
-               Grid.Row="0" Grid.Column="1"
-               IsReadOnly="True"
-               Style="{StaticResource IoTextBoxStyle}" />
+      <operations:OutputFolderControl x:Name="BitmapOutputFolder"
+          Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,8,0"
+          AutomationProperties.AutomationId="Bitmaps.Output" />
       <StackPanel Grid.Row="0" Grid.Column="2"
+                  VerticalAlignment="Bottom"
                   Style="{StaticResource IoButtonsPanelStyle}">
-        <Button AutomationProperties.AutomationId="Bitmaps.OutputBrowse"
-                MinWidth="120"
-                Click="OutputBrowse_Click"  loc:LiveText.Keys="Content=UI.BrowseFolder" />
         <Button x:Name="ConvertCheckedButton" Click="ConvertChecked_Click" IsEnabled="False"
                 AutomationProperties.AutomationId="Bitmaps.ConvertChecked" loc:LiveText.Keys="Content=BitmapBrowser.ConvertChecked" />
         <Button x:Name="CancelButton" Click="CancelButton_Click" Visibility="Collapsed"

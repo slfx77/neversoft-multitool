@@ -36,8 +36,9 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     private CancellationTokenSource? _cts;
     private bool _disposed;
     private string _inputDir = "";
-    private string _outputDir = "";
     private bool _outputManuallySet;
+    private bool _settingDefaultOutput;
+    private bool _outputInitialized;
     private CancellationTokenSource? _previewCts;
     private CancellationTokenSource? _scanCts;
     private ExploreSourceLifetime? _source;
@@ -78,6 +79,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
         TexturePreview.MipLevelChanged += TexturePreview_MipLevelChanged;
+        TextureOutputFolder.PathChanged += OutputPathChanged;
+        TextureOutputFolder.BrowseRequested += OutputBrowseRequested;
         Loaded += TextureTab_Loaded;
         Unloaded += TextureTab_Unloaded;
     }
@@ -91,6 +94,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         // Status follows identity and lifetime so canceled work can still report its terminal result.
         _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
         _paneStatus ??= _status;
+        if (!_outputInitialized)
+        {
+            TextureOutputFolder.Initialize(_paneStatus.Localization, "Textures.Output");
+            _outputInitialized = true;
+        }
         _exportStatus ??= new NativeExportJobStatus(ExtractionProgress, ExtractionStatusText, _paneStatus.Localization);
         _browser.ConfigureStatus(_paneStatus);
     }
@@ -314,6 +322,8 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
         TexturePreview.MipLevelChanged -= TexturePreview_MipLevelChanged;
+        TextureOutputFolder.PathChanged -= OutputPathChanged;
+        TextureOutputFolder.BrowseRequested -= OutputBrowseRequested;
         List<Exception> failures = [];
         try
         {
@@ -660,27 +670,53 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         }
     }
 
-    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
-    /// <param name="sender">The output-folder picker button.</param>
+    /// <summary>Updates extraction admission for typed or picked destinations without changing an active job.</summary>
+    /// <param name="sender">The retained shared output control.</param>
+    /// <param name="e">The shared notification for the current path value.</param>
+    private void OutputPathChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (!_settingDefaultOutput)
+        {
+            _outputManuallySet = true;
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Uses Shared picker admission for an independent output, accepting source changes while the pane remains alive.</summary>
+    /// <param name="sender">The shared output-folder browse command.</param>
     /// <param name="e">The native activation notification.</param>
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs e)
+    private async void OutputBrowseRequested(object sender, RoutedEventArgs e)
     {
         if (_disposed || _paneStatus is not { } status)
         {
             return;
         }
-        var path = await status.PickFolderAsync();
-        if (path == null || _disposed)
+        try
         {
-            return;
+            var path = await TextureOutputFolder.PickAsync(() => status.PickFolderAsync(), () => !_disposed);
+            if (path is null || _disposed)
+            {
+                return;
+            }
+            // Selecting the current automatic path is still an explicit destination choice.
+            _outputManuallySet = true;
+            UpdateUiState();
         }
-
-        _outputDir = path;
-        _outputManuallySet = true;
-        OutputPathText.Text = _outputDir;
-        UpdateUiState();
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                status.SetStatus(error.Message);
+            }
+        }
     }
 
+    /// <summary>Uses the original automatic destination until the user edits or explicitly chooses an output.</summary>
+    /// <param name="dir">The accepted input-derived default.</param>
     private void DefaultOutputToInput(string dir)
     {
         if (_outputManuallySet)
@@ -688,15 +724,23 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
             return;
         }
 
-        _outputDir = dir;
-        OutputPathText.Text = dir;
+        var previous = _settingDefaultOutput;
+        _settingDefaultOutput = true;
+        try
+        {
+            TextureOutputFolder.Path = dir;
+        }
+        finally
+        {
+            _settingDefaultOutput = previous;
+        }
         UpdateUiState();
     }
 
     private void UpdateUiState()
     {
         var hasFiles = _parentFiles.Count > 0;
-        var hasOutput = !string.IsNullOrEmpty(_outputDir);
+        var hasOutput = !string.IsNullOrWhiteSpace(TextureOutputFolder.Path);
 
         EmptyStatePanel.Visibility = hasFiles ? Visibility.Collapsed : Visibility.Visible;
         FileListCard.Visibility = hasFiles ? Visibility.Visible : Visibility.Collapsed;
@@ -899,8 +943,11 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
     /// <returns>Completion after all admitted outputs settle, including partial failures or cancellation.</returns>
     private async Task ExtractAsync(bool checkedOnly, ScopedWindowWorkflowServices? status)
     {
-        if (_source is not { } source || !IsCurrent(source) || !_sourceReady ||
-            _parentFiles.Count == 0 || string.IsNullOrEmpty(_outputDir))
+        if (_disposed || _source is not { } source || !IsCurrent(source) || !_sourceReady || _parentFiles.Count == 0)
+        {
+            return;
+        }
+        if (!TextureOutputFolder.TryCapturePath(out var outputDir) || outputDir is null)
         {
             return;
         }
@@ -910,7 +957,6 @@ public sealed partial class TextureTab : UserControl, IDisposable, IAsyncDisposa
         {
             return;
         }
-        var outputDir = _outputDir;
         var createSubDirs = CreateSubDirsCheckbox.IsChecked == true;
         var writeDds = WriteDdsCheckbox.IsChecked == true;
         var writeMipAtlas = WriteMipAtlasCheckbox.IsChecked == true;

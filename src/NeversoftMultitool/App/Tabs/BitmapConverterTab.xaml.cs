@@ -36,8 +36,9 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private Task? _disposeTask;
     private RleFileEntry? _focused;
     private string _inputDir = "";
-    private string _outputDir = "";
     private bool _outputManuallySet;
+    private bool _settingDefaultOutput;
+    private bool _outputInitialized;
     private bool _suppressWidthEvents;
     private bool _sourceReady;
     private bool _disposed;
@@ -68,6 +69,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         _browser.PreviewRequested += Browser_PreviewRequested;
         _browser.ChecksChanged += Browser_ChecksChanged;
         BitmapPreview.FrameChanged += BitmapPreview_FrameChanged;
+        BitmapOutputFolder.PathChanged += OutputPathChanged;
+        BitmapOutputFolder.BrowseRequested += OutputBrowseRequested;
         Loaded += BitmapConverterTab_Loaded;
         Unloaded += BitmapConverterTab_Unloaded;
     }
@@ -81,6 +84,12 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         // Status follows identity and lifetime so canceled work can still report its terminal result.
         _status = status.WithStatusAuthority(() => !_disposed, token: CancellationToken.None);
         _paneStatus ??= _status;
+        if (!_outputInitialized)
+        {
+            BitmapOutputFolder.Initialize(_paneStatus.Localization, "Bitmaps.Output",
+                "Bitmaps.OutputPath", "Bitmaps.OutputBrowse");
+            _outputInitialized = true;
+        }
         _exportPresenter ??= new ExportJobPresenter<BitmapConversionRequest, BitmapConversionOutcome>(
             new BitmapConverterTabConversionOperation(), ConversionProgress, ConversionStatus, CancelButton,
             _paneStatus.Localization, static result => result.Success);
@@ -253,11 +262,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             return;
         }
         _inputDir = directory ? path : Path.GetDirectoryName(path) ?? "";
-        if (!_outputManuallySet)
-        {
-            _outputDir = _inputDir;
-            OutputPathText.Text = _outputDir;
-        }
+        DefaultOutputToInput(_inputDir);
         var source = new ExploreSourceLifetime(snapshot);
         _source = source;
         _preview = new LatestOnlyJob(1);
@@ -317,23 +322,69 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     private bool IsCurrent(ExploreSourceLifetime source) => !_disposed && ReferenceEquals(_source, source)
         && !source.Snapshot.CancellationToken.IsCancellationRequested;
 
-    /// <summary>Chooses an independent output folder through the captured window; ignores dismissal and late results after disposal.</summary>
-    /// <param name="sender">The output-folder picker button.</param>
+    /// <summary>Updates conversion admission for the current destination without changing an active job.</summary>
+    /// <param name="sender">The retained shared output control.</param>
+    /// <param name="args">The shared notification for the current path value.</param>
+    private void OutputPathChanged(object? sender, EventArgs args)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+        if (!_settingDefaultOutput)
+        {
+            _outputManuallySet = true;
+        }
+        UpdateUiState();
+    }
+
+    /// <summary>Uses Shared picker admission for the independent output, rejecting late results after pane retirement.</summary>
+    /// <param name="sender">The shared output-folder browse command.</param>
     /// <param name="args">The native activation notification.</param>
-    private async void OutputBrowse_Click(object sender, RoutedEventArgs args)
+    private async void OutputBrowseRequested(object sender, RoutedEventArgs args)
     {
         if (_disposed || _paneStatus is not { } status)
         {
             return;
         }
-        var path = await status.PickFolderAsync();
-        if (path is null || _disposed)
+        try
+        {
+            var path = await BitmapOutputFolder.PickAsync(() => status.PickFolderAsync(), () => !_disposed);
+            if (path is null || _disposed)
+            {
+                return;
+            }
+            // An explicit choice of the automatic path still pins the output for later source changes.
+            _outputManuallySet = true;
+            UpdateUiState();
+        }
+        catch (Exception error)
+        {
+            if (!_disposed)
+            {
+                status.SetStatus(error.Message);
+            }
+        }
+    }
+
+    /// <summary>Follows the accepted input default until the user edits or explicitly chooses an independent destination.</summary>
+    /// <param name="dir">The original input-derived automatic destination.</param>
+    private void DefaultOutputToInput(string dir)
+    {
+        if (_outputManuallySet)
         {
             return;
         }
-        _outputDir = path;
-        _outputManuallySet = true;
-        OutputPathText.Text = path;
+        var previous = _settingDefaultOutput;
+        _settingDefaultOutput = true;
+        try
+        {
+            BitmapOutputFolder.Path = dir;
+        }
+        finally
+        {
+            _settingDefaultOutput = previous;
+        }
         UpdateUiState();
     }
 
@@ -344,7 +395,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         var idle = _conversion?.IsBusy != true;
         EmptyStatePanel.Visibility = _files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         FileListCard.Visibility = _files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ConvertButton.IsEnabled = ready && idle && _outputDir.Length > 0;
+        ConvertButton.IsEnabled = ready && idle && !string.IsNullOrWhiteSpace(BitmapOutputFolder.Path);
         ConvertCheckedButton.IsEnabled = ConvertButton.IsEnabled && _browser.CheckedCount > 0;
         CancelButton.Visibility = idle ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -624,7 +675,11 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
     /// <param name="status">Immutable request authority retained beyond successful job cleanup.</param>
     private async Task ConvertAsync(bool checkedOnly, ScopedWindowWorkflowServices? status)
     {
-        if (_source is not { } source || !IsCurrent(source) || !_sourceReady || _outputDir.Length == 0)
+        if (_disposed || _source is not { } source || !IsCurrent(source) || !_sourceReady)
+        {
+            return;
+        }
+        if (!BitmapOutputFolder.TryCapturePath(out var outputDir) || outputDir is null)
         {
             return;
         }
@@ -647,7 +702,7 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
             }
         };
         var requests = entries.Select(entry => new BitmapConversionRequest(entry.Source, entry.EffectiveWidth,
-            Path.Combine(_outputDir, paths[entry]))
+            Path.Combine(outputDir, paths[entry]))
         {
             RetainCancellationRetirement = retainInput
         }).ToArray();
@@ -917,6 +972,8 @@ public sealed partial class BitmapConverterTab : UserControl, IDisposable, IAsyn
         _browser.PreviewRequested -= Browser_PreviewRequested;
         _browser.ChecksChanged -= Browser_ChecksChanged;
         BitmapPreview.FrameChanged -= BitmapPreview_FrameChanged;
+        BitmapOutputFolder.PathChanged -= OutputPathChanged;
+        BitmapOutputFolder.BrowseRequested -= OutputBrowseRequested;
         List<Exception> failures = [];
         try
         {
