@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using NeversoftMultitool.Core.Formats;
 using NeversoftMultitool.Core.Formats.ArchiveFs;
@@ -115,13 +114,14 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
     }
 
     [Fact]
-    public void ImportedP8Pg_All861Banks12427ImagesMatchIndependentDecoderHashes()
+    public void ImportedP8Pg_AllBanksAndImagesMatchIndependentDecoderHashes()
     {
         var root = paths.SampleBuildsDir;
         Assert.SkipWhen(root == null || !File.Exists(Path.Combine(root, "mobile-catalog.json")),
             "Mobile corpus unavailable.");
         using var catalog = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "mobile-catalog.json")));
         var hashes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var selectedPackages = new List<string>();
         var banks = 0;
         var packages = 0;
         foreach (var variant in catalog.RootElement.GetProperty("variants").EnumerateArray())
@@ -133,8 +133,9 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
             }
 
             var directory = Path.Combine(root, variant.GetProperty("outputPath").GetString()!);
-            var packageId = Path.GetFileName(directory);
-            using var jar = ArchiveFileSystem.TryOpen(Path.Combine(directory, "original.jar"));
+            var packageId = variant.GetProperty("sha256").GetString()!;
+            selectedPackages.Add(packageId);
+            using var jar = ArchiveFileSystem.TryOpen(MobileCorpus.PackageIn(directory));
             Assert.NotNull(jar);
             var packageBanks = 0;
             foreach (var entry in jar.Entries)
@@ -172,12 +173,8 @@ public sealed class InfospaceImageBankTests(TestPaths paths)
             packages++;
         }
 
-        Assert.Equal(164, packages);
-        Assert.Equal(861, banks);
-        Assert.Equal(12427, hashes.Count);
-        var manifest = string.Join('\n', hashes.Select(pair => pair.Key + "\t" + pair.Value));
-        Assert.Equal("6bc4363bb16cc67d70f66ab4b53eb8ddba3115a212f3260887d0216ab22b0093",
-            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest))));
+        PackageGoldens.AssertMatches(paths, "InfospaceImageBankPackages", PackageGoldens.DigestPerPackage(hashes), selectedPackages);
+        Assert.True(packages > 0 && banks > 0 && hashes.Count > 0);
     }
 
     internal static byte[] Body(int width, int height, byte[] palette, byte[] pixels)
