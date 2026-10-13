@@ -464,16 +464,14 @@ internal static class FormatProbeAudio
                     $"Mono, {dsp.SampleRate} Hz, {dsp.DurationSeconds:F2} s");
             }
 
-            var data = File.ReadAllBytes(filePath);
-            var info = new FileInfo(filePath);
-            return info.Length > 0 && info.Length % 16 == 0 && VagDecoder.Probe(data) != null
+            return VagDecoder.ProbeHeaderlessSource(new FileSystemAssetSource(filePath)) != null
                 ? new FormatProbe.FormatProbeResult(FormatProbe.FormatSupport.Supported, "Headerless SPU-ADPCM")
                 : new FormatProbe.FormatProbeResult(
                     FormatProbe.FormatSupport.Unsupported,
                     "Unknown",
                     $"Unrecognized audio format: {extension}");
         }
-        catch
+        catch (Exception failure) when (AudioSourceInput.GetRetirement(failure) is null)
         {
             return new FormatProbe.FormatProbeResult(
                 FormatProbe.FormatSupport.Unsupported,

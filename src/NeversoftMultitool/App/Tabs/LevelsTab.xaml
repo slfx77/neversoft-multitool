@@ -203,8 +203,10 @@
                         VerticalAlignment="Center">
               <SelectorBar x:Name="ViewModeSelector"
                            SelectionChanged="ViewModeSelector_SelectionChanged">
-                <SelectorBarItem x:Name="View2DItem" Text="2D" />
-                <SelectorBarItem x:Name="View3DItem" Text="3D" />
+                <SelectorBarItem x:Name="View2DItem" AutomationProperties.AutomationId="View2DItem"
+                                 loc:LiveText.Keys="Text=UI.View2D;AutomationProperties.Name=UI.View2D" />
+                <SelectorBarItem x:Name="View3DItem" AutomationProperties.AutomationId="View3DItem"
+                                 loc:LiveText.Keys="Text=UI.View3D;AutomationProperties.Name=UI.View3D" />
               </SelectorBar>
             </StackPanel>
 
@@ -226,8 +228,10 @@
                      AutomationProperties.AutomationId="Levels.Panels"
                      loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
                      SelectionChanged="PanelSelector_SelectionChanged">
-          <SelectorBarItem x:Name="DisplayPanelItem" Text="Display" />
-          <SelectorBarItem x:Name="ExportPanelItem" Text="Export" />
+          <SelectorBarItem x:Name="DisplayPanelItem" AutomationProperties.AutomationId="DisplayPanelItem"
+                           loc:LiveText.Keys="Text=UI.Display;AutomationProperties.Name=UI.Display" />
+          <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
+                           loc:LiveText.Keys="Text=UI.Export;AutomationProperties.Name=UI.Export" />
         </SelectorBar>
       </layout:BrowserWorkspace.InspectorHeader>
       <layout:BrowserWorkspace.InspectorContent>
@@ -323,9 +327,9 @@
                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Lighting" />
                   <ToggleSwitch x:Name="ExportWorldzoneNightToggle"
                                 Grid.Row="0" Grid.Column="1"
-                                OffContent="Day"
-                                OnContent="Night"
-                                IsOn="False" />
+                                AutomationProperties.AutomationId="ExportWorldzoneNightToggle"
+                                IsOn="False"
+                                loc:LiveText.Keys="OffContent=UI.Day;OnContent=UI.Night;AutomationProperties.Name=UI.Lighting" />
                   <TextBlock Grid.Row="1" Grid.Column="0"
                              VerticalAlignment="Center"
                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"  loc:LiveText.Keys="Text=UI.Scale" />

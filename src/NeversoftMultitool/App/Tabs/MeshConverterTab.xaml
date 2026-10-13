@@ -214,9 +214,12 @@
                      AutomationProperties.AutomationId="Models.Panels"
                      loc:LiveText.Keys="AutomationProperties.Name=UI.Options"
                      SelectionChanged="PanelSelector_SelectionChanged">
-          <SelectorBarItem x:Name="AnimationsPanelItem" Text="Animations" />
-          <SelectorBarItem x:Name="SettingsPanelItem" Text="Display Settings" />
-          <SelectorBarItem x:Name="ExportPanelItem" Text="Batch Export" />
+          <SelectorBarItem x:Name="AnimationsPanelItem" AutomationProperties.AutomationId="AnimationsPanelItem"
+                           loc:LiveText.Keys="Text=UI.Animations;AutomationProperties.Name=UI.Animations" />
+          <SelectorBarItem x:Name="SettingsPanelItem" AutomationProperties.AutomationId="SettingsPanelItem"
+                           loc:LiveText.Keys="Text=UI.DisplaySettings;AutomationProperties.Name=UI.DisplaySettings" />
+          <SelectorBarItem x:Name="ExportPanelItem" AutomationProperties.AutomationId="ExportPanelItem"
+                           loc:LiveText.Keys="Text=UI.BatchExport;AutomationProperties.Name=UI.BatchExport" />
         </SelectorBar>
       </layout:BrowserWorkspace.InspectorHeader>
       <layout:BrowserWorkspace.InspectorContent>
@@ -261,11 +264,9 @@
                       Grid.Column="1"
                       Background="Transparent">
                   <ToggleSwitch x:Name="ColourPulsesToggle"
-                                OffContent="Off"
-                                OnContent="On"
                                 IsOn="True"
                                 IsEnabled="False"
-                                Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.ColorPulses" />
+                                Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="OffContent=UI.Off;OnContent=UI.On;AutomationProperties.Name=UI.ColorPulses" />
                 </Grid>
                 <TextBlock Grid.Row="1"
                            Grid.Column="0"
@@ -275,11 +276,9 @@
                       Grid.Column="1"
                       Background="Transparent">
                   <ToggleSwitch x:Name="TextureWibblesToggle"
-                                OffContent="Off"
-                                OnContent="On"
                                 IsOn="True"
                                 IsEnabled="False"
-                                Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.TextureWibbles" />
+                                Toggled="SurfaceAnimationToggles_Toggled"  loc:LiveText.Keys="OffContent=UI.Off;OnContent=UI.On;AutomationProperties.Name=UI.TextureWibbles" />
                 </Grid>
               </Grid>
               <TextBlock
@@ -491,10 +490,8 @@
                            VerticalAlignment="Center"  loc:LiveText.Keys="Text=UI.Wireframe" />
                 <ToggleSwitch x:Name="WireframeToggle"
                               Grid.Column="1"
-                              OffContent="Off"
-                              OnContent="On"
                               IsOn="False"
-                              Toggled="WireframeToggle_Toggled"  loc:LiveText.Keys="AutomationProperties.Name=UI.Wireframe" />
+                              Toggled="WireframeToggle_Toggled"  loc:LiveText.Keys="OffContent=UI.Off;OnContent=UI.On;AutomationProperties.Name=UI.Wireframe" />
               </Grid>
               <StackPanel x:Name="XbxSkeletonSettingsSection"
                           Spacing="6"
